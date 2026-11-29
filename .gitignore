@@ -22,6 +22,7 @@
 !/tests/
 /tests/*
 !/tests/Test-NetMeter.ps1
+!/tests/Test-AdminTools.ps1
 
 !/.githooks/
 /.githooks/*
