@@ -1,0 +1,63 @@
+# Refuses personal details in what is about to be shared. Used by the Git pre-commit hook
+# (-Staged: scans exactly what is being committed, from the index, not the working files)
+# and usable on any files (-Path).
+#
+# Checks: the owner's private identifiers, one regex per line, from
+# %APPDATA%\NetMeter\private-patterns.txt (kept outside the project on purpose); any e-mail
+# address; any C:\Users\<name> path; any public IPv4 address. Allowed: RFC 5737 documentation
+# addresses, 0.x.x.x (never a real address; tor's version numbers look like one), loopback, and the public resolvers the tests use to check outbound counting.
+# Exit code 1 (and the commit is stopped) on any hit.
+
+param([switch]$Staged, [string[]]$Path = @())
+$ErrorActionPreference = 'Stop'
+
+$patFile = Join-Path $env:APPDATA 'NetMeter\private-patterns.txt'
+if (-not (Test-Path $patFile)) {
+    Write-Host "Personal-data check: $patFile is missing, so the commit is stopped." -ForegroundColor Red
+    exit 1
+}
+$private = @(Get-Content $patFile | Where-Object { $_ -and $_ -notmatch '^\s*#' } | ForEach-Object { $_.Trim() })
+$generic = @(
+    @{ Name = 'e-mail address';    Re = '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' },
+    @{ Name = 'user profile path'; Re = '(?i)C:\\Users\\(?!<you>|Public\b)[^\\\s"''<>]+' },
+    @{ Name = 'public IPv4';       Re = '\b(?:\d{1,3}\.){3}\d{1,3}\b' }
+)
+$allowedIp = '^(192\.0\.2\.|198\.51\.100\.|203\.0\.113\.|0\.|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|1\.1\.1\.1$|8\.8\.8\.8$|8\.8\.4\.4$)'
+
+# what to scan: name + text
+$items = @()
+if ($Staged) {
+    $names = @(& git diff --cached --name-only --diff-filter=ACMR)
+    foreach ($n in $names) {
+        if (-not $n) { continue }
+        $text = (& git show ":$n" 2>$null) -join "`n"           # the staged version, not the working copy
+        $items += , @($n, $text)
+    }
+} else {
+    foreach ($p in $Path) { $items += , @($p, [IO.File]::ReadAllText($p)) }
+}
+
+$problems = New-Object 'System.Collections.Generic.List[string]'
+foreach ($it in $items) {
+    $name = $it[0]; $lineNo = 0
+    foreach ($line in ($it[1] -split "`r?`n")) {
+        $lineNo++
+        foreach ($p in $private) { if ($line -match "(?i)$p") { $problems.Add("${name}:${lineNo}: matches a private identifier") } }
+        foreach ($g in $generic) {
+            foreach ($m in [regex]::Matches($line, $g.Re)) {
+                if ($g.Name -eq 'public IPv4') {
+                    if ($m.Value -match $allowedIp) { continue }
+                    if (@($m.Value.Split('.') | Where-Object { [int]$_ -gt 255 }).Count) { continue }   # a version number, not an address
+                }
+                $problems.Add("${name}:${lineNo}: $($g.Name) '$($m.Value)'")
+            }
+        }
+    }
+}
+if ($problems.Count) {
+    Write-Host 'Stopped: personal details found (private matches are not shown):' -ForegroundColor Red
+    $problems | Select-Object -Unique | ForEach-Object { Write-Host "  $_" }
+    exit 1
+}
+Write-Host "Personal-data check: $($items.Count) file(s) clean." -ForegroundColor Green
+exit 0
