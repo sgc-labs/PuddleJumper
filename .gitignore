@@ -17,6 +17,7 @@
 !/tools/Tor-Step1-EnableMetrics.ps1
 !/tools/Tor-Step2-LockDown.ps1
 !/tools/Backup-BridgeKeys.ps1
+!/tools/Tor-RestartPermission.ps1
 !/tools/Install-NetMeter.ps1
 !/tools/Make-Release.ps1
 !/tools/Audit-App.ps1
