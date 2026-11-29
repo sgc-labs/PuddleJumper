@@ -5,6 +5,8 @@
 /*
 !/.gitignore
 !/.gitattributes
+!/.github/
+!/.github/**
 !/NetMeter.ps1
 !/NetMeter.vbs
 !/README.txt
