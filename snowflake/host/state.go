@@ -22,8 +22,18 @@ import (
 // they survive restarts and hold while Midway is closed.
 //
 // Periods are in local time: a month starts at local midnight on CapDay, a day at local
-// midnight. Totals belong to whichever period the clock says now and are never reset
-// because the clock moved back; they are reset only when the clock reaches a later period.
+// midnight. The period and the day only ever move forward: totals are reset when the clock
+// reaches a later period or day, and never because the clock moved back. While the clock
+// is behind (a PC whose clock battery died boots with an old date, and the time is synced
+// later), traffic keeps counting into the saved period and day, so the cap still holds when
+// the clock is corrected. Following the clock back instead would reset the month at the
+// correction and release the cap.
+//
+// The cost of that choice: if the clock was ahead and is then put back, the saved period is
+// in the future and its totals are not reset until the clock reaches its end. The metrics
+// page shows the period's start (midway_snowflake_period_start_seconds), so Midway can say
+// so, and changing CapDay starts the period again from the clock (SetCap). An overrun of the
+// person's data allowance costs money; a proxy paused for too long does not.
 
 const stateVersion = 1
 
@@ -74,25 +84,17 @@ func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	return l
 }
 
-// roll moves the totals into the period and day that contain now. Caller holds mu.
+// roll moves the totals forward into the period and day that contain now, if they are later
+// than the saved ones. It never moves them back (see the top of this file). Caller holds mu.
 func (l *Ledger) roll(now time.Time) {
-	cur := PeriodStart(now, l.capDay).Unix()
-	if cur > l.t.PeriodStart {
+	if cur := PeriodStart(now, l.capDay).Unix(); cur > l.t.PeriodStart {
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
 		l.dirty = true
-	} else if cur < l.t.PeriodStart {
-		// The clock moved back (or CapDay changed): keep the totals and count them in the
-		// period the clock is in now, so the cap starts again at that period's normal end.
-		l.t.PeriodStart = cur
-		l.dirty = true
 	}
-	day := now.Format("2006-01-02")
-	if day > l.t.Day {
+	// YYYY-MM-DD strings compare in date order
+	if day := now.Format("2006-01-02"); day > l.t.Day {
 		l.t.DayInKB, l.t.DayOutKB, l.t.DayConn = 0, 0, 0
-		l.t.Day = day
-		l.dirty = true
-	} else if day < l.t.Day {
 		l.t.Day = day
 		l.dirty = true
 	}
@@ -118,8 +120,9 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 }
 
 // SetCap changes the cap and the day it starts again. A new CapDay moves the current
-// period's start to that day and keeps its traffic: changing the day never wipes the
-// totals.
+// period's start to that day, counted from the clock as it is now, and keeps its traffic:
+// changing the day never wipes the totals. It is the one change that may move the period
+// back, because a person asked for it.
 func (l *Ledger) SetCap(now time.Time, capGB int64, capDay int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -127,6 +130,9 @@ func (l *Ledger) SetCap(now time.Time, capGB int64, capDay int) {
 	if capDay != l.capDay {
 		l.capDay = capDay
 		l.t.PeriodStart = PeriodStart(now, capDay).Unix()
+		if day := now.Format("2006-01-02"); day < l.t.Day {
+			l.t.Day = day // a day from a clock that was ahead: count it as today
+		}
 		l.dirty = true
 	}
 	l.roll(now)

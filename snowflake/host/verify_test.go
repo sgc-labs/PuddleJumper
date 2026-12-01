@@ -675,21 +675,54 @@ func TestVerifyRestartCycles(t *testing.T) {
 			t.Logf("%4d goroutines in: %s", cnt, stack)
 		}
 	}
-	// The bars. Goroutines: the one the library leaves per run (its bytes logger) and no
-	// more. Handles: issue #100's bar is 5, but Go keeps every OS thread it starts and each
-	// holds a few handles, so the count steps up with the thread count. Measured on 2 Dec
-	// 2026 over 100 cycles: +8 (267 to 269 from cycle 10 on, threads +1) and +26 (threads
-	// 15 to 17, the steps at the thread changes). A leaked socket or handle per run would
-	// add 100 or more, so the bar here is 50. Heap: 10 MB.
+	// The bars.
+	//
+	// Handles. A leak of anything per run (a socket, an event, a thread, a file) adds at
+	// least one handle per cycle. Go also keeps every OS thread it starts, and each holds a
+	// few handles, so the count steps up whenever the runtime adds a thread and is flat in
+	// between: measured on 2 Dec 2026 over 100 cycles, +8 (threads +1) and +26 (threads
+	// +2, steps of 6 to 10). An end-to-end bar cannot tell those steps from a leak: issue
+	// #100's 5 failed the +26 run, which had no leak. So the bar is on the trend: the
+	// least-squares slope of the handle count over the measured cycles must stay under 0.5
+	// per cycle, halfway between no leak (0) and the smallest leak per run (1). Those two
+	// runs' slopes were 0.05 and 0.24. With maxRunsPerProcess runs per process, a trend
+	// under the bar leaves fewer than 25 handles before the host recycles.
+	//
+	// Goroutines: the one the library leaves per run (its bytes logger), and no more: under
+	// 1.5 per cycle, halfway between that leak and a second one. maxRunsPerProcess bounds
+	// it to 50 goroutines a process. Heap: 10 MB.
 	if g := float64(last.goroutines-first.goroutines) / n; g > 1.5 {
 		t.Errorf("%.2f goroutines left per cycle", g)
 	}
-	if d := int(last.handles) - int(first.handles); d > 50 {
-		t.Errorf("handles grew by %d", d)
+	slope := handleSlope(samples)
+	t.Logf("handle trend: %+.3f per cycle (bar 0.5)", slope)
+	if slope >= 0.5 {
+		t.Errorf("handles grow by %.2f per cycle: a leak per run", slope)
 	}
 	if d := last.heapMB - first.heapMB; d > 10 {
 		t.Errorf("heap grew by %.1f MB", d)
 	}
+}
+
+// handleSlope is the least-squares slope of the handle count over the cycle number.
+func handleSlope(samples []sample) float64 {
+	var sx, sy float64
+	for _, s := range samples {
+		sx += float64(s.cycle)
+		sy += float64(s.handles)
+	}
+	n := float64(len(samples))
+	mx, my := sx/n, sy/n
+	var num, den float64
+	for _, s := range samples {
+		dx := float64(s.cycle) - mx
+		num += dx * (float64(s.handles) - my)
+		den += dx * dx
+	}
+	if den == 0 {
+		return 0
+	}
+	return num / den
 }
 
 // goroutineStacks counts this process's goroutines by their top four frames.
@@ -876,4 +909,30 @@ func TestVerifyTokenHelper(t *testing.T) {
 	// run 2, capacity 2, for 30 s
 	oneRun(t, b, r, 2, func() { time.Sleep(30 * time.Second) })
 	fmt.Printf("helper: run 2 ran to %v after the answer with no panic\n", time.Since(answeredAt).Round(time.Second))
+}
+
+// The handle bar's arithmetic, on the two measured runs and on a leak of one per run.
+func TestHandleSlope(t *testing.T) {
+	mk := func(h ...uint32) []sample {
+		var s []sample
+		for i, v := range h {
+			s = append(s, sample{cycle: i * 10, handles: v})
+		}
+		return s
+	}
+	cases := []struct {
+		name     string
+		s        []sample
+		min, max float64
+	}{
+		{"run 1, threads +1", mk(261, 267, 267, 267, 267, 269, 269, 269, 269, 267, 269), 0.04, 0.06},
+		{"run 2, threads +2", mk(216, 226, 232, 232, 232, 232, 234, 242, 244, 244, 242), 0.23, 0.25},
+		{"one handle per run", mk(216, 226, 236, 246, 256, 266, 276, 286, 296, 306, 316), 0.99, 1.01},
+		{"one handle every other run, on a step", mk(216, 230, 235, 240, 245, 250, 255, 260, 265, 270, 275), 0.5, 0.6},
+	}
+	for _, c := range cases {
+		if got := handleSlope(c.s); got < c.min || got > c.max {
+			t.Errorf("%s: slope %.3f, want %.2f to %.2f", c.name, got, c.min, c.max)
+		}
+	}
 }

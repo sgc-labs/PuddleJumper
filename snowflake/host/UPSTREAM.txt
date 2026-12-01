@@ -49,7 +49,7 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
   - The capacity tokens, the broker and the WebRTC configuration are package variables. A
     client session that was starting when a run stopped returns its token to the next run;
     with Capacity > 0 that panics ("duplicate calls to tokens.ret()"). The host waits
-    restartGap (150 s) after a run's Start returned before starting another.
+    restartGap (180 s) after a run's Start returned before starting another.
   - Each run leaves a goroutine behind (the bytes logger) and a 10 s stats timer that keeps
     firing into the stopped run's dispatcher. The host detaches its listeners from a stopped
     run and exits with code 3 after 50 runs in one process, so the service manager starts a
@@ -57,11 +57,18 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
   - SignalingServer.Post returns on any status other than 200 without closing the response
     body, so every error answer from the broker (a poll or an answer) or the NAT probe
     leaves an HTTP connection open for the life of the process (measured: one per error
-    answer). Each one logs "remote returned status code"; the host counts those lines and
-    exits with code 3 after 200. A fix belongs upstream (close the body before returning).
-  - Log lines the host reads (fixed prefixes): "Error polling broker", "Poll interval set
-    to", "Connection to bridge at ... failed", "Connected to relay"; and anywhere in a line,
-    "remote returned status code".
+    answer, over HTTP/1.1 on 127.0.0.1; over HTTP/2, which the real broker may use, an
+    unclosed body holds a stream instead and has not been measured). Each one logs a line
+    ending "remote returned status code NNN"; the host counts those lines and exits with
+    code 3 after 200, whichever protocol it is. A fix belongs upstream (close the body
+    before returning).
+  - Log lines the host reads, only the first line of each log call: the prefixes "Error
+    polling broker", "Poll interval set to", "Connection to bridge at ... failed" and
+    "Connected to relay"; and, matched whole from start to end, the four forms of an error
+    answer (logcap.go, httpErrorLines): a broker poll, an answer sent through the broker,
+    Start's NAT check and the periodic NAT retest. Check each wording on every update.
+  - pion's default logger writes its own error lines to standard error. The host's main
+    replaces os.Stderr with a pipe into its scrubbed log before any run starts.
   - EventOnProxyClientConnected comes from the data channel's OnOpen and
     EventOnProxyConnectionOver from its OnClose. The [verify] measurements of both are in
     verify_test.go.

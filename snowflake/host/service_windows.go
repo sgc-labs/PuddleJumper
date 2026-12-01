@@ -13,7 +13,12 @@ import (
 // The service name is whatever the service manager started us as; the setup tool names it
 // (MidwaySnowflake, or MidwaySnowflakeTest for tests).
 
-type service struct{ path string }
+type service struct {
+	path string
+	// tests only: replaces startHost, and sees the host before it runs
+	newHost func(path string) (*Host, error)
+	onHost  func(*Host)
+}
 
 // runAsService returns ok=false when this process was not started by the service manager.
 func runAsService(path string) (ok bool, code int) {
@@ -30,18 +35,35 @@ func runAsService(path string) (ok bool, code int) {
 
 const accepted = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPauseAndContinue | svc.AcceptParamChange
 
+// defaultServiceName names the event log source when the service manager gave no name.
+const defaultServiceName = "MidwaySnowflake"
+
 // Execute is the service's control loop. Stop and Shutdown stop the host; Pause and
-// Continue are the user's pause; ParamChange reads snowflake.conf again.
-func (s *service) Execute(_ []string, req <-chan svc.ChangeRequest, st chan<- svc.Status) (bool, uint32) {
+// Continue are the user's pause; ParamChange reads snowflake.conf again. args[0] is the
+// name the service manager started us as.
+func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<- svc.Status) (bool, uint32) {
 	st <- svc.Status{State: svc.StartPending, WaitHint: 10000}
-	h, err := NewHost(s.path, nil)
+	newHost := s.newHost
+	if newHost == nil {
+		newHost = func(path string) (*Host, error) { return startHost(path, nil) }
+	}
+	h, err := newHost(s.path)
 	if err != nil {
-		// nothing else can say why: the log may not be open
-		if el, e := eventlog.Open("MidwaySnowflake"); e == nil {
+		// Nothing else can say why: the log may not be open. The source is this service's
+		// own name, so a test service's errors never appear under the real one's; the
+		// setup tool registers it (DESIGN section 5).
+		name := defaultServiceName
+		if len(args) > 0 && args[0] != "" {
+			name = args[0]
+		}
+		if el, e := eventlog.Open(name); e == nil {
 			el.Error(1, "midway-snowflake could not start: "+err.Error())
 			el.Close()
 		}
 		return true, 1
+	}
+	if s.onHost != nil {
+		s.onHost(h)
 	}
 	done := make(chan int, 1)
 	go func() { done <- h.Run() }()
@@ -56,8 +78,11 @@ func (s *service) Execute(_ []string, req <-chan svc.ChangeRequest, st chan<- sv
 				// the host waits up to 10 s for the proxy's connections to close
 				st <- svc.Status{State: svc.StopPending, WaitHint: 20000}
 				h.Control("stop")
-				code := <-done
-				return code != 0, uint32(code)
+				<-done
+				// A stop that was asked for is a clean stop, even if the host was about to
+				// recycle (code 3) at the same moment: reporting it as a failure would make
+				// the service manager start the service again (failureflag 1).
+				return false, 0
 			case svc.Pause:
 				h.Control("pause")
 				st <- svc.Status{State: svc.Paused, Accepts: accepted}

@@ -43,12 +43,13 @@ const (
 	// time, then returns its capacity token to whatever run is current. With Capacity > 0
 	// that breaks a run started in between: the library panics on a token it did not hand
 	// out (measured: verify_test.go, TestVerifyTokenAcrossRuns). A session starts no later
-	// than the run's Start returns and lasts at most about 120 s: 3.75 s gathering, the
-	// answer to the broker (TCP connect, about 21 s on Windows, plus 30 s for the reply),
-	// 20 s for the client's data channel, and 45 s for the relay's WebSocket handshake;
-	// then the copy loop sees the stop at once. So a new run starts no sooner than
-	// restartGap after the last run's Start returned.
-	restartGap = 150 * time.Second
+	// than the run's Start returns and lasts at most about 130 s: 3.75 s gathering, the
+	// answer to the broker (TCP connect, about 21 s on Windows; the default transport's
+	// 10 s TLS handshake timeout; 30 s for the reply headers), 20 s for the client's data
+	// channel, and 45 s for the relay's WebSocket handshake; then the copy loop sees the
+	// stop at once. A new run starts no sooner than restartGap after the last run's Start
+	// returned: 180 s leaves 50 s for what that sum leaves out (a slow name lookup).
+	restartGap = 180 * time.Second
 	// A stopped run leaves a little behind (see the [verify] notes in UPSTREAM.txt): after
 	// this many runs in one process the host exits with code 3 instead of starting another,
 	// and the service manager's restart action starts a clean process.
@@ -161,20 +162,21 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 	case event.EventOnCurrentNATTypeDetermined:
 		h.status.setNAT(ev.CurNATType)
 		go func() { h.runEv <- runEvent{gen: l.gen, kind: evStoppable} }()
-	case event.EventOnProxyClientConnected:
+	case event.EventOnProxyClientConnected, event.EventOnProxyConnectionOver:
+		connected := false
+		if _, ok := ev.(event.EventOnProxyClientConnected); ok {
+			connected = true
+		}
 		if h.onClientEvent != nil {
-			h.onClientEvent(l.gen, true)
+			h.onClientEvent(l.gen, connected)
 		}
-		if !stopped {
-			h.status.clientEvent(true)
+		// counted under the listener's lock, so an event cannot land after detach has
+		// set people now to 0
+		l.mu.Lock()
+		if !l.stopped {
+			h.status.clientEvent(connected)
 		}
-	case event.EventOnProxyConnectionOver:
-		if h.onClientEvent != nil {
-			h.onClientEvent(l.gen, false)
-		}
-		if !stopped {
-			h.status.clientEvent(false)
-		}
+		l.mu.Unlock()
 	case event.EventOnProxyStats:
 		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
 			h.ledger.Add(h.now(), ev.InboundBytes, ev.OutboundBytes, int64(ev.ConnectionCount))
@@ -333,7 +335,8 @@ func (h *Host) reload() {
 		log.Printf("host: MetricsPort, TestRun and the test endpoints change only when the service starts again")
 		n.MetricsPort, n.TestRun, n.Broker, n.Relay, n.Stun, n.NatProbe = o.MetricsPort, o.TestRun, o.Broker, o.Relay, o.Stun, o.NatProbe
 	}
-	if n.Capacity != o.Capacity && h.cur != nil {
+	// a run already stopping ends anyway, and the next one takes the new Capacity
+	if n.Capacity != o.Capacity && h.cur != nil && !h.cur.stopped {
 		log.Printf("host: people at once changes from %d to %d: the proxy restarts, which drops the people connected now", o.Capacity, n.Capacity)
 		h.restartWanted = true
 	}
@@ -380,9 +383,7 @@ func (h *Host) runEvent(ev runEvent) {
 			log.Printf("host: the proxy could not run: %v (trying again in %v)", ev.err, errorRetry)
 			r.stoppedAt = now
 			h.notBefore = now.Add(errorRetry)
-			r.lis.mu.Lock()
-			r.lis.stopped = true
-			r.lis.mu.Unlock()
+			h.detach(r)
 		} else {
 			h.notBefore = now.Add(h.gap)
 		}
@@ -423,9 +424,21 @@ func (h *Host) tick() {
 		r.disp.RemoveSnowflakeEventListener(r.em)
 	}
 	h.retiring = keep
+	// The person's pause is kept only in memory (the service manager's own state says
+	// paused), so a new process would run the proxy. While paused, a recycle waits until
+	// they continue: nothing runs meanwhile, so nothing more is left behind.
+	if !h.userPaused {
+		h.recycleIfDue(now)
+	}
+}
+
+// recycleIfDue exits with code 3, so the service manager starts a clean process, when a
+// stopped run never returned or the library has left too many connections open.
+func (h *Host) recycleIfDue(now time.Time) {
 	if r := h.cur; r != nil && r.stopped && now.Sub(r.stoppedAt) > stuckStop {
 		log.Printf("host: the proxy has not stopped after %v; exiting so the service starts again cleanly", stuckStop)
 		h.exitCode, h.quit = exitRecycle, true
+		return
 	}
 	if n := h.status.View().HTTPErrors; n >= maxHTTPErrors {
 		log.Printf("host: %d error answers from the broker or the NAT probe have left as many connections open; exiting so the service starts again cleanly", n)
@@ -488,6 +501,10 @@ func (h *Host) reconcile() {
 			h.stopRun(r)
 		}
 	} else if want && !now.Before(h.notBefore) {
+		// a recycle that waited for the person's pause happens before a run starts
+		if h.recycleIfDue(now); h.quit {
+			return
+		}
 		if int(h.status.View().Starts) >= h.maxRuns {
 			log.Printf("host: %d proxy runs in this process; exiting so the service starts a clean one", h.maxRuns)
 			h.exitCode, h.quit = exitRecycle, true
@@ -539,6 +556,7 @@ func (h *Host) geoIP() sf.GeoIP {
 func (h *Host) startRun() {
 	cfg := h.cfg
 	h.gen++
+	h.restartWanted = false // this run starts with the settings in force now
 	h.status.newRun()
 	disp := event.NewSnowflakeEventDispatcher()
 	lis := &runListener{h: h, gen: h.gen}
@@ -593,9 +611,7 @@ func (h *Host) stopRun(r *proxyRun) {
 		r.stopWanted = true
 		return
 	}
-	r.lis.mu.Lock()
-	r.lis.stopped = true
-	r.lis.mu.Unlock()
+	h.detach(r)
 	r.proxy.Stop()
 	h.restartWanted = false
 	r.stopped = true
@@ -603,7 +619,22 @@ func (h *Host) stopRun(r *proxyRun) {
 	log.Printf("host: stopping the proxy (run %d)", r.gen)
 }
 
+// detach stops counting a run's client events and sets people now to 0: once a run is told
+// to stop, or ends by itself, its clients are being dropped. Without this the metrics page
+// would show them as connected until the next run starts (restartGap later).
+func (h *Host) detach(r *proxyRun) {
+	r.lis.mu.Lock()
+	r.lis.stopped = true
+	h.status.clearClients()
+	r.lis.mu.Unlock()
+}
+
 func (h *Host) shutdown() {
+	// Save first: at a system shutdown Windows may end the process during the wait below.
+	// The run's last traffic report may come during the wait; the save after it adds that.
+	if err := h.ledger.Save(h.statePath(), true); err != nil {
+		log.Printf("host: could not save the totals: %v", err)
+	}
 	if r := h.cur; r != nil {
 		h.stopRun(r)
 		if r.stopped {
@@ -623,7 +654,7 @@ func (h *Host) shutdown() {
 		}
 	}
 	h.status.setState(StateOff)
-	if err := h.ledger.Save(h.statePath(), true); err != nil {
+	if err := h.ledger.Save(h.statePath(), false); err != nil {
 		log.Printf("host: could not save the totals: %v", err)
 	}
 	h.srv.Close()

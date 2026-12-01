@@ -18,6 +18,8 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
+	"io"
+	"log"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -54,10 +56,67 @@ func main() {
 	os.Exit(runConsole(path))
 }
 
-func runConsole(path string) int {
-	h, err := NewHost(path, os.Stderr)
+// startHost is NewHost for the service and the console program. It also keeps crash
+// output in data\crash.log (crashlog.go) and sends pion's own log lines into the host's
+// log, where addresses are scrubbed: pion writes them to standard error, which in a
+// terminal shows them unscrubbed and in a service goes nowhere. The tests call NewHost.
+func startHost(path string, console io.Writer) (*Host, error) {
+	h, err := NewHost(path, console)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, err)
+		return nil, err
+	}
+	if err := openCrashLog(filepath.Join(h.dataDir, "crash.log")); err != nil {
+		log.Printf("host: crash output cannot be kept in crash.log: %v", err)
+	}
+	if err := capturePionLog(); err != nil {
+		log.Printf("host: pion's log lines cannot be kept: %v", err)
+	}
+	return h, nil
+}
+
+// capturePionLog replaces os.Stderr with a pipe whose lines go to the log. pion's default
+// logger takes os.Stderr when each peer connection is made, which is after this.
+func capturePionLog() error {
+	r, w, err := os.Pipe()
+	if err != nil {
+		return err
+	}
+	os.Stderr = w
+	go forwardLines(r, func(line string) { log.Print("pion: " + line) })
+	return nil
+}
+
+// forwardLines passes each line of r to emit, cut to maxLogLineLen, until r ends. It keeps
+// reading whatever the lines hold, so a writer to the pipe is never blocked by it.
+func forwardLines(r io.Reader, emit func(string)) {
+	br := bufio.NewReaderSize(r, 4096)
+	for {
+		var b []byte
+		var err error
+		for {
+			var frag []byte
+			frag, err = br.ReadSlice('\n')
+			if room := maxLogLineLen - len(b); room > 0 {
+				b = append(b, frag[:min(len(frag), room)]...)
+			}
+			if err != bufio.ErrBufferFull {
+				break
+			}
+		}
+		if line := strings.TrimRight(string(b), "\r\n"); line != "" {
+			emit(line)
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func runConsole(path string) int {
+	con := os.Stderr // the terminal; os.Stderr becomes pion's pipe in startHost
+	h, err := startHost(path, con)
+	if err != nil {
+		fmt.Fprintln(con, err)
 		return 1
 	}
 	sig := make(chan os.Signal, 1)
@@ -75,7 +134,7 @@ func runConsole(path string) int {
 				h.Control(c)
 			case "":
 			default:
-				fmt.Fprintln(os.Stderr, "commands: pause, continue, reload, stop")
+				fmt.Fprintln(con, "commands: pause, continue, reload, stop")
 			}
 		}
 	}()

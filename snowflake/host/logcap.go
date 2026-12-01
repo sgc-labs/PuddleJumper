@@ -123,17 +123,21 @@ type logSink struct {
 	now func() time.Time
 }
 
+// Write takes one log call's text: the log package writes each call once, and the scrubber
+// passes it on whole. Only its first line is read for the broker and bridge state. Later
+// lines are the rest of a message that had a line break in it, which may carry text from a
+// client or the network (pion repeats bad SDP input in its errors), so they never count.
 func (s *logSink) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	var buf bytes.Buffer
-	for _, line := range strings.Split(string(p), "\n") {
+	for i, line := range strings.Split(string(p), "\n") {
 		line = strings.TrimRight(line, "\r")
 		if line == "" || line[0] == '\t' || line[0] == ' ' {
 			continue // continuation of a multi-line message (SDP bodies)
 		}
 		msg := logTimestamp.ReplaceAllString(line, "")
-		if s.st != nil {
+		if s.st != nil && i == 0 {
 			s.sniff(msg)
 		}
 		if dropLine(msg) {
@@ -165,14 +169,34 @@ func dropLine(msg string) bool {
 	return strings.Contains(msg, "Removed candidate") || strings.Contains(msg, "a=candidate")
 }
 
+// The whole lines upstream's proxy/lib (v2.15.4) prints when the broker or the NAT probe
+// answers with an HTTP status other than 200 (SignalingServer.Post's error, wrapped by
+// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each leaves a
+// connection open in the library (host.go). They are matched whole, from start to end, so a
+// line that only quotes this text (an error repeating a client's input) is not counted.
+var httpErrorLines = []*regexp.Regexp{
+	regexp.MustCompile(`^Error polling broker: remote returned status code [0-9]{3}$`),
+	regexp.MustCompile(`^error sending answer to client through broker: error sending answer to broker: remote returned status code [0-9]{3}$`),
+	regexp.MustCompile(`^Error checking NAT type: an error occurred during connectivity evaluation with (strict|moderate) connectivity helper: Error polling probe: remote returned status code [0-9]{3}$`),
+	regexp.MustCompile(`^Periodic probetest failed: an error occurred during connectivity evaluation with (strict|moderate) connectivity helper: Error polling probe: remote returned status code [0-9]{3}, retaining current NAT type: [a-z]+$`),
+}
+
+func isHTTPErrorLine(msg string) bool {
+	for _, re := range httpErrorLines {
+		if re.MatchString(msg) {
+			return true
+		}
+	}
+	return false
+}
+
 // sniff reads the fixed message prefixes upstream's proxy/lib prints (v2.15.4).
 func (s *logSink) sniff(msg string) {
 	now := time.Now
 	if s.now != nil {
 		now = s.now
 	}
-	// every error answer from the broker or the probe leaves a connection open (host.go)
-	if strings.Contains(msg, "remote returned status code") {
+	if isHTTPErrorLine(msg) {
 		s.st.httpError()
 	}
 	switch {

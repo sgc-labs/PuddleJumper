@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
 )
 
 // A host without a proxy run: the decisions only.
@@ -111,11 +113,55 @@ func TestHostReload(t *testing.T) {
 	if h.cfg.Capacity != 3 || h.restartWanted {
 		t.Fatalf("Capacity %d, restart %v", h.cfg.Capacity, h.restartWanted)
 	}
+	// with a run that is already stopping, the next run takes it: no second restart
+	h.cur = &proxyRun{gen: 1, stopped: true}
+	write("MetricsPort=9981\nCapacity=4\nCapGB=1\n")
+	h.reload()
+	if h.restartWanted {
+		t.Fatal("a Capacity change while the run was stopping asked for another restart")
+	}
 	// with a run, it restarts it
 	h.cur = &proxyRun{gen: 1}
 	write("MetricsPort=9981\nCapacity=5\nCapGB=1\n")
 	h.reload()
 	if !h.restartWanted {
 		t.Fatal("a Capacity change during a run did not ask for a restart")
+	}
+}
+
+// People now goes to 0 as soon as a run is told to stop or ends by itself, and that run's
+// later client events are not counted.
+func TestHostPeopleNowClearedWhenRunEnds(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	for _, how := range []string{"stopped", "ended by itself"} {
+		h := testHost(t, "MetricsPort=9981\n", now)
+		h.runEv = make(chan runEvent, 4)
+		h.status.newRun()
+		lis := &runListener{h: h, gen: 1}
+		h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true}
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+		lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+		h.status.setState(h.state())
+		if v := h.status.View(); v.Clients != 2 || v.State != StateRunning {
+			t.Fatalf("%s: people now %d in state %s before, want 2 and running", how, v.Clients, v.State)
+		}
+		if how == "stopped" {
+			h.detach(h.cur) // what stopRun does before the library's Stop
+			h.cur.stopped = true
+		} else {
+			h.runEvent(runEvent{gen: 1, kind: evExited})
+		}
+		h.status.setState(h.state()) // starting (the restart gap) or error
+		if v := h.status.View(); v.Clients != 0 || v.State == StateRunning {
+			t.Fatalf("%s: people now %d in state %s, want 0", how, v.Clients, v.State)
+		}
+		lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+		lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+		if c := h.status.View().Clients; c != 0 {
+			t.Fatalf("%s: a late event of the ended run counted: %d", how, c)
+		}
 	}
 }

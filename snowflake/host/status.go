@@ -86,6 +86,14 @@ func (s *Status) newRun() {
 	s.mu.Unlock()
 }
 
+// clearClients sets people now to 0 when a run is stopped or ends by itself: its clients
+// are being dropped, and their close events are no longer counted.
+func (s *Status) clearClients() {
+	s.mu.Lock()
+	s.connected, s.over = 0, 0
+	s.mu.Unlock()
+}
+
 func (s *Status) setNAT(t string) {
 	s.mu.Lock()
 	s.nat = t

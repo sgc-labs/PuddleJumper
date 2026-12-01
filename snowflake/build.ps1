@@ -3,24 +3,31 @@
 # Builds midway-snowflake.exe reproducibly, twice, and fails unless both builds give the same
 # bytes and those bytes match snowflake\SHA256SUMS (issue #125).
 #
-# - Toolchain: Go 1.27.4 windows-amd64, the zip's SHA-256 pinned below. -GoRoot reuses a
-#   toolchain already unpacked from that zip (its "go version" must say go1.27.4
-#   windows/amd64); otherwise the zip is taken from -GoZip, or from .build\snowflake\dl, or
-#   downloaded from go.dev, and its hash checked before it is unpacked.
+# - Toolchain: Go 1.27.4 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
+#   -GoZip, or .build\snowflake\dl, or is downloaded from go.dev when neither has it. Every
+#   run hashes the zip and unpacks it from the same open, write-locked file into a fresh
+#   .build\snowflake\go, so the compiler, its tools and the standard library sources are
+#   always the pinned zip's, whatever was left in .build before.
 # - Modules: pinned by snowflake\host\go.mod and go.sum (-mod=readonly), fetched through Go's
 #   module proxy and checked against Go's checksum database. Each build starts with empty
 #   module and build caches of its own under .build\snowflake (the repository ignores it).
 # - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
-#   the exe and every commit changes its hash), -ldflags "-s -w -buildid=".
-# - Writes snowflake\midway-snowflake.exe (not tracked) and, when it is missing or with
-#   -Update, snowflake\SHA256SUMS. Runs go vet and the unit tests unless -NoTest.
+#   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
+#   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
+# - Writes snowflake\midway-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
+#   and notice files of Go and of every module in the exe, as `go version -m` lists them),
+#   which ship together and are not tracked: the notices quote the modules' copyright lines
+#   word for word, e-mail addresses included, which the repository's personal-data check
+#   refuses. SHA256SUMS pins both files' hashes instead. When missing or with -Update it
+#   writes snowflake\SHA256SUMS and snowflake\LICENSE-snowflake.txt (the Tor Project's
+#   licence for the proxy library); without -Update both must match what is there. Runs go
+#   vet and the unit tests unless -NoTest.
 # - Runs as the signed-in user, never elevated. Nothing here contacts anything but go.dev
-#   (only when the toolchain is missing), proxy.golang.org and sum.golang.org.
+#   (only when the zip is missing), proxy.golang.org and sum.golang.org.
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoRoot <dir>] [-Update] [-NoTest]
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update] [-NoTest]
 
 param(
-    [string]$GoRoot = '',
     [string]$GoZip = '',
     [switch]$Update,
     [switch]$NoTest
@@ -32,12 +39,15 @@ $GoVersion = '1.27.4'
 $GoZipName = "go$GoVersion.windows-amd64.zip"
 $GoZipSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
 $ExeName = 'midway-snowflake.exe'
+$SnowflakeModule = 'gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2'
 
 $here = $PSScriptRoot
 $repo = [IO.Path]::GetFullPath((Join-Path $here '..'))
 $hostDir = Join-Path $here 'host'
 $work = Join-Path $repo '.build\snowflake'
 $sumsPath = Join-Path $here 'SHA256SUMS'
+$noticesPath = Join-Path $here 'THIRD-PARTY-NOTICES.txt'
+$licencePath = Join-Path $here 'LICENSE-snowflake.txt'
 
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 if (([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -52,40 +62,38 @@ function Remove-Tree([string]$Path) {
     if (Test-Path -LiteralPath $Path) { Remove-Item -LiteralPath $Path -Recurse -Force }
 }
 
-# ---- the toolchain ----
+# ---- the toolchain: always the pinned zip, unpacked afresh ----
 function Get-GoExe {
-    if ($GoRoot) {
-        $exe = Join-Path $GoRoot 'bin\go.exe'
-        if (-not (Test-Path -LiteralPath $exe)) { throw "No go.exe in $GoRoot\bin." }
-    } else {
-        $root = Join-Path $work 'go'
-        $exe = Join-Path $root 'go\bin\go.exe'
-        $marker = Join-Path $root 'verified-sha256.txt'
-        $ok = (Test-Path -LiteralPath $exe) -and (Test-Path -LiteralPath $marker) -and
-              ((Get-Content -LiteralPath $marker -Raw).Trim() -eq $GoZipSha256)
-        if (-not $ok) {
-            $zip = $GoZip
-            if (-not $zip) {
-                $dl = Join-Path $work 'dl'
-                $zip = Join-Path $dl $GoZipName
-                if (-not (Test-Path -LiteralPath $zip)) {
-                    New-Item -ItemType Directory -Force -Path $dl | Out-Null
-                    Write-Host "Downloading $GoZipName from go.dev..."
-                    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-                    Invoke-WebRequest -UseBasicParsing -Uri "https://go.dev/dl/$GoZipName" -OutFile $zip
-                }
-            }
-            $got = Get-Sha256 $zip
-            if ($got -ne $GoZipSha256) {
-                throw "$zip has SHA-256 $got, not the pinned $GoZipSha256. Nothing was unpacked."
-            }
-            Remove-Tree $root
-            New-Item -ItemType Directory -Force -Path $root | Out-Null
-            Add-Type -AssemblyName System.IO.Compression.FileSystem
-            [IO.Compression.ZipFile]::ExtractToDirectory($zip, $root)
-            Set-Content -LiteralPath $marker -Value $GoZipSha256 -Encoding Ascii
+    $zip = $GoZip
+    if (-not $zip) {
+        $dl = Join-Path $work 'dl'
+        $zip = Join-Path $dl $GoZipName
+        if (-not (Test-Path -LiteralPath $zip)) {
+            New-Item -ItemType Directory -Force -Path $dl | Out-Null
+            Write-Host "Downloading $GoZipName from go.dev..."
+            [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            Invoke-WebRequest -UseBasicParsing -Uri "https://go.dev/dl/$GoZipName" -OutFile $zip
         }
     }
+    $root = Join-Path $work 'go'
+    Remove-Tree $root
+    New-Item -ItemType Directory -Force -Path $root | Out-Null
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    # one handle for the hash and the unpacking, sharing read only: the bytes unpacked are
+    # the bytes hashed
+    $fs = [IO.File]::Open([IO.Path]::GetFullPath($zip), [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+    try {
+        $sha = [Security.Cryptography.SHA256]::Create()
+        try { $got = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
+        if ($got -ne $GoZipSha256) {
+            throw "$zip has SHA-256 $got, not the pinned $GoZipSha256. Nothing was unpacked."
+        }
+        $fs.Position = 0
+        Write-Host "Unpacking $GoZipName (SHA-256 checked) into $root..."
+        $za = New-Object IO.Compression.ZipArchive($fs, [IO.Compression.ZipArchiveMode]::Read, $true)
+        try { [IO.Compression.ZipFileExtensions]::ExtractToDirectory($za, $root) } finally { $za.Dispose() }
+    } finally { $fs.Dispose() }
+    $exe = Join-Path $root 'go\bin\go.exe'
     $v = (& $exe version) 2>&1 | Out-String
     if ($v.Trim() -ne "go version go$GoVersion windows/amd64") {
         throw "$exe says '$($v.Trim())', not go$GoVersion windows/amd64."
@@ -102,7 +110,7 @@ function Set-BuildEnv([string]$Dir) {
         GONOSUMDB = ''; GONOPROXY = ''; GOPRIVATE = ''; GOINSECURE = ''; GOEXPERIMENT = ''
         CGO_ENABLED = '0'; GOOS = 'windows'; GOARCH = 'amd64'; GOAMD64 = 'v1'
         GOPATH = (Join-Path $Dir 'gopath'); GOMODCACHE = (Join-Path $Dir 'gopath\pkg\mod')
-        GOCACHE = (Join-Path $Dir 'gocache'); GOTMPDIR = ''
+        GOCACHE = (Join-Path $Dir 'gocache'); GOTMPDIR = ''; GOROOT = ''
         # a fresh user configuration folder: Go's telemetry starts in its default local
         # mode there and never uploads
         APPDATA = (Join-Path $Dir 'appdata')
@@ -139,6 +147,74 @@ function Invoke-Build([string]$Go, [int]$N) {
     $out
 }
 
+# ---- the licence notices that go with the exe ----
+# Text files as CRLF, one trailing newline; the repository keeps *.txt as CRLF too.
+function Read-NoticeText([string]$Path) {
+    $t = [IO.File]::ReadAllText($Path) -replace "`r`n", "`n" -replace "`r", "`n"
+    ($t.TrimEnd("`n") -split "`n") -join "`r`n"
+}
+
+# The module cache's folder for a module path or version: capitals become ! and the letter.
+function ConvertTo-ModCachePath([string]$s) {
+    [regex]::Replace($s, '[A-Z]', { param($m) '!' + $m.Value.ToLowerInvariant() })
+}
+
+function Get-LicenceFiles([string]$Dir, [string]$What) {
+    $files = @(Get-ChildItem -LiteralPath $Dir -File |
+        Where-Object { $_.Name -match '^(LICEN[CS]E|COPYING|NOTICE|PATENTS)(\.(txt|md))?$' } |
+        Sort-Object { $_.Name.ToUpperInvariant() })
+    if (-not ($files | Where-Object { $_.Name -notmatch '^(NOTICE|PATENTS)' })) {
+        throw "No licence file for $What in $Dir. Nothing was written."
+    }
+    $files
+}
+
+function Get-Notices([string]$Go, [string]$Exe, [string]$ModCache, [string]$GoRoot) {
+    $mods = @()
+    foreach ($line in (& $Go version -m $Exe)) {
+        $f = $line.Trim() -split "`t"
+        if ($f[0] -eq 'dep') { $mods += , @($f[1], $f[2]) }
+        if ($f[0] -eq '=>') { throw "A replaced module ($line): its licence cannot be found this way." }
+    }
+    if ($LASTEXITCODE -ne 0 -or $mods.Count -eq 0) { throw "go version -m $Exe listed no modules." }
+    $nl = "`r`n"
+    $sb = New-Object Text.StringBuilder
+    [void]$sb.Append("Third-party notices for $ExeName$nl$nl")
+    [void]$sb.Append("$ExeName is Midway's Snowflake host (GPL-3.0-or-later). It contains the Go runtime and$nl")
+    [void]$sb.Append("standard library (go$GoVersion) and the $($mods.Count) Go modules below, each under its own licence, whose$nl")
+    [void]$sb.Append("text follows. snowflake\build.ps1 writes this file from ``go version -m`` and the licence and$nl")
+    [void]$sb.Append("notice files each module ships.$nl")
+    $parts = @(, @("Go (runtime and standard library) go$GoVersion", $GoRoot))
+    foreach ($m in $mods) {
+        $dir = Join-Path $ModCache ((ConvertTo-ModCachePath $m[0]) + '@' + (ConvertTo-ModCachePath $m[1]))
+        $parts += , @("$($m[0]) $($m[1])", $dir)
+    }
+    foreach ($p in $parts) {
+        [void]$sb.Append("$nl$('=' * 78)$nl$($p[0])$nl$('=' * 78)$nl")
+        foreach ($file in (Get-LicenceFiles $p[1] $p[0])) {
+            [void]$sb.Append("$nl--- $($file.Name) ---$nl$nl")
+            [void]$sb.Append((Read-NoticeText $file.FullName) + $nl)
+        }
+    }
+    $snow = @($mods | Where-Object { $_[0] -eq $SnowflakeModule })
+    if ($snow.Count -ne 1) { throw "$SnowflakeModule is not in the exe." }
+    $snowDir = Join-Path $ModCache ((ConvertTo-ModCachePath $SnowflakeModule) + '@' + $snow[0][1])
+    @{ Notices = $sb.ToString(); Licence = (Read-NoticeText (Join-Path $snowDir 'LICENSE')) + $nl }
+}
+
+# Writes Text to Path when it is missing or with -Update; otherwise it must match.
+function Set-PinnedText([string]$Path, [string]$Text, [string]$What) {
+    if ((Test-Path -LiteralPath $Path) -and -not $Update) {
+        if ([IO.File]::ReadAllText($Path) -ne $Text) {
+            throw "$What differs from snowflake\$(Split-Path -Leaf $Path). Run with -Update if the change is intended."
+        }
+        Write-Host "Matches $(Split-Path -Leaf $Path)."
+    } else {
+        [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
+        Write-Host "Wrote $(Split-Path -Leaf $Path)."
+    }
+}
+
 try {
     $go = Get-GoExe
     Write-Host "Toolchain: $go"
@@ -159,19 +235,17 @@ try {
         Invoke-Go $go @('test', '-count=1', '.')
     }
 
-    $line = "$ha  $ExeName"
-    if ((Test-Path -LiteralPath $sumsPath) -and -not $Update) {
-        $pinned = (Get-Content -LiteralPath $sumsPath -Raw).Trim()
-        if ($pinned -ne $line) {
-            throw "The build gives $ha, but SHA256SUMS says '$pinned'. Run with -Update if the change is intended."
-        }
-        Write-Host 'Matches SHA256SUMS.'
-    } else {
-        [IO.File]::WriteAllText($sumsPath, "$line`n", [Text.Encoding]::ASCII)
-        Write-Host "Wrote SHA256SUMS: $line"
-    }
+    Set-BuildEnv (Join-Path $work 'run1')
+    $n = Get-Notices $go $a (Join-Path $work 'run1\gopath\pkg\mod') (Split-Path -Parent (Split-Path -Parent $go))
+    $noticesBytes = (New-Object Text.UTF8Encoding($false)).GetBytes($n.Notices)
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { $hn = -join ($sha.ComputeHash($noticesBytes) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
+    Write-Host "Notices: $hn ($($noticesBytes.Length) bytes)"
+    Set-PinnedText $sumsPath "$ha  $ExeName`n$hn  THIRD-PARTY-NOTICES.txt`n" "The build's SHA-256s ($ha, $hn)"
+    Set-PinnedText $licencePath $n.Licence "The proxy library's licence"
+    [IO.File]::WriteAllBytes($noticesPath, $noticesBytes)
     Copy-Item -LiteralPath $a -Destination (Join-Path $here $ExeName) -Force
-    Write-Host "Wrote snowflake\$ExeName ($((Get-Item -LiteralPath $a).Length) bytes)."
+    Write-Host "Wrote snowflake\$ExeName ($la bytes) and snowflake\THIRD-PARTY-NOTICES.txt."
 } finally {
     Restore-Env
 }

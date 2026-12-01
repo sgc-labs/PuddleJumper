@@ -248,9 +248,35 @@ func TestSniffer(t *testing.T) {
 	write("Error polling broker: remote returned status code 503")
 	write("Error checking NAT type: an error occurred during connectivity evaluation with strict connectivity helper: Error polling probe: remote returned status code 502")
 	write("error sending answer to client through broker: error sending answer to broker: remote returned status code 500")
+	write("Periodic probetest failed: an error occurred during connectivity evaluation with moderate connectivity helper: Error polling probe: remote returned status code 429, retaining current NAT type: restricted")
 	write("Error polling broker: dial tcp [scrubbed]: connectex: refused")
-	if v := st.View(); v.HTTPErrors != 4 { // the 500 earlier in this test, and these three
-		t.Fatalf("HTTP error answers counted: %d, want 4", v.HTTPErrors)
+	if v := st.View(); v.HTTPErrors != 5 { // the 500 earlier in this test, and these four
+		t.Fatalf("HTTP error answers counted: %d, want 5", v.HTTPErrors)
+	}
+	// Lines that only quote the text are not counted: an error repeating a client's bad
+	// SDP, the text after a line break in one log call (with or without a timestamp), and
+	// anything before or after the exact line.
+	quoted := []string{
+		"error making WebRTC connection: invalid value `b=Error polling broker: remote returned status code 500`",
+		"error making WebRTC connection: x\nError polling broker: remote returned status code 500",
+		"error making WebRTC connection: x\n2026/12/01 13:15:00 Error polling broker: remote returned status code 500",
+		"error making WebRTC connection: x\r2026/12/01 13:15:00 Error polling broker: remote returned status code 500",
+		"Error polling broker: remote returned status code 500 and more",
+		"Error polling broker: remote returned status code 5000",
+		"x Error polling broker: remote returned status code 500",
+		"Error checking NAT type: an error occurred during connectivity evaluation with lax connectivity helper: Error polling probe: remote returned status code 502",
+	}
+	for _, q := range quoted {
+		write(q)
+	}
+	if v := st.View(); v.HTTPErrors != 5 {
+		t.Fatalf("quoted text counted as error answers: %d, want 5", v.HTTPErrors)
+	}
+	// the broker's state is read from the first line only, too
+	write("Poll interval set to 5s")
+	write("error making WebRTC connection: x\nError polling broker: y")
+	if v := st.View(); v.BrokerOK != 1 {
+		t.Fatal("a later line of one log call set the broker's state")
 	}
 }
 

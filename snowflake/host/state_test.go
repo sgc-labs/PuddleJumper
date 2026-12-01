@@ -142,18 +142,92 @@ func TestLedgerClockMovedBack(t *testing.T) {
 	if !l.CapReached(t0) {
 		t.Fatal("not capped")
 	}
-	// the clock goes back into November: the totals are kept and the cap still holds
+	// the clock goes back into November: the totals, the period and the day are kept, and
+	// the cap still holds
 	back := time.Date(2026, 11, 30, 10, 0, 0, 0, loc)
 	if !l.CapReached(back) {
 		t.Fatal("moving the clock back released the cap")
 	}
+	l.Add(back, 10, 10, 1) // traffic while the clock is behind counts into the saved period and day
 	tot, _ := l.Snapshot(back)
-	if tot.MonthInKB != 700000 || tot.DayConn != 4 {
-		t.Fatalf("moving the clock back lost the totals: %+v", tot)
+	if tot.MonthInKB != 700010 || tot.DayConn != 5 || tot.PeriodStart != time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix() || tot.Day != "2026-12-02" {
+		t.Fatalf("moving the clock back changed the totals: %+v", tot)
 	}
-	// and the period ends at its normal end (1 December), not a month later
-	if l.CapReached(time.Date(2026, 12, 1, 0, 0, 0, 0, loc)) {
+	// the clock is corrected: nothing is reset, so the cap still holds (a period or day
+	// that followed the clock back would start again here and release it)
+	for _, fixed := range []time.Time{time.Date(2026, 12, 1, 0, 0, 0, 0, loc), time.Date(2026, 12, 2, 10, 5, 0, 0, loc)} {
+		if !l.CapReached(fixed) {
+			t.Fatalf("%v: the clock's correction released the cap", fixed)
+		}
+		if tot, _ := l.Snapshot(fixed); tot.MonthInKB != 700010 || tot.DayConn != 5 {
+			t.Fatalf("%v: the clock's correction reset the totals: %+v", fixed, tot)
+		}
+	}
+	// the day and the period still start again at their normal ends
+	if tot, _ := l.Snapshot(time.Date(2026, 12, 3, 0, 0, 0, 0, loc)); tot.DayConn != 0 || tot.MonthConn != 5 {
+		t.Fatalf("the next day did not start again: %+v", tot)
+	}
+	if !l.CapReached(time.Date(2026, 12, 31, 23, 59, 59, 0, loc)) {
+		t.Fatal("cap released before the period ended")
+	}
+	if l.CapReached(time.Date(2027, 1, 1, 0, 0, 0, 0, loc)) {
 		t.Fatal("cap not released at the next period start")
+	}
+}
+
+// A PC whose clock battery died: the service starts with an old date, reads the saved
+// totals, saves them again, and only then is the time synced. The cap must hold throughout.
+func TestLedgerClockBehindAcrossRestart(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, loc)
+	l, _ := LoadLedger(path, t0, 1, 1)
+	l.Add(t0, 600000, 400000, 3)
+	if err := l.Save(path, true); err != nil {
+		t.Fatal(err)
+	}
+	old := time.Date(2009, 1, 1, 0, 0, 30, 0, loc)
+	l2, err := LoadLedger(path, old, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l2.CapReached(old) {
+		t.Fatal("an old date at start released the cap")
+	}
+	if err := l2.Save(path, true); err != nil {
+		t.Fatal(err)
+	}
+	synced := time.Date(2026, 12, 2, 10, 1, 0, 0, loc)
+	l3, err := LoadLedger(path, synced, 1, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !l3.CapReached(synced) {
+		t.Fatal("the cap was released after the clock was synced")
+	}
+	if tot, _ := l3.Snapshot(synced); tot.MonthInKB != 600000 || tot.DayConn != 3 || tot.Day != "2026-12-02" {
+		t.Fatalf("totals after the restart and the sync: %+v", tot)
+	}
+}
+
+// The other way round: a clock that was ahead and is put back leaves the period in the
+// future. It is kept (see state.go), and changing CapDay starts it again from the clock.
+func TestLedgerClockAheadThenBack(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	ahead := time.Date(2027, 6, 10, 12, 0, 0, 0, loc)
+	l := NewLedger(ahead, 1, 1)
+	l.Add(ahead, 1000000, 0, 1)
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, loc)
+	if !l.CapReached(now) {
+		t.Fatal("the period from the future was dropped")
+	}
+	l.SetCap(now, 1, 2)
+	tot, _ := l.Snapshot(now)
+	if tot.PeriodStart != time.Date(2026, 12, 2, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2026-12-10" || tot.DayConn != 1 {
+		t.Fatalf("a new CapDay did not start the period from the clock: %+v", tot)
+	}
+	if l.CapReached(time.Date(2027, 1, 2, 0, 0, 0, 0, loc)) {
+		t.Fatal("cap not released at the end of the period counted from the clock")
 	}
 }
 
