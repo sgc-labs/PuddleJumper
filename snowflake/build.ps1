@@ -22,7 +22,9 @@
 #   writes snowflake\SHA256SUMS and snowflake\LICENSE-snowflake.txt (the Tor Project's
 #   licence for the proxy library); without -Update both must match what is there. Runs go
 #   vet and the unit tests unless -NoTest.
-# - Runs as the signed-in user, never elevated. Nothing here contacts anything but go.dev
+# - Runs as the signed-in user, never elevated. The one exception is GitHub's own machines
+#   (GITHUB_ACTIONS=true, .github\workflows\snowflake.yml), which run every job as
+#   administrator and are thrown away after it. Nothing here contacts anything but go.dev
 #   (only when the zip is missing), proxy.golang.org and sum.golang.org.
 #
 # Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update] [-NoTest]
@@ -50,7 +52,8 @@ $noticesPath = Join-Path $here 'THIRD-PARTY-NOTICES.txt'
 $licencePath = Join-Path $here 'LICENSE-snowflake.txt'
 
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
-if (([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+$elevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+if ($elevated -and $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Run this build as yourself, not as administrator: it needs no rights and its caches should belong to you.'
 }
 
@@ -72,6 +75,8 @@ function Get-GoExe {
             New-Item -ItemType Directory -Force -Path $dl | Out-Null
             Write-Host "Downloading $GoZipName from go.dev..."
             [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+            # Windows PowerShell's progress bar slows a large download many times over
+            $ProgressPreference = 'SilentlyContinue'
             Invoke-WebRequest -UseBasicParsing -Uri "https://go.dev/dl/$GoZipName" -OutFile $zip
         }
     }
