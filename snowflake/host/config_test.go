@@ -4,6 +4,8 @@
 package main
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -119,5 +121,31 @@ func TestConfigSizeLimit(t *testing.T) {
 	}
 	if _, err := ParseConfig([]byte(text + "\n")); err == nil {
 		t.Fatal("4 KB + 1 accepted")
+	}
+}
+
+// The files Midway's setup and settings tools write (tools\MidwaySnowflake.ps1, New-SnowflakeConf):
+// tests\Test-Midway.ps1 checks that New-SnowflakeConf gives these bytes, and this test that the
+// host reads them as meant, so the two sides cannot drift apart.
+func TestConfigMidwayWritten(t *testing.T) {
+	for _, tc := range []struct {
+		file string
+		want Config
+	}{
+		{"midway-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true}},
+		{"midway-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false,
+			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
+	} {
+		data, err := os.ReadFile(filepath.Join("testdata", tc.file))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c, err := ParseConfig(data)
+		if err != nil {
+			t.Fatalf("%s: %v", tc.file, err)
+		}
+		if c != tc.want {
+			t.Fatalf("%s: got %+v, want %+v", tc.file, c, tc.want)
+		}
 	}
 }
