@@ -1,0 +1,142 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Puddle Jumper icon set</title>
+<style>
+html,body{margin:0;background:#2A2D31;font:12px/1.3 "Segoe UI",sans-serif;color:#C9CDD2}
+body{padding:16px;width:1240px}
+h2{font-size:13px;font-weight:600;margin:14px 0 6px;color:#E6E8EB}
+.pair{display:flex;gap:12px}
+.pair.fam{flex-direction:column}
+.tile{flex:1;border-radius:8px;padding:14px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end}
+.col{flex-direction:column;align-items:flex-start}
+.light{background:#F3F3F3;color:#555}.dark{background:#202020;color:#999}
+figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:4px}
+figcaption{font-size:10px}
+.px,canvas{image-rendering:pixelated}
+.dark .mono{filter:invert(1)}
+.bar{display:flex;gap:0;align-items:center;height:48px;padding:0 8px;border-radius:6px}
+.slot{width:40px;height:40px;display:flex;align-items:center;justify-content:center}
+.ref{width:16px;height:16px;box-sizing:border-box;border:2px solid currentColor;border-radius:50%}
+.task{display:flex;align-items:center;gap:0;height:48px;padding:0 10px;border-radius:6px;width:100%;box-sizing:border-box}
+.light .task{background:#E8E8E8;color:#1b1b1b}.dark .task{background:#1C1C1C;color:#fff}
+.task .sep{width:1px;height:24px;background:currentColor;opacity:.2;margin:0 8px}
+.task .clock{margin-left:auto;font-size:12px;opacity:.8}
+.grp{display:flex;gap:10px;align-items:flex-end;padding-right:18px}
+.name{font-size:10px;opacity:.8}
+</style></head><body>
+
+<h2>App icon (mark.svg); mark-48.svg and mark-32.svg enlarged to 192</h2>
+<div class="pair">
+ <div class="tile light"><figure><img src="mark.svg" width="256"><figcaption>mark.svg</figcaption></figure><figure><img src="mark-48.svg" width="192"><figcaption>mark-48.svg (vector, heavier)</figcaption></figure><figure><img class="px" src="mark-32.svg" width="192"><figcaption>mark-32.svg 6x (pixel map)</figcaption></figure></div>
+ <div class="tile dark"><figure><img src="mark.svg" width="256"><figcaption>mark.svg</figcaption></figure><figure><img src="mark-48.svg" width="192"><figcaption>mark-48.svg</figcaption></figure><figure><img class="px" src="mark-32.svg" width="192"><figcaption>mark-32.svg 6x</figcaption></figure></div>
+</div>
+
+<h2>.ico entries at 1x (png/icon-N.png; 16 / 20 / 24 are tiled so they read on light surfaces too) and 16 / 20 / 24 at 6x</h2>
+<div class="pair">
+ <div class="tile light" id="l1"></div>
+ <div class="tile dark" id="d1"></div>
+</div>
+
+<h2>Tray marks (no tile): light-taskbar variant on the left, dark on the right; 1x, then 8x / 6x / 5x, with the health dot cut-out</h2>
+<div class="pair">
+ <div class="tile light" id="l4"></div>
+ <div class="tile dark" id="d4"></div>
+</div>
+
+<h2>Tray at 1x in a taskbar strip, next to a centred 16 px reference glyph (normal, warn, problem)</h2>
+<div class="pair">
+ <div class="tile light"><div class="bar" id="lbar" style="color:#1b1b1b"></div></div>
+ <div class="tile dark"><div class="bar" id="dbar" style="color:#fff"></div></div>
+</div>
+
+<h2>Single colour (high contrast): mark-mono.svg and mark-mono-16 / 20 / 24 (1x and 6x), black on light, white on dark</h2>
+<div class="pair">
+ <div class="tile light" id="lm"></div>
+ <div class="tile dark" id="dm"></div>
+</div>
+
+<h2>Lockups (outlined wordmark on two lines, tile on Midway's left edge)</h2>
+<div class="pair">
+ <div class="tile light"><img src="lockup-light.svg" width="560" style="outline:1px dashed #bbb"></div>
+ <div class="tile dark"><img src="lockup.svg" width="560" style="outline:1px dashed #444"></div>
+</div>
+
+<h2>The family: Midway, MALP and Puddle Jumper (PJ) at 64 / 32 / 24 / 16 (.ico entries), then the three tray marks in a mock taskbar at 1x and 4x</h2>
+<div class="pair fam">
+ <div class="tile light col" id="lp"></div>
+ <div class="tile dark col" id="dp"></div>
+</div>
+
+<h2>The family: the three lockups stacked (tiles share a left edge)</h2>
+<div class="pair">
+ <div class="tile light col"><img src="../logo/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="../logo-malp/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="lockup-light.svg" width="560" style="outline:1px dashed #bbb"></div>
+ <div class="tile dark col"><img src="../logo/lockup.svg" width="560" style="outline:1px dashed #444"><img src="../logo-malp/lockup.svg" width="560" style="outline:1px dashed #444"><img src="lockup.svg" width="560" style="outline:1px dashed #444"></div>
+</div>
+
+<script>
+const sizes=[16,20,24,32,40,48,64,128,256];
+for (const id of ['l1','d1']) {
+  const t=document.getElementById(id);
+  for (const n of sizes) t.insertAdjacentHTML('beforeend',`<figure><img src="png/icon-${n}.png" width="${n}" height="${n}"><figcaption>${n}</figcaption></figure>`);
+  for (const n of [16,20,24]) t.insertAdjacentHTML('beforeend',`<figure><img class="px" src="png/icon-${n}.png" width="${n*6}" height="${n*6}"><figcaption>icon-${n} 6x</figcaption></figure>`);
+}
+for (const id of ['lm','dm']) {
+  const t=document.getElementById(id);
+  t.insertAdjacentHTML('beforeend',`<img class="mono" src="mark-mono.svg" width="96">`);
+  for (const n of [16,20,24]) t.insertAdjacentHTML('beforeend',`<figure><img class="mono" src="mark-mono-${n}.svg" width="${n}"><figcaption>${n}</figcaption></figure>`);
+  for (const n of [16,20,24]) t.insertAdjacentHTML('beforeend',`<figure><img class="mono px" src="mark-mono-${n}.svg" width="${n*6}"><figcaption>mono-${n} 6x</figcaption></figure>`);
+}
+function load(src){return new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=src;});}
+// tray composite: clear disc r 4.4 at (12.2,12.2) on the 16 grid, dot r 3.1, fine dark edge (as New-TrayIcon)
+async function tray(src,n,state,zoom){
+  const c=document.createElement('canvas');c.width=n;c.height=n;c.style.width=(n*zoom)+'px';c.style.height=(n*zoom)+'px';
+  const g=c.getContext('2d');g.drawImage(await load(src),0,0,n,n);
+  if(state){const s=n/16,cx=12.2*s,cy=12.2*s;
+    g.globalCompositeOperation='destination-out';g.beginPath();g.arc(cx,cy,4.4*s,0,7);g.fill();
+    g.globalCompositeOperation='source-over';g.fillStyle=state==='warn'?'#F2B84B':'#FF6B6B';g.beginPath();g.arc(cx,cy,3.1*s,0,7);g.fill();
+    g.strokeStyle='rgba(58,42,16,.55)';g.lineWidth=Math.max(1,0.9*s);g.stroke();}
+  return c;
+}
+function fig(el,cap){const f=document.createElement('figure');f.appendChild(el);f.insertAdjacentHTML('beforeend',`<figcaption>${cap}</figcaption>`);return f;}
+(async()=>{
+  for (const [id,suf] of [['l4','-light'],['d4','']]){
+    const t=document.getElementById(id);
+    for (const n of [16,20,24]) for (const st of [null,'warn']) t.appendChild(fig(await tray(`mark-${n}${suf}.svg`,n,st,1),`${n} ${st||''}`));
+    for (const [n,st,z] of [[16,null,8],[16,'problem',8],[20,null,6],[24,null,5],[24,'warn',5]])
+      t.appendChild(fig(await tray(`mark-${n}${suf}.svg`,n,st,z),`mark-${n}${suf} ${st||''} ${z}x`));
+  }
+  for (const [id,suf] of [['lbar','-light'],['dbar','']]){
+    const b=document.getElementById(id);
+    const add=el=>{const s=document.createElement('div');s.className='slot';s.appendChild(el);b.appendChild(s);};
+    const ref=()=>{const d=document.createElement('div');d.className='ref';return d;};
+    add(ref()); add(await tray(`mark-16${suf}.svg`,16,null,1)); add(ref()); add(await tray(`mark-16${suf}.svg`,16,'warn',1)); add(ref()); add(await tray(`mark-16${suf}.svg`,16,'problem',1)); add(ref());
+  }
+  // the family
+  const M='../logo/', A='../logo-malp/';
+  for (const [id,suf] of [['lp','-light'],['dp','']]){
+    const t=document.getElementById(id);
+    const row=document.createElement('div');row.style.cssText='display:flex;gap:16px;align-items:flex-end';t.appendChild(row);
+    for (const n of [64,32,24,16]) {
+      const g=document.createElement('div');g.className='grp';
+      for (const [app,dir] of [['Midway',M],['MALP',A],['PJ','']]) {
+        const i=new Image();i.src=`${dir}png/icon-${n}.png`;i.width=n;i.height=n;g.appendChild(fig(i,`${app} ${n}`));
+      }
+      row.appendChild(g);
+    }
+    const bar=document.createElement('div');bar.className='task';t.appendChild(bar);
+    const slot=el=>{const s=document.createElement('div');s.className='slot';s.appendChild(el);bar.appendChild(s);};
+    slot(document.createTextNode('˄'));
+    for (const dir of [M,A,'']) slot(await tray(`${dir}mark-16${suf}.svg`,16,null,1));
+    slot(await tray(`${M}mark-16${suf}.svg`,16,'warn',1)); slot(await tray(`${A}mark-16${suf}.svg`,16,'problem',1)); slot(await tray(`mark-16${suf}.svg`,16,'warn',1));
+    const sp=document.createElement('div');sp.className='sep';bar.appendChild(sp);
+    for (const dir of [M,A,'']) { const i=new Image();i.src=`${dir}png/icon-24.png`;i.width=24;slot(i); }
+    bar.insertAdjacentHTML('beforeend','<div class="clock">12:04</div>');
+    const big=document.createElement('div');big.className='task';big.style.height='88px';t.appendChild(big);
+    for (const [src,st] of [[`${M}mark-16${suf}.svg`,null],[`${A}mark-16${suf}.svg`,null],[`mark-16${suf}.svg`,null],[`mark-16${suf}.svg`,'problem']]) {
+      const s=document.createElement('div');s.style.cssText='width:84px;display:flex;justify-content:center';s.appendChild(await tray(src,16,st,4));big.appendChild(s);
+    }
+    big.insertAdjacentHTML('beforeend','<div class="name" style="margin-left:8px">16 px tray marks at 4x: Midway, MALP, Puddle Jumper, Puddle Jumper problem</div>');
+  }
+  document.title='ready';
+})();
+</script>
+</body></html>

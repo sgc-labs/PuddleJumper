@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>Puddle Jumper</title>
+  <!-- Single colour (currentColor) for high contrast: the ring and the craft; the band and the underside's edge are real cut-outs (mask). -->
+  <defs>
+    <mask id="cuts" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256">
+      <rect width="256" height="256" fill="#fff"/>
+      <g transform="translate(139.4 94.6) rotate(-45)" fill="#000"><rect x="-12" y="-30" width="7" height="38"/><rect x="-50" y="5.5" width="110" height="5"/></g>
+    </mask>
+  </defs>
+  <g fill="currentColor">
+    <ellipse cx="80" cy="154" rx="50" ry="20" transform="rotate(45 80 154)" fill="none" stroke="currentColor" stroke-width="11"/>
+    <g mask="url(#cuts)">
+      <g transform="translate(139.4 94.6) rotate(-45)"><path d="M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z"/></g>
+    </g>
+  </g>
+</svg>

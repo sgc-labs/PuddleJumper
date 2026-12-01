@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200">
+<style>
+@keyframes pj-in{from{opacity:0}to{opacity:1}}
+@keyframes pj-wh{to{fill:#E6EAEE}}
+@keyframes pj-fa0{from{transform:translate(0,-54px)}to{transform:translate(0,190px)}}
+@keyframes pj-sw0{from{transform:translate(-5px,0)}to{transform:translate(5px,0)}}
+@keyframes pj-o0{to{fill-opacity:0.85}}
+.pj-f0{animation:pj-fa0 15s linear -3.32s infinite}
+.pj-w0{animation:pj-sw0 6.5s ease-in-out -3.25s infinite alternate,pj-o0 4s ease-in-out 0s forwards}
+@keyframes pj-fa1{from{transform:translate(0,-28px)}to{transform:translate(0,216px)}}
+@keyframes pj-sw1{from{transform:translate(-4px,0)}to{transform:translate(4px,0)}}
+@keyframes pj-o1{to{fill-opacity:0.7}}
+.pj-f1{animation:pj-fa1 21s linear -2.41s infinite}
+.pj-w1{animation:pj-sw1 5.5s ease-in-out -8.25s infinite alternate,pj-o1 4s ease-in-out 0s forwards}
+@keyframes pj-fa2{from{transform:translate(0,-208px)}to{transform:translate(0,36px)}}
+@keyframes pj-sw2{from{transform:translate(-4.5px,0)}to{transform:translate(4.5px,0)}}
+@keyframes pj-o2{to{fill-opacity:0.65}}
+.pj-f2{animation:pj-fa2 23.5s linear -20.033s infinite}
+.pj-w2{animation:pj-sw2 7s ease-in-out -3.5s infinite alternate,pj-o2 4s ease-in-out 0s forwards}
+@keyframes pj-fa3{from{transform:translate(0,-122px)}to{transform:translate(0,122px)}}
+@keyframes pj-sw3{from{transform:translate(-4px,0)}to{transform:translate(4px,0)}}
+@keyframes pj-o3{to{fill-opacity:0.65}}
+.pj-f3{animation:pj-fa3 22.5s linear -11.25s infinite}
+.pj-w3{animation:pj-sw3 6s ease-in-out -9s infinite alternate,pj-o3 4s ease-in-out 0s forwards}
+@keyframes pj-fa4{from{transform:translate(0,-216px)}to{transform:translate(0,28px)}}
+@keyframes pj-sw4{from{transform:translate(-5.5px,0)}to{transform:translate(5.5px,0)}}
+@keyframes pj-o4{to{fill-opacity:0.8}}
+.pj-f4{animation:pj-fa4 18s linear -15.934s infinite}
+.pj-w4{animation:pj-sw4 7.5s ease-in-out -3.75s infinite alternate,pj-o4 4s ease-in-out 0s forwards}
+@keyframes pj-fa5{from{transform:translate(0,-144px)}to{transform:translate(0,100px)}}
+@keyframes pj-sw5{from{transform:translate(-4.5px,0)}to{transform:translate(4.5px,0)}}
+.pj-f5{animation:pj-fa5 24.5s linear -14.459s infinite}
+.pj-w5{animation:pj-sw5 6.25s ease-in-out -9.375s infinite alternate,pj-in 4s ease-in-out 0s forwards}
+@keyframes pj-fa6{from{transform:translate(0,-86px)}to{transform:translate(0,158px)}}
+@keyframes pj-sw6{from{transform:translate(-5px,0)}to{transform:translate(5px,0)}}
+.pj-f6{animation:pj-fa6 19.5s linear -6.873s infinite}
+.pj-w6{animation:pj-sw6 8s ease-in-out -4s infinite alternate,pj-in 4s ease-in-out 0s forwards}
+@keyframes pj-fa7{from{transform:translate(0,-34px)}to{transform:translate(0,210px)}}
+@keyframes pj-sw7{from{transform:translate(-4px,0)}to{transform:translate(4px,0)}}
+.pj-f7{animation:pj-fa7 25s linear -3.484s infinite}
+.pj-w7{animation:pj-sw7 6.75s ease-in-out -10.125s infinite alternate,pj-in 4s ease-in-out 0s forwards}
+@keyframes pj-fa8{from{transform:translate(0,-180px)}to{transform:translate(0,64px)}}
+@keyframes pj-sw8{from{transform:translate(-6px,0)}to{transform:translate(6px,0)}}
+.pj-f8{animation:pj-fa8 17s linear -12.541s infinite}
+.pj-w8{animation:pj-sw8 7.25s ease-in-out -3.625s infinite alternate,pj-in 4s ease-in-out 0s forwards}
+@keyframes pj-fa9{from{transform:translate(0,-64px)}to{transform:translate(0,180px)}}
+@keyframes pj-sw9{from{transform:translate(-4.5px,0)}to{transform:translate(4.5px,0)}}
+.pj-f9{animation:pj-fa9 20s linear -5.246s infinite}
+.pj-w9{animation:pj-sw9 5.75s ease-in-out -8.625s infinite alternate,pj-in 4s ease-in-out 0s forwards}
+@keyframes pj-cr{0%,4.167%{transform:translate(-100.409px,100.409px);animation-timing-function:cubic-bezier(.2,.7,.3,1)}16.667%,83.333%{transform:none;animation-timing-function:cubic-bezier(.45,0,.8,.7)}98.333%,100%{transform:translate(111.723px,-111.723px)}}
+@keyframes pj-bob{0%,33.333%{transform:none}50%{transform:translate(0,-.6px)}66.667%,100%{transform:none}}
+@keyframes pj-gl{0%,2.917%{opacity:0}6.667%{opacity:.3}19.167%,100%{opacity:0}}
+.pj-x,.pj-glow{opacity:0}
+.pj-sky{animation:pj-wh 4s ease-in-out 0s forwards}
+.pj-cr{animation:pj-cr 12s linear -3s infinite}
+.pj-bob{animation:pj-bob 12s ease-in-out -3s infinite}
+.pj-glow{animation:pj-gl 12s ease-in-out -3s infinite}
+@media (prefers-reduced-motion:reduce){.pj-sky,.pj-f,.pj-w,.pj-cr,.pj-bob,.pj-glow{animation:none}.pj-x,.pj-glow{display:none}.pj-sky,.pj-hull{clip-path:none;mask:none}}
+</style>
+  <title>Puddle Jumper</title>
+  <!-- Puddle Jumper lockup, for dark backgrounds, with its motion (build-animated.ps1); still when reduced motion is asked for. Tile left edge 48.38 as Midway's, right margin 61.42; wordmark ink from y 11.43 to 188.57. -->
+  <g transform="translate(35.38 -4) scale(0.8125)">
+  <!-- Out of the gate: a gate seen at an angle, its ring warming from blue to orange, its surface flat and still; a light craft with a slate underside, well out of it and heading for the top-right. Bottom-right stays clear. -->
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#1E2227"/>
+  <rect x="17" y="17" width="222" height="222" rx="51" fill="none" stroke="#2B3037" stroke-width="2"/>
+  <clipPath id="d-pj-in"><rect x="18" y="18" width="220" height="220" rx="50"/></clipPath>
+  <mask id="d-pj-hz" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect width="256" height="256" fill="#fff"/><ellipse cx="80" cy="154" rx="46" ry="16" transform="rotate(45 80 154)"/></mask>
+  <g class="pj-sky" fill="#A3A9AF" clip-path="url(#d-pj-in)" mask="url(#d-pj-hz)"><g class="pj-f pj-f0"><circle class="pj-w pj-w0" cx="54" cy="60" r="2.6" fill-opacity="0.75"/></g><g class="pj-f pj-f1"><circle class="pj-w pj-w1" cx="122" cy="34" r="1.6" fill-opacity="0.45"/></g><g class="pj-f pj-f2"><circle class="pj-w pj-w2" cx="36" cy="214" r="1.4" fill-opacity="0.35"/></g><g class="pj-f pj-f3"><circle class="pj-w pj-w3" cx="222" cy="128" r="1.4" fill-opacity="0.35"/></g><g class="pj-f pj-f4"><circle class="pj-w pj-w4" cx="140" cy="222" r="2" fill-opacity="0.55"/></g><g class="pj-f pj-f5"><circle class="pj-w pj-w5 pj-x" cx="80" cy="150" r="1.5" fill-opacity="0.7"/></g><g class="pj-f pj-f6"><circle class="pj-w pj-w6 pj-x" cx="100" cy="92" r="1.8" fill-opacity="0.75"/></g><g class="pj-f pj-f7"><circle class="pj-w pj-w7 pj-x" cx="166" cy="40" r="1.4" fill-opacity="0.65"/></g><g class="pj-f pj-f8"><circle class="pj-w pj-w8 pj-x" cx="192" cy="186" r="2" fill-opacity="0.8"/></g><g class="pj-f pj-f9"><circle class="pj-w pj-w9 pj-x" cx="206" cy="70" r="1.6" fill-opacity="0.7"/></g></g>
+  <defs>
+    <!-- in the ring's turned frame: on screen it runs left (blue, x 23) to right (orange, x 137) -->
+    <linearGradient id="d-bo" gradientUnits="userSpaceOnUse" x1="40" y1="194" x2="120" y2="114"><stop offset="0" stop-color="#338CED"/><stop offset="1" stop-color="#E76624"/></linearGradient>
+  </defs>
+  <ellipse cx="80" cy="154" rx="44.5" ry="14.5" transform="rotate(45 80 154)" fill="#338CED" fill-opacity=".28"/>
+  <ellipse class="pj-glow" cx="80" cy="154" rx="44.5" ry="14.5" transform="rotate(45 80 154)" fill="#8CC2FA"/>
+  <ellipse id="d-ring" cx="80" cy="154" rx="50" ry="20" transform="rotate(45 80 154)" fill="none" stroke="url(#d-bo)" stroke-width="11"/>
+  <clipPath id="d-pj-far"><path d="M-40 34 L200 274 L340 -106 Z"/></clipPath>
+  <g class="pj-hull" clip-path="url(#d-pj-in)"><g clip-path="url(#d-pj-far)"><g class="pj-cr"><g class="pj-bob">
+    <g transform="translate(139.4 94.6) rotate(-45)">
+      <path d="M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z" fill="#F2F4F6"/>
+      <path d="M-46 8 L53 8 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z" fill="#6B737C"/>
+      <rect x="-12" y="-23" width="7" height="31" fill="#6B737C"/>
+    </g>
+  </g></g></g></g>
+</g>
+  <!-- wordmark 'Puddle Jumper' as outlines (Segoe UI Semibold 96 px, letter-spacing -1.5, two lines 84 apart); live-text source: lockup-text.svg -->
+  <path fill="#F2F4F6" d="M275.49 58.12L275.49 82.49L264.38 82.49L264.38 15.27L284.77 15.27C292.49 15.27 298.47 17.07 302.72 20.66C306.97 24.26 309.1 29.32 309.1 35.85C309.1 42.38 306.88 47.72 302.44 51.88C298 56.04 292 58.12 284.44 58.12ZM275.49 24.46L275.49 49.02L282.71 49.02C287.49 49.02 291.13 47.91 293.63 45.69C296.13 43.47 297.38 40.35 297.38 36.32C297.38 28.41 292.79 24.46 283.6 24.46ZM359.63 82.49L348.76 82.49L348.76 74.9L348.57 74.9C345.41 80.71 340.51 83.62 333.85 83.62C322.51 83.62 316.83 76.8 316.83 63.18L316.83 34.49L327.71 34.49L327.71 62.05C327.71 70.68 331.04 74.99 337.69 74.99C340.91 74.99 343.56 73.8 345.64 71.43C347.72 69.05 348.76 65.94 348.76 62.1L348.76 34.49L359.63 34.49ZM415.93 82.49L405.05 82.49L405.05 74.33L404.86 74.33C401.36 80.52 395.97 83.62 388.69 83.62C382.79 83.62 378.06 81.47 374.51 77.17C370.97 72.87 369.19 67.02 369.19 59.62C369.19 51.68 371.15 45.32 375.08 40.54C379 35.76 384.22 33.37 390.76 33.37C397.22 33.37 401.93 35.96 404.86 41.15L405.05 41.15L405.05 11.43L415.93 11.43ZM405.19 60.55L405.19 54.27C405.19 50.87 404.08 47.97 401.86 45.6C399.65 43.22 396.82 42.04 393.38 42.04C389.32 42.04 386.12 43.55 383.79 46.58C381.47 49.62 380.3 53.82 380.3 59.19C380.3 64.07 381.42 67.92 383.65 70.75C385.89 73.58 388.9 74.99 392.68 74.99C396.4 74.99 399.41 73.62 401.72 70.89C404.04 68.15 405.19 64.71 405.19 60.55ZM472.27 82.49L461.4 82.49L461.4 74.33L461.21 74.33C457.71 80.52 452.32 83.62 445.04 83.62C439.13 83.62 434.4 81.47 430.86 77.17C427.31 72.87 425.54 67.02 425.54 59.62C425.54 51.68 427.5 45.32 431.42 40.54C435.34 35.76 440.57 33.37 447.1 33.37C453.57 33.37 458.27 35.96 461.21 41.15L461.4 41.15L461.4 11.43L472.27 11.43ZM461.54 60.55L461.54 54.27C461.54 50.87 460.43 47.97 458.21 45.6C455.99 43.22 453.16 42.04 449.72 42.04C445.66 42.04 442.47 43.55 440.14 46.58C437.81 49.62 436.65 53.82 436.65 59.19C436.65 64.07 437.76 67.92 440 70.75C442.23 73.58 445.24 74.99 449.02 74.99C452.74 74.99 455.75 73.62 458.07 70.89C460.38 68.15 461.54 64.71 461.54 60.55ZM495.9 82.49L484.97 82.49L484.97 11.43L495.9 11.43ZM549.19 61.44L516.47 61.44C516.6 65.88 517.97 69.3 520.58 71.71C523.18 74.12 526.77 75.32 531.33 75.32C536.46 75.32 541.16 73.79 545.44 70.72L545.44 79.49C541.07 82.24 535.29 83.62 528.1 83.62C521.04 83.62 515.5 81.44 511.48 77.08C507.47 72.72 505.46 66.58 505.46 58.68C505.46 51.21 507.67 45.12 512.09 40.42C516.51 35.72 522.01 33.37 528.57 33.37C535.13 33.37 540.21 35.47 543.8 39.69C547.4 43.91 549.19 49.77 549.19 57.27ZM538.69 53.76C538.66 49.85 537.74 46.81 535.93 44.64C534.11 42.47 531.61 41.38 528.43 41.38C525.3 41.38 522.65 42.52 520.48 44.8C518.31 47.08 516.97 50.07 516.47 53.76ZM293.58 142.4C293.58 150.37 291.61 156.56 287.68 160.98C283.74 165.4 278.49 167.62 271.93 167.62C268.86 167.62 266.35 167.26 264.38 166.54L264.38 156.04C266.16 157.26 268.46 157.87 271.27 157.87C278.71 157.87 282.43 152.12 282.43 140.62L282.43 99.27L293.58 99.27ZM348.71 166.49L337.83 166.49L337.83 158.9L337.65 158.9C334.49 164.71 329.58 167.62 322.93 167.62C311.58 167.62 305.91 160.8 305.91 147.18L305.91 118.49L316.79 118.49L316.79 146.05C316.79 154.68 320.11 158.99 326.77 158.99C329.99 158.99 332.64 157.8 334.72 155.43C336.79 153.05 337.83 149.94 337.83 146.1L337.83 118.49L348.71 118.49ZM433.13 166.49L422.26 166.49L422.26 140.33C422.26 135.3 421.54 131.66 420.12 129.41C418.7 127.16 416.3 126.04 412.93 126.04C410.08 126.04 407.67 127.46 405.68 130.3C403.7 133.15 402.71 136.55 402.71 140.52L402.71 166.49L391.79 166.49L391.79 139.44C391.79 130.51 388.63 126.04 382.32 126.04C379.38 126.04 376.97 127.38 375.08 130.07C373.18 132.76 372.24 136.24 372.24 140.52L372.24 166.49L361.36 166.49L361.36 118.49L372.24 118.49L372.24 126.08L372.43 126.08C375.9 120.27 380.94 117.37 387.57 117.37C390.88 117.37 393.78 118.28 396.26 120.11C398.75 121.94 400.44 124.33 401.35 127.3C404.91 120.68 410.22 117.37 417.29 117.37C427.85 117.37 433.13 123.88 433.13 136.91ZM455.96 159.41L455.77 159.41L455.77 188.57L444.9 188.57L444.9 118.49L455.77 118.49L455.77 126.93L455.96 126.93C459.68 120.55 465.11 117.37 472.27 117.37C478.36 117.37 483.11 119.51 486.52 123.79C489.93 128.07 491.63 133.82 491.63 141.04C491.63 149.04 489.71 155.44 485.86 160.26C482.02 165.07 476.77 167.47 470.11 167.47C463.99 167.47 459.27 164.79 455.96 159.41ZM455.68 140.47L455.68 146.43C455.68 149.93 456.79 152.9 459.03 155.33C461.26 157.77 464.1 158.99 467.54 158.99C471.57 158.99 474.73 157.42 477.03 154.28C479.33 151.14 480.47 146.76 480.47 141.13C480.47 136.41 479.4 132.72 477.26 130.04C475.12 127.37 472.22 126.04 468.57 126.04C464.69 126.04 461.58 127.41 459.22 130.16C456.86 132.91 455.68 136.35 455.68 140.47ZM541.88 145.44L509.16 145.44C509.29 149.88 510.65 153.3 513.26 155.71C515.87 158.12 519.46 159.32 524.02 159.32C529.15 159.32 533.85 157.79 538.13 154.72L538.13 163.49C533.75 166.24 527.97 167.62 520.79 167.62C513.72 167.62 508.18 165.44 504.17 161.08C500.15 156.72 498.15 150.58 498.15 142.68C498.15 135.21 500.36 129.12 504.78 124.42C509.2 119.72 514.69 117.37 521.26 117.37C527.82 117.37 532.9 119.47 536.49 123.69C540.08 127.91 541.88 133.77 541.88 141.27ZM531.38 137.76C531.35 133.85 530.43 130.81 528.61 128.64C526.8 126.47 524.3 125.38 521.11 125.38C517.99 125.38 515.34 126.52 513.17 128.8C511 131.08 509.66 134.07 509.16 137.76ZM578.58 128.85C577.27 127.82 575.38 127.3 572.91 127.3C569.69 127.3 567.01 128.76 564.85 131.66C562.69 134.57 561.61 138.52 561.61 143.52L561.61 166.49L550.74 166.49L550.74 118.49L561.61 118.49L561.61 128.38L561.8 128.38C562.86 125.01 564.5 122.37 566.7 120.48C568.9 118.59 571.36 117.65 574.08 117.65C576.05 117.65 577.55 117.94 578.58 118.54Z"/>
+</svg>
