@@ -1,0 +1,245 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
+	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
+)
+
+func testCollector(now time.Time) (*hostCollector, *sf.Metrics) {
+	st := newStatus()
+	l := NewLedger(now, 100, 1)
+	return &hostCollector{status: st, ledger: l, now: func() time.Time { return now }, version: hostVersion, commit: upstreamCommit, up: "2.15.4"}, sf.NewMetrics()
+}
+
+// seriesValue reads one unlabelled series from a metrics page.
+func seriesValue(page, name string) (float64, bool) {
+	for _, line := range strings.Split(page, "\n") {
+		if v, ok := strings.CutPrefix(line, name+" "); ok {
+			f, err := strconv.ParseFloat(strings.TrimSpace(v), 64)
+			return f, err == nil
+		}
+	}
+	return 0, false
+}
+
+func getPage(t *testing.T, h http.Handler, method, host, path string) (int, string) {
+	t.Helper()
+	req := httptest.NewRequest(method, "http://"+host+path, nil)
+	req.Host = host
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	body, _ := io.ReadAll(w.Result().Body)
+	return w.Code, string(body)
+}
+
+func TestMetricsPage(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	hc, up := testCollector(now)
+	reg := newMetricsRegistry(up, hc)
+	h := metricsHandler(reg, 9981)
+
+	// a run: running, NAT moderate, broker and bridge answering, two people connected
+	// and one gone, 30 KB in and 70 KB out, a failed connection
+	st := hc.status
+	st.newRun()
+	st.setState(StateRunning)
+	st.setNAT("restricted")
+	st.brokerResult(true, now.Add(-5*time.Second))
+	st.bridgeResult(true, now)
+	for _, c := range []bool{true, true, true, false} {
+		st.clientEvent(c)
+	}
+	em := sf.NewEventMetrics(up)
+	em.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{Country: "??"})
+	em.OnNewSnowflakeEvent(event.EventOnProxyConnectionFailed{})
+	em.OnNewSnowflakeEvent(event.EventOnProxyStats{InboundBytes: 30, InboundUnit: "KB", OutboundBytes: 70, OutboundUnit: "KB"})
+	hc.ledger.Add(now, 30, 70, 1)
+
+	code, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
+	if code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	want := []string{
+		fmt.Sprintf(`midway_snowflake_info{commit="%s",upstream="2.15.4",version="%s"} 1`, upstreamCommit, hostVersion),
+		"midway_snowflake_clients 2",
+		`midway_snowflake_nat_type{type="restricted"} 1`,
+		"midway_snowflake_broker_ok 1",
+		"midway_snowflake_bridge_ok 1",
+		"midway_snowflake_bridge_retry_at_seconds 0",
+		`midway_snowflake_state{state="running"} 1`,
+		`midway_snowflake_month_kb{dir="in"} 30`,
+		`midway_snowflake_month_kb{dir="out"} 70`,
+		`midway_snowflake_day_kb{dir="in"} 30`,
+		`midway_snowflake_day_kb{dir="out"} 70`,
+		"midway_snowflake_day_connections 1",
+		"midway_snowflake_month_connections 1",
+		"midway_snowflake_cap_kb 1e+08",
+		"midway_snowflake_proxy_starts 1",
+		// upstream's four
+		`tor_snowflake_proxy_connections_total{country="??"} 1`,
+		"tor_snowflake_proxy_connection_timeouts_total 1",
+		"tor_snowflake_proxy_traffic_inbound_bytes_total 30",
+		"tor_snowflake_proxy_traffic_outbound_bytes_total 70",
+		// Go's and the process's
+		"process_start_time_seconds ",
+		"go_goroutines ",
+	}
+	for _, w := range want {
+		if !strings.Contains(page, w) {
+			t.Errorf("page lacks %q", w)
+		}
+	}
+	times := map[string]time.Time{
+		"midway_snowflake_broker_last_ok_seconds": now.Add(-5 * time.Second),
+		"midway_snowflake_period_start_seconds":   time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local),
+	}
+	for name, w := range times {
+		if v, ok := seriesValue(page, name); !ok || int64(v) != w.Unix() {
+			t.Errorf("%s = %v, want %d", name, v, w.Unix())
+		}
+	}
+	if strings.Count(page, "midway_snowflake_state{") != 1 || strings.Count(page, "midway_snowflake_nat_type{") != 1 {
+		t.Error("more than one state or NAT type series")
+	}
+	for _, line := range strings.Split(page, "\n") {
+		if strings.HasPrefix(line, "midway_") || strings.HasPrefix(line, "tor_") {
+			if m := addressLike.FindString(line); m != "" {
+				t.Errorf("an address on the page (%q): %s", m, line)
+			}
+		}
+	}
+	// upstream's path gives the same page
+	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 || !strings.Contains(page2, "midway_snowflake_info") {
+		t.Errorf("/internal/metrics: %d", code)
+	}
+}
+
+func TestMetricsStates(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	hc, up := testCollector(now)
+	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	_, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
+	for _, w := range []string{`midway_snowflake_state{state="starting"} 1`, `midway_snowflake_nat_type{type="unknown"} 1`,
+		"midway_snowflake_broker_ok -1", "midway_snowflake_bridge_ok -1", "midway_snowflake_broker_last_ok_seconds 0"} {
+		if !strings.Contains(page, w) {
+			t.Errorf("before the first run, the page lacks %q", w)
+		}
+	}
+	// people now shows 0 while paused, whatever the counters say
+	hc.status.clientEvent(true)
+	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedCap, StateOff, StateError} {
+		hc.status.setState(s)
+		_, page = getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
+		if !strings.Contains(page, "midway_snowflake_clients 0") || !strings.Contains(page, `midway_snowflake_state{state="`+s+`"} 1`) {
+			t.Errorf("%s: clients or state wrong", s)
+		}
+	}
+}
+
+func TestClientsNeverBelowZero(t *testing.T) {
+	st := newStatus()
+	st.newRun()
+	st.setState(StateRunning)
+	st.clientEvent(false)
+	st.clientEvent(false)
+	if v := st.View(); v.Clients != 0 {
+		t.Fatalf("clients %d", v.Clients)
+	}
+	st.clientEvent(true)
+	if v := st.View(); v.Clients != 0 {
+		t.Fatalf("clients %d after 1 connect and 2 closes", v.Clients)
+	}
+	st.clientEvent(true)
+	st.clientEvent(true)
+	if v := st.View(); v.Clients != 1 {
+		t.Fatalf("clients %d, want 1", v.Clients)
+	}
+	// a new run starts from zero
+	st.newRun()
+	if v := st.View(); v.Clients != 0 || v.Starts != 2 {
+		t.Fatalf("after a new run: %+v", v)
+	}
+}
+
+func TestMetricsHandlerRefusals(t *testing.T) {
+	now := time.Now()
+	hc, up := testCollector(now)
+	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	cases := []struct {
+		method, host, path string
+		code               int
+	}{
+		{"GET", "127.0.0.1:9981", "/metrics", 200},
+		{"HEAD", "localhost:9981", "/metrics", 200},
+		{"GET", "evil.example:9981", "/metrics", 403}, // DNS rebinding: the page's own name
+		{"GET", "127.0.0.1:9982", "/metrics", 403},    // another port
+		{"GET", "192.168.1.5:9981", "/metrics", 403},  // a LAN name
+		{"GET", "127.0.0.1", "/metrics", 403},         // no port
+		{"POST", "127.0.0.1:9981", "/metrics", 405},   // not a read
+		{"GET", "127.0.0.1:9981", "/", 404},           // nothing else is served
+		{"GET", "127.0.0.1:9981", "/debug/pprof/", 404},
+		{"GET", "127.0.0.1:9981", "/metrics/x", 404},
+	}
+	for _, c := range cases {
+		if code, _ := getPage(t, h, c.method, c.host, c.path); code != c.code {
+			t.Errorf("%s %s%s: %d, want %d", c.method, c.host, c.path, code, c.code)
+		}
+	}
+}
+
+// The listener: 127.0.0.1 only. A connection to any other address of this PC on that
+// port is refused.
+func TestMetricsListenerLoopbackOnly(t *testing.T) {
+	ln, err := listenMetrics(0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	addr := ln.Addr().(*net.TCPAddr)
+	if !addr.IP.Equal(net.IPv4(127, 0, 0, 1)) {
+		t.Fatalf("listening on %v", addr)
+	}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			c.Close()
+		}
+	}()
+	port := strconv.Itoa(addr.Port)
+	if c, err := net.DialTimeout("tcp", "127.0.0.1:"+port, 2*time.Second); err != nil {
+		t.Fatalf("127.0.0.1 refused: %v", err)
+	} else {
+		c.Close()
+	}
+	others := []string{"[::1]"}
+	if addrs, err := net.InterfaceAddrs(); err == nil {
+		for _, a := range addrs {
+			if ipn, ok := a.(*net.IPNet); ok && !ipn.IP.IsLoopback() && ipn.IP.To4() != nil {
+				others = append(others, ipn.IP.String())
+			}
+		}
+	}
+	for _, o := range others {
+		if c, err := net.DialTimeout("tcp", net.JoinHostPort(strings.Trim(o, "[]"), port), 2*time.Second); err == nil {
+			c.Close()
+			t.Errorf("connected through %s", o)
+		}
+	}
+	t.Logf("refused on %d other local addresses", len(others))
+}

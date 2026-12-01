@@ -1,0 +1,61 @@
+Midway's Snowflake host (midway-snowflake.exe)
+
+Upstream: the Tor Project's Snowflake
+  https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake
+  module  gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2
+  tag     v2.15.4
+  commit  1c644981fb5628880eb7d66baa8099a02aad4052
+  date    2026-11-18 16:49:08 UTC
+  licence BSD-3-Clause (its LICENSE file is in the module)
+
+What is used: the package proxy/lib (and the packages it uses), unchanged, as a Go module
+dependency pinned by go.mod and go.sum. Nothing from upstream is copied into this folder.
+
+What is replaced: upstream's proxy/main.go, the command-line program. This folder's main.go,
+service_windows.go, config.go, host.go, metrics.go, status.go, state.go, power*.go and
+logcap.go take its place (GPL-3.0-or-later). They set the library up as upstream's main does
+with its defaults, except where noted:
+
+  upstream flag                     the host
+  -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (Midway's default 10)
+  -broker, -relay, -stun,           upstream's defaults, always; snowflake.conf can change them
+  -nat-probe-server                 only with TestRun=1, and only to 127.0.0.1
+  -summary-interval 1h              10 s, so traffic counts move every 10 s; the summary line
+                                    is not printed, the host logs its own every hour
+  -verbose false                    always verbose, into a filtered log capped at 2 x 1 MB
+  -unsafe-logging false             always false: addresses are scrubbed before anything sees
+                                    a line
+  -log-local-time false             UTC, as upstream
+  -keep-local-addresses false       false
+  -allowed-relay-hostname-pattern   upstream's default, snowflake.torproject.net$
+  -allow-proxying-to-private-...    false
+  -allow-non-tls-relay              false
+  -nat-retest-interval 24h          24 h
+  -covertdtls-config randomizemimic randomizemimic
+  -geoipdb, -geoip6db               GeoIP and GeoIPv6 in snowflake.conf: file names beside it
+  -metrics, -metrics-address,       the host's own server on 127.0.0.1:MetricsPort only, never
+  -metrics-port                     upstream's Metrics.Start (it registers on Go's global
+                                    DefaultServeMux and binds any address it is given)
+  -poll-interval, -interface,       not offered (upstream's defaults)
+  -outbound-address,
+  -ephemeral-ports-range,
+  -covertdtls-fingerprint
+
+Library behaviour the host depends on (checked against v2.15.4; check again on every update):
+  - Stop() closes a channel that Start() makes, so Stop before Start has made it panics. The
+    host stops a run only after EventOnCurrentNATTypeDetermined, which Start sends after
+    making the channel.
+  - Start() returns within one poll interval after Stop(), plus any broker poll in progress.
+  - The capacity tokens, the broker and the WebRTC configuration are package variables. A
+    client session that was starting when a run stopped returns its token to the next run;
+    with Capacity > 0 that panics ("duplicate calls to tokens.ret()"). The host waits
+    restartGap (150 s) after a run's Start returned before starting another.
+  - Each run leaves a goroutine behind (the bytes logger) and a 10 s stats timer that keeps
+    firing into the stopped run's dispatcher. The host detaches its listeners from a stopped
+    run and exits with code 3 after 50 runs in one process, so the service manager starts a
+    clean one.
+  - Log lines the host reads (fixed prefixes): "Error polling broker", "Poll interval set
+    to", "Connection to bridge at ... failed", "Connected to relay".
+  - EventOnProxyClientConnected comes from the data channel's OnOpen and
+    EventOnProxyConnectionOver from its OnClose. The [verify] measurements of both are in
+    verify_test.go.

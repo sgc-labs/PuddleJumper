@@ -1,0 +1,622 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"gitlab.torproject.org/tpo/anti-censorship/geoip"
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/covertdtls"
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
+	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
+)
+
+// The host: one controller goroutine owns the proxy's life. It starts a proxy run (a fresh
+// sf.SnowflakeProxy with a fresh event dispatcher) when the proxy should run, and stops it
+// for a user pause, battery, the data cap or "off". Everything else (metrics, totals,
+// state.json, the log) lives for the whole process.
+
+const (
+	hostVersion     = "1"
+	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
+	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
+	summaryInterval = 10 * time.Second                           // how often the library reports traffic
+	tickEvery       = 10 * time.Second
+	saveEvery       = time.Minute
+	hourlySummary   = time.Hour
+
+	// The library keeps some state in package variables (the capacity tokens, the broker),
+	// and a client session that was being set up when a run stopped finishes on its own
+	// time, then returns its capacity token to whatever run is current. With Capacity > 0
+	// that breaks a run started in between: the library panics on a token it did not hand
+	// out (measured: verify_test.go, TestVerifyTokenAcrossRuns). A session starts no later
+	// than the run's Start returns and lasts at most about 120 s: 3.75 s gathering, the
+	// answer to the broker (TCP connect, about 21 s on Windows, plus 30 s for the reply),
+	// 20 s for the client's data channel, and 45 s for the relay's WebSocket handshake;
+	// then the copy loop sees the stop at once. So a new run starts no sooner than
+	// restartGap after the last run's Start returned.
+	restartGap = 150 * time.Second
+	// A stopped run leaves a little behind (see the [verify] notes in UPSTREAM.txt): after
+	// this many runs in one process the host exits with code 3 instead of starting another,
+	// and the service manager's restart action starts a clean process.
+	maxRunsPerProcess = 50
+	// If a stopped run has not returned after this long, the host exits with code 3.
+	stuckStop = 5 * time.Minute
+	// After a run fails to start (an error from the library), wait this long before retrying.
+	errorRetry = 5 * time.Minute
+
+	exitRecycle = 3
+)
+
+// Host is the controller and the process-wide parts.
+type Host struct {
+	confPath string
+	dataDir  string
+	cfg      Config
+	status   *Status
+	ledger   *Ledger
+	upstream *sf.Metrics
+	now      func() time.Time
+
+	ctl   chan string
+	runEv chan runEvent
+
+	logFile *cappedFile
+	srv     *http.Server
+	srvDone chan struct{}
+
+	geo    sf.GeoIP
+	geoKey string
+
+	// controller-owned
+	gen           int
+	cur           *proxyRun
+	retiring      []*proxyRun
+	userPaused    bool
+	batteryPaused bool
+	capPaused     bool
+	battery       batteryDebounce
+	notBefore     time.Time
+	restartWanted bool
+	lastErr       error
+	quit          bool
+	exitCode      int
+	lastPower     time.Time
+	lastSave      time.Time
+	lastSummary   time.Time
+
+	hourConn, hourIn, hourOut atomic.Int64
+
+	// tests only
+	pollInterval   time.Duration                       // 0: upstream's default
+	gap            time.Duration                       // restartGap unless a test shortens it
+	tickEvery      time.Duration                       // tickEvery unless a test shortens it
+	maxRuns        int                                 // maxRunsPerProcess unless a test changes it
+	onClientEvent  func(gen int, connected bool)       // every client event, before filtering
+	onRunExit      func(gen int, err error)            // when a run's Start returns
+	onRunStoppable func(gen int, p *sf.SnowflakeProxy) // when a run can be stopped
+}
+
+type proxyRun struct {
+	gen        int
+	proxy      *sf.SnowflakeProxy
+	disp       event.SnowflakeEventDispatcher
+	lis        *runListener
+	em         *sf.EventMetrics
+	stoppable  bool
+	stopWanted bool
+	stopped    bool
+	stoppedAt  time.Time
+}
+
+const (
+	evStoppable = iota
+	evExited
+)
+
+type runEvent struct {
+	gen  int
+	kind int
+	err  error
+}
+
+// runListener receives one run's events. It must not block (the dispatcher holds its lock
+// while calling it).
+type runListener struct {
+	h       *Host
+	gen     int
+	mu      sync.Mutex
+	stopped bool // the run was told to stop: its client events no longer count
+	retired bool // its last traffic report has arrived: nothing more counts
+}
+
+func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
+	l.mu.Lock()
+	stopped, retired := l.stopped, l.retired
+	l.mu.Unlock()
+	if retired {
+		return
+	}
+	h := l.h
+	switch ev := e.(type) {
+	case event.EventOnCurrentNATTypeDetermined:
+		h.status.setNAT(ev.CurNATType)
+		go func() { h.runEv <- runEvent{gen: l.gen, kind: evStoppable} }()
+	case event.EventOnProxyClientConnected:
+		if h.onClientEvent != nil {
+			h.onClientEvent(l.gen, true)
+		}
+		if !stopped {
+			h.status.clientEvent(true)
+		}
+	case event.EventOnProxyConnectionOver:
+		if h.onClientEvent != nil {
+			h.onClientEvent(l.gen, false)
+		}
+		if !stopped {
+			h.status.clientEvent(false)
+		}
+	case event.EventOnProxyStats:
+		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
+			h.ledger.Add(h.now(), ev.InboundBytes, ev.OutboundBytes, int64(ev.ConnectionCount))
+			h.hourIn.Add(ev.InboundBytes)
+			h.hourOut.Add(ev.OutboundBytes)
+			h.hourConn.Add(int64(ev.ConnectionCount))
+		}
+		if stopped {
+			// the report after the stop carries the run's last traffic; nothing follows
+			l.mu.Lock()
+			l.retired = true
+			l.mu.Unlock()
+		}
+	}
+}
+
+// upstreamVersion is the proxy library's version, read from the build information.
+func upstreamVersion() string {
+	if bi, ok := debug.ReadBuildInfo(); ok {
+		for _, d := range bi.Deps {
+			if d.Path == upstreamModule {
+				return strings.TrimPrefix(d.Version, "v")
+			}
+		}
+	}
+	return "unknown"
+}
+
+// readConfigFile reads and parses the conf, refusing anything over the size limit.
+func readConfigFile(path string) (Config, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return defaultConfig(), err
+	}
+	defer f.Close()
+	data, err := io.ReadAll(io.LimitReader(f, maxConfigSize+1))
+	if err != nil {
+		return defaultConfig(), err
+	}
+	return ParseConfig(data)
+}
+
+// NewHost reads the conf, opens the log, loads the totals and starts the metrics server.
+// console, if not nil, also receives the filtered log.
+func NewHost(confPath string, console io.Writer) (*Host, error) {
+	cfg, err := readConfigFile(confPath)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", confPath, err)
+	}
+	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
+		ctl: make(chan string, 16), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
+	h.dataDir = filepath.Join(filepath.Dir(confPath), "data")
+	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
+		return nil, err
+	}
+	h.logFile, err = openCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize)
+	if err != nil {
+		return nil, err
+	}
+	var out io.Writer = h.logFile
+	if console != nil {
+		out = io.MultiWriter(h.logFile, console)
+	}
+	log.SetFlags(log.LstdFlags | log.LUTC)
+	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
+
+	now := h.now()
+	h.ledger, err = LoadLedger(h.statePath(), now, cfg.CapGB, cfg.CapDay)
+	if err != nil {
+		log.Printf("host: %v", err)
+	}
+	h.upstream = sf.NewMetrics()
+	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
+	reg := newMetricsRegistry(h.upstream, hc)
+	ln, err := listenMetrics(cfg.MetricsPort)
+	if err != nil {
+		h.logFile.Close()
+		return nil, fmt.Errorf("metrics port: %w", err)
+	}
+	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort))
+	h.srvDone = make(chan struct{})
+	go func() {
+		defer close(h.srvDone)
+		if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("host: metrics server stopped: %v", err)
+		}
+	}()
+	test := ""
+	if cfg.TestRun {
+		test = "; TEST RUN: broker, relay, STUN and NAT probe on 127.0.0.1"
+	}
+	log.Printf("host: Midway Snowflake host %s, proxy library %s (%s), metrics on %s:%d%s",
+		hostVersion, hc.up, upstreamCommit[:8], metricsHost, cfg.MetricsPort, test)
+	return h, nil
+}
+
+func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json") }
+
+// Control sends "pause", "continue", "reload" or "stop" to the controller.
+func (h *Host) Control(cmd string) { h.ctl <- cmd }
+
+// Run is the controller loop. It returns the process exit code.
+func (h *Host) Run() int {
+	tick := time.NewTicker(h.tickEvery)
+	defer tick.Stop()
+	now := h.now()
+	h.lastSave, h.lastSummary = now, now
+	h.checkPower(now, true)
+	h.checkCap(now)
+	h.reconcile()
+	for !h.quit {
+		select {
+		case c := <-h.ctl:
+			h.command(c)
+		case ev := <-h.runEv:
+			h.runEvent(ev)
+		case <-tick.C:
+			h.tick()
+		}
+		h.reconcile()
+	}
+	h.shutdown()
+	return h.exitCode
+}
+
+func (h *Host) command(c string) {
+	switch c {
+	case "pause":
+		if !h.userPaused {
+			log.Printf("host: paused")
+		}
+		h.userPaused = true
+	case "continue":
+		if h.userPaused {
+			log.Printf("host: resumed")
+		}
+		h.userPaused = false
+	case "reload":
+		h.reload()
+	case "stop":
+		log.Printf("host: stopping")
+		h.quit = true
+	}
+}
+
+func (h *Host) reload() {
+	n, err := readConfigFile(h.confPath)
+	if err != nil {
+		log.Printf("host: the new settings were refused, the previous ones stay: %v", err)
+		return
+	}
+	o := h.cfg
+	if n.MetricsPort != o.MetricsPort || n.TestRun != o.TestRun || n.Broker != o.Broker || n.Relay != o.Relay ||
+		n.Stun != o.Stun || n.NatProbe != o.NatProbe {
+		log.Printf("host: MetricsPort, TestRun and the test endpoints change only when the service starts again")
+		n.MetricsPort, n.TestRun, n.Broker, n.Relay, n.Stun, n.NatProbe = o.MetricsPort, o.TestRun, o.Broker, o.Relay, o.Stun, o.NatProbe
+	}
+	if n.Capacity != o.Capacity && h.cur != nil {
+		log.Printf("host: people at once changes from %d to %d: the proxy restarts, which drops the people connected now", o.Capacity, n.Capacity)
+		h.restartWanted = true
+	}
+	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay {
+		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.PauseOnBattery)
+	}
+	h.cfg = n
+	now := h.now()
+	h.ledger.SetCap(now, n.CapGB, n.CapDay)
+	h.checkPower(now, true)
+	h.checkCap(now)
+}
+
+func (h *Host) runEvent(ev runEvent) {
+	r := h.cur
+	if r == nil || r.gen != ev.gen {
+		if ev.kind == evExited && h.onRunExit != nil {
+			h.onRunExit(ev.gen, ev.err)
+		}
+		return
+	}
+	switch ev.kind {
+	case evStoppable:
+		if !r.stoppable {
+			r.stoppable = true
+			h.lastErr = nil
+			if h.onRunStoppable != nil {
+				h.onRunStoppable(r.gen, r.proxy)
+			}
+			if r.stopWanted {
+				h.stopRun(r)
+			}
+		}
+	case evExited:
+		if h.onRunExit != nil {
+			h.onRunExit(ev.gen, ev.err)
+		}
+		now := h.now()
+		if !r.stopped {
+			if ev.err == nil {
+				ev.err = errors.New("the proxy stopped by itself")
+			}
+			h.lastErr = ev.err
+			log.Printf("host: the proxy could not run: %v (trying again in %v)", ev.err, errorRetry)
+			r.stoppedAt = now
+			h.notBefore = now.Add(errorRetry)
+			r.lis.mu.Lock()
+			r.lis.stopped = true
+			r.lis.mu.Unlock()
+		} else {
+			h.notBefore = now.Add(h.gap)
+		}
+		h.retiring = append(h.retiring, r)
+		h.cur = nil
+	}
+}
+
+func (h *Host) tick() {
+	now := h.now()
+	if now.Sub(h.lastPower) >= powerPoll {
+		h.checkPower(now, false)
+	}
+	h.checkCap(now)
+	if now.Sub(h.lastSave) >= saveEvery {
+		h.lastSave = now
+		if err := h.ledger.Save(h.statePath(), false); err != nil {
+			log.Printf("host: could not save the totals: %v", err)
+		}
+	}
+	if now.Sub(h.lastSummary) >= hourlySummary {
+		h.lastSummary = now
+		v := h.status.View()
+		log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
+			h.hourConn.Swap(0), h.hourIn.Swap(0), h.hourOut.Swap(0), v.Clients, v.NAT, v.State)
+	}
+	// a stopped run's last traffic report comes within one summary interval; then let it go
+	keep := h.retiring[:0]
+	for _, r := range h.retiring {
+		if now.Sub(r.stoppedAt) < 2*summaryInterval {
+			keep = append(keep, r)
+			continue
+		}
+		r.lis.mu.Lock()
+		r.lis.retired = true
+		r.lis.mu.Unlock()
+		r.disp.RemoveSnowflakeEventListener(r.lis)
+		r.disp.RemoveSnowflakeEventListener(r.em)
+	}
+	h.retiring = keep
+	if r := h.cur; r != nil && r.stopped && now.Sub(r.stoppedAt) > stuckStop {
+		log.Printf("host: the proxy has not stopped after %v; exiting so the service starts again cleanly", stuckStop)
+		h.exitCode, h.quit = exitRecycle, true
+	}
+}
+
+func (h *Host) checkPower(now time.Time, force bool) {
+	if !force && now.Sub(h.lastPower) < powerPoll {
+		return
+	}
+	h.lastPower = now
+	if !h.cfg.PauseOnBattery {
+		h.battery.Reset()
+		h.batteryPaused = false
+		return
+	}
+	onBattery, err := readPower()
+	if err != nil {
+		onBattery = false
+	}
+	was := h.batteryPaused
+	h.batteryPaused = h.battery.Update(now, onBattery)
+	if h.batteryPaused != was {
+		if h.batteryPaused {
+			log.Printf("host: on battery: paused")
+		} else {
+			log.Printf("host: on mains for %v: resuming", mainsSettle)
+		}
+	}
+}
+
+func (h *Host) checkCap(now time.Time) {
+	was := h.capPaused
+	h.capPaused = h.ledger.CapReached(now)
+	if h.capPaused != was {
+		if h.capPaused {
+			t, _ := h.ledger.Snapshot(now)
+			log.Printf("host: data cap of %d GB reached; paused until %s", h.cfg.CapGB,
+				NextPeriodStart(time.Unix(t.PeriodStart, 0).In(now.Location()), h.cfg.CapDay).Format("2006-01-02 15:04"))
+		} else {
+			log.Printf("host: the data cap period started again (or the cap changed): resuming")
+		}
+	}
+}
+
+func (h *Host) desired() bool {
+	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.capPaused
+}
+
+// reconcile starts or stops the run to match what is wanted, and sets the state.
+func (h *Host) reconcile() {
+	now := h.now()
+	if h.quit {
+		return
+	}
+	want := h.desired()
+	if r := h.cur; r != nil {
+		if !want || h.restartWanted {
+			h.stopRun(r)
+		}
+	} else if want && !now.Before(h.notBefore) {
+		if int(h.status.View().Starts) >= h.maxRuns {
+			log.Printf("host: %d proxy runs in this process; exiting so the service starts a clean one", h.maxRuns)
+			h.exitCode, h.quit = exitRecycle, true
+			return
+		}
+		h.startRun()
+	}
+	h.status.setState(h.state())
+}
+
+func (h *Host) state() string {
+	switch {
+	case !h.cfg.Enabled:
+		return StateOff
+	case h.userPaused:
+		return StatePausedUser
+	case h.capPaused:
+		return StatePausedCap
+	case h.batteryPaused:
+		return StatePausedBattery
+	case h.cur != nil && h.cur.stoppable && !h.cur.stopped:
+		return StateRunning
+	case h.cur == nil && h.lastErr != nil:
+		return StateError
+	}
+	return StateStarting
+}
+
+func (h *Host) geoIP() sf.GeoIP {
+	key := h.cfg.GeoIP + "|" + h.cfg.GeoIPv6
+	if key == h.geoKey {
+		return h.geo
+	}
+	h.geoKey, h.geo = key, nil
+	if h.cfg.GeoIP == "" || h.cfg.GeoIPv6 == "" {
+		log.Printf("host: no GeoIP files set: countries show as ??")
+		return nil
+	}
+	dir := filepath.Dir(h.confPath)
+	g, err := geoip.New(filepath.Join(dir, h.cfg.GeoIP), filepath.Join(dir, h.cfg.GeoIPv6))
+	if err != nil {
+		log.Printf("host: the GeoIP files could not be read, countries show as ??: %v", err)
+		return nil
+	}
+	h.geo = g
+	return g
+}
+
+func (h *Host) startRun() {
+	cfg := h.cfg
+	h.gen++
+	h.status.newRun()
+	disp := event.NewSnowflakeEventDispatcher()
+	lis := &runListener{h: h, gen: h.gen}
+	em := sf.NewEventMetrics(h.upstream)
+	disp.AddSnowflakeEventListener(lis)
+	disp.AddSnowflakeEventListener(em)
+	cdtls, err := covertdtls.ParseCovertDTLSConfigString("randomizemimic") // upstream's default
+	if err != nil {
+		log.Printf("host: covert DTLS settings: %v", err)
+	}
+	p := &sf.SnowflakeProxy{
+		PollInterval:               h.pollInterval,
+		Capacity:                   cfg.Capacity,
+		STUNURL:                    sf.DefaultSTUNURL,
+		BrokerURL:                  sf.DefaultBrokerURL,
+		RelayURL:                   sf.DefaultRelayURL,
+		NATProbeURL:                sf.DefaultNATProbeURL,
+		NATTypeMeasurementInterval: 24 * time.Hour,
+		EventDispatcher:            disp,
+		RelayDomainNamePattern:     "snowflake.torproject.net$", // upstream main's default
+		SummaryInterval:            summaryInterval,
+		GeoIP:                      h.geoIP(),
+		CovertDTLSConfig:           cdtls,
+	}
+	if cfg.TestRun {
+		p.BrokerURL, p.RelayURL, p.STUNURL, p.NATProbeURL = cfg.Broker, cfg.Relay, cfg.Stun, cfg.NatProbe
+	}
+	r := &proxyRun{gen: h.gen, proxy: p, disp: disp, lis: lis, em: em}
+	h.cur = r
+	log.Printf("host: starting the proxy (run %d, people at once %s)", r.gen, capacityText(cfg.Capacity))
+	go func() {
+		err := p.Start()
+		h.runEv <- runEvent{gen: r.gen, kind: evExited, err: err}
+	}()
+}
+
+func capacityText(c uint) string {
+	if c == 0 {
+		return "no limit"
+	}
+	return fmt.Sprint(c)
+}
+
+// stopRun stops a run. The library's Stop closes a channel that Start makes after it
+// begins, so a run is stopped only once it has reported its NAT type (Start has made the
+// channel by then); until then the stop waits.
+func (h *Host) stopRun(r *proxyRun) {
+	if r.stopped {
+		return
+	}
+	if !r.stoppable {
+		r.stopWanted = true
+		return
+	}
+	r.lis.mu.Lock()
+	r.lis.stopped = true
+	r.lis.mu.Unlock()
+	r.proxy.Stop()
+	h.restartWanted = false
+	r.stopped = true
+	r.stoppedAt = h.now()
+	log.Printf("host: stopping the proxy (run %d)", r.gen)
+}
+
+func (h *Host) shutdown() {
+	if r := h.cur; r != nil {
+		h.stopRun(r)
+		if r.stopped {
+			// let open connections close and Start return (one poll interval)
+			deadline := time.After(10 * time.Second)
+		wait:
+			for {
+				select {
+				case ev := <-h.runEv:
+					if ev.gen == r.gen && ev.kind == evExited {
+						break wait
+					}
+				case <-deadline:
+					break wait
+				}
+			}
+		}
+	}
+	h.status.setState(StateOff)
+	if err := h.ledger.Save(h.statePath(), true); err != nil {
+		log.Printf("host: could not save the totals: %v", err)
+	}
+	h.srv.Close()
+	<-h.srvDone
+	log.Printf("host: stopped")
+	h.logFile.Close()
+}

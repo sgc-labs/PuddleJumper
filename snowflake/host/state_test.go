@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+	_ "time/tzdata" // the DST tests need real zones on any test machine
+)
+
+func mustZone(t *testing.T, name string) *time.Location {
+	t.Helper()
+	l, err := time.LoadLocation(name)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return l
+}
+
+func TestPeriodStart(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	cases := []struct {
+		now  time.Time
+		day  int
+		want time.Time
+	}{
+		{time.Date(2026, 12, 1, 0, 0, 0, 0, loc), 1, time.Date(2026, 12, 1, 0, 0, 0, 0, loc)},
+		{time.Date(2026, 11, 30, 23, 59, 59, 0, loc), 1, time.Date(2026, 11, 1, 0, 0, 0, 0, loc)},
+		{time.Date(2026, 12, 14, 23, 0, 0, 0, loc), 15, time.Date(2026, 11, 15, 0, 0, 0, 0, loc)},
+		{time.Date(2026, 12, 15, 0, 0, 1, 0, loc), 15, time.Date(2026, 12, 15, 0, 0, 0, 0, loc)},
+		{time.Date(2027, 1, 10, 12, 0, 0, 0, loc), 28, time.Date(2026, 12, 28, 0, 0, 0, 0, loc)},
+		{time.Date(2027, 3, 1, 12, 0, 0, 0, loc), 28, time.Date(2027, 2, 28, 0, 0, 0, 0, loc)},
+	}
+	for _, c := range cases {
+		if got := PeriodStart(c.now, c.day); !got.Equal(c.want) {
+			t.Errorf("PeriodStart(%v, %d) = %v, want %v", c.now, c.day, got, c.want)
+		}
+	}
+	if got := NextPeriodStart(time.Date(2026, 12, 28, 0, 0, 0, 0, loc), 28); !got.Equal(time.Date(2027, 1, 28, 0, 0, 0, 0, loc)) {
+		t.Errorf("NextPeriodStart over the year end = %v", got)
+	}
+}
+
+func TestLedgerMonthAndDayRollover(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 30, 22, 0, 0, 0, loc)
+	l := NewLedger(t0, 0, 1)
+	l.Add(t0, 100, 50, 2)
+	l.Add(t0.Add(time.Hour), 10, 5, 1) // 23:00 same day
+	tot, _ := l.Snapshot(t0.Add(time.Hour))
+	if tot.MonthInKB != 110 || tot.MonthOutKB != 55 || tot.DayInKB != 110 || tot.DayConn != 3 || tot.MonthConn != 3 {
+		t.Fatalf("same day: %+v", tot)
+	}
+	// next day, same period: the day starts again, the month does not
+	d2 := time.Date(2026, 12, 31, 0, 0, 1, 0, loc)
+	l.Add(d2, 1, 1, 0)
+	tot, _ = l.Snapshot(d2)
+	if tot.DayInKB != 1 || tot.DayConn != 0 || tot.MonthInKB != 111 || tot.Day != "2026-12-31" {
+		t.Fatalf("next day: %+v", tot)
+	}
+	// 1 January: both start again
+	jan := time.Date(2027, 1, 1, 0, 0, 0, 0, loc)
+	tot, _ = l.Snapshot(jan)
+	if tot.MonthInKB != 0 || tot.MonthOutKB != 0 || tot.DayInKB != 0 || tot.PeriodStart != jan.Unix() {
+		t.Fatalf("new period: %+v", tot)
+	}
+}
+
+func TestLedgerCap(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, loc)
+	l := NewLedger(t0, 1, 15) // 1 GB = 1,000,000 KB, starts again on the 15th
+	l.Add(t0, 600000, 399999, 0)
+	if l.CapReached(t0) {
+		t.Fatal("cap reached 1 KB early")
+	}
+	l.Add(t0, 0, 1, 0) // in + out together reach the cap
+	if !l.CapReached(t0) {
+		t.Fatal("cap not reached at 1,000,000 KB")
+	}
+	if !l.CapReached(time.Date(2026, 12, 14, 23, 59, 59, 0, loc)) {
+		t.Fatal("cap released before the period ended")
+	}
+	if l.CapReached(time.Date(2026, 12, 15, 0, 0, 0, 0, loc)) {
+		t.Fatal("cap still reached at midnight on CapDay")
+	}
+	// no cap
+	d16 := time.Date(2026, 12, 16, 0, 0, 0, 0, loc)
+	l.SetCap(d16, 0, 15)
+	l.Add(d16, 5e9, 5e9, 0)
+	if l.CapReached(d16) {
+		t.Fatal("CapGB=0 capped")
+	}
+	// raising the cap releases it at once; lowering it applies at once
+	l.SetCap(d16, 999999, 15)
+	if l.CapReached(d16) {
+		t.Fatal("raised cap still reached")
+	}
+	l.SetCap(d16, 5, 15)
+	if !l.CapReached(d16) {
+		t.Fatal("lowered cap not reached")
+	}
+	// changing the day it starts again keeps this period's traffic, whichever way it moves
+	for _, day := range []int{10, 16, 1, 28} {
+		l.SetCap(d16, 5, day)
+		tot, _ := l.Snapshot(d16)
+		if !l.CapReached(d16) || tot.MonthInKB != 5e9 || tot.PeriodStart != PeriodStart(d16, day).Unix() {
+			t.Fatalf("CapDay changed to %d: %+v", day, tot)
+		}
+	}
+}
+
+func TestLedgerDST(t *testing.T) {
+	// Clocks go forward at 01:00 on 29 March 2026 and back at 02:00 on 25 October 2026 in
+	// London; New York changes at 02:00 local. Midnight exists on both days, and the period
+	// and the day still start at local midnight.
+	for _, zone := range []string{"Europe/London", "America/New_York", "Australia/Lord_Howe"} {
+		loc := mustZone(t, zone)
+		for _, d := range []time.Time{time.Date(2026, 3, 29, 12, 0, 0, 0, loc), time.Date(2026, 10, 25, 12, 0, 0, 0, loc), time.Date(2026, 11, 1, 12, 0, 0, 0, loc), time.Date(2026, 4, 5, 12, 0, 0, 0, loc)} {
+			start := PeriodStart(d, d.Day())
+			if start.Hour() != 0 || start.Minute() != 0 || start.Day() != d.Day() {
+				t.Errorf("%s %v: period start %v", zone, d, start)
+			}
+			l := NewLedger(start.Add(-time.Minute), 0, d.Day())
+			l.Add(start.Add(-time.Minute), 7, 7, 1)
+			tot, _ := l.Snapshot(start)
+			if tot.MonthInKB != 0 || tot.PeriodStart != start.Unix() {
+				t.Errorf("%s %v: not reset at local midnight: %+v", zone, d, tot)
+			}
+		}
+	}
+}
+
+func TestLedgerClockMovedBack(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, loc)
+	l := NewLedger(t0, 1, 1)
+	l.Add(t0, 700000, 300000, 4) // at the cap
+	if !l.CapReached(t0) {
+		t.Fatal("not capped")
+	}
+	// the clock goes back into November: the totals are kept and the cap still holds
+	back := time.Date(2026, 11, 30, 10, 0, 0, 0, loc)
+	if !l.CapReached(back) {
+		t.Fatal("moving the clock back released the cap")
+	}
+	tot, _ := l.Snapshot(back)
+	if tot.MonthInKB != 700000 || tot.DayConn != 4 {
+		t.Fatalf("moving the clock back lost the totals: %+v", tot)
+	}
+	// and the period ends at its normal end (1 December), not a month later
+	if l.CapReached(time.Date(2026, 12, 1, 0, 0, 0, 0, loc)) {
+		t.Fatal("cap not released at the next period start")
+	}
+}
+
+func TestLedgerSaveLoad(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, loc)
+
+	// missing: empty totals, no error
+	l, err := LoadLedger(path, t0, 100, 1)
+	if err != nil {
+		t.Fatalf("missing file: %v", err)
+	}
+	l.Add(t0, 1234, 567, 8)
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	l2, err := LoadLedger(path, t0.Add(time.Minute), 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, _ := l.Snapshot(t0)
+	b, capKB := l2.Snapshot(t0.Add(time.Minute))
+	if a != b || capKB != 100000000 {
+		t.Fatalf("round trip: %+v vs %+v (cap %d)", a, b, capKB)
+	}
+	// loading in a later period starts again
+	l3, _ := LoadLedger(path, time.Date(2027, 1, 2, 0, 0, 0, 0, loc), 100, 1)
+	if c, _ := l3.Snapshot(time.Date(2027, 1, 2, 0, 0, 0, 0, loc)); c.MonthInKB != 0 {
+		t.Fatalf("old period kept: %+v", c)
+	}
+	// no temporary files left behind
+	entries, _ := os.ReadDir(dir)
+	if len(entries) != 1 {
+		t.Fatalf("files left: %v", entries)
+	}
+
+	bad := map[string]string{
+		"not JSON":       "{",
+		"empty":          "",
+		"unknown field":  `{"version":1,"periodStart":1796083200,"day":"2026-12-10","extra":1}`,
+		"wrong version":  `{"version":2,"periodStart":1796083200,"day":"2026-12-10"}`,
+		"negative":       `{"version":1,"periodStart":1796083200,"day":"2026-12-10","monthInKB":-5}`,
+		"bad day":        `{"version":1,"periodStart":1796083200,"day":"10/12/2026"}`,
+		"no period":      `{"version":1,"day":"2026-12-10"}`,
+		"string numbers": `{"version":1,"periodStart":"1796083200","day":"2026-12-10"}`,
+	}
+	for name, text := range bad {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		l, err := LoadLedger(path, t0, 100, 1)
+		if err == nil {
+			t.Errorf("%s: no error", name)
+		}
+		if tot, _ := l.Snapshot(t0); tot.MonthInKB != 0 || tot.PeriodStart != PeriodStart(t0, 1).Unix() {
+			t.Errorf("%s: totals not fresh: %+v", name, tot)
+		}
+	}
+}
+
+func TestLedgerIgnoresNegative(t *testing.T) {
+	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	l := NewLedger(t0, 0, 1)
+	l.Add(t0, -1, 5, 0) // the library's null logger reports -1
+	if tot, _ := l.Snapshot(t0); tot.MonthInKB != 0 || tot.MonthOutKB != 0 {
+		t.Fatalf("negative counted: %+v", tot)
+	}
+}

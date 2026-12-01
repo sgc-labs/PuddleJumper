@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"net"
+	"net/http"
+	"strconv"
+	"time"
+
+	"github.com/prometheus/client_golang/prometheus"
+	"github.com/prometheus/client_golang/prometheus/collectors"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
+)
+
+// The metrics page. The host runs its own HTTP server on 127.0.0.1 only and its own
+// registry. It never calls upstream's Metrics.Start, which registers on Go's global
+// DefaultServeMux (a second call panics) and binds whatever address it is given.
+//
+// Series: upstream's four (tor_snowflake_proxy_*), Go's and the process's, and
+// midway_snowflake_*. The page has no addresses: upstream's connection counter is by
+// country, and everything else is a count or a state.
+
+const metricsHost = "127.0.0.1"
+
+// listenMetrics is the only place the metrics address is made: loopback, IPv4, the port.
+func listenMetrics(port int) (net.Listener, error) {
+	return net.Listen("tcp4", net.JoinHostPort(metricsHost, strconv.Itoa(port)))
+}
+
+// hostCollector turns the host's status and totals into midway_snowflake_* series.
+type hostCollector struct {
+	status  *Status
+	ledger  *Ledger
+	now     func() time.Time
+	version string
+	commit  string
+	up      string
+}
+
+var (
+	descInfo        = prometheus.NewDesc("midway_snowflake_info", "Midway's Snowflake host: its version and the upstream proxy library it runs.", []string{"version", "upstream", "commit"}, nil)
+	descClients     = prometheus.NewDesc("midway_snowflake_clients", "People connected through this proxy now (client data channels open).", nil, nil)
+	descNAT         = prometheus.NewDesc("midway_snowflake_nat_type", "The NAT type the proxy found (unknown until tested).", []string{"type"}, nil)
+	descBrokerOK    = prometheus.NewDesc("midway_snowflake_broker_ok", "1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.", nil, nil)
+	descBrokerLast  = prometheus.NewDesc("midway_snowflake_broker_last_ok_seconds", "When a broker poll last succeeded (unix seconds, 0 never).", nil, nil)
+	descBridgeOK    = prometheus.NewDesc("midway_snowflake_bridge_ok", "1 if the Snowflake bridge answered the last check, 0 if not, -1 before the first check.", nil, nil)
+	descBridgeRetry = prometheus.NewDesc("midway_snowflake_bridge_retry_at_seconds", "When the proxy checks the bridge again after a failure (unix seconds, 0 none due).", nil, nil)
+	descState       = prometheus.NewDesc("midway_snowflake_state", "The host's state.", []string{"state"}, nil)
+	descMonthKB     = prometheus.NewDesc("midway_snowflake_month_kb", "Traffic relayed in this cap period, in KB.", []string{"dir"}, nil)
+	descDayKB       = prometheus.NewDesc("midway_snowflake_day_kb", "Traffic relayed today (local time), in KB.", []string{"dir"}, nil)
+	descDayConn     = prometheus.NewDesc("midway_snowflake_day_connections", "Client connections that ended today (local time).", nil, nil)
+	descMonthConn   = prometheus.NewDesc("midway_snowflake_month_connections", "Client connections that ended in this cap period.", nil, nil)
+	descPeriod      = prometheus.NewDesc("midway_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
+	descCapKB       = prometheus.NewDesc("midway_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
+	descStarts      = prometheus.NewDesc("midway_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
+)
+
+func (c *hostCollector) Describe(ch chan<- *prometheus.Desc) {
+	prometheus.DescribeByCollect(c, ch)
+}
+
+func unixOrZero(t time.Time) float64 {
+	if t.IsZero() {
+		return 0
+	}
+	return float64(t.Unix())
+}
+
+func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
+	gauge := func(d *prometheus.Desc, v float64, labels ...string) {
+		ch <- prometheus.MustNewConstMetric(d, prometheus.GaugeValue, v, labels...)
+	}
+	v := c.status.View()
+	t, capKB := c.ledger.Snapshot(c.now())
+	gauge(descInfo, 1, c.version, c.up, c.commit)
+	gauge(descClients, float64(v.Clients))
+	gauge(descNAT, 1, v.NAT)
+	gauge(descBrokerOK, float64(v.BrokerOK))
+	gauge(descBrokerLast, unixOrZero(v.BrokerLastOK))
+	gauge(descBridgeOK, float64(v.BridgeOK))
+	gauge(descBridgeRetry, unixOrZero(v.BridgeRetryAt))
+	gauge(descState, 1, v.State)
+	gauge(descMonthKB, float64(t.MonthInKB), "in")
+	gauge(descMonthKB, float64(t.MonthOutKB), "out")
+	gauge(descDayKB, float64(t.DayInKB), "in")
+	gauge(descDayKB, float64(t.DayOutKB), "out")
+	gauge(descDayConn, float64(t.DayConn))
+	gauge(descMonthConn, float64(t.MonthConn))
+	gauge(descPeriod, float64(t.PeriodStart))
+	gauge(descCapKB, float64(capKB))
+	gauge(descStarts, float64(v.Starts))
+}
+
+// newMetricsRegistry registers everything once, for the life of the process.
+func newMetricsRegistry(upstream prometheus.Collector, host *hostCollector) *prometheus.Registry {
+	reg := prometheus.NewRegistry()
+	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), upstream, host)
+	return reg
+}
+
+// metricsHandler serves /metrics and /internal/metrics (upstream's path) for GET and HEAD,
+// and only to requests addressed to this loopback port by name: a web page that rebinds
+// its own name to 127.0.0.1 sends its own Host header and is refused.
+func metricsHandler(reg *prometheus.Registry, port int) http.Handler {
+	page := promhttp.HandlerFor(reg, promhttp.HandlerOpts{})
+	p := strconv.Itoa(port)
+	hosts := map[string]bool{metricsHost + ":" + p: true, "localhost:" + p: true}
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !hosts[r.Host] {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		if r.Method != http.MethodGet && r.Method != http.MethodHead {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		if r.URL.Path != "/metrics" && r.URL.Path != "/internal/metrics" {
+			http.NotFound(w, r)
+			return
+		}
+		page.ServeHTTP(w, r)
+	})
+}
+
+func newMetricsServer(h http.Handler) *http.Server {
+	return &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      10 * time.Second,
+		IdleTimeout:       30 * time.Second,
+		MaxHeaderBytes:    8 << 10,
+	}
+}

@@ -1,0 +1,127 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+package main
+
+import (
+	"sync"
+	"time"
+)
+
+// Host states, as midway_snowflake_state{state} shows them.
+const (
+	StateStarting      = "starting"
+	StateRunning       = "running"
+	StatePausedUser    = "paused_user"
+	StatePausedBattery = "paused_battery"
+	StatePausedCap     = "paused_cap"
+	StateOff           = "off"
+	StateError         = "error"
+)
+
+// The library's bridge check backs off like this after failures (task.ExpBackoff in
+// proxy/lib Start: 5 min, doubling, at most 24 h).
+const (
+	bridgeRetryMin = 5 * time.Minute
+	bridgeRetryMax = 24 * time.Hour
+)
+
+// Status is what the metrics page shows besides the totals. Safe for concurrent use.
+type Status struct {
+	mu            sync.Mutex
+	state         string
+	nat           string
+	brokerOK      int // 1, 0, or -1 before the first poll of this proxy run
+	brokerLastOK  time.Time
+	bridgeOK      int // 1, 0, or -1 before the first check of this proxy run
+	bridgeFails   int
+	bridgeRetryAt time.Time
+	connected     int64 // this proxy run: EventOnProxyClientConnected
+	over          int64 // this proxy run: EventOnProxyConnectionOver
+	starts        int64 // proxy runs started in this process
+}
+
+func newStatus() *Status {
+	return &Status{state: StateStarting, nat: "unknown", brokerOK: -1, bridgeOK: -1}
+}
+
+// StatusView is a copy of Status for the metrics page.
+type StatusView struct {
+	State         string
+	NAT           string
+	BrokerOK      int
+	BrokerLastOK  time.Time
+	BridgeOK      int
+	BridgeRetryAt time.Time
+	Clients       int64
+	Starts        int64
+}
+
+func (s *Status) View() StatusView {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
+		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts}
+	if s.state == StateRunning || s.state == StateStarting {
+		v.Clients = max(0, s.connected-s.over)
+	}
+	return v
+}
+
+func (s *Status) setState(state string) {
+	s.mu.Lock()
+	s.state = state
+	s.mu.Unlock()
+}
+
+// newRun resets what belongs to one proxy run.
+func (s *Status) newRun() {
+	s.mu.Lock()
+	s.connected, s.over = 0, 0
+	s.brokerOK, s.bridgeOK, s.bridgeFails = -1, -1, 0
+	s.bridgeRetryAt = time.Time{}
+	s.starts++
+	s.mu.Unlock()
+}
+
+func (s *Status) setNAT(t string) {
+	s.mu.Lock()
+	s.nat = t
+	s.mu.Unlock()
+}
+
+func (s *Status) clientEvent(connected bool) {
+	s.mu.Lock()
+	if connected {
+		s.connected++
+	} else {
+		s.over++
+	}
+	s.mu.Unlock()
+}
+
+func (s *Status) brokerResult(ok bool, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ok {
+		s.brokerOK, s.brokerLastOK = 1, now
+	} else {
+		s.brokerOK = 0
+	}
+}
+
+func (s *Status) bridgeResult(ok bool, now time.Time) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if ok {
+		s.bridgeOK, s.bridgeFails, s.bridgeRetryAt = 1, 0, time.Time{}
+		return
+	}
+	s.bridgeOK = 0
+	s.bridgeFails++
+	wait := bridgeRetryMin
+	for i := 1; i < s.bridgeFails && wait < bridgeRetryMax; i++ {
+		wait *= 2
+	}
+	s.bridgeRetryAt = now.Add(min(wait, bridgeRetryMax))
+}
