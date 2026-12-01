@@ -36,7 +36,8 @@ const maxCrashLogSize = 256 * 1024
 
 // maxCrashScrub is how much of a crash log is kept when it is scrubbed: its last 1 MB,
 // four times the cap plus far more than one crash writes. The scrubber reads about 2 MB a
-// second, so a start never waits long for it.
+// second, so a start never waits long for it. A longer file loses everything before that,
+// up to the first whole line, so nothing that was not scrubbed is kept.
 const maxCrashScrub = 4 * maxCrashLogSize
 
 // openCrashLog scrubs the crash logs, moves one that is too big aside, and sends crash
@@ -65,16 +66,23 @@ func openCrashLog(path string) error {
 }
 
 // scrubCrashLog replaces the addresses in the crash log at path with [scrubbed], through a
-// temporary file and a rename. A missing file is fine. If the scrubbed text cannot be
-// written, the file is emptied rather than left raw.
+// temporary file and a rename, and keeps only its last maxCrashScrub bytes. A missing file
+// is fine, and a short clean one is left as it is. If the scrubbed text cannot be written,
+// the file is emptied rather than left raw.
 func scrubCrashLog(path string) error {
-	data, err := readTail(path, maxCrashScrub)
+	data, cut, err := readTail(path, maxCrashScrub)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
 	if err == nil {
+		if cut {
+			// the first line may have lost its start, and an address with it: drop it
+			if i := bytes.IndexByte(data, '\n'); i >= 0 {
+				data = data[i+1:]
+			}
+		}
 		clean := safelog.Scrub(data)
-		if bytes.Equal(clean, data) {
+		if !cut && bytes.Equal(clean, data) {
 			return nil
 		}
 		if err = writeReplace(path, clean); err == nil {
@@ -87,23 +95,26 @@ func scrubCrashLog(path string) error {
 	return fmt.Errorf("crash log %s could not be scrubbed and was emptied: %w", filepath.Base(path), err)
 }
 
-// readTail reads the last limit bytes of path.
-func readTail(path string, limit int64) ([]byte, error) {
+// readTail reads the last limit bytes of path, and says whether anything before them was
+// left out.
+func readTail(path string, limit int64) ([]byte, bool, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	defer f.Close()
 	st, err := f.Stat()
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	if st.Size() > limit {
+	cut := st.Size() > limit
+	if cut {
 		if _, err := f.Seek(st.Size()-limit, io.SeekStart); err != nil {
-			return nil, err
+			return nil, false, err
 		}
 	}
-	return io.ReadAll(io.LimitReader(f, limit))
+	data, err := io.ReadAll(io.LimitReader(f, limit))
+	return data, cut, err
 }
 
 // writeReplace writes data to path through a temporary file in the same folder.

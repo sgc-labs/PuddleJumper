@@ -76,8 +76,9 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
 What Midway (step 4) must do with the host's files:
   - data\crash.log and crash.log.1 hold the Go runtime's crash output. The runtime writes a
     panic's own text as it is, and that text can hold an address. The host scrubs both
-    files with its log's scrubber (safelog.Scrub) each time it starts, before any run, so
-    the newest crash stays raw until the host starts again. Midway shows or sends
+    files with its log's scrubber (safelog.Scrub) each time it starts, before any run,
+    and keeps only the last 1 MB of each, all of it scrubbed. The newest crash therefore
+    stays raw until the host starts again. Midway shows or sends
     crash.log only while the host is running, never while it is stopped or has failed.
   - state.json (version 2) keeps the CapDay its month was counted with. A CapDay changed in
     snowflake.conf while the host is stopped is applied at the next start the same way as

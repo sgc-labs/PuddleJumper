@@ -242,7 +242,7 @@ func TestLedgerClockAheadThenBack(t *testing.T) {
 	l2 := NewLedger(jan3, 1, 1)
 	l2.Add(jan3, 1000000, 0, 1)
 	l2.SetCap(now, 1, 5)
-	if tot, _ := l2.Snapshot(now); tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2026-12-10" {
+	if tot, _ := l2.Snapshot(now); tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2027-01-03" || tot.DayConn != 1 {
 		t.Fatalf("a period one month ahead: %+v", tot)
 	}
 	if l2.CapReached(time.Date(2027, 1, 5, 0, 0, 0, 0, loc)) {
@@ -279,6 +279,40 @@ func TestLedgerCapDayChangedWhileClockBehind(t *testing.T) {
 		if tot.PeriodStart != c.start.Unix() || !c.start.Equal(PeriodStart(fixed, c.capDay)) || tot.MonthInKB != 600000 || tot.DayConn != 3 || !l.CapReached(fixed) {
 			t.Fatalf("CapDay %d: the correction released the cap: %+v", c.capDay, tot)
 		}
+	}
+}
+
+// B2: CapDay changed while the clock is a few days behind, within the period. The day is
+// left as it is, as it is with the clock years behind: traffic keeps counting into the last
+// day counted, and the clock's correction keeps the day's totals, the same as with no
+// CapDay change. Before, the day took the clock's date, and the correction reset it.
+func TestLedgerCapDayChangedWhileClockDaysBehind(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, loc)
+	behind := time.Date(2026, 12, 7, 9, 0, 0, 0, loc)
+	fixed := time.Date(2026, 12, 10, 10, 5, 0, 0, loc)
+	changed := NewLedger(t0, 1, 2)
+	same := NewLedger(t0, 1, 2)
+	for _, l := range []*Ledger{changed, same} {
+		l.Add(t0, 600000, 500000, 3)
+	}
+	changed.SetCap(behind, 1, 5)
+	for _, l := range []*Ledger{changed, same} {
+		l.Add(behind, 10, 0, 1)
+	}
+	tot, _ := changed.Snapshot(behind)
+	if tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.Day != "2026-12-10" || tot.DayInKB != 600010 || tot.DayConn != 4 || tot.MonthInKB != 600010 {
+		t.Fatalf("CapDay 5 with the clock 3 days behind: %+v", tot)
+	}
+	tot, _ = changed.Snapshot(fixed)
+	ref, _ := same.Snapshot(fixed)
+	if tot.Day != "2026-12-10" || tot.DayInKB != 600010 || tot.DayConn != 4 || tot.MonthInKB != 600010 || !changed.CapReached(fixed) ||
+		tot.DayInKB != ref.DayInKB || tot.DayOutKB != ref.DayOutKB || tot.DayConn != ref.DayConn || tot.Day != ref.Day {
+		t.Fatalf("the correction reset the day: %+v, with no CapDay change %+v", tot, ref)
+	}
+	// the next day starts at the next midnight, not before
+	if tot, _ := changed.Snapshot(time.Date(2026, 12, 11, 0, 0, 0, 0, loc)); tot.Day != "2026-12-11" || tot.DayConn != 0 || tot.MonthConn != 4 {
+		t.Fatalf("the next day: %+v", tot)
 	}
 }
 

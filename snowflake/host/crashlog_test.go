@@ -125,6 +125,40 @@ func TestScrubCrashLog(t *testing.T) {
 	if strings.Contains(string(got), "203.0.113.9") || len(got) > maxCrashScrub || !strings.HasSuffix(string(got), "panic: new [scrubbed]\n") {
 		t.Errorf("big crash log: %d bytes, ends %q", len(got), got[max(0, len(got)-40):])
 	}
+	// too big, with the addresses only in the part that is dropped: the file is still cut,
+	// so no raw head is kept, and it starts at a whole line
+	head := bytes.Repeat([]byte("old 203.0.113.9:5678\n"), 1000)
+	tail := bytes.Repeat([]byte("goroutine 7 [running]:\n"), maxCrashScrub/23+10) // 23 bytes a line
+	big = append(head, append(tail, []byte("panic: clean\n")...)...)
+	if err := os.WriteFile(path, big, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := scrubCrashLog(path); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(path)
+	if strings.Contains(string(got), "203.0.113.9") || strings.Contains(string(got), "old ") || len(got) > maxCrashScrub ||
+		!strings.HasPrefix(string(got), "goroutine 7 [running]:\n") || !strings.HasSuffix(string(got), "panic: clean\n") {
+		t.Errorf("big crash log with a raw head: %d bytes, starts %q", len(got), got[:min(40, len(got))])
+	}
+	// a line cut at the 1 MB mark (here inside its IPv6 address) is dropped whole, with the
+	// part of an address it holds
+	cutLine := []byte("x [2001:db8::7]:443 and 198.51.100.8:9\n")
+	rest := append([]byte("w"), bytes.Repeat([]byte("y\n"), (maxCrashScrub-32)/2)...)
+	big = append(append(bytes.Repeat([]byte("z"), 100), cutLine...), rest...)
+	if c := len(big) - maxCrashScrub - 100; c != 8 {
+		t.Fatalf("the cut is %d bytes into the line", c)
+	}
+	if err := os.WriteFile(path, big, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := scrubCrashLog(path); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(path)
+	if !bytes.Equal(got, rest) {
+		t.Errorf("cut line kept: %d bytes, starts %q", len(got), got[:min(40, len(got))])
+	}
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 1 {
 		t.Errorf("files left: %v", entries)

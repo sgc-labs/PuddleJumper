@@ -135,7 +135,10 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 // is first rolled forward with the old day, so one that has ended is not carried over.
 // Then the period's start moves to the new day, counted from the clock, and keeps its
 // traffic: changing the day never wipes the totals. It is the one change that may move the
-// period back, by less than one period. Caller holds mu.
+// period back, by less than one period. The day and its totals are left as they are: the
+// day only moves forward, in roll, so a clock that is behind by a few days or by years
+// keeps counting into the last day counted, and the new period always holds it. Caller
+// holds mu.
 func (l *Ledger) setCapDay(now time.Time, capDay int) {
 	if capDay == l.t.CapDay {
 		return
@@ -150,8 +153,6 @@ func (l *Ledger) setCapDay(now time.Time, capDay int) {
 	}
 	if floor := PeriodStart(last, capDay); start.Before(floor) {
 		start = floor // the clock is behind the saved totals: keep to them
-	} else if day := now.Format("2006-01-02"); day < l.t.Day {
-		l.t.Day = day // a day from a clock that was ahead, within the period: count it as today
 	}
 	l.t.CapDay = capDay
 	l.t.PeriodStart = start.Unix()
