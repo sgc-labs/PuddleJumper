@@ -4,14 +4,28 @@
 package main
 
 import (
+	"bytes"
+	"errors"
+	"fmt"
+	"io"
 	"os"
+	"path/filepath"
 	"runtime/debug"
+
+	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 )
 
 // A crash (an unrecovered panic, in the host or in the library, such as "duplicate calls
 // to tokens.ret()") is printed by the Go runtime to standard error, which a service does
 // not have. debug.SetCrashOutput sends a copy to data\crash.log as well, so a crash leaves
 // a trace that the service's failure actions do not wipe.
+//
+// The runtime writes the panic's own text, which can hold a client's or a relay's address
+// (an error from the library, say), and nothing can scrub it as it is written: the process
+// is ending. So the host scrubs crash.log and crash.log.1 when it starts, with the same
+// scrubber as its log (safelog.Scrub), before it sends crash output there and before
+// any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
+// disk: Midway reads crash.log only while the host is running (UPSTREAM.txt).
 //
 // The runtime writes only the crashing goroutine by default (GOTRACEBACK=single), a few KB.
 // The file is capped when the host starts: past maxCrashLogSize it becomes crash.log.1,
@@ -20,20 +34,97 @@ import (
 
 const maxCrashLogSize = 256 * 1024
 
-// openCrashLog sends crash output to path, after moving a file that is too big aside.
+// maxCrashScrub is how much of a crash log is kept when it is scrubbed: its last 1 MB,
+// four times the cap plus far more than one crash writes. The scrubber reads about 2 MB a
+// second, so a start never waits long for it.
+const maxCrashScrub = 4 * maxCrashLogSize
+
+// openCrashLog scrubs the crash logs, moves one that is too big aside, and sends crash
+// output to path.
 func openCrashLog(path string) error {
+	var scrubErr error
+	for _, p := range []string{path, path + ".1"} {
+		if err := scrubCrashLog(p); err != nil {
+			scrubErr = errors.Join(scrubErr, err)
+		}
+	}
 	if st, err := os.Stat(path); err == nil && st.Size() > maxCrashLogSize {
 		if err := os.Rename(path, path+".1"); err != nil {
 			if err := os.Truncate(path, 0); err != nil {
-				return err
+				return errors.Join(scrubErr, err)
 			}
 		}
 	}
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
 	if err != nil {
-		return err
+		return errors.Join(scrubErr, err)
 	}
 	// SetCrashOutput keeps its own duplicate of the handle, so f can be closed here
 	defer f.Close()
-	return debug.SetCrashOutput(f, debug.CrashOptions{})
+	return errors.Join(scrubErr, debug.SetCrashOutput(f, debug.CrashOptions{}))
+}
+
+// scrubCrashLog replaces the addresses in the crash log at path with [scrubbed], through a
+// temporary file and a rename. A missing file is fine. If the scrubbed text cannot be
+// written, the file is emptied rather than left raw.
+func scrubCrashLog(path string) error {
+	data, err := readTail(path, maxCrashScrub)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err == nil {
+		clean := safelog.Scrub(data)
+		if bytes.Equal(clean, data) {
+			return nil
+		}
+		if err = writeReplace(path, clean); err == nil {
+			return nil
+		}
+	}
+	if terr := os.Truncate(path, 0); terr != nil {
+		return fmt.Errorf("crash log %s could not be scrubbed or emptied: %w", filepath.Base(path), errors.Join(err, terr))
+	}
+	return fmt.Errorf("crash log %s could not be scrubbed and was emptied: %w", filepath.Base(path), err)
+}
+
+// readTail reads the last limit bytes of path.
+func readTail(path string, limit int64) ([]byte, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	st, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if st.Size() > limit {
+		if _, err := f.Seek(st.Size()-limit, io.SeekStart); err != nil {
+			return nil, err
+		}
+	}
+	return io.ReadAll(io.LimitReader(f, limit))
+}
+
+// writeReplace writes data to path through a temporary file in the same folder.
+func writeReplace(path string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".crash-*.tmp")
+	if err != nil {
+		return err
+	}
+	name := tmp.Name()
+	_, err = tmp.Write(data)
+	if err == nil {
+		err = tmp.Sync()
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Rename(name, path)
+	}
+	if err != nil {
+		os.Remove(name)
+	}
+	return err
 }

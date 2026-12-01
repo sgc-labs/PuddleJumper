@@ -85,7 +85,7 @@ function Get-GoExe {
     try {
         $sha = [Security.Cryptography.SHA256]::Create()
         try { $got = -join ($sha.ComputeHash($fs) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
-        if ($got -ne $GoZipSha256) {
+        if ($got -cne $GoZipSha256) {
             throw "$zip has SHA-256 $got, not the pinned $GoZipSha256. Nothing was unpacked."
         }
         $fs.Position = 0
@@ -95,7 +95,7 @@ function Get-GoExe {
     } finally { $fs.Dispose() }
     $exe = Join-Path $root 'go\bin\go.exe'
     $v = (& $exe version) 2>&1 | Out-String
-    if ($v.Trim() -ne "go version go$GoVersion windows/amd64") {
+    if ($v.Trim() -cne "go version go$GoVersion windows/amd64") {
         throw "$exe says '$($v.Trim())', not go$GoVersion windows/amd64."
     }
     $exe
@@ -205,7 +205,7 @@ function Get-Notices([string]$Go, [string]$Exe, [string]$ModCache, [string]$GoRo
 # Writes Text to Path when it is missing or with -Update; otherwise it must match.
 function Set-PinnedText([string]$Path, [string]$Text, [string]$What) {
     if ((Test-Path -LiteralPath $Path) -and -not $Update) {
-        if ([IO.File]::ReadAllText($Path) -ne $Text) {
+        if ([IO.File]::ReadAllText($Path) -cne $Text) {
             throw "$What differs from snowflake\$(Split-Path -Leaf $Path). Run with -Update if the change is intended."
         }
         Write-Host "Matches $(Split-Path -Leaf $Path)."
@@ -226,7 +226,7 @@ try {
     $lb = (Get-Item -LiteralPath $b).Length
     Write-Host "Build 1: $ha ($la bytes)"
     Write-Host "Build 2: $hb ($lb bytes)"
-    if ($ha -ne $hb -or $la -ne $lb) { throw 'The two builds differ: the build is not reproducible. Nothing was written.' }
+    if ($ha -cne $hb -or $la -ne $lb) { throw 'The two builds differ: the build is not reproducible. Nothing was written.' }
 
     if (-not $NoTest) {
         Set-BuildEnv (Join-Path $work 'run1')

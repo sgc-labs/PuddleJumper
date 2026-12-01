@@ -4,8 +4,10 @@
 package main
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 	_ "time/tzdata" // the DST tests need real zones on any test machine
@@ -211,7 +213,8 @@ func TestLedgerClockBehindAcrossRestart(t *testing.T) {
 }
 
 // The other way round: a clock that was ahead and is put back leaves the period in the
-// future. It is kept (see state.go), and changing CapDay starts it again from the clock.
+// future. It is kept (see state.go): a new CapDay moves it to that day but not back to the
+// clock, which cannot be told from a clock that is behind. Raising the cap releases it.
 func TestLedgerClockAheadThenBack(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	ahead := time.Date(2027, 6, 10, 12, 0, 0, 0, loc)
@@ -223,11 +226,148 @@ func TestLedgerClockAheadThenBack(t *testing.T) {
 	}
 	l.SetCap(now, 1, 2)
 	tot, _ := l.Snapshot(now)
-	if tot.PeriodStart != time.Date(2026, 12, 2, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2026-12-10" || tot.DayConn != 1 {
-		t.Fatalf("a new CapDay did not start the period from the clock: %+v", tot)
+	if tot.PeriodStart != time.Date(2027, 6, 2, 0, 0, 0, 0, loc).Unix() || tot.CapDay != 2 || tot.MonthInKB != 1000000 || tot.Day != "2027-06-10" || tot.DayConn != 1 {
+		t.Fatalf("a new CapDay moved the period to the clock: %+v", tot)
 	}
-	if l.CapReached(time.Date(2027, 1, 2, 0, 0, 0, 0, loc)) {
+	if !l.CapReached(now) {
+		t.Fatal("a new CapDay released the cap")
+	}
+	l.SetCap(now, 2, 2)
+	if l.CapReached(now) {
+		t.Fatal("a raised cap did not release it")
+	}
+	// one period ahead or less: the new day's period from the clock is no earlier than the
+	// guard, so the period does move to the clock, keeping its traffic
+	jan3 := time.Date(2027, 1, 3, 12, 0, 0, 0, loc)
+	l2 := NewLedger(jan3, 1, 1)
+	l2.Add(jan3, 1000000, 0, 1)
+	l2.SetCap(now, 1, 5)
+	if tot, _ := l2.Snapshot(now); tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || tot.MonthInKB != 1000000 || tot.Day != "2026-12-10" {
+		t.Fatalf("a period one month ahead: %+v", tot)
+	}
+	if l2.CapReached(time.Date(2027, 1, 5, 0, 0, 0, 0, loc)) {
 		t.Fatal("cap not released at the end of the period counted from the clock")
+	}
+}
+
+// L-c: CapDay changed while the clock is behind. The period moves to the new day's period
+// that holds the last day counted, not back to the clock's date, so the clock's
+// correction keeps the totals and the cap, as a change made with the right clock would.
+func TestLedgerCapDayChangedWhileClockBehind(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, loc)
+	old := time.Date(2009, 1, 1, 0, 0, 30, 0, loc)
+	fixed := time.Date(2026, 12, 10, 10, 5, 0, 0, loc)
+	for _, c := range []struct {
+		capDay int
+		start  time.Time
+	}{
+		{5, time.Date(2026, 12, 5, 0, 0, 0, 0, loc)},
+		{28, time.Date(2026, 11, 28, 0, 0, 0, 0, loc)},
+		{1, time.Date(2026, 12, 1, 0, 0, 0, 0, loc)},
+	} {
+		l := NewLedger(t0, 1, 2)
+		l.Add(t0, 600000, 500000, 3)
+		l.SetCap(old, 1, c.capDay)
+		tot, _ := l.Snapshot(old)
+		if tot.PeriodStart != c.start.Unix() || tot.MonthInKB != 600000 || tot.Day != "2026-12-10" || !l.CapReached(old) {
+			t.Fatalf("CapDay %d with the clock behind: %+v", c.capDay, tot)
+		}
+		// corrected: nothing starts again, and the period is the one a change made with the
+		// right clock gives
+		tot, _ = l.Snapshot(fixed)
+		if tot.PeriodStart != c.start.Unix() || !c.start.Equal(PeriodStart(fixed, c.capDay)) || tot.MonthInKB != 600000 || tot.DayConn != 3 || !l.CapReached(fixed) {
+			t.Fatalf("CapDay %d: the correction released the cap: %+v", c.capDay, tot)
+		}
+	}
+}
+
+// N1: CapDay changed in snowflake.conf while the host was stopped. state.json keeps the
+// CapDay its period was counted with, so the change is applied as SetCap applies it: the
+// totals are kept and the cap holds.
+func TestLedgerCapDayChangedBetweenRuns(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	t0 := time.Date(2026, 12, 10, 10, 0, 0, 0, loc)
+	l, _ := LoadLedger(path, t0, 1, 1)
+	l.Add(t0, 900000, 200000, 3) // 1.1 GB against 1 GB
+	if !l.CapReached(t0) {
+		t.Fatal("not capped")
+	}
+	if err := l.Save(path, true); err != nil {
+		t.Fatal(err)
+	}
+	t1 := t0.Add(time.Hour)
+	l2, err := LoadLedger(path, t1, 1, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tot, _ := l2.Snapshot(t1)
+	if tot.MonthInKB != 900000 || tot.MonthOutKB != 200000 || tot.MonthConn != 3 || tot.CapDay != 5 ||
+		tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || !l2.CapReached(t1) {
+		t.Fatalf("loaded with CapDay 5: %+v capped=%v", tot, l2.CapReached(t1))
+	}
+	// the same as the change at run time
+	l3, _ := LoadLedger(path, t0, 1, 1)
+	l3.SetCap(t1, 1, 5)
+	if tot3, _ := l3.Snapshot(t1); tot3 != tot {
+		t.Fatalf("load %+v, SetCap %+v", tot, tot3)
+	}
+	// the new day is saved, and a second start with it changes nothing
+	if err := l2.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	l4, _ := LoadLedger(path, t1, 1, 5)
+	if tot4, _ := l4.Snapshot(t1); tot4 != tot {
+		t.Fatalf("second start: %+v, want %+v", tot4, tot)
+	}
+	// a period that ended while the host was stopped is not carried into the new day's
+	feb10 := time.Date(2027, 2, 10, 0, 0, 0, 0, loc)
+	l5, _ := LoadLedger(path, feb10, 1, 20)
+	if tot5, _ := l5.Snapshot(feb10); tot5.MonthInKB != 0 || tot5.PeriodStart != time.Date(2027, 1, 20, 0, 0, 0, 0, loc).Unix() {
+		t.Fatalf("an ended period after a CapDay change: %+v", tot5)
+	}
+}
+
+// A version 1 state.json, written before capDay was kept: its CapDay is its period start's
+// day, so a different configured day is a change, and the file is written back as version 2.
+func TestLedgerLoadsVersion1(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	ps := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	v1 := fmt.Sprintf(`{"version":1,"periodStart":%d,"monthInKB":1100000,"day":"2026-12-10","dayInKB":5}`, ps)
+	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
+	l, err := LoadLedger(path, now, 1, 5)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tot, _ := l.Snapshot(now)
+	if tot.Version != 2 || tot.CapDay != 5 || tot.MonthInKB != 1100000 || tot.PeriodStart != time.Date(2026, 12, 5, 0, 0, 0, 0, loc).Unix() || !l.CapReached(now) {
+		t.Fatalf("version 1 with a new CapDay: %+v", tot)
+	}
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	data, _ := os.ReadFile(path)
+	if !strings.Contains(string(data), `"version": 2`) || !strings.Contains(string(data), `"capDay": 5`) {
+		t.Fatalf("not written back as version 2:\n%s", data)
+	}
+	// the same day: nothing moves, and the file is still written back as version 2
+	if err := os.WriteFile(path, []byte(v1), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l2, _ := LoadLedger(path, now, 1, 1)
+	if tot, _ := l2.Snapshot(now); tot.Version != 2 || tot.CapDay != 1 || tot.PeriodStart != ps || tot.MonthInKB != 1100000 {
+		t.Fatalf("version 1 with the same CapDay: %+v", tot)
+	}
+	if err := l2.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), `"capDay": 1`) {
+		t.Fatalf("version 1 with the same CapDay not written back:\n%s", data)
 	}
 }
 
@@ -269,12 +409,17 @@ func TestLedgerSaveLoad(t *testing.T) {
 	bad := map[string]string{
 		"not JSON":       "{",
 		"empty":          "",
-		"unknown field":  `{"version":1,"periodStart":1796083200,"day":"2026-12-10","extra":1}`,
-		"wrong version":  `{"version":2,"periodStart":1796083200,"day":"2026-12-10"}`,
-		"negative":       `{"version":1,"periodStart":1796083200,"day":"2026-12-10","monthInKB":-5}`,
-		"bad day":        `{"version":1,"periodStart":1796083200,"day":"10/12/2026"}`,
-		"no period":      `{"version":1,"day":"2026-12-10"}`,
-		"string numbers": `{"version":1,"periodStart":"1796083200","day":"2026-12-10"}`,
+		"unknown field":  `{"version":2,"capDay":1,"periodStart":1796083200,"day":"2026-12-10","extra":1}`,
+		"wrong version":  `{"version":3,"capDay":1,"periodStart":1796083200,"day":"2026-12-10"}`,
+		"negative":       `{"version":2,"capDay":1,"periodStart":1796083200,"day":"2026-12-10","monthInKB":-5}`,
+		"bad day":        `{"version":2,"capDay":1,"periodStart":1796083200,"day":"10/12/2026"}`,
+		"no period":      `{"version":2,"capDay":1,"day":"2026-12-10"}`,
+		"string numbers": `{"version":2,"capDay":1,"periodStart":"1796083200","day":"2026-12-10"}`,
+		"no capDay":      `{"version":2,"periodStart":1796083200,"day":"2026-12-10"}`,
+		"capDay 29":      `{"version":2,"capDay":29,"periodStart":1796083200,"day":"2026-12-10"}`,
+		"v1 with capDay": `{"version":1,"capDay":1,"periodStart":1796083200,"day":"2026-12-10"}`,
+		"v1 negative":    `{"version":1,"periodStart":1796083200,"day":"2026-12-10","monthInKB":-5}`,
+		"v1 no period":   `{"version":1,"day":"2026-12-10"}`,
 	}
 	for name, text := range bad {
 		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {

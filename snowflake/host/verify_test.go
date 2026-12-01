@@ -678,15 +678,17 @@ func TestVerifyRestartCycles(t *testing.T) {
 	// The bars.
 	//
 	// Handles. A leak of anything per run (a socket, an event, a thread, a file) adds at
-	// least one handle per cycle. Go also keeps every OS thread it starts, and each holds a
-	// few handles, so the count steps up whenever the runtime adds a thread and is flat in
-	// between: measured on 2 Dec 2026 over 100 cycles, +8 (threads +1) and +26 (threads
-	// +2, steps of 6 to 10). An end-to-end bar cannot tell those steps from a leak: issue
-	// #100's 5 failed the +26 run, which had no leak. So the bar is on the trend: the
-	// least-squares slope of the handle count over the measured cycles must stay under 0.5
-	// per cycle, halfway between no leak (0) and the smallest leak per run (1). Those two
-	// runs' slopes were 0.05 and 0.24. With maxRunsPerProcess runs per process, a trend
-	// under the bar leaves fewer than 25 handles before the host recycles.
+	// least one handle per cycle. But the count also steps up without a leak and is flat
+	// in between: Go keeps every OS thread it starts, each holding a few handles, and some
+	// handles are made once, early, and kept. Measured on 2 Dec 2026 over 100 cycles: +8
+	// (threads +1) and +26 (threads +2, steps of 6 to 10); and +6 with threads +0, all by
+	// cycle 10 and flat after (239, 245, 245, 247, 245, ... 245), a one-time step. An
+	// end-to-end bar cannot tell those steps from a leak: issue #100's 5 failed the +26
+	// and +6 runs, which had no leak. So the bar is on the trend: the least-squares slope
+	// of the handle count over the measured cycles must stay under 0.5 per cycle, halfway
+	// between no leak (0) and the smallest leak per run (1). The three runs' slopes were
+	// 0.05, 0.24 and 0.036. With maxRunsPerProcess runs per process, a trend under the bar
+	// leaves fewer than 25 handles before the host recycles.
 	//
 	// Goroutines: the one the library leaves per run (its bytes logger), and no more: under
 	// 1.5 per cycle, halfway between that leak and a second one. maxRunsPerProcess bounds
@@ -927,6 +929,7 @@ func TestHandleSlope(t *testing.T) {
 	}{
 		{"run 1, threads +1", mk(261, 267, 267, 267, 267, 269, 269, 269, 269, 267, 269), 0.04, 0.06},
 		{"run 2, threads +2", mk(216, 226, 232, 232, 232, 232, 234, 242, 244, 244, 242), 0.23, 0.25},
+		{"run 3, a one-time step", mk(239, 245, 245, 247, 245, 247, 247, 247, 245, 247, 245), 0.03, 0.045},
 		{"one handle per run", mk(216, 226, 236, 246, 256, 266, 276, 286, 296, 306, 316), 0.99, 1.01},
 		{"one handle every other run, on a step", mk(216, 230, 235, 240, 245, 250, 255, 260, 265, 270, 275), 0.5, 0.6},
 	}

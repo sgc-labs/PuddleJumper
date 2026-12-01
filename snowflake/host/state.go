@@ -32,14 +32,27 @@ import (
 // The cost of that choice: if the clock was ahead and is then put back, the saved period is
 // in the future and its totals are not reset until the clock reaches its end. The metrics
 // page shows the period's start (midway_snowflake_period_start_seconds), so Midway can say
-// so, and changing CapDay starts the period again from the clock (SetCap). An overrun of the
-// person's data allowance costs money; a proxy paused for too long does not.
+// so; raising the cap, or CapGB=0, releases it at once. An overrun of the person's data
+// allowance costs money; a proxy paused for too long does not.
+//
+// A new CapDay (setCapDay) moves the period's start to that day and keeps its traffic,
+// whether it is changed while the host runs or while it is stopped: state.json keeps the
+// CapDay its period was counted with, so a change found at start is treated the same way.
+// The move follows the clock, but never to before the start of the new day's period that
+// holds the last day counted (state.json's day), which is never more than one period
+// before the saved period's start. So a clock that is behind (or a period from a clock
+// that was ahead) cannot move the period back to the clock's date, where the clock's
+// correction would start it again and release the cap: the period moves as it would have
+// with the clock right on the last day counted.
 
-const stateVersion = 1
+// stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
+// period start; it is written back as version 2.
+const stateVersion = 2
 
 // Totals is what state.json holds.
 type Totals struct {
 	Version     int    `json:"version"`
+	CapDay      int    `json:"capDay"`      // the CapDay the period was counted with, 1 to 28
 	PeriodStart int64  `json:"periodStart"` // unix seconds: local midnight on CapDay
 	MonthInKB   int64  `json:"monthInKB"`
 	MonthOutKB  int64  `json:"monthOutKB"`
@@ -53,11 +66,10 @@ type Totals struct {
 // Ledger keeps the totals and decides whether the cap is reached. It is safe for
 // concurrent use.
 type Ledger struct {
-	mu     sync.Mutex
-	t      Totals
-	capKB  int64
-	capDay int
-	dirty  bool
+	mu    sync.Mutex
+	t     Totals // t.CapDay is the CapDay in use
+	capKB int64
+	dirty bool
 }
 
 // PeriodStart is the start of the cap period that contains now: local midnight on capDay
@@ -79,15 +91,15 @@ func NextPeriodStart(start time.Time, capDay int) time.Time {
 
 // NewLedger starts empty totals for the period containing now.
 func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
-	l := &Ledger{capDay: capDay, capKB: capGB * 1000000}
-	l.t = Totals{Version: stateVersion, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
+	l := &Ledger{capKB: capGB * 1000000}
+	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
 	return l
 }
 
 // roll moves the totals forward into the period and day that contain now, if they are later
 // than the saved ones. It never moves them back (see the top of this file). Caller holds mu.
 func (l *Ledger) roll(now time.Time) {
-	if cur := PeriodStart(now, l.capDay).Unix(); cur > l.t.PeriodStart {
+	if cur := PeriodStart(now, l.t.CapDay).Unix(); cur > l.t.PeriodStart {
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
 		l.dirty = true
@@ -119,22 +131,39 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 	}
 }
 
-// SetCap changes the cap and the day it starts again. A new CapDay moves the current
-// period's start to that day, counted from the clock as it is now, and keeps its traffic:
-// changing the day never wipes the totals. It is the one change that may move the period
-// back, because a person asked for it.
+// setCapDay applies a new CapDay (see the top of this file). The period that was running
+// is first rolled forward with the old day, so one that has ended is not carried over.
+// Then the period's start moves to the new day, counted from the clock, and keeps its
+// traffic: changing the day never wipes the totals. It is the one change that may move the
+// period back, by less than one period. Caller holds mu.
+func (l *Ledger) setCapDay(now time.Time, capDay int) {
+	if capDay == l.t.CapDay {
+		return
+	}
+	l.roll(now)
+	start := PeriodStart(now, capDay)
+	// the guard: the new day's period that holds the last day counted, or failing that the
+	// saved period's start
+	last := time.Unix(l.t.PeriodStart, 0).In(now.Location())
+	if d, err := time.ParseInLocation("2006-01-02", l.t.Day, now.Location()); err == nil && d.After(last) {
+		last = d
+	}
+	if floor := PeriodStart(last, capDay); start.Before(floor) {
+		start = floor // the clock is behind the saved totals: keep to them
+	} else if day := now.Format("2006-01-02"); day < l.t.Day {
+		l.t.Day = day // a day from a clock that was ahead, within the period: count it as today
+	}
+	l.t.CapDay = capDay
+	l.t.PeriodStart = start.Unix()
+	l.dirty = true
+}
+
+// SetCap changes the cap and the day it starts again.
 func (l *Ledger) SetCap(now time.Time, capGB int64, capDay int) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.capKB = capGB * 1000000
-	if capDay != l.capDay {
-		l.capDay = capDay
-		l.t.PeriodStart = PeriodStart(now, capDay).Unix()
-		if day := now.Format("2006-01-02"); day < l.t.Day {
-			l.t.Day = day // a day from a clock that was ahead: count it as today
-		}
-		l.dirty = true
-	}
+	l.setCapDay(now, capDay)
 	l.roll(now)
 }
 
@@ -157,7 +186,8 @@ func (l *Ledger) Snapshot(now time.Time) (Totals, int64) {
 var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // LoadLedger reads state.json. A missing file starts empty totals; a corrupt one also
-// starts empty totals and returns an error saying so (the host logs it).
+// starts empty totals and returns an error saying so (the host logs it). A capDay that
+// differs from the one in the file is applied as SetCap does, keeping the totals.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
 	f, err := os.Open(path)
@@ -178,11 +208,22 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 	if err := dec.Decode(&t); err != nil {
 		return l, fmt.Errorf("state file is corrupt, totals start at zero: %w", err)
 	}
-	if t.Version != stateVersion || t.PeriodStart <= 0 || !dayPattern.MatchString(t.Day) ||
+	if t.Version == 1 && t.CapDay == 0 && t.PeriodStart > 0 {
+		// before capDay was kept: the period started at local midnight on its CapDay
+		t.CapDay = time.Unix(t.PeriodStart, 0).In(now.Location()).Day()
+		if t.CapDay > 28 { // a time zone change since: the day cannot be told, take the configured one
+			t.CapDay = capDay
+		}
+		t.Version = stateVersion
+		l.dirty = true
+	}
+	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 || !dayPattern.MatchString(t.Day) ||
 		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 {
+		l.dirty = false
 		return l, errors.New("state file has values out of range, totals start at zero")
 	}
 	l.t = t
+	l.setCapDay(now, capDay)
 	l.roll(now)
 	return l, nil
 }

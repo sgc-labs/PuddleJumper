@@ -57,16 +57,17 @@ func main() {
 }
 
 // startHost is NewHost for the service and the console program. It also keeps crash
-// output in data\crash.log (crashlog.go) and sends pion's own log lines into the host's
-// log, where addresses are scrubbed: pion writes them to standard error, which in a
-// terminal shows them unscrubbed and in a service goes nowhere. The tests call NewHost.
+// output in data\crash.log (crashlog.go), scrubbing the addresses already in it first,
+// and sends pion's own log lines into the host's log, where addresses are scrubbed: pion
+// writes them to standard error, which in a terminal shows them unscrubbed and in a
+// service goes nowhere. The tests call NewHost.
 func startHost(path string, console io.Writer) (*Host, error) {
 	h, err := NewHost(path, console)
 	if err != nil {
 		return nil, err
 	}
 	if err := openCrashLog(filepath.Join(h.dataDir, "crash.log")); err != nil {
-		log.Printf("host: crash output cannot be kept in crash.log: %v", err)
+		log.Printf("host: crash.log: %v", err)
 	}
 	if err := capturePionLog(); err != nil {
 		log.Printf("host: pion's log lines cannot be kept: %v", err)
