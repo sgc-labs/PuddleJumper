@@ -55,6 +55,7 @@ var (
 	descPeriod      = prometheus.NewDesc("midway_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
 	descCapKB       = prometheus.NewDesc("midway_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
 	descStarts      = prometheus.NewDesc("midway_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
+	descSettings    = prometheus.NewDesc("midway_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
 )
 
 func (c *hostCollector) Describe(ch chan<- *prometheus.Desc) {
@@ -91,6 +92,9 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	gauge(descPeriod, float64(t.PeriodStart))
 	gauge(descCapKB, float64(capKB))
 	gauge(descStarts, float64(v.Starts))
+	if v.Settings != "" {
+		gauge(descSettings, 1, v.Settings)
+	}
 }
 
 // newMetricsRegistry registers everything once, for the life of the process.

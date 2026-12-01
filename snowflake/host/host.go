@@ -4,6 +4,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
@@ -205,29 +207,34 @@ func upstreamVersion() string {
 	return "unknown"
 }
 
-// readConfigFile reads and parses the conf, refusing anything over the size limit.
-func readConfigFile(path string) (Config, error) {
+// readConfigFile reads and parses the conf, refusing anything over the size limit. It also
+// returns the SHA-256 of the bytes read (lower-case hex), which the metrics page shows once
+// the host uses them, so a tool that wrote the file can tell they were taken.
+func readConfigFile(path string) (Config, string, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return defaultConfig(), err
+		return defaultConfig(), "", err
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, maxConfigSize+1))
 	if err != nil {
-		return defaultConfig(), err
+		return defaultConfig(), "", err
 	}
-	return ParseConfig(data)
+	cfg, err := ParseConfig(data)
+	sum := sha256.Sum256(data)
+	return cfg, hex.EncodeToString(sum[:]), err
 }
 
 // NewHost reads the conf, opens the log, loads the totals and starts the metrics server.
 // console, if not nil, also receives the filtered log.
 func NewHost(confPath string, console io.Writer) (*Host, error) {
-	cfg, err := readConfigFile(confPath)
+	cfg, sum, err := readConfigFile(confPath)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", confPath, err)
 	}
 	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
 		ctl: make(chan string, 16), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
+	h.status.setSettings(sum)
 	h.dataDir = filepath.Join(filepath.Dir(confPath), "data")
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
@@ -324,11 +331,14 @@ func (h *Host) command(c string) {
 }
 
 func (h *Host) reload() {
-	n, err := readConfigFile(h.confPath)
+	n, sum, err := readConfigFile(h.confPath)
 	if err != nil {
 		log.Printf("host: the new settings were refused, the previous ones stay: %v", err)
 		return
 	}
+	// the file was taken: the page shows its hash even when MetricsPort, TestRun or the test
+	// endpoints in it wait for the next start (Midway's settings tool never changes those)
+	h.status.setSettings(sum)
 	o := h.cfg
 	if n.MetricsPort != o.MetricsPort || n.TestRun != o.TestRun || n.Broker != o.Broker || n.Relay != o.Relay ||
 		n.Stun != o.Stun || n.NatProbe != o.NatProbe {

@@ -56,6 +56,7 @@ func TestMetricsPage(t *testing.T) {
 	st := hc.status
 	st.newRun()
 	st.setState(StateRunning)
+	st.setSettings("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")
 	st.setNAT("restricted")
 	st.brokerResult(true, now.Add(-5*time.Second))
 	st.bridgeResult(true, now)
@@ -88,6 +89,7 @@ func TestMetricsPage(t *testing.T) {
 		"midway_snowflake_month_connections 1",
 		"midway_snowflake_cap_kb 1e+08",
 		"midway_snowflake_proxy_starts 1",
+		`midway_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1`,
 		// upstream's four
 		`tor_snowflake_proxy_connections_total{country="??"} 1`,
 		"tor_snowflake_proxy_connection_timeouts_total 1",

@@ -40,6 +40,7 @@ type Status struct {
 	over          int64 // this proxy run: EventOnProxyConnectionOver
 	starts        int64 // proxy runs started in this process
 	httpErrors    int64 // "remote returned status code" lines in this process
+	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
 }
 
 func newStatus() *Status {
@@ -57,13 +58,14 @@ type StatusView struct {
 	Clients       int64
 	Starts        int64
 	HTTPErrors    int64
+	Settings      string
 }
 
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
-		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors}
+		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
 	}
@@ -91,6 +93,12 @@ func (s *Status) newRun() {
 func (s *Status) clearClients() {
 	s.mu.Lock()
 	s.connected, s.over = 0, 0
+	s.mu.Unlock()
+}
+
+func (s *Status) setSettings(sum string) {
+	s.mu.Lock()
+	s.settings = sum
 	s.mu.Unlock()
 }
 

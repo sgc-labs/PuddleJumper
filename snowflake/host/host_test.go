@@ -4,6 +4,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"os"
 	"path/filepath"
 	"testing"
@@ -20,12 +22,14 @@ func testHost(t *testing.T, conf string, now time.Time) *Host {
 	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	cfg, err := readConfigFile(path)
+	cfg, sum, err := readConfigFile(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
+	h := &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
 		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, maxRuns: maxRunsPerProcess}
+	h.status.setSettings(sum)
+	return h
 }
 
 func TestHostRecyclesAfterHTTPErrors(t *testing.T) {
@@ -88,11 +92,15 @@ func TestHostReload(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// a refused file keeps the settings in force
+	sumOf := func(s string) string { b := sha256.Sum256([]byte(s)); return hex.EncodeToString(b[:]) }
+	if got := h.status.View().Settings; got != sumOf("MetricsPort=9981\nCapacity=10\n") {
+		t.Fatalf("the page does not show the hash of the file read at start: %q", got)
+	}
+	// a refused file keeps the settings in force, and the page keeps the old file's hash
 	write("MetricsPort=9981\nCapacity=500\n")
 	h.reload()
-	if h.cfg.Capacity != 10 {
-		t.Fatalf("a refused file changed Capacity to %d", h.cfg.Capacity)
+	if got := h.status.View().Settings; h.cfg.Capacity != 10 || got != sumOf("MetricsPort=9981\nCapacity=10\n") {
+		t.Fatalf("a refused file changed Capacity to %d or the hash to %q", h.cfg.Capacity, got)
 	}
 	// the port and the test switch change only at a restart
 	write("MetricsPort=9990\nCapacity=10\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/\n")
@@ -106,6 +114,9 @@ func TestHostReload(t *testing.T) {
 	h.reload()
 	if !h.capPaused || h.state() != StatePausedCap {
 		t.Fatalf("a new cap did not pause: %s", h.state())
+	}
+	if got := h.status.View().Settings; got != sumOf("MetricsPort=9981\nCapacity=10\nCapGB=1\n") {
+		t.Fatalf("a file that was taken does not show its hash: %q", got)
 	}
 	// a new Capacity with no run in progress needs no restart
 	write("MetricsPort=9981\nCapacity=3\nCapGB=1\n")
