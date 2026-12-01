@@ -37,7 +37,8 @@ const maxCrashLogSize = 256 * 1024
 // maxCrashScrub is how much of a crash log is kept when it is scrubbed: its last 1 MB,
 // four times the cap plus far more than one crash writes. The scrubber reads about 2 MB a
 // second, so a start never waits long for it. A longer file loses everything before that,
-// up to the first whole line, so nothing that was not scrubbed is kept.
+// up to the first whole line (all of it, if that part has no newline), so nothing that was
+// not scrubbed is kept.
 const maxCrashScrub = 4 * maxCrashLogSize
 
 // openCrashLog scrubs the crash logs, moves one that is too big aside, and sends crash
@@ -76,9 +77,12 @@ func scrubCrashLog(path string) error {
 	}
 	if err == nil {
 		if cut {
-			// the first line may have lost its start, and an address with it: drop it
+			// the first line may have lost its start, and an address with it: drop it. With
+			// no newline the whole tail is that line, so nothing is kept
 			if i := bytes.IndexByte(data, '\n'); i >= 0 {
 				data = data[i+1:]
+			} else {
+				data = nil
 			}
 		}
 		clean := safelog.Scrub(data)

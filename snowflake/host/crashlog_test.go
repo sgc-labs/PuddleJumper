@@ -159,6 +159,23 @@ func TestScrubCrashLog(t *testing.T) {
 	if !bytes.Equal(got, rest) {
 		t.Errorf("cut line kept: %d bytes, starts %q", len(got), got[:min(40, len(got))])
 	}
+	// a cut inside an address with no newline after it: the part kept is all one cut line,
+	// and "0.113.9:5678" is too little of an address for the scrubber, so nothing is kept
+	addrLine := []byte("203.0.113.9:5678")
+	big = append(append(bytes.Repeat([]byte("z"), 100), addrLine...), bytes.Repeat([]byte("y"), maxCrashScrub-12)...)
+	if c := len(big) - maxCrashScrub - 100; c != 4 {
+		t.Fatalf("the cut is %d bytes into the address", c)
+	}
+	if err := os.WriteFile(path, big, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := scrubCrashLog(path); err != nil {
+		t.Fatal(err)
+	}
+	got, _ = os.ReadFile(path)
+	if len(got) != 0 {
+		t.Errorf("cut line with no newline kept: %d bytes, starts %q", len(got), got[:min(40, len(got))])
+	}
 	entries, _ := os.ReadDir(dir)
 	if len(entries) != 1 {
 		t.Errorf("files left: %v", entries)
