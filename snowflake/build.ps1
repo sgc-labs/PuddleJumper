@@ -18,24 +18,38 @@
 #   and notice files of Go and of every module in the exe, as `go version -m` lists them),
 #   which ship together and are not tracked: the notices quote the modules' copyright lines
 #   word for word, e-mail addresses included, which the repository's personal-data check
-#   refuses. SHA256SUMS pins both files' hashes instead. When missing or with -Update it
-#   writes snowflake\SHA256SUMS and snowflake\LICENSE-snowflake.txt (the Tor Project's
-#   licence for the proxy library); without -Update both must match what is there. Runs go
-#   vet and the unit tests unless -NoTest.
-# - Runs as the signed-in user, never elevated. The one exception is GitHub's own machines
-#   (GITHUB_ACTIONS=true, .github\workflows\snowflake.yml), which run every job as
-#   administrator and are thrown away after it. Nothing here contacts anything but go.dev
-#   (only when the zip is missing), proxy.golang.org and sum.golang.org.
+#   refuses. SHA256SUMS pins both files' hashes instead. With -Update, or when one is
+#   missing, it writes snowflake\SHA256SUMS and snowflake\LICENSE-snowflake.txt (the Tor
+#   Project's licence for the proxy library); otherwise both must match what is there.
+#   -Check never writes them: a missing one fails the run before anything is downloaded or
+#   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
+#   cannot be used with -Update. Runs go vet and the unit tests unless -NoTest.
+# - Runs as the signed-in user, never elevated. The one exception is GitHub-hosted runners,
+#   detected by GITHUB_ACTIONS=true (.github\workflows\snowflake.yml), which run every job
+#   as administrator. That test only keeps a developer's caches their own; it is not a
+#   security boundary, since anyone can set the variable.
+# - Contacts only go.dev and dl.google.com (only when the zip is missing: go.dev sends the
+#   download on to dl.google.com), proxy.golang.org and sum.golang.org.
+# - Keep the repository's folder path short: go vet starts its tools in folders deep inside
+#   the module cache (the deepest is about 150 characters below the repository's folder),
+#   and Windows refuses a working folder whose path is too long. A 64-character repository
+#   path works; one of about 100 characters failed with "The directory name is invalid".
 #
-# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update] [-NoTest]
+# Usage:  powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 [-GoZip <zip>] [-Update | -Check] [-NoTest]
 
 param(
     [string]$GoZip = '',
     [switch]$Update,
+    [switch]$Check,
     [switch]$NoTest
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
+
+if ($Update -and $Check) {
+    throw '-Check only compares with SHA256SUMS and LICENSE-snowflake.txt, and -Update rewrites them: use one or the other.'
+}
+if ($env:GITHUB_ACTIONS -eq 'true' -and -not $Update) { $Check = $true }
 
 $GoVersion = '1.27.4'
 $GoZipName = "go$GoVersion.windows-amd64.zip"
@@ -55,6 +69,14 @@ $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 $elevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
 if ($elevated -and $env:GITHUB_ACTIONS -ne 'true') {
     throw 'Run this build as yourself, not as administrator: it needs no rights and its caches should belong to you.'
+}
+
+if ($Check) {
+    foreach ($p in $sumsPath, $licencePath) {
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
+            throw "snowflake\$(Split-Path -Leaf $p) is missing. -Check (the default on GitHub Actions) only compares and never writes it; run with -Update to write it."
+        }
+    }
 }
 
 function Get-Sha256([string]$Path) {
@@ -207,13 +229,16 @@ function Get-Notices([string]$Go, [string]$Exe, [string]$ModCache, [string]$GoRo
     @{ Notices = $sb.ToString(); Licence = (Read-NoticeText (Join-Path $snowDir 'LICENSE')) + $nl }
 }
 
-# Writes Text to Path when it is missing or with -Update; otherwise it must match.
+# Writes Text to Path with -Update, or when it is missing and -Check is off; otherwise it
+# must match.
 function Set-PinnedText([string]$Path, [string]$Text, [string]$What) {
     if ((Test-Path -LiteralPath $Path) -and -not $Update) {
         if ([IO.File]::ReadAllText($Path) -cne $Text) {
             throw "$What differs from snowflake\$(Split-Path -Leaf $Path). Run with -Update if the change is intended."
         }
         Write-Host "Matches $(Split-Path -Leaf $Path)."
+    } elseif ($Check) {
+        throw "snowflake\$(Split-Path -Leaf $Path) is missing, and -Check never writes it."
     } else {
         [IO.File]::WriteAllText($Path, $Text, (New-Object Text.UTF8Encoding($false)))
         Write-Host "Wrote $(Split-Path -Leaf $Path)."
