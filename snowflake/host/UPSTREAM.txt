@@ -54,8 +54,14 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     firing into the stopped run's dispatcher. The host detaches its listeners from a stopped
     run and exits with code 3 after 50 runs in one process, so the service manager starts a
     clean one.
+  - SignalingServer.Post returns on any status other than 200 without closing the response
+    body, so every error answer from the broker (a poll or an answer) or the NAT probe
+    leaves an HTTP connection open for the life of the process (measured: one per error
+    answer). Each one logs "remote returned status code"; the host counts those lines and
+    exits with code 3 after 200. A fix belongs upstream (close the body before returning).
   - Log lines the host reads (fixed prefixes): "Error polling broker", "Poll interval set
-    to", "Connection to bridge at ... failed", "Connected to relay".
+    to", "Connection to bridge at ... failed", "Connected to relay"; and anywhere in a line,
+    "remote returned status code".
   - EventOnProxyClientConnected comes from the data channel's OnOpen and
     EventOnProxyConnectionOver from its OnClose. The [verify] measurements of both are in
     verify_test.go.

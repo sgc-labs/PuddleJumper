@@ -39,6 +39,7 @@ type Status struct {
 	connected     int64 // this proxy run: EventOnProxyClientConnected
 	over          int64 // this proxy run: EventOnProxyConnectionOver
 	starts        int64 // proxy runs started in this process
+	httpErrors    int64 // "remote returned status code" lines in this process
 }
 
 func newStatus() *Status {
@@ -55,13 +56,14 @@ type StatusView struct {
 	BridgeRetryAt time.Time
 	Clients       int64
 	Starts        int64
+	HTTPErrors    int64
 }
 
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
-		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts}
+		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
 	}
@@ -97,6 +99,12 @@ func (s *Status) clientEvent(connected bool) {
 	} else {
 		s.over++
 	}
+	s.mu.Unlock()
+}
+
+func (s *Status) httpError() {
+	s.mu.Lock()
+	s.httpErrors++
 	s.mu.Unlock()
 }
 

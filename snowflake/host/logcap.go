@@ -171,6 +171,10 @@ func (s *logSink) sniff(msg string) {
 	if s.now != nil {
 		now = s.now
 	}
+	// every error answer from the broker or the probe leaves a connection open (host.go)
+	if strings.Contains(msg, "remote returned status code") {
+		s.st.httpError()
+	}
 	switch {
 	case strings.HasPrefix(msg, "Error polling broker"):
 		s.st.brokerResult(false, now())

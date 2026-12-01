@@ -69,7 +69,8 @@ func runConsole(path string) int {
 	go func() {
 		in := bufio.NewScanner(os.Stdin)
 		for in.Scan() {
-			switch c := strings.TrimSpace(in.Text()); c {
+			// a .NET parent writes a UTF-8 byte-order mark before its first line
+			switch c := strings.TrimSpace(strings.TrimPrefix(in.Text(), string(rune(0xFEFF)))); c {
 			case "pause", "continue", "reload", "stop":
 				h.Control(c)
 			case "":

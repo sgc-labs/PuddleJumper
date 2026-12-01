@@ -53,6 +53,12 @@ const (
 	// this many runs in one process the host exits with code 3 instead of starting another,
 	// and the service manager's restart action starts a clean process.
 	maxRunsPerProcess = 50
+	// The library leaves an HTTP connection open for every answer other than 200 from the
+	// broker or the NAT probe (SignalingServer.Post returns without closing the body;
+	// measured: TestVerifyHTTPErrorConnections). Each logs "remote returned status code";
+	// after this many the host exits with code 3 so the service manager starts a clean
+	// process. 200 is about 17 minutes of a broker that answers every poll with an error.
+	maxHTTPErrors = 200
 	// If a stopped run has not returned after this long, the host exits with code 3.
 	stuckStop = 5 * time.Minute
 	// After a run fails to start (an error from the library), wait this long before retrying.
@@ -258,10 +264,11 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	}()
 	test := ""
 	if cfg.TestRun {
-		test = "; TEST RUN: broker, relay, STUN and NAT probe on 127.0.0.1"
+		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
 	}
-	log.Printf("host: Midway Snowflake host %s, proxy library %s (%s), metrics on %s:%d%s",
-		hostVersion, hc.up, upstreamCommit[:8], metricsHost, cfg.MetricsPort, test)
+	// worded without the address: the scrubber would hide the port with it
+	log.Printf("host: Midway Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
+		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
 	return h, nil
 }
 
@@ -418,6 +425,10 @@ func (h *Host) tick() {
 	h.retiring = keep
 	if r := h.cur; r != nil && r.stopped && now.Sub(r.stoppedAt) > stuckStop {
 		log.Printf("host: the proxy has not stopped after %v; exiting so the service starts again cleanly", stuckStop)
+		h.exitCode, h.quit = exitRecycle, true
+	}
+	if n := h.status.View().HTTPErrors; n >= maxHTTPErrors {
+		log.Printf("host: %d error answers from the broker or the NAT probe have left as many connections open; exiting so the service starts again cleanly", n)
 		h.exitCode, h.quit = exitRecycle, true
 	}
 }

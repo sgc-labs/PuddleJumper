@@ -244,6 +244,14 @@ func TestSniffer(t *testing.T) {
 	if v := st.View(); v.BrokerOK != 1 {
 		t.Fatal("matched a prefix in the middle of a line")
 	}
+	// error answers, each of which leaves a connection open in the library
+	write("Error polling broker: remote returned status code 503")
+	write("Error checking NAT type: an error occurred during connectivity evaluation with strict connectivity helper: Error polling probe: remote returned status code 502")
+	write("error sending answer to client through broker: error sending answer to broker: remote returned status code 500")
+	write("Error polling broker: dial tcp [scrubbed]: connectex: refused")
+	if v := st.View(); v.HTTPErrors != 4 { // the 500 earlier in this test, and these three
+		t.Fatalf("HTTP error answers counted: %d, want 4", v.HTTPErrors)
+	}
 }
 
 func TestLogLongLineCut(t *testing.T) {

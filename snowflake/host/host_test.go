@@ -22,8 +22,25 @@ func testHost(t *testing.T, conf string, now time.Time) *Host {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &Host{confPath: path, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
+	return &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
 		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, maxRuns: maxRunsPerProcess}
+}
+
+func TestHostRecyclesAfterHTTPErrors(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	for i := 0; i < maxHTTPErrors-1; i++ {
+		h.status.httpError()
+	}
+	h.tick()
+	if h.quit {
+		t.Fatalf("quit after %d error answers", maxHTTPErrors-1)
+	}
+	h.status.httpError()
+	h.tick()
+	if !h.quit || h.exitCode != exitRecycle {
+		t.Fatalf("after %d error answers: quit %v, exit code %d", maxHTTPErrors, h.quit, h.exitCode)
+	}
 }
 
 func TestHostCapPauses(t *testing.T) {
