@@ -1,0 +1,505 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using Midway.Core;
+using Midway.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace Midway.App.Tests;
+
+/// <summary>
+/// Every Puddle Jumper window can be used without a mouse or without sight (issue #170, #169): each control has a name and a help
+/// sentence a screen reader says, Tab goes in a sensible order, the keyboard starts where the person would want it, Enter and Esc do
+/// what they say, an error is announced and (in settings) takes the keyboard to what needs fixing, and the keyboard is never left
+/// on a button that went away.
+/// </summary>
+public sealed class WindowAccessTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private static readonly SnowflakeReading Running = new()
+    {
+        State = ProxyState.Running,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        Version = "0.9.0",
+    };
+
+    private static PjAbout About(Action<ProcessStartInfo>? started = null) =>
+        new(info => { started?.Invoke(info); return null; }, Path.GetTempPath(), () => true);
+
+    private static PjSettings Settings(bool saveDone = true) => new(Now, 0)
+    {
+        RunSave = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(saveDone, saveDone ? null : "no", Undone: !saveDone), Declined: false)),
+        RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
+        Confirm = (_, _) => true,
+    };
+
+    private static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+
+    private static AutomationPeer Peer(UIElement e) => UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException(e.GetType().Name + " has no automation peer");
+
+    private static string[] Names(IEnumerable<Control> controls) => [.. controls.Select(c => Peer(c).GetName())];
+
+    private static IEnumerable<Control> Stops(Window w) =>
+        Looks.Walk(w).OfType<Control>().Where(c => c.Focusable && c.IsTabStop && (c is ButtonBase or TextBoxBase));
+
+    /// <summary>The controls Tab visits, in order, starting after what has the keyboard now and ending when it comes round to it again.</summary>
+    private static string[] TabOrder(Window w)
+    {
+        List<string> seen = [];
+        IInputElement? start = Looks.Focused(w);
+        for (int i = 0; i < 40; i++)
+        {
+            IInputElement? now = Looks.Tab(w);
+            if (now is null || ReferenceEquals(now, start)) { break; }
+            seen.Add(Peer((UIElement)now).GetName());
+        }
+        return [.. seen];
+    }
+
+    // ---- names, roles and help text ----
+
+    [Fact]
+    public void EveryControlHasANameThatSaysWhatIsOnIt() => Sta.Run(() =>
+    {
+        PjMain main = new();
+        main.Apply(Running, DateTimeOffset.Now);
+        foreach (Window w in new Window[] { About(), Settings(), main })
+        {
+            Control[] controls = [.. Looks.Walk(w).OfType<Control>().Where(c => c is ButtonBase or TextBoxBase && c.Visibility == Visibility.Visible)];
+            Assert.NotEmpty(controls);
+            foreach (Control c in controls)
+            {
+                string name = Peer(c).GetName();
+                Assert.False(string.IsNullOrWhiteSpace(name), w.GetType().Name + "." + c.Name + " has no name");
+                // the name a person hears contains the words they can see on it (a voice-control user says what they read)
+                if (c is ContentControl { Content: string shown })
+                {
+                    Assert.Contains(shown.TrimEnd('…'), name, StringComparison.OrdinalIgnoreCase);
+                }
+            }
+            Assert.Equal(controls.Length, controls.Select(c => Peer(c).GetName()).Distinct().Count());   // two controls never share a name
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void EveryButtonSaysInOneSentenceWhatItDoes() => Sta.Run(() =>
+    {
+        PjMain main = new();
+        main.Apply(Running, DateTimeOffset.Now);
+        foreach (Window w in new Window[] { About(), Settings(), main, new ProgressWindow() })
+        {
+            foreach (Button b in Looks.Walk(w).OfType<Button>())
+            {
+                string help = AutomationProperties.GetHelpText(b);
+                Assert.True(help.Length > 8 && help.EndsWith('.'), w.GetType().Name + "." + b.Name + " help: '" + help + "'");
+            }
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void TheTextBoxesInSettingsSayWhatNumberIsWanted() => Sta.Run(() =>
+    {
+        PjSettings w = Settings();
+        foreach (TextBox box in new[] { w.APeople, w.AGB, w.ADay, w.ASpeed })
+        {
+            Assert.Contains("from 1", AutomationProperties.GetHelpText(box), StringComparison.Ordinal);
+            Assert.Equal(AutomationControlType.Edit, Peer(box).GetAutomationControlType());
+        }
+        Assert.Contains("200", AutomationProperties.GetHelpText(w.APeople), StringComparison.Ordinal);   // the limits the form enforces
+        Assert.Contains("28", AutomationProperties.GetHelpText(w.ADay), StringComparison.Ordinal);
+        Assert.Contains(SnowflakeProxy.MostMbit.ToString(System.Globalization.CultureInfo.CurrentCulture), AutomationProperties.GetHelpText(w.ASpeed), StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheTitlesAreHeadingsAndTheWindowsAreNamed() => Sta.Run(() =>
+    {
+        PjAbout about = About();
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(about.ATitle));
+        Assert.Equal("About Puddle Jumper", about.Title);
+        PjSettings settings = Settings();
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Settings")));
+        Assert.Equal("Puddle Jumper settings", settings.Title);
+        Assert.Equal("Puddle Jumper", new PjMain().Title);
+        Assert.Equal("Working", new ProgressWindow().Title);
+        about.Close();
+        settings.Close();
+    });
+
+    [Fact]
+    public void TheStateDotIsNoSignalToAScreenReaderTheSentenceCarriesIt() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Assert.Null(UIElementAutomationPeer.CreatePeerForElement(w.ADot));   // a shape: skipped, not read as an unnamed thing
+        Assert.Equal("Helping 3 people right now.", Peer(w.AHeadline).GetName());
+        Assert.Equal("Working", AutomationProperties.GetItemStatus(w.AHeadline));
+        w.Close();
+    });
+
+    [Fact]
+    public void TheButtonsOfTheMainWindowNameAndExplainTheActionOfTheMoment() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Assert.Equal("Pause the proxy", Peer(w.AAction).GetName());
+        Assert.Contains("until you continue", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal("Start the proxy", Peer(w.AAction).GetName());
+        Assert.Equal("Turns the proxy on.", AutomationProperties.GetHelpText(w.AAction));
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal("Set up the proxy on this PC", Peer(w.AAction).GetName());
+        Assert.Contains("Windows asks your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        w.Close();
+    });
+
+    // ---- tab order ----
+
+    [Fact]
+    public void TabVisitsTheAboutWindowTopToBottomAndEndsOnClose() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
+        Assert.Equal(
+            ["Licence: the GNU General Public License, version 3 or later", "Source code", "Other software Puddle Jumper uses, and its licences"],
+            TabOrder(w));
+        w.Close();
+    });
+
+    [Fact]
+    public void TabVisitsTheSettingsInTheOrderTheyAreReadAndSkipsBoxesThatAreSwitchedOff() => Sta.Run(() =>
+    {
+        PjSettings w = Settings();
+        Looks.ShowOutOfSight(w);
+        Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
+        Assert.Equal(
+            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Remove the proxy…", "Cancel", "Save"],
+            TabOrder(w));   // the month, day and speed boxes are off, so Tab goes past them
+        w.ALimitMonth.IsChecked = true;
+        Click(w.ALimitMonth);
+        _ = Looks.Focused(w);
+        w.ALimitPeople.Focus();
+        Assert.Equal(
+            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes", "Day of the month the allowance starts again", "Limit how fast it can send"],
+            TabOrder(w).Take(5));
+        w.Close();
+    });
+
+    [Fact]
+    public void TabInTheMainWindowGoesToAboutThenSettingsThenTheButtonThatActs() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        w.AAbout.Focus();
+        Assert.Equal(["Settings", "Pause the proxy"], TabOrder(w).Take(2));
+        w.Close();
+    });
+
+    // ---- where the keyboard starts, Enter and Esc ----
+
+    [Fact]
+    public void EnterAndEscBothCloseTheAboutWindow() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Assert.True(w.AClose.IsDefault && w.AClose.IsCancel);            // the wiring, whether or not Windows lets a test type
+        Looks.ShowOutOfSight(w);
+        PresentationSource source = PresentationSource.FromVisual(w)!;
+        Assert.True(AccessKeyManager.IsKeyRegistered(source, Looks.Enter.ToString()));
+        Assert.True(AccessKeyManager.IsKeyRegistered(source, Looks.Esc.ToString()));
+        w.Close();
+        Assert.NotEqual(false, Looks.DialogEndedByKey(About(), Looks.Esc));    // typed for real: it ends (null: the desktop would not activate it)
+        Assert.NotEqual(false, Looks.DialogEndedByKey(About(), Looks.Enter));  // Close has the keyboard, so Enter presses it
+    });
+
+    [Fact]
+    public void EscCancelsTheSettingsAndEnterSavesWhateverHasTheKeyboard() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjSettings cancelled = Settings();
+        List<IReadOnlyDictionary<string, JsonElement>> saved = [];
+        cancelled.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
+        cancelled.APeople.Text = "25";
+        Assert.NotEqual(false, Looks.DialogEndedByKey(cancelled, Looks.Esc));
+        Assert.Empty(saved);                                           // Esc is Cancel: nothing was sent
+        PjSettings w = Settings();
+        Assert.True(w.ASave.IsDefault);
+        Assert.True(w.ACancel.IsCancel);
+        Assert.False(w.ARemove.IsDefault || w.ARemove.IsCancel);       // the one that removes things is never what Enter or Esc does
+        w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
+        w.APeople.Text = "25";
+        _ = w.APeople.Focus();                                         // typing in a number box, Enter saves
+        bool? ended = Looks.DialogEndedByKey(w, Looks.Enter);
+        Assert.NotEqual(false, ended);
+        if (ended is true) { Assert.Equal(25, Assert.Single(saved)["capacity"].GetInt32()); }   // Enter pressed Save
+    });
+
+    [Fact]
+    public void TheProgressWindowHasNoButtonToPressUntilItEndsThenEnterAndEscCloseItAndTheKeyboardIsOnClose() => Sta.Run(() =>
+    {
+        ProgressWindow w = new();
+        Looks.ShowOutOfSight(w);
+        bool closed = false;
+        w.Closed += (_, _) => closed = true;
+        Assert.False(w.AClose.IsVisible);
+        Looks.Type(w, Looks.Esc);                                      // while the helper works there is nothing to close it
+        Looks.Type(w, Looks.Enter);
+        Assert.False(closed);
+        w.End(new ElevatedResult(true, null, Undone: false));
+        Assert.Same(w.AClose, Looks.Focused(w));                       // the run ended: the keyboard is on Close
+        Looks.Type(w, Looks.Enter);
+        Assert.True(closed);
+        ProgressWindow again = new();
+        Looks.ShowOutOfSight(again);
+        again.End(new ElevatedResult(false, "It did not work.", Undone: true));
+        bool closedAgain = false;
+        again.Closed += (_, _) => closedAgain = true;
+        Looks.Type(again, Looks.Esc);
+        Assert.True(closedAgain);
+    });
+
+    [Fact]
+    public void TheMainWindowFirstOfferAtOpenTakesTheKeyboardOnlyIfNothingHasIt() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        Looks.ShowOutOfSight(w);
+        Assert.Null(Looks.Focused(w));                       // before any answer there is nothing to act on
+        w.Apply(Running, DateTimeOffset.Now);
+        Assert.Same(w.AAction, Looks.Focused(w));            // the button that acts has it: Space or Enter does it
+        w.ASettings.Focus();
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Same(w.ASettings, Looks.Focused(w));          // never taken from where the person put it
+        w.Close();
+    });
+
+    [Fact]
+    public void TheKeyboardMovesOnWhenTheButtonItWasOnGoesAway() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        _ = w.AAction.Focus();
+        // Start was accepted: "starting up" offers nothing, so the button is hidden
+        w.NoteStartPressed(DateTimeOffset.Now);
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.False(w.AAction.IsVisible);
+        Assert.Same(w.ASettings, Looks.Focused(w));
+        w.Close();
+    });
+
+    // ---- errors ----
+
+    [Fact]
+    public void AnErrorInSettingsIsAnnouncedAndTheKeyboardGoesToTheNumberToFix() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjSettings w = Settings();
+        Looks.ShowOutOfSight(w);
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        w.APeople.Text = "many";
+        Click(w.ASave);
+        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+        Assert.Same(w.AProblem, Assert.Single(said));
+        Assert.Same(w.APeople, Looks.Focused(w));
+        Assert.Equal("many", w.APeople.SelectedText);        // selected, to be typed over
+        Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());   // what a screen reader reads out is the sentence
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
+        // the same error again is said again; a different box takes the keyboard
+        Click(w.ASave);
+        Assert.Equal(2, said.Count);
+        w.APeople.Text = "5";
+        w.ALimitMonth.IsChecked = true;
+        Click(w.ALimitMonth);
+        w.AGB.Text = "0";
+        Click(w.ASave);
+        Assert.Same(w.AGB, Looks.Focused(w));
+        Assert.Contains("monthly amount", w.AProblem.Text, StringComparison.Ordinal);
+        w.AGB.Text = "50";
+        w.ADay.Text = "40";
+        Click(w.ASave);
+        Assert.Same(w.ADay, Looks.Focused(w));
+        w.Close();
+    });
+
+    [Fact]
+    public void ASpeedThatIsWrongTakesTheKeyboardToTheSpeedBox() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjSettings w = Settings();
+        Looks.ShowOutOfSight(w);
+        w.ALimitSpeed.IsChecked = true;
+        Click(w.ALimitSpeed);
+        w.ASpeed.Text = "fast";
+        Click(w.ASave);
+        Assert.Same(w.ASpeed, Looks.Focused(w));
+        w.Close();
+    });
+
+    [Fact]
+    public void ADayLeftWrongBehindASwitchThatIsOffIsNotAnErrorThePersonCannotFix() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<IReadOnlyDictionary<string, JsonElement>> saved = [];
+        PjSettings w = Settings();
+        w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
+        w.ALimitMonth.IsChecked = true;
+        Click(w.ALimitMonth);
+        w.ADay.Text = "oops";
+        w.ALimitMonth.IsChecked = false;   // the month limit was never wanted after all: its boxes are greyed out
+        Click(w.ALimitMonth);
+        w.APause.IsChecked = false;
+        Click(w.ASave);
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // no sentence about a box that cannot be reached
+        Assert.True(Sta.Until(() => saved.Count == 1));
+        Assert.Equal(["pauseOnBattery"], saved.Single().Keys);       // and the day was not changed
+        w.Close();
+    });
+
+    [Fact]
+    public void TheKeyboardIsGivenBackAfterASaveThatFailed() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjSettings w = Settings(saveDone: false);
+        Looks.ShowOutOfSight(w);
+        w.APeople.Text = "25";
+        _ = w.ASave.Focus();
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.ASave.IsEnabled));
+        Assert.Same(w.ASave, Looks.Focused(w));   // a disabled button loses the keyboard: it was handed back
+        w.Close();
+    });
+
+    [Fact]
+    public void AnErrorInAboutIsAnnouncedAndCanBeSelectedAndCopied() => Sta.Run(() =>
+    {
+        PjAbout w = new(_ => throw new System.ComponentModel.Win32Exception("no"), Path.GetTempPath(), () => true);
+        Looks.ShowOutOfSight(w);
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        w.OnSource(w, new RoutedEventArgs());
+        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+        Assert.Same(w.AProblem, Assert.Single(said));
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
+        Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());
+        Assert.True(w.AProblem.IsReadOnly);
+        Assert.True(w.AProblem.Focusable && w.AProblem.IsTabStop);   // the keyboard can reach it to select
+        w.AProblem.SelectAll();
+        Assert.Equal(w.AProblem.Text, w.AProblem.SelectedText);
+        Assert.Contains(PjAbout.SourceOnline, w.AProblem.SelectedText, StringComparison.Ordinal);   // the address, to copy
+        w.OnSource(w, new RoutedEventArgs());
+        Assert.Equal(2, said.Count);                                   // again, if it happens again
+        w.Close();
+    });
+
+    // ---- live regions in the main and progress windows ----
+
+    [Fact]
+    public void AChangedSentenceInTheMainWindowIsAnnouncedAndAnUnchangedOneIsNot() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        w.Apply(Running, DateTimeOffset.Now);
+        Assert.Contains(w.AHeadline, said);
+        said.Clear();
+        w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same sentence, a new poll
+        Assert.Empty(said);
+        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        Assert.Contains(w.AHeadline, said);
+        Assert.Contains(w.ANextStep, said);                          // paused has a next step to say
+        w.Close();
+    });
+
+    [Fact]
+    public void WhatAButtonPressCameToIsAnnouncedAtOnce() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjMain w = new() { RunAction = (_, _) => Task.FromResult(ControlResult.Failed), Settle = TimeSpan.Zero };
+        w.Apply(Running, DateTimeOffset.Now);
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => said.Contains(w.ANextStep)));
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheProgressWindowAnnouncesEachNewSentenceAndOnlyThose() => Sta.Run(() =>
+    {
+        ProgressWindow w = new();
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        w.Step(new ElevatedProgress(1, 4, "Making the proxy's folder"));
+        Assert.Same(w.ASay, Assert.Single(said));
+        w.Step(new ElevatedProgress(1, 4, "Making the proxy's folder"));   // the same again: nothing new to say
+        Assert.Single(said);
+        w.Step(new ElevatedProgress(2, 4, "Installing the proxy"));
+        Assert.Equal(2, said.Count);
+        w.End(new ElevatedResult(true, null, Undone: false));
+        Assert.Equal(3, said.Count);
+        Assert.Equal("Done", w.ASay.Text);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.ASay));
+        w.Close();
+    });
+
+    [Fact]
+    public void LiveRegionRaisesTheEventForAnElementWithAPeerAndNeverThrowsWithNoListener() => Sta.Run(() =>
+    {
+        TextBlock block = new() { Text = "a" };
+        LiveRegion.Announce(block);                 // no screen reader here: nothing to raise, and no harm
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            LiveRegion.Say(block, "a");              // same text: not a change
+            Assert.Empty(said);
+            LiveRegion.Say(block, "a", always: true);
+            LiveRegion.Say(block, "b");
+            Assert.Equal(2, said.Count);
+            Assert.Equal("b", block.Text);
+        }
+        LiveRegion.Say(block, "c");                  // watching ended: not recorded
+        Assert.Equal(2, said.Count);
+        Assert.Throws<ArgumentNullException>(() => LiveRegion.Say((TextBlock)null!, "x"));
+        Assert.Throws<ArgumentNullException>(() => LiveRegion.Say(block, null!));
+    });
+
+    // ---- the text can be reached with the keyboard when it scrolls ----
+
+    [Fact]
+    public void ScrollingTextIsAKeyboardStopExactlyWhileThereIsSomethingToScrollTo() => Sta.Run(() =>
+    {
+        ScrollViewer viewer = new() { Height = 40, Width = 100, Content = new Border { Height = 20 } };
+        ScrollAccess.KeyboardReachable(viewer, "Notes");
+        viewer.Measure(new Size(100, 40));
+        viewer.Arrange(new Rect(0, 0, 100, 40));
+        viewer.UpdateLayout();
+        Assert.False(viewer.IsTabStop);              // it all fits: Tab goes straight past
+        Assert.Equal("Notes", AutomationProperties.GetName(viewer));
+        viewer.Content = new Border { Height = 400 };
+        viewer.UpdateLayout();
+        Assert.True(viewer.IsTabStop && viewer.Focusable);   // it scrolls: Tab stops, and the arrow and Page keys move it
+        viewer.Content = new Border { Height = 10 };
+        viewer.UpdateLayout();
+        Assert.False(viewer.IsTabStop);
+    });
+}

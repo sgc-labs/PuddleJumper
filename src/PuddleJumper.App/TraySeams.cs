@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
 using H.NotifyIcon;
@@ -14,6 +15,9 @@ internal interface ITrayIcon : IDisposable
 {
     /// <summary>Raised when the person clicks the icon.</summary>
     event Action? Clicked;
+
+    /// <summary>Raised just before the menu opens, so what it shows can be brought up to date (and nothing is read while it is shut).</summary>
+    event Action? MenuOpening;
 
     /// <summary>Puts the icon in the tray.</summary>
     void Show();
@@ -65,6 +69,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="StartsWithWindows">Whether Puddle Jumper starts when the person signs in.</param>
 /// <param name="SetStartsWithWindows">Turns that on or off.</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
+/// <param name="CanStartWithWindows">Whether Puddle Jumper knows where its own program is, so the choice can be offered at all (null: it can).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -74,7 +79,8 @@ internal sealed record TrayParts(
     Func<SummaryLevel, TrayLook, System.Drawing.Icon> MakeIcon,
     Func<bool> StartsWithWindows,
     Action<bool> SetStartsWithWindows,
-    TimeSpan Settle)
+    TimeSpan Settle,
+    Func<bool>? CanStartWithWindows = null)
 {
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
@@ -94,7 +100,8 @@ internal sealed record TrayParts(
         TrayIconImage.RenderIcon,
         startup.IsOn,
         on => startup.Set(on, exePath),
-        TimeSpan.FromMilliseconds(1500));   // the service takes a moment to change what its page says
+        TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
+        () => !string.IsNullOrWhiteSpace(exePath));   // no program path (it was started some odd way): nothing to point the sign-in entry at
 }
 
 /// <summary>The tray as the app holds it: what it says, and its end.</summary>
@@ -111,15 +118,42 @@ internal interface ITrayHost : IDisposable
 internal sealed class ShellTrayIcon : ITrayIcon
 {
     private readonly TaskbarIcon _icon = new();
+    private Action<TrayCommand> _choose = _ => { };
 
-    /// <summary>Wires the icon's click.</summary>
-    internal ShellTrayIcon() => _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
+    /// <summary>Wires the icon's click and the menu about to open.</summary>
+    internal ShellTrayIcon()
+    {
+        _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
+        _icon.PreviewTrayContextMenuOpen += (_, _) => MenuOpening?.Invoke();
+    }
 
     /// <inheritdoc />
     public event Action? Clicked;
 
+    /// <inheritdoc />
+    public event Action? MenuOpening;
+
+    /// <summary>What a screen reader says after an entry's name: one plain sentence on what choosing it does.</summary>
+    internal static string HelpFor(TrayCommand command) => command switch
+    {
+        TrayCommand.Open => "Shows the Puddle Jumper window.",
+        TrayCommand.Start => "Turns the proxy on.",
+        TrayCommand.Pause => "Stops the proxy helping people until you continue it.",
+        TrayCommand.Continue => "Lets the proxy help people again.",
+        TrayCommand.Settings => "Shows the proxy's settings.",
+        TrayCommand.About => "Shows the version, the licence and the source.",
+        TrayCommand.StartWithWindows => "When ticked, Puddle Jumper starts in the tray when you sign in to Windows.",
+        _ => "Closes Puddle Jumper. The proxy carries on as it was.",
+    };
+
+    /// <summary>True for the one choice that is on or off, which a screen reader must hear as a tick box, not a plain entry.</summary>
+    internal static bool IsSwitch(TrayCommand command) => command == TrayCommand.StartWithWindows;
+
     /// <summary>The menu now set, or null.</summary>
     internal ContextMenu? Menu => _icon.ContextMenu;
+
+    /// <summary>The tray library's icon, for the tests to raise its events on.</summary>
+    internal TaskbarIcon Taskbar => _icon;
 
     /// <inheritdoc />
     public void Show() => _icon.ForceCreate(enablesEfficiencyMode: false);
@@ -135,16 +169,30 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(choose);
+        _choose = choose;
+        if (_icon.ContextMenu is { } shown && SameEntries(shown, items))
+        {
+            // Only a tick changed: it is updated where it stands, so a menu that is open (or about to open) is never swapped.
+            for (int i = 0; i < items.Count; i++) { ((MenuItem)shown.Items[i]).IsChecked = items[i].Checked; }
+            return;
+        }
         ContextMenu menu = new();
+        AutomationProperties.SetName(menu, "Puddle Jumper");
         foreach (TrayMenuItem item in items)
         {
-            MenuItem entry = new() { Header = item.Text, IsCheckable = false, IsChecked = item.Checked };
+            // A tick box must be one for a screen reader too: IsCheckable is what makes WPF report it as a switch with a state.
+            MenuItem entry = new() { Header = item.Text, IsCheckable = IsSwitch(item.Command), IsChecked = item.Checked, Tag = item.Command };
+            AutomationProperties.SetHelpText(entry, HelpFor(item.Command));
             TrayCommand command = item.Command;
-            entry.Click += (_, _) => choose(command);
+            entry.Click += (_, _) => _choose(command);
             _ = menu.Items.Add(entry);
         }
         _icon.ContextMenu = menu;
     }
+
+    private static bool SameEntries(ContextMenu menu, IReadOnlyList<TrayMenuItem> items) =>
+        menu.Items.Count == items.Count
+        && menu.Items.Cast<MenuItem>().Zip(items).All(p => p.First.Tag is TrayCommand c && c == p.Second.Command && Equals(p.First.Header, p.Second.Text));
 
     /// <inheritdoc />
     public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.Info);

@@ -3,7 +3,11 @@
 using System.ComponentModel;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Controls;
+using H.NotifyIcon;
 using System.Windows.Controls.Primitives;
 using Midway.Core;
 using Midway.Shell;
@@ -31,9 +35,80 @@ public sealed class TrayShellTests
         MenuItem[] items = [.. icon.Menu.Items.Cast<MenuItem>()];
         Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
         Assert.Equal([false, false, false, false, true, false], items.Select(i => i.IsChecked).ToArray());
-        Assert.All(items, i => Assert.False(i.IsCheckable));   // the host redraws the tick, the click is not a toggle
+        // only the one on-or-off choice is a tick box (a screen reader then says "checked" or "not checked"); the rest are plain entries
+        Assert.Equal([false, false, false, false, true, false], items.Select(i => i.IsCheckable).ToArray());
         foreach (MenuItem item in items) { item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
         Assert.Equal([TrayCommand.Open, TrayCommand.Start, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], chosen);
+    });
+
+    private static MenuItem Entry(ShellTrayIcon icon, TrayCommand command) =>
+        icon.Menu!.Items.Cast<MenuItem>().Single(i => i.Tag is TrayCommand c && c == command);
+
+    [Fact]
+    public void TheSignInEntryIsATickBoxAScreenReaderHearsWithItsState() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: false).Menu, _ => { });
+        AutomationPeer? peer = UIElementAutomationPeer.CreatePeerForElement(Entry(icon, TrayCommand.StartWithWindows));
+        Assert.NotNull(peer);
+        IToggleProvider toggle = Assert.IsAssignableFrom<IToggleProvider>(peer.GetPattern(PatternInterface.Toggle));   // not an Invoke-only entry
+        Assert.Equal(ToggleState.Off, toggle.ToggleState);
+        icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: true).Menu, _ => { });
+        Assert.Equal(ToggleState.On, toggle.ToggleState);   // the same entry, its tick updated in place
+        foreach (TrayCommand plain in new[] { TrayCommand.Open, TrayCommand.Start, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit })
+        {
+            Assert.Null(UIElementAutomationPeer.CreatePeerForElement(Entry(icon, plain))!.GetPattern(PatternInterface.Toggle));
+        }
+    });
+
+    [Fact]
+    public void ATickIsUpdatedWhereItStandsSoAnOpenMenuIsNeverSwappedButAChangedMenuIsReplaced() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        List<TrayCommand> chosen = [];
+        TrayMenuItem[] plain = [new("Open Puddle Jumper", TrayCommand.Open), new("Start when I sign in to Windows", TrayCommand.StartWithWindows, false)];
+        icon.SetMenu(plain, c => chosen.Add(c));
+        ContextMenu first = icon.Menu!;
+        Entry(icon, TrayCommand.StartWithWindows).IsChecked = true;   // what the click itself does to a tick box
+        icon.SetMenu(plain, c => chosen.Add(c));
+        Assert.Same(first, icon.Menu);                                // same menu object, not swapped
+        Assert.False(Entry(icon, TrayCommand.StartWithWindows).IsChecked);   // and the tick put back to what the host says is true
+        icon.SetMenu([plain[0], plain[1] with { Checked = true }], c => chosen.Add(c));
+        Assert.Same(first, icon.Menu);
+        Assert.True(Entry(icon, TrayCommand.StartWithWindows).IsChecked);
+        List<TrayCommand> later = [];
+        icon.SetMenu([plain[0], plain[1] with { Checked = true }], c => later.Add(c));   // a new callback is the one a click reaches
+        Entry(icon, TrayCommand.Open).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+        Assert.Empty(chosen);
+        Assert.Equal([TrayCommand.Open], later);
+        icon.SetMenu([plain[0]], _ => { });                           // different entries: a new menu
+        Assert.NotSame(first, icon.Menu);
+    });
+
+    [Fact]
+    public void EachEntryTellsAScreenReaderWhatItDoesAndTheMenuHasAName() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        TrayCommand[] all = [TrayCommand.Open, TrayCommand.Start, TrayCommand.Pause, TrayCommand.Continue, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit];
+        icon.SetMenu([.. all.Select(c => new TrayMenuItem(c.ToString(), c))], _ => { });
+        Assert.Equal("Puddle Jumper", AutomationProperties.GetName(icon.Menu!));
+        foreach (TrayCommand c in all)
+        {
+            string help = AutomationProperties.GetHelpText(Entry(icon, c));
+            Assert.EndsWith(".", help, StringComparison.Ordinal);
+            Assert.True(help.Length > 12, c.ToString());
+        }
+        Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none is a copy of another
+    });
+
+    [Fact]
+    public void TheMenuAboutToOpenIsTold() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        int opening = 0;
+        icon.MenuOpening += () => opening++;
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));
+        Assert.Equal(1, opening);
     });
 
     [Fact]

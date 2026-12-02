@@ -3,6 +3,9 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Input;
 using Midway.Core;
 using Midway.Shell;
 
@@ -18,6 +21,7 @@ public partial class SettingsWindow : Window
     private readonly CancellationToken _closed;
     private bool _busy;
     private readonly bool _speedKnown;
+    private readonly int _originalDay;
 
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="current">The settings the proxy uses now.</param>
@@ -25,8 +29,15 @@ public partial class SettingsWindow : Window
     {
         ArgumentNullException.ThrowIfNull(current);
         _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
+        _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
         InitializeComponent();
+        ScrollAccess.FitToScreen(this);
+        ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
+        AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
+        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
+        AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
+        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ".");
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ALimitPeople.IsChecked = _form.LimitPeople;
@@ -92,11 +103,47 @@ public partial class SettingsWindow : Window
         bool dayOk = TryNumber(ADay.Text, out int day);
         _form.People = peopleOk ? people : 0;
         _form.MonthGB = gbOk ? gb : 0;
-        _form.MonthStartsOnDay = dayOk ? day : 0;
+        // The day only matters while the monthly limit is on; with it off the box is greyed out, so what is in it cannot be a problem.
+        _form.MonthStartsOnDay = !_form.LimitMonth ? _originalDay : dayOk ? day : 0;
         string? problem = _form.Problem;
-        AProblem.Text = problem ?? string.Empty;
-        AProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
-        return problem is null;
+        if (problem is null)
+        {
+            AProblem.Visibility = Visibility.Collapsed;
+            AProblem.Text = string.Empty;
+            return true;
+        }
+        AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+        LiveRegion.Say(AProblem, problem, always: true);   // again, if the same thing is wrong again
+        if (OffendingBox(problem) is { } box)
+        {
+            _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over
+            box.SelectAll();
+        }
+        return false;
+    }
+
+    /// <summary>
+    /// The number box a problem is about: the one that, made valid, changes what is wrong with the form (the form says the first
+    /// problem it finds, so mending that one changes the sentence). Null when no box is the cause.
+    /// </summary>
+    private TextBox? OffendingBox(string problem)
+    {
+        (TextBox Box, Func<int> Get, Action<int> Set)[] boxes =
+        [
+            (APeople, () => _form.People, v => _form.People = v),
+            (AGB, () => _form.MonthGB, v => _form.MonthGB = v),
+            (ADay, () => _form.MonthStartsOnDay, v => _form.MonthStartsOnDay = v),
+            (ASpeed, () => _form.SpeedMbit, v => _form.SpeedMbit = v),
+        ];
+        foreach ((TextBox box, Func<int> get, Action<int> set) in boxes)
+        {
+            int was = get();
+            set(1);   // a valid value in every box
+            bool mended = !string.Equals(_form.Problem, problem, StringComparison.Ordinal);
+            set(was);
+            if (mended && box.IsEnabled) { return box; }
+        }
+        return null;
     }
 
     private static bool TryNumber(string text, out int value) =>
@@ -137,6 +184,7 @@ public partial class SettingsWindow : Window
     private async Task RunBusyAsync(Func<Task> work)
     {
         _busy = true;
+        IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
         ASave.IsEnabled = ARemove.IsEnabled = false;
         try { await work(); }
         catch (OperationCanceledException)
@@ -146,7 +194,11 @@ public partial class SettingsWindow : Window
         finally
         {
             _busy = false;
-            if (!_closed.IsCancellationRequested) { ASave.IsEnabled = ARemove.IsEnabled = true; }
+            if (!_closed.IsCancellationRequested)
+            {
+                ASave.IsEnabled = ARemove.IsEnabled = true;
+                if (had is UIElement { IsVisible: true, IsEnabled: true } element) { _ = element.Focus(); }
+            }
         }
     }
 }

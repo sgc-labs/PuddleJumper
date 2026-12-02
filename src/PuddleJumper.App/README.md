@@ -28,6 +28,14 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   software. Its picture moves slowly (a few stars drifting behind the mark). It stops when the window is hidden or
   minimised, and stays still when Windows' animation effects are off, over Remote Desktop, or without hardware drawing.
 - Follows Windows' light and dark colours, using Windows' own theme.
+- Works from the keyboard alone: Tab goes top to bottom, Enter does the main button and Esc closes a window that has a
+  Cancel or Close button. Every control has a name and a short help sentence for screen readers, a problem with a
+  number in Settings is announced and the box it is about gets the keyboard, and the state of the proxy is also shown
+  by the shape of its dot, never by colour alone. In Windows' high contrast the text is not dimmed and the dot uses the
+  text colour. Settings and About scroll, with their buttons kept in view, when the screen is too small for them.
+  Checked by automated tests (names, tab order, key handling, pictures of each window at 100% to 200% scaling in light
+  and dark, and the shapes and colours of the dot). Not checked: a real screen reader, a real switch to high contrast,
+  a real display at 150% or 200%, and Windows' "Text size" setting, which is not followed yet.
 - Runs one copy at a time. Starting a second shows the first one's window.
 
 ## How it works

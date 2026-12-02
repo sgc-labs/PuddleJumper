@@ -58,6 +58,8 @@ public partial class AboutWindow : Window
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
+        ScrollAccess.FitToScreen(this);
+        ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();
     }
 
@@ -156,8 +158,8 @@ public partial class AboutWindow : Window
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            AProblem.Text = "It could not be opened here. You can find it at " + online;
-            AProblem.Visibility = Visibility.Visible;
+            AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+            LiveRegion.Say(AProblem, "It could not be opened here. You can find it at " + online, always: true);   // again, if it happens again
         }
     }
 
