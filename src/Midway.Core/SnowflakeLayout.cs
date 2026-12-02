@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+
+namespace Midway.Core;
+
+/// <summary>
+/// How a Snowflake proxy is laid out on disk and how Midway recognises its own (port of Get-SnowflakeImagePath, the midway-setup.txt marker
+/// and Read-PinnedExe's hash check from tools\MidwaySnowflake.ps1 and Snowflake-Setup.ps1). Removal acts only on a folder whose marker says
+/// it is this service's Snowflake proxy, and setup uses only an exe whose SHA-256 is the pinned one.
+/// </summary>
+public static partial class SnowflakeLayout
+{
+    /// <summary>The proxy's program, and the settings file beside it.</summary>
+    public const string ExeName = "midway-snowflake.exe", ConfName = "snowflake.conf", MarkerName = "midway-setup.txt";
+
+    /// <summary>The most bytes a marker may have.</summary>
+    public const int MostMarkerBytes = 4096;
+
+    /// <summary>The one command line a Midway Snowflake service has: its exe and its conf, both in its folder.</summary>
+    public static string ImagePath(string root)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(root);
+        return "\"" + Path.Combine(root, ExeName) + "\" -config \"" + Path.Combine(root, ConfName) + "\"";
+    }
+
+    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, when, and the pinned hash.</summary>
+    public static string Marker(string service, DateTime setUpUtc, string hostSha256)
+    {
+        RequireService(service);
+        RequireSha(hostSha256);
+        return $"service={service}\r\nkind=snowflake\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Midway\r\nhost-sha256={hostSha256}\r\n";
+    }
+
+    /// <summary>True when marker text names exactly this service and says it is a Snowflake proxy's folder (and is not over 4 KB).</summary>
+    public static bool MarkerIsFor(string? text, string service)
+    {
+        RequireService(service);
+        if (text is null || text.Length > MostMarkerBytes) { return false; }
+        string[] lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        return lines.Contains("service=" + service, StringComparer.Ordinal) && lines.Contains("kind=snowflake", StringComparer.Ordinal);
+    }
+
+    /// <summary>The SHA-256 of bytes, as 64 lowercase hex digits.</summary>
+    public static string Sha256(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
+
+    /// <summary>True when the bytes hash to the pinned SHA-256 (compared as exact lowercase text).</summary>
+    public static bool IsPinned(ReadOnlySpan<byte> bytes, string pinnedSha256)
+    {
+        RequireSha(pinnedSha256);
+        return string.Equals(Sha256(bytes), pinnedSha256, StringComparison.Ordinal);
+    }
+
+    private static void RequireService(string service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        if (!ServiceName().IsMatch(service)) { throw new ArgumentException($"Not a service name: '{service}'.", nameof(service)); }
+    }
+
+    private static void RequireSha(string sha)
+    {
+        ArgumentNullException.ThrowIfNull(sha);
+        if (!Sha().IsMatch(sha)) { throw new ArgumentException("A SHA-256 is 64 lowercase hex digits.", nameof(sha)); }
+    }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex ServiceName();
+
+    [GeneratedRegex("^[0-9a-f]{64}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Sha();
+}
