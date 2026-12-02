@@ -1,0 +1,143 @@
+# Releasing Puddle Jumper 0.9.0
+
+The whole job, in order, from where main is now (bf491e4, 2 Dec 2026) to a published GitHub release and what follows it. Written for the person who approves each step. A step marked **Owner** needs that person: an approval, a decision, a download, a Windows permission prompt or a real PC. A step marked **Programmer** is code or text the project does itself; it is listed so nothing is forgotten.
+
+Nothing in this file was run by its author: no download, no package, no administrator step. Commands are exact where the repository already has the thing they call; where a version or a name is still to be chosen it is written `<LIKE THIS>`. Every state below was read from the repository or from the issue named beside it, and `gh issue view <number>` shows the issue.
+
+## 1. Where it stands
+
+| Part | State | Where |
+|---|---|---|
+| The app: main window, tray with health dot, settings, About with its mark in motion, start with Windows, one copy at a time | Built, tested, merged. Not checked on a real tray at 125/150/200 percent, with high contrast, or from a real sign-in start | #169, #170, #171, #172 (all open for those checks) |
+| The proxy program (`snowflake\host`, Go, the Tor Project's proxy library v2.15.4 unchanged) | Built reproducibly; its SHA-256 is pinned in `snowflake\SHA256SUMS` and in `SnowflakeOperations.PinnedExeSha256` (both `21db236e...1656`). CI rebuilds it twice and compares (`.github\workflows\snowflake.yml`). The exe itself is not tracked: `snowflake\build.ps1` makes it | #125 |
+| The elevated helper (`PuddleJumper.Elevated`): one shared `Main`, four operations (set up, change settings, remove, country lists), checks on who is at the other end, undo of a failed step | Built and tested without administrator rights, with fakes, pipes and Windows containers. The tests that need administrator rights have not been run | #165, `docs\elevated-helper.md` |
+| The helper and the proxy program placed beside the app in a folder only administrators can change | **Not built.** Nothing packages them, so Set up, Settings and Remove all stop at "The helper is not in a protected folder" on any copy that is not installed that way | #177, #179 |
+| Installer and uninstaller | **Not built.** Velopack is on the approved list (`docs\decisions.md`) but no project references it | #40, #143 |
+| Updates | None in the app today (no project references Velopack). Whether 0.9.0 gets any is decision 2 in section 2 | #98, #143 |
+| Code signing | Not done. The first release is unsigned | #98 |
+| Repository | Private (`gh repo view` says PRIVATE). Public needs #97 steps 9 and 10 | #97 |
+| Licence, notices, name, logo | GPL-3.0-or-later (`LICENSE`); notices for what ships (one table row needs correcting, finding 7 of #181); name decided; logo set in `assets\logo-pj` | #96, #176, #173 |
+| Claims check (the #89 gate, for this app) | Run once, 29 findings, none fixed yet | #181 |
+| Country lists (Tor's GeoIP files) | The code is built; no pair is pinned, so no list is installed and the app shows no country figure anyway | #178 |
+| Masked log of what the helper did | Not written | #180 |
+
+## 2. Decisions to make first
+
+These change the later steps, so take them before the packaging work starts.
+
+1. **Where the app, the helper and the proxy program live.** The app refuses to start the helper unless the helper's folder and every folder above it can be changed only by administrators and contain no link (`AdminOnly.CheckChain`, `ElevatedLauncher.cs`). Velopack's usual install is per user, into the person's own profile, which the person can change, so that check would always fail. Two ways out:
+   - **A. A per-machine install into Program Files** (Velopack documents `--msi --instLocation PerMachine`, quoted in #143). One administrator approval at install. Recommended: it needs no new elevated code, and the helper's check passes as built.
+   - **B. A per-user install plus a first-run step that copies the helper and the proxy program into an administrator-only folder** through one more elevated operation. More code in the one process that runs as administrator; not recommended for a first release.
+2. **Updates in 0.9.0.** Recommended: none. The person downloads the next release and installs it over this one. That keeps the privacy statement short (the app then talks to nothing but this PC; see `docs\release-notes-puddle-jumper-0.9.0.md`) and needs no switch in Settings (#98 asks for one the moment an update check exists). Decide yes or no; the notes and the listing say whichever is chosen.
+3. **Country lists in 0.9.0.** Recommended: ship without them. The app shows no country figure, so a list would add 26 MB to the install and to the repository's history (the files cannot be removed from history once it is public) for nothing a person can see. If wanted anyway, step 5 is the whole job.
+4. **Where the live proxy run happens** (step 8). The development PC runs a Tor bridge, and every visitor sees the address a proxy runs from. The same choice was made for Midway's live test in #125 (accepted on that PC, briefly). Say yes to that again, or name another PC.
+5. **Windows still names the proxy "Midway"** (service `MidwaySnowflake`, "Midway Snowflake proxy", a folder `ProgramData\Midway\Snowflake`, and Midway as the program's company and product in its file properties). Finding 26 of #181. Either rename to something neutral now (and keep reading the old names so an installed proxy is still found) or leave it and let the release notes say so; they do.
+6. **A first-run text** before the first Set up (finding 13 of #181): what it shares, with whom, the defaults, that it starts with Windows. Recommended before any public release, because Set up starts sharing at once.
+
+## 3. The order
+
+### Step 1. Fix the claims audit (#181) and the two code faults it found. Programmer.
+Blocking: findings 1 (NAT names), 9 (tray stops updating when minimised), 13 (first-run text, once decided), 12, 19 and 20 (what is said when Set up cannot go ahead). The rest are wording and consistency. Done when #181 is closed with a line per finding saying fixed, or answered and why.
+
+### Step 2. Packaging. Owner approves; Programmer builds.
+**Owner: approve the Velopack package and its tool.** What is needed and why an agent cannot do it: both are downloads from nuget.org, and the rules for agents forbid adding a package or downloading anything without approval.
+- The library, `Velopack`, added to `src\PuddleJumper.App`. Needed only for its install and uninstall hooks (and for updates, if decision 2 changes). Whether the installer works without calling it has not been checked: do not assume.
+- The command-line tool, `vpk`, which builds the installer. Same version as the library.
+- Both at one version you approve (its licence, MIT, is already in `THIRD-PARTY-NOTICES.md`; the table row for Puddle Jumper is corrected by #181; Velopack's own Rust crates still need their notices, `THIRD-PARTY-NOTICES.md` near line 1404).
+
+```powershell
+$dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
+& $dotnet add src\PuddleJumper.App\PuddleJumper.App.csproj package Velopack --version <VERSION>
+& $dotnet tool install --global vpk --version <VERSION>
+```
+
+**Programmer, after approval:**
+1. Publish the app and the helper self-contained, so a made-up `DOTNET_ROOT` cannot redirect the helper (#179), and add a test that it is ignored:
+   `& $dotnet publish src\PuddleJumper.App -c Release -r win-x64 --self-contained` and the same for `src\PuddleJumper.Elevated`, into one folder with `snowflake\midway-snowflake.exe`, `LICENSE` and `THIRD-PARTY-NOTICES.md` (the app project already copies the last two).
+2. Set Company "SGC Labs" and a Product per app (`Directory.Build.props` says "Midway" for all three today; #143, #98).
+3. Build the installer. The names and switches below are from #143 and #98; run `vpk pack -h` first, since the flags belong to the version approved:
+   `vpk pack --packId PuddleJumper --packVersion 0.9.0 --packDir <PUBLISH FOLDER> --mainExe PuddleJumper.App.exe --packTitle "Puddle Jumper" --packAuthors "SGC Labs" --runtime win-x64 --shortcuts StartMenuRoot --msi --instLocation PerMachine` (decision 1A).
+4. Check, on a clean Windows install (Windows Sandbox is fine): the helper's folder passes `AdminOnly.CheckChain`; the installed copy's Set up reaches Windows' permission prompt; Remove leaves nothing behind; uninstall removes the app, and says first, in plain words, that the proxy and its folder are separate and how to remove them (#143 lists silent uninstall as a winget requirement too).
+
+### Step 3. Build the proxy program and check the pin. Programmer, or Owner on a PC with Go's download allowed.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 -Check
+```
+This downloads Go 1.27.4 from go.dev if it is not already in `.build\snowflake\dl`, fetches the pinned modules (go.dev, proxy.golang.org and sum.golang.org only), builds twice and fails unless both builds, the notices file and the library's licence match `snowflake\SHA256SUMS` and `snowflake\LICENSE-snowflake.txt`. Then confirm `SnowflakeOperations.PinnedExeSha256` equals the first line of `snowflake\SHA256SUMS`. Include `snowflake\THIRD-PARTY-NOTICES.txt` beside the program in the install (the notices file says the proxy's notices ship there).
+
+### Step 4. The routine check. Programmer.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\check.ps1
+```
+Builds with warnings as errors, runs every test, starts the real app, checks it stays up for 6 seconds and that a second copy exits by itself. Must print only PASS.
+
+### Step 5. (Only if decision 3 says yes.) The one Tor Expert Bundle download for the country lists. Owner.
+What it is: the Tor Project's Expert Bundle for Windows x86_64 (its download size has not been looked at); only two files are used (`data/geoip`, `data/geoip6`, 26 MB together, made from the IPFire database under CC BY-SA 4.0; `docs\elevated-helper.md`, "Country lists"). Nothing is downloaded until the owner approves. The check must be the one `tools\MidwayTorDownload.ps1` does: the bundle and its signature and the signed checksum list over HTTPS, both signatures against the pinned Tor Browser Developers key (fingerprint `EF6E286DDA85EA2A4BA7DE684E2C6E8793298290`), the checksum list naming exactly `tor-expert-bundle-windows-x86_64-<VERSION>.tar.gz` with the bundle's SHA-256.
+
+The existing code does this in `tools\Snowflake-Setup.ps1` lines 233 to 235 (`Get-VerifiedTorBundle`, then `[MidwayPgp]::ReadTarGz`). It insists on running from an administrator-only copy of `tools\` (`Read-AdminOnlyText`), so run it from an administrator PowerShell on such a copy. Not run here, and not wrapped in a script of its own: a short tool under `tests\` or `tools\` that only does this and prints the two SHA-256 values would be cleaner (file an issue when this step is chosen).
+
+Then, in one commit: the two files in `snowflake\`, their SHA-256 values in `SnowflakeOperations.BundledGeoIpPin`, and the notice text from `docs\elevated-helper.md` in `THIRD-PARTY-NOTICES.md`; and the app side (a sentence, a button, the warning that visitors are dropped for a moment: `docs\elevated-helper.md`, "Country lists") with a country figure for the report to be about. The CC BY-SA reading in the doc is not legal advice; confirm it.
+
+### Step 6. The administrator-only tests. Owner (one Windows permission prompt).
+```powershell
+sc.exe query MidwaySnowflake
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\Run-ElevatedTests.ps1
+```
+Do the first command first: it must say the service does not exist (error 1060). If a real proxy is on the PC the lifecycle test skips itself and the run still prints Passed, which proves nothing (finding 11 of #181; until that is fixed, read the result with that in mind). The program must be built first (step 3): `SnowflakeLifecycleWindowsTests` looks for `snowflake\midway-snowflake.exe` and returns quietly without it.
+
+What the run does to the PC: scratch folders under the profile and under ProgramData, a randomly named event log source, and, in the lifecycle test, a throwaway service called `MidwayTest<random>` with the real proxy program, for a minute or two, which contacts the Tor Project's servers while it runs; it never touches tor or a real proxy and puts everything back. The results are in `tests\elevated-results.txt` (not committed). Needed: every line Passed, and the lifecycle test's setup, settings change, country-list update and removal all done. Failures go to #165 and #178 with the output.
+
+The Windows-container route, which needs no administrator step and was used for the registry, folder and management-interface code, is `pwsh tests\Run-InContainer.ps1 -Filter <NAME>`; it cannot run the lifecycle test (the program does not start as a service in a container, cause not confirmed).
+
+### Step 7. Real-PC checks of the app. Owner, with the installed build from step 2.
+Each is a "Not verified" line from the issues. Tick each only after looking at it.
+- **Tray at 125, 150 and 200 percent** (and 100): the icon is sharp at each, on a dark and a light taskbar, for each health shape: circle (working), ring (paused), triangle (warning), diamond (a problem). Settings, System, Display, Scale. #170.
+- **High contrast switched while running**: the tray icon changes to its one-colour version without restarting; then each window (main, settings, about, progress) read in high contrast, which has not been looked at (#169, #172). Left Alt, left Shift and Print Screen turn it on and off.
+- **A real sign-in start**: tick "Start when I sign in to Windows" in the tray menu, sign out and in, and see only the tray icon, no window. Then untick it and sign out and in again: nothing starts. Also switch it off in Windows' Startup apps and see that the menu shows it off. #170.
+- **Screen reader**: the tray menu item for starting with Windows should be heard as on or off (finding 28 of #181), and the status sentence is heard when it changes.
+- **The About window's cost**: `tools\AboutCpu` measures Midway's About window only (it uses Midway.App). A Puddle Jumper version is a Programmer task; the goal is the same cost as Midway's (#172, #136).
+- **A standard Windows account**: Set up from an administrator account (Windows asks only for a yes) should work. From a standard account that types an administrator's password it is expected to be refused by design (`docs\elevated-helper.md`, who may be at the other end; finding 19 of #181; not tested). Record what the person sees and decide whether the release notes line is enough.
+
+### Step 8. The live proxy run. Owner, on the PC chosen in decision 4.
+From the installed copy: Set up (Windows' permission prompt, the Tor bridge warning if one is on this PC, then the progress window). Then, in this order, writing down what is seen:
+1. "Starting up" turns to "Ready" (up to a few minutes: the proxy tests its network first) and, after some time, "Helping N people right now". #125's live test had 6 sessions in 8 minutes.
+2. The NAT line (finding 1 of #181): it must say what the proxy found, not "not checked yet".
+3. Pause: visitors are dropped; Continue: helping again after the 3 minute wait the host keeps between runs (`docs\proxy-host-facts.md`).
+4. Settings: change people at once (the warning shows; saved; proxy back in a few minutes), the monthly limit and its day, battery, and a speed limit. For the speed limit, watch the proxy program's network use in Task Manager while a visitor is connected: **whether Windows' policy holds its UDP traffic has never been measured** (#125) and the settings text must not promise it until it has been.
+5. Close the window to the tray; the proxy carries on; the tray tooltip follows it; minimise the window instead and see that the tray still follows it (finding 9).
+6. Restart Windows with the proxy paused: it runs again afterwards (`host.go` keeps a pause in memory only; finding 17).
+7. Remove: afterwards `sc.exe query MidwaySnowflake` says 1060; the folder `ProgramData\Midway\Snowflake` is gone, and the folder `ProgramData\Midway` too if nothing else is in it; `Get-NetQosPolicy -Name Midway-MidwaySnowflake` finds nothing; and tor's own service is as it was (never restart a real bridge for this check).
+
+### Step 9. Re-run the claims check on the release build, then freeze the words. Programmer, reviewed by a second reader.
+`docs\release-notes-puddle-jumper-0.9.0.md` and `docs\puddle-jumper-store-listing.md` are drafts: each sentence has its source in the table at the end of each file. Re-read every line against the tagged commit, change what the steps above changed, delete any `[to check]` marker only when its check was done, and add the real SHA-256 values. The README (`src\PuddleJumper.App\README.md`) says "Early development. Not released, and not yet installable": change it in the release commit. #89 was the gate for Midway's own release; its comment shows the method (readers per area, each finding then challenged by a second reader). Close the gate for this app on #181 with the same kind of note.
+
+### Step 10. Going public. Owner. #97 steps 9 and 10.
+1. Re-run `tools\Test-PersonalData.ps1` over every commit and every issue and pull request text (#97 step 8 did this on 1 Dec 2026; there are newer commits and issues).
+2. Make the repository public: GitHub, Settings, General, Danger Zone, Change visibility; or `gh repo edit sgc-labs/Midway --visibility public --accept-visibility-change-consequences`. This cannot be taken back in the sense that matters: every file and commit is then public for good.
+3. Straight after, a ruleset on `main` that blocks force pushes and deletion and requires signed commits (rulesets are free on public repositories). #97 step 10 has the reasons for not requiring pull requests or checks yet.
+
+### Step 11. The privacy policy. Programmer writes, Owner approves. #98.
+`PRIVACY.md` at the repository root (a stable address, #143). The draft in `probes\privacy` (local, ignored) is about Midway; Puddle Jumper needs its own section from `docs\release-notes-puddle-jumper-0.9.0.md`, "What it shares": the Tor Project's broker, network check and Snowflake server, and the Google and BlackBerry STUN servers, all contacted by the proxy program; nothing contacted by the app itself except links the person clicks. If decision 2 is "updates", add the update check and its switch.
+
+### Step 12. The CI release build. Programmer. #98.
+`.github\workflows` has `build.yml` and `snowflake.yml`; there is no release workflow. SignPath needs the release to be built by GitHub Actions from the repository and submitted for signing; the first release (this one) ships unsigned, which is also SignPath's own condition ("already released in the form to be signed", #98). Build this release on GitHub's runners all the same so it matches what will be signed, and attach artifact attestations (public repositories only).
+
+### Step 13. Tag and publish. Owner approves; Programmer prepares.
+Tags are prefixed per app (#143, #80); `puddle-jumper-v0.9.0` is proposed, say if not. The tag is signed (#60, #97).
+```powershell
+git tag -s puddle-jumper-v0.9.0 -m "Puddle Jumper 0.9.0"
+git push origin puddle-jumper-v0.9.0
+gh release create puddle-jumper-v0.9.0 --prerelease --title "Puddle Jumper 0.9.0" --notes-file docs\release-notes-puddle-jumper-0.9.0.md <Setup.exe or .msi> <Portable zip> SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+```
+`SHA256SUMS.txt` is made after the last file is final: `Get-FileHash -Algorithm SHA256 <each file>`, one line each, and the values are pasted into the notes. Assets are never replaced once published; a fix is a new version (#143). The notes must say the release is not signed and what Windows will show (SmartScreen's "Windows protected your PC", More info, Run anyway; Smart App Control blocks unsigned programs and offers no exception: #98); test that with a downloaded copy first, so Windows' mark of the web is on it (#60).
+
+### Step 14. After the release. Owner.
+1. **Signing** (#98): apply at signpath.org/apply once a release exists in the form to be signed and the repository is public with two-factor on for everyone (it is on). Windows will then show the publisher as SignPath Foundation. The spike on Velopack's own Setup and Update programs (#98) decides whether a signed Velopack installer is possible; if it fails, an installer that can be signed afterwards is the fallback.
+2. **Where it is listed** (#143): GitHub Releases only until a release is signed. After the first signed release: winget, AlternativeTo, the awesome-tor list ("Pluggable transports"), and an offer to the Tor Project on snowflake#40256 once all three apps are finished, published and signed (the decision in #125). Not the Microsoft Store for this app (it runs a Windows service; #143). Each listing says the app is not made or endorsed by the Tor Project. `docs\puddle-jumper-store-listing.md` is the text.
+3. **Next version**: the checklist in `.github\RELEASE_CHECKLIST.md` is Midway's; this file is its counterpart for this app and is kept up to date by whoever ships.
+
+## 4. If something fails
+- **The administrator tests fail**: do not release. Open or comment on #165 with the failing lines; none of them touches the real bridge.
+- **The pinned program's hash differs**: the build is not the pinned one. Do not change the pin to make it pass; find out why (Go version, module versions, line endings, a changed `snowflake\host` file), as `snowflake\build.ps1` says.
+- **Set up stops with "The helper is not in a protected folder"**: the copy is not installed into an administrator-only folder (step 2, decision 1). It is not a bug in the helper.
+- **A person is left with half a proxy**: Remove again. It checks each part and finishes what is left (`docs\elevated-helper.md`, irreversible steps). If Remove cannot run, the parts are the service `MidwaySnowflake`, its event log source, the policy `Midway-MidwaySnowflake`, and the folder `ProgramData\Midway\Snowflake`.
