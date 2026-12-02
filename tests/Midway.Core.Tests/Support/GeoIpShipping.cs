@@ -101,11 +101,15 @@ internal static partial class GeoIpShipping
         {
             problems.Add($"Midway.Core.csproj does not embed assets\\geoip\\SHA256SUMS as {GeoIpManifest.ResourceName}: the build would carry no pin");
         }
+        // one place owns the copy: PuddleJumper.Publish.targets, which the app's project imports; the project itself copies no list
         string app = Read(Path.Combine(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"));
+        string targets = Read(Path.Combine(root, "src", "PuddleJumper.Publish.targets"));
         foreach ((string from, string to) in new[] { ("geoip", @"snowflake\geoip"), ("geoip6", @"snowflake\geoip6"), ("NOTICE.txt", @"snowflake\geoip-NOTICE.txt") })
         {
-            if (!app.Contains($@"Include=""..\..\assets\geoip\{from}"" Link=""{to}""", StringComparison.Ordinal)) { problems.Add($"PuddleJumper.App.csproj does not copy assets\\geoip\\{from} to {to}, where the helper looks"); }
+            if (!targets.Contains($@"Include=""$(PjGeoIpFolder){from}"" Link=""{to}""", StringComparison.Ordinal)) { problems.Add($"PuddleJumper.Publish.targets does not copy assets\\geoip\\{from} to {to}, where the helper looks"); }
         }
+        if (!app.Contains(@"Project=""..\PuddleJumper.Publish.targets""", StringComparison.Ordinal)) { problems.Add("PuddleJumper.App.csproj does not import PuddleJumper.Publish.targets, which copies the lists"); }
+        if (app.Contains(@"Link=""snowflake\geo", StringComparison.Ordinal)) { problems.Add("PuddleJumper.App.csproj copies the lists itself: PuddleJumper.Publish.targets is the one place that does"); }
         string src = Path.Combine(root, "src");
         if (Directory.Exists(src))
         {

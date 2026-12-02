@@ -447,11 +447,11 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.True(allowed.ExitCode == 0, allowed.Output);
         Assert.Contains("PJ0002", allowed.Output, StringComparison.Ordinal);   // it says so
         Assert.True(File.Exists(Path.Combine(output, Helper)));
-        // nothing of the proxy is in it: the program and its licences are not there. Tor's country lists (assets\geoip, copied by the app's own
-        // project whenever the repository has them) are the one thing that may be: they are data, and nothing reads them without the program.
+        // nothing of the proxy is in it: not the program, not its licences, and not Tor's country lists either (PuddleJumper.Publish.targets copies
+        // them only into a layout that has the program: nothing reads them without it)
         string proxyFolder = Path.Combine(output, "snowflake");
         string[] carried = Directory.Exists(proxyFolder) ? [.. Directory.EnumerateFiles(proxyFolder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(proxyFolder, f))] : [];
-        Assert.All(carried, name => Assert.True(name is "geoip" or "geoip6" or "geoip-NOTICE.txt", $"a layout with no proxy program must not carry snowflake\\{name}"));
+        Assert.True(carried.Length == 0, "a layout with no proxy program must not carry anything in snowflake\\: " + string.Join(", ", carried));
     }
 
     [Fact]
