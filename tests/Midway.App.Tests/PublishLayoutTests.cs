@@ -447,7 +447,11 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.True(allowed.ExitCode == 0, allowed.Output);
         Assert.Contains("PJ0002", allowed.Output, StringComparison.Ordinal);   // it says so
         Assert.True(File.Exists(Path.Combine(output, Helper)));
-        Assert.False(Directory.Exists(Path.Combine(output, "snowflake")), "a layout with no proxy program must not carry a proxy folder");
+        // nothing of the proxy is in it: the program and its licences are not there. Tor's country lists (assets\geoip, copied by the app's own
+        // project whenever the repository has them) are the one thing that may be: they are data, and nothing reads them without the program.
+        string proxyFolder = Path.Combine(output, "snowflake");
+        string[] carried = Directory.Exists(proxyFolder) ? [.. Directory.EnumerateFiles(proxyFolder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(proxyFolder, f))] : [];
+        Assert.All(carried, name => Assert.True(name is "geoip" or "geoip6" or "geoip-NOTICE.txt", $"a layout with no proxy program must not carry snowflake\\{name}"));
     }
 
     [Fact]
@@ -458,14 +462,16 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         string v4 = Path.Combine(lists, "geoip"), v6 = Path.Combine(lists, "geoip6"), sums = Path.Combine(lists, "SHA256SUMS");
         File.WriteAllText(v4, "# stand-in list\n");
         string arg = "-p:PjGeoIpFolder=" + lists + Path.DirectorySeparatorChar;
+        // the proxy program is the test's own stand-in (or the real one), so its checks pass and the list checks are the ones that stop the publish
+        string[] withProgram = [.. fixture.Inputs.Args, arg];
         // one of the two
-        Assert.Contains("PJ0009", fixture.PublishExpectingFailure("lists-one", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0009", fixture.PublishExpectingFailure("lists-one", withProgram).Result.Output, StringComparison.Ordinal);
         File.WriteAllText(v6, "# stand-in list six\n");
         // a pair nobody approved
-        Assert.Contains("PJ0010", fixture.PublishExpectingFailure("lists-unapproved", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0010", fixture.PublishExpectingFailure("lists-unapproved", withProgram).Result.Output, StringComparison.Ordinal);
         // a pair that is not the one approved
         File.WriteAllText(sums, new string('c', 64) + "  geoip\n" + new string('d', 64) + "  geoip6\n");
-        Assert.Contains("PJ0011", fixture.PublishExpectingFailure("lists-other", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0011", fixture.PublishExpectingFailure("lists-other", withProgram).Result.Output, StringComparison.Ordinal);
         // the approved pair goes beside the program, unchanged
         File.WriteAllText(sums, PublishFixture.Sha256(v4) + "  geoip\n" + PublishFixture.Sha256(v6) + "  geoip6\n");
         string layout = fixture.Publish("lists-approved", arg);

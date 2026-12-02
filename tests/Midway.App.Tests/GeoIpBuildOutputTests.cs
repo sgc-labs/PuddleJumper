@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using Midway.Core;
@@ -65,6 +66,36 @@ public sealed class GeoIpBuildOutputTests
         {
             Assert.Null(pin);
         }
+    }
+
+    [Fact]
+    public void TheSettingsWindowSaysCountryCountsAreOnForTheListsTheBuildCarriesAndOffWithAButtonBeforeTheyAreAdded()
+    {
+        DateTime now = new(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
+        SnowflakeSettings named = new(10, 12000, 0, 1, false, true, GeoIP: true, GeoIPv6: true);
+        if (!RepositoryHasTheLists)
+        {
+            // a build without them: off, and nothing to press because there is no pair to add
+            GeoIpReport none = GeoIpReport.Of(null, null, null, null, now);
+            Assert.Equal(("Country counts are off", string.Empty), (none.Headline, none.ButtonText));
+            return;
+        }
+
+        string snowflake = Path.Combine(AppOutput(), "snowflake");
+        byte[] four = File.ReadAllBytes(Path.Combine(snowflake, "geoip")), six = File.ReadAllBytes(Path.Combine(snowflake, "geoip6"));
+        GeoIpFiles carried = new(four, six, GeoIpFiles.FromInstalled);
+
+        // a proxy that was set up with this pair: on, from the date in the lists' own headers, and no button
+        GeoIpReport on = GeoIpReport.Of(named, four[..GeoIpLists.HeaderBytes], six[..GeoIpLists.HeaderBytes], carried, now);
+        Assert.Equal(GeoIpState.Current, on.State);
+        Assert.Equal(("Country counts are on", string.Empty), (on.Headline, on.ButtonText));
+        Assert.Equal(carried.Generated, on.Generated);
+        Assert.NotNull(on.Generated);
+        Assert.Equal($"This proxy's list of countries is from {on.Generated.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}.", on.Sentence);
+
+        // a proxy set up without lists: off, with the button that adds this pair
+        GeoIpReport off = GeoIpReport.Of(null, null, null, carried, now);
+        Assert.Equal(("Country counts are off", "Add the list of countries"), (off.Headline, off.ButtonText));
     }
 
     [Fact]
