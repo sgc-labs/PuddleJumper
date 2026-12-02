@@ -31,6 +31,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up.", StartingNextStep);
 
+    /// <summary>What to show when the person pressed Start, it was accepted, and the proxy still does not answer.</summary>
+    public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "The proxy did not stay on.", "Press Start to try again.");
+
+    /// <summary>What to show when Windows says there is no proxy on this PC: nothing can be started.</summary>
+    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Problem, "The proxy is not set up on this PC yet.", "There is nothing to start until it is set up.");
+
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: the host did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>
     /// <param name="now">The time the reading was taken (for how far off a retry is); the clock when omitted.</param>
@@ -54,27 +60,27 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static string Totals(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        string since = reading.PeriodStart is { } start
+        string since = reading.PeriodStart is { } start && start <= DateTimeOffset.Now.AddDays(1)   // a start in the future is a clock that was ahead: not shown
             ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
             : "This period";
         return string.Create(CultureInfo.CurrentCulture,
             $"Today: {Connections(reading.DayConnections)}, {Formats.FormatTotal(reading.DayKB * 1000.0)}.{Environment.NewLine}{since}: {Connections(reading.PeriodConnections)}, {Formats.FormatTotal(reading.PeriodKB * 1000.0)}.");
     }
 
-    private static string Connections(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "connection", "connections");
+    private static string Connections(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "connection finished", "connections finished");
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
     {
         string? problem = null;
         string again = string.Empty;
-        if (r.BrokerOk == false) { problem = "the Tor Project did not answer"; }
+        if (r.BrokerOk == false) { problem = "a Tor Project server did not answer properly"; }
         else if (r.BridgeOk == false)
         {
-            problem = "the Tor Project's relay did not answer";
+            problem = "a Tor Project server did not answer properly";
             // The retry time is the host's estimate, and its waits run up to a day: only a time still ahead, and near, is worth saying.
             if (r.BridgeRetryAt is { } at && at > now && at - now <= TimeSpan.FromHours(12))
             {
-                again = " It tries again at " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
+                again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
             }
         }
         if (r.ClientsNow > 0)
@@ -86,12 +92,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         }
         if (r.BrokerOk == false)
         {
-            return new(SummaryLevel.Problem, "Cannot reach the Tor Project, so nobody can be sent to you.",
-                "Check this PC's internet connection. The proxy keeps trying by itself.");
+            return new(SummaryLevel.Warning, "The Tor Project did not give this proxy any work just now.",
+                "If this PC is online, this usually clears by itself. The proxy keeps trying.");
         }
         if (r.BridgeOk == false)
         {
-            return new(SummaryLevel.Problem, "The Tor Project's relay did not answer, so the proxy is waiting.", "This is usually the relay or the network, not this PC." + again);
+            return new(SummaryLevel.Warning, "A Tor Project server did not answer, so the proxy is waiting.", "This usually clears by itself." + again);
         }
         if (r.NatType == "restricted")
         {

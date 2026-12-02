@@ -160,6 +160,15 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
+    public void AProxyThatDidNotStayOnAndOneThatIsNotSetUpHaveTheirOwnSentences()
+    {
+        Assert.Equal("The proxy did not stay on.", SnowflakeSummary.NotStaying.Headline);
+        Assert.Equal("Press Start to try again.", SnowflakeSummary.NotStaying.NextStep);
+        Assert.Equal("The proxy is not set up on this PC yet.", SnowflakeSummary.NotSetUp.Headline);
+        Assert.DoesNotContain("Press", SnowflakeSummary.NotSetUp.NextStep, StringComparison.Ordinal);   // no button to press
+    }
+
+    [Fact]
     public void StartingUpIsNotAProblem()
     {
         Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.StartingUp.Level);
@@ -191,9 +200,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void AFailedBrokerPollComesBeforeEverythingElse()
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
-        Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Contains("Cannot reach the Tor Project", s.Headline, StringComparison.Ordinal);
-        Assert.Contains("internet connection", s.NextStep, StringComparison.Ordinal);
+        Assert.Equal(SummaryLevel.Warning, s.Level);   // the Tor Project may have answered with an error: nothing to blame this PC for
+        Assert.Equal("The Tor Project did not give this proxy any work just now.", s.Headline);
+        Assert.Contains("usually clears by itself", s.NextStep, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -201,10 +210,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
-        Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Contains("relay did not answer", s.Headline, StringComparison.Ordinal);
-        Assert.Contains("relay", s.Headline, StringComparison.Ordinal);
-        Assert.Contains("It tries again at " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.NextStep, StringComparison.Ordinal);
+        Assert.Equal(SummaryLevel.Warning, s.Level);
+        Assert.Contains("did not answer", s.Headline, StringComparison.Ordinal);
+        Assert.Contains("It tries again at about " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.NextStep, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -265,8 +273,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
         string since = DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
-        Assert.Equal("Today: 5 connections, 350 KB." + Environment.NewLine + "Since " + since + ": 41 connections, 4.6 MB.", SnowflakeSummary.Totals(r));
-        Assert.StartsWith("Today: 1 connection,", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
-        Assert.Contains("This period: 41 connections", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
+        Assert.Equal("Today: 5 connections finished, 350 KB." + Environment.NewLine + "Since " + since + ": 41 connections finished, 4.6 MB.", SnowflakeSummary.Totals(r));
+        Assert.StartsWith("Today: 1 connection finished,", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
+        Assert.Contains("This period: 41 connections finished", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
+        Assert.Contains("This period:", SnowflakeSummary.Totals(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) }), StringComparison.Ordinal);   // a clock that was ahead
     }
 }

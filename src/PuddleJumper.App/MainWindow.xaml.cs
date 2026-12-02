@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Midway.Core;
@@ -26,6 +27,9 @@ public partial class MainWindow : Window
     private bool _acting;
     private ControlAction _action;
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
+    private bool _notInstalled;
+    private bool _shownReading;
+    private int _misses;
     private string _note = string.Empty;
     private DateTimeOffset _noteUntil = DateTimeOffset.MinValue;
 
@@ -51,8 +55,21 @@ public partial class MainWindow : Window
     {
         // For a moment after Start the proxy has not opened its page yet: say it is starting, not that it is not running.
         bool starting = reading is null && taken - _startPressed < StartGrace;
-        SnowflakeSummary summary = starting ? SnowflakeSummary.StartingUp : SnowflakeSummary.Of(reading, taken);
+        // Started, accepted, and still no answer once the grace is over: it did not stay on.
+        bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
+        if (reading is not null) { _startPressed = DateTimeOffset.MinValue; _notInstalled = false; }
+        bool notSetUp = reading is null && _notInstalled;
+        SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
+            : starting ? SnowflakeSummary.StartingUp
+            : gone ? SnowflakeSummary.NotStaying
+            : SnowflakeSummary.Of(reading, taken);
+        string before = AHeadline.Text;
         AHeadline.Text = summary.Headline;
+        if (before != summary.Headline && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
+        {
+            // WPF does not raise this by itself when a TextBlock's text changes: a screen reader hears the change only if told.
+            UIElementAutomationPeer.CreatePeerForElement(AHeadline)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
+        }
         // What a button press came to stays for a few seconds, so it can be read, before the next reading replaces it.
         bool noted = _note.Length > 0 && taken < _noteUntil;
         ANextStep.Text = noted ? _note : summary.NextStep;
@@ -61,7 +78,7 @@ public partial class MainWindow : Window
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
         ADot.Fill = DotBrush(summary.Level);
-        _action = starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
+        _action = starting || notSetUp ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = _action switch
         {
@@ -127,8 +144,9 @@ public partial class MainWindow : Window
                 ControlAction.Pause => await SnowflakeServiceControl.PauseAsync(cancel: _closed),
                 _ => await SnowflakeServiceControl.ContinueAsync(cancel: _closed),
             };
-            if (action == ControlAction.Start && result == ControlResult.Done) { _startPressed = DateTimeOffset.Now; }
-            Note(SnowflakeServiceControl.Sentence(result));
+            if (action == ControlAction.Start && result == ControlResult.Done) { NoteStartPressed(DateTimeOffset.Now); }
+            if (action == ControlAction.Start && result == ControlResult.NotInstalled) { NoteNotInstalled(); }
+            Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
             await Task.Delay(TimeSpan.FromMilliseconds(1500), _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
@@ -146,10 +164,20 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = true;
-                if (hadFocus && AAction.IsVisible) { _ = AAction.Focus(); }   // a disabled button loses the keyboard focus
+                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // a disabled button loses the keyboard focus; keep it somewhere
             }
         }
     }
+
+    /// <summary>Starting was accepted at this time: say "starting up" for a while, and "did not stay on" if nothing answers after that.</summary>
+    internal void NoteStartPressed(DateTimeOffset at)
+    {
+        _startPressed = at;
+        _notInstalled = false;
+    }
+
+    /// <summary>Windows says there is no proxy on this PC: until a reading arrives, show that and offer nothing to start.</summary>
+    internal void NoteNotInstalled() => _notInstalled = true;
 
     private void Note(string text)
     {
@@ -173,16 +201,15 @@ public partial class MainWindow : Window
         _asking = true;
         try
         {
-            SnowflakeReading? reading = await SnowflakeProxy.ReadAsync(_closed);
-            Apply(reading, DateTimeOffset.Now);
-        }
-        catch (OperationCanceledException)
-        {
-            // the window was closed while it asked
-        }
-        catch (Exception)
-        {
-            // keep what is shown: a poll that fails in some unexpected way must not end the app
+            SnowflakeReading? reading = null;
+            try { reading = await SnowflakeProxy.ReadAsync(_closed); }
+            catch (OperationCanceledException) { return; }   // the window was closed while it asked
+            catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
+            // One missed poll after a good one is not "not running": keep what is shown until the next.
+            if (reading is null && _shownReading && _misses < 1) { _misses++; return; }
+            _misses = 0;
+            _shownReading = reading is not null;
+            Apply(reading, DateTimeOffset.Now);   // not inside the catch above: a bug here should show, not hide
         }
         finally
         {

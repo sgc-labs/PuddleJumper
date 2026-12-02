@@ -88,7 +88,7 @@ public static partial class SnowflakeServiceControl
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE
-        1052 => ControlResult.Refused,                    // ERROR_INVALID_SERVICE_CONTROL
+        1052 or 1058 => ControlResult.Refused,            // ERROR_INVALID_SERVICE_CONTROL; ERROR_SERVICE_DISABLED: retrying will not help
         _ => ControlResult.Failed,
     };
 

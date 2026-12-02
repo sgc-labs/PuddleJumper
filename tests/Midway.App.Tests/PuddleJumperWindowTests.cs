@@ -123,6 +123,36 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void AfterStartIsAcceptedItSaysStartingUpThenDidNotStayOn() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.NoteStartPressed(Taken);
+        w.Apply(null, Taken.AddSeconds(5));
+        Assert.Equal("Starting up.", w.AHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        w.Apply(null, Taken.AddSeconds(31));
+        Assert.Equal("The proxy did not stay on.", w.AHeadline.Text);
+        Assert.Equal("Start", w.AAction.Content);
+        w.Apply(Reading(), Taken.AddSeconds(40));
+        w.Apply(null, Taken.AddSeconds(50));
+        Assert.Equal("The proxy is not running.", w.AHeadline.Text);   // an answer ended the story of that start
+        w.Close();
+    });
+
+    [Fact]
+    public void AProxyThatIsNotSetUpOffersNothingToStart() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.NoteNotInstalled();
+        w.Apply(null, Taken);
+        Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        w.Apply(Reading(), Taken.AddSeconds(5));
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);   // once it answers, that is forgotten
+        w.Close();
+    });
+
+    [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
     {
         var w = new PjWindow();
