@@ -35,7 +35,8 @@ internal static class TrayIconImage
     /// </summary>
     private static void DrawMark(DrawingContext dc, SummaryLevel level, Point c)
     {
-        SolidColorBrush fill = new(DotColour(level));
+        // In high contrast the mark is the system text colour on the system window colour: the shape alone carries the state.
+        SolidColorBrush fill = new(SystemParameters.HighContrast ? SystemColors.WindowTextColor : DotColour(level));
         const double r = 6.5;
         switch (level)
         {
@@ -43,7 +44,7 @@ internal static class TrayIconImage
                 dc.DrawEllipse(fill, null, c, r, r);
                 break;
             case SummaryLevel.Paused:
-                dc.DrawEllipse(Brushes.White, new Pen(fill, 2.2), c, r - 1.1, r - 1.1);
+                dc.DrawEllipse(SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White, new Pen(fill, 2.2), c, r - 1.1, r - 1.1);
                 break;
             case SummaryLevel.Warning:
                 dc.DrawGeometry(fill, null, Polygon(new Point(c.X, c.Y - r), new Point(c.X + r, c.Y + r * 0.8), new Point(c.X - r, c.Y + r * 0.8)));
@@ -83,7 +84,7 @@ internal static class TrayIconImage
         {
             dc.DrawImage(icon, new Rect(0, 0, Size, Size));
             Point centre = new(Size - 9, Size - 9);
-            dc.DrawEllipse(Brushes.White, null, centre, 9, 9);
+            dc.DrawEllipse(SystemParameters.HighContrast ? SystemColors.WindowBrush : Brushes.White, null, centre, 9, 9);
             DrawMark(dc, level, centre);
         }
         RenderTargetBitmap target = new(Size, Size, 96, 96, PixelFormats.Pbgra32);

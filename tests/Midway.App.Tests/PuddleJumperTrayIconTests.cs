@@ -24,6 +24,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(SummaryLevel.Problem)]
     public void TheDotIsTheLevelsColourAtTheBottomRight(SummaryLevel level) => Sta.Run(() =>
     {
+        if (System.Windows.SystemParameters.HighContrast) { return; }   // in high contrast the mark is the system text colour by design
         BitmapSource image = PjTray.Render(level);
         Assert.Equal(32, image.PixelWidth);
         Assert.Equal(32, image.PixelHeight);
@@ -63,6 +64,7 @@ public sealed class PuddleJumperTrayIconTests
     [Fact]
     public void TheDotHasAWhiteRingAndTheRestIsTheIcon() => Sta.Run(() =>
     {
+        if (System.Windows.SystemParameters.HighContrast) { return; }
         BitmapSource image = PjTray.Render(SummaryLevel.Good);
         Assert.Equal(Colors.White, PixelAt(image, 23, 30));                // the ring, between the dot and the corner
         Assert.NotEqual(PixelAt(PjTray.Render(SummaryLevel.Good), 4, 4), PjTray.DotColour(SummaryLevel.Good));
