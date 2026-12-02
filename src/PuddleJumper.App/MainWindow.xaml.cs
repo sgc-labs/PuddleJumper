@@ -179,6 +179,9 @@ public partial class MainWindow : Window
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + NoteFor;
     }
 
+    /// <summary>Whether the window is asking the proxy every few seconds (only while it is visible and not minimised).</summary>
+    internal bool IsPolling => _timer.IsEnabled;
+
     private void Resume()
     {
         bool watching = IsVisible && WindowState != WindowState.Minimized;

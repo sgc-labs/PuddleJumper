@@ -153,6 +153,25 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void ItAsksTheProxyOnlyWhileItIsOnScreenAndNotMinimised() => Sta.Run(() =>
+    {
+        var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
+        Assert.False(w.IsPolling);   // built but not shown: no asking
+        w.Show();
+        Assert.True(w.IsPolling);
+        w.WindowState = WindowState.Minimized;
+        Assert.False(w.IsPolling);   // minimised: nobody is looking
+        w.WindowState = WindowState.Normal;
+        Assert.True(w.IsPolling);
+        w.Hide();
+        Assert.False(w.IsPolling);   // hidden to the tray
+        w.Show();
+        Assert.True(w.IsPolling);
+        w.Close();
+        Assert.False(w.IsPolling);
+    });
+
+    [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
     {
         var w = new PjWindow();
