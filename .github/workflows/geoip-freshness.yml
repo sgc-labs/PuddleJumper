@@ -1,0 +1,70 @@
+# Once a month, checks whether Tor's country lists have changed since the pair Puddle Jumper ships (issue #178).
+# It finds the newest stable Tor Expert Bundle on dist.torproject.org, checks the bundle against the signed checksum list
+# (the list's signature must be made by the Tor Browser signing key, fingerprint below), takes data/geoip and data/geoip6 out
+# of it and compares their SHA-256 with assets\geoip\SHA256SUMS. If they differ it opens ONE issue saying so. It never
+# changes the repository: the owner approves a new pair by running the refresh in docs\geoip-lists.md.
+# Runs on Ubuntu, not Windows (the Windows minutes are the organisation's free allowance, issue #147). No secrets are used;
+# the token can read the code and write issues. The action is pinned to a full commit, not a tag.
+name: GeoIP freshness
+
+on:
+  schedule:
+    - cron: '17 4 3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Compare Tor's current lists with the shipped pair
+        env:
+          GH_TOKEN: ${{ github.token }}
+          KEY: EF6E286DDA85EA2A4BA7DE684E2C6E8793298290
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          cd "$work"
+          base=https://dist.torproject.org/torbrowser
+          version="$(curl -fsS --proto '=https' "$base/" | grep -oE 'href="[0-9]+\.[0-9]+(\.[0-9]+)?/"' | sed -E 's/href="([^/]+)\/"/\1/' | sort -V | tail -n 1)"
+          [ -n "$version" ] || { echo "::error::no stable version found at $base"; exit 1; }
+          echo "newest stable: $version"
+          bundle="tor-expert-bundle-windows-x86_64-$version.tar.gz"
+          curl -fsS --proto '=https' -O "$base/$version/$bundle" -O "$base/$version/sha256sums-signed-build.txt" -O "$base/$version/sha256sums-signed-build.txt.asc"
+          export GNUPGHOME="$work/gnupg"; mkdir -m 700 "$GNUPGHOME"
+          curl -fsS --proto '=https' "https://keys.openpgp.org/vks/v1/by-fingerprint/$KEY" -o key.asc
+          gpg --batch --import key.asc
+          # the signature must be made by the pinned key (a subkey of it counts): the primary fingerprint is printed with a good signature
+          gpg --batch --status-fd 1 --verify sha256sums-signed-build.txt.asc sha256sums-signed-build.txt | tee verify.txt
+          grep -q "^\[GNUPG:\] VALIDSIG .* $KEY\$" verify.txt || { echo "::error::the checksum list is not signed by the Tor Browser signing key"; exit 1; }
+          want="$(grep -F "  $bundle" sha256sums-signed-build.txt | cut -d' ' -f1)"
+          [ -n "$want" ] || { echo "::error::the signed list does not name $bundle"; exit 1; }
+          echo "$want  $bundle" | sha256sum -c -
+          mkdir x && tar -xzf "$bundle" -C x --wildcards '*/geoip' '*/geoip6' 2>/dev/null || tar -xzf "$bundle" -C x
+          four="$(find x -type f -name geoip -path '*data*' | head -n 1)"; six="$(find x -type f -name geoip6 -path '*data*' | head -n 1)"
+          [ -n "$four" ] && [ -n "$six" ] || { echo "::error::the bundle has no geoip and geoip6"; exit 1; }
+          now4="$(sha256sum "$four" | cut -d' ' -f1)"; now6="$(sha256sum "$six" | cut -d' ' -f1)"
+          cd "$GITHUB_WORKSPACE"
+          have4="$(grep -E '  geoip$' assets/geoip/SHA256SUMS | cut -d' ' -f1)"; have6="$(grep -E '  geoip6$' assets/geoip/SHA256SUMS | cut -d' ' -f1)"
+          echo "shipped:  $have4 $have6"; echo "current:  $now4 $now6"
+          if [ "$now4" = "$have4" ] && [ "$now6" = "$have6" ]; then echo "The shipped pair is still Tor's current pair."; exit 0; fi
+          title="Tor's country lists have changed: refresh the shipped pair (bundle $version)"
+          if gh issue list --state open --search "in:title \"Tor's country lists have changed\"" --json number --jq 'length' | grep -qv '^0$'; then echo "An issue is already open."; exit 0; fi
+          body="The newest stable Tor Expert Bundle ($version, checked against its signed checksum list) carries country lists that differ from the pair in assets/geoip/SHA256SUMS.
+
+          - shipped geoip  $have4
+          - current geoip  $now4
+          - shipped geoip6 $have6
+          - current geoip6 $now6
+
+          Nothing was changed. To refresh: follow docs/geoip-lists.md (verify the bundle, run tools/GeoIpExtract, review the licence headers again, commit assets/geoip and the notice), then ship the next release. Lists are old after 180 days, so this is not urgent unless the shipped pair is close to that."
+          gh issue create --title "$title" --body "$body"

@@ -52,6 +52,8 @@ Done on 2 Dec 2026 with GnuPG 2.4.9 (MSYS), a throwaway `GNUPGHOME` that was del
 8. The downloaded files, the key and the throwaway `GNUPGHOME` were deleted; only what the tool wrote is in `assets\geoip`.
 
 ## Refreshing the pair later
+A monthly check (`.github/workflows/geoip-freshness.yml`, on the 3rd, or run by hand) compares the newest stable bundle's lists, after checking the bundle against its signed checksum list, with `assets/geoip/SHA256SUMS`. When they differ it opens one issue; it changes nothing in the repository. The steps below are what the owner then approves.
+
 Done only when a newer bundle is wanted (each app version brings the pair it was built with; the Settings window offers the update). Needs an approved download.
 
 1. **Download**: the Tor Expert Bundle for Windows x86_64 of the newest stable Tor Browser release, and its three small companions, from `https://dist.torproject.org/torbrowser/<version>/`:
