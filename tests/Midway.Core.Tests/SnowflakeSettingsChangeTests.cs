@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+
+namespace Midway.Core.Tests;
+
+/// <summary>Changing a running proxy's settings: the file is rewritten, the proxy must show it took it, and any failure puts the old file back.</summary>
+public sealed class SnowflakeSettingsChangeTests
+{
+    private const string Root = @"C:\ProgramData\Midway\Snowflake";
+    private const string Service = "MidwaySnowflake";
+
+    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+
+    private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
+        values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
+
+    private static Task<ElevatedResult> RunAsync(FakePc pc, params (string Key, object Value)[] values) =>
+        ElevatedRunner.RunAsync(Change(pc), new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(values), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+
+    private static async Task<FakePc> WithProxyAsync()
+    {
+        FakePc pc = new();
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1);
+        ElevatedResult r = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName,
+            Args(("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.True(r.Done);
+        pc.Log.Clear();
+        return pc;
+    }
+
+    private static SnowflakeSettings Conf(FakePc pc)
+    {
+        Assert.True(SnowflakeConf.TryParse(Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), out SnowflakeSettings? s, out string why), why);
+        return s!;
+    }
+
+    [Fact]
+    public async Task ARunningProxyIsAskedToReadTheNewFileAndMustShowItTookItWithoutRestarting()
+    {
+        FakePc pc = await WithProxyAsync();
+        int pid = pc.Pid;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25), ("capGB", 5));
+        Assert.True(r.Done);
+        Assert.Equal((25, 5), (Conf(pc).Capacity, Conf(pc).CapGB));
+        Assert.Contains("sc control", pc.Log);
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+        Assert.Equal(5_000_000, pc.TookCapKB);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal(pid, pc.Pid);
+    }
+
+    [Fact]
+    public async Task ASettingThatIsAlreadyTheCurrentOneChangesNothing()
+    {
+        FakePc pc = await WithProxyAsync();
+        ElevatedResult r = await RunAsync(pc, ("capacity", 10), ("pauseOnBattery", false));
+        Assert.True(r.Done);
+        Assert.DoesNotContain("conf write", pc.Log);
+        Assert.DoesNotContain("sc control", pc.Log);
+    }
+
+    [Fact]
+    public async Task OnlyTheSettingsGivenChangeAndThePortAndTheRestStay()
+    {
+        FakePc pc = await WithProxyAsync();
+        SnowflakeSettings before = Conf(pc);
+        _ = await RunAsync(pc, ("capDay", 9));
+        Assert.Equal(before with { CapDay = 9 }, Conf(pc));
+    }
+
+    [Fact]
+    public async Task ATurnedOffProxyIsStoppedAndNoLongerStartsWithWindows()
+    {
+        FakePc pc = await WithProxyAsync();
+        ElevatedResult r = await RunAsync(pc, ("enabled", false));
+        Assert.True(r.Done);
+        Assert.False(Conf(pc).Enabled);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.Equal("demand", pc.StartType);
+        Assert.DoesNotContain("sc control", pc.Log);
+    }
+
+    [Fact]
+    public async Task ATurnedOnProxyStartsWithWindowsAgainAndIsStartedAndWaitedFor()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("enabled", false))).Done);
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, ("enabled", true));
+        Assert.True(r.Done);
+        Assert.True(Conf(pc).Enabled);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal("delayed-auto", pc.StartType);
+        Assert.Contains("wait up", pc.Log);
+    }
+
+    [Fact]
+    public async Task AProxyThatDoesNotStartWhenTurnedOnIsStoppedAndEverythingIsPutBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("enabled", false))).Done);
+        byte[] offConf = pc.Folder![SnowflakeLayout.ConfName];
+        pc.Answer = "its status page does not answer";
+        ElevatedResult r = await RunAsync(pc, ("enabled", true));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.Equal("demand", pc.StartType);
+        Assert.Equal(offConf, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    [Fact]
+    public async Task AStoppedProxyJustGetsTheNewFile()
+    {
+        FakePc pc = await WithProxyAsync();
+        _ = await pc.RunAsync(SnowflakeServiceCommands.Stop(Service), CancellationToken.None);
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, ("capacity", 3));
+        Assert.True(r.Done);
+        Assert.Equal(3, Conf(pc).Capacity);
+        Assert.DoesNotContain("sc control", pc.Log);
+        Assert.DoesNotContain("sc start", pc.Log);
+        Assert.Equal("STOPPED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task AProxyThatDoesNotShowItTookTheFileGetsTheOldFileBackAndIsToldToReadIt()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.IgnoreReload = true;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.Equal(2, pc.Log.Count(l => l == "sc control"));   // once for the new file, once for the old
+    }
+
+    [Fact]
+    public async Task AProxyWhoseServiceRestartedIsAFailureAndTheOldFileIsBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.RestartOnReload = true;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.False(r.Done);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+    }
+
+    [Fact]
+    public async Task AFileThatCannotBeWrittenChangesNothing()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.ConfWriteFails = true;
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.False(r.Done);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.DoesNotContain("sc control", pc.Log);
+    }
+
+    [Fact]
+    public async Task AServiceThatDoesNotSettleChangesNothing()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.ServiceState = "START_PENDING";
+        ElevatedResult r = await RunAsync(pc, ("capacity", 25));
+        Assert.False(r.Done);
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    [Fact]
+    public async Task AFolderThatIsNotThisProxysOrIsUnsafeIsNeverChanged()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.FolderUnsafe = "the folder can be changed by Users";
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        pc.FolderUnsafe = null;
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=Other\r\nkind=snowflake\r\n");
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        pc.Folder[SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(Service, DateTime.UtcNow, new string('a', 64)));
+        pc.ImagePath = "\"C:\\Windows\\System32\\evil.exe\"";
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        Assert.DoesNotContain("conf write", pc.Log);
+        Assert.DoesNotContain("sc control", pc.Log);
+    }
+
+    [Fact]
+    public async Task ASettingsFileMidwayDidNotWriteIsNeverRewritten()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Capacity=10\r\nSomethingElse=1\r\n");
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    [Fact]
+    public async Task WhereNoProxyIsNothingIsChanged()
+    {
+        FakePc pc = new();
+        Assert.False((await RunAsync(pc, ("capacity", 25))).Done);
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    public static TheoryData<string, object> BadArguments => new()
+    {
+        { "capacity", -1 }, { "capacity", 201 }, { "capacity", "ten" }, { "capGB", 1_000_000 }, { "capDay", 0 }, { "capDay", 29 },
+        { "pauseOnBattery", 1 }, { "enabled", "yes" }, { "port", 80 }, { "metricsPort", 80 }, { "GeoIP", true },
+    };
+
+    [Theory]
+    [MemberData(nameof(BadArguments))]
+    public async Task AnArgumentOutOfRangeOrNotOneOfTheFiveIsRefusedAndNothingIsDone(string key, object value)
+    {
+        FakePc pc = await WithProxyAsync();
+        ElevatedResult r = await RunAsync(pc, (key, value));
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        Assert.Empty(pc.Log);
+    }
+
+    [Fact]
+    public async Task ARequestWithNothingToSetIsRefused()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.Equal(ElevatedRunner.NotUnderstood, (await RunAsync(pc)).Reason);
+        Assert.Empty(pc.Log);
+    }
+
+    [Fact]
+    public void TheStartTypeAndReloadCommandsAreExact()
+    {
+        Assert.Equal(["control", Service, "paramchange"], SnowflakeServiceCommands.ParamChange(Service));
+        Assert.Equal(["config", Service, "start=", "delayed-auto"], SnowflakeServiceCommands.StartType(Service, "delayed-auto"));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.StartType(Service, "auto obj= x"));
+    }
+}

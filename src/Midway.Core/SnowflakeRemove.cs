@@ -1,0 +1,87 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+
+namespace Midway.Core;
+
+/// <summary>
+/// Takes away a Snowflake proxy Midway set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its
+/// folder, each only if it is this proxy's. Everything is checked before anything is removed; when the folder is gone already (a
+/// removal cut short) what is left is still taken away, each part by the same rule.
+/// </summary>
+/// <param name="sc">sc.exe.</param>
+/// <param name="events">The event log sources.</param>
+/// <param name="files">The proxy's folder.</param>
+/// <param name="root">The proxy's folder.</param>
+/// <param name="service">The service's name.</param>
+/// <param name="delay">Waits (replaceable in tests).</param>
+public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
+{
+    /// <summary>The name on the allowlist.</summary>
+    public const string OperationName = "snowflake-remove";
+
+    /// <inheritdoc />
+    public string Name => OperationName;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        ElevatedArgs.Keys(args, []);
+        _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // throws for a name that is not plain
+        return new Run(this).Steps();
+    }
+
+    private sealed class Run(SnowflakeRemove remove)
+    {
+        private readonly SnowflakeService _service = new(remove.Sc, remove.Delay);
+        private bool _hasRoot, _hasService, _hasSource;
+
+        public IReadOnlyList<ElevatedStep> Steps() =>
+        [
+            new("Checking that this proxy is yours to remove", Check, Checks: true),
+            new("Stopping and removing the proxy's service", RemoveService, Irreversible: true),
+            new("Removing its record of what happens", RemoveSource, Irreversible: true),
+            new("Removing the proxy's folder", RemoveFolder, Irreversible: true),
+        ];
+
+        private async Task Check(CancellationToken ct)
+        {
+            _hasRoot = remove.Files.Exists(remove.Root);
+            if (_hasRoot)
+            {
+                if (remove.Files.FolderProblem(remove.Root) is { } problem) { throw new InvalidOperationException(problem); }
+                if (!SnowflakeLayout.MarkerIsFor(remove.Files.ReadMarker(remove.Root), remove.Service)) { throw new InvalidOperationException("The folder was not set up by Midway for this proxy."); }
+            }
+            _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
+            if (_hasService)
+            {
+                ScResult config = await remove.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(remove.Service), ct).ConfigureAwait(false);
+                string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+                if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
+            }
+            _hasSource = remove.Events.KindOf(remove.Service) == EventSourceKind.Own;   // another program's source of this name is never counted or removed
+        }
+
+        private Task RemoveService(CancellationToken ct) => _hasService ? _service.DeleteAsync(remove.Service, ct) : Task.CompletedTask;
+
+        private Task RemoveSource(CancellationToken ct)
+        {
+            if (_hasSource) { _ = remove.Events.RemoveOwn(remove.Service); }
+            return Task.CompletedTask;
+        }
+
+        private Task RemoveFolder(CancellationToken ct) => _hasRoot ? remove.Files.RemoveAsync(remove.Root, ct) : Task.CompletedTask;
+    }
+
+    private IScRunner Sc => sc;
+
+    private IEventSources Events => events;
+
+    private IProxyFiles Files => files;
+
+    private string Root => root;
+
+    private string Service => service;
+
+    private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
+}

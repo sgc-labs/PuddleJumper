@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Text.RegularExpressions;
 using System.Globalization;
 
 namespace Midway.Core;
@@ -79,13 +80,16 @@ public sealed record SnowflakeReading
 
     /// <summary>The host's version, from midway_snowflake_info; empty if absent.</summary>
     public string Version { get; init; } = string.Empty;
+
+    /// <summary>The SHA-256 of the settings file the host last read and took (64 lowercase hex digits), or empty when the page does not say (a host older than this series).</summary>
+    public string SettingsSha256 { get; init; } = string.Empty;
 }
 
 /// <summary>
 /// The Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as <see cref="SnowflakeReading"/>. Only
 /// midway_snowflake_* series are read; a page without midway_snowflake_state is not the host's.
 /// </summary>
-public static class SnowflakeMetrics
+public static partial class SnowflakeMetrics
 {
     /// <summary>Said when the page is not the Snowflake host's.</summary>
     public const string NotHostMessage = "the metrics port has no midway_snowflake_state, so it is not Midway's Snowflake host";
@@ -106,7 +110,7 @@ public static class SnowflakeMetrics
         ProxyState? state = null;
         Dictionary<string, double> plain = new(StringComparer.Ordinal);
         double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
-        string nat = "unknown", version = string.Empty;
+        string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
         foreach (string raw in text.Split('\n'))
         {
             string line = raw.Trim();
@@ -119,6 +123,9 @@ public static class SnowflakeMetrics
                     break;
                 case "midway_snowflake_nat_type":
                     if (value >= 1 && labels.TryGetValue("type", out string? t)) { nat = t; }
+                    break;
+                case "midway_snowflake_settings":
+                    if (value >= 1 && labels.TryGetValue("sha256", out string? sha) && Sha256Text().IsMatch(sha)) { settingsSha = sha; }
                     break;
                 case "midway_snowflake_info":
                     if (labels.TryGetValue("version", out string? v)) { version = v; }
@@ -152,6 +159,7 @@ public static class SnowflakeMetrics
             CapKB = Whole(plain, "midway_snowflake_cap_kb"),
             Starts = Whole(plain, "midway_snowflake_proxy_starts"),
             Version = version,
+            SettingsSha256 = settingsSha,
         };
         return true;
     }
@@ -187,6 +195,9 @@ public static class SnowflakeMetrics
         values.TryGetValue(name, out double v) && v > 0 && v < 253402300799 ? DateTimeOffset.FromUnixTimeSeconds((long)v) : null;
 
     /// <summary>name{label="value",...} number, or name number. Anything else is skipped.</summary>
+    [GeneratedRegex(@"^[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Sha256Text();
+
     private static bool TrySplit(string line, out string name, out Dictionary<string, string> labels, out double value)
     {
         name = string.Empty;

@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+
+namespace Midway.Core.Tests;
+
+/// <summary>
+/// A PC that is not one: a service manager, event log sources, a proxy folder and a proxy that answers, all in memory, each
+/// recording what was asked of it, so an operation is tested without touching the real service list, registry or ProgramData.
+/// </summary>
+internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRuntime, ISnowflakeExeSource, IProxyConf, IProxyStatus
+{
+    public const string ServiceSid = "S-1-5-80-1111111111-2222222222-3333333333-4444444444-5555555555";
+    public const string UserSid = "S-1-5-21-1000000000-2000000000-3000000000-1001";
+    public const string Original = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
+
+    public static readonly byte[] ExeBytes = Encoding.ASCII.GetBytes("pretend this is the proxy");
+
+    public static string ExeSha => SnowflakeLayout.Sha256(ExeBytes);
+
+    /// <summary>Everything asked of the PC, in order, as short words.</summary>
+    public List<string> Log { get; } = [];
+
+    // ---- the service manager
+    public string? ServiceState { get; set; }
+
+    public string Sddl { get; set; } = Original;
+
+    public string? ImagePath { get; set; }
+
+    public string StartType { get; set; } = "demand";
+
+    /// <summary>An sc.exe command (its first word) that fails when asked; null for none.</summary>
+    public string? FailCommand { get; set; }
+
+    // ---- event log sources
+    public EventSourceKind Source { get; set; }
+
+    // ---- the folder
+    public string? FolderRoot { get; set; }
+
+    public Dictionary<string, byte[]>? Folder { get; set; }
+
+    public string? FolderOwnerSid { get; set; }
+
+    public string? Parent { get; set; }
+
+    public bool ThrowOnCreateFolder { get; set; }
+
+    public bool FailRemoveFolder { get; set; }
+
+    public int Pid { get; set; } = 4321;
+
+    /// <summary>The SHA-256 of the settings file the proxy last took (what its status page shows).</summary>
+    public string TookSha { get; private set; } = string.Empty;
+
+    public long TookCapKB { get; private set; }
+
+    /// <summary>A proxy that ignores a request to read its settings again.</summary>
+    public bool IgnoreReload { get; set; }
+
+    /// <summary>A proxy whose process is replaced when asked to read its settings again.</summary>
+    public bool RestartOnReload { get; set; }
+
+    public bool ConfWriteFails { get; set; }
+
+    /// <summary>A source whose making is cut short: it is marked, then the write fails.</summary>
+    public bool SourceCreateFails { get; set; }
+
+    public string? FolderUnsafe { get; set; }
+
+    // ---- the proxy
+    public HashSet<int> Listening { get; } = [];
+
+    public List<(int From, int To)> Reserved { get; } = [];
+
+    public string Answer { get; set; } = string.Empty;
+
+    public bool ExeUnreadable { get; set; }
+
+    public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel)
+    {
+        string cmd = args[0];
+        Log.Add("sc " + cmd);
+        if (cmd == FailCommand) { return Task.FromResult(new ScResult(5, "Access is denied.")); }
+        switch (cmd)
+        {
+            case "queryex":
+                return Task.FromResult(ServiceState is null
+                    ? new ScResult(1060, "The specified service does not exist as an installed service.")
+                    : new ScResult(0, $"SERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : {Code(ServiceState)}  {ServiceState} \r\n        PID                : {(ServiceState is "RUNNING" or "PAUSED" ? Pid : 0)}\r\n"));
+            case "create":
+                if (ServiceState is not null) { return Task.FromResult(new ScResult(1073, "exists")); }
+                ServiceState = "STOPPED";
+                ImagePath = args[3];
+                return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
+            case "qc":
+                return Task.FromResult(ServiceState is null ? new ScResult(1060, "no") : new ScResult(0, $"[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : {StartCode()}\r\n        ERROR_CONTROL      : 1   NORMAL\r\n        BINARY_PATH_NAME   : {ImagePath}\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n"));
+            case "showsid":
+                return Task.FromResult(ServiceState is null ? new ScResult(1060, "no") : new ScResult(0, $"\r\nSERVICE NAME: {args[1]}\r\nSERVICE SID: {ServiceSid}\r\nSTATUS: Active\r\n"));
+            case "sdshow":
+                return Task.FromResult(new ScResult(0, "\r\n" + Sddl + "\r\n"));
+            case "sdset":
+                Sddl = args[2];
+                return Task.FromResult(new ScResult(0, "[SC] SetServiceObjectSecurity SUCCESS"));
+            case "start":
+                ServiceState = "RUNNING";
+                TakeConf();
+                return Task.FromResult(new ScResult(0, "started"));
+            case "control":
+                if (ServiceState is not ("RUNNING" or "PAUSED")) { return Task.FromResult(new ScResult(1062, "The service has not been started.")); }
+                if (!IgnoreReload) { TakeConf(); }
+                if (RestartOnReload) { Pid++; }
+                return Task.FromResult(new ScResult(0, "ok"));
+            case "stop":
+                ServiceState = "STOPPED";
+                return Task.FromResult(new ScResult(0, "stopped"));
+            case "delete":
+                if (ServiceState is null) { return Task.FromResult(new ScResult(1060, "no")); }
+                ServiceState = null;
+                return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
+            case "config":
+                StartType = args[3];
+                return Task.FromResult(new ScResult(0, "ok"));
+            default:
+                return Task.FromResult(new ScResult(0, "ok"));
+        }
+    }
+
+    public EventSourceKind KindOf(string name) => Source;
+
+    public void Create(string name)
+    {
+        Log.Add("source create");
+        Source = EventSourceKind.Own;
+        if (SourceCreateFails) { throw new IOException("registry write failed"); }
+    }
+
+    public bool RemoveOwn(string name)
+    {
+        Log.Add("source remove");
+        if (Source != EventSourceKind.Own) { return false; }
+        Source = EventSourceKind.None;
+        return true;
+    }
+
+    public bool Exists(string root) => FolderRoot == root;
+
+    public string? ParentProblem(string root) => Parent;
+
+    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    {
+        Log.Add("folder create");
+        if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
+        FolderRoot = root;
+        FolderOwnerSid = serviceSid;
+        Folder = new Dictionary<string, byte[]>(files, StringComparer.Ordinal);
+    }
+
+    public string? FolderProblem(string root) => FolderUnsafe;
+
+    public string? ReadMarker(string root) =>
+        Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
+
+    public Task RemoveAsync(string root, CancellationToken cancel)
+    {
+        Log.Add("folder remove");
+        if (FailRemoveFolder) { throw new IOException("in use"); }
+        if (FolderRoot == root) { FolderRoot = null; Folder = null; }
+        return Task.CompletedTask;
+    }
+
+    public IReadOnlyCollection<int> ListeningPorts() => Listening;
+
+    public IReadOnlyList<(int From, int To)> ReservedPorts() => Reserved;
+
+    public Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel)
+    {
+        Log.Add("wait up");
+        return Task.FromResult(Answer);
+    }
+
+    public byte[] Read() => ExeUnreadable ? throw new IOException("missing") : ExeBytes;
+
+    public byte[] Read(string root) => Folder is not null && Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes) ? bytes : throw new FileNotFoundException("no conf");
+
+    public void Write(string root, byte[] bytes)
+    {
+        Log.Add("conf write");
+        if (ConfWriteFails) { throw new IOException("locked"); }
+        Folder![SnowflakeLayout.ConfName] = bytes;
+    }
+
+    public Task<SnowflakeReading?> ReadAsync(int port, CancellationToken cancel)
+    {
+        Log.Add("status read");
+        return Task.FromResult<SnowflakeReading?>(ServiceState == "RUNNING" ? new SnowflakeReading { State = ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB } : null);
+    }
+
+    /// <summary>The proxy reads its settings file: what its status page then shows.</summary>
+    private void TakeConf()
+    {
+        if (Folder is null || !Folder.TryGetValue(SnowflakeLayout.ConfName, out byte[]? bytes)) { return; }
+        TookSha = SnowflakeLayout.Sha256(bytes);
+        if (SnowflakeConf.TryParse(Encoding.ASCII.GetString(bytes), out SnowflakeSettings? s, out _)) { TookCapKB = (long)s!.CapGB * 1_000_000; }
+    }
+
+    private string StartCode() => StartType switch { "delayed-auto" => "2  AUTO_START  (DELAYED)", "auto" => "2  AUTO_START", "disabled" => "4  DISABLED", _ => "3  DEMAND_START" };
+
+    private static int Code(string state) => state switch { "STOPPED" => 1, "RUNNING" => 4, "PAUSED" => 7, "STOP_PENDING" => 3, _ => 2 };
+}

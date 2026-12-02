@@ -60,6 +60,37 @@ public static partial class SnowflakeServiceCommands
     /// <summary>The service's state and process.</summary>
     public static string[] QueryWithProcess(string name) => ["queryex", Name(name)];
 
+    /// <summary>Asks a running or paused service to read its settings again (its ParamChange control); a stopped one reads them when it starts.</summary>
+    public static string[] ParamChange(string name) => ["control", Name(name), "paramchange"];
+
+    /// <summary>Sets how the service starts: auto, delayed-auto, demand or disabled.</summary>
+    public static string[] StartType(string name, string type) =>
+        type is "auto" or "delayed-auto" or "demand" or "disabled" ? ["config", Name(name), "start=", type] : throw new ArgumentException($"Not a start type: {type}", nameof(type));
+
+    /// <summary>The service's configuration: its command line, start type and account.</summary>
+    public static string[] QueryConfig(string name) => ["qc", Name(name)];
+
+    /// <summary>The service's command line from <c>sc qc</c>'s output (exactly as Windows keeps it), or null.</summary>
+    public static string? ParseImagePath(string output)
+    {
+        Match m = ImagePathLine().Match(output ?? string.Empty);
+        return m.Success ? m.Groups[1].Value.TrimEnd('\r', ' ') : null;
+    }
+
+    /// <summary>The start type from <c>sc qc</c>'s output, as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.</summary>
+    public static string? ParseStartType(string output)
+    {
+        Match m = StartTypeLine().Match(output ?? string.Empty);
+        if (!m.Success) { return null; }
+        return m.Groups[1].Value switch
+        {
+            "2" => m.Groups[2].Value.Contains("DELAYED", StringComparison.Ordinal) ? "delayed-auto" : "auto",
+            "3" => "demand",
+            "4" => "disabled",
+            _ => null,
+        };
+    }
+
     /// <summary>The service SID from <c>sc showsid</c>'s output, or null.</summary>
     public static string? ParseServiceSid(string output)
     {
@@ -93,6 +124,12 @@ public static partial class SnowflakeServiceCommands
 
     [GeneratedRegex(@"SERVICE SID:\s*(S-1-5-80(?:-[0-9]+){5})\b", RegexOptions.CultureInvariant)]
     private static partial Regex ServiceSidLine();
+
+    [GeneratedRegex(@"^\s*BINARY_PATH_NAME\s*:[ \t]*(.+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex ImagePathLine();
+
+    [GeneratedRegex(@"^\s*START_TYPE\s*:\s*([0-9]+)\s+[A-Z_]+(\s*\([A-Z ]+\))?", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex StartTypeLine();
 
     [GeneratedRegex(@"^\s*STATE\s*:\s*[0-9]+\s+([A-Z_]+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
     private static partial Regex StateLine();

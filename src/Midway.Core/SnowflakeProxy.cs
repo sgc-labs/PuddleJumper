@@ -31,7 +31,10 @@ public static class SnowflakeProxy
     };
 
     /// <summary>The settings file: %ProgramData%\Midway\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
-    public static string ConfPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "Midway", "Snowflake", "snowflake.conf");
+    public static string ConfPath => Path.Combine(RootPath, "snowflake.conf");
+
+    /// <summary>The proxy's folder: %ProgramData%\Midway\Snowflake, with ProgramData from Windows' records.</summary>
+    public static string RootPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "Midway", "Snowflake");
 
     /// <summary>
     /// The metrics port a settings file names (1024 to 65535), or null. Read as strictly as the host reads it: the key

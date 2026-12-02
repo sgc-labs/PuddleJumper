@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+
+namespace Midway.Core;
+
+/// <summary>
+/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1, minus the GeoIP files, the
+/// speed limit and the refusal when a Tor bridge is on the PC, which are not ported yet). Each step is undone, newest first, if a
+/// later one fails: nothing is ever reused or replaced, only made.
+/// </summary>
+/// <param name="sc">sc.exe.</param>
+/// <param name="events">The event log sources.</param>
+/// <param name="files">The proxy's folder.</param>
+/// <param name="runtime">Ports and waiting for the proxy.</param>
+/// <param name="exe">Where the proxy's program comes from.</param>
+/// <param name="pinnedSha256">The only program that may be used, as its SHA-256.</param>
+/// <param name="root">The proxy's folder, which must not exist.</param>
+/// <param name="service">The service's name.</param>
+/// <param name="now">The time, for the marker.</param>
+/// <param name="delay">Waits (replaceable in tests).</param>
+/// <param name="random">Chooses the port (replaceable in tests).</param>
+public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null) : IElevatedOperation
+{
+    /// <summary>The name on the allowlist.</summary>
+    public const string OperationName = "snowflake-setup";
+
+    /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
+    public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
+
+    private const string DisplayName = "Midway Snowflake proxy";
+
+    /// <inheritdoc />
+    public string Name => OperationName;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"]);
+        string userSid = ElevatedArgs.Text(args, "userSid");
+        _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
+        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
+        _ = SnowflakeConf.Write(settings);   // throws for a value out of range
+        _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
+        return new Run(this, userSid, settings).Steps();
+    }
+
+    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings)
+    {
+        private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
+        private byte[] _exe = [];
+        private int _port;
+        private string _serviceSid = string.Empty;
+        private bool _serviceMade, _sourceMade, _folderMade;
+
+        public IReadOnlyList<ElevatedStep> Steps() =>
+        [
+            new("Checking your computer", Check, Checks: true),
+            new("Setting up the proxy", MakeService, UndoService),
+            new("Setting up its record of what happens", MakeSource, UndoSource),
+            new("Putting the proxy in its own folder", MakeFolder, UndoFolder),
+            new("Letting you start and pause it", GrantUser),
+            new("Starting the proxy", Start, ct => _service.StopAsync(setup.Service, ct)),
+        ];
+
+        private async Task Check(CancellationToken ct)
+        {
+            if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new InvalidOperationException("A service of this name exists already."); }
+            if (setup.Files.Exists(setup.Root)) { throw new InvalidOperationException("The proxy's folder exists already."); }
+            if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new InvalidOperationException("An event log source of this name exists already."); }
+            if (setup.Files.ParentProblem(setup.Root) is { } problem) { throw new InvalidOperationException(problem); }
+            _exe = setup.Exe.Read();
+            if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
+            _port = SnowflakePorts.Pick(setup.Runtime.ListeningPorts(), setup.Runtime.ReservedPorts(), setup.Random);
+        }
+
+        private async Task MakeService(CancellationToken ct)
+        {
+            await _service.RunAsync(SnowflakeServiceCommands.Create(setup.Service, DisplayName, SnowflakeLayout.ImagePath(setup.Root)), "creating the service", ct).ConfigureAwait(false);
+            _serviceMade = true;
+            await _service.RunAsync(SnowflakeServiceCommands.Describe(setup.Service), "describing the service", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.SidType(setup.Service), "giving the service its own identity", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart when the proxy stops", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after the proxy ends itself", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
+            ScResult sid = await setup.Sc.RunAsync(SnowflakeServiceCommands.ShowSid(setup.Service), ct).ConfigureAwait(false);
+            _serviceSid = (sid.Ok ? SnowflakeServiceCommands.ParseServiceSid(sid.Output) : null) ?? throw new InvalidOperationException("The service's own identity could not be read.");
+        }
+
+        private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
+
+        private Task MakeSource(CancellationToken ct)
+        {
+            _sourceMade = true;   // before the call: a source left half-made by a failure is this tool's (it carries the mark first) and the undo must remove it
+            setup.Events.Create(setup.Service);
+            return Task.CompletedTask;
+        }
+
+        private Task UndoSource(CancellationToken ct)
+        {
+            if (_sourceMade) { _ = setup.Events.RemoveOwn(setup.Service); }
+            return Task.CompletedTask;
+        }
+
+        private Task MakeFolder(CancellationToken ct)
+        {
+            string conf = SnowflakeConf.Write(settings with { MetricsPort = _port });
+            Dictionary<string, byte[]> contents = new(StringComparer.Ordinal)
+            {
+                [SnowflakeLayout.ExeName] = _exe,
+                [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(conf),   // ASCII, no byte-order mark: the proxy refuses one
+                [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(setup.Service, (setup.Now ?? (() => DateTime.UtcNow))(), setup.PinnedSha256)),
+            };
+            setup.Files.Create(setup.Root, _serviceSid, contents);
+            _folderMade = true;
+            return Task.CompletedTask;
+        }
+
+        private Task UndoFolder(CancellationToken ct) => _folderMade ? setup.Files.RemoveAsync(setup.Root, ct) : Task.CompletedTask;
+
+        private async Task GrantUser(CancellationToken ct)
+        {
+            ScResult shown = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
+            if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
+            string updated = ServiceSddl.WithUser(shown.Output.Trim(), userSid, grant: true, ServiceSddl.StartStopPauseRights);
+            await _service.RunAsync(SnowflakeServiceCommands.SdSet(setup.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
+            ScResult after = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
+            if (!after.Ok || !after.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The permission to pause the proxy was not recorded.");
+            }
+        }
+
+        private async Task Start(CancellationToken ct)
+        {
+            _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+            string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
+            if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start: {why}."); }
+        }
+    }
+
+    private IScRunner Sc => sc;
+
+    private IEventSources Events => events;
+
+    private IProxyFiles Files => files;
+
+    private IProxyRuntime Runtime => runtime;
+
+    private ISnowflakeExeSource Exe => exe;
+
+    private string PinnedSha256 => pinnedSha256;
+
+    private string Root => root;
+
+    private string Service => service;
+
+    private Func<DateTime>? Now => now;
+
+    private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
+
+    private Func<int, int>? Random => random;
+}

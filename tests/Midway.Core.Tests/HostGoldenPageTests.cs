@@ -30,6 +30,22 @@ public sealed class HostGoldenPageTests
     }
 
     [Fact]
+    public void TheFingerprintOfTheSettingsTheHostTookIsRead()
+    {
+        Assert.Equal("0483c6899acc30ff3323106f83840b93cde5c7cad4142ab2ca773eb297b53834", SnowflakeMetrics.Parse(Page("off")).SettingsSha256);
+        Assert.Equal(64, SnowflakeMetrics.Parse(Page("running")).SettingsSha256.Length);
+    }
+
+    [Theory]
+    [InlineData("midway_snowflake_settings{sha256=\"ABC\"} 1")]                                                                   // not 64 lowercase hex digits
+    [InlineData("midway_snowflake_settings{sha256=\"0483c6899acc30ff3323106f83840b93cde5c7cad4142ab2ca773eb297b53834\"} 0")]   // not the current one
+    [InlineData("midway_snowflake_settings 1")]                                                                                   // no fingerprint
+    public void AFingerprintThatIsNotOneIsIgnored(string line)
+    {
+        Assert.Equal(string.Empty, SnowflakeMetrics.Parse("midway_snowflake_state{state=\"running\"} 1\n" + line + "\n").SettingsSha256);
+    }
+
+    [Fact]
     public void ASwitchedOffHostsRealPageIsRead()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page("off"));

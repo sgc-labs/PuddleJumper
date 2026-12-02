@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace Midway.Core;
+
+/// <summary>What an Application event log source of a given name is.</summary>
+public enum EventSourceKind
+{
+    /// <summary>There is none.</summary>
+    None,
+
+    /// <summary>One a Snowflake setup made: it carries Midway's own mark.</summary>
+    Own,
+
+    /// <summary>Another program's, or one Windows' own eventcreate.exe made: never touched.</summary>
+    Other,
+}
+
+/// <summary>The Application event log sources, so the setup can be tested without touching the registry.</summary>
+public interface IEventSources
+{
+    /// <summary>What the source of this name is.</summary>
+    EventSourceKind KindOf(string name);
+
+    /// <summary>Makes the source, marked as a Snowflake setup's, before anything else is written to it.</summary>
+    void Create(string name);
+
+    /// <summary>Removes the source only when it is <see cref="EventSourceKind.Own"/>; false when it is not there or not ours.</summary>
+    bool RemoveOwn(string name);
+}
+
+/// <summary>The proxy's folder on disk, so the setup can be tested without touching ProgramData.</summary>
+public interface IProxyFiles
+{
+    /// <summary>True when anything exists at this path.</summary>
+    bool Exists(string root);
+
+    /// <summary>Why the folder the proxy's folder goes in is not safe (or does not exist), or null.</summary>
+    string? ParentProblem(string root);
+
+    /// <summary>Makes the proxy's folder with its permissions set at creation, its data folder, and these files (name to content), none of them an existing one.</summary>
+    void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files);
+
+    /// <summary>Why this folder is not one that may be acted on (not admin-only, a link anywhere in it), or null.</summary>
+    string? FolderProblem(string root);
+
+    /// <summary>The marker's text, or null when there is none (or it is over 4 KB).</summary>
+    string? ReadMarker(string root);
+
+    /// <summary>Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.</summary>
+    Task RemoveAsync(string root, CancellationToken cancel);
+}
+
+/// <summary>What a setup asks of the PC beyond services and files.</summary>
+public interface IProxyRuntime
+{
+    /// <summary>Every TCP port something listens on now.</summary>
+    IReadOnlyCollection<int> ListeningPorts();
+
+    /// <summary>The port ranges Windows keeps for itself.</summary>
+    IReadOnlyList<(int From, int To)> ReservedPorts();
+
+    /// <summary>Waits until the service's own process answers on its status page; the empty string when it does, otherwise the last problem in a plain sentence.</summary>
+    Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel);
+}
+
+/// <summary>Where the proxy's program comes from.</summary>
+public interface ISnowflakeExeSource
+{
+    /// <summary>The program's bytes, read once from a place only administrators can change; throws when it cannot be used.</summary>
+    byte[] Read();
+}

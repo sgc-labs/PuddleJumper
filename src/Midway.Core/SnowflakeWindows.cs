@@ -1,0 +1,303 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+
+namespace Midway.Core;
+
+/// <summary>The Application event log sources in the real registry. Needs an elevated process to change anything.</summary>
+public sealed partial class RegistryEventSources : IEventSources
+{
+    /// <summary>The value that marks a source as a Snowflake setup's, beside the ones Windows uses (Windows' own eventcreate.exe makes sources that look alike otherwise).</summary>
+    public const string MarkName = "MidwayKind", MarkValue = "snowflake";
+
+    private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\EventLog\Application\";
+
+    /// <inheritdoc />
+    public EventSourceKind KindOf(string name)
+    {
+        using RegistryKey? key = Registry.LocalMachine.OpenSubKey(KeyFor(name));
+        if (key is null) { return EventSourceKind.None; }
+        string file = key.GetValue("EventMessageFile", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames) as string ?? string.Empty;
+        string mark = key.GetValue(MarkName, string.Empty) as string ?? string.Empty;
+        // The mark decides; the message file may be missing only on a source whose making was cut short (the mark is written first).
+        return string.Equals(mark, MarkValue, StringComparison.Ordinal) && (file.Length == 0 || EventCreateFile().IsMatch(file)) ? EventSourceKind.Own : EventSourceKind.Other;
+    }
+
+    /// <inheritdoc />
+    public void Create(string name)
+    {
+        if (KindOf(name) != EventSourceKind.None) { throw new IOException("An event log source of this name exists already."); }   // never adopt one that is there
+        using RegistryKey key = Registry.LocalMachine.CreateSubKey(KeyFor(name), writable: true);
+        try
+        {
+            key.SetValue(MarkName, MarkValue, RegistryValueKind.String);   // first, so a half-made source is still known as this tool's
+            key.SetValue("EventMessageFile", @"%SystemRoot%\System32\EventCreate.exe", RegistryValueKind.ExpandString);
+            key.SetValue("TypesSupported", 7, RegistryValueKind.DWord);
+            key.SetValue("CustomSource", 1, RegistryValueKind.DWord);
+        }
+        catch (Exception e) when (e is UnauthorizedAccessException or IOException)
+        {
+            // Left as it is: the undo of this step removes it, as it carries the mark.
+            throw new InvalidOperationException("The event log source could not be written.", e);
+        }
+    }
+
+    /// <inheritdoc />
+    public bool RemoveOwn(string name)
+    {
+        if (KindOf(name) != EventSourceKind.Own) { return false; }
+        Registry.LocalMachine.DeleteSubKeyTree(KeyFor(name));
+        return true;
+    }
+
+    private static string KeyFor(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (!PlainName().IsMatch(name)) { throw new ArgumentException($"Not a plain name: '{name}'.", nameof(name)); }
+        return KeyBase + name;
+    }
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    private static partial Regex PlainName();
+
+    [GeneratedRegex(@"\\EventCreate\.exe\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex EventCreateFile();
+}
+
+/// <summary>
+/// The proxy's folder on the real disk, every step through handles that never follow a link (docs/decisions.md): made with its
+/// permissions set at creation, and checked admin-only straight after. Needs an elevated process.
+/// </summary>
+/// <param name="delay">Waits between tries to delete a folder (replaceable in tests).</param>
+public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyFiles
+{
+    private const int DeleteTries = 10;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+
+    /// <inheritdoc />
+    public bool Exists(string root)
+    {
+        try
+        {
+            _ = File.GetAttributes(root);
+            return true;
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    /// <inheritdoc />
+    public string? ParentProblem(string root)
+    {
+        string? parent = Path.GetDirectoryName(root);
+        if (parent is null) { return $"{root} is not a folder that can be made."; }
+        if (Exists(parent)) { return AdminOnly.CheckChain(parent); }
+        string? above = Path.GetDirectoryName(parent);
+        return above is not null && Exists(above) ? AdminOnly.CheckChain(above) : $"{parent} cannot be made.";
+    }
+
+    /// <inheritdoc />
+    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        string full = Path.GetFullPath(root).TrimEnd('\\');
+        string parent = Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder that can be made.", nameof(root));
+        string name = Path.GetFileName(full);
+        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid));
+        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid));
+        SafeFs.EnablePrivileges();
+        // The folder above is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
+        // may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
+        if (Exists(parent))
+        {
+            using SafeNode above = SafeFs.OpenRoot(parent, directory: true);
+            if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(above), parent: true) is { } parentReason) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
+        }
+        else
+        {
+            AdminOnly.CreateFolder(parent);
+        }
+        SafeNode? made = null;
+        try
+        {
+            using SafeNode parentNode = SafeFs.OpenRoot(parent, directory: true);
+            made = SafeFs.CreateChild(parentNode, name, directory: true, rootSecurity);
+            // The folder is ours (creating one that exists fails), and is checked before anything goes in it.
+            if (AdminOnly.Check(full) is { } reason) { throw new UnsafePathException($"Refusing {full}: {reason}"); }
+            using (SafeFs.CreateChild(made, "data", directory: true, dataSecurity)) { }
+            foreach ((string fileName, byte[] bytes) in files)
+            {
+                using SafeNode file = SafeFs.CreateChild(made, fileName, directory: false, securityDescriptor: null);
+                SafeFs.ReplaceAll(file, bytes);
+                if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException($"{fileName} was not written as given."); }
+            }
+        }
+        catch
+        {
+            // Only a folder this call made is removed. If making it failed because one was there (another account got in first), it is not ours to touch.
+            bool ours = made is not null;
+            made?.Dispose();
+            made = null;
+            if (ours) { RemoveNow(full); }
+            throw;
+        }
+        finally
+        {
+            made?.Dispose();
+        }
+    }
+
+    /// <inheritdoc />
+    public string? FolderProblem(string root) => AdminOnly.CheckChain(root);
+
+    /// <inheritdoc />
+    public string? ReadMarker(string root)
+    {
+        try
+        {
+            using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+            using SafeNode marker = SafeFs.OpenChild(folder, SnowflakeLayout.MarkerName, directory: false, SafeAccess.Read);
+            if (AdminOnly.CheckDescriptor("the marker", SafeFs.GetSecurity(marker)) is not null) { return null; }   // a marker someone else could write never decides what is removed
+            return Encoding.ASCII.GetString(SafeFs.ReadAll(marker, SnowflakeLayout.MostMarkerBytes));
+        }
+        catch (Exception e) when (e is IOException or UnsafePathException)
+        {
+            return null;
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveAsync(string root, CancellationToken cancel)
+    {
+        for (int attempt = 1; ; attempt++)
+        {
+            try
+            {
+                RemoveNow(root);
+                return;
+            }
+            catch (IOException) when (attempt < DeleteTries)
+            {
+                await _delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);   // the proxy lets go of its files a moment after it stops
+            }
+        }
+    }
+
+    private static void RemoveNow(string root)
+    {
+        try
+        {
+            using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
+            SafeFs.DeleteTree(folder, includeSelf: true);
+        }
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // already gone
+        }
+    }
+}
+
+/// <summary>The real PC's ports, and a wait for the proxy's own status page.</summary>
+/// <param name="sc">sc.exe, to see the service run.</param>
+/// <param name="delay">Waits a second between looks (replaceable in tests).</param>
+public sealed partial class WindowsProxyRuntime(IScRunner sc, Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyRuntime
+{
+    private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+
+    /// <inheritdoc />
+    public IReadOnlyCollection<int> ListeningPorts() => [.. IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Select(e => e.Port)];
+
+    /// <inheritdoc />
+    public IReadOnlyList<(int From, int To)> ReservedPorts()
+    {
+        List<(int From, int To)> all = [];
+        foreach (string family in new[] { "ipv4", "ipv6" })
+        {
+            all.AddRange(ParseReserved(Netsh(family)));
+        }
+        return all;
+    }
+
+    /// <summary>The ranges in <c>netsh interface ipv4 show excludedportrange</c>'s output: a line of two numbers each.</summary>
+    public static IReadOnlyList<(int From, int To)> ParseReserved(string output)
+    {
+        List<(int From, int To)> ranges = [];
+        foreach (Match m in RangeLine().Matches(output ?? string.Empty))
+        {
+            if (int.TryParse(m.Groups[1].Value, out int from) && int.TryParse(m.Groups[2].Value, out int to) && from <= to && to <= 65535) { ranges.Add((from, to)); }
+        }
+        return ranges;
+    }
+
+    /// <inheritdoc />
+    public async Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel)
+    {
+        SnowflakeService control = new(sc, _delay);
+        string why = "the service is not running";
+        Stopwatch clock = Stopwatch.StartNew();   // the limit is real time: each look can take seconds itself
+        while (clock.Elapsed < limit)
+        {
+            await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+            string? state = await control.StateAsync(service, cancel).ConfigureAwait(false);
+            if (state != "RUNNING" || await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) == 0)
+            {
+                why = $"the service is {(state ?? "gone").ToLowerInvariant().Replace('_', ' ')}";
+                continue;
+            }
+            IPEndPoint[] listeners = [.. IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Where(e => e.Port == port)];
+            if (listeners.Length == 0) { why = "nothing listens on its port"; continue; }
+            if (listeners.Any(e => !IPAddress.IsLoopback(e.Address))) { why = "its port is open to more than this PC"; continue; }
+            if (await SnowflakeProxy.FetchAsync(port, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
+            return string.Empty;
+        }
+        return why;
+    }
+
+    private static string Netsh(string family)
+    {
+        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "netsh.exe"))
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+        };
+        foreach (string a in new[] { "interface", family, "show", "excludedportrange", "protocol=tcp" }) { start.ArgumentList.Add(a); }
+        try
+        {
+            using Process? process = Process.Start(start);
+            if (process is null) { return string.Empty; }
+            Task<string> text = process.StandardOutput.ReadToEndAsync();
+            if (!process.WaitForExit(15000)) { process.Kill(); return string.Empty; }   // the limit covers the whole run, not just the exit
+            return text.Wait(5000) ? text.Result : string.Empty;
+        }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return string.Empty;
+        }
+    }
+
+    [GeneratedRegex(@"^\s*([0-9]{1,5})\s+([0-9]{1,5})\b", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
+    private static partial Regex RangeLine();
+}
+
+/// <summary>The proxy's program, read once from where it was installed, only when it and every folder above it can be changed by administrators alone.</summary>
+/// <param name="path">The full path of the installed program.</param>
+public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
+{
+    private const int MostBytes = 64 * 1024 * 1024;
+
+    /// <inheritdoc />
+    public byte[] Read()
+    {
+        if (AdminOnly.CheckChain(path) is { } reason) { throw new UnsafePathException($"Refusing to use {path} as administrator: {reason}."); }
+        using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
+        return SafeFs.ReadAll(file, MostBytes);
+    }
+}
