@@ -7,7 +7,7 @@ namespace Midway.Core.Tests;
 /// <summary>
 /// The whole life of a proxy on a real Windows, with the real program: set up (service, event log source, folder, speed limit, start),
 /// change its settings while it runs, and remove it. Needs an administrator, so it is skipped otherwise; run it on a throwaway Windows VM
-/// (in a container the real program does not start as a service (cause not confirmed), so it skips there), never on a PC with a real proxy (it then stops by itself, changing nothing).
+/// (in a container the real program cannot start as a service: services.exe runs in session 1 there and Go's IsWindowsService wants session 0, checked with a probe; so it skips there), never on a PC with a real proxy (it then stops by itself, changing nothing).
 /// </summary>
 public sealed class SnowflakeLifecycleWindowsTests
 {
@@ -45,7 +45,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         if (program is null) { return; }   // a checkout without the program: nothing to run
         WindowsPcInventory pc = new();
         if (pc.SnowflakeServices().Count > 0) { return; }   // a real proxy lives here: never touch this PC
-        if (InContainer()) { return; }   // in a container "sc start" of the real program fails with 1053 though "-console" runs (cause not confirmed); run this on a Windows VM or PC
+        if (InContainer()) { return; }   // in a container "sc start" of the real program fails with 1053 though "-console" runs (services.exe is in session 1 in a container and Go's IsWindowsService wants session 0, checked with a probe); run this on a Windows VM or PC
 
         string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only
         AdminOnly.CreateFolder(admin);
