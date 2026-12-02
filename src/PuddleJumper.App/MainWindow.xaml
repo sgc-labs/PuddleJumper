@@ -3,8 +3,6 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Puddle Jumper" Width="480" Height="360" MinWidth="380" MinHeight="300"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-        Foreground="{DynamicResource {x:Static SystemColors.WindowTextBrushKey}}"
         FontFamily="Segoe UI" FontSize="14">
     <Grid Margin="28,26,28,18">
         <Grid.RowDefinitions>
@@ -28,12 +26,12 @@
         </Grid>
 
         <TextBlock x:Name="ANextStep" Grid.Row="1" Margin="26,10,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                   Opacity="0.75" />
 
         <TextBlock x:Name="ATotals" Grid.Row="2" Margin="26,22,0,0" TextWrapping="Wrap" LineHeight="22" />
 
         <TextBlock x:Name ="ADetails" Grid.Row="3" Margin="26,18,0,0" TextWrapping="Wrap"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                   Opacity="0.75" />
 
         <Grid Grid.Row="4" Margin="26,10,0,0">
             <Grid.ColumnDefinitions>
@@ -41,7 +39,7 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="AUpdated" Grid.Column="0" FontSize="12" VerticalAlignment="Center"
-                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+                       Opacity="0.75" />
             <Button x:Name="AAction" Grid.Column="1" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" />
         </Grid>
     </Grid>
