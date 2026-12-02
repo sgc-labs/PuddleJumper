@@ -48,7 +48,7 @@ public partial class App : Application, IDisposable
         StartWithWindows startup = new("PuddleJumper");
         if (exe.Length > 0)
         {
-            try { startup.Refresh(exe); }   // if they chose it, keep it pointing at this program
+            try { startup.Refresh(exe, "PuddleJumper.App.exe"); }   // if they chose it, keep it pointing at this program
             catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
         }
         _tray = new TrayHost(_proxy, () => _window.IsVisible, ShowWindow, CloseApp, () => { ShowWindow(); _window.ShowAbout(); }, startup, exe);

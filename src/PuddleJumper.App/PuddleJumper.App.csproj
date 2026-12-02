@@ -8,6 +8,8 @@
   <ItemGroup>
     <EmbeddedResource Include="..\..\assets\logo-pj\png\icon-32.png" LogicalName="PuddleJumper.icon-32.png" />
     <Resource Include="..\..\assets\logo-pj\png\icon-256.png" Link="PuddleJumper.png" />
+    <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
   <ItemGroup>
