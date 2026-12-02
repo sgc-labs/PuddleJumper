@@ -37,11 +37,15 @@ public sealed class TrayHostTests
 
         public event Action? Clicked;
 
+        public event Action? MenuOpening;
+
         public IReadOnlyList<TrayMenuItem> Menu => Menus[^1];
 
         public string[] MenuText => [.. Menu.Select(i => i.Text)];
 
         public void Click() => Clicked?.Invoke();
+
+        public void OpenMenu() => MenuOpening?.Invoke();
 
         public void Show() => Shown = true;
 
@@ -96,6 +100,8 @@ public sealed class TrayHostTests
         public Func<ControlAction, CancellationToken, Task<ControlResult>> Control = (_, _) => Task.FromResult(ControlResult.Done);
         public Func<TrayLook> Look = () => DarkLook();
         public bool StartOn;
+        public int StartReads;
+        public bool PathKnown = true;
         public Exception? StartThrows;
         public Exception? ActionThrows;
         public bool WindowOpen;
@@ -117,9 +123,10 @@ public sealed class TrayHostTests
                     MadeIcons.Add(icon);
                     return icon;
                 },
-                () => StartOn,
+                () => { StartReads++; return StartOn; },
                 on => { if (StartThrows is not null) { throw StartThrows; } StartOn = on; StartSet.Add(on); },
-                TimeSpan.Zero);
+                TimeSpan.Zero,
+                () => PathKnown);
             Host = new TrayHost(Status, parts, new TrayActions(
                 () => WindowOpen,
                 () => Do("open"),
@@ -265,6 +272,77 @@ public sealed class TrayHostTests
             (_, _) => (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone(), () => throw new System.Security.SecurityException(), _ => { }, TimeSpan.Zero);
         using TrayHost host = new(rig.Status, parts, new TrayActions(() => false, () => { }, () => { }, () => { }, () => { }));
         Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+    }
+
+    [Fact]
+    public void TheSignInChoiceIsReadWhenTheMenuOpensNeverAtAPoll()
+    {
+        using Rig rig = new Rig().Build();
+        int atStart = rig.StartReads;
+        Assert.Equal(1, atStart);   // once, to draw the first menu
+        for (int i = 0; i < 6; i++)
+        {
+            _ = rig.Status.Observe(Running(i % 2 == 0 ? ProxyState.Running : ProxyState.PausedByUser), DateTimeOffset.Now.AddSeconds(i * 30));   // polls, and menus that change with them
+            rig.Timer.Fire();
+        }
+        Assert.Equal(atStart, rig.StartReads);   // not one registry read for any of them
+        rig.StartOn = true;                      // changed in Windows' Startup apps while it ran
+        rig.Icon.OpenMenu();
+        Assert.Equal(atStart + 1, rig.StartReads);
+        Assert.True(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);   // true by the time the menu shows
+        int menus = rig.Icon.Menus.Count;
+        rig.Icon.OpenMenu();                     // opened again, nothing changed: read, but not drawn again
+        Assert.Equal(atStart + 2, rig.StartReads);
+        Assert.Equal(menus, rig.Icon.Menus.Count);
+    }
+
+    [Fact]
+    public async Task WithNoProgramPathTheSignInChoiceIsNotOfferedAndNothingIsEverReadOrWritten()
+    {
+        Rig rig = new() { PathKnown = false };
+        using Rig built = rig.Build();
+        Assert.DoesNotContain("Start when I sign in to Windows", built.Icon.MenuText);
+        Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], built.Icon.MenuText);
+        _ = built.Status.Observe(Running(), DateTimeOffset.Now);
+        built.Icon.OpenMenu();
+        Assert.DoesNotContain("Start when I sign in to Windows", built.Icon.MenuText);
+        await built.Host.RunAsync(TrayCommand.StartWithWindows);   // a stale click on a menu drawn before: said, and nothing touched
+        Assert.Equal("Puddle Jumper cannot tell where its program is, so it cannot start by itself.", Assert.Single(built.Icon.Notes));
+        Assert.Empty(built.StartSet);
+        Assert.Equal(0, built.StartReads);
+    }
+
+    [Fact]
+    public async Task ASignInChoiceThatFailsDrawsTheMenuAgainSoTheTickIsTrue()
+    {
+        // the click on a tick box flips the tick on screen; if nothing changed the menu must say so
+        using Rig rig = new Rig().Build();
+        rig.StartThrows = new UnauthorizedAccessException();
+        int menus = rig.Icon.Menus.Count;
+        await rig.Host.RunAsync(TrayCommand.StartWithWindows);
+        Assert.True(rig.Icon.Menus.Count > menus);
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+    }
+
+    [Fact]
+    public async Task ASignInChoiceTheProgramPathRefusesSaysSoNotWhatWindowsWould()
+    {
+        using Rig rig = new Rig().Build();
+        rig.StartThrows = new ArgumentException("no path");   // StartWithWindows.Set with a blank path
+        await rig.Host.RunAsync(TrayCommand.StartWithWindows);
+        Assert.Equal("Puddle Jumper cannot tell where its program is, so it cannot start by itself.", Assert.Single(rig.Icon.Notes));
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+    }
+
+    [Fact]
+    public void TheMenuStopsListeningWhenTheTrayIsDisposed()
+    {
+        Rig rig = new Rig().Build();
+        rig.Host.Dispose();
+        int reads = rig.StartReads;
+        rig.StartOn = true;
+        rig.Icon.OpenMenu();   // a menu cannot open after the icon is gone, but if the event came it must do nothing
+        Assert.Equal(reads, rig.StartReads);
     }
 
     [Fact]

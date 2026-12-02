@@ -1,0 +1,509 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using Midway.Core;
+using Midway.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace Midway.App.Tests;
+
+/// <summary>
+/// How Puddle Jumper's windows look to people who need something other than the default (issue #170, #169): high contrast, 125 to 200
+/// percent scaling on small screens, sentences a half longer than ours (a translation), and people who ask for less motion. Windows are
+/// shown out of sight and pictured with WPF's own renderer, in the real Fluent theme where the look of controls matters.
+/// </summary>
+public sealed partial class WindowLookTests
+{
+    private static readonly Looks.Theme[] Themes = [Looks.Theme.Light, Looks.Theme.Dark];
+    private static readonly bool[] HighOrNot = [true, false];
+    private static readonly string[] SourceDirs = ["src/PuddleJumper.App", "src/Midway.Shell"];
+
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private static readonly Color HighBack = Colors.Black;
+    private static readonly Color HighText = Colors.White;
+    private static readonly Color HighGray = Color.FromRgb(0x3F, 0xF2, 0x3F);
+
+    private static readonly SnowflakeReading Running = new()
+    {
+        State = ProxyState.Running,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        Version = "0.9.0",
+        DayConnections = 5,
+        PeriodConnections = 41,
+        DayKB = 350,
+        PeriodKB = 4600,
+    };
+
+    private static PjAbout About() => new(_ => null, Path.GetTempPath(), () => true);
+
+    private static PjSettings Settings() => new(Now, 0);
+
+    private static PjMain Shown()
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        return w;
+    }
+
+    private static SolidColorBrush Frozen(Color c)
+    {
+        SolidColorBrush b = new(c);
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>Gives the window the colours Windows' "high contrast black" theme gives (the system colour resources an element reads), so what the app asks of them can be seen.</summary>
+    private static void UseHighContrastColours(Window w)
+    {
+        w.Resources[SystemColors.WindowBrushKey] = Frozen(HighBack);
+        w.Resources[SystemColors.WindowTextBrushKey] = Frozen(HighText);
+        w.Resources[SystemColors.ControlBrushKey] = Frozen(HighBack);
+        w.Resources[SystemColors.ControlTextBrushKey] = Frozen(HighText);
+        w.Resources[SystemColors.GrayTextBrushKey] = Frozen(HighGray);
+    }
+
+    private static Rect Box(FrameworkElement e, Window w, double scale)
+    {
+        Rect r = e.TransformToAncestor(w).TransformBounds(new Rect(e.RenderSize));
+        return new Rect(r.X * scale, r.Y * scale, r.Width * scale, r.Height * scale);
+    }
+
+    /// <summary>How far the strongest pixel in the box goes from the background towards the text colour: 1 is the text colour itself, 0.75 is text dimmed to three quarters.</summary>
+    private static double Strength(Looks.Pixels px, Rect box, Color back, Color text)
+    {
+        double dr = text.R - back.R, dg = text.G - back.G, db = text.B - back.B;
+        double length2 = (dr * dr) + (dg * dg) + (db * db);
+        double best = 0;
+        for (int y = (int)Math.Max(0, box.Top); y < Math.Min(px.Height, box.Bottom); y++)
+        {
+            for (int x = (int)Math.Max(0, box.Left); x < Math.Min(px.Width, box.Right); x++)
+            {
+                Color c = px.At(x, y);
+                double t = (((c.R - back.R) * dr) + ((c.G - back.G) * dg) + ((c.B - back.B) * db)) / length2;
+                best = Math.Max(best, t);
+            }
+        }
+        return best;
+    }
+
+    // ---- no colour of its own ----
+
+    private static IEnumerable<string> Sources(string pattern) =>
+        SourceDirs.SelectMany(d => Directory.EnumerateFiles(Repo.File(d), pattern, SearchOption.TopDirectoryOnly));
+
+    [GeneratedRegex(@"#[0-9A-Fa-f]{3,8}\b|\b(Foreground|Background|Fill|Stroke|BorderBrush|Color)\s*=\s*""(?!\{|Transparent"")|\bOpacity\s*=\s*""", RegexOptions.None)]
+    private static partial Regex XamlColour();
+
+    [GeneratedRegex(@"Color\.From|new SolidColorBrush|new LinearGradientBrush|\bBrushes\.|\bColors\.", RegexOptions.None)]
+    private static partial Regex CodeColour();
+
+    [Fact]
+    public void NoWindowsXamlSetsAColourOrDimsAnythingItself()
+    {
+        // A colour written into a window is a colour that high contrast cannot change. Windows' own colours come from the theme (and secondary
+        // text from SecondaryText, which is at full strength in high contrast).
+        List<string> found = [];
+        foreach (string file in Sources("*.xaml"))
+        {
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (XamlColour().IsMatch(lines[i])) { found.Add(Path.GetFileName(file) + ":" + (i + 1) + "  " + lines[i].Trim()); }
+            }
+        }
+        Assert.Empty(found);
+    }
+
+    [Fact]
+    public void ColoursInCodeAreOnlyTheLogoTheTrayArtworkAndTheStateDot()
+    {
+        Dictionary<string, string> allowed = new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["PuddleJumperMark.cs"] = "the logo is a picture on its own dark tile, as any logo is (WCAG 1.4.3 and 1.4.11 exempt logotypes); it is the same in every theme by design",
+            ["MainWindow.xaml.cs"] = "the state dot: three colours checked at 3 to 1 on both themes, and Windows' text colour from the theme in high contrast",
+            ["TrayIconImage.cs"] = "the tray icon's pixel maps; it has its own high contrast palette (TrayLook), tested in PuddleJumperTrayIconTests",
+            ["TrayIconPainter.cs"] = "as TrayIconImage.cs",
+            ["TrayLook.cs"] = "as TrayIconImage.cs",
+            ["TrayMarkSet.cs"] = "as TrayIconImage.cs",
+        };
+        List<string> found = [];
+        foreach (string file in Sources("*.cs"))
+        {
+            string name = Path.GetFileName(file);
+            if (allowed.ContainsKey(name)) { continue; }
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (CodeColour().IsMatch(lines[i])) { found.Add(name + ":" + (i + 1) + "  " + lines[i].Trim()); }
+            }
+        }
+        Assert.Empty(found);
+        foreach (string name in allowed.Keys)
+        {
+            Assert.Contains(Sources("*.cs"), f => string.Equals(Path.GetFileName(f), name, StringComparison.OrdinalIgnoreCase));   // an allowance for a file that is gone is removed
+        }
+    }
+
+    [Fact]
+    public void NothingInTheseWindowsMovesExceptTheAboutMarkWhichStandsStillWhenAskedTo()
+    {
+        Regex motion = new(@"Storyboard|Animation|BeginAnimation|Transition|RenderTransform", RegexOptions.None, TimeSpan.FromSeconds(5));
+        foreach (string file in Sources("*.xaml").Concat(Sources("*.cs")))
+        {
+            string name = Path.GetFileName(file);
+            if (name is "PuddleJumperMark.cs" or "MotionPreference.cs") { continue; }   // the mark, and the setting that stops it
+            string[] lines = File.ReadAllLines(file);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                // a comment about animation is not animation
+                string code = lines[i].Contains("//", StringComparison.Ordinal) ? lines[i][..lines[i].IndexOf("//", StringComparison.Ordinal)] : lines[i];
+                Assert.False(motion.IsMatch(code), name + ":" + (i + 1) + "  " + lines[i].Trim());
+            }
+        }
+    }
+
+    // ---- the state dot ----
+
+    [Fact]
+    public void TheDotsColoursAreReadableOnTheLightAndDarkWindows()
+    {
+        foreach (Looks.Theme theme in Themes)
+        {
+            foreach (Color c in new[] { PjMain.GoodColour, PjMain.WarningColour, PjMain.ProblemColour })
+            {
+                Assert.True(Looks.Ratio(c, Looks.Backdrop(theme)) >= 3.0, c + " on " + theme + ": " + Looks.Ratio(c, Looks.Backdrop(theme)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));   // WCAG 1.4.11
+            }
+        }
+        Assert.Equal(3, new[] { PjMain.GoodColour, PjMain.WarningColour, PjMain.ProblemColour }.Distinct().Count());
+    }
+
+    [Fact]
+    public void TheDotIsAShapeAsWellAsAColourTheTrayIconsFour()
+    {
+        Dictionary<string, SummaryLevel> shapes = [];
+        foreach (SummaryLevel level in Enum.GetValues<SummaryLevel>())
+        {
+            Geometry g = PjMain.DotShape(level);
+            shapes[g.GetType().Name + " " + g.Bounds.ToString(System.Globalization.CultureInfo.InvariantCulture)] = level;
+        }
+        Assert.Equal(Enum.GetValues<SummaryLevel>().Length, shapes.Count);   // each level has a shape no other has
+        Assert.IsType<EllipseGeometry>(PjMain.DotShape(SummaryLevel.Good));
+        Assert.IsType<EllipseGeometry>(PjMain.DotShape(SummaryLevel.Paused));   // a ring: it is drawn as an outline, not filled
+        Sta.Run(() =>
+        {
+            PjMain w = new();
+            w.Apply(Running, DateTimeOffset.Now);
+            Assert.NotNull(w.ADot.Fill);
+            Assert.Equal(0, w.ADot.StrokeThickness);
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+            Assert.Null(w.ADot.Fill);
+            Assert.NotNull(w.ADot.Stroke);
+            Assert.True(w.ADot.StrokeThickness > 0);
+            w.Apply(null, DateTimeOffset.Now);
+            Assert.NotNull(w.ADot.Fill);
+            Assert.Null(w.ADot.Stroke);   // the ring's outline is cleared when it is a filled shape again
+            w.Close();
+        });
+    }
+
+    [Fact]
+    public void InHighContrastTheDotIsWindowsTextColourFromTheThemeForEveryLevelAndFollowsTheSwitch() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        UseHighContrastColours(w);
+        using (Contrast.Force(true))
+        {
+            foreach (ProxyState state in new[] { ProxyState.Running, ProxyState.PausedByUser, ProxyState.Error })
+            {
+                w.Apply(Running with { State = state }, DateTimeOffset.Now);
+                Brush? paint = state == ProxyState.PausedByUser ? w.ADot.Stroke : w.ADot.Fill;
+                Assert.Equal(HighText, Assert.IsType<SolidColorBrush>(paint).Color);   // read from the window's resources: the theme's colour
+            }
+            w.Apply(null, DateTimeOffset.Now);
+        }
+        using (Contrast.Force(false))
+        {
+            w.RefreshLook();   // high contrast switched off while the window is open
+            Assert.Equal(PjMain.ProblemColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
+        }
+        using (Contrast.Force(true))
+        {
+            w.RefreshLook();   // and on again
+            Assert.Equal(HighText, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void OutsideHighContrastTheDotHasTheColourOfItsLevel() => Sta.Run(() =>
+    {
+        using IDisposable normal = Contrast.Force(false);
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        Assert.Equal(PjMain.GoodColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
+        w.Apply(Running with { State = ProxyState.Running, NatType = "restricted", BrokerOk = false }, DateTimeOffset.Now);
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal(PjMain.ProblemColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheMainWindowWatchesForHighContrastOnlyWhileItIsOpen() => Sta.Run(() =>
+    {
+        System.Reflection.FieldInfo? f = typeof(SystemParameters).GetField(nameof(SystemParameters.StaticPropertyChanged), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
+        Assert.NotNull(f);
+        PjMain w = new();
+        int Listeners() => (f.GetValue(null) as Delegate)?.GetInvocationList().Count(d => ReferenceEquals(d.Target, w)) ?? 0;   // this window's, not another test's
+        Assert.Equal(0, Listeners());   // not before it is shown
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(1, Listeners());
+        w.Close();
+        Assert.Equal(0, Listeners());
+    });
+
+    // ---- text that is dimmed outside high contrast and never in it ----
+
+    [Fact]
+    public void SecondaryTextIsThreeQuartersStrongAndFullStrengthInHighContrastAndFollowsTheSwitch() => Sta.Run(() =>
+    {
+        TextBlock note = new() { Text = "a note" };
+        SecondaryText.SetDim(note, true);
+        using (Contrast.Force(false))
+        {
+            Assert.Equal(0.75, note.Opacity);
+            Assert.Equal(0.75, SecondaryText.Opacity);
+            using (Contrast.Force(true))
+            {
+                Assert.Equal(1.0, note.Opacity);   // an element that is already on screen changes with the switch
+                Assert.Equal(1.0, SecondaryText.Opacity);
+            }
+            Assert.Equal(0.75, note.Opacity);
+        }
+        SecondaryText.SetDim(note, false);
+        Assert.Equal(1.0, note.Opacity);           // dropped: back to the normal opacity
+        Assert.False(SecondaryText.GetDim(note));
+        Assert.True(Contrast.IsHighContrastSetting(new System.ComponentModel.PropertyChangedEventArgs(nameof(SystemParameters.HighContrast))));
+        Assert.False(Contrast.IsHighContrastSetting(new System.ComponentModel.PropertyChangedEventArgs(nameof(SystemParameters.ClientAreaAnimation))));
+    });
+
+    [Fact]
+    public void InHighContrastEveryTextIsWindowsTextColourAndNoneIsDimmed() => Sta.Run(() =>
+    {
+        // forced colours: white on black. The strongest pixel of each text must be the text colour itself, secondary text included.
+        foreach (bool high in HighOrNot)
+        {
+            using IDisposable force = Contrast.Force(high);
+            PjAbout about = About();
+            PjSettings settings = Settings();
+            PjMain main = Shown();
+            foreach (Window w in new Window[] { about, settings, main })
+            {
+                UseHighContrastColours(w);
+                Looks.ShowOutOfSight(w);
+            }
+            (Window Window, FrameworkElement Primary, FrameworkElement Secondary)[] cases =
+            [
+                (about, about.AWhat, about.ALegal),
+                (settings, settings.ALimitPeople, settings.ASpeedNote),
+                (main, main.ATotals, main.ADetails),
+            ];
+            foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
+            {
+                Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
+                Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
+                double p = Strength(px, Box(primary, w, 1), HighBack, HighText);
+                double s = Strength(px, Box(secondary, w, 1), HighBack, HighText);
+                Assert.True(p >= 0.9, w.GetType().Name + " primary text " + p.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));
+                if (high) { Assert.True(s >= 0.9, w.GetType().Name + " secondary text in high contrast " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
+                else { Assert.True(s <= 0.85, w.GetType().Name + " secondary text outside it " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }   // it is dimmed, so the measure tells the two apart
+            }
+            Looks.Pixels dot = new(Looks.Picture(main, 1, HighBack));
+            Rect d = Box(main.ADot, main, 1);
+            Color centre = dot.At((int)(d.X + (d.Width / 2)), (int)(d.Y + (d.Height / 2)));
+            Assert.Equal(high ? HighText : PjMain.GoodColour, centre);
+            about.Close();
+            settings.Close();
+            main.Close();
+        }
+    });
+
+    // ---- 125 to 200 percent on a small screen ----
+
+    /// <summary>Device-pixel work areas (screen less the taskbar) of common screens and the scales they run at, as the height in WPF's units a window may have.</summary>
+    public static TheoryData<string, double, double> Screens => new()
+    {
+        { "1366x768 at 100%", 720, 1.0 },
+        { "1366x768 at 125%", 720, 1.25 },
+        { "1366x768 at 150%", 720, 1.5 },
+        { "1920x1080 at 125%", 1032, 1.25 },
+        { "1920x1080 at 150%", 1032, 1.5 },
+        { "1920x1080 at 200%", 1032, 2.0 },
+        { "2560x1440 at 150%", 1392, 1.5 },
+        { "2560x1440 at 200%", 1392, 2.0 },
+    };
+
+    private static void CheckFits(Window w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons, ScrollViewer scroll)
+    {
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ActualHeight <= w.MaxHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + w.MaxHeight + " tall");
+        Size client = w.RenderSize;
+        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
+        foreach (Button b in buttons)
+        {
+            Rect box = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize));
+            Assert.True(b.IsVisible, where + ": " + b.Name + " is not there");
+            Assert.True(box.Bottom <= client.Height + 0.5 && box.Top >= 0, where + ": " + b.Name + " is off the window (" + box + " in " + client + ")");   // never cut off by the screen
+            Assert.True(px.NotBackground(Looks.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
+        }
+        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+        {
+            Rect box = t.TransformToAncestor(w).TransformBounds(new Rect(t.RenderSize));
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": '" + t.Text + "' runs off the side (" + box + " in " + client + ")");
+        }
+        Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not Tab skips it
+    }
+
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public void EveryWindowFitsTheScreenAtThatScaleWithItsButtonsInView(string screen, double heightDevicePixels, double scale) => Sta.Run(() =>
+    {
+        double height = heightDevicePixels / scale;   // what the window may be, in WPF's units
+        foreach (Looks.Theme theme in Themes)
+        {
+            string where = screen + " " + theme;
+            PjAbout about = About();
+            Looks.UseFluent(about, theme);
+            about.MaxHeight = height;
+            CheckFits(about, where + " About", scale, theme, [about.AClose], about.AScroll);
+            about.Close();
+
+            PjSettings settings = Settings();
+            Looks.UseFluent(settings, theme);
+            settings.MaxHeight = height;
+            settings.AProblem.Visibility = Visibility.Visible;
+            settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel, settings.ARemove], settings.AScroll);
+            settings.Close();
+
+            PjMain main = Shown();
+            Looks.UseFluent(main, theme);
+            main.MaxHeight = height;
+            CheckFits(main, where + " Main", scale, theme, [main.AAction, main.ASettings, main.AAbout], main.AScroll);
+            main.Close();
+        }
+    });
+
+    [Fact]
+    public void OnTheSmallestScreenTheSettingsScrollAndTheirButtonsStayInViewWhileTheTextCanBeReachedFromTheKeyboard() => Sta.Run(() =>
+    {
+        PjSettings w = Settings();
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = 480;   // 1920x1080 at 200% is 516 units; this is the 1366x768 at 150%
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.AScroll.ScrollableHeight > 0);   // it really does not fit: the scroll viewer is doing the work
+        Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
+        Assert.True(w.ASave.IsVisible && w.ASave.TransformToAncestor(w).TransformBounds(new Rect(w.ASave.RenderSize)).Bottom <= w.RenderSize.Height);
+        w.Close();
+    });
+
+    [Fact]
+    public void AWindowIsNeverTallerThanTheScreensUsableAreaAndNeverShorterThanItsMinimum() => Sta.Run(() =>
+    {
+        Window w = new() { MinHeight = 200 };
+        ScrollAccess.FitToScreen(w);
+        Assert.Equal(Math.Max(200, SystemParameters.WorkArea.Height), w.MaxHeight);
+        Window tall = new() { MinHeight = 100000 };
+        ScrollAccess.FitToScreen(tall);
+        Assert.Equal(100000, tall.MaxHeight);   // never a maximum below the minimum, which WPF would refuse
+    });
+
+    // ---- sentences a half longer ----
+
+    /// <summary>Makes every sentence on the window half as long again, the way a translation can be.</summary>
+    private static void Lengthen(DependencyObject root)
+    {
+        static string Longer(string s)
+        {
+            string[] words = s.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            int extra = Math.Max(1, (words.Length + 1) / 2);
+            return s + " " + string.Join(' ', Enumerable.Range(0, extra).Select(i => words[i % words.Length]));
+        }
+        foreach (DependencyObject d in Looks.Walk(root))
+        {
+            switch (d)
+            {
+                case TextBlock t when t.Text.Length > 0: t.Text = Longer(t.Text); break;
+                case ContentControl { Content: string s } c when s.Length > 0: c.Content = Longer(s); break;
+            }
+        }
+    }
+
+    private static void CheckNothingRunsOff(Window w, string where)
+    {
+        Looks.ShowOutOfSight(w);
+        Size client = w.RenderSize;
+        foreach (FrameworkElement e in Looks.Walk(w).OfType<FrameworkElement>().Where(e => e.IsVisible && e is TextBlock or Button or CheckBox or TextBox))
+        {
+            Rect box = e.TransformToAncestor(w).TransformBounds(new Rect(e.RenderSize));
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": " + e.GetType().Name + " " + e.Name + " runs off the side (" + box + " in " + client + ")");
+        }
+        foreach (TextBlock t in Looks.Walk(w).OfType<TextBlock>().Where(t => t.IsVisible && t.TextWrapping == TextWrapping.Wrap))
+        {
+            // a sentence that wraps has all its lines: the box is as tall as the lines need, not cut to something shorter
+            Assert.True(t.ActualHeight >= t.FontSize, where + ": '" + t.Text + "' has no room");
+        }
+    }
+
+    [Fact]
+    public void SentencesAHalfLongerWrapInsteadOfRunningOffTheSideOrBeingCut() => Sta.Run(() =>
+    {
+        foreach (Looks.Theme theme in Themes)
+        {
+            PjAbout about = About();
+            Looks.UseFluent(about, theme);
+            PjSettings settings = Settings();
+            Looks.UseFluent(settings, theme);
+            settings.AProblem.Visibility = Visibility.Visible;
+            settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            PjMain main = Shown();
+            Looks.UseFluent(main, theme);
+            main.Width = main.MinWidth;   // the narrowest the window can be
+            ProgressWindow progress = new();
+            Looks.UseFluent(progress, theme);
+            progress.End(new ElevatedResult(false, "The proxy could not be set up because Windows would not let the helper start, so nothing was changed.", Undone: true));
+            foreach (Window w in new Window[] { about, settings, main, progress })
+            {
+                Lengthen(w);
+                CheckNothingRunsOff(w, theme + " " + w.GetType().Name);
+                w.Close();
+            }
+        }
+    });
+
+    [Fact]
+    public void LongerSentencesMakeTheWindowTallerOrScrollNeverCutOffTheButtons() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Looks.UseFluent(w, Looks.Theme.Light);
+        PjAbout plain = About();
+        Looks.UseFluent(plain, Looks.Theme.Light);
+        Looks.ShowOutOfSight(plain);
+        double before = plain.ActualHeight;
+        plain.Close();
+        Lengthen(w);
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ActualHeight > before || w.AScroll.ScrollableHeight > 0);   // it made room or it scrolls
+        Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height);
+        w.Close();
+    });
+}

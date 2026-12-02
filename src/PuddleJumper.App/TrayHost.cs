@@ -25,6 +25,8 @@ internal sealed class TrayHost : ITrayHost
     private string _menuKey = string.Empty;
     private SummaryLevel? _level;
     private TrayLook _look;
+    private readonly bool _canStartWithWindows;
+    private bool _startsWithWindows;
     private bool _asking;
     private bool _acting;
     private bool _disposed;
@@ -37,7 +39,12 @@ internal sealed class TrayHost : ITrayHost
     {
         (_status, _parts, _actions) = (status, parts, actions);
         _look = parts.Look();
+        // Start-with-Windows needs to know where the program is: without that the choice is not offered. Its tick is read here, when
+        // the menu opens and after a change, never at each poll (it is the person's registry, and nothing about it changes by itself).
+        _canStartWithWindows = parts.CanStartWithWindows?.Invoke() ?? true;
+        _startsWithWindows = _canStartWithWindows && ReadStartsWithWindows();
         parts.Icon.Clicked += OnClicked;
+        parts.Icon.MenuOpening += OnMenuOpening;
         _status.Changed += Apply;
         _ = _status.Show(null, DateTimeOffset.Now);   // raises Changed: the first icon, tooltip and menu
         parts.Icon.Show();
@@ -142,6 +149,7 @@ internal sealed class TrayHost : ITrayHost
         _disposed = true;
         _status.Changed -= Apply;
         _parts.Icon.Clicked -= OnClicked;
+        _parts.Icon.MenuOpening -= OnMenuOpening;
         _parts.Timer.Tick -= OnTick;
         _parts.Timer.Stop();
         _stop.Cancel();
@@ -169,13 +177,31 @@ internal sealed class TrayHost : ITrayHost
         if (!_actions.WindowOpen()) { _ = AskAsync(); }   // while the window is open it asks, faster
     }
 
+    /// <summary>The menu is about to open: its tick is made true to Windows now (the person may have changed it in Windows' Startup apps).</summary>
+    private void OnMenuOpening()
+    {
+        if (_disposed || !_canStartWithWindows) { return; }
+        bool now = ReadStartsWithWindows();
+        if (now == _startsWithWindows) { return; }
+        _startsWithWindows = now;
+        Redraw();
+    }
+
+    /// <summary>Draws the menu again, even if its entries are the same (a tick may have been flipped by the click that is being handled).</summary>
+    private void Redraw()
+    {
+        _menuKey = string.Empty;
+        if (_view is { } view) { Apply(view); }
+    }
+
     private void Apply(ProxyView view)
     {
         if (_disposed) { return; }
         try
         {
             _view = view;
-            TrayModel model = TrayModel.Of(view.Summary, view.Action, StartsWithWindows());
+            TrayModel model = TrayModel.Of(view.Summary, view.Action, _startsWithWindows);
+            IReadOnlyList<TrayMenuItem> menu = _canStartWithWindows ? model.Menu : [.. model.Menu.Where(m => m.Command != TrayCommand.StartWithWindows)];
             // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
             if (model.Tooltip != _tooltip)
             {
@@ -188,10 +214,10 @@ internal sealed class TrayHost : ITrayHost
                 _parts.Icon.SetIcon(image);
                 _level = model.Level;
             }
-            string key = string.Join('|', model.Menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
+            string key = string.Join('|', menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
             if (key == _menuKey) { return; }
             _menuKey = key;
-            _parts.Icon.SetMenu(model.Menu, command => _ = RunAsync(command));
+            _parts.Icon.SetMenu(menu, command => _ = RunAsync(command));
         }
         catch (Exception)
         {
@@ -199,7 +225,7 @@ internal sealed class TrayHost : ITrayHost
         }
     }
 
-    private bool StartsWithWindows()
+    private bool ReadStartsWithWindows()
     {
         try { return _parts.StartsWithWindows(); }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
@@ -207,7 +233,12 @@ internal sealed class TrayHost : ITrayHost
 
     private void ToggleStartWithWindows()
     {
-        bool turnOn = !StartsWithWindows();
+        if (!_canStartWithWindows)
+        {
+            Say("Puddle Jumper cannot tell where its program is, so it cannot start by itself.");   // the choice is not offered; only a stale click gets here
+            return;
+        }
+        bool turnOn = !ReadStartsWithWindows();
         try
         {
             _parts.SetStartsWithWindows(turnOn);
@@ -215,10 +246,19 @@ internal sealed class TrayHost : ITrayHost
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
             Say("Windows would not let Puddle Jumper change that.");
+            _startsWithWindows = ReadStartsWithWindows();
+            Redraw();   // the click flipped the tick on screen: put it back to what is true
+            return;
+        }
+        catch (ArgumentException)
+        {
+            Say("Puddle Jumper cannot tell where its program is, so it cannot start by itself.");
+            _startsWithWindows = ReadStartsWithWindows();
+            Redraw();
             return;
         }
         Say(turnOn ? "Puddle Jumper will start in the tray when you sign in to Windows." : "Puddle Jumper will not start by itself any more.");
-        _menuKey = string.Empty;   // redraw the menu with its tick
-        if (_view is { } view) { Apply(view); }
+        _startsWithWindows = ReadStartsWithWindows();   // what Windows now says, which may differ (its own Startup apps switch)
+        Redraw();   // with its tick
     }
 }

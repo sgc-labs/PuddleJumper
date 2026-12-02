@@ -5,8 +5,9 @@ using System.Security.Principal;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 using Midway.Core;
 using Midway.Shell;
@@ -52,16 +53,34 @@ public partial class MainWindow : Window
         ShowAbout = ShowAboutWindow;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
+        ScrollAccess.KeyboardReachable(AScroll, "What the proxy is doing, scrolling text");
+        ShowDot(SummaryLevel.Paused);   // grey until the first answer
         _timer.Tick += async (_, _) => await AskAsync();
         IsVisibleChanged += (_, _) => Resume();
         StateChanged += (_, _) => Resume();
+        _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
         Closed += (_, _) =>
         {
             _timer.Stop();
+            SystemParameters.StaticPropertyChanged -= _look;
             cancel.Cancel();
             cancel.Dispose();
         };
     }
+
+    private readonly System.ComponentModel.PropertyChangedEventHandler _look;
+    private SummaryLevel _level = SummaryLevel.Paused;
+    private bool _focused;
+
+    /// <inheritdoc />
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        SystemParameters.StaticPropertyChanged += _look;   // high contrast switched on or off while it is open: the dot follows at once
+    }
+
+    /// <summary>Draws the state dot again (high contrast was switched on or off).</summary>
+    internal void RefreshLook() => ShowDot(_level);
 
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
     internal void Apply(SnowflakeReading? reading, DateTimeOffset taken) => ApplyView(_status.Show(reading, taken));
@@ -71,22 +90,17 @@ public partial class MainWindow : Window
         SnowflakeReading? reading = view.Reading;
         SnowflakeSummary summary = view.Summary;
         DateTimeOffset taken = view.Taken;
-        string before = AHeadline.Text;
-        AHeadline.Text = summary.Headline;
-        if (before != summary.Headline && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
-        {
-            // WPF does not raise this by itself when a TextBlock's text changes: a screen reader hears the change only if told.
-            UIElementAutomationPeer.CreatePeerForElement(AHeadline)?.RaiseAutomationEvent(AutomationEvents.LiveRegionChanged);
-        }
+        // WPF does not raise a live region's change by itself when its text changes: a screen reader hears it only if told.
+        LiveRegion.Say(AHeadline, summary.Headline);
         // What a button press came to stays for a few seconds, so it can be read, before the next reading replaces it.
         bool noted = _note.Length > 0 && taken < _noteUntil;
-        ANextStep.Text = noted ? _note : summary.NextStep;
-        ANextStep.Visibility = ANextStep.Text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ShowNextStep(noted ? _note : summary.NextStep);
         ATotals.Text = reading is null ? string.Empty : SnowflakeSummary.Totals(reading);
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
-        ADot.Fill = DotBrush(summary.Level);
+        ShowDot(summary.Level);
         _action = view.Action;
+        bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = _action switch
         {
@@ -102,7 +116,15 @@ public partial class MainWindow : Window
             ControlAction.SetUp => "Set up the proxy on this PC",
             _ => "Pause the proxy",
         });
+        AutomationProperties.SetHelpText(AAction, _action switch
+        {
+            ControlAction.Start => "Turns the proxy on.",
+            ControlAction.Continue => "Lets the proxy help people again.",
+            ControlAction.SetUp => "Puts the proxy on this PC. Windows asks your permission first.",
+            _ => "Stops the proxy helping people until you continue it.",
+        });
         AAction.IsEnabled = !_acting;
+        KeepFocus(actionHadFocus);
         ASettings.Visibility = _action == ControlAction.SetUp ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up
         // The colour is never the only signal: the sentence says it, and a screen reader is told the level too
         // (a shape is often left out of what a screen reader reads, so it is also on the sentence).
@@ -128,16 +150,86 @@ public partial class MainWindow : Window
         return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Proxy version " + r.Version;
     }
 
-    private static SolidColorBrush DotBrush(SummaryLevel level)
+    /// <summary>The colours of the state dot outside high contrast. Each is 3 to 1 or better against both the light and the dark window (checked by a test).</summary>
+    internal static readonly Color GoodColour = Color.FromRgb(0x2E, 0x9E, 0x5B);
+    internal static readonly Color WarningColour = Color.FromRgb(0xB3, 0x6B, 0x00);
+    internal static readonly Color ProblemColour = Color.FromRgb(0xD0, 0x3B, 0x3B);
+
+    private static readonly SolidColorBrush GoodBrush = Frozen(GoodColour);
+    private static readonly SolidColorBrush WarningBrush = Frozen(WarningColour);
+    private static readonly SolidColorBrush ProblemBrush = Frozen(ProblemColour);
+
+    private static SolidColorBrush Frozen(Color colour)
     {
-        if (SystemParameters.HighContrast) { return SystemColors.WindowTextBrush; }
-        return level switch
+        SolidColorBrush brush = new(colour);
+        brush.Freeze();
+        return brush;
+    }
+
+    /// <summary>The shape of the state dot (the tray icon's four): circle working, ring not helping right now, triangle warning, diamond not working.</summary>
+    internal static Geometry DotShape(SummaryLevel level)
+    {
+        Geometry shape = level switch
         {
-            SummaryLevel.Good => new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B)),
-            SummaryLevel.Warning => new SolidColorBrush(Color.FromRgb(0xB3, 0x6B, 0x00)),
-            SummaryLevel.Problem => new SolidColorBrush(Color.FromRgb(0xD0, 0x3B, 0x3B)),
-            _ => SystemColors.GrayTextBrush,
+            SummaryLevel.Good => new EllipseGeometry(new Point(7, 7), 7, 7),
+            SummaryLevel.Paused => new EllipseGeometry(new Point(7, 7), 6, 6),
+            SummaryLevel.Warning => Geometry.Parse("M7,0.5 L13.5,13 L0.5,13 Z"),
+            _ => Geometry.Parse("M7,0 L14,7 L7,14 L0,7 Z"),
         };
+        shape.Freeze();
+        return shape;
+    }
+
+    /// <summary>
+    /// Draws the state dot. Outside high contrast its colour says the level; in high contrast it is Windows' own text colour, taken
+    /// from the window's resources so it follows the theme (the shape and the sentence then say the level, as they always do).
+    /// </summary>
+    private void ShowDot(SummaryLevel level)
+    {
+        _level = level;
+        ADot.Data = DotShape(level);
+        bool ring = level == SummaryLevel.Paused;
+        ADot.StrokeThickness = ring ? 2 : 0;
+        DependencyProperty paint = ring ? Shape.StrokeProperty : Shape.FillProperty;
+        DependencyProperty other = ring ? Shape.FillProperty : Shape.StrokeProperty;
+        ADot.ClearValue(other);
+        if (Contrast.IsHigh)
+        {
+            ADot.SetResourceReference(paint, SystemColors.WindowTextBrushKey);
+            return;
+        }
+        switch (level)
+        {
+            case SummaryLevel.Good: ADot.SetValue(paint, GoodBrush); break;
+            case SummaryLevel.Warning: ADot.SetValue(paint, WarningBrush); break;
+            case SummaryLevel.Problem: ADot.SetValue(paint, ProblemBrush); break;
+            default: ADot.SetResourceReference(paint, SystemColors.GrayTextBrushKey); break;
+        }
+    }
+
+    /// <summary>Shows the next step, or hides the line when there is none; a screen reader is told when it says something new.</summary>
+    private void ShowNextStep(string text)
+    {
+        ANextStep.Visibility = text.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // shown first: a hidden line is not in what a screen reader sees
+        if (text.Length == 0) { ANextStep.Text = string.Empty; return; }
+        LiveRegion.Say(ANextStep, text);
+    }
+
+    /// <summary>
+    /// Keeps the keyboard where the person had it. A button that is hidden or disabled takes the focus with it; it then goes to the
+    /// next button that works. The first time something is offered and nothing has the focus, the focus goes to it, so Enter or
+    /// Space does what the window is asking for.
+    /// </summary>
+    private void KeepFocus(bool hadFocus)
+    {
+        if (hadFocus && !AAction.IsVisible)
+        {
+            _ = (ASettings.IsVisible ? ASettings : AAbout).Focus();
+            return;
+        }
+        if (_focused || !AAction.IsVisible || !AAction.IsEnabled) { return; }
+        _focused = true;   // once: never take the focus from where the person has since put it
+        if (Keyboard.FocusedElement is null || Keyboard.FocusedElement == this) { _ = AAction.Focus(); }
     }
 
     private async void OnAction(object sender, RoutedEventArgs e)
@@ -183,6 +275,7 @@ public partial class MainWindow : Window
     private async Task SetUpAsync()
     {
         _acting = true;
+        bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
         try
         {
@@ -206,7 +299,11 @@ public partial class MainWindow : Window
         finally
         {
             _acting = false;
-            if (!_closed.IsCancellationRequested) { AAction.IsEnabled = true; }
+            if (!_closed.IsCancellationRequested)
+            {
+                AAction.IsEnabled = true;
+                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // as after Start: a disabled button loses the keyboard focus; keep it somewhere
+            }
         }
     }
 
@@ -360,11 +457,7 @@ public partial class MainWindow : Window
     {
         _note = text;
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + NoteFor;
-        if (text.Length > 0)
-        {
-            ANextStep.Text = text;   // shown at once, not at the next reading
-            ANextStep.Visibility = Visibility.Visible;
-        }
+        if (text.Length > 0) { ShowNextStep(text); }   // shown at once, not at the next reading, and said to a screen reader
     }
 
     /// <summary>What a button press does to the service; the real one asks Windows. A test swaps it for one that touches nothing.</summary>
