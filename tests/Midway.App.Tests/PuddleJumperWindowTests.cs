@@ -171,6 +171,72 @@ public sealed class PuddleJumperWindowTests
         Assert.False(w.IsPolling);
     });
 
+    private static PjWindow ButtonWindow(Func<ControlAction, CancellationToken, Task<ControlResult>> run)
+    {
+        // As in the running app, continuations come back to the window's own thread.
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        var w = new PjWindow { RunAction = run, Settle = TimeSpan.Zero };
+        w.Apply(Reading(), Taken);   // Running: the button says Pause
+        return w;
+    }
+
+    private static void Click(PjWindow w) => w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+
+    [Fact]
+    public void PressingPauseAsksForPauseOnceEvenIfPressedAgainWhileItWorks() => Sta.Run(() =>
+    {
+        List<ControlAction> asked = [];
+        TaskCompletionSource<ControlResult> held = new();
+        var w = ButtonWindow((action, _) => { asked.Add(action); return held.Task; });
+        Click(w);
+        Assert.True(w.IsActing);
+        Assert.False(w.AAction.IsEnabled);
+        Click(w);                                        // pressed again while the first is still working
+        Click(w);
+        Assert.Equal([ControlAction.Pause], asked);
+        held.SetResult(ControlResult.Done);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.True(w.AAction.IsEnabled);
+        Assert.Single(asked);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhatAFailedPressCameToStaysOnScreenForTheNextReadingToNotReplace() => Sta.Run(() =>
+    {
+        var w = ButtonWindow((_, _) => Task.FromResult(ControlResult.Refused));
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), w.ANextStep.Text);
+        Assert.Equal(Visibility.Visible, w.ANextStep.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void ARunThatThrowsIsSaidAsFailedNotAnUnhandledException() => Sta.Run(() =>
+    {
+        var w = ButtonWindow((_, _) => throw new InvalidOperationException("boom"));
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.ANextStep.Text);
+        Assert.True(w.AAction.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void AcceptedStartSaysStartingUpAndNotInstalledSaysNothingIsSetUp() => Sta.Run(() =>
+    {
+        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        var w = new PjWindow { RunAction = (_, _) => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero };
+        w.Apply(null, DateTimeOffset.Now);               // not running: the button says Start
+        Assert.Equal("Start", w.AAction.Content);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);   // a Start that can never work is not offered again
+        w.Close();
+    });
+
     [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
     {

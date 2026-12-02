@@ -138,16 +138,11 @@ public partial class MainWindow : Window
         AAction.IsEnabled = false;
         try
         {
-            ControlResult result = action switch
-            {
-                ControlAction.Start => await SnowflakeServiceControl.StartAsync(cancel: _closed),
-                ControlAction.Pause => await SnowflakeServiceControl.PauseAsync(cancel: _closed),
-                _ => await SnowflakeServiceControl.ContinueAsync(cancel: _closed),
-            };
+            ControlResult result = await RunAction(action, _closed);
             if (action == ControlAction.Start && result == ControlResult.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
-            await Task.Delay(TimeSpan.FromMilliseconds(1500), _closed);   // the service takes a moment to change what its page says
+            await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
@@ -177,7 +172,26 @@ public partial class MainWindow : Window
     {
         _note = text;
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + NoteFor;
+        if (text.Length > 0)
+        {
+            ANextStep.Text = text;   // shown at once, not at the next reading
+            ANextStep.Visibility = Visibility.Visible;
+        }
     }
+
+    /// <summary>What a button press does to the service; the real one asks Windows. A test swaps it for one that touches nothing.</summary>
+    internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) => action switch
+    {
+        ControlAction.Start => SnowflakeServiceControl.StartAsync(cancel: cancel),
+        ControlAction.Pause => SnowflakeServiceControl.PauseAsync(cancel: cancel),
+        _ => SnowflakeServiceControl.ContinueAsync(cancel: cancel),
+    };
+
+    /// <summary>How long to wait after a press before asking the proxy what it did (the service takes a moment to change its page).</summary>
+    internal TimeSpan Settle { get; set; } = TimeSpan.FromMilliseconds(1500);
+
+    /// <summary>True from a button press until what it did has been shown.</summary>
+    internal bool IsActing => _acting;
 
     /// <summary>Whether the window is asking the proxy every few seconds (only while it is visible and not minimised).</summary>
     internal bool IsPolling => _timer.IsEnabled;
