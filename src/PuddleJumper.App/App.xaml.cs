@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using Midway.Core;
+using Midway.Shell;
 
 namespace PuddleJumper.App;
 
@@ -12,13 +13,8 @@ namespace PuddleJumper.App;
 /// </summary>
 public partial class App : Application, IDisposable
 {
-    private const string OneCopyName = @"Local\SGCLabs.PuddleJumper";
-    private const string ShowName = @"Local\SGCLabs.PuddleJumper.Show";
-
     private readonly ProxyStatus _proxy = new();
-    private Mutex? _single;
-    private EventWaitHandle? _show;
-    private RegisteredWaitHandle? _showWait;
+    private SingleInstance? _single;
     private MainWindow? _window;
     private TrayHost? _tray;
     private bool _exiting;
@@ -28,14 +24,10 @@ public partial class App : Application, IDisposable
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        bool first = true;
-        try { _single = new Mutex(initiallyOwned: true, OneCopyName, out first); }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { _single = null; }   // another account made the name: run without the lock
-        if (!first)
+        _single = SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(ShowWindow));   // a second copy wakes this one's window
+        if (_single is null)
         {
-            try { using EventWaitHandle other = EventWaitHandle.OpenExisting(ShowName); _ = other.Set(); }   // wake the first copy's window
-            catch (Exception ex) when (ex is WaitHandleCannotBeOpenedException or UnauthorizedAccessException) { /* it is not ready: nothing to wake */ }
-            Shutdown();
+            Shutdown();   // another copy is running: its tray icon is the one
             return;
         }
         SessionEnding += (_, _) => _exiting = true;   // Windows is logging off or shutting down: never hold it up
@@ -52,12 +44,6 @@ public partial class App : Application, IDisposable
             }
         };
         _tray = new TrayHost(_proxy, () => _window.IsVisible, ShowWindow, CloseApp);
-        try
-        {
-            _show = new EventWaitHandle(false, EventResetMode.AutoReset, ShowName);
-            _showWait = ThreadPool.RegisterWaitForSingleObject(_show, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, executeOnlyOnce: false);
-        }
-        catch (Exception ex) when (ex is UnauthorizedAccessException or WaitHandleCannotBeOpenedException) { /* a second copy then just exits */ }
         _window.Show();
     }
 
@@ -71,11 +57,9 @@ public partial class App : Application, IDisposable
     /// <summary>Removes the tray icon and lets go of the one-copy lock.</summary>
     public void Dispose()
     {
-        _ = _showWait?.Unregister(null);
-        _show?.Dispose();
         _tray?.Dispose();
         _single?.Dispose();
-        (_showWait, _show, _tray, _single) = (null, null, null, null);
+        (_tray, _single) = (null, null);
         GC.SuppressFinalize(this);
     }
 
