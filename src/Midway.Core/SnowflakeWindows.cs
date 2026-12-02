@@ -112,6 +112,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         string name = Path.GetFileName(full);
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid));
+        byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
         // The folder above is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
         // may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
@@ -134,7 +135,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using (SafeFs.CreateChild(made, "data", directory: true, dataSecurity)) { }
             foreach ((string fileName, byte[] bytes) in files)
             {
-                using SafeNode file = SafeFs.CreateChild(made, fileName, directory: false, securityDescriptor: null);
+                using SafeNode file = SafeFs.CreateChild(made, fileName, directory: false, securityDescriptor: fileSecurity);
                 SafeFs.ReplaceAll(file, bytes);
                 if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException($"{fileName} was not written as given."); }
             }
@@ -197,7 +198,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
             SafeFs.DeleteTree(folder, includeSelf: true);
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException)
+        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or IOException { InnerException: System.ComponentModel.Win32Exception { NativeErrorCode: 2 or 3 } })   // SafeFs reports "not there" as error 2 or 3
         {
             // already gone
         }
