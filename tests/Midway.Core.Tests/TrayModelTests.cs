@@ -11,7 +11,7 @@ public sealed class TrayModelTests
     public void TheTooltipNamesTheAppAndSaysWhatTheProxyIsDoing()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
-        Assert.Equal("Puddle Jumper: Ready: waiting for someone to connect.", m.Tooltip);
+        Assert.Equal("Puddle Jumper - Ready: waiting for someone to connect.", m.Tooltip);
         Assert.Equal(SummaryLevel.Good, m.Level);
     }
 
@@ -42,7 +42,7 @@ public sealed class TrayModelTests
         string tip = TrayModel.Of(long1, ControlAction.None).Tooltip;
         Assert.Equal(TrayModel.MostTooltipCharacters, tip.Length);
         Assert.EndsWith("…", tip, StringComparison.Ordinal);
-        Assert.StartsWith("Puddle Jumper: xxx", tip, StringComparison.Ordinal);
+        Assert.StartsWith("Puddle Jumper - xxx", tip, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -50,18 +51,39 @@ internal static class TrayIconImage
         }
         RenderTargetBitmap target = new(Size, Size, 96, 96, PixelFormats.Pbgra32);
         target.Render(visual);
-        // The tray library takes a loaded image, not a bitmap drawn in memory: round-trip it through PNG.
+        target.Freeze();
+        return target;
+    }
+
+    /// <summary>
+    /// The same picture as a Windows icon. The tray library cannot take a bitmap drawn in memory (it crashed the app
+    /// at start), nor one with no file address, so the icon is handed over whole. It owns its handle; make four, once.
+    /// </summary>
+    internal static System.Drawing.Icon RenderIcon(SummaryLevel level)
+    {
         PngBitmapEncoder encoder = new();
-        encoder.Frames.Add(BitmapFrame.Create(target));
+        encoder.Frames.Add(BitmapFrame.Create(Render(level)));
         using MemoryStream stream = new();
         encoder.Save(stream);
         stream.Position = 0;
-        BitmapImage image = new();
-        image.BeginInit();
-        image.StreamSource = stream;
-        image.CacheOption = BitmapCacheOption.OnLoad;
-        image.EndInit();
-        image.Freeze();
-        return image;
+        using System.Drawing.Bitmap bitmap = new(stream);
+        IntPtr handle = bitmap.GetHicon();
+        try
+        {
+            using System.Drawing.Icon borrowed = System.Drawing.Icon.FromHandle(handle);
+            return (System.Drawing.Icon)borrowed.Clone();   // a copy that owns its own handle, so the one above can go
+        }
+        finally
+        {
+            _ = NativeMethods.DestroyIcon(handle);
+        }
+    }
+
+    private static class NativeMethods
+    {
+        [DllImport("user32.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        internal static extern bool DestroyIcon(IntPtr handle);
     }
 }

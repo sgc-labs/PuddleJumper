@@ -32,6 +32,14 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
+    public void TheTrayGetsAWholeWindowsIconOfTheSameSize() => Sta.Run(() =>
+    {
+        using System.Drawing.Icon icon = PjTray.RenderIcon(SummaryLevel.Good);   // not a RenderTargetBitmap or an image with no address: the tray library crashed the app on both
+        Assert.Equal(32, icon.Width);
+        Assert.Equal(32, icon.Height);
+    });
+
+    [Fact]
     public void EveryLevelHasItsOwnColourSoTheStatesCanBeTold() => Sta.Run(() =>
     {
         Color[] colours = Enum.GetValues<SummaryLevel>().Select(PjTray.DotColour).ToArray();

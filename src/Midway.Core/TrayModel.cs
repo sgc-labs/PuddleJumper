@@ -50,7 +50,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
             case ControlAction.Continue: menu.Add(new("Continue the proxy", TrayCommand.Continue)); break;
         }
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
-        return new TrayModel(Fit("Puddle Jumper: " + summary.Headline), summary.Level, menu);
+        return new TrayModel(Fit("Puddle Jumper - " + summary.Headline), summary.Level, menu);
     }
 
     private static string Fit(string text) =>

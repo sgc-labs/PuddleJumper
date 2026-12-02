@@ -18,24 +18,29 @@ namespace PuddleJumper.App;
 public partial class MainWindow : Window
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
-    private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private readonly CancellationToken _closed;
+    private readonly ProxyStatus _status;
     private bool _asking;
     private bool _acting;
     private ControlAction _action;
-    private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
-    private bool _notInstalled;
-    private bool _shownReading;
-    private int _misses;
     private string _note = string.Empty;
     private DateTimeOffset _noteUntil = DateTimeOffset.MinValue;
 
-    /// <summary>Creates the window and shows "looking" until the first answer.</summary>
+    /// <summary>Creates the window with a status of its own, and shows "looking" until the first answer.</summary>
     public MainWindow()
+        : this(new ProxyStatus())
     {
+    }
+
+    /// <summary>Creates the window on a status the tray shares, so the two never disagree.</summary>
+    /// <param name="status">What is known about the proxy between readings.</param>
+    public MainWindow(ProxyStatus status)
+    {
+        ArgumentNullException.ThrowIfNull(status);
+        _status = status;
         InitializeComponent();
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -51,18 +56,13 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
-    internal void Apply(SnowflakeReading? reading, DateTimeOffset taken)
+    internal void Apply(SnowflakeReading? reading, DateTimeOffset taken) => ApplyView(_status.Show(reading, taken));
+
+    private void ApplyView(ProxyView view)
     {
-        // For a moment after Start the proxy has not opened its page yet: say it is starting, not that it is not running.
-        bool starting = reading is null && taken - _startPressed < StartGrace;
-        // Started, accepted, and still no answer once the grace is over: it did not stay on.
-        bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
-        if (reading is not null) { _startPressed = DateTimeOffset.MinValue; _notInstalled = false; }
-        bool notSetUp = reading is null && _notInstalled;
-        SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
-            : starting ? SnowflakeSummary.StartingUp
-            : gone ? SnowflakeSummary.NotStaying
-            : SnowflakeSummary.Of(reading, taken);
+        SnowflakeReading? reading = view.Reading;
+        SnowflakeSummary summary = view.Summary;
+        DateTimeOffset taken = view.Taken;
         string before = AHeadline.Text;
         AHeadline.Text = summary.Headline;
         if (before != summary.Headline && AutomationPeer.ListenerExists(AutomationEvents.LiveRegionChanged))
@@ -78,7 +78,7 @@ public partial class MainWindow : Window
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
         ADot.Fill = DotBrush(summary.Level);
-        _action = starting || notSetUp ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
+        _action = view.Action;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = _action switch
         {
@@ -144,8 +144,8 @@ public partial class MainWindow : Window
                 ControlAction.Pause => await SnowflakeServiceControl.PauseAsync(cancel: _closed),
                 _ => await SnowflakeServiceControl.ContinueAsync(cancel: _closed),
             };
-            if (action == ControlAction.Start && result == ControlResult.Done) { NoteStartPressed(DateTimeOffset.Now); }
-            if (action == ControlAction.Start && result == ControlResult.NotInstalled) { NoteNotInstalled(); }
+            if (action == ControlAction.Start && result == ControlResult.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }
+            if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
             await Task.Delay(TimeSpan.FromMilliseconds(1500), _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
@@ -169,15 +169,9 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>Starting was accepted at this time: say "starting up" for a while, and "did not stay on" if nothing answers after that.</summary>
-    internal void NoteStartPressed(DateTimeOffset at)
-    {
-        _startPressed = at;
-        _notInstalled = false;
-    }
+    internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
 
-    /// <summary>Windows says there is no proxy on this PC: until a reading arrives, show that and offer nothing to start.</summary>
-    internal void NoteNotInstalled() => _notInstalled = true;
+    internal void NoteNotInstalled() => _status.NoteNotInstalled();
 
     private void Note(string text)
     {
@@ -205,11 +199,8 @@ public partial class MainWindow : Window
             try { reading = await SnowflakeProxy.ReadAsync(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            // One missed poll after a good one is not "not running": keep what is shown until the next.
-            if (reading is null && _shownReading && _misses < 1) { _misses++; return; }
-            _misses = 0;
-            _shownReading = reading is not null;
-            Apply(reading, DateTimeOffset.Now);   // not inside the catch above: a bug here should show, not hide
+            ProxyView? view = _status.Observe(reading, DateTimeOffset.Now);   // null: one missed poll after a good one, keep what is shown
+            if (view is not null) { ApplyView(view); }   // not inside the catch above: a bug here should show, not hide
         }
         finally
         {
