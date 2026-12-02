@@ -29,6 +29,43 @@ internal static class TrayIconImage
         _ => Color.FromRgb(0x8A, 0x8A, 0x8A),
     };
 
+    /// <summary>
+    /// The mark inside the white disc. Each level has its own shape as well as its own colour, so the states can be told
+    /// apart without seeing colour: a filled circle for working, a ring for paused, a triangle for a warning, a diamond for a problem.
+    /// </summary>
+    private static void DrawMark(DrawingContext dc, SummaryLevel level, Point c)
+    {
+        SolidColorBrush fill = new(DotColour(level));
+        const double r = 6.5;
+        switch (level)
+        {
+            case SummaryLevel.Good:
+                dc.DrawEllipse(fill, null, c, r, r);
+                break;
+            case SummaryLevel.Paused:
+                dc.DrawEllipse(Brushes.White, new Pen(fill, 2.2), c, r - 1.1, r - 1.1);
+                break;
+            case SummaryLevel.Warning:
+                dc.DrawGeometry(fill, null, Polygon(new Point(c.X, c.Y - r), new Point(c.X + r, c.Y + r * 0.8), new Point(c.X - r, c.Y + r * 0.8)));
+                break;
+            default:
+                dc.DrawGeometry(fill, null, Polygon(new Point(c.X, c.Y - r), new Point(c.X + r, c.Y), new Point(c.X, c.Y + r), new Point(c.X - r, c.Y)));
+                break;
+        }
+    }
+
+    private static StreamGeometry Polygon(params Point[] points)
+    {
+        StreamGeometry g = new();
+        using (StreamGeometryContext ctx = g.Open())
+        {
+            ctx.BeginFigure(points[0], isFilled: true, isClosed: true);
+            ctx.PolyLineTo(points.Skip(1).ToArray(), isStroked: true, isSmoothJoin: false);
+        }
+        g.Freeze();
+        return g;
+    }
+
     /// <summary>The icon with the dot for a level, as a frozen 32 by 32 picture.</summary>
     internal static BitmapSource Render(SummaryLevel level)
     {
@@ -47,7 +84,7 @@ internal static class TrayIconImage
             dc.DrawImage(icon, new Rect(0, 0, Size, Size));
             Point centre = new(Size - 9, Size - 9);
             dc.DrawEllipse(Brushes.White, null, centre, 9, 9);
-            dc.DrawEllipse(new SolidColorBrush(DotColour(level)), null, centre, 6.5, 6.5);
+            DrawMark(dc, level, centre);
         }
         RenderTargetBitmap target = new(Size, Size, 96, 96, PixelFormats.Pbgra32);
         target.Render(visual);

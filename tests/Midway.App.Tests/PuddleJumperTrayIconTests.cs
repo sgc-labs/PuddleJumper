@@ -28,7 +28,9 @@ public sealed class PuddleJumperTrayIconTests
         Assert.Equal(32, image.PixelWidth);
         Assert.Equal(32, image.PixelHeight);
         Assert.True(image.IsFrozen);
-        Assert.Equal(PjTray.DotColour(level), PixelAt(image, 23, 23));
+        // the centre is the mark itself, except for the paused ring, which is hollow (white) in the middle and coloured on its edge
+        Assert.Equal(level == SummaryLevel.Paused ? Colors.White : PjTray.DotColour(level), PixelAt(image, 23, 23));
+        if (level == SummaryLevel.Paused) { Assert.Equal(PjTray.DotColour(level), PixelAt(image, 23, 23 - 6)); }
     });
 
     [Fact]
@@ -37,6 +39,18 @@ public sealed class PuddleJumperTrayIconTests
         using System.Drawing.Icon icon = PjTray.RenderIcon(SummaryLevel.Good);   // not a RenderTargetBitmap or an image with no address: the tray library crashed the app on both
         Assert.Equal(32, icon.Width);
         Assert.Equal(32, icon.Height);
+    });
+
+    [Fact]
+    public void EveryLevelHasItsOwnShapeToo() => Sta.Run(() =>
+    {
+        // Compare the dot area of each level, ignoring colour: no two levels may draw the same shape.
+        string[] shapes = Enum.GetValues<SummaryLevel>().Select(level =>
+        {
+            BitmapSource image = PjTray.Render(level);
+            return string.Concat(Enumerable.Range(14, 18).SelectMany(y => Enumerable.Range(14, 18).Select(x => PixelAt(image, x, y) == Colors.White || PixelAt(image, x, y).A == 0 ? '.' : '#')));
+        }).ToArray();
+        Assert.Equal(shapes.Length, shapes.Distinct().Count());
     });
 
     [Fact]
