@@ -45,7 +45,7 @@ public partial class App : Application, IDisposable
     {
         if (Current is not App { _shell: { } shell }) { return false; }
         bool done = shell.HandOver(() => RefusalFixes.StartInstalledCopy(launcher));
-        if (!done) { _ = MessageBox.Show(RefusalFixes.CouldNotOpen, PuddleJumper.App.MainWindow.AppName, MessageBoxButton.OK, MessageBoxImage.Information); }
+        if (!done) { ConfirmWindow.Tell(null, RefusalFixes.CouldNotOpen); }
         return done;
     }
 

@@ -38,6 +38,7 @@ public partial class AboutWindow : Window
     private readonly PropertyChangedEventHandler _motionChanged;
     private readonly EventHandler _tierChanged;
     private bool _watching;
+    private bool _markHigh;
 
     /// <summary>Builds the window.</summary>
     public AboutWindow() : this(Process.Start, AppContext.BaseDirectory) { }
@@ -115,18 +116,26 @@ public partial class AboutWindow : Window
     private void SetMark()
     {
         Mark?.Stop();
+        _markHigh = Contrast.IsHigh;
         Mark = PuddleJumperMark.Create(_prefersStill());
         AMark.Child = Mark.Root;
         UpdateMotion();
+    }
+
+    /// <summary>High contrast went on or off while the window is open: the mark is drawn again, with or without the outline on its tile.</summary>
+    private void RedrawMark()
+    {
+        if (_watching && Contrast.IsHigh != _markHigh) { SetMark(); }   // not when nothing changed: a moving mark does not start its cycle again
     }
 
     private void UpdateMotion() => Mark?.SetShown(IsVisible && WindowState != WindowState.Minimized);
 
     private void OnSystemParameterChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (!MotionPreference.IsMotionSetting(e)) { return; }
-        if (!Dispatcher.CheckAccess()) { _ = Dispatcher.InvokeAsync(RefreshMotion); return; }
-        RefreshMotion();
+        bool contrast = Contrast.IsHighContrastSetting(e);
+        if (!contrast && !MotionPreference.IsMotionSetting(e)) { return; }
+        if (!Dispatcher.CheckAccess()) { _ = Dispatcher.InvokeAsync(contrast ? RedrawMark : RefreshMotion); return; }
+        if (contrast) { RedrawMark(); } else { RefreshMotion(); }
     }
 
     /// <summary>The version to show: the informational version without its build metadata ('0.9.0', not '0.9.0+abc123').</summary>

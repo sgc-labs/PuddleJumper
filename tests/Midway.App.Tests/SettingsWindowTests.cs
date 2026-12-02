@@ -24,6 +24,9 @@ public sealed class SettingsWindowTests
 
         public List<string> Asked { get; } = [];
 
+        /// <summary>The two button labels of each question, as "yes|no".</summary>
+        public List<string> Labels { get; } = [];
+
         public bool Yes { get; set; } = true;
 
         public bool Closed { get; set; }
@@ -52,7 +55,7 @@ public sealed class SettingsWindowTests
         {
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Outcome(p.SaveDone)); },
             RunRemove = () => { p.Removed++; return Task.FromResult(Outcome(true)); },
-            Confirm = (sentence, _) => { p.Asked.Add(sentence); return p.Yes; },
+            Confirm = (sentence, yes, no) => { p.Asked.Add(sentence); p.Labels.Add(yes + "|" + no); return p.Yes; },
             ReadCountries = async (settings, _) =>
             {
                 p.Looked.Add(settings);
@@ -205,6 +208,18 @@ public sealed class SettingsWindowTests
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Equal(0, p.Removed);
         Assert.False(w.Removed);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheRemoveQuestionsButtonsSayWhatTheyDo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p);
+        Click(w.ARemove);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.Equal("Remove the proxy|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (#196)
         w.Close();
     });
 

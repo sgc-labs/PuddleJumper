@@ -44,7 +44,7 @@ public sealed class WindowAccessTests
     {
         RunSave = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(saveDone, saveDone ? null : "no", Undone: !saveDone), Declined: false)),
         RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
-        Confirm = (_, _) => true,
+        Confirm = (_, _, _) => true,
     };
 
     private static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));

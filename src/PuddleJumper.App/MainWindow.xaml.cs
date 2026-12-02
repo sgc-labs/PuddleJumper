@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(status);
         _status = status;
         InitializeComponent();
+        AskYesNo = AskInWindow;
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
         ConfirmSetUp = ShowSetupNotice;
@@ -430,9 +431,10 @@ public partial class MainWindow : Window
         return ShowModal(notice) == true;
     }
 
-    /// <summary>Asks a yes-or-no question (the default is no); a test swaps it.</summary>
-    internal Func<string, bool> AskYesNo { get; set; } = text =>
-        MessageBox.Show(text, "Puddle Jumper", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
+    /// <summary>Asks a yes-or-no question in an app window (the keyboard is on the no button); a test swaps it.</summary>
+    internal Func<string, bool> AskYesNo { get; set; } = null!;
+
+    private bool AskInWindow(string text) => ConfirmWindow.Ask(this, text, "Set it up anyway", "Do not set it up");
 
     /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;

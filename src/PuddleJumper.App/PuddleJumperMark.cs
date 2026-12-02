@@ -117,7 +117,9 @@ public sealed class PuddleJumperMark
         Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the gate's surface), under the gate
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
-        rim.Stroke = Brush("#2B3037");
+        // In high contrast the dark tile would have no edge on the window's colour, so the rim is drawn in the text colour: one pixel at the
+        // About window's size (issue #197). The mark itself and the tile's fill are left as they are.
+        rim.Stroke = Contrast.IsHigh ? SystemColors.WindowTextBrush : Brush("#2B3037");
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
 

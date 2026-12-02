@@ -272,6 +272,57 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
+    private static System.Windows.Media.Color EdgePixel(PjAbout w)
+    {
+        // the middle row of the logo, at the tile's left edge (the tile's rim is 1 pixel wide at the window's 128 px picture, from 8 px in)
+        w.Background = SystemColors.WindowBrush;
+        Looks.ShowOutOfSight(w);
+        Looks.Pixels px = new(Looks.Picture(w, 1, SystemColors.WindowColor));
+        System.Windows.Point left = w.AMark.TransformToAncestor((FrameworkElement)w.Content).Transform(new System.Windows.Point(0, 0));
+        return px.At((int)Math.Round(left.X) + 8, (int)Math.Round(left.Y) + 64);
+    }
+
+    [Fact]
+    public void InHighContrastTheLogosDarkTileHasAnEdgeInTheTextColour() => Sta.Run(() =>
+    {
+        // the tile is #1E2227 and Windows' high contrast window colour can be #202020: without an outline the tile's edge is invisible (#197)
+        System.Windows.Media.Color text = SystemColors.WindowTextColor;
+        using (Midway.Shell.Contrast.Force(true))
+        {
+            PjAbout w = Moving(() => true);
+            System.Windows.Media.Color edge = EdgePixel(w);
+            Assert.True(Math.Abs(edge.R - text.R) + Math.Abs(edge.G - text.G) + Math.Abs(edge.B - text.B) < 30, "the tile's edge is " + edge + ", the text colour " + text);
+            w.Close();
+        }
+        using (Midway.Shell.Contrast.Force(false))
+        {
+            PjAbout w = Moving(() => true);
+            System.Windows.Media.Color edge = EdgePixel(w);
+            Assert.NotEqual(text, edge);   // outside high contrast the rim is the logo's own dark grey
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void TheLogoIsDrawnAgainWhenHighContrastIsSwitchedWhileTheWindowIsOpen() => Sta.Run(() =>
+    {
+        using (Midway.Shell.Contrast.Force(false))
+        {
+            PjAbout w = Moving(() => true);
+            w.Show();
+            PuddleJumper.App.PuddleJumperMark before = w.Mark!;
+            SettingChanged(w, nameof(SystemParameters.HighContrast));
+            Assert.Same(before, w.Mark);   // nothing changed: not drawn again
+            using (Midway.Shell.Contrast.Force(true))
+            {
+                SettingChanged(w, nameof(SystemParameters.HighContrast));
+                Assert.NotSame(before, w.Mark);
+                Assert.Same(w.Mark!.Root, w.AMark.Child);
+            }
+            w.Close();
+        }
+    });
+
     [Fact]
     public void TheVersionHasNoBuildMetadata() =>
         Assert.DoesNotContain("+", PjAbout.VersionOf(typeof(PjAbout).Assembly), StringComparison.Ordinal);

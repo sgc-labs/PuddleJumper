@@ -35,6 +35,7 @@ public partial class SettingsWindow : Window
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
         InitializeComponent();
+        Confirm = (sentence, yes, no) => ConfirmWindow.Ask(this, sentence, yes, no);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
@@ -88,9 +89,8 @@ public partial class SettingsWindow : Window
     internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
         (settings, cancel) => Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
 
-    /// <summary>Asks the person a yes-or-no question (a sentence and the button that does it); a test swaps it.</summary>
-    internal Func<string, string, bool> Confirm { get; set; } = (sentence, yes) =>
-        MessageBox.Show(sentence, "Puddle Jumper", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+    /// <summary>Asks the person a yes-or-no question in an app window (a sentence, what the button that goes ahead says, what the other says; the keyboard is on the other); a test swaps it.</summary>
+    internal Func<string, string, string, bool> Confirm { get; set; }
 
     private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
 
@@ -174,7 +174,7 @@ public partial class SettingsWindow : Window
             Close();   // nothing differs: nothing to do
             return;
         }
-        if (_form.Warning is { } warning && !Confirm(warning, "Save")) { return; }
+        if (_form.Warning is { } warning && !Confirm(warning, "Save the change", "Do not save")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunSave(changes);
@@ -185,7 +185,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy) { return; }
-        if (!Confirm(RemoveQuestion, "Remove")) { return; }
+        if (!Confirm(RemoveQuestion, "Remove the proxy", "Keep it")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -258,7 +258,7 @@ public partial class SettingsWindow : Window
     {
         if (_busy || _report is not { Fixable: true } report) { return; }
         string sentence = $"{report.ButtonText}? If the proxy is running, it stops for a moment and starts again to use the new list, so anyone using it at that moment is disconnected.";
-        if (!Confirm(sentence, "Continue")) { return; }
+        if (!Confirm(sentence, "Continue", "Not now")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunCountries();
