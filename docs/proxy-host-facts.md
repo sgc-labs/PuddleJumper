@@ -28,3 +28,12 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 - `day_connections` and `month_connections` count client connections that have **ended**, not people, and not connections still open. `midway_snowflake_clients` is the open data channels now.
 - `broker_ok` and `bridge_ok` are 1, 0, or -1 before the first check. `broker_ok = 0` is set by any log line starting "Error polling broker", which includes the broker answering with an HTTP error: it does not prove the Tor Project was unreachable.
 - NAT type is `unknown` until tested, then `restricted` or `unrestricted`.
+
+## Country lists (`GeoIP` and `GeoIPv6` in `snowflake.conf`)
+Source: `snowflake\host\host.go` (`geoIP`, `reload`), `config.go`, and the pinned upstream libraries (`gitlab.torproject.org/tpo/anti-censorship/geoip` at v0.0.0-20210928150955-7ce4b3d98d01, `snowflake/v2` v2.15.4 `proxy/lib/snowflake.go`).
+- The two keys name files **beside the conf** (a plain file name, no path); Midway writes only `GeoIP=geoip` and `GeoIPv6=geoip6`. The host uses the lists only when **both** are named; with one or none it logs "no GeoIP files set: countries show as ??" and carries on.
+- A visitor's country is looked up when its connection ends and counted in upstream's `tor_snowflake_proxy_connections_total{country}`. With no lists (or lists that cannot be read) the country is `??` for everyone; proxying itself is not affected.
+- The lists are read **when a run starts**, and are kept while the two names stay the same: a changed `geoip` file is not seen by a running proxy, and a settings reload does not read it again (`geoKey` is the two names). The service has to start again.
+- Format (the library's own comment): `INTIPLOW,INTIPHIGH,CC` for IPv4 (whole numbers), `IPV6LOW,IPV6HIGH,CC` for IPv6, lines starting `#` skipped. The comment says blank lines are skipped too; the code indexes the first character of every line, so **a blank line makes the library panic**. Lookup is a binary search on the high end of each range, so the lines must be in order. The country is not checked (any text).
+- A list that cannot be read or has a line that does not split into three fields makes the host log "the GeoIP files could not be read, countries show as ??" and carry on without lists. Midway checks every line before it writes a list (`GeoIpLists.Problem`) so neither can happen.
+- The lists Tor ships are made from the IPFire Location database (CC BY-SA 4.0), about 10 MB (IPv4, about 400,000 lines) and 16 MB (IPv6, about 280,000 lines); `GeoIpLists` takes 0.4 s to check both.

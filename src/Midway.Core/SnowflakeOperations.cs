@@ -8,8 +8,30 @@ public static class SnowflakeOperations
     /// <summary>The SHA-256 of the one midway-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
     public const string PinnedExeSha256 = "21db236e70c1ca754e130815399552a475a3fb38e23174727d5eff274bb11656";
 
+    /// <summary>
+    /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
+    /// or null when this version carries none. Null is the state until the owner has approved a pair (docs/elevated-helper.md, "Country
+    /// lists"): with no pin the files beside the app are never used, so nothing unapproved can be installed. Setting it, the files
+    /// themselves and THIRD-PARTY-NOTICES.md's entry for them go in one commit.
+    /// </summary>
+    public static GeoIpPin? BundledGeoIpPin => null;
+
     /// <summary>Where the program is installed, beside the app: <c>snowflake\midway-snowflake.exe</c>.</summary>
     public static string InstalledExePath(string appFolder) => Path.Combine(appFolder, "snowflake", SnowflakeLayout.ExeName);
+
+    /// <summary>Where the country lists that come with the app are, beside the program: <c>snowflake\geoip</c> and <c>snowflake\geoip6</c>.</summary>
+    public static (string V4, string V6) InstalledGeoIpPaths(string appFolder) =>
+        (Path.Combine(appFolder, "snowflake", GeoIpLists.V4Name), Path.Combine(appFolder, "snowflake", GeoIpLists.V6Name));
+
+    /// <summary>The country lists a new proxy gets, and a proxy is updated with: a tor relay's on this PC when there is one, otherwise the pair that came with the app. This is the one place a real source is added (for example a signed download).</summary>
+    /// <param name="appFolder">The folder the helper runs from.</param>
+    /// <param name="inventory">The tor services on this PC.</param>
+    public static IGeoIpSource GeoIpSource(string appFolder, IPcInventory inventory)
+    {
+        AdminOnlyFileReader reader = new();
+        (string four, string six) = InstalledGeoIpPaths(appFolder);
+        return new FirstGeoIpSource(new RelayGeoIpSource(inventory, reader), new PinnedGeoIpSource(reader, four, six, BundledGeoIpPin));
+    }
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
@@ -20,11 +42,14 @@ public static class SnowflakeOperations
         ProxyFolder files = new();
         string root = SnowflakeProxy.RootPath;
         WindowsSpeedLimits limits = new();
+        WindowsPcInventory inventory = new();
+        IGeoIpSource geoIp = GeoIpSource(appFolder, inventory);
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: new WindowsPcInventory(), limits: limits),
+            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp),
             new SnowflakeRemove(sc, events, files, root, limits: limits),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits),
+            new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);
     }
