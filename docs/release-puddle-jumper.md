@@ -1,8 +1,8 @@
 # Releasing Puddle Jumper 0.9.0
 
-The whole job, in order, from where main is now (bf491e4, 2 Dec 2026) to a published GitHub release and what follows it. Written for the person who approves each step. A step marked **Owner** needs that person: an approval, a decision, a download, a Windows permission prompt or a real PC. A step marked **Programmer** is code or text the project does itself; it is listed so nothing is forgotten.
+The whole job, in order, from where main is now (3 Dec 2026: the app, the helper, the install layout and the per-machine installer are built; nothing is signed, published or run on an installed copy) to a published GitHub release and what follows it. The installer's own facts are in `docs\packaging-puddle-jumper.md`, which is the page to trust where the two differ. Written for the person who approves each step. A step marked **Owner** needs that person: an approval, a decision, a download, a Windows permission prompt or a real PC. A step marked **Programmer** is code or text the project does itself; it is listed so nothing is forgotten.
 
-Nothing in this file was run by its author: no download, no package, no administrator step. Commands are exact where the repository already has the thing they call; where a version or a name is still to be chosen it is written `<LIKE THIS>`. Every state below was read from the repository or from the issue named beside it, and `gh issue view <number>` shows the issue.
+Nothing in this file was run by its author: no download, no administrator step, and the installer it describes has been packed and read but never run. Commands are exact where the repository already has the thing they call; where a version or a name is still to be chosen it is written `<LIKE THIS>`. Every state below was read from the repository or from the issue named beside it, and `gh issue view <number>` shows the issue.
 
 ## 1. Where it stands
 
@@ -11,9 +11,9 @@ Nothing in this file was run by its author: no download, no package, no administ
 | The app: main window, tray with health dot, settings, About with its mark in motion, start with Windows, one copy at a time | Built, tested, merged. Not checked on a real tray at 125/150/200 percent, with high contrast, or from a real sign-in start | #169, #170, #171, #172 (all open for those checks) |
 | The proxy program (`snowflake\host`, Go, the Tor Project's proxy library v2.15.4 unchanged) | Built reproducibly; its SHA-256 is pinned in `snowflake\SHA256SUMS` and in `SnowflakeOperations.PinnedExeSha256` (both `21db236e...1656`). CI rebuilds it twice and compares (`.github\workflows\snowflake.yml`). The exe itself is not tracked: `snowflake\build.ps1` makes it | #125 |
 | The elevated helper (`PuddleJumper.Elevated`): one shared `Main`, four operations (set up, change settings, remove, country lists), checks on who is at the other end, undo of a failed step | Built and tested without administrator rights, with fakes, pipes and Windows containers. The tests that need administrator rights have not been run | #165, `docs\elevated-helper.md` |
-| The helper and the proxy program placed beside the app in a folder only administrators can change | **Not built.** Nothing packages them, so Set up, Settings and Remove all stop at "This copy of the app is running from a folder that is not safe for making changes to your PC" (with a button for the installed copy or the download page, #186) on any copy that is not installed that way | #177, #179 |
-| Installer and uninstaller | **Not built.** Velopack is on the approved list (`docs\decisions.md`) but no project references it | #40, #143 |
-| Updates | None in the app today (no project references Velopack). Whether 0.9.0 gets any is decision 2 in section 2 | #98, #143 |
+| The helper and the proxy program placed beside the app in a folder only administrators can change | **Built.** `dotnet publish -p:ReleasePublish=true` makes the layout (`PublishLayoutTests` runs it), and the per-machine MSI puts it in `C:\Program Files\PuddleJumper\current`, which the helper's folder check accepts (read from the MSI's tables; the folder's permissions on a real install are not checked). A copy that is not installed that way (Downloads, a zip, a build folder) still stops Set up, Settings and Remove at "This copy of the app is running from a folder that is not safe for making changes to your PC", with a button for the installed copy or the download page (#186) | #177, #179, #182 |
+| Installer and uninstaller | **Built, not run.** `tools\PjPack` packs Velopack's `vpk` 1.2.161 output into `PuddleJumper-win.msi` (per machine, Start menu entry, no Setup.exe, no Portable.zip) and reads the MSI's tables without installing it; `tests\check.ps1 -Pack` runs it. Uninstalling leaves the proxy, and the installer's readme page says so (#187). Not signed. Nobody has installed it yet (the list is "What the owner still must do to publish", step 7, in `docs\packaging-puddle-jumper.md`) | #182, #187, #98, #143 |
+| Updates | None in the app. The app project references Velopack only for its install and uninstall hooks; there is no update check, update manager or update source (a test fails if one is named). Decision 2 in section 2 stays "none in 0.9.0" | #98, #143 |
 | Code signing | Not done. The first release is unsigned | #98 |
 | Repository | Private (`gh repo view` says PRIVATE). Public needs #97 steps 9 and 10 | #97 |
 | Licence, notices, name, logo | GPL-3.0-or-later (`LICENSE`); notices for what ships (one table row needs correcting, finding 7 of #181); name decided; logo set in `assets\logo-pj` | #96, #176, #173 |
@@ -25,10 +25,10 @@ Nothing in this file was run by its author: no download, no package, no administ
 
 These change the later steps, so take them before the packaging work starts.
 
-1. **Where the app, the helper and the proxy program live.** The app refuses to start the helper unless the helper's folder and every folder above it can be changed only by administrators and contain no link (`AdminOnly.CheckChain`, `ElevatedLauncher.cs`). Velopack's usual install is per user, into the person's own profile, which the person can change, so that check would always fail. Two ways out:
+1. **Where the app, the helper and the proxy program live.** The app refuses to start the helper unless the helper's folder and every folder above it can be changed only by administrators and contain no link (`AdminOnly.CheckChain`, `ElevatedLauncher.cs`). Velopack's usual install is per user, into the person's own profile, which the person can change, so that check would always fail. Two ways out (**decided and built: A**, #182):
    - **A. A per-machine install into Program Files** (Velopack documents `--msi --instLocation PerMachine`, quoted in #143). One administrator approval at install. Recommended: it needs no new elevated code, and the helper's check passes as built.
    - **B. A per-user install plus a first-run step that copies the helper and the proxy program into an administrator-only folder** through one more elevated operation. More code in the one process that runs as administrator; not recommended for a first release.
-2. **Updates in 0.9.0.** Recommended: none. The person downloads the next release and installs it over this one. That keeps the privacy statement short (the app then talks to nothing but this PC; see `docs\release-notes-puddle-jumper-0.9.0.md`) and needs no switch in Settings (#98 asks for one the moment an update check exists). Decide yes or no; the notes and the listing say whichever is chosen.
+2. **Updates in 0.9.0.** Recommended, and what is built: none. The person downloads the next release and installs it over this one (the MSI removes the older version first and refuses to go back to an older one; read from its tables, not run). That keeps the privacy statement short (the app then talks to nothing but this PC; see `docs\release-notes-puddle-jumper-0.9.0.md`) and needs no switch in Settings (#98 asks for one the moment an update check exists). Decide yes or no; the notes and the listing say whichever is chosen.
 3. **Country lists in 0.9.0.** Recommended: ship without them. The app shows no country figure, so a list would add 26 MB to the install and to the repository's history (the files cannot be removed from history once it is public) for nothing a person can see. If wanted anyway, step 5 is the whole job.
 4. **Where the live proxy run happens** (step 8). The development PC runs a Tor bridge, and every visitor sees the address a proxy runs from. The same choice was made for Midway's live test in #125 (accepted on that PC, briefly). Say yes to that again, or name another PC.
 5. **Windows still names the proxy "Midway"** (service `MidwaySnowflake`, "Midway Snowflake proxy", a folder `ProgramData\Midway\Snowflake`, and Midway as the program's company and product in its file properties). Finding 26 of #181. Either rename to something neutral now (and keep reading the old names so an installed proxy is still found) or leave it and let the release notes say so; they do.
@@ -39,25 +39,18 @@ These change the later steps, so take them before the packaging work starts.
 ### Step 1. Fix the claims audit (#181) and the two code faults it found. Programmer.
 Blocking: findings 1 (NAT names), 9 (tray stops updating when minimised), 13 (first-run text, once decided), 12, 19 and 20 (what is said when Set up cannot go ahead). The rest are wording and consistency. Done when #181 is closed with a line per finding saying fixed, or answered and why.
 
-### Step 2. Packaging. Owner approves; Programmer builds.
-**Owner: approve the Velopack package and its tool.** What is needed and why an agent cannot do it: both are downloads from nuget.org, and the rules for agents forbid adding a package or downloading anything without approval.
-- The library, `Velopack`, added to `src\PuddleJumper.App`. Needed only for its install and uninstall hooks (and for updates, if decision 2 changes). Whether the installer works without calling it has not been checked: do not assume.
-- The command-line tool, `vpk`, which builds the installer. Same version as the library.
-- Both at one version you approve (its licence, MIT, is already in `THIRD-PARTY-NOTICES.md`; the table row for Puddle Jumper is corrected by #181; Velopack's own Rust crates have theirs since #199, in `THIRD-PARTY-NOTICES.md`).
+### Step 2. Packaging. Done by the programmer (#182); the installer has not been run.
+The owner approved Velopack and `vpk`, both at 1.2.161 (MIT; notices in `THIRD-PARTY-NOTICES.md`, including the Rust crates inside Velopack's programs, #199). The app project references `Velopack` for its startup hooks only; `vpk` is a local tool pinned in `.config\dotnet-tools.json`. The app and the helper are published self-contained into one folder with the proxy program and the licences. From the repository root:
 
 ```powershell
-$dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
-& $dotnet add src\PuddleJumper.App\PuddleJumper.App.csproj package Velopack --version <VERSION>
-& $dotnet tool install --global vpk --version <VERSION>
+dotnet tool restore
+dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArtifactsOutput=true "-p:ArtifactsPath=$PWD\dist\PuddleJumper\artifacts" -o dist\PuddleJumper\publish
+dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-**Programmer, after approval:**
-1. Publish the app and the helper self-contained, so a made-up `DOTNET_ROOT` cannot redirect the helper (#179), and add a test that it is ignored:
-   `& $dotnet publish src\PuddleJumper.App -c Release -r win-x64 --self-contained` and the same for `src\PuddleJumper.Elevated`, into one folder with `snowflake\midway-snowflake.exe`, `LICENSE` and `THIRD-PARTY-NOTICES.md` (the app project already copies the last two).
-2. Set Company "SGC Labs" and a Product per app (`Directory.Build.props` says "Midway" for all three today; #143, #98).
-3. Build the installer. The names and switches below are from #143 and #98; run `vpk pack -h` first, since the flags belong to the version approved:
-   `vpk pack --packId PuddleJumper --packVersion 0.9.0 --packDir <PUBLISH FOLDER> --mainExe PuddleJumper.App.exe --packTitle "Puddle Jumper" --packAuthors "SGC Labs" --runtime win-x64 --shortcuts StartMenuRoot --msi --instLocation PerMachine` (decision 1A).
-4. Check, on a clean Windows install (Windows Sandbox is fine): the helper's folder passes `AdminOnly.CheckChain`; the installed copy's Set up reaches Windows' permission prompt; Remove leaves nothing behind; uninstall removes the app, and says first, in plain words, that the proxy and its folder are separate and how to remove them (#143 lists silent uninstall as a winget requirement too).
+(On this PC `dotnet` is the user-level SDK, `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`.) The release file is `dist\PuddleJumper\releases\PuddleJumper-win.msi`. Both programs carry Company "SGC Labs", Product "Puddle Jumper" and the version in `Directory.Build.props` (#188; Windows' approval prompt names the helper "Puddle Jumper setup helper"). What `PjPack` checks, what the MSI does, why there is no Setup.exe or Portable.zip, and the options it gives `vpk` are in `docs\packaging-puddle-jumper.md`.
+
+Still to do from this step, by the owner: put the MSI on a clean Windows Sandbox or VM and look at it (step 7 below is the list). Signing is step 14 and #98.
 
 ### Step 3. Build the proxy program and check the pin. Programmer, or Owner on a PC with Go's download allowed.
 ```powershell
@@ -89,7 +82,7 @@ What the run does to the PC: scratch folders under the profile and under Program
 
 The Windows-container route, which needs no administrator step and was used for the registry, folder and management-interface code, is `pwsh tests\Run-InContainer.ps1 -Filter <NAME>`; it cannot run the lifecycle test (the program does not start as a service in a container, cause not confirmed).
 
-### Step 7. Real-PC checks of the app. Owner, with the installed build from step 2.
+### Step 7. Real-PC checks of the app. Owner, with the MSI from step 2 installed.
 Each is a "Not verified" line from the issues. Tick each only after looking at it.
 - **Tray at 125, 150 and 200 percent** (and 100): the icon is sharp at each, on a dark and a light taskbar, for each health shape: circle (working), ring (paused), triangle (warning), diamond (a problem). Settings, System, Display, Scale. #170.
 - **High contrast switched while running**: the tray icon changes to its one-colour version without restarting; then each window (main, settings, about, progress) read in high contrast, which has not been looked at (#169, #172). Left Alt, left Shift and Print Screen turn it on and off.
@@ -127,17 +120,17 @@ Tags are prefixed per app (#143, #80); `puddle-jumper-v0.9.0` is proposed, say i
 ```powershell
 git tag -s puddle-jumper-v0.9.0 -m "Puddle Jumper 0.9.0"
 git push origin puddle-jumper-v0.9.0
-gh release create puddle-jumper-v0.9.0 --prerelease --title "Puddle Jumper 0.9.0" --notes-file docs\release-notes-puddle-jumper-0.9.0.md <Setup.exe or .msi> <Portable zip> SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+gh release create puddle-jumper-v0.9.0 --prerelease --title "Puddle Jumper 0.9.0" --notes-file docs\release-notes-puddle-jumper-0.9.0.md dist\PuddleJumper\releases\PuddleJumper-win.msi SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
 ```
-`SHA256SUMS.txt` is made after the last file is final: `Get-FileHash -Algorithm SHA256 <each file>`, one line each, and the values are pasted into the notes. Assets are never replaced once published; a fix is a new version (#143). The notes must say the release is not signed and what Windows will show (SmartScreen's "Windows protected your PC", More info, Run anyway; Smart App Control blocks unsigned programs and offers no exception: #98); test that with a downloaded copy first, so Windows' mark of the web is on it (#60).
+The MSI is the only installer file published: not Setup.exe (it installs per user, where the helper refuses to run), not Portable.zip, not the package or feed files. `SHA256SUMS.txt` is made after the last file is final: `Get-FileHash -Algorithm SHA256 <each file>`, one line each, and the values are pasted into the notes. Assets are never replaced once published; a fix is a new version (#143). The notes must say the release is not signed and what Windows will show (SmartScreen's "Windows protected your PC", More info, Run anyway; Smart App Control blocks unsigned programs and offers no exception: #98); test that with a downloaded copy first, so Windows' mark of the web is on it (#60).
 
 ### Step 14. After the release. Owner.
-1. **Signing** (#98): apply at signpath.org/apply once a release exists in the form to be signed and the repository is public with two-factor on for everyone (it is on). Windows will then show the publisher as SignPath Foundation. The spike on Velopack's own Setup and Update programs (#98) decides whether a signed Velopack installer is possible; if it fails, an installer that can be signed afterwards is the fallback.
+1. **Signing** (#98): apply at signpath.org/apply once a release exists in the form to be signed and the repository is public with two-factor on for everyone (it is on). Windows will then show the publisher as SignPath Foundation. The MSI is signed after packing (or by `vpk`), with `--signExclude` for the proxy program and Microsoft's five native files; the spike on Velopack's own programs (#98) decides whether `Update.exe` and the launcher are signed too (`docs\packaging-puddle-jumper.md`, "Signing").
 2. **Where it is listed** (#143): GitHub Releases only until a release is signed. After the first signed release: winget, AlternativeTo, the awesome-tor list ("Pluggable transports"), and an offer to the Tor Project on snowflake#40256 once all three apps are finished, published and signed (the decision in #125). Not the Microsoft Store for this app (it runs a Windows service; #143). Each listing says the app is not made or endorsed by the Tor Project. `docs\puddle-jumper-store-listing.md` is the text.
 3. **Next version**: the checklist in `.github\RELEASE_CHECKLIST.md` is Midway's; this file is its counterpart for this app and is kept up to date by whoever ships.
 
 ## 4. If something fails
 - **The administrator tests fail**: do not release. Open or comment on #165 with the failing lines; none of them touches the real bridge.
 - **The pinned program's hash differs**: the build is not the pinned one. Do not change the pin to make it pass; find out why (Go version, module versions, line endings, a changed `snowflake\host` file), as `snowflake\build.ps1` says.
-- **Set up stops with "This copy of the app is running from a folder that is not safe for making changes to your PC"**: the copy is not installed into an administrator-only folder (step 2, decision 1). It is not a bug in the helper.
+- **Set up stops with "This copy of the app is running from a folder that is not safe for making changes to your PC"**: the copy is not installed into an administrator-only folder (decision 1: the MSI installs into Program Files; a copy run from Downloads, a zip or a build folder is refused). It is not a bug in the helper.
 - **A person is left with half a proxy**: Remove again. It checks each part and finishes what is left (`docs\elevated-helper.md`, irreversible steps). If Remove cannot run, the parts are the service `MidwaySnowflake`, its event log source, the policy `Midway-MidwaySnowflake`, and the folder `ProgramData\Midway\Snowflake`.
