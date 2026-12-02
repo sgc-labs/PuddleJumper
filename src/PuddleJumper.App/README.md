@@ -15,23 +15,33 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
 - Lives in the tray: a small dot on the icon shows whether it is working, paused, or has a problem, and the tooltip says
   the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. The proxy runs as
   its own Windows service and carries on by itself.
+- Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Windows asks for your
+  permission first; the app itself never runs as an administrator.
+- Has a **Settings** window: how many people can use it at once, a monthly data limit, a speed limit, and pausing while
+  the PC runs on battery.
 - Runs one copy at a time. Starting a second shows the first one's window.
 
 ## How it works
 
 The proxy is the Tor Project's Snowflake proxy library, run as a Windows service with its own low-privilege identity by
-the host program in `snowflake\host`. Puddle Jumper does not change the proxy's settings and is never run as an
-administrator. It only:
+the host program in `snowflake\host`. Puddle Jumper itself is never run as an
+administrator. It:
 
-- reads the proxy's status page, which listens on `127.0.0.1` (this PC only), and
-- asks Windows to start, pause or continue the service, using the rights the setup gives the person.
+- reads the proxy's status page, which listens on `127.0.0.1` (this PC only),
+- asks Windows to start, pause or continue the service, using the rights the setup gives the person, and
+- for setting up, changing settings and removing, starts a small helper program that Windows asks your permission for. It
+  does only those three things, and nothing else can ask it to do more.
 
 ## Good to know
 
 - People you help can see this PC's network address, as with any Snowflake proxy. A Tor bridge on the same PC would make
-  that more of a concern, so the setup refuses to put the two together.
-- Settings (how many people at once, a data limit, a speed limit, pausing on battery) are changed by the setup tools
-  today and will get a window of their own.
+  that more of a concern (a bridge works best when its address stays hidden), so the setup warns you and recommends
+  not to; you can still go ahead, for example to try the app.
+- **The Snowflake browser extension** (the Tor Project's add-on for Firefox and Chrome) does the same job from inside a
+  browser, and Puddle Jumper cannot see whether you have it. The two should not conflict: the extension has no fixed port or status page on
+  this PC and our proxy runs as its own service. You can keep both. Each one offers your internet connection
+  separately, so the limits in Puddle Jumper cover only its proxy, not the extension. Since this proxy runs all the
+  time and can help more people at once, the extension is mostly unnecessary if you use it.
 
 ## Licence
 
