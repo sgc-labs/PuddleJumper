@@ -49,6 +49,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         RunSetUp = SetUpWithHelper;
         ShowSettings = ShowSettingsWindow;
+        ShowAbout = ShowAboutWindow;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         _timer.Tick += async (_, _) => await AskAsync();
@@ -301,6 +302,13 @@ public partial class MainWindow : Window
 
     /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
     internal Func<SnowflakeSettings, int?, bool> ShowSettings { get; set; } = null!;
+
+    /// <summary>Shows the About window; a test swaps it.</summary>
+    internal Action ShowAbout { get; set; } = null!;
+
+    private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
+
+    private void ShowAboutWindow() => _ = new AboutWindow { Owner = this }.ShowDialog();
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {

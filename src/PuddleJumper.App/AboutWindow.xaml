@@ -1,0 +1,32 @@
+<Window x:Class="PuddleJumper.App.AboutWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About Puddle Jumper" Width="440" SizeToContent="Height"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="28,24,28,22">
+        <Image x:Name="AMark" Source="PuddleJumper.png" Width="96" Height="96" HorizontalAlignment="Center"
+               AutomationProperties.Name="Puddle Jumper's logo" RenderOptions.BitmapScalingMode="HighQuality" />
+        <TextBlock Text="Puddle Jumper" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" />
+        <TextBlock x:Name="AVersion" HorizontalAlignment="Center" Opacity="0.75" FontSize="12" Margin="0,2,0,0" />
+        <TextBlock Text="Shares a little of this PC's internet connection with people whose own is censored."
+                   TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
+        <TextBlock x:Name="AShare" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" Opacity="0.75" FontSize="12" />
+        <TextBlock x:Name="ALegal" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" Opacity="0.75" FontSize="12" />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,18,0,0">
+            <Button x:Name="ALicence" Content="Licence" Padding="14,6" Margin="0,0,8,0" Click="OnLicence"
+                    AutomationProperties.Name="Licence: the GNU General Public License, version 3 or later" />
+            <Button x:Name="ASource" Content="Source code" Padding="14,6" Margin="0,0,8,0" Click="OnSource" />
+            <Button x:Name="ANotices" Content="Other software" Padding="14,6" Click="OnNotices"
+                    AutomationProperties.Name="Other software Puddle Jumper uses, and its licences" />
+        </StackPanel>
+        <TextBlock x:Name="AProblem" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
+                   AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed" />
+        <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" Opacity="0.75" FontSize="12"
+                   Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
+
+        <Button x:Name="AClose" Content="Close" MinWidth="88" Padding="14,6" HorizontalAlignment="Center" Margin="0,18,0,0"
+                IsDefault="True" IsCancel="True" />
+    </StackPanel>
+</Window>

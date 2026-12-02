@@ -379,6 +379,18 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void AboutIsAlwaysThereAndOpensTheAboutWindow() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int opened = 0;
+        var w = new PjWindow { ShowAbout = () => opened++ };
+        Assert.Equal(Visibility.Visible, w.AAbout.Visibility);   // before any reading, and whatever the proxy is doing
+        w.AAbout.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(1, opened);
+        w.Close();
+    });
+
+    [Fact]
     public void TheSetupAsksForTheNumbersANewProxyStartsWithAndNothingElse()
     {
         var args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
