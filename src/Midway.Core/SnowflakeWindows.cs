@@ -351,7 +351,7 @@ public sealed class WindowsPcInventory : IPcInventory
             if (!image.Contains("tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
             (string exe, string torrc) = TorOnPc.SplitImagePath(image);
             if (!string.Equals(Path.GetFileName(exe), "tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
-            found.Add(new TorService(name, torrc, torrc.Length > 0 ? ReadText(torrc) : null));
+            found.Add(new TorService(name, torrc, torrc.Length > 0 ? ReadText(torrc) : null, exe));
         }
         return found;
     }

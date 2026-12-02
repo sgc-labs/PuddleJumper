@@ -11,6 +11,11 @@ namespace Midway.Core.Tests;
 /// </summary>
 public sealed class SnowflakeLifecycleWindowsTests
 {
+    private sealed class Offering(GeoIpFiles files) : IGeoIpSource
+    {
+        public Task<GeoIpFiles?> FetchAsync(CancellationToken cancel) => Task.FromResult<GeoIpFiles?>(files);
+    }
+
     private static string? RepoProgram()
     {
         for (string? dir = AppContext.BaseDirectory; dir is not null; dir = Path.GetDirectoryName(dir))
@@ -55,6 +60,19 @@ public sealed class SnowflakeLifecycleWindowsTests
             SafeFs.ReplaceAll(file, File.ReadAllBytes(program));
         }
 
+        // country lists beside the program, as an app that carries an approved pair has them (made up here: the real host reads them as it reads tor's)
+        GeoIpFiles lists = GeoIpTestLists.Pair(new DateTime(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc));
+        (string installedFour, string installedSix) = SnowflakeOperations.InstalledGeoIpPaths(appFolder);
+        using (SafeNode folder = SafeFs.OpenRoot(Path.GetDirectoryName(installed)!, directory: true))
+        {
+            foreach ((string name, byte[] bytes) in new[] { (GeoIpLists.V4Name, lists.V4), (GeoIpLists.V6Name, lists.V6) })
+            {
+                using SafeNode file = SafeFs.CreateChild(folder, name, directory: false, SafeFs.FromSddl("O:BAG:SY"));
+                SafeFs.ReplaceAll(file, bytes);
+            }
+        }
+        GeoIpPin pin = new(SnowflakeLayout.Sha256(lists.V4), SnowflakeLayout.Sha256(lists.V6));
+
         string service = "MidwayTest" + Guid.NewGuid().ToString("N")[..6];
         string root = Path.Combine(admin, "proxy");
         ScExe sc = new();
@@ -66,19 +84,36 @@ public sealed class SnowflakeLifecycleWindowsTests
         List<string> said = [];
         try
         {
-            SnowflakeSetup setup = new(sc, events, files, runtime, new InstalledExeSource(installed), SnowflakeOperations.PinnedExeSha256, root, service, inventory: pc, limits: limits);
+            SnowflakeSetup setup = new(sc, events, files, runtime, new InstalledExeSource(installed), SnowflakeOperations.PinnedExeSha256, root, service, inventory: pc, limits: limits,
+                geoIp: new PinnedGeoIpSource(new AdminOnlyFileReader(), installedFour, installedSix, pin));
             ElevatedResult made = await RunAsync(setup, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), ("rateMbit", 5), ("torWarningAccepted", true));
             Assert.True(made.Done, made.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
+            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
+            Assert.Equal(lists.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
+            Assert.Null(AdminOnly.Check(Path.Combine(root, GeoIpLists.V4Name)));
+            Assert.True(SnowflakeConf.TryParse(File.ReadAllText(Path.Combine(root, SnowflakeLayout.ConfName)), out SnowflakeSettings? written, out _) && written!.GeoIP && written.GeoIPv6);
 
             SnowflakeSettingsChange settings = new(sc, files, new ProxyConfFile(), new ProxyStatusReader(), runtime, root, service, limits: limits);
             ElevatedResult changed = await RunAsync(settings, said, ("capacity", 4), ("rateMbit", 2));
             Assert.True(changed.Done, changed.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.Equal(2_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
+            Assert.Equal(lists.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));   // a change of settings leaves the lists alone
+
+            // a newer pair is put in and the proxy, which reads its lists only when it starts, is started again
+            GeoIpFiles newer = GeoIpTestLists.Pair(new DateTime(2026, 12, 1, 4, 0, 0, DateTimeKind.Utc), country: "NZ");
+            int before = await control.ProcessIdAsync(service, CancellationToken.None);
+            SnowflakeGeoIpUpdate update = new(sc, files, new ProxyConfFile(), new ProxyLists(), new Offering(newer), runtime, root, service);
+            ElevatedResult updated = await RunAsync(update, said);
+            Assert.True(updated.Done, updated.Reason + " | " + string.Join("; ", said));
+            Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
+            Assert.NotEqual(before, await control.ProcessIdAsync(service, CancellationToken.None));
+            Assert.Equal(newer.V4, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V4Name)));
+            Assert.Equal(newer.V6, File.ReadAllBytes(Path.Combine(root, GeoIpLists.V6Name)));
 
             SnowflakeRemove remove = new(sc, events, files, root, service, limits: limits);
             ElevatedResult gone = await RunAsync(remove, said);

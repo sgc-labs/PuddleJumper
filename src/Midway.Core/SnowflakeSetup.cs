@@ -6,9 +6,10 @@ using System.Text.Json;
 namespace Midway.Core;
 
 /// <summary>
-/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1, minus the GeoIP files and the
-/// speed limit). Each step is undone, newest first, if a
-/// later one fails: nothing is ever reused or replaced, only made.
+/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1). Each step is undone, newest
+/// first, if a later one fails: nothing is ever reused or replaced, only made. The lists that tell which country each visitor is in
+/// (geoip and geoip6) come from <paramref name="geoIp"/> when it has a pair the proxy can read; without one the proxy is set up all
+/// the same, and counts every country as unknown.
 /// </summary>
 /// <param name="sc">sc.exe.</param>
 /// <param name="events">The event log sources.</param>
@@ -23,8 +24,9 @@ namespace Midway.Core;
 /// <param name="random">Chooses the port (replaceable in tests).</param>
 /// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
 /// <param name="limits">The PC's speed limits, or null when none can be made.</param>
+/// <param name="geoIp">Where the country lists come from, or null to set up without them.</param>
 public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
-    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-setup";
@@ -57,6 +59,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
+        private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
         private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _parentExisted = true;
@@ -64,6 +67,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking your computer", Check, Checks: true),
+            .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of which country each visitor is in", FindLists, Checks: true)] : [],
             new("Setting up the proxy", MakeService, UndoService),
             new("Setting up its record of what happens", MakeSource, UndoSource),
             new("Putting the proxy in its own folder", MakeFolder, UndoFolder),
@@ -84,6 +88,23 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
             CheckBesideThisPc(out List<int> taken);
             _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
+        }
+
+        /// <summary>
+        /// Looks for the country lists. A source with none, or with lists that are not right, is not a failure: the proxy is set up without
+        /// them (it works the same and counts every country as unknown) and the app can offer to add them later.
+        /// </summary>
+        private async Task FindLists(CancellationToken ct)
+        {
+            try
+            {
+                GeoIpFiles? found = await setup.GeoIp!.FetchAsync(ct).ConfigureAwait(false);
+                _lists = found is not null && GeoIpLists.Problem(found) is null ? found : null;
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            {
+                _lists = null;
+            }
         }
 
         /// <summary>Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use.</summary>
@@ -129,13 +150,18 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
 
         private Task MakeFolder(CancellationToken ct)
         {
-            string conf = SnowflakeConf.Write(settings with { MetricsPort = _port });
+            string conf = SnowflakeConf.Write(settings with { MetricsPort = _port, GeoIP = _lists is not null, GeoIPv6 = _lists is not null });
             Dictionary<string, byte[]> contents = new(StringComparer.Ordinal)
             {
                 [SnowflakeLayout.ExeName] = _exe,
                 [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(conf),   // ASCII, no byte-order mark: the proxy refuses one
                 [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(setup.Service, (setup.Now ?? (() => DateTime.UtcNow))(), setup.PinnedSha256)),
             };
+            if (_lists is not null)
+            {
+                contents[GeoIpLists.V4Name] = _lists.V4;
+                contents[GeoIpLists.V6Name] = _lists.V6;
+            }
             setup.Files.Create(setup.Root, _serviceSid, contents);
             _folderMade = true;
             return Task.CompletedTask;
@@ -192,6 +218,8 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     private IPcInventory? Inventory => inventory;
 
     private ISpeedLimits? Limits => limits;
+
+    private IGeoIpSource? GeoIp => geoIp;
 
     private ISnowflakeExeSource Exe => exe;
 

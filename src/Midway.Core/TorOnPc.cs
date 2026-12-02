@@ -4,11 +4,12 @@ using System.Text.RegularExpressions;
 
 namespace Midway.Core;
 
-/// <summary>A Windows service that runs tor.exe: its name, the torrc it was told to use, and the torrc's text (null when there is none or it could not be read in full).</summary>
+/// <summary>A Windows service that runs tor.exe: its name, the torrc it was told to use, the torrc's text (null when there is none or it could not be read in full) and the path of its tor.exe.</summary>
 /// <param name="Name">The service's name.</param>
 /// <param name="Torrc">The torrc's path from the service's command line, or empty.</param>
 /// <param name="Text">What the torrc says, or null.</param>
-public sealed record TorService(string Name, string Torrc, string? Text);
+/// <param name="Exe">The full path of its tor.exe from the service's command line, or empty when that could not be told.</param>
+public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "");
 
 /// <summary>What else is on this PC that a new Snowflake proxy must make room for (read from the real PC; replaced by a fake in tests).</summary>
 public interface IPcInventory
