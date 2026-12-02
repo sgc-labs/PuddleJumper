@@ -38,10 +38,11 @@
                 <ColumnDefinition Width="*" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <TextBlock x:Name="AUpdated" Grid.Column="0" FontSize="12" VerticalAlignment="Center"
-                       Opacity="0.75" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal">
-                <Button x:Name="AAbout" MinWidth="96" Padding="14,6" Margin="0,0,10,0" Content="About" Click="OnAbout" />
+            <StackPanel Grid.Column="0" VerticalAlignment="Bottom" HorizontalAlignment="Left">
+                <TextBlock x:Name="AUpdated" FontSize="12" Opacity="0.75" TextWrapping="Wrap" />
+                <Button x:Name="AAbout" Margin="0,8,0,0" Padding="12,3" FontSize="12" HorizontalAlignment="Left" Content="About" Click="OnAbout" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="ASettings" MinWidth="96" Padding="14,6" Margin="0,0,10,0" Content="Settings" Visibility="Collapsed" Click="OnSettings" />
                 <Button x:Name="AAction" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" />
             </StackPanel>
