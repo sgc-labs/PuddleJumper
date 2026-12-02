@@ -17,6 +17,9 @@ public enum TrayCommand
     /// <summary>Continue the proxy after the person paused it.</summary>
     Continue,
 
+    /// <summary>Show the main window and then the settings (only once a proxy is set up).</summary>
+    Settings,
+
     /// <summary>Show the About window.</summary>
     About,
 
@@ -56,6 +59,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
             case ControlAction.Pause: menu.Add(new("Pause the proxy", TrayCommand.Pause)); break;
             case ControlAction.Continue: menu.Add(new("Continue the proxy", TrayCommand.Continue)); break;
         }
+        if (action != ControlAction.SetUp) { menu.Add(new("Settings", TrayCommand.Settings)); }   // as in the window: nothing to change before it is set up
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
