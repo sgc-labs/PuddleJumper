@@ -1,0 +1,582 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
+using System.IO;
+using System.IO.Compression;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PjPack;
+
+namespace Midway.App.Tests;
+
+/// <summary>
+/// Puddle Jumper's installer (docs\packaging-puddle-jumper.md, #182, #187), checked without installing anything: what the app tells Velopack at
+/// start, what the installed program does when the installer starts it, the one version of Velopack and of its packing tool, and the command and
+/// checks <c>tools\PjPack</c> uses. The real pack (<c>tests\check.ps1 -Pack</c>) runs vpk on a real publish and reads the real MSI's tables.
+/// </summary>
+public sealed partial class PjInstallHookTests
+{
+    private static string AppFolder()
+    {
+        // tests\Midway.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
+        DirectoryInfo framework = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        return Path.Combine(Repo.Root, "src", "PuddleJumper.App", "bin", framework.Parent!.Name, framework.Name);
+    }
+
+    private static string Built(string project)
+    {
+        DirectoryInfo framework = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
+        string path = Path.Combine(Repo.Root, "src", project, "bin", framework.Parent!.Name, framework.Name, project + ".dll");
+        Assert.True(File.Exists(path), $"{path} was not built");
+        return path;
+    }
+
+    [GeneratedRegex(@"\[STAThread\]\s*private static int Main\(string\[\] args\)\s*\{\s*InstallHooks\.Run\(args\);", RegexOptions.CultureInvariant)]
+    private static partial Regex MainStartsWithTheHook();
+
+    [Fact]
+    public void MainRunsTheInstallersStartupCodeBeforeAnythingElseAndTheProjectStartsThere()
+    {
+        string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/Program.cs"));
+        Assert.Matches(MainStartsWithTheHook(), main);   // the first statement: before any window, tray icon, lock or file
+        Assert.True(main.IndexOf("InstallHooks.Run", StringComparison.Ordinal) < main.IndexOf("new()", StringComparison.Ordinal));
+        XDocument project = XDocument.Load(Repo.File("src/PuddleJumper.App/PuddleJumper.App.csproj"));
+        Assert.Equal("PuddleJumper.App.Program", project.Descendants("StartupObject").Single().Value);
+    }
+
+    /// <summary>The members of the Velopack library a program's code names (type and member), read from its metadata.</summary>
+    private static SortedSet<string> VelopackMembers(string dll)
+    {
+        using FileStream file = File.OpenRead(dll);
+        using PEReader pe = new(file);
+        MetadataReader reader = pe.GetMetadataReader();
+        SortedSet<string> used = new(StringComparer.Ordinal);
+        foreach (TypeReferenceHandle handle in reader.TypeReferences)
+        {
+            TypeReference type = reader.GetTypeReference(handle);
+            if (type.ResolutionScope.Kind == HandleKind.AssemblyReference && reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope).Name) == "Velopack")
+            {
+                _ = used.Add("type " + reader.GetString(type.Namespace) + "." + reader.GetString(type.Name));
+            }
+        }
+        foreach (MemberReferenceHandle handle in reader.MemberReferences)
+        {
+            MemberReference member = reader.GetMemberReference(handle);
+            if (member.Parent.Kind != HandleKind.TypeReference) { continue; }
+            TypeReference type = reader.GetTypeReference((TypeReferenceHandle)member.Parent);
+            if (type.ResolutionScope.Kind == HandleKind.AssemblyReference && reader.GetString(reader.GetAssemblyReference((AssemblyReferenceHandle)type.ResolutionScope).Name) == "Velopack")
+            {
+                _ = used.Add(reader.GetString(type.Name) + "." + reader.GetString(member.Name));
+            }
+        }
+        return used;
+    }
+
+    [Fact]
+    public void TheAppUsesVelopackForItsStartupCodeAndNothingElse()
+    {
+        // No callback (OnFirstRun, OnAfterInstallFastCallback, OnBeforeUninstallFastCallback...): an install, update or uninstall changes nothing of the PC's
+        // but the installed files, and starts no helper. No UpdateManager or update source: the app makes no connection of its own through the library.
+        SortedSet<string> used = VelopackMembers(Built("PuddleJumper.App"));
+        Assert.Equal(
+            ["VelopackApp.Build", "VelopackApp.Run", "VelopackApp.SetArgs", "VelopackApp.SetAutoApplyOnStartup", "type Velopack.VelopackApp"],
+            used);
+    }
+
+    [Theory]
+    [InlineData("Midway.Core")]
+    [InlineData("Midway.Shell")]
+    [InlineData("Midway.Tor")]
+    [InlineData("Midway.App")]
+    [InlineData("MALP.App")]
+    [InlineData("Midway.Elevated")]
+    [InlineData("PuddleJumper.Elevated")]
+    public void NothingButPuddleJumpersAppReferencesVelopack(string project)
+    {
+        // the helper runs as administrator and must not load a library it does not need; the shared code is shared with apps that have no installer yet
+        using FileStream file = File.OpenRead(Built(project));
+        using PEReader pe = new(file);
+        MetadataReader reader = pe.GetMetadataReader();
+        Assert.DoesNotContain(reader.AssemblyReferences, h => reader.GetString(reader.GetAssemblyReference(h).Name).Contains("Velopack", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Theory]
+    [InlineData("--veloapp-install")]
+    [InlineData("--veloapp-updated")]
+    [InlineData("--veloapp-obsolete")]
+    [InlineData("--veloapp-uninstall")]
+    public async Task WhenTheInstallerStartsTheAppToSaySomethingHappenedItEndsAtOnceWithNothingShown(string hook)
+    {
+        // The real program, as built, told what the installer tells it. It must not reach a window, the tray, the one-copy lock or the helper:
+        // so it ends by itself, quickly, with no output. (Run from the build folder, where Velopack finds no installation and so changes nothing.)
+        string exe = Path.Combine(AppFolder(), "PuddleJumper.App.exe");
+        Assert.True(File.Exists(exe), exe + " was not built");
+        ProcessStartInfo start = new(exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+        start.ArgumentList.Add(hook);
+        start.ArgumentList.Add("1.0.0");
+        using Process process = Process.Start(start)!;
+        Task<string> output = process.StandardOutput.ReadToEndAsync();
+        Task<string> errors = process.StandardError.ReadToEndAsync();
+        bool ended = process.WaitForExit(30000);
+        if (!ended) { process.Kill(entireProcessTree: true); }
+        Assert.True(ended, "the app did not end by itself: it started up instead of leaving the installer's hook alone");
+        Assert.Equal(0, process.ExitCode);
+        Assert.Equal(string.Empty, await output + await errors);
+    }
+}
+
+/// <summary>The one version of Velopack and its tool, and what the installer says and does (never more than the code does).</summary>
+public sealed class PjInstallerFactsTests
+{
+    [Fact]
+    public void VelopackAndItsToolAreExactlyTheApprovedVersionAndNothingElseIsAdded()
+    {
+        // the library: one reference, in the app's project, at exactly the version
+        string[] referencing = [.. Directory.EnumerateFiles(Repo.File("src"), "*.csproj", SearchOption.AllDirectories)
+            .Concat(Directory.EnumerateFiles(Repo.File("tests"), "*.csproj", SearchOption.AllDirectories))
+            .Concat(Directory.EnumerateFiles(Repo.File("tools"), "*.csproj", SearchOption.AllDirectories))
+            .Where(f => File.ReadAllText(f).Contains("Velopack", StringComparison.OrdinalIgnoreCase))
+            .Select(f => Path.GetRelativePath(Repo.Root, f))];
+        Assert.Equal([@"src\PuddleJumper.App\PuddleJumper.App.csproj"], referencing);
+        XElement reference = XDocument.Load(Repo.File("src/PuddleJumper.App/PuddleJumper.App.csproj")).Descendants("PackageReference").Single(p => (string?)p.Attribute("Include") == "Velopack");
+        Assert.Equal(PackFacts.VpkVersion, (string?)reference.Attribute("Version"));
+        // the tool: a local tool in the manifest, at the same exact version, never rolled forward
+        using JsonDocument manifest = JsonDocument.Parse(File.ReadAllText(Repo.File(".config/dotnet-tools.json")));
+        Assert.True(manifest.RootElement.GetProperty("isRoot").GetBoolean());
+        JsonProperty tool = Assert.Single(manifest.RootElement.GetProperty("tools").EnumerateObject());
+        Assert.Equal("vpk", tool.Name);
+        Assert.Equal(PackFacts.VpkVersion, tool.Value.GetProperty("version").GetString());
+        Assert.False(tool.Value.GetProperty("rollForward").GetBoolean());
+        Assert.Equal("vpk", Assert.Single(tool.Value.GetProperty("commands").EnumerateArray()).GetString());
+        // the notices name the same version
+        string notices = File.ReadAllText(Repo.File("THIRD-PARTY-NOTICES.md"));
+        Match section = Regex.Match(notices, @"### Velopack\s+- \*\*Version:\*\* ([0-9.]+)", RegexOptions.CultureInvariant);
+        Assert.True(section.Success, "the notices have no Velopack section with a version");
+        Assert.Equal(PackFacts.VpkVersion, section.Groups[1].Value);
+    }
+
+    [Fact]
+    public void TheInstallerReadmeTellsOnlyWhatTheCodeDoes()
+    {
+        string readme = File.ReadAllText(Repo.File(PackFacts.ReadmePath));
+        // Uninstalling takes away the installed files and nothing else: no hook is registered (TheAppUsesVelopackForItsStartupCodeAndNothingElse), so the proxy,
+        // a Windows service run from its own folder, stays. The readme says so and names the two buttons by the words the app shows.
+        Assert.Contains("Uninstalling Puddle Jumper does not stop it or remove it.", readme, StringComparison.Ordinal);
+        string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
+        Assert.Contains("Text=\"Remove the proxy…\"", settings, StringComparison.Ordinal);
+        Assert.Contains("press \"Remove the proxy\"", readme, StringComparison.Ordinal);
+        string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml"));
+        Assert.Contains("Content=\"Settings\"", main, StringComparison.Ordinal);
+        Assert.Contains("press Settings", readme, StringComparison.Ordinal);
+        // no jargon, no command to run, no service to start, and never the product word the family must not use
+        foreach (string banned in new[] { "service", "broker", "bridge", "NAT", "relay", "data folder", "command", "Stargate" })
+        {
+            Assert.DoesNotContain(banned, readme, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue()
+    {
+        // the release notes' "no update check" is true because the library's update classes are not named anywhere in the app
+        foreach (string file in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs", SearchOption.AllDirectories).Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal) && !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string update in new[] { "UpdateManager", "GithubSource", "SimpleWebSource", "UpdateInfo", "DownloadUpdatesAsync", "CheckForUpdates" })
+            {
+                Assert.False(text.Contains(update, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {update}");
+            }
+            if (Path.GetFileName(file) != "InstallHooks.cs") { Assert.DoesNotContain("Velopack", text, StringComparison.Ordinal); }
+        }
+        string hooks = File.ReadAllText(Repo.File("src/PuddleJumper.App/InstallHooks.cs"));
+        Assert.Contains("SetAutoApplyOnStartup(false)", hooks, StringComparison.Ordinal);   // the library's default is to apply a package found at start: not here
+    }
+}
+
+/// <summary>What <c>tools\PjPack</c> checks before it packs and the command it gives vpk.</summary>
+public sealed class PjPackPlanTests : IDisposable
+{
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test", Guid.NewGuid().ToString("N")[..8]);
+
+    public PjPackPlanTests() => Directory.CreateDirectory(_scratch);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try { if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(_scratch)!).Any()) { Directory.Delete(Path.GetDirectoryName(_scratch)!); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private PackRequest Request(string name = "good", string version = "0.9.0")
+    {
+        string publish = Path.Combine(_scratch, name, "publish");
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            string path = Path.Combine(publish, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllText(path, "stand-in for " + file);
+        }
+        return new PackRequest(version, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "staging"), Repo.Root);
+    }
+
+    [Fact]
+    public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead() => Assert.Empty(PackPlan.Problems(Request()));
+
+    [Theory]
+    [InlineData("0.9.0", true)]
+    [InlineData("1.20.300", true)]
+    [InlineData("255.255.65535", true)]
+    [InlineData("0.9", false)]
+    [InlineData("0.9.0.1", false)]
+    [InlineData("1.0.0-beta.1", false)]
+    [InlineData("v0.9.0", false)]
+    [InlineData("01.0.0", false)]
+    [InlineData("256.0.0", false)]
+    [InlineData("0.256.0", false)]
+    [InlineData("0.0.65536", false)]
+    [InlineData("", false)]
+    public void AVersionIsThreePlainNumbersWithinWhatAnMsiAllows(string version, bool fine) =>
+        Assert.Equal(fine, PackPlan.VersionProblem(version) is null);
+
+    [Fact]
+    public void TheVersionComesFromTheFileEveryProjectIsBuiltWith()
+    {
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version></PropertyGroup></Project>"));
+        Assert.Null(PackPlan.VersionFromProps("<Project />"));
+        string? real = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props")));
+        Assert.NotNull(real);
+        Assert.Null(PackPlan.VersionProblem(real));
+    }
+
+    [Fact]
+    public void EachFileTheAppNeedsInstalledIsRequired()
+    {
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            PackRequest request = Request("missing-" + Path.GetFileNameWithoutExtension(file));
+            File.Delete(Path.Combine(request.PublishDir, file));
+            Assert.Contains(PackPlan.Problems(request), p => p.Contains(file, StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("PuddleJumper.App.pdb")]
+    [InlineData("Update.exe")]
+    [InlineData("Squirrel.exe")]
+    [InlineData("tool.ps1")]
+    [InlineData("tool.vbs")]
+    public void SymbolsScriptsAndTheInstallersOwnProgramsAreNeverInTheLayout(string name)
+    {
+        PackRequest request = Request("forbidden-" + name);
+        File.WriteAllText(Path.Combine(request.PublishDir, name), "x");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains(name, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ALinkInTheLayoutIsRefused()
+    {
+        PackRequest request = Request("link");
+        string target = Path.Combine(_scratch, "link-target");
+        Directory.CreateDirectory(target);
+        string link = Path.Combine(request.PublishDir, "snowflake", "junction");
+        using Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, target }, RedirectStandardOutput = true })!;
+        mk.WaitForExit();
+        Assert.True(Directory.Exists(link), "the test could not make a junction");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("junction", StringComparison.Ordinal) && p.Contains("link", StringComparison.Ordinal));
+        Directory.Delete(link);   // the junction only, not what it points at
+    }
+
+    [Fact]
+    public void AReleaseIsAlwaysPackedIntoANewFolder()
+    {
+        PackRequest request = Request("old-releases");
+        Directory.CreateDirectory(request.OutputDir);
+        File.WriteAllText(Path.Combine(request.OutputDir, "PuddleJumper-0.8.0-full.nupkg"), "an older release");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("not empty", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AMissingPublishFolderIsSaidPlainly()
+    {
+        PackRequest request = Request("no-publish") with { PublishDir = Path.Combine(_scratch, "nothing-here") };
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("publish folder is not there", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheCommandMakesAPerMachineMsiAndNothingThatSignsOrChecksForUpdates()
+    {
+        PackRequest request = Request("command");
+        IReadOnlyList<string> args = PackPlan.VpkArguments(request);
+        Assert.Equal("pack", args[0]);
+        string Value(string option) => args[args.ToList().IndexOf(option) + 1];
+        Assert.Equal("PerMachine", Value("--instLocation"));   // the helper runs only from a folder administrators alone can change
+        Assert.Contains("--msi", args);                          // Setup.exe has no per-machine mode: the MSI is the installer
+        Assert.Contains("--noPortable", args);                   // a zip unpacked where a person can write cannot set up a proxy
+        Assert.Equal("PuddleJumper", Value("--packId"));
+        Assert.Equal("0.9.0", Value("--packVersion"));
+        Assert.Equal("PuddleJumper.App.exe", Value("--mainExe"));
+        Assert.Equal("Puddle Jumper", Value("--packTitle"));
+        Assert.Equal("win-x64", Value("--runtime"));
+        Assert.Equal("StartMenuRoot", Value("--shortcuts"));
+        Assert.Equal(request.PublishDir, Value("--packDir"));
+        Assert.Equal(request.OutputDir, Value("--outputDir"));
+        Assert.True(File.Exists(Value("--icon")), "the icon is in the repository");
+        Assert.EndsWith(@"assets\logo-pj\PuddleJumper.ico", Value("--icon"), StringComparison.Ordinal);   // this app's own assets only (AssetOwnershipTests)
+        Assert.EndsWith(".txt", Value("--instLicense"), StringComparison.Ordinal);   // vpk refuses a licence with no extension
+        Assert.EndsWith(".txt", Value("--instReadme"), StringComparison.Ordinal);
+        Assert.DoesNotContain(args, a => a.StartsWith("--sign", StringComparison.Ordinal) || a.StartsWith("--azure", StringComparison.Ordinal));   // signing is #98's, with its own approvals
+        Assert.DoesNotContain("--noInst", args);   // vpk will not make the MSI without Setup.exe: PjPack deletes Setup.exe afterwards
+        for (int i = 1; i < args.Count; i++)
+        {
+            if (args[i].StartsWith("--", StringComparison.Ordinal) && args[i] is not ("--msi" or "--noPortable")) { Assert.False(args[i + 1].StartsWith("--", StringComparison.Ordinal), $"{args[i]} has no value"); }
+        }
+    }
+
+    [Fact]
+    public void TheLicenceAndReadmeAreStagedByteForByte()
+    {
+        PackRequest request = Request("stage");
+        PackPlan.Stage(request);
+        Assert.Equal(File.ReadAllBytes(Repo.File("LICENSE")), File.ReadAllBytes(PackPlan.StagedLicence(request)));
+        Assert.Equal(File.ReadAllBytes(Repo.File(PackFacts.ReadmePath)), File.ReadAllBytes(PackPlan.StagedReadme(request)));
+        PackPlan.Stage(request);   // again, over what is there
+        Assert.Equal(2, Directory.GetFiles(request.StagingDir).Length);
+    }
+
+    [Fact]
+    public void PjPackNeverDownloadsOrInstallsAnythingItself()
+    {
+        // it runs the pinned vpk tool and reads what came out; the MSI is opened read only, never run
+        foreach (string file in Directory.EnumerateFiles(Repo.File("tools/PjPack"), "*.cs"))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string word in new[] { "HttpClient", "WebClient", "System.Net", "msiexec", "runas" })
+            {
+                Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{Path.GetFileName(file)} names {word}");
+            }
+        }
+    }
+}
+
+/// <summary>Fake MSI tables carrying what the real one for 0.9.0 holds (read on 2 Dec 2026 from the MSI vpk 1.2.161 made), so the checks can be tested by changing one thing at a time.</summary>
+internal sealed class FakeMsi : IMsiTables
+{
+    private readonly Dictionary<string, List<Dictionary<string, string>>> _tables = new(StringComparer.Ordinal);
+
+    public static FakeMsi Real(string version = "0.9.0")
+    {
+        FakeMsi msi = new();
+        foreach ((string name, string value) in new[]
+        {
+            ("ALLUSERS", "1"), ("ApplicationFolderName", "PuddleJumper"), ("RustMainExeFileName", "PuddleJumper.App.exe"), ("RustAppVersion", version),
+            ("ProductName", "Puddle Jumper"), ("ProductVersion", version + ".0"), ("Manufacturer", "SGC Labs"),
+        })
+        {
+            msi.Add("Property", ("Property", name), ("Value", value));
+        }
+        msi.Add("CustomAction", ("Action", "SetQuietDefaultInstallFolder"), ("Target", "[ProgramFiles64Folder][ApplicationFolderName]"));
+        msi.Add("CustomAction", ("Action", "SetInstallHookData"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "TARGETDIR"), ("DefaultDir", "b5gpjc8a|Puddle Jumper"));
+        msi.Add("Directory", ("Directory", "dCurrent"), ("Directory_Parent", "INSTALLFOLDER"), ("DefaultDir", "current"));
+        msi.Add("Directory", ("Directory", "dSnow"), ("Directory_Parent", "dCurrent"), ("DefaultDir", "7joijpop|snowflake"));
+        foreach ((string file, string directory) in new[]
+        {
+            ("Update.exe", "INSTALLFOLDER"), ("qge3pox6.exe|Puddle Jumper.exe", "INSTALLFOLDER"), ("gdkopwef.msi|.msi-installed", "INSTALLFOLDER"),
+            ("vsoyq8me.exe|PuddleJumper.App.exe", "dCurrent"), ("chenzhld.exe|PuddleJumper.Elevated.exe", "dCurrent"), ("LICENSE", "dCurrent"),
+            ("v4lzwf9z.md|THIRD-PARTY-NOTICES.md", "dCurrent"), ("xbnr7xaj.txt|THIRD-PARTY-NOTICES-dotnet.txt", "dCurrent"),
+            ("iejnesrr.exe|midway-snowflake.exe", "dSnow"), ("66nhwmki.txt|THIRD-PARTY-NOTICES.txt", "dSnow"), ("jt0mpvay.txt|LICENSE-snowflake.txt", "dSnow"),
+        })
+        {
+            string id = "f" + file.GetHashCode(StringComparison.Ordinal);
+            msi.Add("Component", ("Component", id), ("Directory_", directory));
+            msi.Add("File", ("Component_", id), ("FileName", file));
+        }
+        msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper"));
+        msi.Add("Upgrade", ("UpgradeCode", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}"), ("VersionMax", version + ".0"), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
+        msi.Add("InstallExecuteSequence", ("Action", "UninstallHookDeferred"), ("Condition", "(REMOVE=\"ALL\")"));
+        msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty));
+        return msi;
+    }
+
+    public FakeMsi Add(string table, params (string Column, string Value)[] row)
+    {
+        if (!_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)) { _tables[table] = rows = []; }
+        rows.Add(row.ToDictionary(c => c.Column, c => c.Value, StringComparer.Ordinal));
+        return this;
+    }
+
+    public FakeMsi Without(string table, string column, string value)
+    {
+        _ = _tables[table].RemoveAll(r => r.TryGetValue(column, out string? v) && v == value);
+        return this;
+    }
+
+    public FakeMsi Set(string table, string keyColumn, string key, string column, string value)
+    {
+        foreach (Dictionary<string, string> r in _tables[table].Where(r => r[keyColumn] == key)) { r[column] = value; }
+        return this;
+    }
+
+    public IReadOnlyList<string[]> Rows(string table, params string[] columns) =>
+        _tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)
+            ? [.. rows.Select(r => columns.Select(c => r.GetValueOrDefault(c, string.Empty)).ToArray())]
+            : [];
+}
+
+/// <summary>What <c>tools\PjPack</c> says about a release it has packed: the checks the design relies on, each failing when its fact is not so.</summary>
+public sealed class PjReleaseInspectorTests : IDisposable
+{
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test", Guid.NewGuid().ToString("N")[..8]);
+
+    public PjReleaseInspectorTests() => Directory.CreateDirectory(_scratch);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        try { if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(_scratch)!).Any()) { Directory.Delete(Path.GetDirectoryName(_scratch)!); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>A release folder with a package as vpk makes it and a stand-in for the MSI.</summary>
+    private string Release(string name, string? without = null, string? extra = null, bool setup = false, string version = "0.9.0")
+    {
+        string folder = Path.Combine(_scratch, name);
+        Directory.CreateDirectory(folder);
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(folder, PackFacts.PackageName(version)), ZipArchiveMode.Create))
+        {
+            foreach (string file in PackFacts.LayoutFiles.Append("Squirrel.exe").Where(f => f != without)) { Entry(zip, "lib/app/" + file.Replace('\\', '/'), "x"); }
+            Entry(zip, "PuddleJumper.nuspec", $"<package><metadata><id>PuddleJumper</id><version>{version}</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
+            if (extra is not null) { Entry(zip, extra, "x"); }
+        }
+        File.WriteAllText(Path.Combine(folder, PackFacts.MsiName), "an MSI");
+        if (setup) { File.WriteAllText(Path.Combine(folder, PackFacts.SetupName), "a Setup"); }
+        return folder;
+    }
+
+    private static void Entry(ZipArchive zip, string name, string text)
+    {
+        using StreamWriter writer = new(zip.CreateEntry(name).Open());
+        writer.Write(text);
+    }
+
+    private static IReadOnlyList<string> Problems(string folder, FakeMsi msi, string version = "0.9.0") => ReleaseInspector.Inspect(folder, version, _ => msi).Problems;
+
+    [Fact]
+    public void TheReleaseAsVpkMakesItHasNoProblemAndTheReportSaysWhereItInstalls()
+    {
+        Inspection result = ReleaseInspector.Inspect(Release("good"), "0.9.0", _ => FakeMsi.Real());
+        Assert.Empty(result.Problems);
+        Assert.Contains(result.Report, l => l.Contains("[ProgramFiles64Folder][ApplicationFolderName]", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
+        Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
+        Assert.Contains(@"  current\snowflake\midway-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
+        Assert.Contains(result.Report, l => l.Contains("so that hook runs on an upgrade too", StringComparison.Ordinal));   // why the hook may not remove the proxy
+    }
+
+    [Fact]
+    public void TheMsiPutsEachFileInTheFolderTheAppAndHelperNeedAndNamesTheLongNames()
+    {
+        IReadOnlyList<string> paths = ReleaseInspector.FilePaths(FakeMsi.Real());
+        Assert.Contains(@"current\PuddleJumper.App.exe", paths);
+        Assert.Contains(@"current\snowflake\LICENSE-snowflake.txt", paths);
+        Assert.Contains("Update.exe", paths);
+        Assert.Contains("Puddle Jumper.exe", paths);
+    }
+
+    [Fact]
+    public void SetupExeAndAPortableZipAreProblemsBecauseTheyInstallWhereTheHelperRefuses()
+    {
+        Assert.Contains(Problems(Release("setup", setup: true), FakeMsi.Real()), p => p.Contains("Setup.exe", StringComparison.Ordinal) && p.Contains("never be published", StringComparison.Ordinal));
+        string portable = Release("portable");
+        File.WriteAllText(Path.Combine(portable, "PuddleJumper-win-Portable.zip"), "zip");
+        Assert.Contains(Problems(portable, FakeMsi.Real()), p => p.Contains("Portable.zip", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiThatIsNotPerMachineIsAProblem()
+    {
+        Assert.Contains(Problems(Release("peruser"), FakeMsi.Real().Without("Property", "Property", "ALLUSERS")), p => p.Contains("per-machine", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("peruser2"), FakeMsi.Real().Set("Property", "Property", "ALLUSERS", "Value", "2")), p => p.Contains("per-machine", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnInstallFolderOutsideProgramFilesIsAProblem()
+    {
+        FakeMsi msi = FakeMsi.Real().Set("CustomAction", "Action", "SetQuietDefaultInstallFolder", "Target", "[LocalAppDataFolder][ApplicationFolderName]");
+        Assert.Contains(Problems(Release("local"), msi), p => p.Contains("not Program Files", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AHookThatStartsAnythingButTheMainProgramIsAProblem()
+    {
+        FakeMsi msi = FakeMsi.Real().Set("CustomAction", "Action", "SetUninstallHookData", "Target", "[INSTALLFOLDER]current\\PuddleJumper.Elevated.exe");
+        Assert.Contains(Problems(Release("hook"), msi), p => p.Contains("SetUninstallHookData", StringComparison.Ordinal) && p.Contains("never start the helper", StringComparison.Ordinal));
+        FakeMsi other = FakeMsi.Real().Set("Property", "Property", "RustMainExeFileName", "Value", "PuddleJumper.Elevated.exe");
+        Assert.Contains(Problems(Release("hook2"), other), p => p.Contains("PuddleJumper.Elevated.exe", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnUninstallHookThatRunsOnSomethingOtherThanARemovalIsAProblemBecauseTheDesignAssumesWhenItRuns()
+    {
+        FakeMsi msi = FakeMsi.Real().Set("InstallExecuteSequence", "Action", "UninstallHookDeferred", "Condition", "NOT REMOVE");
+        Assert.Contains(Problems(Release("when"), msi), p => p.Contains("uninstall hook runs on", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("ServiceInstall")]
+    [InlineData("ServiceControl")]
+    [InlineData("LockPermissions")]
+    [InlineData("MsiLockPermissionsEx")]
+    [InlineData("Environment")]
+    public void AnMsiThatInstallsAServiceSetsPermissionsOrChangesTheEnvironmentIsAProblem(string table)
+    {
+        FakeMsi msi = FakeMsi.Real().Add(table, ("Anything", "x"));
+        Assert.Contains(Problems(Release("table-" + table), msi), p => p.Contains(table, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AStartWithWindowsEntryInTheMsiIsAProblemBecauseThatChoiceIsThePersons()
+    {
+        FakeMsi msi = FakeMsi.Real().Add("Registry", ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Run"));
+        Assert.Contains(Problems(Release("run"), msi), p => p.Contains("start-with-Windows", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFileOutsideCurrentThatIsNotVelopacksOwnIsAProblem()
+    {
+        FakeMsi msi = FakeMsi.Real().Add("Component", ("Component", "cStray"), ("Directory_", "INSTALLFOLDER")).Add("File", ("Component_", "cStray"), ("FileName", "stray.dll"));
+        Assert.Contains(Problems(Release("stray"), msi), p => p.Contains("stray.dll", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiWithoutTheHelperOrTheProxyProgramInCurrentIsAProblem()
+    {
+        foreach (string name in new[] { "PuddleJumper.Elevated.exe", "midway-snowflake.exe" })
+        {
+            FakeMsi msi = FakeMsi.Real();
+            string id = msi.Rows("File", "Component_", "FileName").Single(r => r[1].EndsWith(name, StringComparison.Ordinal))[0];
+            _ = msi.Without("File", "Component_", id);
+            Assert.Contains(Problems(Release("lost-" + name), msi), p => p.Contains(name, StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public void APackageMissingTheHelperTheUpdateProgramOrCarryingSymbolsIsAProblem()
+    {
+        Assert.Contains(Problems(Release("pkg1", without: "PuddleJumper.Elevated.exe"), FakeMsi.Real()), p => p.Contains("PuddleJumper.Elevated.exe", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("pkg2", without: "Squirrel.exe"), FakeMsi.Real()), p => p.Contains("Update.exe", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("pkg3", extra: "lib/app/PuddleJumper.App.pdb"), FakeMsi.Real()), p => p.Contains(".pdb", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AReleaseThatIsAnotherVersionOrMissingItsFilesIsAProblem()
+    {
+        Assert.Contains(Problems(Release("version", version: "0.9.1"), FakeMsi.Real("0.9.1"), "0.9.0"), p => p.Contains("not in the release folder", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("msiversion"), FakeMsi.Real("0.8.0")), p => p.Contains("MSI's version", StringComparison.Ordinal));
+        string folder = Release("nomsi");
+        File.Delete(Path.Combine(folder, PackFacts.MsiName));
+        Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.Contains(PackFacts.MsiName, StringComparison.Ordinal));
+        Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), "0.9.0", _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
+    }
+}
