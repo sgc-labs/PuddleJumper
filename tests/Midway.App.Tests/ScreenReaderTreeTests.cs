@@ -28,7 +28,7 @@ public sealed class ScreenReaderTreeTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
-    private static readonly string[] BoxNames = ["Most people at once", "Most data each month, in gigabytes", "Fastest it may send, in megabits a second", "Day of the month the allowance starts again"];
+    private static readonly string[] BoxNames = ["Most people at once", "Most data each month, in gigabytes, sent and received together", "Fastest it may send, in megabits a second", "Day of the month the allowance starts again"];
 
     private sealed record Node(int Depth, string Type, string Name, string Help, string Live, string Status, string Heading, bool Focusable, bool Control, Rect Box)
     {
