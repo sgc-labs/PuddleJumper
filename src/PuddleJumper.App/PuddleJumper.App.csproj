@@ -40,8 +40,15 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- what Explorer's Properties, Task Manager and the installer's list show for the program (Directory.Build.props says Midway for all three apps) -->
+    <Product>Puddle Jumper</Product>
+    <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <!-- what an installer ships, made by `dotnet publish -c Release -p:ReleasePublish=true` (docs\packaging-puddle-jumper.md); a plain build is not affected -->
+  <Import Project="..\Release.Publish.props" />
+  <Import Project="..\PuddleJumper.Publish.targets" />
 
 </Project>

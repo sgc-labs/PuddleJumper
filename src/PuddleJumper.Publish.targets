@@ -1,0 +1,155 @@
+<Project>
+
+  <!-- Puddle Jumper's install layout, made by one command (issues #177, #179; docs\packaging-puddle-jumper.md):
+         dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true
+       The publish folder is what an installer puts, as it is, in the folder the program is installed to. That folder must be one only
+       administrators can change (Program Files): the app starts the helper from beside itself, and both the app (ElevatedLauncher) and the
+       helper (ElevatedEntry) refuse to go on when the folder or any folder above it can be changed by anyone else.
+
+         <install folder>\
+           PuddleJumper.App.exe          the app, with .NET inside (see Release.Publish.props); a few WPF native files sit beside it
+           PuddleJumper.Elevated.exe     the elevated helper, with .NET inside; the app starts it from here by this name
+           snowflake\midway-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
+                                                      and SnowflakeOperations.PinnedExeSha256)
+           snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
+           snowflake\LICENSE-snowflake.txt            the proxy library's licence
+           snowflake\geoip, snowflake\geoip6          Tor's country lists, only when assets\geoip holds an approved pair (below)
+           LICENSE, THIRD-PARTY-NOTICES.md            the GPL and everyone else's licences (copied by PuddleJumper.App.csproj)
+           THIRD-PARTY-NOTICES-dotnet.txt             the licences inside .NET's runtime, from the runtime pack the program was published with
+
+       Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.
+       Every check below stops the publish with the reason; none is skipped quietly. Properties a test (or a release script) may set:
+         PjRequireSnowflake=false   publish a layout without the proxy program (a build machine that has not built it), with a warning
+         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below) -->
+  <PropertyGroup>
+    <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
+    <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)midway-snowflake.exe</PjSnowflakeExe>
+    <PjSnowflakeNotices Condition="'$(PjSnowflakeNotices)' == ''">$(PjSnowflakeFolder)THIRD-PARTY-NOTICES.txt</PjSnowflakeNotices>
+    <PjSnowflakeLicence Condition="'$(PjSnowflakeLicence)' == ''">$(PjSnowflakeFolder)LICENSE-snowflake.txt</PjSnowflakeLicence>
+    <PjSnowflakeSums Condition="'$(PjSnowflakeSums)' == ''">$(PjSnowflakeFolder)SHA256SUMS</PjSnowflakeSums>
+    <PjRequireSnowflake Condition="'$(PjRequireSnowflake)' == ''">true</PjRequireSnowflake>
+    <PjGeoIpFolder Condition="'$(PjGeoIpFolder)' == ''">$(MSBuildThisFileDirectory)..\assets\geoip\</PjGeoIpFolder>
+    <PjHelperProject>$(MSBuildThisFileDirectory)PuddleJumper.Elevated\PuddleJumper.Elevated.csproj</PjHelperProject>
+  </PropertyGroup>
+
+  <!-- the helper is built in the same pass as the app (so its packages are restored with the app's), and its output is not an app reference -->
+  <ItemGroup Condition="'$(ReleasePublish)' == 'true'">
+    <ProjectReference Include="$(PjHelperProject)" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+
+  <!-- Before anything is built: is everything that goes in the layout there, and is it the exact files that were approved? -->
+  <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild" Condition="'$(ReleasePublish)' == 'true'">
+    <PropertyGroup>
+      <_PjHaveExe>false</_PjHaveExe>
+      <_PjHaveExe Condition="Exists('$(PjSnowflakeExe)')">true</_PjHaveExe>
+    </PropertyGroup>
+    <Error Condition="'$(_PjHaveExe)' != 'true' And '$(PjRequireSnowflake)' != 'false'" Code="PJ0001"
+           Text="The proxy program is not there: $(PjSnowflakeExe). Build it with snowflake\build.ps1 (it is checked against snowflake\SHA256SUMS), then publish again. To publish only the app and its helper, add -p:PjRequireSnowflake=false." />
+    <Message Importance="high" Condition="'$(_PjHaveExe)' != 'true' And '$(PjRequireSnowflake)' == 'false'"
+             Text="PJ0002 Publishing without the proxy program: this layout cannot set up a proxy and must not be released." />
+
+    <ReadLinesFromFile File="$(PjSnowflakeSums)" Condition="'$(_PjHaveExe)' == 'true' And Exists('$(PjSnowflakeSums)')">
+      <Output TaskParameter="Lines" ItemName="_PjSumLine" />
+    </ReadLinesFromFile>
+    <PropertyGroup Condition="'$(_PjHaveExe)' == 'true'">
+      <_PjSums>@(_PjSumLine, '|')</_PjSums>
+      <_PjWantExe>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?midway-snowflake\.exe(\||$)').Groups[1].Value)</_PjWantExe>
+      <_PjWantNotices>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?THIRD-PARTY-NOTICES\.txt(\||$)').Groups[1].Value)</_PjWantNotices>
+    </PropertyGroup>
+    <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantExe)' == ''" Code="PJ0003"
+           Text="$(PjSnowflakeSums) does not name midway-snowflake.exe with a SHA-256, so the proxy program cannot be checked." />
+    <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantNotices)' == ''" Code="PJ0004"
+           Text="$(PjSnowflakeSums) does not name THIRD-PARTY-NOTICES.txt with a SHA-256, so the proxy's licences cannot be checked." />
+    <GetFileHash Files="$(PjSnowflakeExe)" Algorithm="SHA256" Condition="'$(_PjHaveExe)' == 'true'">
+      <Output TaskParameter="Hash" PropertyName="_PjHaveExeHash" />
+    </GetFileHash>
+    <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjHaveExeHash)' != '$(_PjWantExe)'" Code="PJ0005"
+           Text="$(PjSnowflakeExe) is not the proxy program that was approved: its SHA-256 is $(_PjHaveExeHash), snowflake\SHA256SUMS says $(_PjWantExe). Rebuild it with snowflake\build.ps1." />
+    <Error Condition="'$(_PjHaveExe)' == 'true' And !Exists('$(PjSnowflakeNotices)')" Code="PJ0006"
+           Text="The proxy program's licences are not there: $(PjSnowflakeNotices). They must be shipped with it. snowflake\build.ps1 writes them." />
+    <GetFileHash Files="$(PjSnowflakeNotices)" Algorithm="SHA256" Condition="'$(_PjHaveExe)' == 'true' And Exists('$(PjSnowflakeNotices)')">
+      <Output TaskParameter="Hash" PropertyName="_PjHaveNoticesHash" />
+    </GetFileHash>
+    <Error Condition="'$(_PjHaveExe)' == 'true' And Exists('$(PjSnowflakeNotices)') And '$(_PjHaveNoticesHash)' != '$(_PjWantNotices)'" Code="PJ0007"
+           Text="$(PjSnowflakeNotices) is not the licence file that was approved (SHA-256 $(_PjHaveNoticesHash), snowflake\SHA256SUMS says $(_PjWantNotices))." />
+    <Error Condition="'$(_PjHaveExe)' == 'true' And !Exists('$(PjSnowflakeLicence)')" Code="PJ0008"
+           Text="The proxy library's licence is not there: $(PjSnowflakeLicence)." />
+
+    <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS (the owner approves a pair by putting it there) -->
+    <PropertyGroup>
+      <_PjHaveGeoIp4>false</_PjHaveGeoIp4>
+      <_PjHaveGeoIp4 Condition="Exists('$(PjGeoIpFolder)geoip')">true</_PjHaveGeoIp4>
+      <_PjHaveGeoIp6>false</_PjHaveGeoIp6>
+      <_PjHaveGeoIp6 Condition="Exists('$(PjGeoIpFolder)geoip6')">true</_PjHaveGeoIp6>
+      <_PjHaveGeoIp>false</_PjHaveGeoIp>
+      <_PjHaveGeoIp Condition="'$(_PjHaveGeoIp4)' == 'true' And '$(_PjHaveGeoIp6)' == 'true'">true</_PjHaveGeoIp>
+    </PropertyGroup>
+    <Error Condition="'$(_PjHaveGeoIp4)' != '$(_PjHaveGeoIp6)'" Code="PJ0009"
+           Text="Only one of the two country lists is in $(PjGeoIpFolder): both geoip and geoip6 are needed, or neither." />
+    <ReadLinesFromFile File="$(PjGeoIpFolder)SHA256SUMS" Condition="'$(_PjHaveGeoIp)' == 'true' And Exists('$(PjGeoIpFolder)SHA256SUMS')">
+      <Output TaskParameter="Lines" ItemName="_PjGeoSumLine" />
+    </ReadLinesFromFile>
+    <PropertyGroup Condition="'$(_PjHaveGeoIp)' == 'true'">
+      <_PjGeoSums>@(_PjGeoSumLine, '|')</_PjGeoSums>
+      <_PjWantGeo4>$([System.Text.RegularExpressions.Regex]::Match('$(_PjGeoSums)', '(?i)\b([0-9a-f]{64})\s+\*?geoip(\||$)').Groups[1].Value)</_PjWantGeo4>
+      <_PjWantGeo6>$([System.Text.RegularExpressions.Regex]::Match('$(_PjGeoSums)', '(?i)\b([0-9a-f]{64})\s+\*?geoip6(\||$)').Groups[1].Value)</_PjWantGeo6>
+    </PropertyGroup>
+    <Error Condition="'$(_PjHaveGeoIp)' == 'true' And ('$(_PjWantGeo4)' == '' Or '$(_PjWantGeo6)' == '')" Code="PJ0010"
+           Text="The country lists are in $(PjGeoIpFolder) but its SHA256SUMS does not name both with a SHA-256: an unapproved pair is never shipped." />
+    <GetFileHash Files="$(PjGeoIpFolder)geoip" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
+      <Output TaskParameter="Hash" PropertyName="_PjHaveGeo4Hash" />
+    </GetFileHash>
+    <GetFileHash Files="$(PjGeoIpFolder)geoip6" Algorithm="SHA256" Condition="'$(_PjHaveGeoIp)' == 'true'">
+      <Output TaskParameter="Hash" PropertyName="_PjHaveGeo6Hash" />
+    </GetFileHash>
+    <Error Condition="'$(_PjHaveGeoIp)' == 'true' And ('$(_PjHaveGeo4Hash)' != '$(_PjWantGeo4)' Or '$(_PjHaveGeo6Hash)' != '$(_PjWantGeo6)')" Code="PJ0011"
+           Text="The country lists in $(PjGeoIpFolder) are not the pair named in its SHA256SUMS." />
+  </Target>
+
+  <!-- After the app is published: the helper beside it, the proxy program and the lists in snowflake\ -->
+  <Target Name="PjPublishLayout" AfterTargets="Publish" Condition="'$(ReleasePublish)' == 'true'">
+    <PropertyGroup>
+      <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
+      <_PjHelperStage>$([MSBuild]::EnsureTrailingSlash($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)helper-publish'))))</_PjHelperStage>
+    </PropertyGroup>
+    <RemoveDir Directories="$(_PjHelperStage)" />
+    <MSBuild Projects="$(PjHelperProject)" Targets="Publish" Properties="PublishDir=$(_PjHelperStage)" />
+    <ItemGroup>
+      <_PjHelperFile Include="$(_PjHelperStage)**" />
+      <_PjHelperNew Include="@(_PjHelperFile)" Condition="!Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+      <_PjHelperShared Include="@(_PjHelperFile)" Condition="Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(_PjHelperNew)" DestinationFiles="@(_PjHelperNew->'$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <!-- the app and the helper carry the same runtime, so a file both have (one of the runtime's own native files) must be the same file: never one that replaces the other's -->
+    <ItemGroup>
+      <_PjAppShared Include="@(_PjHelperShared->'$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    </ItemGroup>
+    <GetFileHash Files="@(_PjHelperShared)" Algorithm="SHA256" Condition="'@(_PjHelperShared)' != ''">
+      <Output TaskParameter="Items" ItemName="_PjHelperSharedHash" />
+    </GetFileHash>
+    <GetFileHash Files="@(_PjAppShared)" Algorithm="SHA256" Condition="'@(_PjAppShared)' != ''">
+      <Output TaskParameter="Items" ItemName="_PjAppSharedHash" />
+    </GetFileHash>
+    <PropertyGroup>
+      <_PjSharedA>@(_PjHelperSharedHash->'%(FileHash)', '|')</_PjSharedA>
+      <_PjSharedB>@(_PjAppSharedHash->'%(FileHash)', '|')</_PjSharedB>
+    </PropertyGroup>
+    <Error Condition="'$(_PjSharedA)' != '$(_PjSharedB)'" Code="PJ0012"
+           Text="The app and its helper both ship a file of the same name that is not the same file, so one would run the other's. Files: @(_PjHelperShared->'%(Filename)%(Extension)', ', ')" />
+
+    <!-- the licences of what is inside the runtime must go with it (THIRD-PARTY-NOTICES.md says so): the runtime pack the program was published with has them -->
+    <ItemGroup>
+      <_PjNetPack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_PjNetPackDir>@(_PjNetPack->'%(PackageDirectory)')</_PjNetPackDir>
+    </PropertyGroup>
+    <Error Condition="'$(_PjNetPackDir)' == '' Or !Exists('$(_PjNetPackDir)\THIRD-PARTY-NOTICES.TXT')" Code="PJ0013"
+           Text=".NET's own licence notices were not found in the runtime pack ($(_PjNetPackDir)), so they cannot be shipped with the runtime." />
+    <Copy SourceFiles="$(_PjNetPackDir)\THIRD-PARTY-NOTICES.TXT" DestinationFiles="$(_PjPublishDir)THIRD-PARTY-NOTICES-dotnet.txt" />
+
+    <Copy SourceFiles="$(PjSnowflakeExe);$(PjSnowflakeNotices);$(PjSnowflakeLicence)" DestinationFolder="$(_PjPublishDir)snowflake\" Condition="'$(_PjHaveExe)' == 'true'" />
+    <Copy SourceFiles="$(PjGeoIpFolder)geoip;$(PjGeoIpFolder)geoip6" DestinationFolder="$(_PjPublishDir)snowflake\" Condition="'$(_PjHaveGeoIp)' == 'true'" />
+  </Target>
+
+</Project>
