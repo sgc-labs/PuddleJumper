@@ -1,0 +1,228 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+
+namespace Midway.Core;
+
+/// <summary>What the Snowflake host says it is doing (midway_snowflake_state).</summary>
+public enum ProxyState
+{
+    /// <summary>A state this version does not know.</summary>
+    Unknown,
+
+    /// <summary>Started, not yet polling for people to help.</summary>
+    Starting,
+
+    /// <summary>Running: polling the broker and helping whoever is sent.</summary>
+    Running,
+
+    /// <summary>Paused by the person.</summary>
+    PausedByUser,
+
+    /// <summary>Paused while the PC runs on battery.</summary>
+    PausedOnBattery,
+
+    /// <summary>Paused because the data cap for this period is used.</summary>
+    PausedByCap,
+
+    /// <summary>Switched off in its settings.</summary>
+    Off,
+
+    /// <summary>The proxy library failed.</summary>
+    Error,
+}
+
+/// <summary>One reading of the Snowflake host's local metrics page. Times are null when the host has none (never, or none due).</summary>
+public sealed record SnowflakeReading
+{
+    /// <summary>The host's state.</summary>
+    public ProxyState State { get; init; }
+
+    /// <summary>People connected through the proxy now.</summary>
+    public long ClientsNow { get; init; }
+
+    /// <summary>The NAT type the proxy found: "unknown" until tested, then "restricted" or "unrestricted".</summary>
+    public string NatType { get; init; } = "unknown";
+
+    /// <summary>Whether the last poll of the Tor Project's broker worked; null before the first poll.</summary>
+    public bool? BrokerOk { get; init; }
+
+    /// <summary>When a broker poll last worked.</summary>
+    public DateTimeOffset? BrokerLastOk { get; init; }
+
+    /// <summary>Whether the Snowflake bridge answered the last check; null before the first check.</summary>
+    public bool? BridgeOk { get; init; }
+
+    /// <summary>When the proxy checks the bridge again after a failure.</summary>
+    public DateTimeOffset? BridgeRetryAt { get; init; }
+
+    /// <summary>Traffic relayed today (local time), in KB, both ways together.</summary>
+    public long DayKB { get; init; }
+
+    /// <summary>Traffic relayed in this cap period, in KB, both ways together.</summary>
+    public long PeriodKB { get; init; }
+
+    /// <summary>Client connections that ended today (local time).</summary>
+    public long DayConnections { get; init; }
+
+    /// <summary>Client connections that ended in this cap period.</summary>
+    public long PeriodConnections { get; init; }
+
+    /// <summary>When this cap period started.</summary>
+    public DateTimeOffset? PeriodStart { get; init; }
+
+    /// <summary>The data cap for a period, in and out together, in KB; 0 for none.</summary>
+    public long CapKB { get; init; }
+
+    /// <summary>Proxy runs started since the host started.</summary>
+    public long Starts { get; init; }
+
+    /// <summary>The host's version, from midway_snowflake_info; empty if absent.</summary>
+    public string Version { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// The Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as <see cref="SnowflakeReading"/>. Only
+/// midway_snowflake_* series are read; a page without midway_snowflake_state is not the host's.
+/// </summary>
+public static class SnowflakeMetrics
+{
+    /// <summary>Said when the page is not the Snowflake host's.</summary>
+    public const string NotHostMessage = "the metrics port has no midway_snowflake_state, so it is not Midway's Snowflake host";
+
+    /// <summary>The page as a reading.</summary>
+    /// <exception cref="FormatException">The page is not the Snowflake host's.</exception>
+    public static SnowflakeReading Parse(string? text)
+    {
+        if (!TryParse(text, out SnowflakeReading? reading)) { throw new FormatException(NotHostMessage); }
+        return reading!;
+    }
+
+    /// <summary>The page as a reading, or false when it is not the Snowflake host's.</summary>
+    public static bool TryParse(string? text, out SnowflakeReading? reading)
+    {
+        reading = null;
+        if (string.IsNullOrEmpty(text)) { return false; }
+        ProxyState? state = null;
+        Dictionary<string, double> plain = new(StringComparer.Ordinal);
+        double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
+        string nat = "unknown", version = string.Empty;
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = raw.Trim();
+            if (line.Length == 0 || line[0] == '#' || !line.StartsWith("midway_snowflake_", StringComparison.Ordinal)) { continue; }
+            if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
+            switch (name)
+            {
+                case "midway_snowflake_state":
+                    if (value >= 1 && labels.TryGetValue("state", out string? s)) { state = StateOf(s); }
+                    break;
+                case "midway_snowflake_nat_type":
+                    if (value >= 1 && labels.TryGetValue("type", out string? t)) { nat = t; }
+                    break;
+                case "midway_snowflake_info":
+                    if (labels.TryGetValue("version", out string? v)) { version = v; }
+                    break;
+                case "midway_snowflake_day_kb":
+                    Add(labels, value, ref dayIn, ref dayOut);
+                    break;
+                case "midway_snowflake_month_kb":
+                    Add(labels, value, ref periodIn, ref periodOut);
+                    break;
+                default:
+                    plain[name] = value;
+                    break;
+            }
+        }
+        if (state is null) { return false; }
+        reading = new SnowflakeReading
+        {
+            State = state.Value,
+            ClientsNow = Whole(plain, "midway_snowflake_clients"),
+            NatType = nat,
+            BrokerOk = Flag(plain, "midway_snowflake_broker_ok"),
+            BrokerLastOk = Time(plain, "midway_snowflake_broker_last_ok_seconds"),
+            BridgeOk = Flag(plain, "midway_snowflake_bridge_ok"),
+            BridgeRetryAt = Time(plain, "midway_snowflake_bridge_retry_at_seconds"),
+            DayKB = (long)Math.Min(long.MaxValue, dayIn + dayOut),
+            PeriodKB = (long)Math.Min(long.MaxValue, periodIn + periodOut),
+            DayConnections = Whole(plain, "midway_snowflake_day_connections"),
+            PeriodConnections = Whole(plain, "midway_snowflake_month_connections"),
+            PeriodStart = Time(plain, "midway_snowflake_period_start_seconds"),
+            CapKB = Whole(plain, "midway_snowflake_cap_kb"),
+            Starts = Whole(plain, "midway_snowflake_proxy_starts"),
+            Version = version,
+        };
+        return true;
+    }
+
+    private static ProxyState StateOf(string name) => name switch
+    {
+        "starting" => ProxyState.Starting,
+        "running" => ProxyState.Running,
+        "paused_user" => ProxyState.PausedByUser,
+        "paused_battery" => ProxyState.PausedOnBattery,
+        "paused_cap" => ProxyState.PausedByCap,
+        "off" => ProxyState.Off,
+        "error" => ProxyState.Error,
+        _ => ProxyState.Unknown,
+    };
+
+    private static void Add(Dictionary<string, string> labels, double value, ref double inKb, ref double outKb)
+    {
+        if (!labels.TryGetValue("dir", out string? dir)) { return; }
+        if (dir == "in") { inKb = Math.Max(0, value); }
+        else if (dir == "out") { outKb = Math.Max(0, value); }
+    }
+
+    private static long Whole(Dictionary<string, double> values, string name) =>
+        values.TryGetValue(name, out double v) ? (long)Math.Clamp(v, 0, long.MaxValue) : 0;
+
+    private static bool? Flag(Dictionary<string, double> values, string name) =>
+        values.TryGetValue(name, out double v) ? (v >= 1 ? true : v == 0 ? false : null) : null;
+
+    private static DateTimeOffset? Time(Dictionary<string, double> values, string name) =>
+        values.TryGetValue(name, out double v) && v > 0 && v < 253402300799 ? DateTimeOffset.FromUnixTimeSeconds((long)v) : null;
+
+    /// <summary>name{label="value",...} number, or name number. Anything else is skipped.</summary>
+    private static bool TrySplit(string line, out string name, out Dictionary<string, string> labels, out double value)
+    {
+        name = string.Empty;
+        labels = new Dictionary<string, string>(StringComparer.Ordinal);
+        value = 0;
+        int i = 0;
+        while (i < line.Length && line[i] != '{' && line[i] != ' ') { i++; }
+        name = line[..i];
+        if (i < line.Length && line[i] == '{')
+        {
+            i++;
+            while (i < line.Length && line[i] != '}')
+            {
+                int eq = line.IndexOf('=', i);
+                if (eq < 0 || eq + 1 >= line.Length || line[eq + 1] != '"') { return false; }
+                string key = line[i..eq].Trim(' ', ',');
+                System.Text.StringBuilder text = new();
+                int j = eq + 2;
+                for (; j < line.Length && line[j] != '"'; j++)
+                {
+                    if (line[j] == '\\' && j + 1 < line.Length)
+                    {
+                        j++;
+                        text.Append(line[j] == 'n' ? '\n' : line[j]);
+                    }
+                    else { text.Append(line[j]); }
+                }
+                if (j >= line.Length) { return false; }
+                labels[key] = text.ToString();
+                i = j + 1;
+                while (i < line.Length && (line[i] == ',' || line[i] == ' ')) { i++; }
+            }
+            if (i >= line.Length) { return false; }
+            i++;   // the closing brace
+        }
+        string rest = line[i..].Trim();
+        int space = rest.IndexOf(' ', StringComparison.Ordinal);
+        string number = space < 0 ? rest : rest[..space];   // a timestamp may follow
+        return double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value) && double.IsFinite(value);
+    }
+}
