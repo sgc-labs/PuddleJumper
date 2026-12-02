@@ -46,6 +46,12 @@ public interface IProxyFiles
     /// <summary>The marker's text, or null when there is none (or it is over 4 KB).</summary>
     string? ReadMarker(string root);
 
+    /// <summary>
+    /// True when the folder holds nothing but what a setup puts in it (the program, the settings file, the marker, the country lists and the data
+    /// folder, none of them a link), so a setup or a removal cut short, which can leave it with no marker, can be finished by a removal. False by default.
+    /// </summary>
+    bool HoldsOnlyOurFiles(string root) => false;
+
     /// <summary>Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.</summary>
     Task RemoveAsync(string root, CancellationToken cancel);
 

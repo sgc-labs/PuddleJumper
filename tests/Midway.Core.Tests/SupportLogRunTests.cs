@@ -370,7 +370,7 @@ public sealed class SupportLogRunTests
             case "folder-others-can-change": env.Problem = "Users can change it"; break;
             default: env.IsAdministrator = false; break;
         }
-        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(args, Allowlist, env));
+        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(args, Allowlist, "Fake.App.exe", env));
         Assert.Empty(env.OpenedFor);   // the log is opened only once the helper has shown it is where and what it must be
     }
 
@@ -379,7 +379,7 @@ public sealed class SupportLogRunTests
     {
         MemoryStore store = new();
         Env env = new(store) { UserSid = "S-1-5-18" };
-        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], Allowlist, env));
+        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], Allowlist, "Fake.App.exe", env));
         Assert.Equal([Folder], env.OpenedFor);   // opened in the helper's own folder, and no other
         Assert.Equal("refused 2026-12-02T10:15Z NotARealAccount\n", store.Text);
         Assert.DoesNotContain("S-1-5", store.Text, StringComparison.Ordinal);
@@ -390,10 +390,10 @@ public sealed class SupportLogRunTests
     public async Task OddRecordsAndAnythingUnforeseenAreLoggedAsThatAndTheHelperStillEndsWithACode()
     {
         MemoryStore odd = new();
-        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], _ => throw new InvalidOperationException(HostileText), new Env(odd)));
+        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], _ => throw new InvalidOperationException(HostileText), "Fake.App.exe", new Env(odd)));
         Assert.Equal("refused 2026-12-02T10:15Z RecordsOdd\n", odd.Text);
         MemoryStore unforeseen = new();
-        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], _ => throw new DivideByZeroException(HostileText), new Env(unforeseen)));
+        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], _ => throw new DivideByZeroException(HostileText), "Fake.App.exe", new Env(unforeseen)));
         Assert.Equal("refused 2026-12-02T10:15Z Unexpected\n", unforeseen.Text);
         AssertNothingHostile(odd.Text + unforeseen.Text);
     }
@@ -406,7 +406,7 @@ public sealed class SupportLogRunTests
         string pipe = ElevatedPipe.NewName();
         await using NamedPipeServerStream server = ElevatedPipe.CreateServer(pipe);
         using CancellationTokenSource limit = new(Wait);
-        Task<int> helper = ElevatedEntry.RunAsync(["--pipe", pipe, "--op", "fake-op"], Allowlist, env, limit.Token);
+        Task<int> helper = ElevatedEntry.RunAsync(["--pipe", pipe, "--op", "fake-op"], Allowlist, "Fake.App.exe", env, limit.Token);
         await server.WaitForConnectionAsync(limit.Token);
         await ElevatedPipe.WriteLineAsync(server, RequestLine("fake-op", ("userSid", Me)), limit.Token);
         await Drain(server, limit.Token);

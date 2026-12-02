@@ -211,6 +211,66 @@ public sealed class SnowflakeWindowsTests
         Assert.True(Directory.Exists(Path.Combine(parent, "Other")));
     }
 
+    [Fact]
+    public void AFolderHoldsOnlyOurFilesWhenItHoldsNothingButWhatASetupPutsInIt()
+    {
+        using TestFolder temp = new();
+        ProxyFolder folder = new();
+        Assert.False(folder.HoldsOnlyOurFiles(temp.Combine("none")));   // not there
+        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // empty: nothing of anyone else's
+        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, GeoIpLists.V4Name, GeoIpLists.V6Name }) { _ = temp.MakeFile(name); }
+        _ = temp.MakeDirectory("data");
+        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));
+        _ = temp.MakeFile("theirs.txt");
+        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // one file that is not a setup's makes it someone else's folder
+    }
+
+    [Fact]
+    public void AFolderWithAnotherFolderOrALinkInPlaceOfOurDataFolderIsNotOnlyOurFiles()
+    {
+        using TestFolder temp = new();
+        ProxyFolder folder = new();
+        _ = temp.MakeDirectory("other");
+        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));
+        using TestFolder second = new();
+        Host.MakeJunction(second.Combine("data"), Environment.SystemDirectory);
+        Assert.False(folder.HoldsOnlyOurFiles(second.Path));   // "data" is a link: never taken for the proxy's own
+        using TestFolder third = new();
+        _ = third.MakeFile("data");
+        Assert.False(folder.HoldsOnlyOurFiles(third.Path));   // and a file where the data folder goes is not it either
+    }
+
+    [ElevatedFact]
+    public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
+    {
+        // At the root of a drive every account may add folders (ProgramData is the same), so one can take the name the proxy's folder above needs.
+        string squatted = @"C:\MidwayTest-" + Guid.NewGuid().ToString("N")[..12];
+        string root = Path.Combine(squatted, "Snowflake");
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        try
+        {
+            _ = Directory.CreateDirectory(squatted);
+            Assert.Null(folder.ParentProblem(root));   // empty and not a link: it can be replaced
+            folder.Create(root, ServiceSid, Files);
+            Assert.Null(AdminOnly.Check(squatted));   // the folder is now an administrator-only one, made at once with its permissions
+            Assert.Equal(Files[SnowflakeLayout.MarkerName], File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.MarkerName)));
+            await folder.RemoveAsync(root, CancellationToken.None);
+            Assert.True(folder.RemoveEmptyParent(root));
+            Assert.False(Directory.Exists(squatted));
+
+            _ = Directory.CreateDirectory(squatted);
+            File.WriteAllText(Path.Combine(squatted, "theirs.txt"), "theirs");
+            Assert.NotNull(folder.ParentProblem(root));   // anything in it, and it is theirs: never touched
+            _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, Files));
+            Assert.True(File.Exists(Path.Combine(squatted, "theirs.txt")));
+            Assert.False(Directory.Exists(root));
+        }
+        finally
+        {
+            if (Directory.Exists(squatted)) { Directory.Delete(squatted, recursive: true); }
+        }
+    }
+
     [ElevatedFact]
     public void AFolderAboveTheProxysThatIsALinkIsNeverFollowedOrRemoved()
     {

@@ -89,7 +89,8 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private SnowflakeSettings _new = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldBytes = [], _newBytes = [];
-        private bool _changed, _running, _wroteConf, _startedByUs;
+        private bool _changed, _running, _wroteConf, _startedByUs, _stopTried;
+        private string _stateBefore = string.Empty;
         private SpeedLimit? _limitNow;
         private string _limitDone = string.Empty;
         private int _pid;
@@ -107,19 +108,19 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
 
         private async Task Check(CancellationToken ct)
         {
-            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null) { throw new InvalidOperationException("No proxy of this name was found."); }
+            if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
             string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
-            if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
-            if (op.Files.FolderProblem(op.Root) is { } problem) { throw new InvalidOperationException(problem); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new InvalidOperationException("The folder was not set up by Midway for this proxy."); }
+            if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)
             {
-                if (!string.Equals(limit.ExePath, Path.Combine(op.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new InvalidOperationException("The speed limit is not for this proxy."); }
+                if (!string.Equals(limit.ExePath, Path.Combine(op.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 _limitNow = limit;
             }
             _oldBytes = op.Conf.Read(op.Root);
-            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out string why)) { throw new InvalidOperationException($"The settings file is not one Midway wrote ({why})."); }
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
             _new = changes.ApplyTo(_current);
             _newBytes = Encoding.ASCII.GetBytes(SnowflakeConf.Write(_new));   // ASCII, no byte-order mark: the proxy refuses one
@@ -134,12 +135,13 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             for (TimeSpan waited = TimeSpan.Zero; waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
                 state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
-                if (state is null) { throw new InvalidOperationException("The proxy's service is gone."); }
+                if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
                 if (!state.EndsWith("_PENDING", StringComparison.Ordinal)) { break; }
                 await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
             }
-            if (state is null || state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("The proxy's service did not settle; nothing was changed."); }
+            if (state is null || state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             _running = state is "RUNNING" or "PAUSED";
+            _stateBefore = state;
             _pid = await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false);
         }
 
@@ -218,6 +220,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         {
             if (changes.Enabled == false)
             {
+                _stopTried = true;   // before the call: a stop that fails part-way is put back by starting the proxy again
                 await _service.StopAsync(op.Service, ct).ConfigureAwait(false);   // off: stopped, and it no longer starts with Windows
                 return;
             }
@@ -240,6 +243,22 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private async Task UndoApply(CancellationToken ct)
         {
             if (_startedByUs) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
+            if (!_stopTried) { return; }
+            // The stop was sent and did not finish in time (or the step failed some other way after it): a proxy that was running is running again, as it was.
+            string? now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            for (TimeSpan waited = TimeSpan.Zero; now is not null && now.EndsWith("_PENDING", StringComparison.Ordinal) && waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
+            {
+                await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+                now = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            if (_stateBefore == "RUNNING" && now == "STOPPED")
+            {
+                _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
+                string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
+                if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start again: {why}."); }
+            }
+            else if (_stateBefore == "PAUSED" && now != "PAUSED") { throw new InvalidOperationException("A paused proxy cannot be put back paused."); }
+            else if (now is null || now.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("The proxy's state could not be put back."); }
         }
 
         private async Task<bool> TookAsync(CancellationToken ct)

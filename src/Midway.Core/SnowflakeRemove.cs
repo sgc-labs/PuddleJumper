@@ -51,19 +51,22 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
             _hasRoot = remove.Files.Exists(remove.Root);
             if (_hasRoot)
             {
-                if (remove.Files.FolderProblem(remove.Root) is { } problem) { throw new InvalidOperationException(problem); }
-                if (!SnowflakeLayout.MarkerIsFor(remove.Files.ReadMarker(remove.Root), remove.Service)) { throw new InvalidOperationException("The folder was not set up by Midway for this proxy."); }
+                if (remove.Files.FolderProblem(remove.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+                // A setup or a removal cut short (power, a kill) can leave the folder with no marker. It is still this proxy's when it is where the proxy's goes,
+                // nobody else can change it (checked above), it has no marker at all (a marker for another proxy is refused), and nothing but what a setup puts in it is there.
+                string? marker = remove.Files.ReadMarker(remove.Root);
+                if (!SnowflakeLayout.MarkerIsFor(marker, remove.Service) && !(marker is null && remove.Files.HoldsOnlyOurFiles(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
             if (_hasService)
             {
                 ScResult config = await remove.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(remove.Service), ct).ConfigureAwait(false);
                 string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
-                if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
+                if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             if (remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)) is { } limit)
             {
-                if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new InvalidOperationException("The speed limit is not for this proxy."); }
+                if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 _hasLimit = true;
             }
             _hasSource = remove.Events.KindOf(remove.Service) == EventSourceKind.Own;   // another program's source of this name is never counted or removed

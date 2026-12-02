@@ -71,7 +71,7 @@ public sealed class SnowflakeSpeedLimitTests
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
         ElevatedResult r = await SetUpAsync(pc, 5);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.SpeedLimitInTheWay, r.Why);
         Assert.Null(pc.ServiceState);
         Assert.Equal(1, pc.Limits[Name].BitsPerSecond);
     }
@@ -155,7 +155,7 @@ public sealed class SnowflakeSpeedLimitTests
         Assert.False(r.Done);
         Assert.Equal(confBefore, pc.Folder[SnowflakeLayout.ConfName]);
         Assert.Equal(stateBefore, pc.ServiceState);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
         Assert.Equal(new SpeedLimit(@"C:\Other\x.exe", 1), pc.Limits[Name]);
     }
 
@@ -175,7 +175,7 @@ public sealed class SnowflakeSpeedLimitTests
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
         ElevatedResult r = await RunAsync(Remove(pc));
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
         Assert.Equal("RUNNING", pc.ServiceState);
         Assert.NotNull(pc.FolderRoot);
         Assert.Single(pc.Limits);
