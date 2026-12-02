@@ -135,6 +135,9 @@ public sealed partial class WindowLookTests
             ["TrayIconPainter.cs"] = "as TrayIconImage.cs",
             ["TrayLook.cs"] = "as TrayIconImage.cs",
             ["TrayMarkSet.cs"] = "as TrayIconImage.cs",
+            ["HistoryPalette.cs"] = "the History charts' colours, in one place: blue and yellow worked out from the window's text colour, 3 to 1 or better on both themes, and Windows' own colours in high contrast (HistoryViewsTests)",
+            ["MonthChartView.cs"] = "draws the 12-month chart in HistoryPalette's colours only, so high contrast gets Windows' own",
+            ["CalendarView.cs"] = "draws the calendar's days in HistoryPalette's colours only, so high contrast gets Windows' own",
         };
         List<string> found = [];
         foreach (string file in Sources("*.cs"))
