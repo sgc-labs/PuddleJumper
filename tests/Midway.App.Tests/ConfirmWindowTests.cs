@@ -44,9 +44,9 @@ public sealed class ConfirmWindowTests
         Assert.False(w.Chosen);
         Click(w.AYes);
         Assert.True(w.Chosen);
-        Assert.NotEqual(false, Looks.DialogEndedByKey(new PjConfirm("Remove it?", "Remove the proxy", "Keep it"), Looks.Esc));
+        Assert.True(Looks.DialogEndedByKey(new PjConfirm("Remove it?", "Remove the proxy", "Keep it"), Looks.Esc));
         PjConfirm entered = new("Remove it?", "Remove the proxy", "Keep it");
-        Assert.NotEqual(false, Looks.DialogEndedByKey(entered, Looks.Enter));
+        Assert.True(Looks.DialogEndedByKey(entered, Looks.Enter));
         Assert.False(entered.Chosen);                            // Enter said no
     });
 

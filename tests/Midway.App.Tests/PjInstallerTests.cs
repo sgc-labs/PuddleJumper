@@ -199,14 +199,13 @@ public sealed class PjInstallerFactsTests
 /// <summary>What <c>tools\PjPack</c> checks before it packs and the command it gives vpk.</summary>
 public sealed class PjPackPlanTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder: a shared parent was deleted by one class while another made its folder in it
 
     public PjPackPlanTests() => Directory.CreateDirectory(_scratch);
 
     public void Dispose()
     {
         try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        try { if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(_scratch)!).Any()) { Directory.Delete(Path.GetDirectoryName(_scratch)!); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     private PackRequest Request(string name = "good", string version = "0.9.0")
@@ -429,14 +428,13 @@ internal sealed class FakeMsi : IMsiTables
 /// <summary>What <c>tools\PjPack</c> says about a release it has packed: the checks the design relies on, each failing when its fact is not so.</summary>
 public sealed class PjReleaseInspectorTests : IDisposable
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test", Guid.NewGuid().ToString("N")[..8]);
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder: a shared parent was deleted by one class while another made its folder in it
 
     public PjReleaseInspectorTests() => Directory.CreateDirectory(_scratch);
 
     public void Dispose()
     {
         try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-        try { if (!Directory.EnumerateFileSystemEntries(Path.GetDirectoryName(_scratch)!).Any()) { Directory.Delete(Path.GetDirectoryName(_scratch)!); } } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
     /// <summary>A release folder with a package as vpk makes it and a stand-in for the MSI.</summary>

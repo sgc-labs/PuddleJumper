@@ -227,8 +227,22 @@ public sealed class WindowAccessTests
         Assert.True(AccessKeyManager.IsKeyRegistered(source, Looks.Enter.ToString()));
         Assert.True(AccessKeyManager.IsKeyRegistered(source, Looks.Esc.ToString()));
         w.Close();
-        Assert.NotEqual(false, Looks.DialogEndedByKey(About(), Looks.Esc));    // typed for real: it ends (null: the desktop would not activate it)
-        Assert.NotEqual(false, Looks.DialogEndedByKey(About(), Looks.Enter));  // Close has the keyboard, so Enter presses it
+        Assert.True(Looks.DialogEndedByKey(About(), Looks.Esc));    // typed as the keyboard does: it ends
+        Assert.True(Looks.DialogEndedByKey(About(), Looks.Enter));  // Close has the keyboard, so Enter presses it
+    });
+
+    [Fact]
+    public void ATypedKeyThatIsNotEnterOrEscDoesNotCloseAWindowSoTheKeyTestsCanFail() => Sta.Run(() =>
+    {
+        Assert.False(Looks.DialogEndedByKey(About(), 'x'));              // the helper says false when the key did nothing: a key test is never vacuous
+        PjSettings w = Settings();
+        w.RunSave = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false));   // never the real helper
+        w.APeople.Text = "25";
+        _ = w.APeople.Focus();
+        Looks.ShowOutOfSight(w);
+        Looks.Type(w, Looks.Enter);                                       // Enter is control text: the number box leaves it, so it types nothing into the box
+        Assert.Equal("25", w.APeople.Text);
+        w.Close();
     });
 
     [Fact]
@@ -239,7 +253,7 @@ public sealed class WindowAccessTests
         List<IReadOnlyDictionary<string, JsonElement>> saved = [];
         cancelled.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         cancelled.APeople.Text = "25";
-        Assert.NotEqual(false, Looks.DialogEndedByKey(cancelled, Looks.Esc));
+        Assert.True(Looks.DialogEndedByKey(cancelled, Looks.Esc));
         Assert.Empty(saved);                                           // Esc is Cancel: nothing was sent
         PjSettings w = Settings();
         Assert.True(w.ASave.IsDefault);
@@ -248,9 +262,8 @@ public sealed class WindowAccessTests
         w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         w.APeople.Text = "25";
         _ = w.APeople.Focus();                                         // typing in a number box, Enter saves
-        bool? ended = Looks.DialogEndedByKey(w, Looks.Enter);
-        Assert.NotEqual(false, ended);
-        if (ended is true) { Assert.Equal(25, Assert.Single(saved)["capacity"].GetInt32()); }   // Enter pressed Save
+        Assert.True(Looks.DialogEndedByKey(w, Looks.Enter));
+        Assert.Equal(25, Assert.Single(saved)["capacity"].GetInt32());   // Enter pressed Save
     });
 
     [Fact]
