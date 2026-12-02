@@ -23,6 +23,14 @@
             <TextBox x:Name="ADay" Width="48" Padding="6,4" Margin="10,0,0,0" AutomationProperties.Name="Day of the month the allowance starts again" />
         </StackPanel>
 
+        <CheckBox x:Name="ALimitSpeed" Margin="0,20,0,0" Content="Limit how fast it can send" />
+        <StackPanel Orientation="Horizontal" Margin="26,8,0,0">
+            <TextBox x:Name="ASpeed" Width="64" Padding="6,4" AutomationProperties.Name="Fastest it may send, in megabits a second" />
+            <TextBlock Text="megabits a second, at most" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.75" />
+        </StackPanel>
+        <TextBlock x:Name="ASpeedNote" Margin="26,6,0,0" TextWrapping="Wrap" Opacity="0.75"
+                   Text="Only what the proxy itself sends is slowed down, never the rest of your internet. 10 is gentle on most home connections." />
+
         <CheckBox x:Name="APause" Margin="0,20,0,0" Content="Pause while this PC is running on battery" />
 
         <TextBlock x:Name="AProblem" Margin="0,18,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"

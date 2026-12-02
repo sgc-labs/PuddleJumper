@@ -12,12 +12,16 @@ namespace Midway.Core;
 public sealed class SnowflakeSettingsForm
 {
     private readonly SnowflakeSettings _original;
+    private readonly int _originalSpeed;
 
     /// <summary>The form for the settings now in use.</summary>
-    public SnowflakeSettingsForm(SnowflakeSettings original)
+    public SnowflakeSettingsForm(SnowflakeSettings original, int speedMbit = 0)
     {
         ArgumentNullException.ThrowIfNull(original);
         _original = original;
+        _originalSpeed = Math.Max(0, speedMbit);
+        LimitSpeed = _originalSpeed > 0;
+        SpeedMbit = _originalSpeed > 0 ? _originalSpeed : 10;
         LimitPeople = original.Capacity > 0;
         People = original.Capacity > 0 ? original.Capacity : 10;
         LimitMonth = original.CapGB > 0;
@@ -41,6 +45,12 @@ public sealed class SnowflakeSettingsForm
     /// <summary>The day of the month the allowance starts again, from 1 to 28.</summary>
     public int MonthStartsOnDay { get; set; }
 
+    /// <summary>Whether the most it may send is limited (off means no limit).</summary>
+    public bool LimitSpeed { get; set; }
+
+    /// <summary>The most it may send, in megabits a second, from 1 to 10000 (when limited).</summary>
+    public int SpeedMbit { get; set; }
+
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
@@ -49,6 +59,7 @@ public sealed class SnowflakeSettingsForm
         LimitPeople && People is < 1 or > 200 ? "Choose between 1 and 200 people at once, or turn the limit off."
         : LimitMonth && MonthGB is < 1 or > 999999 ? "Choose a monthly amount from 1 GB up, or turn the limit off."
         : MonthStartsOnDay is < 1 or > 28 ? "The month can start on any day from 1 to 28."
+        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Choose a speed from 1 megabit a second up, or turn the limit off."
         : null;
 
     /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
@@ -62,6 +73,8 @@ public sealed class SnowflakeSettingsForm
         if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
         if (MonthStartsOnDay != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(MonthStartsOnDay); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
+        int speed = LimitSpeed ? SpeedMbit : 0;
+        if (speed != _originalSpeed) { changes["rateMbit"] = JsonSerializer.SerializeToElement(speed); }
         return changes.Count == 0 ? null : changes;
     }
 

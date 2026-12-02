@@ -23,8 +23,7 @@ public interface IProxyStatus
 }
 
 /// <summary>
-/// Changes a Snowflake proxy's settings without restarting its service (a port of tools\Snowflake-Settings.ps1, minus the speed
-/// limit). The file is rewritten, the running proxy is asked to read it again, and the change counts as done only when the proxy's
+/// Changes a Snowflake proxy's settings without restarting its service (a port of tools\Snowflake-Settings.ps1). The file is rewritten, the running proxy is asked to read it again, and the change counts as done only when the proxy's
 /// own status page shows the new file's SHA-256 (it shows it once it has taken the file; a file it refuses leaves the old one's).
 /// Any failure puts back, newest first, what was changed.
 /// </summary>
@@ -37,7 +36,7 @@ public interface IProxyStatus
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
-    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-settings";
@@ -48,7 +47,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
     /// <summary>How long the proxy has to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "pauseOnBattery", "enabled"];
+    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "pauseOnBattery", "enabled", "rateMbit"];
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -63,13 +62,16 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             args.ContainsKey("capGB") ? ElevatedArgs.Number(args, "capGB") : null,
             args.ContainsKey("capDay") ? ElevatedArgs.Number(args, "capDay") : null,
             args.ContainsKey("pauseOnBattery") ? ElevatedArgs.Bool(args, "pauseOnBattery") : null,
-            args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null);
+            args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null,
+            args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null);
+        if (changes.RateMbit is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
+        if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
         _ = SnowflakeConf.Write(changes.ApplyTo(SnowflakeSettings.Default(SnowflakePorts.Lowest)));   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));         // and for a name that is not plain
         return new Run(this, changes).Steps();
     }
 
-    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? PauseOnBattery, bool? Enabled)
+    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null)
     {
         public SnowflakeSettings ApplyTo(SnowflakeSettings s) => s with
         {
@@ -88,6 +90,8 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private SnowflakeSettings _new = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldBytes = [], _newBytes = [];
         private bool _changed, _running, _wroteConf, _startedByUs;
+        private SpeedLimit? _limitNow;
+        private string _limitDone = string.Empty;
         private int _pid;
         private string _typeWas = string.Empty;
 
@@ -96,6 +100,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             new("Checking this is your proxy", Check, Checks: true),
             new("Waiting for the proxy to be ready", Settle, Checks: true),
             new("Saving your settings", Save, Restore),
+            new("Setting how fast it can send", Limit, UndoLimit),
             new("Setting whether it starts with Windows", StartType, UndoStartType),
             new("Making the proxy use them", Apply, UndoApply),
         ];
@@ -108,6 +113,11 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
             if (op.Files.FolderProblem(op.Root) is { } problem) { throw new InvalidOperationException(problem); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new InvalidOperationException("The folder was not set up by Midway for this proxy."); }
+            if (changes.RateMbit is not null && op.Limits!.Find(SnowflakeProxy.SpeedLimitName(op.Service)) is { } limit)
+            {
+                if (!string.Equals(limit.ExePath, Path.Combine(op.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new InvalidOperationException("The speed limit is not for this proxy."); }
+                _limitNow = limit;
+            }
             _oldBytes = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out string why)) { throw new InvalidOperationException($"The settings file is not one Midway wrote ({why})."); }
             _current = current!;
@@ -147,6 +157,43 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             op.Conf.Write(op.Root, _oldBytes);
             _wroteConf = false;
             if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking the proxy to read its old settings again", ct).ConfigureAwait(false); }
+        }
+
+        private Task Limit(CancellationToken ct)
+        {
+            if (changes.RateMbit is not { } mbit) { return Task.CompletedTask; }
+            string name = SnowflakeProxy.SpeedLimitName(op.Service);
+            long want = mbit * 1_000_000L;
+            if (_limitNow is null)
+            {
+                if (want == 0) { return Task.CompletedTask; }
+                _limitDone = "made";
+                op.Limits!.Create(name, Path.Combine(op.Root, SnowflakeLayout.ExeName), want);
+            }
+            else if (want == 0)
+            {
+                _limitDone = "removed";
+                op.Limits!.Remove(name);
+            }
+            else if (_limitNow.BitsPerSecond != want)
+            {
+                _limitDone = "changed";
+                op.Limits!.SetRate(name, want);
+            }
+            return Task.CompletedTask;
+        }
+
+        private Task UndoLimit(CancellationToken ct)
+        {
+            string name = SnowflakeProxy.SpeedLimitName(op.Service);
+            switch (_limitDone)
+            {
+                case "made": op.Limits!.Remove(name); break;
+                case "removed" when op.Limits!.Find(name) is null: op.Limits.Create(name, _limitNow!.ExePath, _limitNow.BitsPerSecond); break;   // not when the removal itself failed and the limit is still there
+                case "changed": op.Limits!.SetRate(name, _limitNow!.BitsPerSecond); break;
+            }
+            _limitDone = string.Empty;
+            return Task.CompletedTask;
         }
 
         private async Task StartType(CancellationToken ct)
@@ -218,6 +265,8 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
     private IProxyFiles Files => files;
 
     private IProxyConf Conf => conf;
+
+    private ISpeedLimits? Limits => limits;
 
     private IProxyStatus Status => status;
 

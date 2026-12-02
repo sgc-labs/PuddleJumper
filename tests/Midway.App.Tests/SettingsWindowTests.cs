@@ -96,6 +96,20 @@ public sealed class SettingsWindowTests
     });
 
     [Fact]
+    public void AnEditedSpeedIsSavedWithoutAWarning() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        w.ALimitSpeed.IsChecked = true;
+        w.ASpeed.Text = "6";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(6, p.Saved.Single()["rateMbit"].GetInt32());
+        Assert.Empty(p.Asked);
+    });
+
+    [Fact]
     public void ChangingHowManyPeopleAfterAYesIsSaved() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

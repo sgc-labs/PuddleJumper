@@ -15,7 +15,8 @@ namespace Midway.Core;
 /// <param name="root">The proxy's folder.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
-public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
+/// <param name="limits">The PC's speed limits, or null to leave them.</param>
+public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-remove";
@@ -34,13 +35,14 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
     private sealed class Run(SnowflakeRemove remove)
     {
         private readonly SnowflakeService _service = new(remove.Sc, remove.Delay);
-        private bool _hasRoot, _hasService, _hasSource;
+        private bool _hasRoot, _hasService, _hasSource, _hasLimit;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking that this proxy is yours to remove", Check, Checks: true),
             new("Stopping and removing the proxy's service", RemoveService, Irreversible: true),
             new("Removing its record of what happens", RemoveSource, Irreversible: true),
+            new("Removing its speed limit", RemoveLimit, Irreversible: true),
             new("Removing the proxy's folder", RemoveFolder, Irreversible: true),
         ];
 
@@ -59,6 +61,11 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
                 string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
             }
+            if (remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)) is { } limit)
+            {
+                if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new InvalidOperationException("The speed limit is not for this proxy."); }
+                _hasLimit = true;
+            }
             _hasSource = remove.Events.KindOf(remove.Service) == EventSourceKind.Own;   // another program's source of this name is never counted or removed
         }
 
@@ -67,6 +74,12 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
         private Task RemoveSource(CancellationToken ct)
         {
             if (_hasSource) { _ = remove.Events.RemoveOwn(remove.Service); }
+            return Task.CompletedTask;
+        }
+
+        private Task RemoveLimit(CancellationToken ct)
+        {
+            if (_hasLimit) { remove.Limits!.Remove(SnowflakeProxy.SpeedLimitName(remove.Service)); }
             return Task.CompletedTask;
         }
 
@@ -84,4 +97,6 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
     private string Service => service;
 
     private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
+
+    private ISpeedLimits? Limits => limits;
 }

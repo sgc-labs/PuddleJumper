@@ -24,6 +24,29 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
+    public void ASpeedIsSentOnlyWhenItChanges()
+    {
+        SnowflakeSettingsForm same = new(Now, 8);
+        Assert.True(same.LimitSpeed);
+        Assert.Equal(8, same.SpeedMbit);
+        Assert.Null(same.Changes());
+        same.SpeedMbit = 20;
+        Assert.Equal(20, same.Changes()!["rateMbit"].GetInt32());
+        same.LimitSpeed = false;
+        Assert.Equal(0, same.Changes()!["rateMbit"].GetInt32());
+        SnowflakeSettingsForm none = new(Now);
+        Assert.False(none.LimitSpeed);
+        Assert.Null(none.Changes());
+        none.LimitSpeed = true;
+        Assert.Equal(10, none.Changes()!["rateMbit"].GetInt32());
+        none.SpeedMbit = 0;
+        Assert.Contains("speed", none.Problem, StringComparison.Ordinal);
+        none.SpeedMbit = 10001;
+        Assert.NotNull(none.Problem);
+        Assert.Null(none.Changes());
+    }
+
+    [Fact]
     public void NoLimitOnPeopleIsZero()
     {
         SnowflakeSettingsForm f = new(Now with { Capacity = 0 });

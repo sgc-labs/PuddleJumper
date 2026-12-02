@@ -22,8 +22,9 @@ namespace Midway.Core;
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="random">Chooses the port (replaceable in tests).</param>
 /// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
+/// <param name="limits">The PC's speed limits, or null when none can be made.</param>
 public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
-    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-setup";
@@ -39,22 +40,25 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"]);
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit");
         string userSid = ElevatedArgs.Text(args, "userSid");
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
         SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
         _ = SnowflakeConf.Write(settings);   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
-        return new Run(this, userSid, settings).Steps();
+        int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
+        if (rate is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
+        if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
+        return new Run(this, userSid, settings, rate).Steps();
     }
 
-    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings)
+    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit)
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -62,6 +66,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             new("Setting up the proxy", MakeService, UndoService),
             new("Setting up its record of what happens", MakeSource, UndoSource),
             new("Putting the proxy in its own folder", MakeFolder, UndoFolder),
+            .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             new("Letting you start and pause it", GrantUser),
             new("Starting the proxy", Start, ct => _service.StopAsync(setup.Service, ct)),
         ];
@@ -72,6 +77,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             if (setup.Files.Exists(setup.Root)) { throw new InvalidOperationException("The proxy's folder exists already."); }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new InvalidOperationException("An event log source of this name exists already."); }
             if (setup.Files.ParentProblem(setup.Root) is { } problem) { throw new InvalidOperationException(problem); }
+            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new InvalidOperationException("A speed limit of this name exists already."); }
             _exe = setup.Exe.Read();
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
             CheckBesideThisPc(out List<int> taken);
@@ -135,6 +141,19 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
 
         private Task UndoFolder(CancellationToken ct) => _folderMade ? setup.Files.RemoveAsync(setup.Root, ct) : Task.CompletedTask;
 
+        private Task MakeLimit(CancellationToken ct)
+        {
+            _limitMade = true;   // before the call, so a limit half-made by a failure is still taken away
+            setup.Limits!.Create(SnowflakeProxy.SpeedLimitName(setup.Service), Path.Combine(setup.Root, SnowflakeLayout.ExeName), rateMbit * 1_000_000L);
+            return Task.CompletedTask;
+        }
+
+        private Task UndoLimit(CancellationToken ct)
+        {
+            if (_limitMade) { setup.Limits!.Remove(SnowflakeProxy.SpeedLimitName(setup.Service)); }
+            return Task.CompletedTask;
+        }
+
         private async Task GrantUser(CancellationToken ct)
         {
             ScResult shown = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
@@ -165,6 +184,8 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     private IProxyRuntime Runtime => runtime;
 
     private IPcInventory? Inventory => inventory;
+
+    private ISpeedLimits? Limits => limits;
 
     private ISnowflakeExeSource Exe => exe;
 

@@ -19,11 +19,12 @@ public static class SnowflakeOperations
         RegistryEventSources events = new();
         ProxyFolder files = new();
         string root = SnowflakeProxy.RootPath;
+        WindowsSpeedLimits limits = new();
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: new WindowsPcInventory()),
-            new SnowflakeRemove(sc, events, files, root),
-            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root),
+            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: new WindowsPcInventory(), limits: limits),
+            new SnowflakeRemove(sc, events, files, root, limits: limits),
+            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);
     }

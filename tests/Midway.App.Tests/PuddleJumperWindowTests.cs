@@ -317,9 +317,10 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         SnowflakeSettings? shown = null;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ShowSettings = s => { shown = s; return true; } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ShowSettings = (s, _) => { shown = s; return true; }, ReadSpeedMbit = () => 0 };
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => shown is not null));
         Assert.Equal(7, shown!.Capacity);
         w.Apply(null, Taken.AddSeconds(5));
         Assert.Equal("Set up", w.AAction.Content);   // removed through the window: nothing is set up now
@@ -331,7 +332,7 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         bool opened = false;
-        var w = new PjWindow { ReadSettings = () => null, ShowSettings = _ => { opened = true; return false; } };
+        var w = new PjWindow { ReadSettings = () => null, ShowSettings = (_, _) => { opened = true; return false; } };
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);

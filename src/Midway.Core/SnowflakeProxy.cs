@@ -16,6 +16,12 @@ public static class SnowflakeProxy
     /// <summary>The Windows service's name.</summary>
     public const string ServiceName = "MidwaySnowflake";
 
+    /// <summary>The most a speed limit may be set to, in megabits a second.</summary>
+    public const int MostMbit = 10000;
+
+    /// <summary>The name of the speed limit for a service: each service its own, so a test never touches the real one's.</summary>
+    public static string SpeedLimitName(string service) => "Midway-" + service;
+
     /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
     internal const int MostConfBytes = 4096, MostPageBytes = 1 << 20;
 

@@ -69,3 +69,24 @@ public interface ISnowflakeExeSource
     /// <summary>The program's bytes, read once from a place only administrators can change; throws when it cannot be used.</summary>
     byte[] Read();
 }
+
+/// <summary>A speed limit on a program: the program it is for, and the most it may send, in bits a second.</summary>
+/// <param name="ExePath">The program the limit applies to.</param>
+/// <param name="BitsPerSecond">The most it may send.</param>
+public sealed record SpeedLimit(string ExePath, long BitsPerSecond);
+
+/// <summary>The PC's speed limits (Windows QoS policies made on this PC), by name.</summary>
+public interface ISpeedLimits
+{
+    /// <summary>The limit of this name made on this PC, or null when there is none.</summary>
+    SpeedLimit? Find(string name);
+
+    /// <summary>Makes a limit; fails when one of this name exists.</summary>
+    void Create(string name, string exePath, long bitsPerSecond);
+
+    /// <summary>Changes the most a limit allows.</summary>
+    void SetRate(string name, long bitsPerSecond);
+
+    /// <summary>Removes the limit of this name made on this PC.</summary>
+    void Remove(string name);
+}

@@ -17,13 +17,15 @@ public partial class SettingsWindow : Window
     private readonly SnowflakeSettingsForm _form;
     private readonly CancellationToken _closed;
     private bool _busy;
+    private readonly bool _speedKnown;
 
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="current">The settings the proxy uses now.</param>
-    public SettingsWindow(SnowflakeSettings current)
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0)
     {
         ArgumentNullException.ThrowIfNull(current);
-        _form = new SnowflakeSettingsForm(current);
+        _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
+        _speedKnown = speedMbit is not null;
         InitializeComponent();
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -32,9 +34,12 @@ public partial class SettingsWindow : Window
         ALimitMonth.IsChecked = _form.LimitMonth;
         AGB.Text = _form.MonthGB.ToString(CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
+        ALimitSpeed.IsChecked = _form.LimitSpeed;
+        ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
         ALimitPeople.Click += (_, _) => Sync();
         ALimitMonth.Click += (_, _) => Sync();
+        ALimitSpeed.Click += (_, _) => Sync();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemove.Click += async (_, _) => await RemoveAsync();
         Closed += (_, _) =>
@@ -67,6 +72,9 @@ public partial class SettingsWindow : Window
         APeople.IsEnabled = ALimitPeople.IsChecked == true;
         AGB.IsEnabled = ALimitMonth.IsChecked == true;
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
+        ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
+        ALimitSpeed.IsEnabled = _speedKnown;
+        if (!_speedKnown) { ASpeedNote.Text = "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again."; }
     }
 
     /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
@@ -75,6 +83,9 @@ public partial class SettingsWindow : Window
         _form.LimitPeople = ALimitPeople.IsChecked == true;
         _form.LimitMonth = ALimitMonth.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
+        _form.LimitSpeed = ALimitSpeed.IsChecked == true;
+        bool speedOk = TryNumber(ASpeed.Text, out int speed);
+        _form.SpeedMbit = speedOk ? speed : 0;
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
         bool peopleOk = TryNumber(APeople.Text, out int people);
         bool gbOk = TryNumber(AGB.Text, out int gb);

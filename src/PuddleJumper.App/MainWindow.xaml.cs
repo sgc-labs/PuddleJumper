@@ -225,7 +225,7 @@ public partial class MainWindow : Window
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel);
 
-    private void OnSettings(object sender, RoutedEventArgs e)
+    private async void OnSettings(object sender, RoutedEventArgs e)
     {
         if (_acting) { return; }
         SnowflakeSettings? current = ReadSettings();
@@ -234,7 +234,11 @@ public partial class MainWindow : Window
             Note("The proxy's settings could not be read.");
             return;
         }
-        if (ShowSettings(current)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
+        _acting = true;
+        int? speed;
+        try { speed = await Task.Run(ReadSpeedMbit); }   // Windows' management interface can take seconds: never on the window's thread
+        finally { _acting = false; }
+        if (ShowSettings(current, speed)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
         _ = AskAsync();
     }
 
@@ -253,12 +257,26 @@ public partial class MainWindow : Window
         }
     };
 
-    /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
-    internal Func<SnowflakeSettings, bool> ShowSettings { get; set; } = null!;
-
-    private bool ShowSettingsWindow(SnowflakeSettings current)
+    /// <summary>The speed limit now in force, in whole megabits a second (0 for none), or null when it cannot be read; a test swaps it.</summary>
+    internal Func<int?> ReadSpeedMbit { get; set; } = () =>
     {
-        SettingsWindow window = new(current) { Owner = this };
+        try
+        {
+            SpeedLimit? limit = new WindowsSpeedLimits().Find(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName));
+            return limit is null ? 0 : (int)Math.Min(SnowflakeProxy.MostMbit, (limit.BitsPerSecond + 999_999) / 1_000_000);
+        }
+        catch (Exception e) when (e is System.Management.ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        {
+            return null;   // not "no limit": the window then says the limit cannot be read
+        }
+    };
+
+    /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
+    internal Func<SnowflakeSettings, int?, bool> ShowSettings { get; set; } = null!;
+
+    private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
+    {
+        SettingsWindow window = new(current, speed) { Owner = this };
         _ = window.ShowDialog();
         return window.Removed;
     }
