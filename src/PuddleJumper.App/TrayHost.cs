@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -28,6 +29,10 @@ internal sealed class TrayHost : IDisposable
     private readonly Func<bool> _windowOpen;
     private readonly Action _open;
     private readonly Action _exit;
+    private readonly Action _about;
+    private readonly StartWithWindows _startup;
+    private readonly string _exePath;
+    private ProxyView? _view;
     private string _tooltip = string.Empty;
     private string _menuKey = string.Empty;
     private SummaryLevel? _level;
@@ -40,9 +45,12 @@ internal sealed class TrayHost : IDisposable
     /// <param name="windowOpen">Whether the window is open (then it asks, not the tray).</param>
     /// <param name="open">Shows the main window.</param>
     /// <param name="exit">Closes Puddle Jumper.</param>
-    internal TrayHost(ProxyStatus status, Func<bool> windowOpen, Action open, Action exit)
+    /// <param name="about">Shows the About window.</param>
+    /// <param name="startup">The person's choice to start with Windows.</param>
+    /// <param name="exePath">The program Windows should start at sign-in.</param>
+    internal TrayHost(ProxyStatus status, Func<bool> windowOpen, Action open, Action exit, Action about, StartWithWindows startup, string exePath)
     {
-        (_status, _windowOpen, _open, _exit) = (status, windowOpen, open, exit);
+        (_status, _windowOpen, _open, _exit, _about, _startup, _exePath) = (status, windowOpen, open, exit, about, startup, exePath);
         _icon.TrayLeftMouseUp += (_, _) => _open();
         _status.Changed += Apply;
         Apply(_status.Show(null, DateTimeOffset.Now));
@@ -67,7 +75,8 @@ internal sealed class TrayHost : IDisposable
         if (_disposed) { return; }
         try
         {
-            TrayModel model = TrayModel.Of(view.Summary, view.Action);
+            _view = view;
+            TrayModel model = TrayModel.Of(view.Summary, view.Action, StartsWithWindows());
             // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
             if (model.Tooltip != _tooltip) { _icon.ToolTipText = _tooltip = model.Tooltip; }
             if (model.Level != _level)
@@ -76,13 +85,13 @@ internal sealed class TrayHost : IDisposable
                 _icon.Icon = image;
                 _level = model.Level;
             }
-            string key = string.Join('|', model.Menu.Select(m => m.Command));
+            string key = string.Join('|', model.Menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
             if (key == _menuKey) { return; }
             _menuKey = key;
             ContextMenu menu = new();
             foreach (TrayMenuItem item in model.Menu)
             {
-                MenuItem entry = new() { Header = item.Text };
+                MenuItem entry = new() { Header = item.Text, IsCheckable = false, IsChecked = item.Checked };
                 TrayCommand command = item.Command;
                 entry.Click += async (_, _) => await RunAsync(command);
                 menu.Items.Add(entry);
@@ -95,6 +104,29 @@ internal sealed class TrayHost : IDisposable
         }
     }
 
+    private bool StartsWithWindows()
+    {
+        try { return _startup.IsOn(); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    private void ToggleStartWithWindows()
+    {
+        bool turnOn = !StartsWithWindows();
+        try
+        {
+            _startup.Set(turnOn, _exePath);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            Say("Windows would not let Puddle Jumper change that.");
+            return;
+        }
+        Say(turnOn ? "Puddle Jumper will start in the tray when you sign in to Windows." : "Puddle Jumper will not start by itself any more.");
+        _menuKey = string.Empty;   // redraw the menu with its tick
+        if (_view is { } view) { Apply(view); }
+    }
+
     private async Task RunAsync(TrayCommand command)
     {
         if (_disposed) { return; }
@@ -104,6 +136,8 @@ internal sealed class TrayHost : IDisposable
             {
                 case TrayCommand.Open: _open(); return;
                 case TrayCommand.Exit: _exit(); return;
+                case TrayCommand.About: _about(); return;
+                case TrayCommand.StartWithWindows: ToggleStartWithWindows(); return;
             }
             // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
             ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };

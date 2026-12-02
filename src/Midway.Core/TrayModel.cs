@@ -17,6 +17,12 @@ public enum TrayCommand
     /// <summary>Continue the proxy after the person paused it.</summary>
     Continue,
 
+    /// <summary>Show the About window.</summary>
+    About,
+
+    /// <summary>Switch Puddle Jumper starting when the person signs in to Windows on or off.</summary>
+    StartWithWindows,
+
     /// <summary>Close Puddle Jumper itself (the proxy keeps its own state).</summary>
     Exit,
 }
@@ -24,7 +30,8 @@ public enum TrayCommand
 /// <summary>One entry of the tray menu.</summary>
 /// <param name="Text">What the person reads.</param>
 /// <param name="Command">What it does.</param>
-public sealed record TrayMenuItem(string Text, TrayCommand Command);
+/// <param name="Checked">Whether it is a choice that is on now (shown with a tick).</param>
+public sealed record TrayMenuItem(string Text, TrayCommand Command, bool Checked = false);
 
 /// <summary>
 /// What the tray icon shows for a summary: the tooltip (Windows cuts a tray tooltip at 127 characters), the level for
@@ -39,7 +46,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
     public const int MostTooltipCharacters = 127;
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
-    public static TrayModel Of(SnowflakeSummary summary, ControlAction action)
+    public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool startsWithWindows = false)
     {
         ArgumentNullException.ThrowIfNull(summary);
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
@@ -49,6 +56,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
             case ControlAction.Pause: menu.Add(new("Pause the proxy", TrayCommand.Pause)); break;
             case ControlAction.Continue: menu.Add(new("Continue the proxy", TrayCommand.Continue)); break;
         }
+        menu.Add(new("About Puddle Jumper", TrayCommand.About));
+        menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
         return new TrayModel(Fit("Puddle Jumper - " + summary.Headline), summary.Level, menu);
     }

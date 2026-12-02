@@ -22,15 +22,27 @@ public sealed class TrayModelTests
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
-        Assert.Equal([TrayCommand.Open, command, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal([TrayCommand.Open, command, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal(text, m.Menu[1].Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StartingWithWindowsIsTickedOnlyWhenTheyChoseIt(bool chosen)
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.None, chosen);
+        TrayMenuItem item = Assert.Single(m.Menu, i => i.Command == TrayCommand.StartWithWindows);
+        Assert.Equal(chosen, item.Checked);
+        Assert.Equal("Start when I sign in to Windows", item.Text);
+        Assert.DoesNotContain(m.Menu, i => i.Command != TrayCommand.StartWithWindows && i.Checked);
     }
 
     [Fact]
     public void WithNothingToDoTheMenuIsOpenAndClose()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.None);
-        Assert.Equal([TrayCommand.Open, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal("Open Puddle Jumper", m.Menu[0].Text);
         Assert.Equal("Close Puddle Jumper", m.Menu[^1].Text);
     }

@@ -14,7 +14,9 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   **Continue** after you paused it. Nothing asks you to open Windows' service list.
 - Lives in the tray: a small dot on the icon shows whether it is working, paused, or has a problem, and the tooltip says
   the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. The proxy runs as
-  its own Windows service and carries on by itself.
+  its own Windows service and carries on by itself. The tray menu also has **About Puddle Jumper** and **Start when I
+  sign in to Windows**, which is off until you tick it; it then starts quietly in the tray, with no window (it writes one
+  value in your own Run key, nothing for the whole PC).
 - Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Windows asks for your
   permission first; the app itself never runs as an administrator.
 - Has a **Settings** window: how many people can use it at once, a monthly data limit, a speed limit, and pausing while

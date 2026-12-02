@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.IO;
 using System.Windows;
 using Midway.Core;
 using Midway.Shell;
@@ -43,8 +44,15 @@ public partial class App : Application, IDisposable
                 _tray?.Say("Puddle Jumper is still here in the tray. Close it from the tray menu. The proxy carries on by itself.");
             }
         };
-        _tray = new TrayHost(_proxy, () => _window.IsVisible, ShowWindow, CloseApp);
-        _window.Show();
+        string exe = Environment.ProcessPath ?? string.Empty;
+        StartWithWindows startup = new("PuddleJumper");
+        if (exe.Length > 0)
+        {
+            try { startup.Refresh(exe); }   // if they chose it, keep it pointing at this program
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { }
+        }
+        _tray = new TrayHost(_proxy, () => _window.IsVisible, ShowWindow, CloseApp, () => { ShowWindow(); _window.ShowAbout(); }, startup, exe);
+        if (!e.Args.Contains(StartWithWindows.TrayArgument, StringComparer.OrdinalIgnoreCase)) { _window.Show(); }   // started at sign-in: only the tray icon
     }
 
     /// <inheritdoc />
