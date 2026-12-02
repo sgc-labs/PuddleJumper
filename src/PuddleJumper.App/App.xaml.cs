@@ -20,6 +20,7 @@ public partial class App : Application, IDisposable
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new("PuddleJumper");

@@ -1,0 +1,209 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Text;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Midway.Core;
+using Midway.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+using Peer = System.Windows.Automation.Peers.AutomationPeer;
+
+namespace Midway.App.Tests;
+
+/// <summary>
+/// What a screen reader is given (issue #191): each window's UI Automation tree, read the two ways it can be, from the program's own side
+/// (the automation peers, which carry live regions and heading levels) and from a client's side, as Narrator, NVDA or JAWS ask Windows for
+/// it, on another thread while the window runs. Each must make sense: every control has a name, the order is the order on the screen,
+/// the headline and the problem box are live regions, and nothing is read twice. Narrator itself is not started by any test. Set
+/// <c>PJ_UIA_DUMP_DIR</c> to a folder to write the trees there as text.
+/// </summary>
+public sealed class ScreenReaderTreeTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private static readonly string[] BoxNames = ["Most people at once", "Most data each month, in gigabytes", "Fastest it may send, in megabits a second", "Day of the month the allowance starts again"];
+
+    private sealed record Node(int Depth, string Type, string Name, string Help, string Live, string Status, string Heading, bool Focusable, bool Control, Rect Box)
+    {
+        public override string ToString() =>
+            new string(' ', Depth * 2) + Type + " \"" + Name + "\""
+            + (Help.Length > 0 ? "  help: " + Help : string.Empty)
+            + (Live.Length > 0 ? "  live: " + Live : string.Empty)
+            + (Status.Length > 0 ? "  status: " + Status : string.Empty)
+            + (Heading.Length > 0 ? "  heading: " + Heading : string.Empty)
+            + (Focusable ? "  [focusable]" : string.Empty)
+            + (Control ? string.Empty : "  [not in the control view]");
+    }
+
+    private static PjMain ShownMain()
+    {
+        PjMain w = new();
+        w.Apply(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0", DayConnections = 5, PeriodConnections = 41, DayKB = 350, PeriodKB = 4600 }, DateTimeOffset.Now);
+        return w;
+    }
+
+    private static PjSettings Settings()
+    {
+        PjSettings w = new(Now, 0);
+        w.AProblem.Visibility = Visibility.Visible;
+        w.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+        return w;
+    }
+
+    private static IEnumerable<(string Name, Func<Window> Make)> Windows()
+    {
+        yield return ("Main", ShownMain);
+        yield return ("Settings", Settings);
+        yield return ("About", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
+        yield return ("Progress", () =>
+        {
+            ProgressWindow w = new();
+            w.End(new ElevatedResult(false, "It could not finish, so nothing was changed.", Undone: true));
+            return w;
+        });
+    }
+
+    // ---- the program's side: the peers ----
+
+    private static void Collect(Peer peer, int depth, List<Node> into)
+    {
+        if (peer is null) { return; }
+        string heading = peer.GetHeadingLevel() == AutomationHeadingLevel.None ? string.Empty : peer.GetHeadingLevel().ToString();
+        string live = peer.GetLiveSetting() == AutomationLiveSetting.Off ? string.Empty : peer.GetLiveSetting().ToString();
+        into.Add(new Node(depth, peer.GetAutomationControlType().ToString(), peer.GetName(), peer.GetHelpText(), live, peer.GetItemStatus(), heading,
+            peer.IsKeyboardFocusable(), peer.IsControlElement(), peer.GetBoundingRectangle()));
+        foreach (Peer child in peer.GetChildren() ?? []) { Collect(child, depth + 1, into); }
+    }
+
+    private static List<Node> PeerTree(Window w)
+    {
+        Looks.ShowOutOfSight(w);
+        List<Node> nodes = [];
+        Collect(UIElementAutomationPeer.CreatePeerForElement(w), 0, nodes);
+        return nodes;
+    }
+
+    // ---- a client's side: what Windows hands a screen reader ----
+
+    private static List<Node> ClientTree(Window w)
+    {
+        Looks.ShowOutOfSight(w);
+        nint handle = new WindowInteropHelper(w).Handle;
+        List<Node> nodes = [];
+        // a client asks from its own thread while the window's thread runs (asking from the window's own thread would wait for itself)
+        Task read = Task.Run(() =>
+        {
+            AutomationElement root = AutomationElement.FromHandle(handle);
+            Walk(root, 0);
+        });
+        DispatcherFrame frame = new();
+        _ = read.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        DispatcherTimer limit = new(TimeSpan.FromSeconds(20), DispatcherPriority.Normal, (_, _) => frame.Continue = false, w.Dispatcher);
+        Dispatcher.PushFrame(frame);
+        limit.Stop();
+        Assert.True(read.IsCompleted, "the client's read did not finish");
+        read.GetAwaiter().GetResult();
+        return nodes;
+
+        void Walk(AutomationElement e, int depth)
+        {
+            AutomationElement.AutomationElementInformation i = e.Current;
+            nodes.Add(new Node(depth, i.ControlType.ProgrammaticName.Replace("ControlType.", string.Empty, StringComparison.Ordinal), i.Name, i.HelpText, string.Empty, i.ItemStatus, string.Empty,
+                i.IsKeyboardFocusable, i.IsControlElement, i.BoundingRectangle));
+            for (AutomationElement? c = TreeWalker.ControlViewWalker.GetFirstChild(e); c is not null; c = TreeWalker.ControlViewWalker.GetNextSibling(c)) { Walk(c, depth + 1); }
+        }
+    }
+
+    private static void Dump(string window, string kind, List<Node> nodes)
+    {
+        string? dir = Environment.GetEnvironmentVariable("PJ_UIA_DUMP_DIR");
+        if (string.IsNullOrEmpty(dir)) { return; }
+        _ = Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, window + "-" + kind + ".txt"), string.Join(Environment.NewLine, nodes.Select(n => n.ToString())) + Environment.NewLine, Encoding.UTF8);
+    }
+
+    // ---- what each must hold ----
+
+    [Fact]
+    public void EveryControlAScreenReaderCanLandOnHasANameInBothViews() => Sta.Run(() =>
+    {
+        foreach ((string name, Func<Window> make) in Windows())
+        {
+            Window w = make();
+            List<Node> peers = PeerTree(w);
+            List<Node> client = ClientTree(w);
+            Dump(name, "peers", peers);
+            Dump(name, "client", client);
+            Assert.All(peers.Where(n => n.Focusable), n => Assert.True(n.Name.Trim().Length > 0, name + " (program side): " + n.Type + " has no name"));
+            Assert.All(client.Where(n => n.Focusable), n => Assert.True(n.Name.Trim().Length > 0, name + " (client side): " + n.Type + " has no name"));
+            // the same controls, by name, are there from both sides (the client's also has Windows' own title bar and buttons)
+            string[] fromProgram = [.. peers.Where(n => n.Focusable).Select(n => n.Name)];
+            string[] fromClient = [.. client.Where(n => n.Focusable && n.Type is "Button" or "CheckBox" or "Edit" or "Document" or "ScrollBar").Select(n => n.Name)];
+            foreach (string wanted in fromProgram.Where(p => p.Length > 0)) { Assert.Contains(wanted, client.Select(n => n.Name)); }
+            Assert.NotEmpty(fromClient);
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void TheMainWindowIsReadInTheOrderItIsSeenWithTheHeadlineALiveRegionAndTheStateMarkLeftOut() => Sta.Run(() =>
+    {
+        PjMain w = ShownMain();
+        List<Node> peers = PeerTree(w);
+        // what a reader meets, in order: a button's own words are part of the button, so they are not a second stop
+        List<Node> stops = [];
+        for (int i = 0; i < peers.Count; i++) { if (peers[i].Type is "Text" or "Button" && !(i > 0 && peers[i - 1].Type == "Button" && peers[i].Depth > peers[i - 1].Depth)) { stops.Add(peers[i]); } }
+        string[] texts = [.. stops.Select(n => n.Name)];
+        // headline, what to do next (not shown for a healthy proxy), totals, details, when, About, Settings, Pause
+        Assert.Equal("Helping 3 people right now.", texts[0]);
+        Assert.Equal(["About", "Settings", "Pause the proxy"], texts[^3..]);
+        Assert.Contains(texts, t => t.StartsWith("Today: 5 connections", StringComparison.Ordinal));
+        Assert.Contains(texts, t => t.StartsWith("Updated ", StringComparison.Ordinal));
+        // the order is the order on the screen: each is no higher up than the one before, judged by its lower edge (the buttons share a line)
+        Node[] shown = [.. stops.Where(n => n.Box.Height > 0)];
+        for (int i = 1; i < shown.Length; i++)
+        {
+            Assert.True(shown[i].Box.Bottom >= shown[i - 1].Box.Bottom - 1, "'" + shown[i].Name + "' is read after '" + shown[i - 1].Name + "' but is above it");
+        }
+        Node headline = peers.First(n => n.Name == "Helping 3 people right now.");
+        Assert.Equal("Polite", headline.Live);   // a change is spoken without moving the keyboard
+        Assert.Equal(1, texts.Count(t => t == "Helping 3 people right now."));   // never read twice
+        Assert.DoesNotContain(peers, n => n.Type == "Image" || n.Type == "Custom");   // the state mark is a shape: it is skipped, its meaning is in the sentence and its status
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSettingsProblemBoxIsAnAssertiveLiveRegionAndTheHeadingsAreHeadings() => Sta.Run(() =>
+    {
+        PjSettings w = Settings();
+        List<Node> peers = PeerTree(w);
+        Node problem = peers.First(n => n.Name.StartsWith("Choose between 1 and 200", StringComparison.Ordinal));
+        Assert.Equal("Assertive", problem.Live);
+        Assert.Contains(peers, n => n.Name == "Settings" && n.Heading == "Level1");
+        Assert.Contains(peers, n => n.Name == "Countries" && n.Heading == "Level2");
+        // each box is named by what it is for, not by the words beside it
+        foreach (string box in BoxNames)
+        {
+            Assert.Contains(peers, n => n.Name == box && n.Type == "Edit");
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void TheClientsViewHasWindowsOwnTitleBarAndTheWindowIsNamedByItsTitle() => Sta.Run(() =>
+    {
+        PjMain w = ShownMain();
+        List<Node> client = ClientTree(w);
+        Assert.Equal("Window", client[0].Type);
+        Assert.Equal("Puddle Jumper", client[0].Name);
+        Assert.Contains(client, n => n.Type == "TitleBar" || n.Name is "Close" or "Minimize");
+        w.Close();
+    });
+}

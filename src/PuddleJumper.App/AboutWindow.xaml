@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:Midway.Shell;assembly=Midway.Shell"
         Title="About Puddle Jumper" Width="440" SizeToContent="Height" MinHeight="260"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
-        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" shell:TextScale.FontSize="14" shell:TextScale.Grows="True"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- The text scrolls if the window is taller than the screen (a small screen at high scaling, or long sentences);
          Close stays below it, always in view. Enter and Esc both press Close. -->
@@ -18,13 +18,13 @@
             <StackPanel Margin="28,24,28,4">
                 <shell:MarkView x:Name="AMark" Width="128" Height="128" HorizontalAlignment="Center"
                                 AutomationProperties.Name="Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it" />
-                <TextBlock x:Name="ATitle" Text="Puddle Jumper" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
+                <TextBlock x:Name="ATitle" Text="Puddle Jumper" shell:TextScale.FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
                            HorizontalAlignment="Center" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level1" />
-                <TextBlock x:Name="AVersion" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" shell:SecondaryText.Dim="True" FontSize="12" Margin="0,2,0,0" />
+                <TextBlock x:Name="AVersion" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" Margin="0,2,0,0" />
                 <TextBlock x:Name="AWhat" Text="Shares a little of this PC's internet connection with people whose own is censored."
                            TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
-                <TextBlock x:Name="AShare" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" shell:SecondaryText.Dim="True" FontSize="12" />
-                <TextBlock x:Name="ALegal" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" shell:SecondaryText.Dim="True" FontSize="12" />
+                <TextBlock x:Name="AShare" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" />
+                <TextBlock x:Name="ALegal" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" />
 
                 <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                 <WrapPanel HorizontalAlignment="Center" Margin="0,18,0,0">
@@ -40,7 +40,7 @@
                 <Button x:Name="AReport" Content="Save a support report" Padding="14,6" HorizontalAlignment="Center" Margin="0,10,0,0" Click="OnReport"
                         AutomationProperties.Name="Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it"
                         AutomationProperties.HelpText="Asks where to save a short text file you can send to whoever is helping you." />
-                <TextBlock x:Name="AReportState" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" FontSize="12"
+                <TextBlock x:Name="AReportState" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" shell:TextScale.FontSize="12"
                            AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                 <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen
                      reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out. -->
@@ -49,7 +49,7 @@
                          AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                          Visibility="Collapsed" />
-                <TextBlock x:Name="ANotAffiliated" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" shell:SecondaryText.Dim="True" FontSize="12"
+                <TextBlock x:Name="ANotAffiliated" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12"
                            Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
             </StackPanel>
         </ScrollViewer>

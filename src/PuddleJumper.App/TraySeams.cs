@@ -146,6 +146,9 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _ => "Closes Puddle Jumper. The proxy carries on as it was.",
     };
 
+    /// <summary>The size of the tray menu's text at Windows' default Text size, in points: WPF's own default for a menu.</summary>
+    internal const double MenuTextSize = 12;
+
     /// <summary>True for the one choice that is on or off, which a screen reader must hear as a tick box, not a plain entry.</summary>
     internal static bool IsSwitch(TrayCommand command) => command == TrayCommand.StartWithWindows;
 
@@ -178,6 +181,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         }
         ContextMenu menu = new();
         AutomationProperties.SetName(menu, "Puddle Jumper");
+        TextScale.SetFontSize(menu, MenuTextSize);   // the menu is its own popup, so it does not take the window's size: it follows Windows' Text size itself
         foreach (TrayMenuItem item in items)
         {
             // A tick box must be one for a screen reader too: IsCheckable is what makes WPF report it as a switch with a state.

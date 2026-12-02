@@ -45,6 +45,8 @@
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
+    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#191): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <!-- what an installer ships, made by `dotnet publish -c Release -p:ReleasePublish=true` (docs\packaging-puddle-jumper.md); a plain build is not affected -->
