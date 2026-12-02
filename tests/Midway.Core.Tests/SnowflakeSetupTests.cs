@@ -124,7 +124,8 @@ public sealed class SnowflakeSetupTests
     {
         FakePc pc = new() { ServiceState = "RUNNING" };
         (ElevatedResult r, _) = await RunAsync(pc);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.ProxyExists, r.Why);
+        Assert.Equal(ElevatedReasons.Say(ElevatedWhy.ProxyExists), r.Reason);   // the person is told why, in a plain sentence
     }
 
     [Fact]

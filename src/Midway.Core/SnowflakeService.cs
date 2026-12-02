@@ -8,6 +8,9 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
     /// <summary>sc.exe's exit code for a service that does not exist.</summary>
     public const int NotFound = 1060;
 
+    /// <summary>sc.exe's exit code for a service that is already marked for deletion.</summary>
+    public const int MarkedForDeletion = 1072;
+
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
@@ -58,6 +61,8 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
     {
         await StopAsync(name, cancel).ConfigureAwait(false);
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.Delete(name), cancel).ConfigureAwait(false);
-        if (!r.Ok && r.ExitCode != NotFound) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
+        // 1072: the service is already marked for deletion (a program such as Services or Event Viewer has it open): it goes when that lets go, and
+        // the rest of a removal need not wait for that.
+        if (!r.Ok && r.ExitCode is not (NotFound or MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
 }

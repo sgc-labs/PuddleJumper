@@ -63,23 +63,23 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
         private async Task Check(CancellationToken ct)
         {
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
-            if (state is null) { throw new InvalidOperationException("No proxy of this name was found."); }
-            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("The proxy's service is starting or stopping."); }
+            if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
             ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
             string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
-            if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new InvalidOperationException("The service does not run this proxy."); }
-            if (op.Files.FolderProblem(op.Root) is { } problem) { throw new InvalidOperationException(problem); }
-            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new InvalidOperationException("The folder was not set up by Midway for this proxy."); }
+            if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _oldConf = op.Conf.Read(op.Root);
-            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out string why)) { throw new InvalidOperationException($"The settings file is not one Midway wrote ({why})."); }
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
             _wasRunning = state == "RUNNING";
         }
 
         private async Task Find(CancellationToken ct)
         {
-            GeoIpFiles found = await op.Source.FetchAsync(ct).ConfigureAwait(false) ?? throw new InvalidOperationException("There is no list of countries to put in.");
-            if (GeoIpLists.Problem(found) is { } bad) { throw new InvalidOperationException($"The list of countries is not one the proxy can read: {bad}."); }
+            GeoIpFiles found = await op.Source.FetchAsync(ct).ConfigureAwait(false) ?? throw new ElevatedRefusal(ElevatedWhy.ListsMissing);
+            if (GeoIpLists.Problem(found) is not null) { throw new ElevatedRefusal(ElevatedWhy.ListsMissing); }
             _old4 = op.Lists.Read(op.Root, GeoIpLists.V4Name);
             _old6 = op.Lists.Read(op.Root, GeoIpLists.V6Name);
             bool inPlace = _old4 is not null && _old6 is not null && GeoIpLists.Problem(_old4, v6: false) is null && GeoIpLists.Problem(_old6, v6: true) is null;

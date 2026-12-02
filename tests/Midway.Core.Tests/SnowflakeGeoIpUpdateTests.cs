@@ -140,7 +140,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         FakePc pc = await WithProxyAsync(null, null);
         ElevatedResult r = await RunAsync(pc);
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.ListsMissing, r.Why);
         Assert.Equal("RUNNING", pc.ServiceState);
         Assert.Empty(Moves(pc));
     }
@@ -151,7 +151,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         byte[] blank = GeoIpTestLists.WithLine(GeoIpTestLists.Make(true, New), 10, string.Empty);
         FakePc pc = await WithProxyAsync(null, new GeoIpFiles(GeoIpTestLists.Make(false, New), blank, GeoIpFiles.FromRelay));
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.ListsMissing, r.Why);
         Assert.Empty(Moves(pc));
         Assert.False(pc.Settings().GeoIP);
     }
@@ -272,11 +272,11 @@ public sealed class SnowflakeGeoIpUpdateTests
         FakePc notOurConf = await WithProxyAsync(null, offered);
         notOurConf.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Capacity=10\r\nSomethingElse=1\r\n");
         FakePc gone = new() { Offered = offered };
-        foreach (FakePc pc in new[] { other, unsafeFolder, foreignMarker, notOurConf, gone })
+        foreach ((FakePc pc, ElevatedWhy why) in new[] { (other, ElevatedWhy.NotThisProxy), (unsafeFolder, ElevatedWhy.FolderNotSafe), (foreignMarker, ElevatedWhy.NotThisProxy), (notOurConf, ElevatedWhy.NotThisProxy), (gone, ElevatedWhy.NoProxy) })
         {
             ElevatedResult r = await RunAsync(pc);
             Assert.False(r.Done);
-            Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+            Assert.Equal(why, r.Why);
             Assert.Empty(Moves(pc));
             Assert.DoesNotContain("lists fetch", pc.Log);   // not even looked for
         }
@@ -288,7 +288,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.ServiceState = "STOP_PENDING";
         ElevatedResult r = await RunAsync(pc);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.ProxyBusy, r.Why);
         Assert.Empty(Moves(pc));
     }
 

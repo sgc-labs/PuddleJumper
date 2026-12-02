@@ -106,7 +106,7 @@ public sealed class TorOnPcTests
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "BridgeRelay 1")));
         Assert.False(r.Done);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Equal(ElevatedWhy.TorBridgeNotConfirmed, r.Why);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
     }

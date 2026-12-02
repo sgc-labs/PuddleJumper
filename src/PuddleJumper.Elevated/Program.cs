@@ -11,5 +11,5 @@ namespace PuddleJumper.Elevated;
 /// </summary>
 internal static class Program
 {
-    private static Task<int> Main(string[] args) => ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist);
+    private static Task<int> Main(string[] args) => ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, "PuddleJumper.App.exe");
 }

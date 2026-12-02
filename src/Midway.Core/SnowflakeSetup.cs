@@ -78,14 +78,15 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
 
         private async Task Check(CancellationToken ct)
         {
-            if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new InvalidOperationException("A service of this name exists already."); }
-            if (setup.Files.Exists(setup.Root)) { throw new InvalidOperationException("The proxy's folder exists already."); }
-            if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new InvalidOperationException("An event log source of this name exists already."); }
-            if (setup.Files.ParentProblem(setup.Root) is { } problem) { throw new InvalidOperationException(problem); }
+            if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
+            if (setup.Files.Exists(setup.Root)) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
+            if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
-            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new InvalidOperationException("A speed limit of this name exists already."); }
-            _exe = setup.Exe.Read();
-            if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
+            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
+            try { _exe = setup.Exe.Read(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
+            if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
             CheckBesideThisPc(out List<int> taken);
             _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
         }
@@ -113,8 +114,8 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             taken = [];
             if (setup.Inventory is not { } pc) { return; }
             IReadOnlyList<TorService> tors = pc.TorServices();
-            if (!torAccepted && TorOnPc.Warning(tors) is { } warning) { throw new InvalidOperationException(warning); }   // the app asks first and says yes with torWarningAccepted
-            if (pc.SnowflakeServices().FirstOrDefault(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase)) is { } other) { throw new InvalidOperationException($"This PC already has a Snowflake proxy (the service {other})."); }
+            if (!torAccepted && TorOnPc.Warning(tors) is not null) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeNotConfirmed); }   // the app asks first and says yes with torWarningAccepted
+            if (pc.SnowflakeServices().Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(pc.SnowflakePorts());
         }

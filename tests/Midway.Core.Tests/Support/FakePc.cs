@@ -33,6 +33,14 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
     /// <summary>An sc.exe command (its first word) that fails when asked; null for none.</summary>
     public string? FailCommand { get; set; }
 
+    /// <summary>When set, deleting the service ends with this sc.exe exit code and the service stays as it was (1072: marked for deletion).</summary>
+    public int? DeleteExitCode { get; set; }
+
+    /// <summary>When above 0, a stopping service is asked about this many times before it has stopped (it shows STOP_PENDING until then).</summary>
+    public int StopTakesQueries { get; set; }
+
+    private int _stopQueriesLeft;
+
     // ---- event log sources
     public EventSourceKind Source { get; set; }
 
@@ -92,6 +100,7 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
         switch (cmd)
         {
             case "queryex":
+                if (_stopQueriesLeft != 0 && ServiceState == "STOP_PENDING" && --_stopQueriesLeft == 0) { ServiceState = "STOPPED"; }   // a stop that was sent finishes after the set number of questions
                 return Task.FromResult(ServiceState is null
                     ? new ScResult(1060, "The specified service does not exist as an installed service.")
                     : new ScResult(0, $"SERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : {Code(ServiceState)}  {ServiceState} \r\n        PID                : {(ServiceState is "RUNNING" or "PAUSED" ? Pid : 0)}\r\n"));
@@ -119,10 +128,12 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
                 if (RestartOnReload) { Pid++; }
                 return Task.FromResult(new ScResult(0, "ok"));
             case "stop":
-                ServiceState = "STOPPED";
+                ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
+                _stopQueriesLeft = StopTakesQueries;
                 return Task.FromResult(new ScResult(0, "stopped"));
             case "delete":
                 if (ServiceState is null) { return Task.FromResult(new ScResult(1060, "no")); }
+                if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, "The specified service has been marked for deletion.")); }
                 ServiceState = null;
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
@@ -175,6 +186,11 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
     }
 
     public string? FolderProblem(string root) => FolderUnsafe;
+
+    /// <summary>The folder holds nothing but what a setup puts in it (the real check lists the folder's files); false by default.</summary>
+    public bool HoldsOnlyOurs { get; set; }
+
+    public bool HoldsOnlyOurFiles(string root) => HoldsOnlyOurs;
 
     public string? ReadMarker(string root) =>
         Folder is not null && FolderRoot == root && Folder.TryGetValue(SnowflakeLayout.MarkerName, out byte[]? m) ? Encoding.ASCII.GetString(m) : null;
