@@ -29,6 +29,21 @@ public sealed class SettingsWindowTests
         public bool Closed { get; set; }
 
         public bool SaveDone { get; set; } = true;
+
+        /// <summary>What the check of the country lists finds (null: it could not look).</summary>
+        public GeoIpReport? Report { get; set; } = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
+
+        public Exception? ReadThrows { get; set; }
+
+        public TaskCompletionSource? HoldRead { get; set; }
+
+        public TaskCompletionSource? HoldRun { get; set; }
+
+        public List<SnowflakeSettings> Looked { get; } = [];
+
+        public int CountryRuns { get; set; }
+
+        public bool CountryDone { get; set; } = true;
     }
 
     private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null)
@@ -38,6 +53,18 @@ public sealed class SettingsWindowTests
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Outcome(p.SaveDone)); },
             RunRemove = () => { p.Removed++; return Task.FromResult(Outcome(true)); },
             Confirm = (sentence, _) => { p.Asked.Add(sentence); return p.Yes; },
+            ReadCountries = async (settings, _) =>
+            {
+                p.Looked.Add(settings);
+                if (p.HoldRead is { } hold) { await hold.Task; }
+                return p.ReadThrows is { } e ? throw e : p.Report;
+            },
+            RunCountries = async () =>
+            {
+                p.CountryRuns++;
+                if (p.HoldRun is { } hold) { await hold.Task; }
+                return Outcome(p.CountryDone);
+            },
         };
         w.Closed += (_, _) => p.Closed = true;
         return w;
@@ -191,5 +218,164 @@ public sealed class SettingsWindowTests
         Assert.True(Sta.Until(() => p.Closed));
         Assert.Equal(1, p.Removed);
         Assert.True(w.Removed);
+    });
+
+    // ---- the list of countries
+
+    private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
+
+    private static async Task Looked(SettingsWindow w) => await w.LoadCountriesAsync();
+
+    private static void Settle(Task task) => Assert.True(Sta.Until(() => task.IsCompleted));
+
+    [Fact]
+    public void WhileItLooksTheWindowSaysSoAndOffersNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { HoldRead = new TaskCompletionSource() };
+        SettingsWindow w = Make(p);
+        Task looking = Looked(w);
+        Assert.Equal("Checking country counts…", w.ACountryHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ACountryText.Visibility);
+        p.HoldRead.SetResult();
+        Settle(looking);
+        Assert.Equal("Country counts are off", w.ACountryHeadline.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void WithNoListAndNoneToGiveItSaysCountsAreOffAndNothingIsWrongAndThereIsNoButton() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();   // what a build that carries no pair finds
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Assert.Equal("Country counts are off", w.ACountryHeadline.Text);
+        Assert.Equal(Visibility.Visible, w.ACountryText.Visibility);
+        Assert.Contains("works the same without one", w.ACountryText.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // not an error
+        w.Close();
+    });
+
+    [Fact]
+    public void WithAListItSaysCountsAreOnAndWhenItWasMadeAndNoButtonWhenNothingIsNewer() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Assert.Equal("Country counts are on", w.ACountryHeadline.Text);
+        Assert.Equal("This proxy's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
+        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenANewerListCanBeHadTheButtonSaysAddOrUpdate() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe add = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow a = Make(add);
+        Settle(Looked(a));
+        Assert.Equal(Visibility.Visible, a.ACountryButton.Visibility);
+        Assert.Equal("Add the list of countries", a.ACountryButton.Content);
+        a.Close();
+        Probe update = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
+        SettingsWindow u = Make(update);
+        Settle(Looked(u));
+        Assert.Equal("Country counts are on", u.ACountryHeadline.Text);
+        Assert.Equal("Update the list of countries", u.ACountryButton.Content);
+        u.Close();
+    });
+
+    [Fact]
+    public void ThePressWarnsThatConnectedPeopleAreDroppedAndANoDoesNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true), Yes = false };
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Click(w.ACountryButton);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.StartsWith("Update the list of countries? ", p.Asked[0], StringComparison.Ordinal);
+        Assert.Contains("stops for a moment and starts again", p.Asked[0], StringComparison.Ordinal);
+        Assert.Contains("disconnected", p.Asked[0], StringComparison.Ordinal);
+        Assert.Equal(0, p.CountryRuns);
+        Assert.Single(p.Looked);   // nothing was looked at again
+        w.Close();
+    });
+
+    [Fact]
+    public void AYesRunsItThroughTheHelperAndLooksAgainWithBothListsNamed() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Assert.False(p.Looked[0].GeoIP);
+        p.Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false);   // what the next look finds
+        Click(w.ACountryButton);
+        Assert.True(Sta.Until(() => p.Looked.Count == 2 && w.ACountryHeadline.Text == "Country counts are on"));
+        Assert.Equal(1, p.CountryRuns);
+        Assert.True(p.Looked[1].GeoIP && p.Looked[1].GeoIPv6);
+        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);
+        Assert.False(p.Closed);   // the window stays: the person may have more to change
+        w.Close();
+    });
+
+    [Fact]
+    public void WhileItRunsNoButtonCanBePressedAgainAndAFailedRunLooksNoFurtherAndLeavesTheButtonBack() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true), HoldRun = new TaskCompletionSource(), CountryDone = false };
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Click(w.ACountryButton);
+        Assert.True(Sta.Until(() => p.CountryRuns == 1));
+        Assert.False(w.ACountryButton.IsEnabled);
+        Assert.False(w.ASave.IsEnabled);
+        Assert.False(w.ARemove.IsEnabled);
+        Click(w.ACountryButton);   // a second press while it works
+        p.HoldRun.SetResult();
+        Assert.True(Sta.Until(() => w.ACountryButton.IsEnabled));
+        Assert.Equal(1, p.CountryRuns);
+        Assert.Single(p.Looked);                      // it did not work, so nothing changed and nothing is looked at again
+        Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
+        Assert.Equal("Country counts are off", w.ACountryHeadline.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenItCannotLookItSaysSoAndOffersNothingAndIsNotAnError() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe nothing = new() { Report = null };
+        SettingsWindow w = Make(nothing);
+        Settle(Looked(w));
+        Assert.Equal("Country counts could not be checked just now", w.ACountryHeadline.Text);
+        Assert.Equal("Close this window and open it again to try once more.", w.ACountryText.Text);
+        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        w.Close();
+        Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
+        SettingsWindow b = Make(broken);
+        Settle(Looked(b));
+        Assert.Equal("Country counts could not be checked just now", b.ACountryHeadline.Text);
+        b.Close();
+    });
+
+    [Fact]
+    public void ClosingTheWindowWhileItLooksIsQuietAndTouchesNothingAfterwards() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { HoldRead = new TaskCompletionSource(), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        Task looking = Looked(w);
+        w.Close();
+        p.HoldRead.SetResult();
+        Settle(looking);
+        Assert.Equal("Checking country counts…", w.ACountryHeadline.Text);   // never shown once the window is closed
     });
 }

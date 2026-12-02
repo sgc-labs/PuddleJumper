@@ -10,11 +10,12 @@ public static class SnowflakeOperations
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
-    /// or null when this version carries none. Null is the state until the owner has approved a pair (docs/elevated-helper.md, "Country
-    /// lists"): with no pin the files beside the app are never used, so nothing unapproved can be installed. Setting it, the files
-    /// themselves and THIRD-PARTY-NOTICES.md's entry for them go in one commit.
+    /// read from the manifest <c>assets\geoip\SHA256SUMS</c> that is embedded in this assembly when the build had one (docs/geoip-lists.md),
+    /// or null when this version carries none. With no pin the files beside the app are never used, so nothing unapproved can be
+    /// installed, and the app says country counts are off without calling it an error. The manifest, the two lists and
+    /// THIRD-PARTY-NOTICES.md's entry for them go in one commit (<c>GeoIpShippingTests</c> fails otherwise).
     /// </summary>
-    public static GeoIpPin? BundledGeoIpPin => null;
+    public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
     /// <summary>Where the program is installed, beside the app: <c>snowflake\midway-snowflake.exe</c>.</summary>
     public static string InstalledExePath(string appFolder) => Path.Combine(appFolder, "snowflake", SnowflakeLayout.ExeName);

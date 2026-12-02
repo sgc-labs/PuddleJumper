@@ -24,6 +24,14 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   permission first; the app itself never runs as an administrator.
 - Has a **Settings** window: how many people can use it at once, a monthly data limit, a speed limit, and pausing while
   the PC runs on battery.
+- Says in **Settings**, under **Countries**, whether **country counts** are on. The proxy can count the people it helps by
+  country, but only when it has Tor's list of countries. The window says "Country counts are on" or "Country counts are
+  off" and why, and shows one button only when a button can help: **Add the list of countries**, or **Update the list of
+  countries** when a newer one is ready. A copy of Puddle Jumper that was built without the lists (as a development build
+  is) leaves counts off and says so; that is not shown as a problem. If the proxy is running, pressing the button stops it
+  for a moment and starts it again, so anyone using it at that moment is disconnected (the window says so first, and Windows
+  asks for your permission). Puddle Jumper does not show the counts itself yet: the proxy keeps them on its own status page
+  on this PC.
 - Has an **About** window with the version, what sharing means, the licence, the source and the notices for other
   software. Its picture moves slowly (a few stars drifting behind the mark). It stops when the window is hidden or
   minimised, and stays still when Windows' animation effects are off, over Remote Desktop, or without hardware drawing.
@@ -40,6 +48,16 @@ administrator. It:
 - asks Windows to start, pause or continue the service, using the rights the setup gives the person, and
 - for setting up, changing settings and removing, starts a small helper program that Windows asks your permission for. It
   does only those three things, and nothing else can ask it to do more.
+
+### The list of countries
+
+The two lists the proxy uses to tell which country an address is in (Tor's `geoip` and `geoip6`) are not downloaded. A build
+that carries them has them inside its install, in the `snowflake` folder beside the proxy's program, and uses them only when
+they are exactly the pair that build was made with (a checksum of each is compiled in). Setup puts them in the proxy's
+folder and names them in its settings. If a Tor relay on the same PC already has its own, those are tried first, and only
+when only administrators can change them. The data is the IPFire Project's Location database, converted by the Tor Project,
+under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its credit in `THIRD-PARTY-NOTICES.md`
+(a test fails otherwise). How a pair is put in the repository is in `docs\geoip-lists.md`.
 
 ## Good to know
 

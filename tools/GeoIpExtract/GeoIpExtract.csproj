@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Takes the two country lists (geoip, geoip6) out of a Tor Expert Bundle that has ALREADY been downloaded and verified, checks them
+       and their licence, and writes assets\geoip (the two lists, SHA256SUMS and NOTICE.txt). A developer tool: it is never shipped, it
+       downloads nothing and reads no network. Program.cs says how to run it; docs\geoip-lists.md says what the owner does around it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>GeoIpExtract</RootNamespace>
+    <AssemblyName>GeoIpExtract</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\Midway.Core\Midway.Core.csproj" />
+  </ItemGroup>
+
+</Project>

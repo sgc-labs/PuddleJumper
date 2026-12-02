@@ -293,6 +293,12 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         _ => Generated is { } made ? $"This proxy's list of countries is from {Date(made)}." : "This proxy has a list of countries.",
     };
 
+    /// <summary>True when the proxy has a list of countries it can read, so it counts the people it helps by country (it carries on the same without one, and counts them all as unknown).</summary>
+    public bool CountsOn => State is GeoIpState.Current or GeoIpState.Old or GeoIpState.UpdateAvailable;
+
+    /// <summary>The short plain answer to "does it count by country": the heading above <see cref="Sentence"/>.</summary>
+    public string Headline => CountsOn ? "Country counts are on" : "Country counts are off";
+
     /// <summary>What the button says, or empty when there is none.</summary>
     public string ButtonText => !Fixable ? string.Empty : State == GeoIpState.UpdateAvailable ? "Update the list of countries" : "Add the list of countries";
 

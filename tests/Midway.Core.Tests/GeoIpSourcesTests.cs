@@ -82,14 +82,12 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public void TheAppsOwnCopyIsBesideItsProgramAndThisVersionPinsNoneYet()
+    public void TheAppsOwnCopyIsBesideItsProgram()
     {
         (string four, string six) = SnowflakeOperations.InstalledGeoIpPaths(@"C:\Program Files\Puddle Jumper");
         Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\geoip", four);
         Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\geoip6", six);
-        // No pair has been approved yet (docs/elevated-helper.md, "Country lists"): the build installs nothing from its own files.
-        // The commit that approves one sets this, and ships the files and their entry in THIRD-PARTY-NOTICES.md.
-        Assert.Null(SnowflakeOperations.BundledGeoIpPin);
+        // Whether this build pins a pair is GeoIpManifestTests.ThisBuildCarriesAPinExactlyWhenTheRepositoryHasTheManifest...
     }
 
     // ---- a relay on this PC

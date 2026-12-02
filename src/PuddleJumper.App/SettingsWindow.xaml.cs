@@ -18,12 +18,15 @@ public partial class SettingsWindow : Window
     private readonly CancellationToken _closed;
     private bool _busy;
     private readonly bool _speedKnown;
+    private SnowflakeSettings _settings;
+    private GeoIpReport? _report;
 
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="current">The settings the proxy uses now.</param>
     public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0)
     {
         ArgumentNullException.ThrowIfNull(current);
+        _settings = current;
         _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
         _speedKnown = speedMbit is not null;
         InitializeComponent();
@@ -42,6 +45,8 @@ public partial class SettingsWindow : Window
         ALimitSpeed.Click += (_, _) => Sync();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemove.Click += async (_, _) => await RemoveAsync();
+        ACountryButton.Click += async (_, _) => await UpdateCountriesAsync();
+        Loaded += async (_, _) => await LoadCountriesAsync();
         Closed += (_, _) =>
         {
             cancel.Cancel();
@@ -50,6 +55,7 @@ public partial class SettingsWindow : Window
         Sync();
         RunSave = changes => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeSettingsChange.OperationName, changes, new RunAsHelperStarter(), progress, c), _closed);
         RunRemove = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed);
+        RunCountries = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed);
     }
 
     /// <summary>True once the proxy was removed from this PC through this window.</summary>
@@ -60,6 +66,16 @@ public partial class SettingsWindow : Window
 
     /// <summary>Removes the proxy through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<Task<ElevatedOutcome>> RunRemove { get; set; }
+
+    /// <summary>Adds or updates the proxy's list of countries through the helper; a test swaps it for one that touches nothing.</summary>
+    internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
+
+    /// <summary>
+    /// Looks at the proxy's list of countries and at whether a newer one can be had, off the window's thread (it reads about 26 MB to be sure
+    /// of the app's own copy); null when it could not be looked at. A test swaps it.
+    /// </summary>
+    internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
+        (settings, cancel) => Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
 
     /// <summary>Asks the person a yes-or-no question (a sentence and the button that does it); a test swaps it.</summary>
     internal Func<string, string, bool> Confirm { get; set; } = (sentence, yes) =>
@@ -134,10 +150,68 @@ public partial class SettingsWindow : Window
         });
     }
 
+    /// <summary>Looks at the country lists and shows what it found: whether country counts are on, why, and a button when one helps.</summary>
+    internal async Task LoadCountriesAsync()
+    {
+        GeoIpReport? report;
+        ACountryHeadline.Text = "Checking country counts…";
+        ACountryText.Visibility = Visibility.Collapsed;
+        ACountryButton.Visibility = Visibility.Collapsed;
+        try
+        {
+            report = await ReadCountries(_settings, _closed);
+        }
+        catch (OperationCanceledException)
+        {
+            return;   // the window was closed while it looked
+        }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            report = null;   // never an unhandled exception from a window opening: it says it could not look
+        }
+        if (_closed.IsCancellationRequested) { return; }
+        ShowCountries(report);
+    }
+
+    private void ShowCountries(GeoIpReport? report)
+    {
+        _report = report;
+        if (report is null)
+        {
+            ACountryHeadline.Text = "Country counts could not be checked just now";
+            ACountryText.Text = "Close this window and open it again to try once more.";
+            ACountryButton.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            ACountryHeadline.Text = report.Headline;
+            ACountryText.Text = report.Sentence;
+            ACountryButton.Content = report.ButtonText;
+            ACountryButton.Visibility = report.Fixable ? Visibility.Visible : Visibility.Collapsed;
+        }
+        ACountryText.Visibility = Visibility.Visible;
+        ACountryButton.IsEnabled = !_busy;
+    }
+
+    private async Task UpdateCountriesAsync()
+    {
+        if (_busy || _report is not { Fixable: true } report) { return; }
+        string sentence = $"{report.ButtonText}? If the proxy is running, it stops for a moment and starts again to use the new list, so anyone using it at that moment is disconnected.";
+        if (!Confirm(sentence, "Continue")) { return; }
+        await RunBusyAsync(async () =>
+        {
+            ElevatedOutcome outcome = await RunCountries();
+            if (!outcome.Result.Done) { return; }
+            // a finished run leaves the settings file naming both lists (the helper writes them when they were not named)
+            _settings = _settings with { GeoIP = true, GeoIPv6 = true };
+            await LoadCountriesAsync();
+        });
+    }
+
     private async Task RunBusyAsync(Func<Task> work)
     {
         _busy = true;
-        ASave.IsEnabled = ARemove.IsEnabled = false;
+        ASave.IsEnabled = ARemove.IsEnabled = ACountryButton.IsEnabled = false;
         try { await work(); }
         catch (OperationCanceledException)
         {
@@ -146,7 +220,7 @@ public partial class SettingsWindow : Window
         finally
         {
             _busy = false;
-            if (!_closed.IsCancellationRequested) { ASave.IsEnabled = ARemove.IsEnabled = true; }
+            if (!_closed.IsCancellationRequested) { ASave.IsEnabled = ARemove.IsEnabled = ACountryButton.IsEnabled = true; }
         }
     }
 }
