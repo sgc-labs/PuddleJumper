@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.RegularExpressions;
+
+namespace Midway.Core;
+
+/// <summary>A Windows service that runs tor.exe: its name, the torrc it was told to use, and the torrc's text (null when there is none or it could not be read in full).</summary>
+/// <param name="Name">The service's name.</param>
+/// <param name="Torrc">The torrc's path from the service's command line, or empty.</param>
+/// <param name="Text">What the torrc says, or null.</param>
+public sealed record TorService(string Name, string Torrc, string? Text);
+
+/// <summary>What else is on this PC that a new Snowflake proxy must make room for (read from the real PC; replaced by a fake in tests).</summary>
+public interface IPcInventory
+{
+    /// <summary>Every service that runs tor.exe, stopped ones too (a bridge's address stays its address while it is stopped).</summary>
+    IReadOnlyList<TorService> TorServices();
+
+    /// <summary>The names of the services that run a midway-snowflake.exe.</summary>
+    IReadOnlyList<string> SnowflakeServices();
+
+    /// <summary>The status-page ports of the Snowflake proxies on this PC, running or not.</summary>
+    IReadOnlyList<int> SnowflakePorts();
+}
+
+/// <summary>
+/// What a tor service's torrc means for a Snowflake proxy beside it: whether it makes tor a bridge (never run both: every Snowflake
+/// client sees this PC's address, which a bridge keeps hidden) and which ports it uses (a proxy's status page must not take one).
+/// </summary>
+public static partial class TorOnPc
+{
+    /// <summary>The program and the torrc (<c>-f</c>) from a service's command line; either may be empty.</summary>
+    /// <param name="imagePath">The command line exactly as Windows keeps it.</param>
+    public static (string Exe, string Torrc) SplitImagePath(string imagePath)
+    {
+        ArgumentNullException.ThrowIfNull(imagePath);
+        Match quoted = QuotedExe().Match(imagePath);
+        Match bare = quoted.Success ? quoted : BareExe().Match(imagePath);
+        string exe = bare.Success ? bare.Groups[1].Value : string.Empty;
+        Match rc = TorrcArg().Match(imagePath);
+        string torrc = rc.Success ? (rc.Groups[1].Success ? rc.Groups[1].Value : rc.Groups[2].Value) : string.Empty;
+        return (exe, torrc);
+    }
+
+    /// <summary>The plain sentence to show when setup must not go ahead beside these tor services (one is a bridge, or none can be told not to be one); null when there is no reason to refuse.</summary>
+    public static string? Refusal(IEnumerable<TorService> services)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        List<TorService> all = [.. services];
+        if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
+        {
+            return "A Tor bridge runs on this PC. A bridge keeps this PC's address hidden, and a Snowflake proxy shows it to everyone who connects, so the two cannot run together.";
+        }
+        if (all.Exists(t => BridgeKind(t.Text) == "unknown"))
+        {
+            return "Tor is set up on this PC and its settings could not be read to be sure it is not a bridge, so the proxy was not set up.";
+        }
+        return null;
+    }
+
+    /// <summary>"bridge" when the torrc makes tor a bridge; "unknown" when that cannot be told (no torrc that could be read, or one that includes others); otherwise empty.</summary>
+    public static string BridgeKind(string? text)
+    {
+        if (text is null) { return "unknown"; }
+        List<string> lines = Lines(text);
+        if (lines.Exists(l => BridgeRelay().IsMatch(l))) { return "bridge"; }
+        if (lines.Exists(l => Include().IsMatch(l))) { return "unknown"; }
+        return string.Empty;
+    }
+
+    /// <summary>The ports a torrc listens on or reserves (relay, directory, socks, control, metrics and transport ports); the ones marked NoListen are only advertised and not counted.</summary>
+    public static IReadOnlyList<int> Ports(string? text)
+    {
+        if (text is null) { return []; }
+        SortedSet<int> ports = [];
+        foreach (string line in Lines(text))
+        {
+            Match m = PortLine().Match(line);
+            if (m.Success)
+            {
+                if (NoListen().IsMatch(m.Groups[2].Value)) { continue; }
+                AddPort(ports, m.Groups[1].Value);
+                continue;
+            }
+            Match transport = TransportLine().Match(line);
+            if (transport.Success) { AddPort(ports, transport.Groups[1].Value); }
+        }
+        return [.. ports];
+    }
+
+    private static void AddPort(SortedSet<int> ports, string token)
+    {
+        Match last = LastNumber().Match(token);
+        if (last.Success && int.TryParse(last.Groups[1].Value, out int port) && port is > 0 and <= 65535) { _ = ports.Add(port); }
+    }
+
+    private static List<string> Lines(string text)
+    {
+        List<string> lines = [];
+        foreach (string raw in text.Split('\n'))
+        {
+            string line = Comment().Replace(raw.TrimEnd('\r'), string.Empty).Trim();
+            if (line.Length > 0) { lines.Add(line); }
+        }
+        return lines;
+    }
+
+    [GeneratedRegex("^\\s*\"([^\"]+)\"", RegexOptions.CultureInvariant)]
+    private static partial Regex QuotedExe();
+
+    [GeneratedRegex(@"^\s*(.+?\.exe)(?=\s|\z)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BareExe();
+
+    [GeneratedRegex("(?:^|\\s)\"?-f\"?\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex TorrcArg();
+
+    [GeneratedRegex(@"(^|\s)#.*\z", RegexOptions.CultureInvariant)]
+    private static partial Regex Comment();
+
+    [GeneratedRegex(@"^BridgeRelay\s+1\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex BridgeRelay();
+
+    [GeneratedRegex(@"^%include\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex Include();
+
+    [GeneratedRegex(@"^(?:ORPort|DirPort|ExtORPort|SocksPort|ControlPort|MetricsPort|TransPort|DNSPort)\s+(\S+)(.*)\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex PortLine();
+
+    [GeneratedRegex(@"\bNoListen\b", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex NoListen();
+
+    [GeneratedRegex(@"^ServerTransportListenAddr\s+\S+\s+(\S*:\d+)", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
+    private static partial Regex TransportLine();
+
+    [GeneratedRegex(@"(?:^|:)(\d+)\z", RegexOptions.CultureInvariant)]
+    private static partial Regex LastNumber();
+}

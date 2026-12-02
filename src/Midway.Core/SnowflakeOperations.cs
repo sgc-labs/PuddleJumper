@@ -21,7 +21,7 @@ public static class SnowflakeOperations
         string root = SnowflakeProxy.RootPath;
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root),
+            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: new WindowsPcInventory()),
             new SnowflakeRemove(sc, events, files, root),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root),
         ];

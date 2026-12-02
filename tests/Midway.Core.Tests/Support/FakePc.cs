@@ -8,7 +8,7 @@ namespace Midway.Core.Tests;
 /// A PC that is not one: a service manager, event log sources, a proxy folder and a proxy that answers, all in memory, each
 /// recording what was asked of it, so an operation is tested without touching the real service list, registry or ProgramData.
 /// </summary>
-internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRuntime, ISnowflakeExeSource, IProxyConf, IProxyStatus
+internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRuntime, ISnowflakeExeSource, IProxyConf, IProxyStatus, IPcInventory
 {
     public const string ServiceSid = "S-1-5-80-1111111111-2222222222-3333333333-4444444444-5555555555";
     public const string UserSid = "S-1-5-21-1000000000-2000000000-3000000000-1001";
@@ -169,6 +169,19 @@ internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRunt
         if (FolderRoot == root) { FolderRoot = null; Folder = null; }
         return Task.CompletedTask;
     }
+
+    // ---- what else is on the PC
+    public List<TorService> Tors { get; } = [];
+
+    public List<string> OtherProxies { get; } = [];
+
+    public List<int> OtherProxyPorts { get; } = [];
+
+    public IReadOnlyList<TorService> TorServices() => Tors;
+
+    public IReadOnlyList<string> SnowflakeServices() => OtherProxies;
+
+    public IReadOnlyList<int> SnowflakePorts() => OtherProxyPorts;
 
     public IReadOnlyCollection<int> ListeningPorts() => Listening;
 

@@ -302,3 +302,89 @@ public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
         return SafeFs.ReadAll(file, MostBytes);
     }
 }
+
+/// <summary>
+/// The tor services and Snowflake proxies on the real PC, from the registry (which only administrators can change) and from files
+/// opened by handle without following links. A torrc that cannot be read in full is reported as unreadable, never guessed at.
+/// </summary>
+public sealed class WindowsPcInventory : IPcInventory
+{
+    private const int MostTextBytes = 1024 * 1024;
+    private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services";
+
+    /// <inheritdoc />
+    public IReadOnlyList<TorService> TorServices()
+    {
+        List<TorService> found = [];
+        foreach ((string name, string image) in ImagePaths())
+        {
+            if (!image.Contains("tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
+            (string exe, string torrc) = TorOnPc.SplitImagePath(image);
+            if (!string.Equals(Path.GetFileName(exe), "tor.exe", StringComparison.OrdinalIgnoreCase)) { continue; }
+            found.Add(new TorService(name, torrc, torrc.Length > 0 ? ReadText(torrc) : null));
+        }
+        return found;
+    }
+
+    /// <inheritdoc />
+    public IReadOnlyList<string> SnowflakeServices() =>
+        [.. ImagePaths().Where(s => s.Image.Contains(SnowflakeLayout.ExeName, StringComparison.OrdinalIgnoreCase)).Select(s => s.Name)];
+
+    /// <inheritdoc />
+    public IReadOnlyList<int> SnowflakePorts()
+    {
+        List<int> ports = [];
+        foreach ((_, string image) in ImagePaths())
+        {
+            if (!image.Contains(SnowflakeLayout.ExeName, StringComparison.OrdinalIgnoreCase)) { continue; }
+            string exe = TorOnPc.SplitImagePath(image).Exe;
+            if (!Path.IsPathFullyQualified(exe)) { continue; }
+            string? text = ReadText(Path.Combine(Path.GetDirectoryName(exe)!, SnowflakeLayout.ConfName));
+            if (SnowflakeConf.TryParse(text, out SnowflakeSettings? settings, out _) && settings is not null) { ports.Add(settings.MetricsPort); }
+        }
+        return ports;
+    }
+
+    private static List<(string Name, string Image)> ImagePaths()
+    {
+        List<(string, string)> all = [];
+        using RegistryKey? root = Registry.LocalMachine.OpenSubKey(ServicesKey);
+        if (root is null) { return all; }
+        foreach (string name in root.GetSubKeyNames())
+        {
+            using RegistryKey? key = root.OpenSubKey(name);
+            string image = key?.GetValue("ImagePath", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames) switch
+            {
+                string one => one,
+                string[] many => string.Join(' ', many),   // a list value reads as one line, as the PowerShell's text cast did
+                _ => string.Empty,
+            };
+            if (image.Length > 0) { all.Add((name, image)); }
+        }
+        return all;
+    }
+
+    /// <summary>A text file's content through its handle, or null when it cannot be read in full: not a full local path, a link, too big, or not plain text (a UTF-16 file reads as unreadable, never as empty).</summary>
+    internal static string? ReadText(string path)
+    {
+        try
+        {
+            if (!Path.IsPathFullyQualified(path)) { return null; }
+            using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
+            return Decode(SafeFs.ReadAll(file, MostTextBytes));
+        }
+        catch (Exception e) when (e is IOException or UnsafePathException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>UTF-8 text without its byte-order mark; null for UTF-16 (a mark, or any zero byte) which this does not read.</summary>
+    internal static string? Decode(byte[] bytes)
+    {
+        if (bytes.Length >= 2 && ((bytes[0] == 0xFF && bytes[1] == 0xFE) || (bytes[0] == 0xFE && bytes[1] == 0xFF))) { return null; }
+        if (Array.IndexOf(bytes, (byte)0) >= 0) { return null; }
+        int skip = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
+        return Encoding.UTF8.GetString(bytes, skip, bytes.Length - skip);
+    }
+}

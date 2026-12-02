@@ -6,8 +6,8 @@ using System.Text.Json;
 namespace Midway.Core;
 
 /// <summary>
-/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1, minus the GeoIP files, the
-/// speed limit and the refusal when a Tor bridge is on the PC, which are not ported yet). Each step is undone, newest first, if a
+/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1, minus the GeoIP files and the
+/// speed limit). Each step is undone, newest first, if a
 /// later one fails: nothing is ever reused or replaced, only made.
 /// </summary>
 /// <param name="sc">sc.exe.</param>
@@ -21,8 +21,9 @@ namespace Midway.Core;
 /// <param name="now">The time, for the marker.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="random">Chooses the port (replaceable in tests).</param>
+/// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
 public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
-    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-setup";
@@ -73,7 +74,20 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             if (setup.Files.ParentProblem(setup.Root) is { } problem) { throw new InvalidOperationException(problem); }
             _exe = setup.Exe.Read();
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
-            _port = SnowflakePorts.Pick(setup.Runtime.ListeningPorts(), setup.Runtime.ReservedPorts(), setup.Random);
+            CheckBesideThisPc(out List<int> taken);
+            _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
+        }
+
+        /// <summary>Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use.</summary>
+        private void CheckBesideThisPc(out List<int> taken)
+        {
+            taken = [];
+            if (setup.Inventory is not { } pc) { return; }
+            IReadOnlyList<TorService> tors = pc.TorServices();
+            if (TorOnPc.Refusal(tors) is { } refusal) { throw new InvalidOperationException(refusal); }
+            if (pc.SnowflakeServices().FirstOrDefault(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase)) is { } other) { throw new InvalidOperationException($"This PC already has a Snowflake proxy (the service {other})."); }
+            foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
+            taken.AddRange(pc.SnowflakePorts());
         }
 
         private async Task MakeService(CancellationToken ct)
@@ -149,6 +163,8 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     private IProxyFiles Files => files;
 
     private IProxyRuntime Runtime => runtime;
+
+    private IPcInventory? Inventory => inventory;
 
     private ISnowflakeExeSource Exe => exe;
 

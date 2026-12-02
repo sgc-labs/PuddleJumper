@@ -12,7 +12,7 @@ public sealed class SnowflakeSetupTests
     private const string Service = "MidwaySnowflake";
 
     private static SnowflakeSetup Make(FakePc pc) =>
-        new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, now: () => new DateTime(2026, 12, 2, 10, 30, 0, DateTimeKind.Utc), delay: (_, _) => Task.CompletedTask, random: n => 5);
+        new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, now: () => new DateTime(2026, 12, 2, 10, 30, 0, DateTimeKind.Utc), delay: (_, _) => Task.CompletedTask, random: n => 5, inventory: pc);
 
     private static Dictionary<string, JsonElement> Args(Action<Dictionary<string, object?>>? change = null)
     {
