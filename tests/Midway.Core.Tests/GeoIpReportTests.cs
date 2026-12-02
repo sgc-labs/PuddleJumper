@@ -130,9 +130,30 @@ public sealed class GeoIpReportTests
         {
             foreach (string bad in new[] { "geoip", "\\", "GeoIP", "IPv", "file", "folder", "service", "hash" })
             {
-                Assert.DoesNotContain(bad, r.Sentence + r.ButtonText, StringComparison.Ordinal);
+                Assert.DoesNotContain(bad, r.Headline + r.Sentence + r.ButtonText, StringComparison.Ordinal);
             }
         }
+    }
+
+    [Theory]
+    [InlineData(GeoIpState.NotThere, false, "Country counts are off")]
+    [InlineData(GeoIpState.Unreadable, false, "Country counts are off")]
+    [InlineData(GeoIpState.Current, true, "Country counts are on")]
+    [InlineData(GeoIpState.Old, true, "Country counts are on")]
+    [InlineData(GeoIpState.UpdateAvailable, true, "Country counts are on")]
+    public void TheHeadlineSaysPlainlyWhetherCountryCountsAreOnAndColourIsNotNeededToTellFromTheWords(GeoIpState state, bool on, string headline)
+    {
+        GeoIpReport r = new(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, Fixable: false);
+        Assert.Equal(on, r.CountsOn);
+        Assert.Equal(headline, r.Headline);
+    }
+
+    [Fact]
+    public void CountsAreOnOnlyWhenTheProxyItselfHasAListItCanReadWhateverCanBeOffered()
+    {
+        Assert.False(Of(Unnamed, null, null, GeoIpTestLists.Pair(Made)).CountsOn);                       // not named in the settings
+        Assert.False(Of(Named, Made, Made, null, missing: true).CountsOn);                                 // named but not there
+        Assert.True(Of(Named, Made, Made, GeoIpTestLists.Pair(Made.AddDays(9))).CountsOn);                 // there, and a newer one is ready
     }
 
     [Fact]

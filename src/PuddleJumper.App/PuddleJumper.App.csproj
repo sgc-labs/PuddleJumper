@@ -20,6 +20,15 @@
     <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-24.txt" LogicalName="PuddleJumper.maps.map-mono-24.txt" />
   </ItemGroup>
 
+  <!-- Tor's country lists, beside the proxy's program in the install (snowflake\geoip and snowflake\geoip6, where the helper looks), with their notice.
+       Copied only when the repository has the whole set, which is also what Midway.Core embeds the pin from (docs/geoip-lists.md);
+       GeoIpShippingTests fails a set that is half there. A build without them leaves country counts off. -->
+  <ItemGroup Condition="Exists('..\..\assets\geoip\geoip') And Exists('..\..\assets\geoip\geoip6') And Exists('..\..\assets\geoip\SHA256SUMS') And Exists('..\..\assets\geoip\NOTICE.txt')">
+    <None Include="..\..\assets\geoip\geoip" Link="snowflake\geoip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\assets\geoip\geoip6" Link="snowflake\geoip6" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="..\..\assets\geoip\NOTICE.txt" Link="snowflake\geoip-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Midway.App.Tests" />
   </ItemGroup>
