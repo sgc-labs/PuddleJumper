@@ -49,6 +49,12 @@ internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRunt
 
     public bool FailRemoveFolder { get; set; }
 
+    /// <summary>The folder above the proxy's (ProgramData\Midway) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
+    public bool ParentFolderExists { get; set; } = true;
+
+    /// <summary>Something else lives in the folder above the proxy's, so it is never removed.</summary>
+    public bool ParentHoldsOtherThings { get; set; }
+
     public int Pid { get; set; } = 4321;
 
     /// <summary>The SHA-256 of the settings file the proxy last took (what its status page shows).</summary>
@@ -152,9 +158,20 @@ internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRunt
     {
         Log.Add("folder create");
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
+        ParentFolderExists = true;   // made if it was not there
         FolderRoot = root;
         FolderOwnerSid = serviceSid;
         Folder = new Dictionary<string, byte[]>(files, StringComparer.Ordinal);
+    }
+
+    public bool ParentExists(string root) => ParentFolderExists;
+
+    public bool RemoveEmptyParent(string root)
+    {
+        Log.Add("parent remove");
+        if (!ParentFolderExists || ParentHoldsOtherThings || FolderRoot is not null) { return false; }
+        ParentFolderExists = false;
+        return true;
     }
 
     public string? FolderProblem(string root) => FolderUnsafe;
@@ -230,9 +247,13 @@ internal sealed class FakePc : IScRunner, IEventSources, IProxyFiles, IProxyRunt
         Folder![SnowflakeLayout.ConfName] = bytes;
     }
 
-    public Task<SnowflakeReading?> ReadAsync(int port, CancellationToken cancel)
+    /// <summary>The process ids the proxy's status page was asked for, to see it is the service's own.</summary>
+    public List<int> StatusAskedForPids { get; } = [];
+
+    public Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel)
     {
         Log.Add("status read");
+        StatusAskedForPids.Add(processId);
         return Task.FromResult<SnowflakeReading?>(ServiceState == "RUNNING" ? new SnowflakeReading { State = ProxyState.Running, SettingsSha256 = TookSha, CapKB = TookCapKB } : null);
     }
 

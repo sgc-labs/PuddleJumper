@@ -159,4 +159,71 @@ public sealed class SnowflakeWindowsTests
         folder.Create(root, ServiceSid, new Dictionary<string, byte[]> { [SnowflakeLayout.MarkerName] = new byte[5000] });
         Assert.Null(folder.ReadMarker(root));
     }
+
+    [Fact]
+    public void AFolderAboveTheProxysThatOthersCanChangeIsNeverRemoved()
+    {
+        using TestFolder temp = new();
+        string parent = temp.MakeDirectory("Midway");   // the user's own folder: not admin-only, so not the helper's to take away
+        string root = Path.Combine(parent, "Snowflake");
+        ProxyFolder folder = new();
+        Assert.True(folder.ParentExists(root));
+        Assert.False(folder.RemoveEmptyParent(root));
+        Assert.True(Directory.Exists(parent));
+        Assert.False(folder.ParentExists(Path.Combine(temp.Combine("nothing"), "Snowflake")));
+        Assert.False(folder.RemoveEmptyParent(Path.Combine(temp.Combine("nothing"), "Snowflake")));   // not there: nothing to do, no error
+    }
+
+    [ElevatedFact]
+    public async Task AFolderAboveTheProxysThatASetupMadeAndFailedIsTakenAwayAgain()
+    {
+        using TestFolder temp = new();
+        string above = AdminParent(temp);
+        string parent = Path.Combine(above, "Midway");
+        string root = Path.Combine(parent, "Snowflake");
+        ProxyFolder folder = new();
+        Assert.False(folder.ParentExists(root));
+        Dictionary<string, byte[]> bad = new(Files) { ["a\\b"] = [1] };   // the folder is made, then a file cannot be: the whole is put back
+        Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, bad));
+        Assert.False(Directory.Exists(root));
+        Assert.False(Directory.Exists(parent));   // and so is the folder above it that this call had to make
+
+        folder.Create(root, ServiceSid, Files);   // made again, and this time it stays
+        Assert.True(folder.ParentExists(root));
+        Assert.Null(AdminOnly.Check(parent));
+        await folder.RemoveAsync(root, CancellationToken.None);
+        Assert.True(folder.RemoveEmptyParent(root));   // a removal takes the empty folder away too
+        Assert.False(Directory.Exists(parent));
+        Assert.False(folder.RemoveEmptyParent(root));   // and once it is gone there is nothing to do
+    }
+
+    [ElevatedFact]
+    public async Task AFolderAboveTheProxysWithAnythingElseInItIsNeverRemoved()
+    {
+        using TestFolder temp = new();
+        string parent = Path.Combine(AdminParent(temp), "Midway");
+        string root = Path.Combine(parent, "Snowflake");
+        ProxyFolder folder = new();
+        folder.Create(root, ServiceSid, Files);
+        AdminOnly.CreateFolder(Path.Combine(parent, "Other"));   // another part of Midway lives beside it
+        await folder.RemoveAsync(root, CancellationToken.None);
+        Assert.False(folder.RemoveEmptyParent(root));
+        Assert.True(Directory.Exists(Path.Combine(parent, "Other")));
+    }
+
+    [ElevatedFact]
+    public void AFolderAboveTheProxysThatIsALinkIsNeverFollowedOrRemoved()
+    {
+        using TestFolder temp = new();
+        string above = AdminParent(temp);
+        string target = Path.Combine(above, "target");
+        AdminOnly.CreateFolder(target);
+        string link = Path.Combine(above, "Midway");
+        _ = Directory.CreateSymbolicLink(link, target);
+        ProxyFolder folder = new();
+        Assert.False(folder.RemoveEmptyParent(Path.Combine(link, "Snowflake")));
+        Assert.True(Directory.Exists(link));
+        Assert.True(Directory.Exists(target));
+        Directory.Delete(link);   // the link, not what it points to
+    }
 }

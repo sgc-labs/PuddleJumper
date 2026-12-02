@@ -114,6 +114,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid));
         byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
+        bool parentMade = false;
         // The folder above is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
         // may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
         if (Exists(parent))
@@ -124,6 +125,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         else
         {
             AdminOnly.CreateFolder(parent);
+            parentMade = true;
         }
         SafeNode? made = null;
         try
@@ -147,6 +149,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             made?.Dispose();
             made = null;
             if (ours) { RemoveNow(full); }
+            if (parentMade) { _ = RemoveEmptyParent(full); }   // a folder this call made above it goes too, if nothing else is in it
             throw;
         }
         finally
@@ -188,6 +191,30 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             {
                 await _delay(TimeSpan.FromSeconds(2), cancel).ConfigureAwait(false);   // the proxy lets go of its files a moment after it stops
             }
+        }
+    }
+
+    /// <inheritdoc />
+    public bool ParentExists(string root) => Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd('\\')) is { } parent && Exists(parent);
+
+    /// <inheritdoc />
+    public bool RemoveEmptyParent(string root)
+    {
+        string full = Path.GetFullPath(root).TrimEnd('\\');
+        string? parent = Path.GetDirectoryName(full);
+        string? above = parent is null ? null : Path.GetDirectoryName(parent);
+        if (parent is null || above is null || !Exists(parent)) { return false; }
+        try
+        {
+            if (AdminOnly.Check(parent) is not null) { return false; }   // a link, or a folder others can change: not ours to touch
+            SafeFs.EnablePrivileges();
+            using SafeNode folderAbove = SafeFs.OpenRoot(above, directory: true);
+            SafeFs.DeleteChild(folderAbove, Path.GetFileName(parent));   // a folder is deleted only when it is empty
+            return true;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return false;   // not empty, or in use: it stays
         }
     }
 
@@ -247,14 +274,17 @@ public sealed partial class WindowsProxyRuntime(IScRunner sc, Func<TimeSpan, Can
         {
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
             string? state = await control.StateAsync(service, cancel).ConfigureAwait(false);
-            if (state != "RUNNING" || await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) == 0)
+            int pid = state == "RUNNING" ? await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) : 0;
+            if (pid == 0)
             {
                 why = $"the service is {(state ?? "gone").ToLowerInvariant().Replace('_', ' ')}";
                 continue;
             }
-            IPEndPoint[] listeners = [.. IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners().Where(e => e.Port == port)];
-            if (listeners.Length == 0) { why = "nothing listens on its port"; continue; }
-            if (listeners.Any(e => !IPAddress.IsLoopback(e.Address))) { why = "its port is open to more than this PC"; continue; }
+            // Only the service's own process, listening on this PC alone, counts: another program on the port could imitate the status page.
+            string? problem;
+            try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
+            catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
+            if (problem is not null) { why = problem; continue; }
             if (await SnowflakeProxy.FetchAsync(port, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
             return string.Empty;
         }

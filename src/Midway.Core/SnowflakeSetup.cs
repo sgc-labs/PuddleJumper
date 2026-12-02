@@ -59,7 +59,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         private byte[] _exe = [];
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _parentExisted = true;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -78,6 +78,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             if (setup.Files.Exists(setup.Root)) { throw new InvalidOperationException("The proxy's folder exists already."); }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new InvalidOperationException("An event log source of this name exists already."); }
             if (setup.Files.ParentProblem(setup.Root) is { } problem) { throw new InvalidOperationException(problem); }
+            _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new InvalidOperationException("A speed limit of this name exists already."); }
             _exe = setup.Exe.Read();
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new InvalidOperationException("The proxy's program is not the one this version was built with."); }
@@ -140,7 +141,11 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             return Task.CompletedTask;
         }
 
-        private Task UndoFolder(CancellationToken ct) => _folderMade ? setup.Files.RemoveAsync(setup.Root, ct) : Task.CompletedTask;
+        private async Task UndoFolder(CancellationToken ct)
+        {
+            if (_folderMade) { await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false); }
+            if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }   // the folder above, if this setup made it and nothing else is in it
+        }
 
         private Task MakeLimit(CancellationToken ct)
         {
