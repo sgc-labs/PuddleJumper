@@ -32,8 +32,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     {
         if (reading is null)
         {
-            return new(SummaryLevel.Problem, "The proxy is not answering.",
-                "It may be stopped, still starting, or not set up on this PC. Starting the Windows service \"MidwaySnowflake\" turns it on.");
+            return new(SummaryLevel.Problem, "The proxy is not running.", "Press Start to turn it on.");
         }
         return reading.State switch
         {
@@ -43,10 +42,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused while this PC is on battery.", "It continues by itself when the PC is plugged in."),
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused: the data cap for this period is used.", "It continues by itself when a new period starts."),
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off.", "Turn it on in Settings to help people again."),
-            ProxyState.Error => new(SummaryLevel.Problem, "The proxy stopped because of an error.", "Windows restarts it by itself. If this stays, its log in the data folder says why."),
+            ProxyState.Error => new(SummaryLevel.Problem, "The proxy stopped because of an error.", "It starts again by itself. If this keeps happening, please report it."),
             _ => new(SummaryLevel.Problem, "The proxy reported a state this version does not know.", "Update Puddle Jumper."),
         };
     }
+
+    /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
+    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up.", "It takes a minute to find out whether it can help anyone.");
 
     /// <summary>The traffic and the people helped, as two short lines (today, then this period).</summary>
     public static string Totals(SnowflakeReading reading)
@@ -62,13 +64,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     {
         if (r.BrokerOk == false)
         {
-            return new(SummaryLevel.Problem, "Cannot reach the Tor Project's broker, so nobody can be sent to you.",
+            return new(SummaryLevel.Problem, "Cannot reach the Tor Project, so nobody can be sent to you.",
                 "Check this PC's internet connection. The proxy keeps trying by itself.");
         }
         if (r.BridgeOk == false)
         {
             string again = r.BridgeRetryAt is { } at ? $" It checks again at {at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}." : string.Empty;
-            return new(SummaryLevel.Problem, "The Snowflake bridge did not answer, so the proxy waits before helping.", "This is usually the bridge or the network, not this PC." + again);
+            return new(SummaryLevel.Problem, "The Tor Project's relay did not answer, so the proxy is waiting.", "This is usually the relay or the network, not this PC." + again);
         }
         if (r.ClientsNow > 0)
         {
@@ -76,8 +78,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         }
         if (r.NatType == "restricted")
         {
-            return new(SummaryLevel.Warning, "Ready, but this network can serve fewer people.",
-                "Its type is \"restricted\", which some routers cause. People are still sent to you, just not everyone.");
+            return new(SummaryLevel.Warning, "Ready, but this network works with fewer people.",
+                "Some home routers do this. People are still sent to you, just not everyone.");
         }
         return new(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty);
     }

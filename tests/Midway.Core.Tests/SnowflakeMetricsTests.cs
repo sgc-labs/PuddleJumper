@@ -154,8 +154,16 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = SnowflakeSummary.Of(null);
         Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Equal("The proxy is not answering.", s.Headline);
-        Assert.Contains("MidwaySnowflake", s.NextStep, StringComparison.Ordinal);
+        Assert.Equal("The proxy is not running.", s.Headline);
+        Assert.Equal("Press Start to turn it on.", s.NextStep);
+        Assert.DoesNotContain("service", s.NextStep, StringComparison.OrdinalIgnoreCase);   // a beginner is never told to start a Windows service
+    }
+
+    [Fact]
+    public void StartingUpIsNotAProblem()
+    {
+        Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.StartingUp.Level);
+        Assert.Equal("Starting up.", SnowflakeSummary.StartingUp.Headline);
     }
 
     [Fact]
@@ -184,7 +192,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
         Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Contains("broker", s.Headline, StringComparison.Ordinal);
+        Assert.Contains("Cannot reach the Tor Project", s.Headline, StringComparison.Ordinal);
         Assert.Contains("internet connection", s.NextStep, StringComparison.Ordinal);
     }
 
@@ -194,7 +202,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
         SnowflakeSummary s = Summary("running", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Contains("bridge", s.Headline, StringComparison.Ordinal);
+        Assert.Contains("relay did not answer", s.Headline, StringComparison.Ordinal);
         Assert.Contains("checks again at " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture), s.NextStep, StringComparison.Ordinal);
     }
 

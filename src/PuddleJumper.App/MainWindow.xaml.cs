@@ -17,11 +17,13 @@ namespace PuddleJumper.App;
 public partial class MainWindow : Window
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
+    private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(30);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private readonly CancellationToken _closed;
     private bool _asking;
     private ControlAction _action;
+    private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
 
     /// <summary>Creates the window and shows "looking" until the first answer.</summary>
     public MainWindow()
@@ -43,7 +45,9 @@ public partial class MainWindow : Window
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
     internal void Apply(SnowflakeReading? reading, DateTimeOffset taken)
     {
-        SnowflakeSummary summary = SnowflakeSummary.Of(reading);
+        // For a moment after Start the proxy has not opened its page yet: say it is starting, not that it is not running.
+        bool starting = reading is null && taken - _startPressed < StartGrace;
+        SnowflakeSummary summary = starting ? SnowflakeSummary.StartingUp : SnowflakeSummary.Of(reading);
         AHeadline.Text = summary.Headline;
         ANextStep.Text = summary.NextStep;
         ANextStep.Visibility = summary.NextStep.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -51,9 +55,14 @@ public partial class MainWindow : Window
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
         ADot.Fill = DotBrush(summary.Level);
-        _action = SnowflakeServiceControl.ActionFor(reading);
+        _action = starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
-        AAction.Content = _action == ControlAction.Continue ? "Continue" : "Pause";
+        AAction.Content = _action switch
+        {
+            ControlAction.Start => "Start",
+            ControlAction.Continue => "Continue",
+            _ => "Pause",
+        };
         AAction.IsEnabled = true;
         // The colour is never the only signal: the sentence says it, and a screen reader is told the level too.
         AutomationProperties.SetName(ADot, summary.Level switch
@@ -69,9 +78,9 @@ public partial class MainWindow : Window
     {
         string nat = r.NatType switch
         {
-            "unrestricted" => "Network type: unrestricted",
-            "restricted" => "Network type: restricted",
-            _ => "Network type: not tested yet",
+            "unrestricted" => "Your network works with everyone",
+            "restricted" => "Your network works with fewer people",
+            _ => "Your network has not been checked yet",
         };
         return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Proxy version " + r.Version;
     }
@@ -95,9 +104,13 @@ public partial class MainWindow : Window
         AAction.IsEnabled = false;
         try
         {
-            ControlResult result = action == ControlAction.Pause
-                ? await SnowflakeServiceControl.PauseAsync(cancel: _closed)
-                : await SnowflakeServiceControl.ContinueAsync(cancel: _closed);
+            ControlResult result = action switch
+            {
+                ControlAction.Start => await SnowflakeServiceControl.StartAsync(cancel: _closed),
+                ControlAction.Pause => await SnowflakeServiceControl.PauseAsync(cancel: _closed),
+                _ => await SnowflakeServiceControl.ContinueAsync(cancel: _closed),
+            };
+            if (action == ControlAction.Start && result == ControlResult.Done) { _startPressed = DateTimeOffset.Now; }
             await AskAsync();
             if (result != ControlResult.Done)
             {

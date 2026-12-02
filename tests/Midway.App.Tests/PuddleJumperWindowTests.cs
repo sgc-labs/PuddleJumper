@@ -44,7 +44,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Helping 3 people right now.", w.AHeadline.Text);
         Assert.Equal(Visibility.Collapsed, w.ANextStep.Visibility);
         Assert.Equal(SnowflakeSummary.Totals(Reading()), w.ATotals.Text);
-        Assert.Contains("Network type: unrestricted", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("Your network works with everyone", w.ADetails.Text, StringComparison.Ordinal);
         Assert.Contains("Proxy version 0.9.0", w.ADetails.Text, StringComparison.Ordinal);
         Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
         Assert.Equal("Working", AutomationProperties.GetName(w.ADot));
@@ -57,9 +57,10 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
         w.Apply(null, Taken);
-        Assert.Equal("The proxy is not answering.", w.AHeadline.Text);
+        Assert.Equal("The proxy is not running.", w.AHeadline.Text);
         Assert.Equal(Visibility.Visible, w.ANextStep.Visibility);
-        Assert.Contains("MidwaySnowflake", w.ANextStep.Text, StringComparison.Ordinal);
+        Assert.Equal("Press Start to turn it on.", w.ANextStep.Text);
+        Assert.Equal("Start", w.AAction.Content);
         Assert.Equal(string.Empty, w.ATotals.Text);
         Assert.Equal(string.Empty, w.ADetails.Text);
         Assert.Equal("Not working", AutomationProperties.GetName(w.ADot));
@@ -110,13 +111,14 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void WithNoAnswerThereIsNothingToPause() => Sta.Run(() =>
+    public void WithNoAnswerTheButtonStartsTheProxy() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Pause", w.AAction.Content);
         w.Apply(null, Taken);
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Start", w.AAction.Content);
         w.Close();
     });
 
@@ -125,7 +127,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Network type: not tested yet", w.ADetails.Text);
+        Assert.Equal("Your network has not been checked yet", w.ADetails.Text);
         w.Close();
     });
 }

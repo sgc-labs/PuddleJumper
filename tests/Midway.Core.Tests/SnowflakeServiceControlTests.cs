@@ -9,6 +9,7 @@ public sealed class SnowflakeServiceControlTests
 
     [Theory]
     [InlineData(0, ControlResult.Done)]
+    [InlineData(1056, ControlResult.Done)]     // already running: what a start wanted
     [InlineData(5, ControlResult.NotAllowed)]
     [InlineData(1060, ControlResult.NotInstalled)]
     [InlineData(1062, ControlResult.NotRunning)]
@@ -36,9 +37,9 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void WithNoAnswerNothingIsOffered()
+    public void WithNoAnswerStartIsOffered()
     {
-        Assert.Equal(ControlAction.None, SnowflakeServiceControl.ActionFor(null));
+        Assert.Equal(ControlAction.Start, SnowflakeServiceControl.ActionFor(null));
     }
 
     [Fact]
@@ -60,6 +61,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData("a\nb")]
     public async Task ANameThatIsNotAServiceNameNeverReachesScExe(string name)
     {
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.StartAsync(name));
         await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.PauseAsync(name));
         await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.ContinueAsync(name));
     }
@@ -67,6 +69,7 @@ public sealed class SnowflakeServiceControlTests
     [Fact]
     public async Task AServiceThatDoesNotExistIsNotInstalled()
     {
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.StartAsync(NoSuchService));
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.PauseAsync(NoSuchService));
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ContinueAsync(NoSuchService));
     }

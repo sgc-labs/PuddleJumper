@@ -9,7 +9,7 @@ namespace Midway.Core;
 /// <summary>What pausing or continuing the proxy's Windows service came to.</summary>
 public enum ControlResult
 {
-    /// <summary>Windows accepted it.</summary>
+    /// <summary>Windows accepted it (or the service was already as asked).</summary>
     Done,
 
     /// <summary>This account has no right to do it.</summary>
@@ -31,6 +31,9 @@ public enum ControlAction
     /// <summary>Nothing to offer.</summary>
     None,
 
+    /// <summary>Start the service, which is not answering.</summary>
+    Start,
+
     /// <summary>Pause it.</summary>
     Pause,
 
@@ -39,7 +42,7 @@ public enum ControlAction
 }
 
 /// <summary>
-/// Pause and Continue for the proxy's service, with the rights Midway's setup gives the person: start, stop, pause and
+/// Start, Pause and Continue for the proxy's service, with the rights Midway's setup gives the person: start, stop, pause and
 /// continue, and nothing that changes how the service is set up. It runs System32's sc.exe by its full path (never a
 /// name looked up through PATH, which an account can change) with the service name checked first.
 /// </summary>
@@ -47,13 +50,16 @@ public static partial class SnowflakeServiceControl
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
-    /// <summary>The action to offer for a reading: Pause while it runs or starts, Continue after the person paused it.</summary>
-    public static ControlAction ActionFor(SnowflakeReading? reading) => reading?.State switch
+    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it.</summary>
+    public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Pause,
         ProxyState.PausedByUser => ControlAction.Continue,
         _ => ControlAction.None,
     };
+
+    /// <summary>Starts the service.</summary>
+    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("start", service, cancel);
 
     /// <summary>Pauses the service.</summary>
     public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("pause", service, cancel);
@@ -65,8 +71,8 @@ public static partial class SnowflakeServiceControl
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "This account may not pause or continue the proxy. Set it up again from Midway to give the person that right.",
-        ControlResult.NotInstalled => "The proxy is not set up on this PC.",
+        ControlResult.NotAllowed => "This account is not allowed to do that with the proxy.",
+        ControlResult.NotInstalled => "The proxy is not set up on this PC yet.",
         ControlResult.NotRunning => "The proxy is not running, so there is nothing to pause or continue.",
         _ => "Windows did not take that. Try again in a moment.",
     };
@@ -74,7 +80,7 @@ public static partial class SnowflakeServiceControl
     /// <summary>sc.exe's exit code (a Windows error number) as a result.</summary>
     internal static ControlResult ResultOf(int exitCode) => exitCode switch
     {
-        0 => ControlResult.Done,
+        0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE
