@@ -37,11 +37,14 @@ administrator. It:
 - People you help can see this PC's network address, as with any Snowflake proxy. A Tor bridge on the same PC would make
   that more of a concern (a bridge works best when its address stays hidden), so the setup warns you and recommends
   not to; you can still go ahead, for example to try the app.
-- **The Snowflake browser extension** (the Tor Project's add-on for Firefox and Chrome) does the same job from inside a
-  browser, and Puddle Jumper cannot see whether you have it. The two should not conflict: the extension has no fixed port or status page on
-  this PC and our proxy runs as its own service. You can keep both. Each one offers your internet connection
-  separately, so the limits in Puddle Jumper cover only its proxy, not the extension. Since this proxy runs all the
-  time and can help more people at once, the extension is mostly unnecessary if you use it.
+- **The Snowflake browser extension** (the Tor Project's add-on for Firefox and Chrome) is another way to run a Snowflake
+  proxy, from inside a browser. Puddle Jumper does not check whether you have it. We have not found anything from the
+  Tor Project that says the two clash, or that says they are fine together, and we have not tried them side by side,
+  so we cannot promise either. What we can say: the Tor Project's own description says a Snowflake proxy needs no manual
+  port forwarding, and this proxy picks the ports it uses for the people it helps by itself. Its only fixed port is its
+  status page, which listens on `127.0.0.1` (this PC only). Each one offers your internet connection on its own, so the
+  limits in Puddle Jumper (people at once, data, speed) cover only this proxy, not the extension. If you use the
+  extension and want to try this app, you may want to turn the extension off first.
 
 ## Licence
 
