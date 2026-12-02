@@ -1,0 +1,340 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Shapes;
+using Midway.Shell;
+
+namespace PuddleJumper.App;
+
+/// <summary>
+/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall (issue #172),
+/// as assets\logo-pj\build-animated.ps1 moves it in the README's lockup.
+/// </summary>
+/// <remarks>
+/// Moving, the snow falls slowly behind the gate, each flake with its own sway, never in front of the gate's surface and never
+/// outside the tile. Every 12 s the craft glides off towards the top-right, under the tile's rim, and after a short pause the next
+/// slides out of the gate (its surface brightening as it comes through) and rests. The ring, the tile and the rim never move.
+/// Only transforms and opacities are animated, at 20 frames a second, and nothing at all while the mark is hidden.
+/// </remarks>
+public sealed class PuddleJumperMark
+{
+    /// <summary>
+    /// The frames a second the moving mark asks for, as in Midway's. The snow moves under half a pixel a frame at the About
+    /// window's 128 px; only the craft moves faster, a few pixels a frame, and only for under two seconds in twelve. More frames
+    /// would add little anyone could see, and each frame costs about the same whatever moves in it.
+    /// </summary>
+    public const int FrameRate = 20;
+
+    /// <summary>The far side of the gate's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.</summary>
+    internal const string FarSide = "M-40 34 L200 274 L340 -106 Z";
+
+    /// <summary>The width and height of the mark's grid, as in mark.svg.</summary>
+    public const double GridSize = 256;
+
+    /// <summary>How often the craft glides off and the next comes through.</summary>
+    public static readonly TimeSpan CycleLength = TimeSpan.FromSeconds(12);
+
+    // x, y, radius, still opacity (mark.svg's five stars, then five flakes that only show while snowing), snowing opacity, fall
+    // period (s), sway (units either side), sway cycle (s): build-animated.ps1's table
+    internal static readonly IReadOnlyList<Flake> Flakes =
+    [
+        new(54, 60, 2.6, .75, .85, 15.0, 5.0, 13.0), new(122, 34, 1.6, .45, .7, 21.0, 4.0, 11.0), new(36, 214, 1.4, .35, .65, 23.5, 4.5, 14.0),
+        new(222, 128, 1.4, .35, .65, 22.5, 4.0, 12.0), new(140, 222, 2.0, .55, .8, 18.0, 5.5, 15.0),
+        new(80, 150, 1.5, .7, .7, 24.5, 4.5, 12.5), new(100, 92, 1.8, .75, .75, 19.5, 5.0, 16.0), new(166, 40, 1.4, .65, .65, 25.0, 4.0, 13.5),
+        new(192, 186, 2.0, .8, .8, 17.0, 6.0, 14.5), new(206, 70, 1.6, .7, .7, 20.0, 4.5, 11.5),
+    ];
+
+    /// <summary>How many of <see cref="Flakes"/> the still mark shows: mark.svg's own stars.</summary>
+    internal const int StillStars = 5;
+
+    /// <summary>A flake falls from this y to <see cref="Bottom"/>, both outside the tile's inside edge, so it wraps out of sight.</summary>
+    internal const double Top = 6;
+
+    /// <summary>Where a flake wraps (see <see cref="Top"/>).</summary>
+    internal const double Bottom = 250;
+
+    /// <summary>How far, along the craft's path to the top-right, it starts and ends its glide (grid units from where it rests).</summary>
+    internal const double Behind = -142;
+
+    /// <summary>How far past its resting place, along the same path, the craft has glided when it is under the rim.</summary>
+    internal const double Ahead = 158;
+
+    // A new PropertyPath for each use, never a shared static one: Storyboard.Begin briefly keeps its target inside the path, so
+    // two UI threads starting marks at once would trip over each other.
+    private static PropertyPath TranslateX => new("(0).(1)", UIElement.RenderTransformProperty, TranslateTransform.XProperty);
+    private static PropertyPath TranslateY => new("(0).(1)", UIElement.RenderTransformProperty, TranslateTransform.YProperty);
+    private static PropertyPath OpacityPath => new(UIElement.OpacityProperty);
+
+    private PuddleJumperMark(Canvas root, Canvas sky, Canvas craft, Path glow, ParallelTimeline? cycle, Storyboard? story)
+    {
+        Root = root;
+        Sky = sky;
+        Craft = craft;
+        Glow = glow;
+        Cycle = cycle;
+        Story = story;
+    }
+
+    /// <summary>The mark: a 256 by 256 canvas, to be put in a <see cref="MarkView"/>.</summary>
+    public Canvas Root { get; }
+
+    /// <summary>The storyboard that moves it, or null for the still mark.</summary>
+    public Storyboard? Story { get; }
+
+    /// <summary>True for the still mark.</summary>
+    public bool IsStill => Story is null;
+
+    /// <summary>True while the storyboard runs: from when the mark is shown until it is hidden or stopped.</summary>
+    public bool IsMoving { get; private set; }
+
+    /// <summary>Where in its cycles the storyboard was when last hidden, so showing it again carries on from there.</summary>
+    internal TimeSpan StoppedAt { get; private set; }
+
+    /// <summary>The stars or snow, clipped to the tile, under the gate.</summary>
+    internal Canvas Sky { get; }
+
+    /// <summary>The craft's own canvas, which glides.</summary>
+    internal Canvas Craft { get; }
+
+    /// <summary>The gate's surface glow, brightened as the craft comes through.</summary>
+    internal Path Glow { get; }
+
+    /// <summary>The 12 s cycle of the craft and the glow, or null when still.</summary>
+    internal ParallelTimeline? Cycle { get; }
+
+    /// <summary>True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing: the mark is then still.</summary>
+    public static bool PrefersStill() => MotionPreference.PrefersStill();
+
+    /// <summary>Builds the mark, moving or still.</summary>
+    public static PuddleJumperMark Create(bool still)
+    {
+        Canvas root = NewCanvas();
+        root.Children.Add(Tile(16, 16, 224, 224, 52, Brush("#1E2227")));
+        Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the gate's surface), under the gate
+        root.Children.Add(sky);
+        Rectangle rim = Tile(17, 17, 222, 222, 51, null);
+        rim.Stroke = Brush("#2B3037");
+        rim.StrokeThickness = 2;
+        root.Children.Add(rim);
+
+        LinearGradientBrush ringBrush = new(Hex("#338CED"), Hex("#E76624"), new Point(0, 0), new Point(1, 0))
+        {
+            MappingMode = BrushMappingMode.Absolute,
+            StartPoint = new Point(40, 194),   // in the ring's turned frame: on screen it runs left (blue) to right (orange)
+            EndPoint = new Point(120, 114),
+        };
+        ringBrush.Freeze();
+        root.Children.Add(Gate(44.5, 14.5, Brush("#338CED", .28), null, 0));
+        Path glow = Gate(44.5, 14.5, Brush("#8CC2FA"), null, 0);   // the same shape, at no opacity until the craft comes through
+        glow.Opacity = 0;
+        root.Children.Add(glow);
+        root.Children.Add(Gate(50, 20, null, ringBrush, 11));
+
+        Canvas craft = new() { Width = GridSize, Height = GridSize };   // moves along its path, inside what clips it
+        craft.RenderTransform = new TranslateTransform();
+        craft.Children.Add(Hull());
+        Canvas hull = NewCanvas();   // the clip stays where it is while the craft moves in it
+        hull.Children.Add(craft);
+        hull.Clip = Geo(FarSide);   // the far side of the gate's plane: a craft behind it is hidden
+        root.Children.Add(hull);
+
+        int count = still ? StillStars : Flakes.Count;
+        Ellipse[] dots = new Ellipse[count];
+        for (int i = 0; i < count; i++)
+        {
+            Flake f = Flakes[i];
+            Ellipse e = new() { Width = 2 * f.Radius, Height = 2 * f.Radius };
+            if (still) { e.Fill = Brush("#A3A9AF", f.StillOpacity); }
+            else { e.Fill = Brush("#E6EAEE", f.SnowOpacity); }
+            Canvas.SetLeft(e, f.X - f.Radius);
+            Canvas.SetTop(e, f.Y - f.Radius);
+            dots[i] = e;
+        }
+        if (still)
+        {
+            foreach (Ellipse e in dots) { sky.Children.Add(e); }
+            return new PuddleJumperMark(root, sky, craft, glow, null, null);
+        }
+
+        // inside the tile's rim, and not through the gate's surface: a hole a little larger than the surface, under the ring's stroke
+        sky.Clip = Frozen(new CombinedGeometry(
+            GeometryCombineMode.Exclude,
+            Frozen(new RectangleGeometry(new Rect(18, 18, 220, 220), 50, 50)),
+            Frozen(new EllipseGeometry(new Point(80, 154), 46, 16) { Transform = Frozen(new RotateTransform(45, 80, 154)) })));
+        hull.Clip = Frozen(new CombinedGeometry(   // and the craft passes under the rim, never over the background
+            GeometryCombineMode.Intersect,
+            Frozen(new RectangleGeometry(new Rect(18, 18, 220, 220), 50, 50)),
+            Geo(FarSide)));
+
+        Storyboard story = new();
+        Timeline.SetDesiredFrameRate(story, FrameRate);
+        for (int i = 0; i < count; i++)
+        {
+            Flake f = Flakes[i];
+            // Each flake sits in two canvases: the outer falls, the inner sways, so each has one transform to animate.
+            Canvas sway = new() { Width = GridSize, Height = GridSize, RenderTransform = new TranslateTransform() };
+            Canvas fall = new() { Width = GridSize, Height = GridSize, RenderTransform = new TranslateTransform() };
+            sway.Children.Add(dots[i]);
+            fall.Children.Add(sway);
+            sky.Children.Add(fall);
+            double v = (Bottom - Top) / f.FallSeconds;
+            // from just above the tile to just below it, linear, forever; it begins where mark.svg has it
+            story.Children.Add(Aim(new DoubleAnimation(Top - f.Y, Bottom - f.Y, new Duration(Seconds(f.FallSeconds)))
+            {
+                RepeatBehavior = RepeatBehavior.Forever,
+                BeginTime = Seconds(-(f.Y - Top) / v),
+            }, fall, TranslateY));
+            // to and fro, mid-swing at the start (so where the still has it), every other flake swinging the other way first
+            double half = f.SwayCycle / 2;
+            story.Children.Add(Aim(new DoubleAnimation(-f.Sway, f.Sway, new Duration(Seconds(half)))
+            {
+                RepeatBehavior = RepeatBehavior.Forever,
+                AutoReverse = true,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
+                BeginTime = Seconds(i % 2 == 1 ? -3 * half / 2 : -half / 2),
+            }, sway, TranslateX));
+        }
+
+        // The craft's 12 s: at rest from 0 to 7, gliding off (easing in) to 8.8, gone under the rim, back behind the gate's plane
+        // at 9, and from 9.5 sliding out (easing to a stop) to rest at 11. The surface brightens as it crosses (from 9.35, most at
+        // 9.8) and is back by 11.3. A move of d along the path is d * sqrt(.5) across and as much up.
+        ParallelTimeline cycle = new() { Duration = CycleLength, RepeatBehavior = RepeatBehavior.Forever };
+        KeySpline glide = new(.45, 0, .8, .7);
+        KeySpline arrive = new(.2, .7, .3, 1);
+        cycle.Children.Add(Aim(Along(+1, glide, arrive), craft, TranslateX));
+        cycle.Children.Add(Aim(Along(-1, glide, arrive), craft, TranslateY));
+        DoubleAnimationUsingKeyFrames shine = new();
+        KeySpline soft = new(.42, 0, .58, 1);
+        shine.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(0))));
+        shine.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(9.35))));
+        shine.KeyFrames.Add(new SplineDoubleKeyFrame(.3, KeyTime.FromTimeSpan(Seconds(9.8)), soft));
+        shine.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(11.3)), soft));
+        shine.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(12))));
+        cycle.Children.Add(Aim(shine, glow, OpacityPath));
+        story.Children.Add(cycle);
+        return new PuddleJumperMark(root, sky, craft, glow, cycle, story);
+    }
+
+    /// <summary>
+    /// Shows or hides the moving mark: it moves only while it is on screen. Shown, the storyboard begins, where it was stopped if it
+    /// ran before; hidden, it is stopped and released. Not paused: WPF keeps working every frame for a paused storyboard (issue
+    /// #136). Does nothing for the still mark.
+    /// </summary>
+    public void SetShown(bool shown)
+    {
+        if (Story is null || shown == IsMoving) { return; }
+        if (!shown)
+        {
+            StoppedAt = Story.GetCurrentTime(Root) ?? TimeSpan.Zero;
+            Stop();
+            return;
+        }
+        Story.Begin(Root, true);
+        if (StoppedAt > TimeSpan.Zero) { Story.SeekAlignedToLastTick(Root, StoppedAt, TimeSeekOrigin.BeginTime); }
+        IsMoving = true;
+    }
+
+    /// <summary>Stops and releases the storyboard, so nothing keeps animating once the mark is gone.</summary>
+    public void Stop()
+    {
+        if (Story is null || !IsMoving) { return; }
+        Story.Stop(Root);
+        Story.Remove(Root);
+        IsMoving = false;
+    }
+
+    /// <summary>The craft's key frames along its path: across by d * sqrt(.5), up (<paramref name="up"/> -1) by as much.</summary>
+    private static DoubleAnimationUsingKeyFrames Along(int up, KeySpline glide, KeySpline arrive)
+    {
+        double k = Math.Sqrt(0.5) * up;
+        DoubleAnimationUsingKeyFrames a = new();
+        a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(0))));
+        a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(7))));
+        a.KeyFrames.Add(new SplineDoubleKeyFrame(Ahead * k, KeyTime.FromTimeSpan(Seconds(8.8)), glide));
+        a.KeyFrames.Add(new DiscreteDoubleKeyFrame(Behind * k, KeyTime.FromTimeSpan(Seconds(9))));
+        a.KeyFrames.Add(new LinearDoubleKeyFrame(Behind * k, KeyTime.FromTimeSpan(Seconds(9.5))));
+        a.KeyFrames.Add(new SplineDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(11)), arrive));
+        a.KeyFrames.Add(new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(Seconds(12))));
+        return a;
+    }
+
+    private static Canvas NewCanvas() => new() { Width = GridSize, Height = GridSize };
+
+    private static Rectangle Tile(double x, double y, double w, double h, double r, Brush? fill)
+    {
+        Rectangle e = new() { Width = w, Height = h, RadiusX = r, RadiusY = r };
+        if (fill is not null) { e.Fill = fill; }
+        Canvas.SetLeft(e, x);
+        Canvas.SetTop(e, y);
+        return e;
+    }
+
+    /// <summary>The gate: an ellipse about (80, 154), its long axis turned 45 degrees, filled or as a ring.</summary>
+    private static Path Gate(double rx, double ry, Brush? fill, Brush? stroke, double width)
+    {
+        Path p = new()
+        {
+            Data = Frozen(new EllipseGeometry(new Point(80, 154), rx, ry)),
+            RenderTransform = Frozen(new RotateTransform(45, 80, 154)),
+            Fill = fill,
+            Stroke = stroke,
+            StrokeThickness = width,
+        };
+        return p;
+    }
+
+    /// <summary>The craft at rest: a light hull with a slate underside and band, 84 units out along its path from the gate.</summary>
+    private static Canvas Hull()
+    {
+        Canvas c = NewCanvas();
+        TransformGroup place = new();
+        place.Children.Add(new RotateTransform(-45));
+        place.Children.Add(new TranslateTransform(139.4, 94.6));
+        place.Freeze();
+        c.RenderTransform = place;
+        c.Children.Add(new Path { Data = Geo("M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z"), Fill = Brush("#F2F4F6") });
+        c.Children.Add(new Path { Data = Geo("M-46 8 L53 8 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z"), Fill = Brush("#6B737C") });
+        Rectangle band = new() { Width = 7, Height = 31, Fill = Brush("#6B737C") };
+        Canvas.SetLeft(band, -12);
+        Canvas.SetTop(band, -23);
+        c.Children.Add(band);
+        return c;
+    }
+
+    private static Geometry Geo(string data) => Frozen(Geometry.Parse(data));
+
+    private static SolidColorBrush Brush(string hex, double opacity = 1.0)
+    {
+        SolidColorBrush b = new(Hex(hex)) { Opacity = opacity };
+        b.Freeze();
+        return b;
+    }
+
+    /// <summary>A colour from '#RRGGBB'.</summary>
+    internal static Color Hex(string hex) => Color.FromRgb(
+        byte.Parse(hex.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+        byte.Parse(hex.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
+        byte.Parse(hex.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+
+    private static T Frozen<T>(T f) where T : Freezable
+    {
+        f.Freeze();
+        return f;
+    }
+
+    private static TimeSpan Seconds(double s) => TimeSpan.FromSeconds(s);
+
+    private static T Aim<T>(T a, DependencyObject target, PropertyPath path) where T : Timeline
+    {
+        Storyboard.SetTarget(a, target);
+        Storyboard.SetTargetProperty(a, path);
+        return a;
+    }
+
+    /// <summary>One flake of snow, or one still star: its centre, radius and opacities on mark.svg's grid, and its fall and sway.</summary>
+    internal readonly record struct Flake(double X, double Y, double Radius, double StillOpacity, double SnowOpacity, double FallSeconds, double Sway, double SwayCycle);
+}

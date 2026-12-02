@@ -1,12 +1,13 @@
 <Window x:Class="PuddleJumper.App.AboutWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:Midway.Shell;assembly=Midway.Shell"
         Title="About Puddle Jumper" Width="440" SizeToContent="Height"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14">
     <StackPanel Margin="28,24,28,22">
-        <Image x:Name="AMark" Source="PuddleJumper.png" Width="96" Height="96" HorizontalAlignment="Center"
-               AutomationProperties.Name="Puddle Jumper's logo" RenderOptions.BitmapScalingMode="HighQuality" />
+        <shell:MarkView x:Name="AMark" Width="128" Height="128" HorizontalAlignment="Center"
+                        AutomationProperties.Name="Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it" />
         <TextBlock Text="Puddle Jumper" FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,12,0,0" />
         <TextBlock x:Name="AVersion" HorizontalAlignment="Center" Opacity="0.75" FontSize="12" Margin="0,2,0,0" />
         <TextBlock Text="Shares a little of this PC's internet connection with people whose own is censored."

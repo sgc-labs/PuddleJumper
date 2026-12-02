@@ -1,0 +1,378 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
+using System.Windows.Shapes;
+using Path = System.Windows.Shapes.Path;
+using System.Xml.Linq;
+using Midway.App;
+using PjMark = PuddleJumper.App.PuddleJumperMark;
+
+namespace Midway.App.Tests;
+
+/// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall (issue #172).</summary>
+public sealed class PuddleJumperMarkTests
+{
+    private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
+
+    private static XElement MarkSvg() => XDocument.Load(Repo.File("assets/logo-pj/mark.svg")).Root!;
+
+    private static double Num(XElement e, string attribute) =>
+        double.Parse((string)e.Attribute(attribute)!, NumberStyles.Float, CultureInfo.InvariantCulture);
+
+    private static (double At, double Value)[] Frames(DoubleAnimationUsingKeyFrames k) =>
+        k.KeyFrames.Cast<DoubleKeyFrame>().Select(f => (f.KeyTime.TimeSpan.TotalSeconds, f.Value)).ToArray();
+
+    /// <summary>Whether WPF is animating the mark: its first flake's fall is a sign for all of it.</summary>
+    internal static bool Animated(PjMark m) => m.Sky.Children[0].RenderTransform.HasAnimatedProperties;
+
+    /// <summary>How far the mark's storyboard has run, from when it first began.</summary>
+    internal static TimeSpan Now(PjMark m) => m.Story!.GetCurrentTime(m.Root) ?? TimeSpan.Zero;
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void BothHaveTheTileSkyRimGateSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still);
+        Assert.Equal(PjMark.GridSize, m.Root.Width);
+        Assert.Equal(PjMark.GridSize, m.Root.Height);
+        Assert.Equal(7, m.Root.Children.Count);                    // tile, sky, rim, surface, glow, ring, craft
+        Assert.Same(m.Sky, m.Root.Children[1]);
+        Assert.Same(m.Glow, m.Root.Children[4]);
+        Assert.Equal(0, m.Glow.Opacity);                           // no glow until the craft comes through
+    });
+
+    [Fact]
+    public void TheTileAndRimAreMarkSvgs() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: true);
+        XElement[] rects = [.. MarkSvg().Elements(Svg + "rect")];
+        XElement tile = rects[0];
+        XElement rim = rects[1];
+        var tileShape = (Rectangle)m.Root.Children[0];
+        Assert.Equal((Num(tile, "x"), Num(tile, "y"), Num(tile, "width"), Num(tile, "height"), Num(tile, "rx")),
+            (Canvas.GetLeft(tileShape), Canvas.GetTop(tileShape), tileShape.Width, tileShape.Height, tileShape.RadiusX));
+        Assert.Equal(PjMark.Hex((string)tile.Attribute("fill")!), ((SolidColorBrush)tileShape.Fill).Color);
+        var rimShape = (Rectangle)m.Root.Children[2];
+        Assert.Equal((Num(rim, "x"), Num(rim, "y"), Num(rim, "width"), Num(rim, "height"), Num(rim, "rx"), Num(rim, "stroke-width")),
+            (Canvas.GetLeft(rimShape), Canvas.GetTop(rimShape), rimShape.Width, rimShape.Height, rimShape.RadiusX, rimShape.StrokeThickness));
+        Assert.Equal(PjMark.Hex((string)rim.Attribute("stroke")!), ((SolidColorBrush)rimShape.Stroke).Color);
+        Assert.Null(rimShape.Fill);
+    });
+
+    [Fact]
+    public void TheStillMarkIsMarkSvgWithNoStoryboardAndFiveStars() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: true);
+        Assert.Null(m.Story);
+        Assert.Null(m.Cycle);
+        Assert.True(m.IsStill);
+        Assert.Null(m.Sky.Clip);                                   // as in mark.svg: the stars are drawn as they are
+        XElement[] circles = [.. MarkSvg().Elements(Svg + "g").First(g => g.Elements(Svg + "circle").Any()).Elements(Svg + "circle")];
+        Assert.Equal(PjMark.StillStars, circles.Length);
+        Assert.Equal(circles.Length, m.Sky.Children.Count);
+        for (int i = 0; i < circles.Length; i++)
+        {
+            var star = (Ellipse)m.Sky.Children[i];
+            Assert.Equal(Num(circles[i], "cx"), Canvas.GetLeft(star) + (star.Width / 2), 6);
+            Assert.Equal(Num(circles[i], "cy"), Canvas.GetTop(star) + (star.Height / 2), 6);
+            Assert.Equal(2 * Num(circles[i], "r"), star.Width, 6);
+            Assert.Equal(Num(circles[i], "fill-opacity"), ((SolidColorBrush)star.Fill).Opacity, 6);
+            Assert.Equal(PjMark.Hex("#A3A9AF"), ((SolidColorBrush)star.Fill).Color);
+        }
+        m.SetShown(true);                                          // nothing to move
+        Assert.False(m.IsMoving);
+        m.Stop();
+    });
+
+    [Fact]
+    public void TheGateIsMarkSvgsRingWithItsSurfaceTurned45Degrees() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: true);
+        XElement[] ellipses = [.. MarkSvg().Elements(Svg + "ellipse")];
+        XElement surface = ellipses.Single(e => e.Attribute("id") is null);
+        XElement ring = ellipses.Single(e => (string?)e.Attribute("id") == "ring");
+        var surfaceShape = (Path)m.Root.Children[3];
+        var ringShape = (Path)m.Root.Children[5];
+        foreach ((XElement svg, Path shape) in new[] { (surface, surfaceShape), (ring, ringShape) })
+        {
+            var data = (EllipseGeometry)shape.Data;
+            Assert.Equal((Num(svg, "cx"), Num(svg, "cy"), Num(svg, "rx"), Num(svg, "ry")), (data.Center.X, data.Center.Y, data.RadiusX, data.RadiusY));
+            var turn = (RotateTransform)shape.RenderTransform;
+            Assert.Equal((45.0, Num(svg, "cx"), Num(svg, "cy")), (turn.Angle, turn.CenterX, turn.CenterY));
+        }
+        Assert.Equal(Num(ring, "stroke-width"), ringShape.StrokeThickness);
+        Assert.Null(ringShape.Fill);
+        Assert.Equal(PjMark.Hex("#338CED"), ((SolidColorBrush)surfaceShape.Fill).Color);
+        Assert.Equal(Num(surface, "fill-opacity"), surfaceShape.Fill.Opacity, 6);
+        var gradient = (LinearGradientBrush)ringShape.Stroke;
+        XElement stops = MarkSvg().Descendants(Svg + "linearGradient").Single();
+        Assert.Equal((Num(stops, "x1"), Num(stops, "y1"), Num(stops, "x2"), Num(stops, "y2")), (gradient.StartPoint.X, gradient.StartPoint.Y, gradient.EndPoint.X, gradient.EndPoint.Y));
+        Assert.Equal(BrushMappingMode.Absolute, gradient.MappingMode);
+        Assert.Equal(stops.Elements(Svg + "stop").Select(s => PjMark.Hex((string)s.Attribute("stop-color")!)).ToArray(), gradient.GradientStops.Select(s => s.Color).ToArray());
+    });
+
+    [Fact]
+    public void TheCraftIsMarkSvgsHullUndersideAndBandClippedToTheFarSideOfTheGate() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: true);
+        XElement far = MarkSvg().Descendants(Svg + "clipPath").Single(c => (string?)c.Attribute("id") == "pj-far");
+        Assert.Equal(PjMark.FarSide, (string)far.Element(Svg + "path")!.Attribute("d")!);
+        var hull = (Canvas)m.Root.Children[6];
+        Assert.NotNull(hull.Clip);
+        Assert.Equal(Geometry.Parse(PjMark.FarSide).Bounds, hull.Clip.Bounds);
+        var craft = (Canvas)hull.Children[0];
+        Assert.Same(craft, m.Craft);
+        var body = (Canvas)craft.Children[0];
+        XElement group = MarkSvg().Descendants(Svg + "g").Single(g => ((string?)g.Attribute("transform") ?? "").StartsWith("translate(139.4", StringComparison.Ordinal));
+        Assert.Equal("translate(139.4 94.6) rotate(-45)", (string)group.Attribute("transform")!);
+        var place = (TransformGroup)body.RenderTransform;
+        Assert.Equal(-45, ((RotateTransform)place.Children[0]).Angle);
+        Assert.Equal((139.4, 94.6), (((TranslateTransform)place.Children[1]).X, ((TranslateTransform)place.Children[1]).Y));
+        XElement[] paths = [.. group.Elements(Svg + "path")];
+        for (int i = 0; i < 2; i++)
+        {
+            var shape = (Path)body.Children[i];
+            Geometry want = Geometry.Parse((string)paths[i].Attribute("d")!);
+            Assert.Equal(want.Bounds, shape.Data.Bounds);
+            Assert.Equal(want.GetArea(), shape.Data.GetArea(), 6);
+            Assert.Equal(PjMark.Hex((string)paths[i].Attribute("fill")!), ((SolidColorBrush)shape.Fill).Color);
+        }
+        XElement band = group.Element(Svg + "rect")!;
+        var bandShape = (Rectangle)body.Children[2];
+        Assert.Equal((Num(band, "x"), Num(band, "y"), Num(band, "width"), Num(band, "height")), (Canvas.GetLeft(bandShape), Canvas.GetTop(bandShape), bandShape.Width, bandShape.Height));
+        Assert.Equal(PjMark.Hex((string)band.Attribute("fill")!), ((SolidColorBrush)bandShape.Fill).Color);
+    });
+
+    [Fact]
+    public void TheStillMarkLooksLikeTheAppIcon() => Sta.Run(() =>
+    {
+        // the same picture as the 256 pixel icon Edge drew from mark.svg: a few edge pixels differ by anti-aliasing, nothing else
+        PjMark m = PjMark.Create(still: true);
+        m.Root.Measure(new Size(256, 256));
+        m.Root.Arrange(new Rect(0, 0, 256, 256));
+        m.Root.UpdateLayout();
+        RenderTargetBitmap drawn = new(256, 256, 96, 96, PixelFormats.Pbgra32);
+        drawn.Render(m.Root);
+        BitmapImage file = new();
+        file.BeginInit();
+        file.UriSource = new Uri(Repo.File("assets/logo-pj/png/icon-256.png"));
+        file.CacheOption = BitmapCacheOption.OnLoad;
+        file.EndInit();
+        FormatConvertedBitmap icon = new(file, PixelFormats.Pbgra32, null, 0);
+        byte[] a = new byte[256 * 256 * 4];
+        byte[] b = new byte[256 * 256 * 4];
+        drawn.CopyPixels(a, 256 * 4, 0);
+        icon.CopyPixels(b, 256 * 4, 0);
+        int different = 0;
+        for (int i = 0; i < a.Length; i += 4)
+        {
+            if (Enumerable.Range(0, 4).Any(k => Math.Abs(a[i + k] - b[i + k]) > 48)) { different++; }
+        }
+        Assert.True(different < 256 * 256 * 0.01, $"{different} of {256 * 256} pixels differ from icon-256.png");
+    });
+
+    [Fact]
+    public void MovingHasTenFlakesFallingBehindTheGateAndInsideTheTile() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        Assert.False(m.IsStill);
+        Assert.Equal(10, m.Sky.Children.Count);
+        Assert.NotNull(m.Story);
+        Assert.NotNull(m.Cycle);
+        Assert.NotNull(m.Sky.Clip);
+        Rect inside = m.Sky.Clip.Bounds;
+        Assert.Equal(new Rect(18, 18, 220, 220), inside);          // never outside the tile's rim
+        Assert.False(m.Sky.Clip.FillContains(new Point(80, 154))); // nor through the gate's surface
+        Assert.False(m.Sky.Clip.FillContains(new Point(95, 169)));
+        Assert.True(m.Sky.Clip.FillContains(new Point(150, 60)));
+        Assert.True(m.Sky.Clip.FillContains(new Point(200, 200)));
+        Assert.False(m.Sky.Clip.FillContains(new Point(19, 19)));  // the tile's rounded corner
+        Assert.False(m.IsMoving);                                  // nothing moves until it is shown
+        Assert.False(Animated(m));
+    });
+
+    [Fact]
+    public void TheFlakesAreBuildAnimatedPs1sSnow() => Sta.Run(() =>
+    {
+        // the table in the script that moves the README's lockup, number for number
+        string script = File.ReadAllText(Repo.File("assets/logo-pj/build-animated.ps1"));
+        Match table = Regex.Match(script, @"\$flakes = @\((?<rows>.*?)\)\r?\n\$top", RegexOptions.Singleline);
+        Assert.True(table.Success);
+        double[][] rows = [.. Regex.Matches(table.Groups["rows"].Value, @"@\(([^)]*)\)").Select(r => r.Groups[1].Value.Split(',').Select(v => double.Parse(v.Trim(), CultureInfo.InvariantCulture)).ToArray())];
+        Assert.Equal(PjMark.Flakes.Count, rows.Length);
+        for (int i = 0; i < rows.Length; i++)
+        {
+            PjMark.Flake f = PjMark.Flakes[i];
+            Assert.Equal(rows[i], new[] { f.X, f.Y, f.Radius, f.StillOpacity, f.SnowOpacity, f.FallSeconds, f.Sway, f.SwayCycle });
+        }
+        Assert.Contains($"$top = {PjMark.Top:0}; $bottom = {PjMark.Bottom:0}", script, StringComparison.Ordinal);
+        // and the five that are stars in mark.svg are the first five
+        XElement[] circles = [.. MarkSvg().Elements(Svg + "g").First(g => g.Elements(Svg + "circle").Any()).Elements(Svg + "circle")];
+        for (int i = 0; i < PjMark.StillStars; i++)
+        {
+            Assert.Equal((Num(circles[i], "cx"), Num(circles[i], "cy"), Num(circles[i], "r"), Num(circles[i], "fill-opacity")),
+                (PjMark.Flakes[i].X, PjMark.Flakes[i].Y, PjMark.Flakes[i].Radius, PjMark.Flakes[i].StillOpacity));
+        }
+    });
+
+    [Fact]
+    public void StoryboardRunsAtTheFrameRateOfMidwaysMarkAndNeverAnimatesMoreThanItDoes() => Sta.Run(() =>
+    {
+        // as cheap to draw as Midway's: the same 20 frames a second, and fewer things moving each frame
+        PjMark m = PjMark.Create(still: false);
+        MidwayMark midway = MidwayMark.Create(still: false);
+        Assert.Equal(MidwayMark.FrameRate, PjMark.FrameRate);
+        Assert.Equal(20, Timeline.GetDesiredFrameRate(m.Story!));
+        Assert.Equal(PjMark.CycleLength, MidwayMark.CycleLength);
+        int Count(Storyboard s) => s.Children.Sum(t => t is ParallelTimeline p ? p.Children.Count : 1);
+        Assert.Equal((10 * 2) + 3, Count(m.Story!));               // a fall and a sway for each flake, the craft's two ways, the glow
+        Assert.True(Count(m.Story!) < Count(midway.Story!));
+        Assert.Equal(21, m.Story!.Children.Count);
+        foreach (Timeline t in m.Story.Children.Take(20).Concat(m.Cycle!.Children)) { Assert.NotNull(Storyboard.GetTarget(t)); }
+    });
+
+    [Fact]
+    public void TheSnowMovesUnderHalfAPixelAFrameAndOnlyTheCraftIsFaster() => Sta.Run(() =>
+    {
+        double fastestFlake = PjMark.Flakes.Max(f => (PjMark.Bottom - PjMark.Top) / f.FallSeconds);     // grid units a second
+        double perFrame = fastestFlake * 128 / PjMark.GridSize / PjMark.FrameRate;                       // at the About window's 128 px
+        Assert.True(perFrame < 0.5, perFrame.ToString(CultureInfo.InvariantCulture));
+        PjMark m = PjMark.Create(still: false);
+        (double At, double Value)[] x = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[0]);
+        Assert.True(Math.Abs(x[2].Value - x[1].Value) / (x[2].At - x[1].At) > fastestFlake);             // the craft's glide, on average
+    });
+
+    [Fact]
+    public void EveryFlakeFallsFromAboveTheTileToBelowItAndBeginsWhereMarkSvgHasIt() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        TimelineCollection all = m.Story!.Children;
+        for (int i = 0; i < 10; i++)
+        {
+            PjMark.Flake f = PjMark.Flakes[i];
+            var fall = (DoubleAnimation)all[2 * i];
+            var sway = (DoubleAnimation)all[(2 * i) + 1];
+            Assert.Equal(PjMark.Top - f.Y, fall.From!.Value, 6);    // from above the tile
+            Assert.Equal(PjMark.Bottom - f.Y, fall.To!.Value, 6);   // to below it, where it wraps out of sight
+            Assert.Equal(f.FallSeconds, fall.Duration.TimeSpan.TotalSeconds, 6);
+            Assert.Equal(RepeatBehavior.Forever, fall.RepeatBehavior);
+            double progress = -fall.BeginTime!.Value.TotalSeconds / f.FallSeconds;
+            Assert.Equal(0, fall.From.Value + ((fall.To.Value - fall.From.Value) * progress), 4);   // at time zero it is where the still has it
+            // mid-swing at time zero, each other flake swinging the other way first
+            double half = f.SwayCycle / 2;
+            Assert.Equal(half, sway.Duration.TimeSpan.TotalSeconds, 6);
+            Assert.True(sway.AutoReverse);
+            Assert.IsType<SineEase>(sway.EasingFunction);
+            double into = -sway.BeginTime!.Value.TotalSeconds;
+            Assert.Equal(i % 2, (int)(into / half) % 2);            // the pass it begins in: forward, or back for every other one
+            Assert.Equal(0.5, (into % half) / half, 6);             // half way through it: no sway yet
+            Assert.Equal(-f.Sway, sway.From!.Value, 6);
+            Assert.Equal(f.Sway, sway.To!.Value, 6);
+        }
+    });
+
+    [Fact]
+    public void FlakesAreSnowColouredAndTheSkyIsUnderTheGateAndTheCraft() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        Assert.Equal(PjMark.Hex("#E6EAEE"), ((SolidColorBrush)((Ellipse)((Canvas)((Canvas)m.Sky.Children[0]).Children[0]).Children[0]).Fill).Color);
+        Assert.All(PjMark.Flakes, f => Assert.InRange(f.SnowOpacity, 0.3, 0.9));
+        Assert.True(m.Root.Children.IndexOf(m.Sky) < m.Root.Children.IndexOf(m.Glow));   // the sky is under the gate and the craft
+    });
+
+    [Fact]
+    public void TheCraftRestsFor7SecondsGlidesOffInTheNextTwoSlidesOutAndRestsAgainEvery12() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        Assert.Equal(TimeSpan.FromSeconds(12), m.Cycle!.Duration.TimeSpan);
+        Assert.Equal(RepeatBehavior.Forever, m.Cycle.RepeatBehavior);
+        double k = Math.Sqrt(0.5);
+        (double At, double Value)[] x = Frames((DoubleAnimationUsingKeyFrames)m.Cycle.Children[0]);
+        (double At, double Value)[] y = Frames((DoubleAnimationUsingKeyFrames)m.Cycle.Children[1]);
+        Assert.Equal([0.0, 7, 8.8, 9, 9.5, 11, 12], x.Select(f => f.At).ToArray());
+        Assert.Equal(x.Select(f => f.At), y.Select(f => f.At));
+        double[] along = [0, 0, PjMark.Ahead, PjMark.Behind, PjMark.Behind, 0, 0];
+        for (int i = 0; i < along.Length; i++)
+        {
+            Assert.Equal(along[i] * k, x[i].Value, 6);              // across by d * sqrt(.5) ...
+            Assert.Equal(-along[i] * k, y[i].Value, 6);             // ... and as much up: along the 45 degree path to the top-right
+        }
+        Assert.Equal(0, x[0].Value);                                // at rest where mark.svg has it at time zero
+        Assert.Equal(x[0].Value, x[^1].Value);                      // and the cycle joins up with itself
+        Assert.Equal(0, y[0].Value);
+        var frames = (DoubleAnimationUsingKeyFrames)m.Cycle.Children[0];
+        Assert.IsType<DiscreteDoubleKeyFrame>(frames.KeyFrames[3]); // gone under the rim: jumps to behind the gate where nothing shows
+        Assert.IsType<SplineDoubleKeyFrame>(frames.KeyFrames[2]);   // eases in as it leaves
+        Assert.IsType<SplineDoubleKeyFrame>(frames.KeyFrames[5]);   // and to a stop as it arrives
+    });
+
+    [Fact]
+    public void TheCraftIsHiddenAtBothEndsOfItsGlideAndWholeAtRest() => Sta.Run(() =>
+    {
+        // build-animated.ps1's claims, checked on the real clip: past the rim at +158, behind the gate's plane at -142, whole at rest
+        PjMark m = PjMark.Create(still: false);
+        Geometry clip = ((Canvas)m.Root.Children[6]).Clip;
+        Geometry hull = Geometry.Parse("M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z");
+        double Shown(double d)
+        {
+            double k = Math.Sqrt(0.5);
+            return Geometry.Combine(clip, Combine(hull, d * k, -d * k), GeometryCombineMode.Intersect, null).GetArea();
+        }
+        double whole = Combine(hull, 0, 0).GetArea();
+        Assert.True(whole > 4000);
+        Assert.Equal(whole, Shown(0), 0);                           // at rest: all of it shows
+        Assert.True(Shown(PjMark.Ahead) < 1, Shown(PjMark.Ahead).ToString(CultureInfo.InvariantCulture));    // past the rim: none
+        Assert.True(Shown(PjMark.Behind) < 1, Shown(PjMark.Behind).ToString(CultureInfo.InvariantCulture));  // behind the gate: none
+        Assert.True(Shown(-60) is > 0 and var part && part < whole);   // part way through the gate's plane: only part of it
+    });
+
+    private static PathGeometry Combine(Geometry hull, double dx, double dy)
+    {
+        TransformGroup place = new();
+        place.Children.Add(new RotateTransform(-45));
+        place.Children.Add(new TranslateTransform(139.4 + dx, 94.6 + dy));
+        Geometry placed = hull.Clone();
+        placed.Transform = place;
+        return placed.GetFlattenedPathGeometry();
+    }
+
+    [Fact]
+    public void TheSurfaceBrightensOnlyWhileTheCraftComesThroughAndNeverMoreThanAThirdOfFull() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        (double At, double Value)[] glow = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[2]);
+        Assert.Equal([0.0, 9.35, 9.8, 11.3, 12], glow.Select(f => f.At).ToArray());
+        Assert.Equal([0.0, 0, 0.3, 0, 0], glow.Select(f => f.Value).ToArray());
+        Assert.Same(m.Glow, Storyboard.GetTarget(m.Cycle.Children[2]));
+        // it peaks as the craft crosses the surface: the craft is at its slide-out between 9.5 and 11
+        Assert.InRange(glow[2].At, 9.5, 11);
+        Assert.Equal(PjMark.Hex("#8CC2FA"), ((SolidColorBrush)m.Glow.Fill).Color);
+    });
+
+    [Fact]
+    public void BeginsOnlyOnceShownAndStopsForGood() => Sta.Run(() =>
+    {
+        PjMark m = PjMark.Create(still: false);
+        m.SetShown(false);
+        Assert.False(m.IsMoving);                                  // never begun while hidden
+        m.SetShown(true);
+        Assert.True(m.IsMoving);
+        m.SetShown(false);
+        m.SetShown(true);
+        Assert.True(m.IsMoving);
+        m.Stop();
+        Assert.False(m.IsMoving);
+        m.Stop();                                                   // a second close does no harm
+    });
+
+    [Fact]
+    public void PrefersStillAnswersWithoutThrowing() => Sta.Run(() => _ = PjMark.PrefersStill());
+}
