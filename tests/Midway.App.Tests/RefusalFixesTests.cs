@@ -126,6 +126,25 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
+    public void TheHandleOfTheProgramThatOpenedThePageIsLetGo()
+    {
+        using Watched handle = new();
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => handle);
+        Assert.True(handle.LetGo);
+    }
+
+    private sealed class Watched : Process
+    {
+        internal bool LetGo { get; private set; }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) { LetGo = true; }
+            base.Dispose(disposing);
+        }
+    }
+
+    [Fact]
     public void ABrowserThatWillNotOpenIsNotACrash()
     {
         RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), _ => true, _ => throw new Win32Exception(1155));

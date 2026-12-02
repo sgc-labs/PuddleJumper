@@ -81,7 +81,7 @@ internal static class RefusalFixes
             _ = handOver(fix.Target);
             return;
         }
-        try { _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
+        try { using Process? _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }   // the handle is let go at once: the browser carries on without it
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no browser to open it in: the page's address is on the About window */ }
     }
 
