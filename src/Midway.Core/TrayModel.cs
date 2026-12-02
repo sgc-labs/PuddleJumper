@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace Midway.Core;
+
+/// <summary>What a tray menu entry does.</summary>
+public enum TrayCommand
+{
+    /// <summary>Show the main window.</summary>
+    Open,
+
+    /// <summary>Start the proxy.</summary>
+    Start,
+
+    /// <summary>Pause the proxy.</summary>
+    Pause,
+
+    /// <summary>Continue the proxy after the person paused it.</summary>
+    Continue,
+
+    /// <summary>Close Puddle Jumper itself (the proxy keeps its own state).</summary>
+    Exit,
+}
+
+/// <summary>One entry of the tray menu.</summary>
+/// <param name="Text">What the person reads.</param>
+/// <param name="Command">What it does.</param>
+public sealed record TrayMenuItem(string Text, TrayCommand Command);
+
+/// <summary>
+/// What the tray icon shows for a summary: the tooltip (Windows cuts a tray tooltip at 127 characters), the level for
+/// the health dot, and a short menu. Only what the proxy can do now is in the menu, so every entry works.
+/// </summary>
+/// <param name="Tooltip">The tooltip, at most 127 characters.</param>
+/// <param name="Level">The level for the health dot.</param>
+/// <param name="Menu">The menu, top to bottom.</param>
+public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList<TrayMenuItem> Menu)
+{
+    /// <summary>The most characters a tray tooltip may have.</summary>
+    public const int MostTooltipCharacters = 127;
+
+    /// <summary>The tray's model for a summary and the action the person can take.</summary>
+    public static TrayModel Of(SnowflakeSummary summary, ControlAction action)
+    {
+        ArgumentNullException.ThrowIfNull(summary);
+        List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
+        switch (action)
+        {
+            case ControlAction.Start: menu.Add(new("Start the proxy", TrayCommand.Start)); break;
+            case ControlAction.Pause: menu.Add(new("Pause the proxy", TrayCommand.Pause)); break;
+            case ControlAction.Continue: menu.Add(new("Continue the proxy", TrayCommand.Continue)); break;
+        }
+        menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
+        return new TrayModel(Fit("Puddle Jumper: " + summary.Headline), summary.Level, menu);
+    }
+
+    private static string Fit(string text) =>
+        text.Length <= MostTooltipCharacters ? text : string.Concat(text.AsSpan(0, MostTooltipCharacters - 1), "…");
+}

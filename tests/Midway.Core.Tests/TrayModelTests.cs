@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace Midway.Core.Tests;
+
+/// <summary>What the tray icon says and offers (issue #170).</summary>
+public sealed class TrayModelTests
+{
+    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty);
+
+    [Fact]
+    public void TheTooltipNamesTheAppAndSaysWhatTheProxyIsDoing()
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
+        Assert.Equal("Puddle Jumper: Ready: waiting for someone to connect.", m.Tooltip);
+        Assert.Equal(SummaryLevel.Good, m.Level);
+    }
+
+    [Theory]
+    [InlineData(ControlAction.Start, "Start the proxy", TrayCommand.Start)]
+    [InlineData(ControlAction.Pause, "Pause the proxy", TrayCommand.Pause)]
+    [InlineData(ControlAction.Continue, "Continue the proxy", TrayCommand.Continue)]
+    public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
+    {
+        TrayModel m = TrayModel.Of(Running, action);
+        Assert.Equal([TrayCommand.Open, command, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal(text, m.Menu[1].Text);
+    }
+
+    [Fact]
+    public void WithNothingToDoTheMenuIsOpenAndClose()
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.None);
+        Assert.Equal([TrayCommand.Open, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal("Open Puddle Jumper", m.Menu[0].Text);
+        Assert.Equal("Close Puddle Jumper", m.Menu[^1].Text);
+    }
+
+    [Fact]
+    public void ALongSentenceIsCutAtWhatWindowsShowsWithAnEllipsis()
+    {
+        SnowflakeSummary long1 = new(SummaryLevel.Problem, new string('x', 300), string.Empty);
+        string tip = TrayModel.Of(long1, ControlAction.None).Tooltip;
+        Assert.Equal(TrayModel.MostTooltipCharacters, tip.Length);
+        Assert.EndsWith("…", tip, StringComparison.Ordinal);
+        Assert.StartsWith("Puddle Jumper: xxx", tip, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EverySummaryTheProxyCanGiveFitsTheTooltip()
+    {
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            SnowflakeSummary s = SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 1, BrokerOk = false });
+            Assert.True(TrayModel.Of(s, ControlAction.None).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+        }
+        Assert.True(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+    }
+}
