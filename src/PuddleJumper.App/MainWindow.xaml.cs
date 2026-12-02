@@ -185,6 +185,13 @@ public partial class MainWindow : Window
         AAction.IsEnabled = false;
         try
         {
+            string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and tor's settings: never on the window's thread
+            _torAccepted = false;
+            if (warning is not null)
+            {
+                if (!AskYesNo(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?")) { Note("Nothing was changed."); return; }
+                _torAccepted = true;
+            }
             ElevatedOutcome outcome = await RunSetUp(_closed);
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
             Note(outcome.Declined ? "Nothing was changed." : string.Empty);
@@ -203,21 +210,42 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained.</summary>
-    internal static Dictionary<string, JsonElement> SetupArguments(string userSid) => new()
+    internal static Dictionary<string, JsonElement> SetupArguments(string userSid, bool torWarningAccepted = false)
     {
+        Dictionary<string, JsonElement> args = new()
+        {
         ["userSid"] = JsonSerializer.SerializeToElement(userSid),
         ["capacity"] = JsonSerializer.SerializeToElement(10),
         ["capGB"] = JsonSerializer.SerializeToElement(0),
         ["capDay"] = JsonSerializer.SerializeToElement(1),
         ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true),
-    };
+        };
+        if (torWarningAccepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
+        return args;
+    }
 
     private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
     {
         string? sid = WindowsIdentity.GetCurrent().User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty), new RunAsHelperStarter(), progress, c), cancel);
+        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), new RunAsHelperStarter(), progress, c), cancel);
     }
+
+    private bool _torAccepted;
+
+    /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
+    internal Func<string?> CheckTor { get; set; } = () =>
+    {
+        try { return TorOnPc.Warning(new WindowsPcInventory().TorServices()); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            return null;   // the helper checks again, with administrator rights
+        }
+    };
+
+    /// <summary>Asks a yes-or-no question (the default is no); a test swaps it.</summary>
+    internal Func<string, bool> AskYesNo { get; set; } = text =>
+        MessageBox.Show(text, "Puddle Jumper", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No) == MessageBoxResult.Yes;
 
     /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;

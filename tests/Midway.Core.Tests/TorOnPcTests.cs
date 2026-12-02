@@ -31,11 +31,11 @@ public sealed class TorOnPcTests
     [Fact]
     public void ASentenceIsGivenOnlyWhenATorServiceIsOrMayBeABridge()
     {
-        Assert.Null(TorOnPc.Refusal([new("Quiet", "a", "ORPort 9001")]));
-        Assert.Null(TorOnPc.Refusal([]));
-        Assert.Contains("bridge", TorOnPc.Refusal([new("Quiet", "a", "ORPort 9001"), new("Bridge", "b", "BridgeRelay 1")]), StringComparison.Ordinal);
-        Assert.Contains("could not be read", TorOnPc.Refusal([new("Odd", "c", null)]), StringComparison.Ordinal);
-        Assert.All([TorOnPc.Refusal([new("B", "b", "BridgeRelay 1")]), TorOnPc.Refusal([new("O", "c", null)])], s => Assert.DoesNotContain("service", s!, StringComparison.OrdinalIgnoreCase));
+        Assert.Null(TorOnPc.Warning([new("Quiet", "a", "ORPort 9001")]));
+        Assert.Null(TorOnPc.Warning([]));
+        Assert.Contains("bridge", TorOnPc.Warning([new("Quiet", "a", "ORPort 9001"), new("Bridge", "b", "BridgeRelay 1")]), StringComparison.Ordinal);
+        Assert.Contains("could not be read", TorOnPc.Warning([new("Odd", "c", null)]), StringComparison.Ordinal);
+        Assert.All([TorOnPc.Warning([new("B", "b", "BridgeRelay 1")]), TorOnPc.Warning([new("O", "c", null)])], s => Assert.DoesNotContain("service", s!, StringComparison.OrdinalIgnoreCase));
     }
 
     [Fact]
@@ -72,7 +72,7 @@ public sealed class TorOnPcTests
 
     private const string Root = @"C:\ProgramData\Midway\Snowflake";
 
-    private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange)
+    private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange, bool accepted = false)
     {
         FakePc pc = new();
         arrange(pc);
@@ -82,6 +82,7 @@ public sealed class TorOnPcTests
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10),
             ["capGB"] = JsonSerializer.SerializeToElement(0), ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
         };
+        if (accepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
         ElevatedResult result = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         return (result, pc);
     }
@@ -94,6 +95,14 @@ public sealed class TorOnPcTests
         Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
+    }
+
+    [Fact]
+    public async Task ASetupGoesAheadBesideABridgeWhenTheWarningWasAccepted()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:Tor	orrc", "BridgeRelay 1")), accepted: true);
+        Assert.True(r.Done);
+        Assert.Equal("RUNNING", pc.ServiceState);
     }
 
     [Fact]

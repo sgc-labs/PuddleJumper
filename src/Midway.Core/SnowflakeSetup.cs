@@ -40,7 +40,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit");
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted");
         string userSid = ElevatedArgs.Text(args, "userSid");
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
         SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
@@ -49,10 +49,11 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
         if (rate is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
-        return new Run(this, userSid, settings, rate).Steps();
+        bool torAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
+        return new Run(this, userSid, settings, rate, torAccepted).Steps();
     }
 
-    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit)
+    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit, bool torAccepted)
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
@@ -90,7 +91,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             taken = [];
             if (setup.Inventory is not { } pc) { return; }
             IReadOnlyList<TorService> tors = pc.TorServices();
-            if (TorOnPc.Refusal(tors) is { } refusal) { throw new InvalidOperationException(refusal); }
+            if (!torAccepted && TorOnPc.Warning(tors) is { } warning) { throw new InvalidOperationException(warning); }   // the app asks first and says yes with torWarningAccepted
             if (pc.SnowflakeServices().FirstOrDefault(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase)) is { } other) { throw new InvalidOperationException($"This PC already has a Snowflake proxy (the service {other})."); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(pc.SnowflakePorts());

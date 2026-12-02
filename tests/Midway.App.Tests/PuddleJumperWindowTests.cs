@@ -244,7 +244,7 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         int runs = 0;
         TaskCompletionSource<ElevatedOutcome> held = new();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => { runs++; return held.Task; } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => { runs++; return held.Task; } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -259,10 +259,48 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void ATorWarningIsShownFirstAndANoSetsNothingUp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        string? asked = null;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = t => { asked = t; return false; }, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Contains("A Tor bridge runs here.", asked, StringComparison.Ordinal);
+        Assert.Contains("set it up anyway", asked, StringComparison.Ordinal);
+        Assert.Equal(0, runs);
+        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void ATorWarningThatIsAnsweredYesGoesAheadAndTellsTheHelper() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = _ => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        w.Close();
+    });
+
+    [Fact]
+    public void TheHelperIsToldOnlyWhenTheWarningWasAccepted()
+    {
+        Assert.False(PjWindow.SetupArguments("S-1-5-21-1-2-3-1001").ContainsKey("torWarningAccepted"));
+        Assert.True(PjWindow.SetupArguments("S-1-5-21-1-2-3-1001", torWarningAccepted: true)["torWarningAccepted"].GetBoolean());
+    }
+
+    [Fact]
     public void ADeclinedSetUpSaysNothingWasChangedAndKeepsOfferingIt() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -277,7 +315,7 @@ public sealed class PuddleJumperWindowTests
     public void AFailedSetUpLeavesTheSetUpButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);

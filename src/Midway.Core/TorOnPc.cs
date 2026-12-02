@@ -42,18 +42,18 @@ public static partial class TorOnPc
         return (exe, torrc);
     }
 
-    /// <summary>The plain sentence to show when setup must not go ahead beside these tor services (one is a bridge, or none can be told not to be one); null when there is no reason to refuse.</summary>
-    public static string? Refusal(IEnumerable<TorService> services)
+    /// <summary>The plain warning to show before setting up beside these tor services (one is a bridge, or none can be told not to be one), saying why it is better not to; null when there is no reason to warn. It is a warning, not a stop: the person may go ahead, to try the app.</summary>
+    public static string? Warning(IEnumerable<TorService> services)
     {
         ArgumentNullException.ThrowIfNull(services);
         List<TorService> all = [.. services];
         if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
         {
-            return "A Tor bridge runs on this PC. A bridge keeps this PC's address hidden, and a Snowflake proxy shows it to everyone who connects, so the two cannot run together.";
+            return "A Tor bridge runs on this PC. A bridge works best when this PC's address stays hidden, and a Snowflake proxy shows that address to everyone who connects to it. We recommend you do not set the proxy up here. You can still go ahead, for example to try the app.";
         }
         if (all.Exists(t => BridgeKind(t.Text) == "unknown"))
         {
-            return "Tor is set up on this PC and its settings could not be read to be sure it is not a bridge, so the proxy was not set up.";
+            return "Tor is set up on this PC, and its settings could not be read to check that it is not a bridge. If it is one, a Snowflake proxy would show this PC's address, which a bridge needs to keep hidden. We recommend you do not set the proxy up here unless you know it is not a bridge. You can still go ahead, for example to try the app.";
         }
         return null;
     }
