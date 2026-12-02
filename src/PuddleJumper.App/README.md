@@ -102,6 +102,16 @@ under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its c
 
 ## Good to know
 
+- **What is kept on this PC.** Puddle Jumper itself keeps nothing: the only thing it writes is one value in your own Run key,
+  and only if you tick Start when I sign in, plus the file you choose to save with Save a support report. The proxy keeps
+  its totals (`data\state.json`), its log (`data\snowflake.log` and `snowflake.log.1`, at most 1 MB each, with addresses
+  replaced by `[scrubbed]`) and a crash log (`data\crash.log` and `crash.log.1`, scrubbed each time the proxy starts), all in
+  `%ProgramData%\Midway\Snowflake`. The helper that does the things Windows asks your permission for keeps a short support
+  log, `support\support.log` in its own folder (at most 32 KB): fixed words and numbers only (which step, how it went, and when
+  to the minute, UTC), never a path, a name or an address. Removing the proxy in Settings deletes the proxy's folder, those
+  files with it. There is no switch here yet to turn these off: the proxy and the helper write them, not the app, and
+  changing that needs your permission from Windows and a change to the proxy (issue #163; the Midway widget has its
+  "Keep history and logs" switch).
 - People you help can see this PC's network address, as with any Snowflake proxy. So can the Tor Project's servers the
   proxy talks to (the one that gives it work and checks your network, and the Snowflake server), and two servers, one run
   by Google and one by BlackBerry, that help it find that address. What the people send passes through this PC to the Tor
