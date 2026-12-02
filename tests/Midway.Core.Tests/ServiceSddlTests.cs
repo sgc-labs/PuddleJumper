@@ -86,6 +86,7 @@ public sealed class ServiceSddlTests
     [InlineData("S-1-5-21-1-2-3-4-5")]                // too many
     [InlineData("WD")]
     [InlineData("S-1-5-21-1-2-3-4)(A;;GA;;;WD")]      // an attempt to add a rule
+    [InlineData("S-1-5-21-1-2-3-4\n")]                // a trailing newline
     [InlineData("")]
     public void ASidThatIsNotAUserAccountIsRefused(string sid)
     {

@@ -108,9 +108,9 @@ public static partial class SnowflakeConf
         return true;
     }
 
-    [GeneratedRegex("^([A-Za-z0-9]{1,32})=(.*)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^([A-Za-z0-9]{1,32})=(.*)\\z", RegexOptions.CultureInvariant)]
     private static partial Regex KeyValue();
 
-    [GeneratedRegex("^(0|[1-9][0-9]{0,8})$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^(0|[1-9][0-9]{0,8})\\z", RegexOptions.CultureInvariant)]
     private static partial Regex Number();
 }
