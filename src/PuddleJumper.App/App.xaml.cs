@@ -49,6 +49,14 @@ public partial class App : Application, IDisposable
         return done;
     }
 
+    /// <summary>
+    /// Runs <paramref name="startOther"/> (which starts something that carries on without this program) and, when it says it did, ends this one;
+    /// the one-copy lock is let go first and taken again when it says it did not (the removal of the app, issue #193).
+    /// </summary>
+    /// <param name="startOther">Starts the other program; true when it started.</param>
+    /// <returns>True when this program is ending.</returns>
+    internal static bool EndWith(Func<bool> startOther) => Current is App { _shell: { } shell } && shell.HandOver(startOther);
+
     /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {

@@ -24,6 +24,12 @@ public static class PackFacts
     /// <summary>The elevated helper, beside the app: the app starts it from its own folder by this name.</summary>
     public const string HelperExe = "PuddleJumper.Elevated.exe";
 
+    /// <summary>
+    /// The MSI's upgrade code, the same in every version of the package (read from the 0.9.0 MSI). The app asks Windows Installer for its own
+    /// package by this code when it removes itself (issue #193), so a pack whose MSI carries another fails.
+    /// </summary>
+    public const string UpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
+
     /// <summary>The only platform built.</summary>
     public const string Runtime = "win-x64";
 

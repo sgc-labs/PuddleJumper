@@ -59,7 +59,8 @@ What Puddle Jumper itself contacts: only the proxy on your own PC. It opens a we
 - **The speed limit** is a Windows rule for the proxy's own program. Whether it holds all of the proxy's traffic has not been measured. `[to check in step 8 of the release checklist]`
 - **No country figures** in this version.
 - **One proxy per PC, and it is named for Midway.** Puddle Jumper and the Midway app share one proxy: if Midway set one up, Puddle Jumper shows and controls that one, and Remove removes it. Windows lists it as "Midway Snowflake proxy". `[delete if the names change before release]`
-- **Remove the proxy before you uninstall Puddle Jumper**: open it, press Settings, then "Remove the proxy". The proxy is separate from the app and keeps running after the app is closed, and uninstalling Puddle Jumper does not stop or remove it. The installer's first page says the same. `[to check on a real install and uninstall]`
+- **Remove both at once**: in the installed Puddle Jumper, press Settings, then "Remove the proxy and Puddle Jumper". It asks first, removes the proxy, and then Windows removes Puddle Jumper (if it cannot start that, it opens Windows' list of installed apps and says what to press). `[to check on a real install]`
+- **Or remove the proxy before you uninstall Puddle Jumper yourself**: open it, press Settings, then "Remove the proxy". The proxy is separate from the app and keeps running after the app is closed, and uninstalling Puddle Jumper does not stop or remove it. The installer's first page says the same. `[to check on a real install and uninstall]`
 - **Tested on** Windows 11 on one PC, 64-bit; Windows 10 and other versions have not been tried. `[fill from the real-PC checks]`
 
 ### Check the download

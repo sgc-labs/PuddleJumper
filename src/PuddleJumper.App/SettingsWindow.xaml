@@ -92,12 +92,19 @@
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
-            <!-- its words wrap, so a long translation makes the button taller, not wider than the window -->
-            <Button x:Name="ARemove" Grid.Column="0" HorizontalAlignment="Left" Padding="14,6"
-                    AutomationProperties.Name="Remove the proxy…"
-                    AutomationProperties.HelpText="Asks you to confirm, then removes the proxy from this PC. Windows asks your permission first.">
-                <TextBlock Text="Remove the proxy…" TextWrapping="Wrap" />
-            </Button>
+            <!-- the two removals sit apart from each other and from Save; their words wrap, so a long translation makes a button taller or moves it to the next line, never wider than the window -->
+            <WrapPanel Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Button x:Name="ARemove" Padding="14,6" Margin="0,0,24,0"
+                        AutomationProperties.Name="Remove the proxy…"
+                        AutomationProperties.HelpText="Asks you to confirm, then removes the proxy from this PC. Windows asks your permission first.">
+                    <TextBlock Text="Remove the proxy…" TextWrapping="Wrap" />
+                </Button>
+                <Button x:Name="ARemoveAll" Padding="14,6" Visibility="Collapsed"
+                        AutomationProperties.Name="Remove the proxy and Puddle Jumper…"
+                        AutomationProperties.HelpText="Asks you to confirm, then removes the proxy from this PC and then Puddle Jumper itself. Windows asks your permission for each.">
+                    <TextBlock Text="Remove the proxy and Puddle Jumper…" TextWrapping="Wrap" />
+                </Button>
+            </WrapPanel>
             <Button x:Name="ACancel" Grid.Column="1" MinWidth="88" Padding="14,6" Margin="10,0,10,0" Content="Cancel" IsCancel="True"
                     AutomationProperties.HelpText="Closes this window without saving." />
             <Button x:Name="ASave" Grid.Column="2" MinWidth="88" Padding="14,6" Content="Save" IsDefault="True"
