@@ -58,7 +58,7 @@ public sealed class ProxyStatus
             : starting ? SnowflakeSummary.StartingUp
             : gone ? SnowflakeSummary.NotStaying
             : SnowflakeSummary.Of(reading, now);
-        ControlAction action = starting || notSetUp ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
+        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = new(reading, summary, action, now);
         Current = view;
         Changed?.Invoke(view);

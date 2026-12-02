@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
+using System.Security.Principal;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Media;
 using System.Windows.Threading;
 using Midway.Core;
+using Midway.Shell;
 
 namespace PuddleJumper.App;
 
@@ -19,6 +22,7 @@ public partial class MainWindow : Window
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private readonly CancellationToken _closed;
@@ -27,6 +31,7 @@ public partial class MainWindow : Window
     private bool _acting;
     private ControlAction _action;
     private string _note = string.Empty;
+    private DateTimeOffset _probedAt = DateTimeOffset.MinValue;
     private DateTimeOffset _noteUntil = DateTimeOffset.MinValue;
 
     /// <summary>Creates the window with a status of its own, and shows "looking" until the first answer.</summary>
@@ -42,6 +47,7 @@ public partial class MainWindow : Window
         ArgumentNullException.ThrowIfNull(status);
         _status = status;
         InitializeComponent();
+        RunSetUp = SetUpWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         _timer.Tick += async (_, _) => await AskAsync();
@@ -84,12 +90,14 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => "Start",
             ControlAction.Continue => "Continue",
+            ControlAction.SetUp => "Set up",
             _ => "Pause",
         };
         AutomationProperties.SetName(AAction, _action switch
         {
             ControlAction.Start => "Start the proxy",
             ControlAction.Continue => "Continue the proxy",
+            ControlAction.SetUp => "Set up the proxy on this PC",
             _ => "Pause the proxy",
         });
         AAction.IsEnabled = !_acting;
@@ -133,6 +141,7 @@ public partial class MainWindow : Window
     {
         ControlAction action = _action;
         if (_acting || action == ControlAction.None) { return; }
+        if (action == ControlAction.SetUp) { await SetUpAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
@@ -163,6 +172,56 @@ public partial class MainWindow : Window
             }
         }
     }
+
+    /// <summary>
+    /// Sets the proxy up through the elevated helper (Windows asks for permission first), with the progress window up. A run the person
+    /// declined, or that failed, leaves everything as it was; the progress window says which.
+    /// </summary>
+    private async Task SetUpAsync()
+    {
+        _acting = true;
+        AAction.IsEnabled = false;
+        try
+        {
+            ElevatedOutcome outcome = await RunSetUp(_closed);
+            if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
+            Note(outcome.Declined ? "Nothing was changed." : string.Empty);
+            await Task.Delay(Settle, _closed);
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested) { AAction.IsEnabled = true; }
+        }
+    }
+
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained.</summary>
+    internal static Dictionary<string, JsonElement> SetupArguments(string userSid) => new()
+    {
+        ["userSid"] = JsonSerializer.SerializeToElement(userSid),
+        ["capacity"] = JsonSerializer.SerializeToElement(10),
+        ["capGB"] = JsonSerializer.SerializeToElement(0),
+        ["capDay"] = JsonSerializer.SerializeToElement(1),
+        ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true),
+    };
+
+    private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
+    {
+        string? sid = WindowsIdentity.GetCurrent().User?.Value;
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty), new RunAsHelperStarter(), progress, c), cancel);
+    }
+
+    /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
+
+    /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
+    internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel);
 
     internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
 
@@ -216,6 +275,13 @@ public partial class MainWindow : Window
             try { reading = await SnowflakeProxy.ReadAsync(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
+            if (reading is null && DateTimeOffset.Now - _probedAt > ProbeEvery)
+            {
+                _probedAt = DateTimeOffset.Now;   // no answer: is it that there is no proxy here at all?
+                try { if (await Probe(_closed) == ControlResult.NotInstalled) { _status.NoteNotInstalled(); } }
+                catch (OperationCanceledException) { return; }
+                catch (Exception) { /* not told: the usual Start button stays */ }
+            }
             ProxyView? view = _status.Observe(reading, DateTimeOffset.Now);   // null: one missed poll after a good one, keep what is shown
             if (view is not null) { ApplyView(view); }   // not inside the catch above: a bug here should show, not hide
         }

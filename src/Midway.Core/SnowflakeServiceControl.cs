@@ -42,6 +42,9 @@ public enum ControlAction
 
     /// <summary>Continue it after a pause the person made.</summary>
     Continue,
+
+    /// <summary>Set the proxy up on this PC (it is not there yet).</summary>
+    SetUp,
 }
 
 /// <summary>
@@ -60,6 +63,9 @@ public static partial class SnowflakeServiceControl
         ProxyState.PausedByUser => ControlAction.Continue,
         _ => ControlAction.None,
     };
+
+    /// <summary>Whether the service exists: Done when it does, NotInstalled when it does not, anything else when that could not be told.</summary>
+    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("query", service, cancel);
 
     /// <summary>Starts the service.</summary>
     public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("start", service, cancel);

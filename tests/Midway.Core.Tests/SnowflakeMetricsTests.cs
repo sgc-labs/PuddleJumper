@@ -165,7 +165,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("The proxy did not stay on.", SnowflakeSummary.NotStaying.Headline);
         Assert.Equal("Press Start to try again.", SnowflakeSummary.NotStaying.NextStep);
         Assert.Equal("The proxy is not set up on this PC yet.", SnowflakeSummary.NotSetUp.Headline);
-        Assert.DoesNotContain("Press", SnowflakeSummary.NotSetUp.NextStep, StringComparison.Ordinal);   // no button to press
+        Assert.Equal("Press Set up. Windows will ask for your permission first.", SnowflakeSummary.NotSetUp.NextStep);   // the button that is there
     }
 
     [Fact]

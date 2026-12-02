@@ -35,7 +35,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "The proxy did not stay on.", "Press Start to try again.");
 
     /// <summary>What to show when Windows says there is no proxy on this PC: nothing can be started.</summary>
-    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Problem, "The proxy is not set up on this PC yet.", "There is nothing to start until it is set up.");
+    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Problem, "The proxy is not set up on this PC yet.", "Press Set up. Windows will ask for your permission first.");
 
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: the host did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>

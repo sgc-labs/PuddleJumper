@@ -140,15 +140,15 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AProxyThatIsNotSetUpOffersNothingToStart() => Sta.Run(() =>
+    public void AProxyThatIsNotSetUpOffersToSetItUp() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, Taken);
         Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal("Set up", w.AAction.Content);
         w.Apply(Reading(), Taken.AddSeconds(5));
-        Assert.Equal(Visibility.Visible, w.AAction.Visibility);   // once it answers, that is forgotten
+        Assert.Equal("Pause", w.AAction.Content);   // once it answers, that is forgotten
         w.Close();
     });
 
@@ -232,9 +232,85 @@ public sealed class PuddleJumperWindowTests
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);   // a Start that can never work is not offered again
+        Assert.Equal("Set up", w.AAction.Content);   // a Start that can never work is not offered again: Set up is
         w.Close();
     });
+
+    private static ElevatedOutcome Outcome(bool done, bool declined = false) => new(new ElevatedResult(done, done ? null : "no", Undone: !done), declined);
+
+    [Fact]
+    public void TheSetUpButtonRunsTheSetupOnceAndAnAcceptedOneShowsStartingUp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        TaskCompletionSource<ElevatedOutcome> held = new();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => { runs++; return held.Task; } };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Click(w);   // pressed again while it works
+        Assert.True(w.IsActing);
+        Assert.False(w.AAction.IsEnabled);
+        held.SetResult(Outcome(done: true));
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(1, runs);
+        Assert.Equal("Starting up.", w.AHeadline.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void ADeclinedSetUpSaysNothingWasChangedAndKeepsOfferingIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void AFailedSetUpLeavesTheSetUpButton() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("The proxy is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Set up", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void AProxyThatIsNotThereIsFoundByAskingWindowsAndOffersSetUp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled) };
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal("Start", w.AAction.Content);   // until Windows has been asked
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal("Set up", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSetupAsksForTheNumbersANewProxyStartsWithAndNothingElse()
+    {
+        var args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal(["capDay", "capGB", "capacity", "pauseOnBattery", "userSid"], args.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(10, args["capacity"].GetInt32());
+        Assert.True(args["pauseOnBattery"].GetBoolean());
+        Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
+        // and they are ones the setup accepts
+        Assert.Equal(6, new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataMidwaySnowflake").Plan(args).Count);
+    }
 
     [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>

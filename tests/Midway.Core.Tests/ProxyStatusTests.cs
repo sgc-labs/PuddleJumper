@@ -54,13 +54,13 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AProxyThatIsNotSetUpOffersNothingToStartUntilItAnswers()
+    public void AProxyThatIsNotSetUpOffersToSetItUpUntilItAnswers()
     {
         ProxyStatus s = new();
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
         Assert.Equal("The proxy is not set up on this PC yet.", v.Summary.Headline);
-        Assert.Equal(ControlAction.None, v.Action);
+        Assert.Equal(ControlAction.SetUp, v.Action);   // the one thing that fixes it
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
     }
