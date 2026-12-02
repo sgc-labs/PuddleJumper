@@ -35,6 +35,20 @@ public partial class App : Application, IDisposable
         if (!_shell.Start(e.Args)) { Shutdown(); }   // another copy is running: its tray icon is the one
     }
 
+    /// <summary>
+    /// Opens the installed copy of the app and ends this one (the button beside a refusal for a folder the person can change). When the installed
+    /// copy cannot be started this one carries on and the person is told so.
+    /// </summary>
+    /// <param name="launcher">The installed copy's program, by its full path.</param>
+    /// <returns>True when the installed copy started.</returns>
+    internal static bool HandOver(string launcher)
+    {
+        if (Current is not App { _shell: { } shell }) { return false; }
+        bool done = shell.HandOver(() => RefusalFixes.StartInstalledCopy(launcher));
+        if (!done) { _ = MessageBox.Show(RefusalFixes.CouldNotOpen, PuddleJumper.App.MainWindow.AppName, MessageBoxButton.OK, MessageBoxImage.Information); }
+        return done;
+    }
+
     /// <inheritdoc />
     protected override void OnExit(ExitEventArgs e)
     {

@@ -64,9 +64,9 @@ public partial class SettingsWindow : Window
             cancel.Dispose();
         };
         Sync();
-        RunSave = changes => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeSettingsChange.OperationName, changes, new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
-        RunRemove = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
-        RunCountries = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
+        RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed);
+        RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
+        RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), _closed);
     }
 
     /// <summary>True once the proxy was removed from this PC through this window.</summary>

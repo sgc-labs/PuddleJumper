@@ -105,6 +105,13 @@ public sealed record SnowflakeReading
     /// <summary>Proxy runs started since the host started.</summary>
     public long Starts { get; init; }
 
+    /// <summary>
+    /// Connections that have ended, by the country the proxy's list put them in, from the proxy library's own counter
+    /// (<c>tor_snowflake_proxy_connections_total{country}</c>; docs\proxy-host-facts.md). That counter is in memory, so it starts from zero each time the proxy
+    /// starts up, and it is not the month's total. Empty when none have ended since then. "??" is a connection whose country is not known.
+    /// </summary>
+    public IReadOnlyList<CountryCount> Countries { get; init; } = [];
+
     /// <summary>The host's version, from midway_snowflake_info; empty if absent.</summary>
     public string Version { get; init; } = string.Empty;
 
@@ -136,13 +143,26 @@ public static partial class SnowflakeMetrics
         if (string.IsNullOrEmpty(text)) { return false; }
         ProxyState? state = null;
         Dictionary<string, double> plain = new(StringComparer.Ordinal);
+        Dictionary<string, long> countries = new(StringComparer.Ordinal);
         double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
         string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
         foreach (string raw in text.Split('\n'))
         {
             string line = raw.Trim();
-            if (line.Length == 0 || line[0] == '#' || !line.StartsWith("midway_snowflake_", StringComparison.Ordinal)) { continue; }
+            if (line.Length == 0 || line[0] == '#') { continue; }
+            bool country = line.StartsWith(CountryCounter, StringComparison.Ordinal);
+            if (!country && !line.StartsWith("midway_snowflake_", StringComparison.Ordinal)) { continue; }
             if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
+            if (country)
+            {
+                // the library's counter of ended connections by country: one line each, the label a two-character code (anything else is skipped)
+                if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MostCountries || countries.ContainsKey(code.ToUpperInvariant())))
+                {
+                    string key = code.ToUpperInvariant();
+                    countries[key] = countries.GetValueOrDefault(key) + Whole(value);
+                }
+                continue;
+            }
             switch (name)
             {
                 case "midway_snowflake_state":
@@ -185,6 +205,7 @@ public static partial class SnowflakeMetrics
             PeriodStart = Time(plain, "midway_snowflake_period_start_seconds"),
             CapKB = Whole(plain, "midway_snowflake_cap_kb"),
             Starts = Whole(plain, "midway_snowflake_proxy_starts"),
+            Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
             Version = version,
             SettingsSha256 = settingsSha,
         };
@@ -224,6 +245,15 @@ public static partial class SnowflakeMetrics
     /// <summary>name{label="value",...} number, or name number. Anything else is skipped.</summary>
     [GeneratedRegex(@"^[0-9a-f]{64}\z", RegexOptions.CultureInvariant)]
     private static partial Regex Sha256Text();
+
+    /// <summary>The proxy library's counter of ended connections, with one line per country.</summary>
+    private const string CountryCounter = "tor_snowflake_proxy_connections_total";
+
+    /// <summary>The most countries read from one page (there are fewer than 300 codes; a page with more is not the proxy's).</summary>
+    private const int MostCountries = 300;
+
+    [GeneratedRegex(@"^[A-Za-z0-9?]{2}\z", RegexOptions.CultureInvariant)]
+    private static partial Regex CountryCode();
 
     private static bool TrySplit(string line, out string name, out Dictionary<string, string> labels, out double value)
     {
