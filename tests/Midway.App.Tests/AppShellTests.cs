@@ -71,6 +71,7 @@ public sealed class AppShellTests
         public readonly Handle Watch = new();
         public bool AnotherCopyRuns;
         public Action? ShowRequested;
+        public Action? OnAcquire;
         public Action? Changed;
         public TrayActions? Actions;
         public int ShutdownCalls;
@@ -85,7 +86,7 @@ public sealed class AppShellTests
         public Rig()
         {
             Shell = new AppShell(new ShellParts(
-                show => { ShowRequested = show; return AnotherCopyRuns ? null : Single; },
+                show => { ShowRequested = show; OnAcquire?.Invoke(); return AnotherCopyRuns ? null : Single; },
                 () => { WindowsMade++; return Window; },
                 actions => { TraysMade++; Actions = actions; return Tray; },
                 changed => { Changed = changed; return Watch; },
@@ -124,6 +125,31 @@ public sealed class AppShellTests
         Assert.False(AppShell.StartsInTray([]));
         Assert.Equal("--tray", Midway.Core.StartWithWindows.TrayArgument);   // the argument the sign-in command carries
         Assert.EndsWith(" --tray", Midway.Core.StartWithWindows.CommandFor(@"C:\x\PuddleJumper.exe"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HandingOverLetsGoOfTheLockBeforeTheOtherCopyStartsThenEndsThisOne()
+    {
+        using Rig rig = new();
+        Assert.True(rig.Shell.Start([]));
+        bool lockHeldWhenOtherStarted = true;
+        Assert.True(rig.Shell.HandOver(() => { lockHeldWhenOtherStarted = !rig.Single.Disposed; return true; }));
+        Assert.False(lockHeldWhenOtherStarted);   // the other copy would otherwise find the lock held, ask this one to show itself and end
+        Assert.Equal(1, rig.ShutdownCalls);
+        Assert.True(rig.Shell.IsExiting);
+    }
+
+    [Fact]
+    public void WhenTheOtherCopyWillNotStartThisOneCarriesOnAndTakesTheLockAgain()
+    {
+        using Rig rig = new();
+        Assert.True(rig.Shell.Start([]));
+        int acquires = 0;
+        rig.OnAcquire = () => acquires++;
+        Assert.False(rig.Shell.HandOver(() => false));
+        Assert.Equal(1, acquires);
+        Assert.Equal(0, rig.ShutdownCalls);
+        Assert.False(rig.Shell.IsExiting);
     }
 
     [Fact]

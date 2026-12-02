@@ -41,6 +41,8 @@
                 <TextBlock x:Name="ANextStep" Margin="0,10,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"
                            shell:SecondaryText.Dim="True" />
                 <TextBlock x:Name="ATotals" Margin="0,22,0,0" TextWrapping="Wrap" shell:TextScale.LineHeight="22" />
+                <!-- Where connections came from: here only while the proxy counts by country and has something to say, and not at all otherwise. -->
+                <TextBlock x:Name="ACountries" Margin="0,12,0,0" TextWrapping="Wrap" Visibility="Collapsed" />
                 <TextBlock x:Name="ADetails" Margin="0,18,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" />
             </StackPanel>
         </ScrollViewer>

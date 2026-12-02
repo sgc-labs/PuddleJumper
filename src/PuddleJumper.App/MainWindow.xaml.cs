@@ -24,6 +24,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private readonly CancellationToken _closed;
@@ -98,6 +99,9 @@ public partial class MainWindow : Window
         bool noted = _note.Length > 0 && taken < _noteUntil;
         ShowNextStep(noted ? _note : summary.NextStep);
         ATotals.Text = reading is null ? string.Empty : SnowflakeSummary.Totals(reading);
+        string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
+        ACountries.Text = countries;
+        ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
         ShowDot(summary.Level);
@@ -143,6 +147,28 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(ADot, level);
         AutomationProperties.SetItemStatus(AHeadline, level);
     }
+
+    /// <summary>
+    /// True while the proxy counts connections by country (it has a list of countries it can read: the same answer as Settings' "Country counts are on");
+    /// the countries are shown only then. Looked at again about once a minute and after Settings closes.
+    /// </summary>
+    internal bool CountsOn { get; set; }
+
+    /// <summary>Whether the proxy counts by country, read from its settings file and the start of its two lists (a few KB); a test swaps it.</summary>
+    internal Func<bool> ReadCountsOn { get; set; } = () =>
+    {
+        try
+        {
+            SnowflakeSettings? settings = ReadSettingsFile();
+            return settings is not null && GeoIpReport.Read(new ProxyLists(), SnowflakeProxy.RootPath, settings, available: null, DateTime.UtcNow).CountsOn;
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return false;   // not known: nothing is shown rather than a guess
+        }
+    };
+
+    private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
     private static string Details(SnowflakeReading r)
     {
@@ -355,7 +381,7 @@ public partial class MainWindow : Window
     private Task<ElevatedOutcome> SwitchOnWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), new RunAsHelperStarter(), progress, c), cancel, AppName);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), cancel);
     }
 
     /// <summary>The name on the progress window and the questions the app asks.</summary>
@@ -380,7 +406,7 @@ public partial class MainWindow : Window
     {
         string? sid = WindowsIdentity.GetCurrent().User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), new RunAsHelperStarter(), progress, c), cancel, AppName);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), cancel);
     }
 
     private bool _torAccepted;
@@ -441,6 +467,7 @@ public partial class MainWindow : Window
                 if (ShowSettings(current, speed)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
             }
             finally { _settingsOpen = false; }
+            _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
         }
         catch (Exception e) when (e is not OutOfMemoryException)
@@ -453,7 +480,9 @@ public partial class MainWindow : Window
     private AboutWindow? _about;
 
     /// <summary>The settings the proxy uses, from its settings file (a few hundred bytes; the person may read it), or null.</summary>
-    internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
+    internal Func<SnowflakeSettings?> ReadSettings { get; set; } = ReadSettingsFile;
+
+    private static SnowflakeSettings? ReadSettingsFile()
     {
         try
         {
@@ -465,7 +494,7 @@ public partial class MainWindow : Window
         {
             return null;
         }
-    };
+    }
 
     /// <summary>The speed limit now in force, in whole megabits a second (0 for none), or null when it cannot be read; a test swaps it.</summary>
     internal Func<int?> ReadSpeedMbit { get; set; } = () =>
@@ -566,6 +595,13 @@ public partial class MainWindow : Window
                 try { if (await Probe(_closed) == ControlResult.NotInstalled) { _status.NoteNotInstalled(); } }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: the usual Start button stays */ }
+            }
+            if (reading is not null && DateTimeOffset.Now - _countsAt > CountsEvery)
+            {
+                _countsAt = DateTimeOffset.Now;   // off the window's thread: it reads the settings file and the start of two lists
+                try { CountsOn = await Task.Run(ReadCountsOn, _closed); }
+                catch (OperationCanceledException) { return; }
+                catch (Exception) { CountsOn = false; }
             }
             ProxyView? view = _status.Observe(reading, DateTimeOffset.Now);   // null: one missed poll after a good one, keep what is shown
             if (view is not null) { ApplyView(view); }   // not inside the catch above: a bug here should show, not hide

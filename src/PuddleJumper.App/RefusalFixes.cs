@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using Midway.Core;
+using Midway.Shell;
+
+namespace PuddleJumper.App;
+
+/// <summary>
+/// The button that goes with a refusal for a folder the person can change (an unzipped download, a per-user folder, a build folder): the
+/// installed copy of Puddle Jumper when there is one on this PC, otherwise the page the installer is downloaded from (issue #186). The layout is the
+/// installer's (<c>docs\packaging-puddle-jumper.md</c>): <c>Program Files\PuddleJumper\Puddle Jumper.exe</c> starts the app that sits in <c>current\</c>.
+/// </summary>
+internal static class RefusalFixes
+{
+    /// <summary>The folder the installer makes in Program Files.</summary>
+    internal const string InstallFolderName = "PuddleJumper";
+
+    /// <summary>The program in that folder that starts the app (the Start menu entry runs it).</summary>
+    internal const string LauncherName = "Puddle Jumper.exe";
+
+    /// <summary>Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).</summary>
+    internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
+
+    /// <summary>What the person is told when the installed copy could not be started.</summary>
+    internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Open it from the Start menu instead.";
+
+    /// <summary>
+    /// Runs one operation in the helper behind the progress window, with the button for a refusal's fix (the one way every button in the app that
+    /// needs the helper goes about it).
+    /// </summary>
+    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel) =>
+        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(), progress, c, findFix: Find), cancel, MainWindow.AppName, Apply);
+
+    /// <summary>The fix for a refused copy, looking in this PC's Program Files and checking the install as the launcher does. Runs off the window's thread.</summary>
+    internal static ElevatedFix? Find(string refusedHelper) =>
+        Find(refusedHelper, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminOnly.CheckInstall);
+
+    /// <summary>
+    /// The installed copy when there is one that is not the copy that was refused and whose whole folder is one only administrators can change
+    /// (<paramref name="check"/>, which gives a reason or null), otherwise the download page.
+    /// </summary>
+    /// <param name="refusedHelper">The program the launcher refused to start.</param>
+    /// <param name="programFiles">The folder the installer puts the app's folder in.</param>
+    /// <param name="check">The folder check (<see cref="AdminOnly.CheckInstall"/> outside the tests), given the installed launcher.</param>
+    internal static ElevatedFix? Find(string refusedHelper, string programFiles, Func<string, string?> check)
+    {
+        ArgumentNullException.ThrowIfNull(check);
+        ElevatedFix download = new(ElevatedFixKind.GetInstaller, DownloadPage);
+        if (string.IsNullOrEmpty(programFiles) || !Path.IsPathFullyQualified(programFiles) || !Path.IsPathFullyQualified(refusedHelper)) { return download; }
+        try
+        {
+            string root = Path.Combine(programFiles, InstallFolderName);
+            string launcher = Path.Combine(root, LauncherName);
+            string helper = Path.Combine(root, "current", Path.GetFileName(refusedHelper));   // the same program, as the installer lays it out
+            bool isThisCopy = string.Equals(Path.GetFullPath(helper), Path.GetFullPath(refusedHelper), StringComparison.OrdinalIgnoreCase);   // an installed copy that was itself refused is no help
+            bool usable = !isThisCopy && File.Exists(launcher) && File.Exists(helper) && check(launcher) is null;
+            return usable ? new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, launcher) : download;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return download;   // a folder that cannot be looked at is not an installed copy
+        }
+    }
+
+    /// <summary>What the fix's button does, in the real app (the installed copy replaces this one; the download page opens in the browser).</summary>
+    internal static void Apply(ElevatedFix fix) => Apply(fix, App.HandOver, Process.Start);
+
+    /// <summary>What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, <paramref name="start"/> opens an address.</summary>
+    internal static void Apply(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start)
+    {
+        ArgumentNullException.ThrowIfNull(fix);
+        ArgumentNullException.ThrowIfNull(handOver);
+        ArgumentNullException.ThrowIfNull(start);
+        if (fix.Kind == ElevatedFixKind.OpenInstalledCopy)
+        {
+            _ = handOver(fix.Target);
+            return;
+        }
+        try { _ = start(new ProcessStartInfo(fix.Target) { UseShellExecute = true }); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no browser to open it in: the page's address is on the About window */ }
+    }
+
+    /// <summary>Starts the installed copy as the person (never with administrator rights), by its full path, in its own folder.</summary>
+    internal static bool StartInstalledCopy(string launcher)
+    {
+        try
+        {
+            using Process? started = Process.Start(new ProcessStartInfo(launcher) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcher) ?? string.Empty });
+            return started is not null;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException) { return false; }
+    }
+}

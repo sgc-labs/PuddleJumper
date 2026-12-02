@@ -156,6 +156,26 @@ internal sealed class AppShell : IDisposable
         _window?.ShowAbout();
     }
 
+    /// <summary>
+    /// Passes the person on to another copy of the app and ends this one. The one-copy lock is let go first, since the other copy would otherwise
+    /// find it held, ask this copy to show itself and end; if the other copy cannot be started the lock is taken again and this copy carries on.
+    /// </summary>
+    /// <param name="startOther">Starts the other copy; true when it started.</param>
+    /// <returns>True when the other copy started and this one is ending.</returns>
+    internal bool HandOver(Func<bool> startOther)
+    {
+        ArgumentNullException.ThrowIfNull(startOther);
+        _single?.Dispose();
+        _single = null;
+        if (!startOther())
+        {
+            _single = _parts.AcquireSingleInstance(ShowWindow);
+            return false;
+        }
+        CloseApp();
+        return true;
+    }
+
     private void CloseApp()
     {
         _exiting = true;
