@@ -31,7 +31,7 @@ public sealed class WindowAccessTests
     {
         State = ProxyState.Running,
         ClientsNow = 3,
-        NatType = "unrestricted",
+        NatType = "open",
         BrokerOk = true,
         BridgeOk = true,
         Version = "0.9.0",
@@ -199,7 +199,7 @@ public sealed class WindowAccessTests
         _ = Looks.Focused(w);
         w.ALimitPeople.Focus();
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes", "Day of the month the allowance starts again", "Limit how fast it can send"],
+            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes, sent and received together", "Day of the month the allowance starts again", "Limit how fast it can send"],
             TabOrder(w).Take(5));
         w.Close();
     });
@@ -458,7 +458,7 @@ public sealed class WindowAccessTests
         Assert.Equal(2, said.Count);
         w.End(new ElevatedResult(true, null, Undone: false));
         Assert.Equal(3, said.Count);
-        Assert.Equal("Done", w.ASay.Text);
+        Assert.Equal("Done.", w.ASay.Text);
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.ASay));
         w.Close();
     });

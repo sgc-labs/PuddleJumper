@@ -38,7 +38,7 @@ public partial class SettingsWindow : Window
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
-        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
+        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up. 1 GB is 1,000,000,000 bytes, and what is sent and what is received count together.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ".");
         CancellationTokenSource cancel = new();
@@ -64,9 +64,9 @@ public partial class SettingsWindow : Window
             cancel.Dispose();
         };
         Sync();
-        RunSave = changes => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeSettingsChange.OperationName, changes, new RunAsHelperStarter(), progress, c), _closed);
-        RunRemove = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed);
-        RunCountries = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed);
+        RunSave = changes => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeSettingsChange.OperationName, changes, new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
+        RunRemove = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
+        RunCountries = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed, MainWindow.AppName);
     }
 
     /// <summary>True once the proxy was removed from this PC through this window.</summary>
@@ -101,7 +101,7 @@ public partial class SettingsWindow : Window
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
         ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = _speedKnown;
-        if (!_speedKnown) { ASpeedNote.Text = "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again."; }
+        ASpeedNote.Text = _speedKnown ? SpeedNoteText : "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again.";
     }
 
     /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
@@ -185,7 +185,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy) { return; }
-        if (!Confirm("Remove the proxy from this PC? It stops helping people and its files are deleted. You can set it up again later.", "Remove")) { return; }
+        if (!Confirm(RemoveQuestion, "Remove")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -237,8 +237,22 @@ public partial class SettingsWindow : Window
             ACountryButton.Visibility = report.Fixable ? Visibility.Visible : Visibility.Collapsed;
         }
         ACountryText.Visibility = Visibility.Visible;
+        ACountryNote.Text = CountsNotShown;
+        ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
         ACountryButton.IsEnabled = !_busy;
     }
+
+    /// <summary>Said while counts are on: the proxy keeps them, and Puddle Jumper has no place to show them yet (they are on the proxy's own status page on this PC).</summary>
+    internal const string CountsNotShown = "Puddle Jumper does not show these counts yet.";
+
+    /// <summary>
+    /// What the speed limit is, in plain words: what a megabit is, that it is a Windows rule for the proxy's own program (so the rest of the
+    /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #125).
+    /// </summary>
+    internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for the proxy's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything the proxy sends, so treat it as a guide.";
+
+    /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
+    internal const string RemoveQuestion = "Remove the proxy from this PC? It stops helping people, anyone using it is disconnected, and its files and its totals are deleted. If the Midway app set this proxy up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
 
     private async Task UpdateCountriesAsync()
     {

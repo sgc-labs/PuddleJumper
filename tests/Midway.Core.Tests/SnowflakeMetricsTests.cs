@@ -20,7 +20,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         # TYPE midway_snowflake_info gauge
         midway_snowflake_info{commit="abc",upstream="v2.11.0",version="0.9.0"} 1
         midway_snowflake_clients 3
-        midway_snowflake_nat_type{type="unrestricted"} 1
+        midway_snowflake_nat_type{type="open"} 1
         midway_snowflake_broker_ok 1
         midway_snowflake_broker_last_ok_seconds 1796000000
         midway_snowflake_bridge_ok 1
@@ -51,7 +51,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
         Assert.Equal(ProxyState.Running, r.State);
         Assert.Equal(3, r.ClientsNow);
-        Assert.Equal("unrestricted", r.NatType);
+        Assert.Equal("open", r.NatType);
+        Assert.Equal(NetworkReach.EveryKind, r.Reach);
         Assert.True(r.BrokerOk);
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796000000), r.BrokerLastOk);
         Assert.True(r.BridgeOk);
@@ -188,12 +189,42 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(new SnowflakeSummary(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty), Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0"));
     }
 
-    [Fact]
-    public void ARestrictedNetworkIsAWarningNotAProblem()
+    // The proxy library (v2.15.4) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
+    [Theory]
+    [InlineData("moderate")]
+    [InlineData("strict")]
+    [InlineData("restricted")]
+    public void ANetworkThatSuitsFewerVisitorsIsAWarningNotAProblem(string type)
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"unrestricted\"", "type=\"restricted\"");
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Contains("fewer people", s.Headline, StringComparison.Ordinal);
+        Assert.Equal("Ready, but this network suits fewer kinds of visitor.", s.Headline);
+        Assert.Equal("Some home routers do this. You can still help people, just not everyone.", s.NextStep);
+    }
+
+    [Theory]
+    [InlineData("open", NetworkReach.EveryKind)]
+    [InlineData("unrestricted", NetworkReach.EveryKind)]
+    [InlineData("moderate", NetworkReach.FewerKinds)]
+    [InlineData("strict", NetworkReach.FewerKinds)]
+    [InlineData("restricted", NetworkReach.FewerKinds)]
+    [InlineData("unknown", NetworkReach.NotKnown)]
+    [InlineData("", NetworkReach.NotKnown)]
+    [InlineData("something new", NetworkReach.NotKnown)]
+    [InlineData("OPEN", NetworkReach.NotKnown)]   // the library writes lower case; anything else is not a name this version knows
+    public void EveryNameTheLibraryHasHasAMeaning(string type, NetworkReach reach)
+    {
+        Assert.Equal(reach, new SnowflakeReading { NatType = type }.Reach);
+    }
+
+    [Theory]
+    [InlineData("open", SummaryLevel.Good, "Ready: waiting for someone to connect.")]
+    [InlineData("unrestricted", SummaryLevel.Good, "Ready: waiting for someone to connect.")]
+    [InlineData("unknown", SummaryLevel.Good, "Ready: waiting for someone to connect.")]   // not found out yet is no reason to warn
+    public void AnOpenOrUnknownNetworkIsNotWarnedAbout(string type, SummaryLevel level, string headline)
+    {
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
+        Assert.Equal((level, headline), (s.Level, s.Headline));
     }
 
     [Fact]
@@ -203,6 +234,15 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(SummaryLevel.Warning, s.Level);   // the Tor Project may have answered with an error: nothing to blame this PC for
         Assert.Equal("The Tor Project did not give this proxy any work just now.", s.Headline);
         Assert.Contains("usually clears by itself", s.NextStep, StringComparison.Ordinal);
+        Assert.EndsWith("If it does not clear within an hour, check this PC's internet connection.", s.NextStep, StringComparison.Ordinal);   // the one thing the person can check
+    }
+
+    [Fact]
+    public void AServerThatDidNotAnswerAlsoSaysWhatToCheckIfItDoesNotClear()
+    {
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
+        Assert.Contains("This usually clears by itself.", s.NextStep, StringComparison.Ordinal);
+        Assert.EndsWith("check this PC's internet connection.", s.NextStep, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -240,7 +280,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
         {
-            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"unrestricted\"|type=\"restricted\"" })
+            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
                 SnowflakeSummary s = replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|'));
                 string all = s.Headline + " " + s.NextStep;
@@ -254,10 +294,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
 
     [Theory]
     [InlineData("starting", SummaryLevel.Paused, "Starting up.")]
-    [InlineData("paused_user", SummaryLevel.Paused, "Paused by you.")]
+    [InlineData("paused_user", SummaryLevel.Paused, "Paused by you.")]   // its next step is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused while this PC is on battery.")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused: the data limit for this period is used.")]
-    [InlineData("off", SummaryLevel.Paused, "Switched off in its settings.")]
+    [InlineData("off", SummaryLevel.Paused, "The proxy is switched off.")]
     [InlineData("error", SummaryLevel.Problem, "The proxy ran into an error.")]
     [InlineData("something_new", SummaryLevel.Problem, "The proxy reported a state this version does not know.")]
     public void EveryOtherStateHasItsSentence(string state, SummaryLevel level, string headline)
@@ -273,9 +313,36 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
         string since = DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
-        Assert.Equal("Today: 5 connections finished, 350 KB." + Environment.NewLine + "Since " + since + ": 41 connections finished, 4.6 MB.", SnowflakeSummary.Totals(r));
-        Assert.StartsWith("Today: 1 connection finished,", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
-        Assert.Contains("This period: 41 connections finished", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
+        // two sentences each: the traffic is everything passed on in the period, open connections included, so it is not said as the finished ones' traffic
+        Assert.Equal("Today: 5 connections finished. 350 KB passed through." + Environment.NewLine + "Since " + since + ": 41 connections finished. 4.6 MB passed through.", SnowflakeSummary.Totals(r));
+        Assert.StartsWith("Today: 1 connection finished. ", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
+        Assert.Contains("This period: 41 connections finished.", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
         Assert.Contains("This period:", SnowflakeSummary.Totals(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) }), StringComparison.Ordinal);   // a clock that was ahead
+        Assert.DoesNotContain("finished,", SnowflakeSummary.Totals(r), StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
+    }
+
+    [Fact]
+    public void APauseSaysWhatItCameToAndWhenItEnds()
+    {
+        SnowflakeSummary s = Summary("paused_user");
+        Assert.Equal(SummaryLevel.Paused, s.Level);
+        Assert.Equal("Choose Continue to help people again; it can take a few minutes to start. Anyone who was using it was disconnected. If Windows restarts, it helps again by itself.", s.NextStep);
+    }
+
+    [Fact]
+    public void ASwitchedOffProxyHasAButtonAndSaysSo()
+    {
+        SnowflakeSummary s = Summary("off");
+        Assert.Equal("Press Switch on to turn it on again. Windows asks for your permission first.", s.NextStep);
+        Assert.Equal(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // the sentence names a button that is offered
+        Assert.NotEqual(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));
+    }
+
+    [Fact]
+    public void AnErrorSaysWhereToGoWhenItKeepsHappening()
+    {
+        SnowflakeSummary s = Summary("error");
+        Assert.Equal("It tries again every 5 minutes by itself. If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.", s.NextStep);
+        Assert.DoesNotContain("please report", s.NextStep, StringComparison.OrdinalIgnoreCase);
     }
 }

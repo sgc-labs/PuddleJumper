@@ -220,6 +220,25 @@ public sealed class AppShellTests
     }
 
     [Fact]
+    public void AMinimisedWindowIsNotOpenForTheTrayBecauseItAsksNothingItself()
+    {
+        // #181, item 9: a minimised window is still "visible" to WPF, stops its own timer, and used to stop the tray asking too: the
+        // dot and tooltip went stale for as long as it was minimised.
+        using Rig rig = new();
+        _ = rig.Shell.Start([]);
+        Assert.True(rig.Actions!.WindowOpen());          // on screen: the window asks, the tray need not
+        rig.Window.IsMinimised = true;
+        Assert.True(rig.Window.IsVisible);               // WPF still calls it visible
+        Assert.False(rig.Actions.WindowOpen());          // so the tray asks
+        rig.Window.IsMinimised = false;
+        Assert.True(rig.Actions.WindowOpen());           // restored: the window asks again
+        rig.Window.Hide();
+        Assert.False(rig.Actions.WindowOpen());          // hidden to the tray: the tray asks
+        rig.Window.IsMinimised = true;
+        Assert.False(rig.Actions.WindowOpen());
+    }
+
+    [Fact]
     public void ASignInChoiceThatCannotBeRefreshedDoesNotStopTheApp()
     {
         foreach (Exception e in new Exception[] { new UnauthorizedAccessException(), new System.Security.SecurityException(), new IOException() })

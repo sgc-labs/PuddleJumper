@@ -2,7 +2,7 @@
 
 Puddle Jumper is the third app beside Midway and MALP. It runs a Snowflake proxy: a small, short-lived hop that carries people on censored networks through to Tor. Its mark is that trip seen from outside: a gate seen at an angle in the bottom-left of the same dark tile, its ring warming from blue to orange, its surface flat and still, and a light craft that has just come out of it, heading for the top-right. Midway's mark is a route between two places, MALP's is the measurement taken along it, and Puddle Jumper's is the thing that travels it.
 
-The name and the craft nod to the small gate ship in Stargate, in general shape only: a rounded box with a blunt nose and a darker underside. It has no side drive pods, no windows and no rear ramp, and there is no Stargate artwork, glyph or prop.
+The name and the craft nod to a small gate-travelling ship from a science-fiction series, in general shape only: a rounded box with a blunt nose and a darker underside. It has no side drive pods, no windows and no rear ramp, and no artwork, glyph or prop from that series is used.
 
 ## Design notes
 

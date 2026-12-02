@@ -96,10 +96,20 @@ internal sealed class AppShell : IDisposable
         try { _parts.RefreshStartup(); }   // if they chose it, keep it pointing at this program
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { /* not now: the choice still works as it was */ }
         IMainWindowHost window = _window;
-        _tray = _parts.CreateTray(new TrayActions(() => window.IsVisible, ShowWindow, ShowSettings, ShowAbout, CloseApp));
+        _tray = _parts.CreateTray(new TrayActions(() => IsOpen(window), ShowWindow, ShowSettings, ShowAbout, CloseApp));
         _watch = _parts.WatchLook(() => _tray?.RefreshLook());
         if (!StartsInTray(args)) { _window.Show(); }   // started at sign-in: only the tray icon
         return true;
+    }
+
+    /// <summary>
+    /// Whether the window is open in the sense the tray needs: it is asking the proxy itself, so the tray need not. A window that is hidden
+    /// to the tray, or minimised, is not (a minimised window stops its own timer), so the tray keeps asking and its dot and tooltip stay true.
+    /// </summary>
+    internal static bool IsOpen(IMainWindowHost window)
+    {
+        ArgumentNullException.ThrowIfNull(window);
+        return window.IsVisible && !window.IsMinimised;
     }
 
     /// <summary>Windows is logging off or shutting down: never hold it up, so closing the window closes it.</summary>

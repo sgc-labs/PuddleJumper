@@ -28,6 +28,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 {
     private const string StartingNextStep = "It can take a few minutes to find out whether it can help anyone.";
 
+    /// <summary>What to add when a Tor Project server did not answer: the proxy keeps trying by itself, and the only thing the person can check is their own connection.</summary>
+    internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
+
+    /// <summary>
+    /// What a pause comes to, which the person should know after pressing Pause: it disconnects anyone using the proxy (a pause stops the
+    /// proxy's run), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy
+    /// again), and the proxy then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).
+    /// </summary>
+    internal const string PausedNextStep = "Choose Continue to help people again; it can take a few minutes to start. Anyone who was using it was disconnected. If Windows restarts, it helps again by itself.";
+
     /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up.", StartingNextStep);
 
@@ -47,16 +57,20 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             ProxyState.Starting => new(SummaryLevel.Paused, "Starting up.", StartingNextStep),
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
-            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused by you.", "Choose Continue to help people again."),
+            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused by you.", PausedNextStep),
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused while this PC is on battery.", "It continues by itself when the PC is plugged in."),
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused: the data limit for this period is used.", "It continues by itself when a new period starts."),
-            ProxyState.Off => new(SummaryLevel.Paused, "Switched off in its settings.", "It stays off until it is switched on there."),
-            ProxyState.Error => new(SummaryLevel.Problem, "The proxy ran into an error.", "It tries again every 5 minutes by itself. If this keeps happening, please report it."),
+            ProxyState.Off => new(SummaryLevel.Paused, "The proxy is switched off.", "Press Switch on to turn it on again. Windows asks for your permission first."),
+            ProxyState.Error => new(SummaryLevel.Problem, "The proxy ran into an error.", "It tries again every 5 minutes by itself. If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you."),
             _ => new(SummaryLevel.Problem, "The proxy reported a state this version does not know.", "Update Puddle Jumper."),
         };
     }
 
-    /// <summary>The connections and traffic, as two short lines (today, then since the current period started).</summary>
+    /// <summary>
+    /// The connections and traffic, as two short lines (today, then since the current period started). The traffic is a sentence of its
+    /// own: it is everything the proxy passed on, connections still open included, not only the traffic of the connections that finished
+    /// (see <c>docs\proxy-host-facts.md</c>).
+    /// </summary>
     public static string Totals(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
@@ -64,8 +78,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
             : "This period";
         return string.Create(CultureInfo.CurrentCulture,
-            $"Today: {Connections(reading.DayConnections)}, {Formats.FormatTotal(reading.DayKB * 1000.0)}.{Environment.NewLine}{since}: {Connections(reading.PeriodConnections)}, {Formats.FormatTotal(reading.PeriodKB * 1000.0)}.");
+            $"Today: {Connections(reading.DayConnections)}. {Passed(reading.DayKB)}{Environment.NewLine}{since}: {Connections(reading.PeriodConnections)}. {Passed(reading.PeriodKB)}");
     }
+
+    private static string Passed(long kb) => Formats.FormatTotal(kb * 1000.0) + " passed through.";
 
     private static string Connections(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "connection finished", "connections finished");
 
@@ -93,16 +109,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         if (r.BrokerOk == false)
         {
             return new(SummaryLevel.Warning, "The Tor Project did not give this proxy any work just now.",
-                "If this PC is online, this usually clears by itself. The proxy keeps trying.");
+                "If this PC is online, this usually clears by itself. The proxy keeps trying. " + CheckConnection);
         }
         if (r.BridgeOk == false)
         {
-            return new(SummaryLevel.Warning, "A Tor Project server did not answer, so the proxy is waiting.", "This usually clears by itself." + again);
+            return new(SummaryLevel.Warning, "A Tor Project server did not answer, so the proxy is waiting.", "This usually clears by itself." + again + " " + CheckConnection);
         }
-        if (r.NatType == "restricted")
+        if (r.Reach == NetworkReach.FewerKinds)
         {
-            return new(SummaryLevel.Warning, "Ready, but this network works with fewer people.",
-                "Some home routers do this. People are still sent to you, just not everyone.");
+            return new(SummaryLevel.Warning, "Ready, but this network suits fewer kinds of visitor.",
+                "Some home routers do this. You can still help people, just not everyone.");
         }
         return new(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty);
     }

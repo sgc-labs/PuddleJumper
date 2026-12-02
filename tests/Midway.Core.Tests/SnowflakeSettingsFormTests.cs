@@ -97,9 +97,37 @@ public sealed class SnowflakeSettingsFormTests
         f.LimitMonth = false;   // off: the 0 behind it no longer matters
         Assert.Null(f.Problem);
         f.MonthStartsOnDay = 29;
-        Assert.NotNull(f.Problem);
+        Assert.Null(f.Problem);   // nor does a day in its greyed-out box (#181, item 25): the person cannot edit it, so it cannot block Save
         f.MonthStartsOnDay = 0;
-        Assert.NotNull(f.Problem);
+        Assert.Null(f.Problem);
+        f.LimitMonth = true;      // on: the box can be edited, so it is checked
+        f.MonthGB = 5;
+        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+        f.MonthStartsOnDay = 29;
+        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+    }
+
+    [Fact]
+    public void ADayInAGreyedOutBoxIsNeverSent()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = false, MonthStartsOnDay = 17, PauseOnBattery = false };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["pauseOnBattery"], c.Keys.Order(StringComparer.Ordinal));   // not capDay: with no monthly limit the day is not a choice
+        f.MonthStartsOnDay = 0;                      // a number that is not one, in a box that cannot be edited
+        Assert.NotNull(f.Changes());                 // Save still works
+        Assert.DoesNotContain("capDay", f.Changes()!.Keys);
+        f.LimitMonth = true;
+        f.MonthGB = 20;
+        f.MonthStartsOnDay = 17;
+        Assert.Equal(17, f.Changes()!["capDay"].GetInt32());   // on: it is a choice again
+    }
+
+    [Fact]
+    public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
+    {
+        Assert.Equal("Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.",
+            new SnowflakeSettingsForm(Now) { People = 20 }.Warning);
+        Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 20 }.Warning, StringComparison.Ordinal);
     }
 
     [Fact]

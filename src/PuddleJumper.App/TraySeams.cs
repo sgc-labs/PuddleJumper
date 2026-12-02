@@ -138,8 +138,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     {
         TrayCommand.Open => "Shows the Puddle Jumper window.",
         TrayCommand.Start => "Turns the proxy on.",
-        TrayCommand.Pause => "Stops the proxy helping people until you continue it.",
-        TrayCommand.Continue => "Lets the proxy help people again.",
+        TrayCommand.Pause => PauseNotes.PauseHelp,
+        TrayCommand.Continue => PauseNotes.ContinueHelp,
         TrayCommand.Settings => "Shows the proxy's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
         TrayCommand.StartWithWindows => "When ticked, Puddle Jumper starts in the tray when you sign in to Windows.",

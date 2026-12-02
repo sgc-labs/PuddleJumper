@@ -39,6 +39,20 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void TheWarningSaysIsSetUpForAServiceThatMayBeStoppedAndDoesNotRepeatTheQuestion()
+    {
+        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#181, item 14)
+        string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
+        Assert.StartsWith("A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC.", bridge, StringComparison.Ordinal);
+        Assert.DoesNotContain("runs on this PC", bridge, StringComparison.Ordinal);
+        string unknown = TorOnPc.Warning([new("O", "c", null)])!;
+        Assert.StartsWith("Tor is set up on this PC", unknown, StringComparison.Ordinal);
+        // the app itself asks "Do you want to set it up anyway?" after the warning, so the warning does not offer going ahead as well
+        Assert.All([bridge, unknown], s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
+        Assert.All([bridge, unknown], s => Assert.Contains("We recommend you do not set the proxy up here", s, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]

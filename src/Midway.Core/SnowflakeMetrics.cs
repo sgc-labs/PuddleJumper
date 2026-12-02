@@ -33,6 +33,22 @@ public enum ProxyState
     Error,
 }
 
+/// <summary>
+/// Which kinds of visitor the proxy's network suits, from the NAT type the proxy library found (the facts are in
+/// <c>docs\proxy-host-facts.md</c>).
+/// </summary>
+public enum NetworkReach
+{
+    /// <summary>Not found out yet (the check has not run, or it did not finish), or a type this version does not know.</summary>
+    NotKnown,
+
+    /// <summary>Every kind of visitor: the library's <c>open</c>, or its older <c>unrestricted</c>.</summary>
+    EveryKind,
+
+    /// <summary>Fewer kinds of visitor: the library's <c>moderate</c> or <c>strict</c>, or its older <c>restricted</c>.</summary>
+    FewerKinds,
+}
+
 /// <summary>One reading of the Snowflake host's local metrics page. Times are null when the host has none (never, or none due).</summary>
 public sealed record SnowflakeReading
 {
@@ -42,8 +58,19 @@ public sealed record SnowflakeReading
     /// <summary>People connected through the proxy now.</summary>
     public long ClientsNow { get; init; }
 
-    /// <summary>The NAT type the proxy found: "unknown" until tested, then "restricted" or "unrestricted".</summary>
+    /// <summary>
+    /// The NAT type the proxy found, as the proxy library names it: "unknown" until tested, then "open", "moderate" or "strict". The library's
+    /// older names "unrestricted" and "restricted" are read too. Use <see cref="Reach"/> for what it means.
+    /// </summary>
     public string NatType { get; init; } = "unknown";
+
+    /// <summary>Which kinds of visitor the proxy's network suits, from <see cref="NatType"/>.</summary>
+    public NetworkReach Reach => NatType switch
+    {
+        "open" or "unrestricted" => NetworkReach.EveryKind,
+        "moderate" or "strict" or "restricted" => NetworkReach.FewerKinds,
+        _ => NetworkReach.NotKnown,
+    };
 
     /// <summary>Whether the last poll of the Tor Project's broker worked; null before the first poll.</summary>
     public bool? BrokerOk { get; init; }

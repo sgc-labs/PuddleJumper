@@ -1,6 +1,6 @@
 # Puddle Jumper
 
-> **Early development. Not released, and not yet installable.** "Puddle Jumper" is a working name (see issue #173).
+> **Early development. Not released.**
 
 Puddle Jumper is a small Windows app for people who want to help others get past internet censorship without running a
 Tor relay, opening router ports or keeping a browser tab open. It looks after a **Snowflake proxy**: a small program that
@@ -9,9 +9,15 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
 ## What it does today
 
 - Says in one sentence what the proxy is doing, and when something is wrong, what to press.
-- Shows how many connections have finished and how much traffic they carried, today and since the current period began.
+- Shows how many connections have finished, and separately how much traffic the proxy has passed through, today and
+  since the current period began. The traffic is everything the proxy passed on, connections that are still open
+  included, so it is not the traffic of the finished ones. "People helped right now" is the number of connections open
+  at that moment, which is all the proxy can see: it cannot tell one person from another.
 - Has one button that fixes or changes something: **Start** when the proxy is not running, **Pause** while it runs,
-  **Continue** after you paused it. Nothing asks you to open Windows' service list.
+  **Continue** after you paused it, **Switch on** when the proxy's settings say it is off (Windows asks for your
+  permission first). Pause disconnects anyone using the proxy now; Continue can take a few minutes to start (the proxy
+  waits at least 3 minutes after it stopped); and a pause does not last through a restart of Windows, which starts the
+  proxy again (read from the proxy's code; not tried on a real restart). Nothing asks you to open Windows' service list.
 - Lives in the tray: a small dot on the icon shows whether it is working, paused, or has a problem, and the tooltip says
   the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. The proxy runs as
   its own Windows service and carries on by itself. The tray menu also has **Settings** (once the proxy is set up),
@@ -20,20 +26,29 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
 - Draws its tray icon by hand for each size Windows asks for (16, 20, 24 and 32 pixels, which is 100%, 125%, 150% and
   200% display scaling), so the edges stay sharp. It has its own versions for a light taskbar and for high contrast, and
   changes to them while it runs when you switch the theme or high contrast.
-- Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Windows asks for your
-  permission first; the app itself never runs as an administrator.
-- Has a **Settings** window: how many people can use it at once, a monthly data limit, a speed limit, and pausing while
-  the PC runs on battery.
+- Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Before it sets up, a
+  window says what the proxy shares and with whom (the next section), the choices it starts with (10 people at once, no
+  monthly limit, no speed limit, paused while on battery), that it starts by itself a short while after Windows starts
+  and how to stop it; you choose **Set up** or **Cancel**, and Windows then asks for your permission. The app itself
+  never runs as an administrator. Removing asks first too, and says that the proxy's files and totals are deleted,
+  that anyone using it is disconnected, and that a proxy the Midway app set up is the same one and goes with it (they
+  share one name, folder and marker).
+- Has a **Settings** window: how many people can use it at once, a monthly data limit (sent and received together; 1 GB
+  is 1,000,000,000 bytes) with the day the month starts, a speed limit (a Windows rule for the proxy's own program; a
+  megabit a second is a million bits a second; whether the rule holds everything the proxy sends has not been
+  measured, #125), and pausing while the PC runs on battery. The day the month starts is checked only while the
+  monthly limit is on.
 - Says in **Settings**, under **Countries**, whether **country counts** are on. The proxy can count the people it helps by
   country, but only when it has Tor's list of countries. The window says "Country counts are on" or "Country counts are
   off" and why, and shows one button only when a button can help: **Add the list of countries**, or **Update the list of
   countries** when a newer one is ready. A copy of Puddle Jumper that was built without the lists (as a development build
   is) leaves counts off and says so; that is not shown as a problem. If the proxy is running, pressing the button stops it
   for a moment and starts it again, so anyone using it at that moment is disconnected (the window says so first, and Windows
-  asks for your permission). Puddle Jumper does not show the counts itself yet: the proxy keeps them on its own status page
-  on this PC.
+  asks for your permission). Puddle Jumper does not show the counts itself yet (Settings says so while counts are on): the
+  proxy keeps them on its own status page on this PC. Its dates are written in your PC's language, as the totals are.
 - Has an **About** window with the version, what sharing means, the licence, the source and the notices for other
-  software. Its picture moves slowly (a few stars drifting behind the mark). It stops when the window is hidden or
+  software. Its picture moves slowly (snow falls behind the gate, and every 12 seconds the craft glides off and the next
+  one comes through). It stops when the window is hidden or
   minimised, and stays still when Windows' animation effects are off, over Remote Desktop, or without hardware drawing.
 - Follows Windows' light and dark colours, using Windows' own theme.
 - Works from the keyboard alone: Tab goes top to bottom, Enter does the main button and Esc closes a window that has a
@@ -55,7 +70,8 @@ administrator. It:
 - reads the proxy's status page, which listens on `127.0.0.1` (this PC only),
 - asks Windows to start, pause or continue the service, using the rights the setup gives the person, and
 - for setting up, changing settings and removing, starts a small helper program that Windows asks your permission for. It
-  does only those three things, and nothing else can ask it to do more.
+  does only four jobs, one at a time: the proxy's own set-up, settings (switching it on is one), removal and country
+  lists (Settings has a button for each), and nothing else can ask it to do more.
 
 ### The list of countries
 
@@ -69,9 +85,15 @@ under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its c
 
 ## Good to know
 
-- People you help can see this PC's network address, as with any Snowflake proxy. A Tor bridge on the same PC would make
-  that more of a concern (a bridge works best when its address stays hidden), so the setup warns you and recommends
-  not to; you can still go ahead, for example to try the app.
+- People you help can see this PC's network address, as with any Snowflake proxy. So can the Tor Project's servers the
+  proxy talks to (the one that gives it work and checks your network, and the Snowflake server), and two servers, one run
+  by Google and one by BlackBerry, that help it find that address. What the people send passes through this PC to the Tor
+  Project's Snowflake server and nowhere else; it is other people's data, and Puddle Jumper does not show it to you. (The
+  address facts are from the proxy library's own help and its built-in server list; the Tor Project's own web pages were
+  not read.) The same words are in About and in the window shown before Set up.
+- A Tor bridge on the same PC would make that more of a concern (a bridge works best when its address stays hidden), so
+  the setup warns you if one is set up on this PC, running or not, and recommends not to; you can still go ahead. The check
+  is made when you press Set up: a bridge added later is not noticed.
 - **The Snowflake browser extension** (the Tor Project's add-on for Firefox and Chrome) is another way to run a Snowflake
   proxy, from inside a browser. Puddle Jumper does not check whether you have it. We have not found anything from the
   Tor Project that says the two clash, or that says they are fine together, and we have not tried them side by side,

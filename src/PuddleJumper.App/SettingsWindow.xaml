@@ -32,7 +32,7 @@
                 </Grid>
 
                 <CheckBox x:Name="ALimitMonth" Margin="0,20,0,0" AutomationProperties.Name="Limit how much it uses each month"
-                          AutomationProperties.HelpText="When ticked, you can set the most data it uses each month, and the day the month starts.">
+                          AutomationProperties.HelpText="When ticked, you can set the most data it uses each month, sent and received together, and the day the month starts.">
                     <TextBlock Text="Limit how much it uses each month" TextWrapping="Wrap" />
                 </CheckBox>
                 <Grid Margin="26,8,0,0">
@@ -40,8 +40,8 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="AGB" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most data each month, in gigabytes" />
-                    <TextBlock Grid.Column="1" Text="GB each month, at most" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
+                    <TextBox x:Name="AGB" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most data each month, in gigabytes, sent and received together" />
+                    <TextBlock Grid.Column="1" Text="GB each month, at most, sent and received together" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
                 </Grid>
                 <!-- the box follows its words, and goes to the next line with them if the words are long -->
                 <WrapPanel Margin="26,8,0,0">
@@ -62,8 +62,7 @@
                     <TextBox x:Name="ASpeed" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Fastest it may send, in megabits a second" />
                     <TextBlock Grid.Column="1" Text="megabits a second, at most" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
                 </Grid>
-                <TextBlock x:Name="ASpeedNote" Margin="26,6,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True"
-                           Text="Only what the proxy itself sends is slowed down, never the rest of your internet. 10 is gentle on most home connections." />
+                <TextBlock x:Name="ASpeedNote" Margin="26,6,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" />
 
                 <CheckBox x:Name="APause" Margin="0,20,0,0" AutomationProperties.Name="Pause while this PC is running on battery">
                     <TextBlock Text="Pause while this PC is running on battery" TextWrapping="Wrap" />
@@ -73,6 +72,7 @@
                 <TextBlock x:Name="ACountryHeadline" Margin="0,6,0,0" TextWrapping="Wrap" Text="Checking country counts…"
                            AutomationProperties.LiveSetting="Polite" />
                 <TextBlock x:Name="ACountryText" Margin="0,2,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" Visibility="Collapsed" />
+                <TextBlock x:Name="ACountryNote" Margin="0,2,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" Visibility="Collapsed" />
                 <Button x:Name="ACountryButton" Margin="0,10,0,0" HorizontalAlignment="Left" Padding="14,6" Visibility="Collapsed"
                         AutomationProperties.HelpText="Asks you to confirm, then adds or updates the list of countries. Windows asks your permission first." />
 

@@ -20,8 +20,8 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>What sharing means for the person who installs it (the same as the README says).</summary>
-    internal const string ShareText = "People you help can see this PC's network address, as with any Snowflake proxy.";
+    /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
+    internal const string ShareText = SharingNotice.Both;
 
     /// <summary>The GNU copy of the licence, opened when LICENSE is not beside the program.</summary>
     internal const string LicenceOnline = "https://www.gnu.org/licenses/gpl-3.0.html";

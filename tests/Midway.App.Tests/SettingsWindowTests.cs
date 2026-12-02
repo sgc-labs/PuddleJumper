@@ -220,6 +220,77 @@ public sealed class SettingsWindowTests
         Assert.True(w.Removed);
     });
 
+    [Fact]
+    public void RemovingSaysWhatGoesWhoElseIsAffectedAndThatWindowsAsksNext() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p);
+        Click(w.ARemove);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        string said = p.Asked[0];
+        Assert.Equal(SettingsWindow.RemoveQuestion, said);
+        Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
+        Assert.Contains("anyone using it is disconnected", said, StringComparison.Ordinal);
+        Assert.Contains("If the Midway app set this proxy up, it is removed for Midway too", said, StringComparison.Ordinal);   // one name, folder and marker
+        Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSpeedNoteSaysWhatAMegabitIsAndPromisesNothingItDidNotMeasure() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
+        Assert.Contains("A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second.", w.ASpeedNote.Text, StringComparison.Ordinal);
+        Assert.Contains("We have not yet measured whether it holds everything the proxy sends", w.ASpeedNote.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("gentle", w.ASpeedNote.Text, StringComparison.Ordinal);   // an opinion with no source
+        Assert.DoesNotContain("never the rest", w.ASpeedNote.Text, StringComparison.Ordinal);   // a promise that was not measured
+        w.Close();
+    });
+
+    [Fact]
+    public void TheMonthlyLimitSaysWhatItCounts() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Assert.Contains("sent and received together", Looks.Walk(w).OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text).First(t => t.StartsWith("GB each month", StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
+        Assert.Contains("1 GB is 1,000,000,000 bytes", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB), StringComparison.Ordinal);   // KB is 1000 bytes in the host
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUnreadableDayInAGreyedOutBoxDoesNotBlockSave() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        Assert.False(w.ADay.IsEnabled);          // no monthly limit: the box is greyed out
+        w.ADay.Text = "x";                       // what is in it cannot be edited, but suppose it was left unreadable
+        w.APause.IsChecked = false;              // a real change, so Save has something to send
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Saved.Count == 1 || p.Closed));
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+        Assert.Equal(["pauseOnBattery"], p.Saved[0].Keys.Order(StringComparer.Ordinal));
+    });
+
+    [Fact]
+    public void TheWindowsWordForCountsIsHonestAboutWhereTheyCanBeSeen() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
+        SettingsWindow w = Make(p);
+        Settle(w.LoadCountriesAsync());
+        Assert.Equal("Country counts are on", w.ACountryHeadline.Text);
+        Assert.Equal(Visibility.Visible, w.ACountryNote.Visibility);
+        Assert.Equal("Puddle Jumper does not show these counts yet.", w.ACountryNote.Text);
+        p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
+        Settle(w.LoadCountriesAsync());
+        Assert.Equal("Country counts are off", w.ACountryHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.ACountryNote.Visibility);   // nothing to say about counts that are off
+        w.Close();
+    });
+
     // ---- the list of countries
 
     private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);

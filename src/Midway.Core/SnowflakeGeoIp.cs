@@ -333,5 +333,5 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         return Of(settings, four, six, available, nowUtc);
     }
 
-    private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.InvariantCulture);
+    private static string Date(DateTime when) => when.ToString("d MMM yyyy", CultureInfo.CurrentCulture);   // the PC's language, as the totals use
 }

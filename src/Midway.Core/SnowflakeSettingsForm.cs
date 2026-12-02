@@ -58,7 +58,7 @@ public sealed class SnowflakeSettingsForm
     public string? Problem =>
         LimitPeople && People is < 1 or > 200 ? "Choose between 1 and 200 people at once, or turn the limit off."
         : LimitMonth && MonthGB is < 1 or > 999999 ? "Choose a monthly amount from 1 GB up, or turn the limit off."
-        : MonthStartsOnDay is < 1 or > 28 ? "The month can start on any day from 1 to 28."
+        : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "The month can start on any day from 1 to 28."   // only while its box can be edited
         : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Choose a speed from 1 megabit a second up, or turn the limit off."
         : null;
 
@@ -71,7 +71,8 @@ public sealed class SnowflakeSettingsForm
         int gb = LimitMonth ? MonthGB : 0;
         if (capacity != _original.Capacity) { changes["capacity"] = JsonSerializer.SerializeToElement(capacity); }
         if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
-        if (MonthStartsOnDay != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(MonthStartsOnDay); }
+        int day = LimitMonth ? MonthStartsOnDay : _original.CapDay;   // with the monthly limit off its box is greyed out: what is in it is not a choice
+        if (day != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(day); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
         int speed = LimitSpeed ? SpeedMbit : 0;
         if (speed != _originalSpeed) { changes["rateMbit"] = JsonSerializer.SerializeToElement(speed); }
@@ -80,6 +81,6 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>A sentence to show before saving when the change would disconnect people using the proxy now, or null.</summary>
     public string? Warning => Changes() is { } c && c.ContainsKey("capacity")
-        ? "Changing how many people can use it at once disconnects anyone using it now. It starts helping again after about 3 minutes."
+        ? "Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes."
         : null;
 }

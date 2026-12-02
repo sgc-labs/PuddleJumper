@@ -34,7 +34,7 @@ public sealed partial class WindowLookTests
     {
         State = ProxyState.Running,
         ClientsNow = 3,
-        NatType = "unrestricted",
+        NatType = "open",
         BrokerOk = true,
         BridgeOk = true,
         Version = "0.9.0",
@@ -251,7 +251,7 @@ public sealed partial class WindowLookTests
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Equal(PjMain.GoodColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
-        w.Apply(Running with { State = ProxyState.Running, NatType = "restricted", BrokerOk = false }, DateTimeOffset.Now);
+        w.Apply(Running with { State = ProxyState.Running, NatType = "strict", BrokerOk = false }, DateTimeOffset.Now);
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal(PjMain.ProblemColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
         w.Close();
