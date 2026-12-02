@@ -91,6 +91,35 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(ProxyState.Running, "Pause")]
+    [InlineData(ProxyState.Starting, "Pause")]
+    [InlineData(ProxyState.PausedByUser, "Continue")]
+    [InlineData(ProxyState.PausedOnBattery, null)]
+    [InlineData(ProxyState.PausedByCap, null)]
+    [InlineData(ProxyState.Off, null)]
+    [InlineData(ProxyState.Error, null)]
+    public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(state), Taken);
+        Assert.Equal(label is null ? Visibility.Collapsed : Visibility.Visible, w.AAction.Visibility);
+        if (label is not null) { Assert.Equal(label, w.AAction.Content); }
+        Assert.True(w.AAction.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void WithNoAnswerThereIsNothingToPause() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        w.Apply(null, Taken);
+        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        w.Close();
+    });
+
     [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
     {

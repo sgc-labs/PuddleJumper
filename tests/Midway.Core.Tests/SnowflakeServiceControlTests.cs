@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace Midway.Core.Tests;
+
+/// <summary>Pause and Continue for the proxy's service (issue #169). The real service is never touched: tests use a name that does not exist.</summary>
+public sealed class SnowflakeServiceControlTests
+{
+    private const string NoSuchService = "MidwayNoSuchServiceForTests";
+
+    [Theory]
+    [InlineData(0, ControlResult.Done)]
+    [InlineData(5, ControlResult.NotAllowed)]
+    [InlineData(1060, ControlResult.NotInstalled)]
+    [InlineData(1062, ControlResult.NotRunning)]
+    [InlineData(1052, ControlResult.Failed)]   // the service does not take a pause
+    [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
+    [InlineData(1, ControlResult.Failed)]
+    [InlineData(-1, ControlResult.Failed)]
+    public void ScsExitCodeIsTheResult(int exit, ControlResult expected)
+    {
+        Assert.Equal(expected, SnowflakeServiceControl.ResultOf(exit));
+    }
+
+    [Theory]
+    [InlineData(ProxyState.Running, ControlAction.Pause)]
+    [InlineData(ProxyState.Starting, ControlAction.Pause)]
+    [InlineData(ProxyState.PausedByUser, ControlAction.Continue)]
+    [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
+    [InlineData(ProxyState.PausedByCap, ControlAction.None)]
+    [InlineData(ProxyState.Off, ControlAction.None)]
+    [InlineData(ProxyState.Error, ControlAction.None)]
+    [InlineData(ProxyState.Unknown, ControlAction.None)]
+    public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
+    {
+        Assert.Equal(expected, SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = state }));
+    }
+
+    [Fact]
+    public void WithNoAnswerNothingIsOffered()
+    {
+        Assert.Equal(ControlAction.None, SnowflakeServiceControl.ActionFor(null));
+    }
+
+    [Fact]
+    public void EveryResultButDoneHasASentence()
+    {
+        Assert.Equal(string.Empty, SnowflakeServiceControl.Sentence(ControlResult.Done));
+        foreach (ControlResult r in Enum.GetValues<ControlResult>().Where(r => r != ControlResult.Done))
+        {
+            Assert.NotEmpty(SnowflakeServiceControl.Sentence(r));
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("a b")]
+    [InlineData("a&b")]
+    [InlineData("a\"b")]
+    [InlineData("..\\x")]
+    [InlineData("a\nb")]
+    public async Task ANameThatIsNotAServiceNameNeverReachesScExe(string name)
+    {
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.PauseAsync(name));
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.ContinueAsync(name));
+    }
+
+    [Fact]
+    public async Task AServiceThatDoesNotExistIsNotInstalled()
+    {
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.PauseAsync(NoSuchService));
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ContinueAsync(NoSuchService));
+    }
+
+    [Fact]
+    public async Task ACancelTheCallerAskedForIsSeen()
+    {
+        using CancellationTokenSource cancel = new();
+        await cancel.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.PauseAsync(NoSuchService, cancel.Token));
+    }
+}

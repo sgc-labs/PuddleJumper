@@ -21,6 +21,7 @@ public partial class MainWindow : Window
     private readonly DispatcherTimer _timer = new() { Interval = Every };
     private readonly CancellationToken _closed;
     private bool _asking;
+    private ControlAction _action;
 
     /// <summary>Creates the window and shows "looking" until the first answer.</summary>
     public MainWindow()
@@ -50,6 +51,10 @@ public partial class MainWindow : Window
         ADetails.Text = reading is null ? string.Empty : Details(reading);
         AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
         ADot.Fill = DotBrush(summary.Level);
+        _action = SnowflakeServiceControl.ActionFor(reading);
+        AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
+        AAction.Content = _action == ControlAction.Continue ? "Continue" : "Pause";
+        AAction.IsEnabled = true;
         // The colour is never the only signal: the sentence says it, and a screen reader is told the level too.
         AutomationProperties.SetName(ADot, summary.Level switch
         {
@@ -81,6 +86,29 @@ public partial class MainWindow : Window
             SummaryLevel.Problem => new SolidColorBrush(Color.FromRgb(0xD0, 0x3B, 0x3B)),
             _ => SystemColors.GrayTextBrush,
         };
+    }
+
+    private async void OnAction(object sender, RoutedEventArgs e)
+    {
+        ControlAction action = _action;
+        if (action == ControlAction.None) { return; }
+        AAction.IsEnabled = false;
+        try
+        {
+            ControlResult result = action == ControlAction.Pause
+                ? await SnowflakeServiceControl.PauseAsync(cancel: _closed)
+                : await SnowflakeServiceControl.ContinueAsync(cancel: _closed);
+            await AskAsync();
+            if (result != ControlResult.Done)
+            {
+                ANextStep.Text = SnowflakeServiceControl.Sentence(result);
+                ANextStep.Visibility = Visibility.Visible;
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
     }
 
     private void Resume()

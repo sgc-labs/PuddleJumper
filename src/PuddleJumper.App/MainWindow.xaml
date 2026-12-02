@@ -34,7 +34,14 @@
         <TextBlock x:Name ="ADetails" Grid.Row="3" Margin="26,18,0,0" TextWrapping="Wrap"
                    Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
 
-        <TextBlock x:Name="AUpdated" Grid.Row="4" Margin="26,10,0,0" FontSize="12"
-                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+        <Grid Grid.Row="4" Margin="26,10,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock x:Name="AUpdated" Grid.Column="0" FontSize="12" VerticalAlignment="Center"
+                       Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}" />
+            <Button x:Name="AAction" Grid.Column="1" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" />
+        </Grid>
     </Grid>
 </Window>
