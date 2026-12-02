@@ -15,7 +15,6 @@ public sealed class SnowflakeProxyTests
     [InlineData("Capacity=20\nMetricsPort=23456\nCapGB=100\n", 23456)]
     [InlineData("# comment\r\nMetricsPort=1024\r\n", 1024)]
     [InlineData("MetricsPort=65535", 65535)]
-    [InlineData("  MetricsPort=2000  \n", 2000)]
     public void ThePortIsTakenFromTheSettings(string conf, int port)
     {
         Assert.Equal(port, SnowflakeProxy.ReadMetricsPort(conf));
@@ -33,6 +32,9 @@ public sealed class SnowflakeProxyTests
     [InlineData("MetricsPort=٢٠٠٠")]       // Arabic-Indic digits
     [InlineData("MetricsPort=123456")]
     [InlineData("metricsport=2000")]
+    [InlineData("  MetricsPort=2000\n")]                      // the host refuses a key that does not start its line
+    [InlineData("MetricsPort=2000 \n")]
+    [InlineData("MetricsPort=2000\nMetricsPort=2001\n")]      // and a key given twice
     public void APortThatIsMissingOrNotPlainDigitsInRangeIsNull(string? conf)
     {
         Assert.Null(SnowflakeProxy.ReadMetricsPort(conf));
@@ -81,8 +83,10 @@ public sealed class SnowflakeProxyTests
     {
         using Server error = new(GoodPage, "500 Internal Server Error");
         Assert.Null(await SnowflakeProxy.FetchAsync(error.Port));
-        using Server redirect = new(GoodPage, "302 Found", "Location: http://example.invalid/\r\n");
+        using Server target = new(GoodPage);   // a redirect that was followed would land on a good page
+        using Server redirect = new(GoodPage, "302 Found", $"Location: http://127.0.0.1:{target.Port}/metrics\r\n");
         Assert.Null(await SnowflakeProxy.FetchAsync(redirect.Port));
+        Assert.Equal(string.Empty, target.FirstLine);   // and the second server was never asked
     }
 
     [Fact]
@@ -90,6 +94,22 @@ public sealed class SnowflakeProxyTests
     {
         using Server big = new(GoodPage + new string('#', SnowflakeProxy.MostPageBytes));
         Assert.Null(await SnowflakeProxy.FetchAsync(big.Port));
+    }
+
+    [Fact]
+    public async Task APageOfUnknownLengthOverTheLimitIsStoppedWhileItIsRead()
+    {
+        using Server big = new(GoodPage + new string('#', SnowflakeProxy.MostPageBytes), noLength: true);
+        Assert.Null(await SnowflakeProxy.FetchAsync(big.Port));
+    }
+
+    [Fact]
+    public async Task ABodyThatStallsIsGivenUpOnAtTheTimeLimit()
+    {
+        using Server stalled = new(GoodPage, stallBody: true);
+        DateTime start = DateTime.UtcNow;
+        Assert.Null(await SnowflakeProxy.FetchAsync(stalled.Port, TimeSpan.FromMilliseconds(600), CancellationToken.None));
+        Assert.True(DateTime.UtcNow - start < TimeSpan.FromSeconds(3), "the limit covers the body as well as the headers");
     }
 
     [Fact]
@@ -125,9 +145,11 @@ public sealed class SnowflakeProxyTests
         private readonly string _page, _status, _extra;
         private readonly int _delayMs;
 
-        public Server(string page, string status = "200 OK", string extra = "", int delayMs = 0)
+        private readonly bool _noLength, _stallBody;
+
+        public Server(string page, string status = "200 OK", string extra = "", int delayMs = 0, bool noLength = false, bool stallBody = false)
         {
-            (_page, _status, _extra, _delayMs) = (page, status, extra, delayMs);
+            (_page, _status, _extra, _delayMs, _noLength, _stallBody) = (page, status, extra, delayMs, noLength, stallBody);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _ = Task.Run(Loop);
@@ -156,9 +178,11 @@ public sealed class SnowflakeProxyTests
                     }
                     if (_delayMs > 0) { await Task.Delay(_delayMs, _stop.Token); }
                     byte[] body = Encoding.UTF8.GetBytes(_page);
-                    byte[] head = Encoding.ASCII.GetBytes($"HTTP/1.1 {_status}\r\nContent-Type: text/plain\r\n{_extra}Content-Length: {body.Length}\r\nConnection: close\r\n\r\n");
+                    string length = _noLength ? string.Empty : $"Content-Length: {(_stallBody ? body.Length + 100000 : body.Length)}\r\n";
+                    byte[] head = Encoding.ASCII.GetBytes($"HTTP/1.1 {_status}\r\nContent-Type: text/plain\r\n{_extra}{length}Connection: close\r\n\r\n");
                     await stream.WriteAsync(head, _stop.Token);
                     await stream.WriteAsync(body, _stop.Token);
+                    if (_stallBody) { await Task.Delay(Timeout.Infinite, _stop.Token); }   // the rest of the body never comes
                 }
             }
             catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException or IOException or SocketException)

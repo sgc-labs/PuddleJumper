@@ -33,21 +33,27 @@ public static class SnowflakeProxy
     /// <summary>The settings file: %ProgramData%\Midway\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
     public static string ConfPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "Midway", "Snowflake", "snowflake.conf");
 
-    /// <summary>The metrics port a settings file names (1024 to 65535), or null.</summary>
+    /// <summary>
+    /// The metrics port a settings file names (1024 to 65535), or null. Read as strictly as the host reads it: the key
+    /// at the start of its line, the number in plain digits and nothing else, and the key once.
+    /// </summary>
     public static int? ReadMetricsPort(string? confText)
     {
         if (string.IsNullOrEmpty(confText) || confText.Length > MostConfBytes) { return null; }
+        int? found = null;
         foreach (string raw in confText.Split('\n'))
         {
-            string line = raw.Trim();
+            string line = raw.TrimEnd('\r');
             if (!line.StartsWith("MetricsPort=", StringComparison.Ordinal)) { continue; }
+            if (found is not null) { return null; }
             string value = line["MetricsPort=".Length..];
-            return value.Length <= 5 && value.All(char.IsAsciiDigit) && int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out int port) && port is >= 1024 and <= 65535
-                ? port : null;
+            if (value.Length is 0 or > 5 || !value.All(char.IsAsciiDigit)) { return null; }
+            int port = int.Parse(value, NumberStyles.None, CultureInfo.InvariantCulture);
+            if (port is < 1024 or > 65535) { return null; }
+            found = port;
         }
-        return null;
+        return found;
     }
-
     /// <summary>The port in the installed settings file, or null when there is none or it cannot be read safely.</summary>
     public static int? ReadInstalledPort()
     {
@@ -56,27 +62,34 @@ public static class SnowflakeProxy
             using SafeNode file = SafeFs.OpenRoot(ConfPath, directory: false, SafeAccess.Read);
             return ReadMetricsPort(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, MostConfBytes)));
         }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException or InvalidOperationException)
+        catch (Exception)
         {
-            return null;
+            return null;   // whatever goes wrong, the answer is "no port": this is read every few seconds and must never end the app
         }
     }
 
     /// <summary>The proxy's reading from 127.0.0.1:<paramref name="port"/>, or null when nothing answers or the answer is not the host's page.</summary>
-    public static async Task<SnowflakeReading?> FetchAsync(int port, CancellationToken cancel = default)
+    public static Task<SnowflakeReading?> FetchAsync(int port, CancellationToken cancel = default) => FetchAsync(port, FetchLimit, cancel);
+
+    /// <summary>The longest the whole fetch, headers and body, may take.</summary>
+    internal static readonly TimeSpan FetchLimit = TimeSpan.FromSeconds(4);
+
+    internal static async Task<SnowflakeReading?> FetchAsync(int port, TimeSpan limit, CancellationToken cancel)
     {
         if (port is < 1024 or > 65535) { return null; }
+        using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+        timeout.CancelAfter(limit);   // HttpClient's own timeout ends at the headers; this one covers the body too
         try
         {
             using HttpRequestMessage request = new(HttpMethod.Get, $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}/metrics");
-            using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancel).ConfigureAwait(false);
+            using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK) { return null; }
             if (response.Content.Headers.ContentLength > MostPageBytes) { return null; }
-            using Stream body = await response.Content.ReadAsStreamAsync(cancel).ConfigureAwait(false);
+            using Stream body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
             using MemoryStream page = new();
             byte[] buffer = new byte[16384];
             int read;
-            while ((read = await body.ReadAsync(buffer, cancel).ConfigureAwait(false)) > 0)
+            while ((read = await body.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
             {
                 if (page.Length + read > MostPageBytes) { return null; }
                 page.Write(buffer, 0, read);
@@ -92,5 +105,7 @@ public static class SnowflakeProxy
 
     /// <summary>The proxy's reading using the installed settings, or null.</summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
-        ReadInstalledPort() is { } port ? await FetchAsync(port, cancel).ConfigureAwait(false) : null;
+        await Task.Run(ReadInstalledPort, CancellationToken.None).ConfigureAwait(false) is { } port   // file work off the UI thread
+            ? await FetchAsync(port, cancel).ConfigureAwait(false)
+            : null;
 }

@@ -26,42 +26,64 @@ public enum SummaryLevel
 /// <param name="NextStep">What to do, or what happens by itself; empty when nothing needs saying.</param>
 public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, string NextStep)
 {
+    private const string StartingNextStep = "It can take a few minutes to find out whether it can help anyone.";
+
+    /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
+    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up.", StartingNextStep);
+
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: the host did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>
-    public static SnowflakeSummary Of(SnowflakeReading? reading)
+    /// <param name="now">The time the reading was taken (for how far off a retry is); the clock when omitted.</param>
+    public static SnowflakeSummary Of(SnowflakeReading? reading, DateTimeOffset? now = null)
     {
-        if (reading is null)
-        {
-            return new(SummaryLevel.Problem, "The proxy is not running.", "Press Start to turn it on.");
-        }
+        if (reading is null) { return new(SummaryLevel.Problem, "The proxy is not running.", "Press Start to turn it on."); }
         return reading.State switch
         {
-            ProxyState.Starting => new(SummaryLevel.Paused, "Starting up.", "It takes a minute to find out whether it can help anyone."),
-            ProxyState.Running => Running(reading),
+            ProxyState.Starting => new(SummaryLevel.Paused, "Starting up.", StartingNextStep),
+            ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused by you.", "Choose Continue to help people again."),
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused while this PC is on battery.", "It continues by itself when the PC is plugged in."),
-            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused: the data cap for this period is used.", "It continues by itself when a new period starts."),
-            ProxyState.Off => new(SummaryLevel.Paused, "Switched off.", "Turn it on in Settings to help people again."),
-            ProxyState.Error => new(SummaryLevel.Problem, "The proxy stopped because of an error.", "It starts again by itself. If this keeps happening, please report it."),
+            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused: the data limit for this period is used.", "It continues by itself when a new period starts."),
+            ProxyState.Off => new(SummaryLevel.Paused, "Switched off in its settings.", "It stays off until it is switched on there."),
+            ProxyState.Error => new(SummaryLevel.Problem, "The proxy ran into an error.", "It tries again every 5 minutes by itself. If this keeps happening, please report it."),
             _ => new(SummaryLevel.Problem, "The proxy reported a state this version does not know.", "Update Puddle Jumper."),
         };
     }
 
-    /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
-    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up.", "It takes a minute to find out whether it can help anyone.");
-
-    /// <summary>The traffic and the people helped, as two short lines (today, then this period).</summary>
+    /// <summary>The connections and traffic, as two short lines (today, then since the current period started).</summary>
     public static string Totals(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
+        string since = reading.PeriodStart is { } start
+            ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
+            : "This period";
         return string.Create(CultureInfo.CurrentCulture,
-            $"Today: {People(reading.DayConnections)}, {Formats.FormatTotal(reading.DayKB * 1000.0)}.{Environment.NewLine}This period: {People(reading.PeriodConnections)}, {Formats.FormatTotal(reading.PeriodKB * 1000.0)}.");
+            $"Today: {Connections(reading.DayConnections)}, {Formats.FormatTotal(reading.DayKB * 1000.0)}.{Environment.NewLine}{since}: {Connections(reading.PeriodConnections)}, {Formats.FormatTotal(reading.PeriodKB * 1000.0)}.");
     }
 
-    private static string People(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "person helped", "people helped");
+    private static string Connections(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "connection", "connections");
 
-    private static SnowflakeSummary Running(SnowflakeReading r)
+    private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
     {
+        string? problem = null;
+        string again = string.Empty;
+        if (r.BrokerOk == false) { problem = "the Tor Project did not answer"; }
+        else if (r.BridgeOk == false)
+        {
+            problem = "the Tor Project's relay did not answer";
+            // The retry time is the host's estimate, and its waits run up to a day: only a time still ahead, and near, is worth saying.
+            if (r.BridgeRetryAt is { } at && at > now && at - now <= TimeSpan.FromHours(12))
+            {
+                again = " It tries again at " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
+            }
+        }
+        if (r.ClientsNow > 0)
+        {
+            string helping = $"Helping {Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people")} right now.";
+            return problem is null
+                ? new(SummaryLevel.Good, helping, string.Empty)
+                : new(SummaryLevel.Warning, helping, $"New people cannot be sent to you at the moment: {problem}. The proxy keeps trying by itself.{again}");
+        }
         if (r.BrokerOk == false)
         {
             return new(SummaryLevel.Problem, "Cannot reach the Tor Project, so nobody can be sent to you.",
@@ -69,12 +91,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         }
         if (r.BridgeOk == false)
         {
-            string again = r.BridgeRetryAt is { } at ? $" It checks again at {at.ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture)}." : string.Empty;
             return new(SummaryLevel.Problem, "The Tor Project's relay did not answer, so the proxy is waiting.", "This is usually the relay or the network, not this PC." + again);
-        }
-        if (r.ClientsNow > 0)
-        {
-            return new(SummaryLevel.Good, $"Helping {Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people")} right now.", string.Empty);
         }
         if (r.NatType == "restricted")
         {

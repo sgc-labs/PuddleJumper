@@ -144,8 +144,8 @@ public static class SnowflakeMetrics
             BrokerLastOk = Time(plain, "midway_snowflake_broker_last_ok_seconds"),
             BridgeOk = Flag(plain, "midway_snowflake_bridge_ok"),
             BridgeRetryAt = Time(plain, "midway_snowflake_bridge_retry_at_seconds"),
-            DayKB = (long)Math.Min(long.MaxValue, dayIn + dayOut),
-            PeriodKB = (long)Math.Min(long.MaxValue, periodIn + periodOut),
+            DayKB = Whole(dayIn + dayOut),
+            PeriodKB = Whole(periodIn + periodOut),
             DayConnections = Whole(plain, "midway_snowflake_day_connections"),
             PeriodConnections = Whole(plain, "midway_snowflake_month_connections"),
             PeriodStart = Time(plain, "midway_snowflake_period_start_seconds"),
@@ -175,8 +175,10 @@ public static class SnowflakeMetrics
         else if (dir == "out") { outKb = Math.Max(0, value); }
     }
 
+    private static long Whole(double v) => v <= 0 ? 0 : v >= long.MaxValue ? long.MaxValue : (long)v;
+
     private static long Whole(Dictionary<string, double> values, string name) =>
-        values.TryGetValue(name, out double v) ? (long)Math.Clamp(v, 0, long.MaxValue) : 0;
+        values.TryGetValue(name, out double v) ? (v <= 0 ? 0 : v >= long.MaxValue ? long.MaxValue : (long)v) : 0;
 
     private static bool? Flag(Dictionary<string, double> values, string name) =>
         values.TryGetValue(name, out double v) ? (v >= 1 ? true : v == 0 ? false : null) : null;

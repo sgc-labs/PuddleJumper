@@ -21,6 +21,9 @@ public enum ControlResult
     /// <summary>The service is not running.</summary>
     NotRunning,
 
+    /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
+    Refused,
+
     /// <summary>Anything else: it did not take the request, or did not answer in time.</summary>
     Failed,
 }
@@ -74,6 +77,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.NotAllowed => "This account is not allowed to do that with the proxy.",
         ControlResult.NotInstalled => "The proxy is not set up on this PC yet.",
         ControlResult.NotRunning => "The proxy is not running, so there is nothing to pause or continue.",
+        ControlResult.Refused => "The proxy cannot do that in its current state.",
         _ => "Windows did not take that. Try again in a moment.",
     };
 
@@ -84,6 +88,7 @@ public static partial class SnowflakeServiceControl
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE
+        1052 => ControlResult.Refused,                    // ERROR_INVALID_SERVICE_CONTROL
         _ => ControlResult.Failed,
     };
 
@@ -102,14 +107,16 @@ public static partial class SnowflakeServiceControl
         start.ArgumentList.Add(service);
         try
         {
-            using Process process = Process.Start(start) ?? throw new InvalidOperationException("sc.exe did not start.");
+            using Process process = await Task.Run(() => Process.Start(start), CancellationToken.None).ConfigureAwait(false) ?? throw new InvalidOperationException("sc.exe did not start.");   // off the UI thread: starting a process can stall
             using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
             limit.CancelAfter(Wait);
             try
             {
-                Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // drained, so a full pipe can never hold it
+                Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // both pipes drained, so a full one can never hold it
+                Task<string> errors = process.StandardError.ReadToEndAsync(limit.Token);
                 await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
                 _ = await output.ConfigureAwait(false);
+                _ = await errors.ConfigureAwait(false);
                 return ResultOf(process.ExitCode);
             }
             catch (OperationCanceledException)
@@ -125,6 +132,6 @@ public static partial class SnowflakeServiceControl
         }
     }
 
-    [GeneratedRegex("^[A-Za-z0-9_.-]{1,64}$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$", RegexOptions.CultureInvariant)]
     private static partial Regex ServiceNamePattern();
 }

@@ -13,7 +13,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(5, ControlResult.NotAllowed)]
     [InlineData(1060, ControlResult.NotInstalled)]
     [InlineData(1062, ControlResult.NotRunning)]
-    [InlineData(1052, ControlResult.Failed)]   // the service does not take a pause
+    [InlineData(1052, ControlResult.Refused)]  // the service does not take that now, and trying again will not help
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
     [InlineData(1, ControlResult.Failed)]
     [InlineData(-1, ControlResult.Failed)]

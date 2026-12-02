@@ -190,7 +190,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void AFailedBrokerPollComesBeforeEverythingElse()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
         Assert.Equal(SummaryLevel.Problem, s.Level);
         Assert.Contains("Cannot reach the Tor Project", s.Headline, StringComparison.Ordinal);
         Assert.Contains("internet connection", s.NextStep, StringComparison.Ordinal);
@@ -200,19 +200,57 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void AFailedBridgeCheckSaysWhenItIsTriedAgain()
     {
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
-        SnowflakeSummary s = Summary("running", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(SummaryLevel.Problem, s.Level);
         Assert.Contains("relay did not answer", s.Headline, StringComparison.Ordinal);
-        Assert.Contains("checks again at " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("HH:mm", CultureInfo.InvariantCulture), s.NextStep, StringComparison.Ordinal);
+        Assert.Contains("relay", s.Headline, StringComparison.Ordinal);
+        Assert.Contains("It tries again at " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.NextStep, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(-600)]            // a time already gone is the host's estimate that has passed
+    [InlineData(13 * 3600)]       // a wait of hours is not worth a clock time
+    public void ARetryTimeThatIsPastOrFarOffIsNotSaid(int secondsFromNow)
+    {
+        long at = DateTimeOffset.Now.ToUnixTimeSeconds() + secondsFromNow;
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
+        Assert.DoesNotContain("tries again at", s.NextStep, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void PeopleStillConnectedAreSaidEvenWhenNewOnesCannotBeSentToYou()
+    {
+        SnowflakeSummary s = Summary("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        Assert.Equal(SummaryLevel.Warning, s.Level);
+        Assert.Equal("Helping 3 people right now.", s.Headline);
+        Assert.Contains("New people cannot be sent to you", s.NextStep, StringComparison.Ordinal);
+        Assert.Equal(SummaryLevel.Warning, Summary("running", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0").Level);
+    }
+
+    [Fact]
+    public void NoSentenceNamesAWindowsServiceOrTorJargon()
+    {
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        {
+            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"unrestricted\"|type=\"restricted\"" })
+            {
+                SnowflakeSummary s = replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|'));
+                string all = s.Headline + " " + s.NextStep;
+                Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("bridge", all, StringComparison.OrdinalIgnoreCase);
+                Assert.DoesNotContain("NAT", all, StringComparison.Ordinal);
+            }
+        }
     }
 
     [Theory]
     [InlineData("starting", SummaryLevel.Paused, "Starting up.")]
     [InlineData("paused_user", SummaryLevel.Paused, "Paused by you.")]
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused while this PC is on battery.")]
-    [InlineData("paused_cap", SummaryLevel.Paused, "Paused: the data cap for this period is used.")]
-    [InlineData("off", SummaryLevel.Paused, "Switched off.")]
-    [InlineData("error", SummaryLevel.Problem, "The proxy stopped because of an error.")]
+    [InlineData("paused_cap", SummaryLevel.Paused, "Paused: the data limit for this period is used.")]
+    [InlineData("off", SummaryLevel.Paused, "Switched off in its settings.")]
+    [InlineData("error", SummaryLevel.Problem, "The proxy ran into an error.")]
     [InlineData("something_new", SummaryLevel.Problem, "The proxy reported a state this version does not know.")]
     public void EveryOtherStateHasItsSentence(string state, SummaryLevel level, string headline)
     {
@@ -226,7 +264,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void TotalsGiveTodayAndThisPeriodInPlainUnits()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
-        Assert.Equal("Today: 5 people helped, 350 KB." + Environment.NewLine + "This period: 41 people helped, 4.6 MB.", SnowflakeSummary.Totals(r));
-        Assert.StartsWith("Today: 1 person helped,", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
+        string since = DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        Assert.Equal("Today: 5 connections, 350 KB." + Environment.NewLine + "Since " + since + ": 41 connections, 4.6 MB.", SnowflakeSummary.Totals(r));
+        Assert.StartsWith("Today: 1 connection,", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
+        Assert.Contains("This period: 41 connections", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
     }
 }

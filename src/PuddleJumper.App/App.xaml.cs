@@ -4,7 +4,7 @@ using System.Windows;
 
 namespace PuddleJumper.App;
 
-/// <summary>Puddle Jumper: the family's Snowflake proxy app (issue #126). A placeholder until its window is built.</summary>
+/// <summary>Puddle Jumper: the family's Snowflake proxy app (issue #126). Its window is MainWindow.</summary>
 public partial class App : Application
 {
 }
