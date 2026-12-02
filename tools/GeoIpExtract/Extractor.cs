@@ -104,6 +104,9 @@ public static partial class Extractor
         return new ExtractOutcome(true, $"Wrote geoip, geoip6, {GeoIpManifest.FileName} and {NoticeName} to {outFolder} (lists made {Date(made)}, from Tor Expert Bundle {version}).", entry);
     }
 
+    /// <summary>The release number in a bundle's file name (<c>tor-expert-bundle-windows-x86_64-16.0.3.tar.gz</c> gives <c>16.0.3</c>), or null when it is not named like one.</summary>
+    internal static string? BundleVersion(string fileName) => BundleName().Match(fileName) is { Success: true } m ? m.Groups["version"].Value : null;
+
     private static ExtractOutcome Refused(string why) => new(false, why + " Nothing was written.");
 
     private static string Date(DateTime when) => when.ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture);
