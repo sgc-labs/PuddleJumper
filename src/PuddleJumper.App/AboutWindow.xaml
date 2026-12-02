@@ -22,6 +22,10 @@
             <Button x:Name="ANotices" Content="Other software" Padding="14,6" Click="OnNotices"
                     AutomationProperties.Name="Other software Puddle Jumper uses, and its licences" />
         </StackPanel>
+        <Button x:Name="AReport" Content="Save a support report" Padding="14,6" HorizontalAlignment="Center" Margin="0,10,0,0" Click="OnReport"
+                AutomationProperties.Name="Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it" />
+        <TextBlock x:Name="AReportState" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" FontSize="12"
+                   AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
         <TextBlock x:Name="AProblem" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
                    AutomationProperties.LiveSetting="Assertive" Visibility="Collapsed" />
         <TextBlock TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" Opacity="0.75" FontSize="12"

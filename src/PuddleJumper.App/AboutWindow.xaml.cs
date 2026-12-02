@@ -161,6 +161,73 @@ public partial class AboutWindow : Window
         }
     }
 
+    /// <summary>Asks the person where to save the report, offering a name; the path chosen, or null when they cancel. The real one is Windows' own save box.</summary>
+    internal Func<string, string?>? ChooseFile { get; set; }
+
+    /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Midway.Core.AdminOnly.CheckChain"/>).</summary>
+    internal Func<string, string?>? LogCheck { get; set; }
+
+    /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
+    internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
+
+    private async void OnReport(object sender, RoutedEventArgs e)
+    {
+        try { await SaveReportAsync(); }
+        catch (Exception)
+        {
+            ShowReportState(SupportReportFile.NotSaved);   // never an unhandled error from a button
+        }
+    }
+
+    /// <summary>
+    /// Saves the support report where the person chooses (issue #180). The log is read, and the file written, off the window's thread; nothing is
+    /// asked of the person when there is nothing to report.
+    /// </summary>
+    internal async Task SaveReportAsync()
+    {
+        AReport.IsEnabled = false;   // not twice at once
+        AReportState.Visibility = Visibility.Collapsed;   // what the last press came to is not left up beside the next
+        try
+        {
+            string version = VersionOf(typeof(AboutWindow).Assembly);
+            DateTime now = UtcNow();
+            string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogCheck));
+            if (report is null)
+            {
+                ShowReportState(SupportReportFile.NothingYet);
+                return;
+            }
+            string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);
+            if (path is null) { return; }   // they cancelled: nothing to say
+            ShowReportState(await Task.Run(() => SupportReportFile.Write(path, report)));
+        }
+        finally
+        {
+            AReport.IsEnabled = true;
+            _ = AReport.Focus();   // keyboard focus stays on the button that was pressed
+        }
+    }
+
+    private string? ChooseWithSaveBox(string suggested)
+    {
+        Microsoft.Win32.SaveFileDialog box = new()
+        {
+            Title = "Save a support report",
+            FileName = suggested,
+            DefaultExt = ".txt",
+            AddExtension = true,
+            Filter = "Text file (*.txt)|*.txt",
+            OverwritePrompt = true,
+        };
+        return box.ShowDialog(this) == true ? box.FileName : null;
+    }
+
+    private void ShowReportState(string sentence)
+    {
+        AReportState.Text = sentence;
+        AReportState.Visibility = Visibility.Visible;
+    }
+
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
     internal void OnSource(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SourceOnline) { UseShellExecute = true }, SourceOnline);
