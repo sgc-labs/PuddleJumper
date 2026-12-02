@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Media;
+using Midway.Core;
+using PjWindow = PuddleJumper.App.MainWindow;
+
+namespace Midway.App.Tests;
+
+/// <summary>Puddle Jumper's main window shows what the proxy says, never more or less (issue #169). Built, never shown.</summary>
+public sealed class PuddleJumperWindowTests
+{
+    private static readonly DateTimeOffset Taken = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);
+
+    private static SnowflakeReading Reading(ProxyState state = ProxyState.Running) => new()
+    {
+        State = state,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        DayKB = 350,
+        PeriodKB = 4600,
+        DayConnections = 5,
+        PeriodConnections = 41,
+        Version = "0.9.0",
+    };
+
+    [Fact]
+    public void ABuiltWindowIsLookingUntilItHasAnAnswer() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        Assert.Equal("Looking for the proxy…", w.AHeadline.Text);
+        Assert.Equal(string.Empty, w.ATotals.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void ARunningProxyShowsTheSentenceTheTotalsAndTheDetails() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        Assert.Equal("Helping 3 people right now.", w.AHeadline.Text);
+        Assert.Equal(Visibility.Collapsed, w.ANextStep.Visibility);
+        Assert.Equal(SnowflakeSummary.Totals(Reading()), w.ATotals.Text);
+        Assert.Contains("Network type: unrestricted", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("Proxy version 0.9.0", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
+        Assert.Equal("Working", AutomationProperties.GetName(w.ADot));
+        w.Close();
+    });
+
+    [Fact]
+    public void NoAnswerShowsTheProblemItsNextStepAndNoTotals() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        w.Apply(null, Taken);
+        Assert.Equal("The proxy is not answering.", w.AHeadline.Text);
+        Assert.Equal(Visibility.Visible, w.ANextStep.Visibility);
+        Assert.Contains("MidwaySnowflake", w.ANextStep.Text, StringComparison.Ordinal);
+        Assert.Equal(string.Empty, w.ATotals.Text);
+        Assert.Equal(string.Empty, w.ADetails.Text);
+        Assert.Equal("Not working", AutomationProperties.GetName(w.ADot));
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(ProxyState.PausedByUser, "Not helping right now")]
+    [InlineData(ProxyState.PausedOnBattery, "Not helping right now")]
+    [InlineData(ProxyState.Error, "Not working")]
+    public void EachStateTellsAScreenReaderTheLevelAsWellAsTheColour(ProxyState state, string name) => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(state), Taken);
+        Assert.Equal(name, AutomationProperties.GetName(w.ADot));
+        w.Close();
+    });
+
+    [Fact]
+    public void TheDotChangesColourWithTheLevelOutsideHighContrast() => Sta.Run(() =>
+    {
+        if (SystemParameters.HighContrast) { return; }   // in high contrast the dot is one system colour by design
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        Color good = ((SolidColorBrush)w.ADot.Fill).Color;
+        w.Apply(Reading(ProxyState.Error), Taken);
+        Color problem = ((SolidColorBrush)w.ADot.Fill).Color;
+        Assert.NotEqual(good, problem);
+        w.Close();
+    });
+
+    [Fact]
+    public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
+        Assert.Equal("Network type: not tested yet", w.ADetails.Text);
+        w.Close();
+    });
+}

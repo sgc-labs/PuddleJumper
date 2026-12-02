@@ -1,15 +1,113 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Midway.Core;
 
 namespace PuddleJumper.App;
 
-/// <summary>The main window; empty until the status panel is built (issue #126).</summary>
+/// <summary>
+/// The main window (issue #169): one sentence on what the proxy is doing, the next step when it is not working,
+/// and the people helped and traffic. It asks the local proxy every few seconds while it is on screen, and not at
+/// all while it is minimised or hidden.
+/// </summary>
 public partial class MainWindow : Window
 {
-    /// <summary>Creates the window.</summary>
+    private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
+
+    private readonly DispatcherTimer _timer = new() { Interval = Every };
+    private readonly CancellationToken _closed;
+    private bool _asking;
+
+    /// <summary>Creates the window and shows "looking" until the first answer.</summary>
     public MainWindow()
     {
         InitializeComponent();
+        CancellationTokenSource cancel = new();
+        _closed = cancel.Token;
+        _timer.Tick += async (_, _) => await AskAsync();
+        IsVisibleChanged += (_, _) => Resume();
+        StateChanged += (_, _) => Resume();
+        Closed += (_, _) =>
+        {
+            _timer.Stop();
+            cancel.Cancel();
+            cancel.Dispose();
+        };
+    }
+
+    /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
+    internal void Apply(SnowflakeReading? reading, DateTimeOffset taken)
+    {
+        SnowflakeSummary summary = SnowflakeSummary.Of(reading);
+        AHeadline.Text = summary.Headline;
+        ANextStep.Text = summary.NextStep;
+        ANextStep.Visibility = summary.NextStep.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ATotals.Text = reading is null ? string.Empty : SnowflakeSummary.Totals(reading);
+        ADetails.Text = reading is null ? string.Empty : Details(reading);
+        AUpdated.Text = "Updated " + taken.ToLocalTime().ToString("HH:mm:ss", CultureInfo.CurrentCulture);
+        ADot.Fill = DotBrush(summary.Level);
+        // The colour is never the only signal: the sentence says it, and a screen reader is told the level too.
+        AutomationProperties.SetName(ADot, summary.Level switch
+        {
+            SummaryLevel.Good => "Working",
+            SummaryLevel.Paused => "Not helping right now",
+            SummaryLevel.Warning => "Working, with a warning",
+            _ => "Not working",
+        });
+    }
+
+    private static string Details(SnowflakeReading r)
+    {
+        string nat = r.NatType switch
+        {
+            "unrestricted" => "Network type: unrestricted",
+            "restricted" => "Network type: restricted",
+            _ => "Network type: not tested yet",
+        };
+        return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Proxy version " + r.Version;
+    }
+
+    private static SolidColorBrush DotBrush(SummaryLevel level)
+    {
+        if (SystemParameters.HighContrast) { return SystemColors.WindowTextBrush; }
+        return level switch
+        {
+            SummaryLevel.Good => new SolidColorBrush(Color.FromRgb(0x2E, 0x9E, 0x5B)),
+            SummaryLevel.Warning => new SolidColorBrush(Color.FromRgb(0xD9, 0x8E, 0x04)),
+            SummaryLevel.Problem => new SolidColorBrush(Color.FromRgb(0xD0, 0x3B, 0x3B)),
+            _ => SystemColors.GrayTextBrush,
+        };
+    }
+
+    private void Resume()
+    {
+        bool watching = IsVisible && WindowState != WindowState.Minimized;
+        if (!watching) { _timer.Stop(); return; }
+        if (_timer.IsEnabled) { return; }
+        _timer.Start();
+        _ = AskAsync();
+    }
+
+    private async Task AskAsync()
+    {
+        if (_asking) { return; }
+        _asking = true;
+        try
+        {
+            SnowflakeReading? reading = await SnowflakeProxy.ReadAsync(_closed);
+            Apply(reading, DateTimeOffset.Now);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it asked
+        }
+        finally
+        {
+            _asking = false;
+        }
     }
 }
