@@ -168,6 +168,9 @@ public sealed class PjInstallerFactsTests
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         Assert.Contains("Text=\"Remove the proxy…\"", settings, StringComparison.Ordinal);
         Assert.Contains("press \"Remove the proxy\"", readme, StringComparison.Ordinal);
+        // the one-step way (issue #193): the button's own words, and that it is the installed copy's
+        Assert.Contains("Text=\"Remove the proxy and Puddle Jumper…\"", settings, StringComparison.Ordinal);
+        Assert.Contains("\"Remove the proxy and Puddle Jumper\"", readme, StringComparison.Ordinal);
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml"));
         Assert.Contains("Content=\"Settings\"", main, StringComparison.Ordinal);
         Assert.Contains("press Settings", readme, StringComparison.Ordinal);
@@ -519,6 +522,14 @@ public sealed class PjReleaseInspectorTests : IDisposable
     {
         FakeMsi msi = FakeMsi.Real().Set("InstallExecuteSequence", "Action", "UninstallHookDeferred", "Condition", "NOT REMOVE");
         Assert.Contains(Problems(Release("when"), msi), p => p.Contains("uninstall hook runs on", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiWithAnotherUpgradeCodeIsAProblemBecauseTheAppFindsItsOwnPackageByThatCode()
+    {
+        FakeMsi msi = FakeMsi.Real().Set("Upgrade", "UpgradeCode", PackFacts.UpgradeCode, "UpgradeCode", "{00000000-0000-0000-0000-000000000000}");
+        Assert.Contains(Problems(Release("upgcode"), msi), p => p.Contains("upgrade code", StringComparison.Ordinal) && p.Contains("Remove the proxy and Puddle Jumper", StringComparison.Ordinal));
+        Assert.DoesNotContain(Problems(Release("upgcode2"), FakeMsi.Real()), p => p.Contains("upgrade code", StringComparison.Ordinal));
     }
 
     [Theory]

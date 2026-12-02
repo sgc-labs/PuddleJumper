@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
@@ -24,6 +25,7 @@ public partial class SettingsWindow : Window
     private SnowflakeSettings _settings;
     private GeoIpReport? _report;
     private readonly int _originalDay;
+    private AppUninstallPlan? _uninstallPlan;
 
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="current">The settings the proxy uses now.</param>
@@ -36,6 +38,7 @@ public partial class SettingsWindow : Window
         _speedKnown = speedMbit is not null;
         InitializeComponent();
         Confirm = (sentence, yes, no) => ConfirmWindow.Ask(this, sentence, yes, no);
+        Tell = sentence => ConfirmWindow.Tell(this, sentence);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
@@ -57,6 +60,8 @@ public partial class SettingsWindow : Window
         ALimitSpeed.Click += (_, _) => Sync();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemove.Click += async (_, _) => await RemoveAsync();
+        ARemoveAll.Click += async (_, _) => await RemoveAllAsync();
+        UninstallPlan = AppUninstall.PlanForThisCopy();   // only the installed copy has an app to remove
         ACountryButton.Click += async (_, _) => await UpdateCountriesAsync();
         Loaded += async (_, _) => await LoadCountriesAsync();
         Closed += (_, _) =>
@@ -78,6 +83,33 @@ public partial class SettingsWindow : Window
 
     /// <summary>Removes the proxy through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<Task<ElevatedOutcome>> RunRemove { get; set; }
+
+    /// <summary>
+    /// What the button that removes the app as well will do, or null when there is no such button (this is not the installed copy). Setting it
+    /// shows or hides the button; a test sets it so nothing asks Windows.
+    /// </summary>
+    internal AppUninstallPlan? UninstallPlan
+    {
+        get => _uninstallPlan;
+        set
+        {
+            _uninstallPlan = value;
+            ARemoveAll.Visibility = value is null ? Visibility.Collapsed : Visibility.Visible;
+        }
+    }
+
+    /// <summary>Starts the app's removal as the plan says and, when that is the installer, ends this program; a test swaps it for one that starts nothing.</summary>
+    internal Func<AppUninstallPlan, UninstallStart> StartUninstall { get; set; } = plan =>
+    {
+        UninstallStart result = UninstallStart.Failed;
+        string system = Environment.SystemDirectory;
+        // the program ends only when the installer is really going; the person's words for the other results are said by the window
+        _ = App.EndWith(() => (result = AppUninstall.Start(plan, system, Process.Start)) == UninstallStart.Started);
+        return result;
+    };
+
+    /// <summary>Tells the person something in an app window with one button; a test swaps it.</summary>
+    internal Action<string> Tell { get; set; }
 
     /// <summary>Adds or updates the proxy's list of countries through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
@@ -197,6 +229,31 @@ public partial class SettingsWindow : Window
         });
     }
 
+    /// <summary>
+    /// Removes the proxy as Remove does and then the app: nothing is done without the person's yes, the app is only touched once the proxy is gone,
+    /// and when the removal of the app cannot be started they are told what is left and how to finish it.
+    /// </summary>
+    private async Task RemoveAllAsync()
+    {
+        if (_busy || UninstallPlan is not { } plan) { return; }
+        if (!Confirm(AppUninstall.Question(plan), AppUninstall.YesLabel, AppUninstall.NoLabel)) { return; }
+        await RunBusyAsync(async () =>
+        {
+            ElevatedOutcome outcome = await RunRemove();
+            if (!outcome.Result.Done) { return; }   // the progress window has said why; the app stays
+            Removed = true;
+            UninstallStart result = StartUninstall(plan);
+            switch (result)
+            {
+                case UninstallStart.OpenedInstalledApps: Tell(AppUninstall.PressUninstall); break;
+                case UninstallStart.Declined: Tell(AppUninstall.Declined); break;
+                case UninstallStart.Failed: Tell(AppUninstall.CouldNotStart); break;
+                case UninstallStart.Started: break;   // the program ends with it
+            }
+            Close();
+        });
+    }
+
     /// <summary>Looks at the country lists and shows what it found: whether country counts are on, why, and a button when one helps.</summary>
     internal async Task LoadCountriesAsync()
     {
@@ -273,7 +330,7 @@ public partial class SettingsWindow : Window
     {
         _busy = true;
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
-        ASave.IsEnabled = ARemove.IsEnabled = ACountryButton.IsEnabled = false;
+        ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
         try { await work(); }
         catch (OperationCanceledException)
         {
@@ -284,7 +341,7 @@ public partial class SettingsWindow : Window
             _busy = false;
             if (!_closed.IsCancellationRequested)
             {
-                ASave.IsEnabled = ARemove.IsEnabled = ACountryButton.IsEnabled = true;
+                ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = true;
                 if (had is UIElement { IsVisible: true, IsEnabled: true } element) { _ = element.Focus(); }
             }
         }

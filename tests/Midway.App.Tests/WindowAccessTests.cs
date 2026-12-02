@@ -186,6 +186,16 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
+    public void TabReachesTheButtonThatRemovesTheAppTooOnlyWhenItIsThereAndAfterTheOtherRemoval() => Sta.Run(() =>
+    {
+        PjSettings w = Settings();
+        w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Skip(4));
+        w.Close();
+    });
+
+    [Fact]
     public void TabVisitsTheSettingsInTheOrderTheyAreReadAndSkipsBoxesThatAreSwitchedOff() => Sta.Run(() =>
     {
         PjSettings w = Settings();
@@ -259,6 +269,7 @@ public sealed class WindowAccessTests
         Assert.True(w.ASave.IsDefault);
         Assert.True(w.ACancel.IsCancel);
         Assert.False(w.ARemove.IsDefault || w.ARemove.IsCancel);       // the one that removes things is never what Enter or Esc does
+        Assert.False(w.ARemoveAll.IsDefault || w.ARemoveAll.IsCancel);
         w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         w.APeople.Text = "25";
         _ = w.APeople.Focus();                                         // typing in a number box, Enter saves

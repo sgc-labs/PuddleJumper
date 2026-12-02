@@ -47,6 +47,19 @@ public sealed class SettingsWindowTests
         public int CountryRuns { get; set; }
 
         public bool CountryDone { get; set; } = true;
+
+        /// <summary>What each notice told the person.</summary>
+        public List<string> Told { get; } = [];
+
+        /// <summary>The plans the removal of the app was started with.</summary>
+        public List<AppUninstallPlan> Uninstalls { get; } = [];
+
+        /// <summary>What starting the removal of the app comes to.</summary>
+        public UninstallStart UninstallResult { get; set; } = UninstallStart.Started;
+
+        public bool RemoveDone { get; set; } = true;
+
+        public TaskCompletionSource? HoldRemove { get; set; }
     }
 
     private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null)
@@ -54,7 +67,9 @@ public sealed class SettingsWindowTests
         SettingsWindow w = new(settings ?? Now)
         {
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Outcome(p.SaveDone)); },
-            RunRemove = () => { p.Removed++; return Task.FromResult(Outcome(true)); },
+            RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Outcome(p.RemoveDone); },
+            Tell = sentence => p.Told.Add(sentence),
+            StartUninstall = plan => { p.Uninstalls.Add(plan); return p.UninstallResult; },
             Confirm = (sentence, yes, no) => { p.Asked.Add(sentence); p.Labels.Add(yes + "|" + no); return p.Yes; },
             ReadCountries = async (settings, _) =>
             {
@@ -250,6 +265,107 @@ public sealed class SettingsWindowTests
         Assert.Contains("If the Midway app set this proxy up, it is removed for Midway too", said, StringComparison.Ordinal);   // one name, folder and marker
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
+    });
+
+    private static readonly AppUninstallPlan Package = new(UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");
+
+    private static readonly AppUninstallPlan Page = new(UninstallKind.InstalledAppsPage, null);
+
+    [Fact]
+    public void TheButtonThatRemovesTheAppTooIsOnlyThereForTheInstalledCopy() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Assert.Null(w.UninstallPlan);   // these tests run from a build folder, which is not the installed copy
+        Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
+        w.UninstallPlan = Package;
+        Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
+        Assert.Equal("Remove the proxy and Puddle Jumper…", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));
+        Assert.NotEqual(w.ARemove, w.ARemoveAll);
+        w.UninstallPlan = null;
+        Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void RemovingTheAppTooAsksFirstAndANoChangesNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.Equal("Remove both|Keep both", Assert.Single(p.Labels));
+        Assert.Equal(AppUninstall.Question(Package), p.Asked[0]);
+        Assert.Equal(0, p.Removed);
+        Assert.Empty(p.Uninstalls);
+        Assert.False(w.Removed);
+        Assert.False(p.Closed);
+        w.Close();
+    });
+
+    [Fact]
+    public void RemovingTheAppTooAfterAYesRemovesTheProxyThenStartsTheRemovalOfTheApp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(1, p.Removed);
+        Assert.Equal(Package, Assert.Single(p.Uninstalls));
+        Assert.True(w.Removed);
+        Assert.Empty(p.Told);   // the installer's own window speaks next
+    });
+
+    [Fact]
+    public void RemovingTheAppTooLeavesTheAppAloneWhenTheProxyCouldNotBeRemoved() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { RemoveDone = false };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Removed == 1 && w.ARemoveAll.IsEnabled));
+        Assert.Empty(p.Uninstalls);   // an app that still has a proxy to remove is not removed
+        Assert.False(w.Removed);
+        Assert.False(p.Closed);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("OpenedInstalledApps", AppUninstall.PressUninstall)]
+    [InlineData("Declined", AppUninstall.Declined)]
+    [InlineData("Failed", AppUninstall.CouldNotStart)]
+    public void RemovingTheAppTooSaysWhatIsLeftAndWhatToPressWhenTheAppCouldNotBeRemovedForThem(string resultName, string said) => Sta.Run(() =>
+    {
+        UninstallStart result = Enum.Parse<UninstallStart>(resultName);
+        Sta.UseDispatcherContext();
+        Probe p = new() { UninstallResult = result };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = result == UninstallStart.OpenedInstalledApps ? Page : Package;
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(said, Assert.Single(p.Told));
+        Assert.True(w.Removed);   // the proxy is gone either way
+    });
+
+    [Fact]
+    public void RemovingTheAppTooIsNotStartedTwiceWhileOneIsRunning() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { HoldRemove = new TaskCompletionSource() };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Package;
+        Click(w.ARemoveAll);
+        Click(w.ARemoveAll);   // pressed again while the proxy is still being removed: the window is busy
+        Click(w.ARemove);
+        Assert.Equal(1, p.Removed);
+        p.HoldRemove.SetResult();
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(1, p.Removed);
+        Assert.Single(p.Uninstalls);
     });
 
     [Fact]

@@ -395,7 +395,8 @@ public sealed partial class WindowLookTests
             settings.MaxHeight = height;
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
-            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel, settings.ARemove], settings.AScroll);
+            settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");   // the installed copy's extra button, which wraps beside the other
+            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel, settings.ARemove, settings.ARemoveAll], settings.AScroll);
             settings.Close();
 
             PjMain main = Shown();
