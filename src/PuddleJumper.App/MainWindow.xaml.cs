@@ -254,22 +254,43 @@ public partial class MainWindow : Window
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel);
 
-    private async void OnSettings(object sender, RoutedEventArgs e)
+    private async void OnSettings(object sender, RoutedEventArgs e) => await OpenSettingsAsync();
+
+    /// <summary>
+    /// Reads the settings and shows them (the Settings button, and Settings in the tray menu). Does nothing while a button press
+    /// is still working or the settings are already open: the person never gets two.
+    /// </summary>
+    internal async Task OpenSettingsAsync()
     {
-        if (_acting) { return; }
-        SnowflakeSettings? current = ReadSettings();
-        if (current is null)
+        if (_acting || _settingsOpen) { return; }
+        try
         {
-            Note("The proxy's settings could not be read.");
-            return;
+            SnowflakeSettings? current = ReadSettings();
+            if (current is null)
+            {
+                Note("The proxy's settings could not be read.");
+                return;
+            }
+            _acting = true;
+            int? speed;
+            try { speed = await Task.Run(ReadSpeedMbit); }   // Windows' management interface can take seconds: never on the window's thread
+            finally { _acting = false; }
+            _settingsOpen = true;
+            try
+            {
+                if (ShowSettings(current, speed)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
+            }
+            finally { _settingsOpen = false; }
+            _ = AskAsync();
         }
-        _acting = true;
-        int? speed;
-        try { speed = await Task.Run(ReadSpeedMbit); }   // Windows' management interface can take seconds: never on the window's thread
-        finally { _acting = false; }
-        if (ShowSettings(current, speed)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
-        _ = AskAsync();
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Note("The settings could not be opened. Try again in a moment.");   // never an unhandled exception from a button
+        }
     }
+
+    private bool _settingsOpen;
+    private AboutWindow? _about;
 
     /// <summary>The settings the proxy uses, from its settings file (a few hundred bytes; the person may read it), or null.</summary>
     internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
@@ -308,7 +329,21 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
 
-    private void ShowAboutWindow() => _ = new AboutWindow { Owner = this }.ShowDialog();
+    private void ShowAboutWindow()
+    {
+        if (_about is { } open)
+        {
+            if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
+            _ = open.Activate();   // already open (the tray's About, pressed again): bring it forward, never a second
+            return;
+        }
+        _about = new AboutWindow { Owner = this };
+        try { _ = ShowModal(_about); }
+        finally { _about = null; }
+    }
+
+    /// <summary>Shows a window and waits until it is closed; a test swaps it for one that does not block.</summary>
+    internal Func<Window, bool?> ShowModal { get; set; } = window => window.ShowDialog();
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {

@@ -402,12 +402,127 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(6, new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataMidwaySnowflake").Plan(args).Count);
     }
 
+    private static PjWindow OffScreen(PjWindow w)
+    {
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = -20000;
+        w.Top = -20000;
+        w.ShowActivated = false;
+        w.ShowInTaskbar = false;
+        return w;
+    }
+
+    [Fact]
+    public void SettingsFromTheTrayOrTheButtonAreNeverOpenTwice() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int shown = 0;
+        Task? again = null;
+        PjWindow? w = null;
+        w = new PjWindow
+        {
+            ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true),
+            ReadSpeedMbit = () => 0,
+            ShowSettings = (_, _) =>
+            {
+                shown++;
+                again = w!.OpenSettingsAsync();   // the tray's Settings chosen while the settings are open
+                return false;
+            },
+        };
+        w.Apply(Reading(), Taken);
+        Task first = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => first.IsCompleted));
+        Assert.NotNull(again);
+        Assert.True(Sta.Until(() => again!.IsCompleted));
+        Assert.Equal(1, shown);                       // the second did nothing
+        Task later = w.OpenSettingsAsync();           // once closed, they can be opened again
+        Assert.True(Sta.Until(() => later.IsCompleted));
+        Assert.Equal(2, shown);
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsThatFailToOpenAreSaidAndCanBeTriedAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        bool fail = true;
+        int shown = 0;
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return fail ? throw new InvalidOperationException("no window") : false; } };
+        w.Apply(Reading(), Taken);
+        Task first = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => first.IsCompleted));
+        Assert.Equal("The settings could not be opened. Try again in a moment.", w.ANextStep.Text);
+        fail = false;
+        Task second = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => second.IsCompleted));
+        Assert.Equal(2, shown);                       // not left thinking they are open
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsWaitForAPressThatIsStillWorking() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<ControlResult> held = new();
+        int shown = 0;
+        var w = new PjWindow { RunAction = (_, _) => held.Task, Settle = TimeSpan.Zero, ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        w.Apply(Reading(), Taken);
+        w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(w.IsActing);
+        Task asked = w.OpenSettingsAsync();           // chosen in the tray while Pause is working
+        Assert.True(asked.IsCompleted);
+        Assert.Equal(0, shown);
+        held.SetResult(ControlResult.Done);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        w.Close();
+    });
+
+    [Fact]
+    public void AboutOpenedAgainWhileOpenBringsTheOpenOneForwardNotASecond() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = OffScreen(new PjWindow());
+        w.Show();
+        List<Window> shown = [];
+        w.ShowModal = about =>
+        {
+            shown.Add(about);
+            if (shown.Count == 1) { w.ShowAbout(); }   // the tray's About chosen while the About window is open
+            about.Close();
+            return true;
+        };
+        w.ShowAbout();
+        Assert.Single(shown);                          // the second brought the first forward
+        w.ShowAbout();                                 // closed: a new one opens
+        Assert.Equal(2, shown.Count);
+        Assert.NotSame(shown[0], shown[1]);
+        w.Close();
+    });
+
     [Fact]
     public void ANetworkNotTestedYetIsSaidSo() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
         Assert.Equal("Your network has not been checked yet", w.ADetails.Text);
+        w.Close();
+    });
+    [Fact]
+    public void TheLongestStateFitsTheWindowAndWhatDoesNotFitScrollsInsteadOfBeingCutOff() => Sta.Run(() =>
+    {
+        var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
+        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a two-line headline, a next step, totals and details
+        w.Show();
+        w.UpdateLayout();
+        System.Windows.Controls.ScrollViewer scroll = Assert.IsType<System.Windows.Controls.ScrollViewer>(w.ADetails.Parent is System.Windows.Controls.Panel p ? p.Parent : null);
+        Point bottom = w.ADetails.TranslatePoint(new Point(0, w.ADetails.ActualHeight), scroll);
+        Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the last line is inside the window at its usual size");
+        Assert.Equal(0, scroll.ScrollableHeight, 0.5);
+        w.Height = w.MinHeight;   // the smallest the window can be: the rest is reached by scrolling, never lost
+        w.UpdateLayout();
+        Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
+        Assert.True(scroll.ScrollableHeight >= 0);
         w.Close();
     });
 }

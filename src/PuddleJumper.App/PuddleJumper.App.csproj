@@ -6,10 +6,18 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\..\assets\logo-pj\png\icon-32.png" LogicalName="PuddleJumper.icon-32.png" />
-    <Resource Include="..\..\assets\logo-pj\png\icon-256.png" Link="PuddleJumper.png" />
     <None Include="..\..\LICENSE" Link="LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="..\..\THIRD-PARTY-NOTICES.md" Link="THIRD-PARTY-NOTICES.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <!-- the tray marks' pixel maps, as drawn: assets\logo-pj\tray-spec.md. Embedded (no pack: address) so they load with or without an Application. -->
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16.txt" LogicalName="PuddleJumper.maps.map-16.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-20.txt" LogicalName="PuddleJumper.maps.map-20.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-24.txt" LogicalName="PuddleJumper.maps.map-24.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-16-light.txt" LogicalName="PuddleJumper.maps.map-16-light.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-20-light.txt" LogicalName="PuddleJumper.maps.map-20-light.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-24-light.txt" LogicalName="PuddleJumper.maps.map-24-light.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-16.txt" LogicalName="PuddleJumper.maps.map-mono-16.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-20.txt" LogicalName="PuddleJumper.maps.map-mono-20.txt" />
+    <EmbeddedResource Include="..\..\assets\logo-pj\src\map-mono-24.txt" LogicalName="PuddleJumper.maps.map-mono-24.txt" />
   </ItemGroup>
 
   <ItemGroup>
@@ -23,6 +31,8 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
+    <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
   </PropertyGroup>
 
 </Project>

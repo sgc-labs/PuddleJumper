@@ -1,0 +1,501 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows.Media;
+using Midway.Core;
+using Midway.Shell;
+using PuddleJumper.App;
+
+namespace Midway.App.Tests;
+
+/// <summary>
+/// The tray icon's behaviour (issue #170), run with no real tray: its menu and how it is rebuilt, the About, Settings and
+/// Start-with-Windows choices, the guarded Start, Pause and Continue, notifications, asking the proxy only while the window is
+/// closed, drawing the icons again when high contrast or the theme changes, and its end.
+/// </summary>
+public sealed class TrayHostTests
+{
+    private static SnowflakeReading Running(ProxyState state = ProxyState.Running) => new()
+    {
+        State = state,
+        ClientsNow = 2,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+    };
+
+    private static TrayLook DarkLook(int size = 16) => new(false, false, Colors.White, Colors.Black, size);
+
+    private sealed class FakeIcon : ITrayIcon
+    {
+        public readonly List<string> ToolTips = [];
+        public readonly List<System.Drawing.Icon> Icons = [];
+        public readonly List<IReadOnlyList<TrayMenuItem>> Menus = [];
+        public readonly List<string> Notes = [];
+        public Action<TrayCommand>? Choose;
+        public bool Shown;
+        public bool Disposed;
+
+        public event Action? Clicked;
+
+        public IReadOnlyList<TrayMenuItem> Menu => Menus[^1];
+
+        public string[] MenuText => [.. Menu.Select(i => i.Text)];
+
+        public void Click() => Clicked?.Invoke();
+
+        public void Show() => Shown = true;
+
+        public void SetToolTip(string text) => ToolTips.Add(text);
+
+        public void SetIcon(System.Drawing.Icon icon) => Icons.Add(icon);
+
+        public void SetMenu(IReadOnlyList<TrayMenuItem> items, Action<TrayCommand> choose)
+        {
+            Menus.Add(items);
+            Choose = choose;
+        }
+
+        public void Notify(string title, string text)
+        {
+            Assert.Equal("Puddle Jumper", title);
+            Notes.Add(text);
+        }
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class FakeTimer : ITrayTimer
+    {
+        public bool IsEnabled { get; private set; }
+
+        public bool Disposed;
+
+        public event Action? Tick;
+
+        public void Start() => IsEnabled = true;
+
+        public void Stop() => IsEnabled = false;
+
+        public void Fire() => Tick?.Invoke();
+
+        public void Dispose() => Disposed = true;
+    }
+
+    private sealed class Rig : IDisposable
+    {
+        public readonly ProxyStatus Status = new();
+        public readonly FakeIcon Icon = new();
+        public readonly FakeTimer Timer = new();
+        public readonly List<CancellationToken> ReadTokens = [];
+        public readonly List<ControlAction> Controls = [];
+        public readonly List<(SummaryLevel Level, TrayLook Look)> Made = [];
+        public readonly List<System.Drawing.Icon> MadeIcons = [];
+        public readonly List<bool> StartSet = [];
+        public readonly List<string> Actions = [];
+        public Func<CancellationToken, Task<SnowflakeReading?>> Read = _ => Task.FromResult<SnowflakeReading?>(null);
+        public Func<ControlAction, CancellationToken, Task<ControlResult>> Control = (_, _) => Task.FromResult(ControlResult.Done);
+        public Func<TrayLook> Look = () => DarkLook();
+        public bool StartOn;
+        public Exception? StartThrows;
+        public Exception? ActionThrows;
+        public bool WindowOpen;
+        public TrayHost Host = null!;
+
+        public Rig Build(Func<CancellationToken, Task<SnowflakeReading?>>? read = null)
+        {
+            if (read is not null) { Read = read; }
+            TrayParts parts = new(
+                Icon,
+                Timer,
+                token => { ReadTokens.Add(token); return Read(token); },
+                (action, token) => { Controls.Add(action); return Control(action, token); },
+                () => Look(),
+                (level, look) =>
+                {
+                    Made.Add((level, look));
+                    System.Drawing.Icon icon = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+                    MadeIcons.Add(icon);
+                    return icon;
+                },
+                () => StartOn,
+                on => { if (StartThrows is not null) { throw StartThrows; } StartOn = on; StartSet.Add(on); },
+                TimeSpan.Zero);
+            Host = new TrayHost(Status, parts, new TrayActions(
+                () => WindowOpen,
+                () => Do("open"),
+                () => Do("settings"),
+                () => Do("about"),
+                () => Do("exit")));
+            return this;
+        }
+
+        public void Dispose() => Host.Dispose();
+
+        private void Do(string what)
+        {
+            if (ActionThrows is not null) { throw ActionThrows; }
+            Actions.Add(what);
+        }
+    }
+
+    [Fact]
+    public void ItPutsTheIconInTheTrayWithTheTooltipTheMenuAndOneIconAndAsksTheProxy()
+    {
+        using Rig rig = new Rig().Build();
+        Assert.True(rig.Icon.Shown);
+        Assert.True(rig.Timer.IsEnabled);
+        Assert.Equal("Puddle Jumper - The proxy is not running.", rig.Icon.ToolTips[^1]);
+        Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal(SummaryLevel.Problem, Assert.Single(rig.Made).Level);
+        Assert.Single(rig.Icon.Icons);
+        Assert.Single(rig.ReadTokens);   // it asked the proxy once, at the start
+    }
+
+    [Fact]
+    public void AClickOnTheIconOpensTheWindow()
+    {
+        using Rig rig = new Rig().Build();
+        rig.Icon.Click();
+        Assert.Equal(["open"], rig.Actions);
+    }
+
+    [Fact]
+    public void WhenTheProxyChangesTheTooltipTheIconAndTheMenuChangeWithIt()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        Assert.Equal("Puddle Jumper - Helping 2 people right now.", rig.Icon.ToolTips[^1]);
+        Assert.Contains("Pause the proxy", rig.Icon.MenuText);
+        Assert.DoesNotContain("Start the proxy", rig.Icon.MenuText);
+        Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        Assert.Contains("Continue the proxy", rig.Icon.MenuText);
+        Assert.Equal(SummaryLevel.Paused, rig.Made[^1].Level);
+    }
+
+    [Fact]
+    public void ASecondReadingThatChangesNothingTouchesNothing()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        (int tips, int icons, int menus) = (rig.Icon.ToolTips.Count, rig.Icon.Icons.Count, rig.Icon.Menus.Count);
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now.AddSeconds(5));   // the same sentence, level and button
+        Assert.Equal((tips, icons, menus), (rig.Icon.ToolTips.Count, rig.Icon.Icons.Count, rig.Icon.Menus.Count));   // an open menu is never swapped under the person
+    }
+
+    [Fact]
+    public void EachLevelsIconIsDrawnOnceAndKept()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);   // back to working: the first one again
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        Assert.Equal(3, rig.Made.Count);   // the problem the first (no answer) ask came to, working, paused
+        Assert.Equal(3, rig.Host.CachedIcons);
+        Assert.Same(rig.MadeIcons[1], rig.Icon.Icons[^2]);
+    }
+
+    [Theory]
+    [InlineData(TrayCommand.Open, "open")]
+    [InlineData(TrayCommand.Settings, "settings")]
+    [InlineData(TrayCommand.About, "about")]
+    [InlineData(TrayCommand.Exit, "exit")]
+    public async Task APlainMenuChoiceAsksTheAppToDoIt(TrayCommand command, string what)
+    {
+        using Rig rig = new Rig().Build();
+        await rig.Host.RunAsync(command);
+        Assert.Equal([what], rig.Actions);
+        Assert.Empty(rig.Controls);
+        Assert.Empty(rig.Icon.Notes);
+    }
+
+    [Fact]
+    public async Task APlainChoiceThatFailsIsSaidNotAnEndOfTheApp()
+    {
+        using Rig rig = new Rig().Build();
+        rig.ActionThrows = new InvalidOperationException("no window");
+        await rig.Host.RunAsync(TrayCommand.About);
+        Assert.Equal("Puddle Jumper could not do that. Try again in a moment.", Assert.Single(rig.Icon.Notes));
+        rig.Icon.Click();
+        Assert.Equal(2, rig.Icon.Notes.Count);   // a click on the icon likewise
+    }
+
+    [Fact]
+    public void ChoosingFromTheRealMenuRunsTheCommand()
+    {
+        using Rig rig = new Rig().Build();
+        rig.Icon.Choose!(TrayCommand.Settings);   // what the tray library calls on a click
+        Assert.Equal(["settings"], rig.Actions);
+    }
+
+    [Fact]
+    public async Task StartWithWindowsIsTickedOnlyOnceChosenAndSaysSoBothWays()
+    {
+        using Rig rig = new Rig().Build();
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+        int menus = rig.Icon.Menus.Count;
+        await rig.Host.RunAsync(TrayCommand.StartWithWindows);
+        Assert.Equal([true], rig.StartSet);
+        Assert.True(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+        Assert.True(rig.Icon.Menus.Count > menus);   // redrawn with its tick
+        Assert.Equal("Puddle Jumper will start in the tray when you sign in to Windows.", rig.Icon.Notes[^1]);
+        await rig.Host.RunAsync(TrayCommand.StartWithWindows);
+        Assert.Equal([true, false], rig.StartSet);
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+        Assert.Equal("Puddle Jumper will not start by itself any more.", rig.Icon.Notes[^1]);
+    }
+
+    [Fact]
+    public async Task IfWindowsWillNotChangeItTheChoiceIsLeftAsItWasAndTheyAreTold()
+    {
+        using Rig rig = new Rig().Build();
+        rig.StartThrows = new UnauthorizedAccessException();
+        await rig.Host.RunAsync(TrayCommand.StartWithWindows);
+        Assert.Equal("Windows would not let Puddle Jumper change that.", Assert.Single(rig.Icon.Notes));
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+        Assert.Empty(rig.StartSet);
+    }
+
+    [Fact]
+    public void ARunKeyThatCannotBeReadShowsTheChoiceOffRatherThanFailingTheMenu()
+    {
+        Rig rig = new();
+        TrayParts parts = new(rig.Icon, rig.Timer, _ => Task.FromResult<SnowflakeReading?>(null), (_, _) => Task.FromResult(ControlResult.Done), () => DarkLook(),
+            (_, _) => (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone(), () => throw new System.Security.SecurityException(), _ => { }, TimeSpan.Zero);
+        using TrayHost host = new(rig.Status, parts, new TrayActions(() => false, () => { }, () => { }, () => { }, () => { }));
+        Assert.False(rig.Icon.Menu.Single(i => i.Command == TrayCommand.StartWithWindows).Checked);
+    }
+
+    [Fact]
+    public async Task StartAsksTheServiceOnceAndAnAcceptedOneSaysStartingUp()
+    {
+        using Rig rig = new Rig().Build();   // no answer: the menu offers Start
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal([ControlAction.Start], rig.Controls);
+        Assert.Empty(rig.Icon.Notes);   // done is said by the icon, not a notification
+        Assert.Equal("Puddle Jumper - Starting up.", rig.Icon.ToolTips[^1]);
+        Assert.Equal(2, rig.ReadTokens.Count);   // and the proxy is asked what it did
+    }
+
+    [Fact]
+    public async Task AStartForAProxyThatIsNotThereSaysSoAndOffersNothingToStart()
+    {
+        using Rig rig = new Rig().Build();
+        rig.Control = (_, _) => Task.FromResult(ControlResult.NotInstalled);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.NotInstalled), Assert.Single(rig.Icon.Notes));
+        Assert.Equal("Puddle Jumper - The proxy is not set up on this PC yet.", rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start the proxy", rig.Icon.MenuText);
+        Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change before it is set up
+    }
+
+    [Fact]
+    public async Task PauseAndContinueAreAskedOnlyWhileTheMenuStillOffersThem()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Equal([ControlAction.Pause], rig.Controls);
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        await rig.Host.RunAsync(TrayCommand.Pause);       // a menu that was open while it changed: nothing, not the wrong thing
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal([ControlAction.Pause], rig.Controls);
+        await rig.Host.RunAsync(TrayCommand.Continue);
+        Assert.Equal([ControlAction.Pause, ControlAction.Continue], rig.Controls);
+    }
+
+    [Fact]
+    public async Task APressIsNotRepeatedWhileItWorks()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        TaskCompletionSource<ControlResult> held = new();
+        rig.Control = (_, _) => held.Task;
+        Task first = rig.Host.RunAsync(TrayCommand.Pause);
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Single(rig.Controls);
+        held.SetResult(ControlResult.Refused);
+        await first;
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), Assert.Single(rig.Icon.Notes));
+        await rig.Host.RunAsync(TrayCommand.Pause);   // once it is over, a press works again
+        Assert.Equal(2, rig.Controls.Count);
+    }
+
+    [Fact]
+    public async Task APressThatThrowsIsSaidAsNotTakenAndThePressCanBeMadeAgain()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        rig.Control = (_, _) => throw new InvalidOperationException("boom");
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), Assert.Single(rig.Icon.Notes));
+        rig.Control = (_, _) => Task.FromResult(ControlResult.Done);
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Equal(2, rig.Controls.Count);
+    }
+
+    [Fact]
+    public async Task APressWhileTheAppIsClosingEndsQuietly()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        rig.Control = (_, _) => Task.FromCanceled<ControlResult>(new CancellationToken(true));
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Empty(rig.Icon.Notes);
+    }
+
+    [Fact]
+    public void ItAsksTheProxyEveryThirtySecondsOnlyWhileTheWindowIsClosed()
+    {
+        using Rig rig = new Rig().Build();
+        Assert.Equal(TimeSpan.FromSeconds(30), TrayParts.PollEvery);
+        int asked = rig.ReadTokens.Count;
+        rig.WindowOpen = true;
+        rig.Timer.Fire();
+        rig.Timer.Fire();
+        Assert.Equal(asked, rig.ReadTokens.Count);   // the window's own, faster, asking feeds the same status
+        rig.WindowOpen = false;
+        rig.Timer.Fire();
+        Assert.Equal(asked + 1, rig.ReadTokens.Count);
+    }
+
+    [Fact]
+    public async Task AnAskThatIsStillUnderWayIsNotAskedAgain()
+    {
+        TaskCompletionSource<SnowflakeReading?> held = new();
+        using Rig rig = new Rig().Build(_ => held.Task);
+        Assert.Single(rig.ReadTokens);   // the one at the start, not answered yet
+        rig.Timer.Fire();
+        rig.Timer.Fire();
+        Assert.Single(rig.ReadTokens);
+        held.SetResult(Running());
+        await rig.Host.AskAsync();   // the answer has been drawn; a new ask goes ahead
+        Assert.Equal(2, rig.ReadTokens.Count);
+        Assert.Contains("Helping 2 people right now.", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task AnAskThatFailsInSomeUnexpectedWayIsJustNoReading()
+    {
+        using Rig rig = new Rig().Build();
+        rig.Read = _ => throw new InvalidOperationException("odd");
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - The proxy is not running.", rig.Icon.ToolTips[^1]);
+        rig.Read = _ => Task.FromCanceled<SnowflakeReading?>(new CancellationToken(true));
+        await rig.Host.AskAsync();   // cancelled: nothing drawn, nothing thrown
+    }
+
+    [Fact]
+    public async Task AFailureDrawingTheIconDoesNotEndTheApp()
+    {
+        Rig rig = new();
+        TrayParts parts = new(rig.Icon, rig.Timer, _ => Task.FromResult<SnowflakeReading?>(null), (_, _) => Task.FromResult(ControlResult.Done), () => DarkLook(),
+            (_, _) => throw new InvalidOperationException("no icon"), () => false, _ => { }, TimeSpan.Zero);
+        using TrayHost host = new(rig.Status, parts, new TrayActions(() => false, () => { }, () => { }, () => { }, () => { }));
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        await host.AskAsync();
+        Assert.True(rig.Icon.Shown);
+    }
+
+    [Fact]
+    public void SayingSomethingIsANotificationAndNothingIsNothing()
+    {
+        using Rig rig = new Rig().Build();
+        rig.Host.Say(string.Empty);
+        Assert.Empty(rig.Icon.Notes);
+        rig.Host.Say("Hello");
+        Assert.Equal(["Hello"], rig.Icon.Notes);
+    }
+
+    [Fact]
+    public void WhenHighContrastIsSwitchedOnWhileRunningTheIconsAreDrawnAgainForIt()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        System.Drawing.Icon[] before = [.. rig.MadeIcons];
+        int drawn = rig.Made.Count;
+        rig.Host.RefreshLook();   // nothing changed: nothing drawn
+        Assert.Equal(drawn, rig.Made.Count);
+        TrayLook contrast = DarkLook() with { HighContrast = true };
+        rig.Look = () => contrast;
+        rig.Host.RefreshLook();
+        Assert.Equal((SummaryLevel.Good, contrast), rig.Made[^1]);   // the current level, now, in the new look
+        Assert.Same(rig.MadeIcons[^1], rig.Icon.Icons[^1]);
+        Assert.Equal(1, rig.Host.CachedIcons);   // the cache was cleared: the others are drawn when they are needed
+        Assert.All(before, icon => Assert.Throws<ObjectDisposedException>(() => _ = icon.Handle));   // the old ones are let go, after the tray has the new one
+        rig.Host.RefreshLook();
+        Assert.Equal(drawn + 1, rig.Made.Count);
+    }
+
+    [Theory]
+    [InlineData(true, false, 16)]    // the taskbar's theme switched to light
+    [InlineData(false, false, 24)]   // the scaling changed to 150%
+    public void AThemeOrScalingChangeDrawsTheIconsAgainWithTheNewLook(bool light, bool contrast, int size)
+    {
+        using Rig rig = new Rig().Build();
+        TrayLook changed = new(light, contrast, Colors.White, Colors.Black, size);
+        rig.Look = () => changed;
+        rig.Host.RefreshLook();
+        Assert.Equal(changed, rig.Made[^1].Look);
+        // later levels are drawn in the new look too
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        Assert.Equal(changed, rig.Made[^1].Look);
+        Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
+    }
+
+    [Fact]
+    public void ALookThatCannotBeReadLeavesTheIconsAsTheyAre()
+    {
+        using Rig rig = new Rig().Build();
+        int drawn = rig.Made.Count;
+        rig.Look = () => throw new UnauthorizedAccessException();
+        rig.Host.RefreshLook();
+        Assert.Equal(drawn, rig.Made.Count);
+        Assert.Equal(1, rig.Host.CachedIcons);
+    }
+
+    [Fact]
+    public async Task AfterDisposeNothingRunsAndEverythingIsLetGo()
+    {
+        TaskCompletionSource<SnowflakeReading?> held = new();
+        Rig rig = new Rig().Build(_ => held.Task);
+        CancellationToken token = rig.ReadTokens[0];
+        System.Drawing.Icon[] made = [.. rig.MadeIcons];
+        int tips = rig.Icon.ToolTips.Count;
+        rig.Host.Dispose();
+        Assert.True(rig.Icon.Disposed);
+        Assert.False(rig.Timer.IsEnabled);
+        Assert.True(rig.Timer.Disposed);
+        Assert.True(token.IsCancellationRequested);   // an ask under way is stopped
+        Assert.Equal(0, rig.Host.CachedIcons);
+        Assert.All(made, icon => Assert.Throws<ObjectDisposedException>(() => _ = icon.Handle));
+        held.SetResult(Running());
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        rig.Timer.Fire();
+        rig.Icon.Click();
+        rig.Host.Say("late");
+        rig.Host.RefreshLook();
+        await rig.Host.RunAsync(TrayCommand.Open);
+        await rig.Host.AskAsync();
+        Assert.Equal(tips, rig.Icon.ToolTips.Count);   // the shared status no longer draws it
+        Assert.Empty(rig.Icon.Notes);
+        Assert.Empty(rig.Actions);
+        Assert.Single(rig.ReadTokens);
+        rig.Host.Dispose();   // twice is harmless
+    }
+
+    [Fact]
+    public async Task AnAnswerThatArrivesAfterDisposeIsNotDrawn()
+    {
+        TaskCompletionSource<SnowflakeReading?> held = new();
+        Rig rig = new Rig().Build(_ => held.Task);
+        rig.Host.Dispose();
+        int tips = rig.Icon.ToolTips.Count;
+        held.SetResult(Running());
+        await Task.Delay(30);
+        Assert.Equal(tips, rig.Icon.ToolTips.Count);
+        Assert.Null(rig.Status.Current!.Reading);   // not even observed
+    }
+}

@@ -22,7 +22,7 @@ public sealed class TrayModelTests
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
-        Assert.Equal([TrayCommand.Open, command, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal([TrayCommand.Open, command, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal(text, m.Menu[1].Text);
     }
 
@@ -42,9 +42,35 @@ public sealed class TrayModelTests
     public void WithNothingToDoTheMenuIsOpenAndClose()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.None);
-        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal([TrayCommand.Open, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal("Open Puddle Jumper", m.Menu[0].Text);
         Assert.Equal("Close Puddle Jumper", m.Menu[^1].Text);
+    }
+
+    [Fact]
+    public void SettingsIsOfferedOnceAProxyIsSetUpAndNotBefore()
+    {
+        TrayModel notSetUp = TrayModel.Of(SnowflakeSummary.NotSetUp, ControlAction.SetUp);
+        Assert.DoesNotContain(notSetUp.Menu, i => i.Command == TrayCommand.Settings);   // the same as the window's Settings button
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
+        foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
+        {
+            TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);
+            Assert.Equal("Settings", settings.Text);
+            Assert.False(settings.Checked);
+        }
+    }
+
+    [Fact]
+    public void EveryMenuEntryHasItsOwnCommandAndNoTextIsEmpty()
+    {
+        foreach (ControlAction action in Enum.GetValues<ControlAction>())
+        {
+            TrayModel m = TrayModel.Of(Running, action);
+            Assert.Equal(m.Menu.Count, m.Menu.Select(i => i.Command).Distinct().Count());
+            Assert.All(m.Menu, i => Assert.False(string.IsNullOrWhiteSpace(i.Text)));
+            Assert.Equal(TrayCommand.Exit, m.Menu[^1].Command);   // Close is always last, where people look for it
+        }
     }
 
     [Fact]

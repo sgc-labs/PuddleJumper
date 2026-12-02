@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Media;
+using Midway.Shell;
 
 namespace PuddleJumper.App;
 
@@ -32,19 +34,97 @@ public partial class AboutWindow : Window
 
     private readonly Func<ProcessStartInfo, Process?> _start;
     private readonly string _programDir;
+    private readonly Func<bool> _prefersStill;
+    private readonly PropertyChangedEventHandler _motionChanged;
+    private readonly EventHandler _tierChanged;
+    private bool _watching;
 
     /// <summary>Builds the window.</summary>
     public AboutWindow() : this(Process.Start, AppContext.BaseDirectory) { }
 
     /// <summary>Builds the window; <paramref name="start"/> opens a file or address (<see cref="Process.Start(ProcessStartInfo)"/> outside the tests) and <paramref name="programDir"/> is where LICENSE would be.</summary>
-    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir)
+    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir) : this(start, programDir, PuddleJumperMark.PrefersStill) { }
+
+    /// <summary>Builds the window, asking <paramref name="prefersStill"/> whether the mark should be still (<see cref="PuddleJumperMark.PrefersStill"/> outside the tests).</summary>
+    internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir, Func<bool> prefersStill)
     {
         InitializeComponent();
         _start = start;
         _programDir = programDir;
+        _prefersStill = prefersStill;
+        _motionChanged = OnSystemParameterChanged;
+        _tierChanged = (_, _) => RefreshMotion();
+        IsVisibleChanged += (_, _) => UpdateMotion();
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
+        SetMark();
+    }
+
+    /// <summary>The mark now shown, moving or still.</summary>
+    internal PuddleJumperMark? Mark { get; private set; }
+
+    /// <summary>True while the window listens for Windows' animation settings changing: from shown until closed.</summary>
+    internal bool IsWatchingMotionSettings => _watching;
+
+    /// <summary>
+    /// Redraws the mark if Windows' animation settings now ask for the other kind, moving or still. Left alone otherwise, so a
+    /// moving mark does not start its cycle again.
+    /// </summary>
+    internal void RefreshMotion()
+    {
+        if (!_watching || Mark is null) { return; }
+        if (_prefersStill() != Mark.IsStill) { SetMark(); }
+    }
+
+    /// <inheritdoc />
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        // Windows' animation effects switched, or hardware drawing lost or regained, while it is open: moving or still at once
+        SystemParameters.StaticPropertyChanged += _motionChanged;
+        RenderCapability.TierChanged += _tierChanged;
+        _watching = true;
+    }
+
+    /// <inheritdoc />
+    protected override void OnStateChanged(EventArgs e)
+    {
+        base.OnStateChanged(e);
+        UpdateMotion();
+    }
+
+    /// <inheritdoc />
+    protected override void OnClosed(EventArgs e)
+    {
+        if (_watching)
+        {
+            SystemParameters.StaticPropertyChanged -= _motionChanged;
+            RenderCapability.TierChanged -= _tierChanged;
+            _watching = false;
+        }
+        Mark?.Stop();                                 // nothing keeps animating once it is closed
+        Mark = null;
+        AMark.Child = null;
+        base.OnClosed(e);
+    }
+
+    /// <summary>(Re)draws the mark, moving or still; it moves only while the window shows.</summary>
+    private void SetMark()
+    {
+        Mark?.Stop();
+        Mark = PuddleJumperMark.Create(_prefersStill());
+        AMark.Child = Mark.Root;
+        UpdateMotion();
+    }
+
+    private void UpdateMotion() => Mark?.SetShown(IsVisible && WindowState != WindowState.Minimized);
+
+    private void OnSystemParameterChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (!MotionPreference.IsMotionSetting(e)) { return; }
+        if (!Dispatcher.CheckAccess()) { _ = Dispatcher.InvokeAsync(RefreshMotion); return; }
+        RefreshMotion();
     }
 
     /// <summary>The version to show: the informational version without its build metadata ('0.9.0', not '0.9.0+abc123').</summary>

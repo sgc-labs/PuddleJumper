@@ -14,13 +14,20 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   **Continue** after you paused it. Nothing asks you to open Windows' service list.
 - Lives in the tray: a small dot on the icon shows whether it is working, paused, or has a problem, and the tooltip says
   the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. The proxy runs as
-  its own Windows service and carries on by itself. The tray menu also has **About Puddle Jumper** and **Start when I
-  sign in to Windows**, which is off until you tick it; it then starts quietly in the tray, with no window (it writes one
-  value in your own Run key, nothing for the whole PC).
+  its own Windows service and carries on by itself. The tray menu also has **Settings** (once the proxy is set up),
+  **About Puddle Jumper** and **Start when I sign in to Windows**, which is off until you tick it; it then starts quietly
+  in the tray, with no window (it writes one value in your own Run key, nothing for the whole PC).
+- Draws its tray icon by hand for each size Windows asks for (16, 20, 24 and 32 pixels, which is 100%, 125%, 150% and
+  200% display scaling), so the edges stay sharp. It has its own versions for a light taskbar and for high contrast, and
+  changes to them while it runs when you switch the theme or high contrast.
 - Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Windows asks for your
   permission first; the app itself never runs as an administrator.
 - Has a **Settings** window: how many people can use it at once, a monthly data limit, a speed limit, and pausing while
   the PC runs on battery.
+- Has an **About** window with the version, what sharing means, the licence, the source and the notices for other
+  software. Its picture moves slowly (a few stars drifting behind the mark). It stops when the window is hidden or
+  minimised, and stays still when Windows' animation effects are off, over Remote Desktop, or without hardware drawing.
+- Follows Windows' light and dark colours, using Windows' own theme.
 - Runs one copy at a time. Starting a second shows the first one's window.
 
 ## How it works

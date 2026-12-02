@@ -1,159 +1,104 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
-using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Threading;
-using H.NotifyIcon;
-using H.NotifyIcon.Core;
 using Midway.Core;
+using Midway.Shell;
 
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The tray icon (issue #170): the health dot and tooltip follow the proxy through the same <see cref="ProxyStatus"/> as the
-/// window, a click opens the window, and a short menu offers only what works now. It asks the proxy every 30 seconds while
-/// the window is closed (while it is open the window's own, faster, asking feeds the same status). What a menu choice came to
-/// is said in a notification, since the window may be hidden.
+/// The tray icon (issue #170): the health badge and tooltip follow the proxy through the same <see cref="ProxyStatus"/> as the
+/// window, a click opens the window, and a short menu offers only what works now. It asks the proxy every 30 seconds while the
+/// window is closed (while it is open the window's own, faster, asking feeds the same status). What a menu choice came to is
+/// said in a notification, since the window may be hidden. Everything it reaches outside itself comes in through
+/// <see cref="TrayParts"/>, so the tests run it with no real tray.
 /// </summary>
-internal sealed class TrayHost : IDisposable
+internal sealed class TrayHost : ITrayHost
 {
-    private static readonly TimeSpan Every = TimeSpan.FromSeconds(30);
-
-    private readonly TaskbarIcon _icon = new();
-    private readonly DispatcherTimer _timer = new() { Interval = Every };
-    private readonly CancellationTokenSource _stop = new();
-    private readonly Dictionary<SummaryLevel, System.Drawing.Icon> _icons = [];
     private readonly ProxyStatus _status;
-    private readonly Func<bool> _windowOpen;
-    private readonly Action _open;
-    private readonly Action _exit;
-    private readonly Action _about;
-    private readonly StartWithWindows _startup;
-    private readonly string _exePath;
+    private readonly TrayParts _parts;
+    private readonly TrayActions _actions;
+    private readonly CancellationTokenSource _stop = new();
+    private Dictionary<SummaryLevel, System.Drawing.Icon> _icons = [];
     private ProxyView? _view;
     private string _tooltip = string.Empty;
     private string _menuKey = string.Empty;
     private SummaryLevel? _level;
+    private TrayLook _look;
     private bool _asking;
     private bool _acting;
     private bool _disposed;
 
-    /// <summary>Creates the icon and starts asking the proxy.</summary>
+    /// <summary>Puts the icon in the tray and starts asking the proxy.</summary>
     /// <param name="status">What is known about the proxy; shared with the window.</param>
-    /// <param name="windowOpen">Whether the window is open (then it asks, not the tray).</param>
-    /// <param name="open">Shows the main window.</param>
-    /// <param name="exit">Closes Puddle Jumper.</param>
-    /// <param name="about">Shows the About window.</param>
-    /// <param name="startup">The person's choice to start with Windows.</param>
-    /// <param name="exePath">The program Windows should start at sign-in.</param>
-    internal TrayHost(ProxyStatus status, Func<bool> windowOpen, Action open, Action exit, Action about, StartWithWindows startup, string exePath)
+    /// <param name="parts">What the tray reaches outside itself through.</param>
+    /// <param name="actions">What a menu choice does for the app.</param>
+    internal TrayHost(ProxyStatus status, TrayParts parts, TrayActions actions)
     {
-        (_status, _windowOpen, _open, _exit, _about, _startup, _exePath) = (status, windowOpen, open, exit, about, startup, exePath);
-        _icon.TrayLeftMouseUp += (_, _) => _open();
+        (_status, _parts, _actions) = (status, parts, actions);
+        _look = parts.Look();
+        parts.Icon.Clicked += OnClicked;
         _status.Changed += Apply;
-        Apply(_status.Show(null, DateTimeOffset.Now));
-        _icon.ForceCreate(enablesEfficiencyMode: false);
-        _timer.Tick += async (_, _) =>
-        {
-            if (!_windowOpen()) { await AskAsync(); }
-        };
-        _timer.Start();
+        _ = _status.Show(null, DateTimeOffset.Now);   // raises Changed: the first icon, tooltip and menu
+        parts.Icon.Show();
+        parts.Timer.Tick += OnTick;
+        parts.Timer.Start();
         _ = AskAsync();
     }
 
+    /// <summary>The kinds of icon drawn and kept so far (one per level seen, until the look changes).</summary>
+    internal int CachedIcons => _icons.Count;
+
     /// <summary>Says something in a notification next to the tray icon.</summary>
-    internal void Say(string text)
+    public void Say(string text)
     {
         if (_disposed || text.Length == 0) { return; }
-        _icon.ShowNotification("Puddle Jumper", text, NotificationIcon.Info);
+        _parts.Icon.Notify("Puddle Jumper", text);
     }
 
-    private void Apply(ProxyView view)
+    /// <summary>
+    /// Draws the icons again if high contrast, the taskbar's theme or the scaling changed since they were drawn. Called when
+    /// Windows says its settings changed; does nothing when they are the same, so it is cheap to call for any change.
+    /// </summary>
+    public void RefreshLook()
     {
         if (_disposed) { return; }
-        try
-        {
-            _view = view;
-            TrayModel model = TrayModel.Of(view.Summary, view.Action, StartsWithWindows());
-            // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
-            if (model.Tooltip != _tooltip) { _icon.ToolTipText = _tooltip = model.Tooltip; }
-            if (model.Level != _level)
-            {
-                if (!_icons.TryGetValue(model.Level, out System.Drawing.Icon? image)) { _icons[model.Level] = image = TrayIconImage.RenderIcon(model.Level); }
-                _icon.Icon = image;
-                _level = model.Level;
-            }
-            string key = string.Join('|', model.Menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
-            if (key == _menuKey) { return; }
-            _menuKey = key;
-            ContextMenu menu = new();
-            foreach (TrayMenuItem item in model.Menu)
-            {
-                MenuItem entry = new() { Header = item.Text, IsCheckable = false, IsChecked = item.Checked };
-                TrayCommand command = item.Command;
-                entry.Click += async (_, _) => await RunAsync(command);
-                menu.Items.Add(entry);
-            }
-            _icon.ContextMenu = menu;
-        }
-        catch (Exception)
-        {
-            // the tray is a convenience: a failure drawing it must not end the app
-        }
-    }
-
-    private bool StartsWithWindows()
-    {
-        try { return _startup.IsOn(); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
-    }
-
-    private void ToggleStartWithWindows()
-    {
-        bool turnOn = !StartsWithWindows();
-        try
-        {
-            _startup.Set(turnOn, _exePath);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            Say("Windows would not let Puddle Jumper change that.");
-            return;
-        }
-        Say(turnOn ? "Puddle Jumper will start in the tray when you sign in to Windows." : "Puddle Jumper will not start by itself any more.");
-        _menuKey = string.Empty;   // redraw the menu with its tick
+        TrayLook now;
+        try { now = _parts.Look(); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return; }
+        if (now == _look) { return; }
+        _look = now;
+        System.Drawing.Icon[] old = [.. _icons.Values];
+        _icons = [];
+        _level = null;   // draw the current one again, now, not at the next change of level
         if (_view is { } view) { Apply(view); }
+        foreach (System.Drawing.Icon icon in old) { icon.Dispose(); }   // after the tray has the new one
     }
 
-    private async Task RunAsync(TrayCommand command)
+    /// <summary>Does what a menu entry says. The tray library calls it on a click; the tests call it and wait.</summary>
+    internal async Task RunAsync(TrayCommand command)
     {
         if (_disposed) { return; }
+        switch (command)
+        {
+            case TrayCommand.Open: Do(_actions.Open); return;
+            case TrayCommand.Settings: Do(_actions.Settings); return;
+            case TrayCommand.About: Do(_actions.About); return;
+            case TrayCommand.Exit: Do(_actions.Exit); return;
+            case TrayCommand.StartWithWindows: ToggleStartWithWindows(); return;
+        }
+        // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
+        ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };
+        if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
+        _acting = true;
         try
         {
-            switch (command)
-            {
-                case TrayCommand.Open: _open(); return;
-                case TrayCommand.Exit: _exit(); return;
-                case TrayCommand.About: _about(); return;
-                case TrayCommand.StartWithWindows: ToggleStartWithWindows(); return;
-            }
-            // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
-            ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };
-            if (_acting || _status.Current?.Action != offered) { return; }
-            _acting = true;
             CancellationToken stop = _stop.Token;
-            ControlResult result = command switch
-            {
-                TrayCommand.Start => await SnowflakeServiceControl.StartAsync(cancel: stop),
-                TrayCommand.Pause => await SnowflakeServiceControl.PauseAsync(cancel: stop),
-                _ => await SnowflakeServiceControl.ContinueAsync(cancel: stop),
-            };
+            ControlResult result = await _parts.Control(offered, stop);
             if (command == TrayCommand.Start && result == ControlResult.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Say(SnowflakeServiceControl.Sentence(result));
-            await Task.Delay(TimeSpan.FromMilliseconds(1500), stop);   // the service takes a moment to change what its page says
+            await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync();
         }
         catch (OperationCanceledException)
@@ -170,16 +115,18 @@ internal sealed class TrayHost : IDisposable
         }
     }
 
-    private async Task AskAsync()
+    /// <summary>Asks the proxy once, unless an ask is already under way; the answer reaches the status, which draws it.</summary>
+    internal async Task AskAsync()
     {
         if (_asking || _disposed) { return; }
         _asking = true;
         try
         {
             SnowflakeReading? reading = null;
-            try { reading = await SnowflakeProxy.ReadAsync(_stop.Token); }
+            try { reading = await _parts.Read(_stop.Token); }
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
+            if (_disposed) { return; }
             _ = _status.Observe(reading, DateTimeOffset.Now);   // raises Changed, which draws it
         }
         finally
@@ -194,10 +141,84 @@ internal sealed class TrayHost : IDisposable
         if (_disposed) { return; }
         _disposed = true;
         _status.Changed -= Apply;
-        _timer.Stop();
+        _parts.Icon.Clicked -= OnClicked;
+        _parts.Timer.Tick -= OnTick;
+        _parts.Timer.Stop();
         _stop.Cancel();
-        _icon.Dispose();
+        _parts.Timer.Dispose();
+        _parts.Icon.Dispose();
         foreach (System.Drawing.Icon icon in _icons.Values) { icon.Dispose(); }
+        _icons = [];
         _stop.Dispose();
+    }
+
+    private void OnClicked() => Do(_actions.Open);
+
+    /// <summary>Runs something the app does for a menu choice: if it fails, the person is told rather than the app ended.</summary>
+    private void Do(Action action)
+    {
+        try { action(); }
+        catch (Exception e) when (e is not OutOfMemoryException)
+        {
+            Say("Puddle Jumper could not do that. Try again in a moment.");
+        }
+    }
+
+    private void OnTick()
+    {
+        if (!_actions.WindowOpen()) { _ = AskAsync(); }   // while the window is open it asks, faster
+    }
+
+    private void Apply(ProxyView view)
+    {
+        if (_disposed) { return; }
+        try
+        {
+            _view = view;
+            TrayModel model = TrayModel.Of(view.Summary, view.Action, StartsWithWindows());
+            // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
+            if (model.Tooltip != _tooltip)
+            {
+                _parts.Icon.SetToolTip(model.Tooltip);
+                _tooltip = model.Tooltip;
+            }
+            if (model.Level != _level)
+            {
+                if (!_icons.TryGetValue(model.Level, out System.Drawing.Icon? image)) { _icons[model.Level] = image = _parts.MakeIcon(model.Level, _look); }
+                _parts.Icon.SetIcon(image);
+                _level = model.Level;
+            }
+            string key = string.Join('|', model.Menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
+            if (key == _menuKey) { return; }
+            _menuKey = key;
+            _parts.Icon.SetMenu(model.Menu, command => _ = RunAsync(command));
+        }
+        catch (Exception)
+        {
+            // the tray is a convenience: a failure drawing it must not end the app
+        }
+    }
+
+    private bool StartsWithWindows()
+    {
+        try { return _parts.StartsWithWindows(); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
+    }
+
+    private void ToggleStartWithWindows()
+    {
+        bool turnOn = !StartsWithWindows();
+        try
+        {
+            _parts.SetStartsWithWindows(turnOn);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+        {
+            Say("Windows would not let Puddle Jumper change that.");
+            return;
+        }
+        Say(turnOn ? "Puddle Jumper will start in the tray when you sign in to Windows." : "Puddle Jumper will not start by itself any more.");
+        _menuKey = string.Empty;   // redraw the menu with its tick
+        if (_view is { } view) { Apply(view); }
     }
 }

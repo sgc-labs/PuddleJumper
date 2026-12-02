@@ -3,7 +3,9 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows;
+using System.Windows.Automation.Peers;
 using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace Midway.App.Tests;
@@ -22,7 +24,8 @@ public sealed class PjAboutWindowTests
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("GNU General Public License, version 3 or later", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
-        Assert.NotNull(w.AMark.Source);
+        Assert.NotNull(w.Mark);
+        Assert.Same(w.Mark.Root, w.AMark.Child);
         w.Close();
     });
 
@@ -62,6 +65,205 @@ public sealed class PjAboutWindowTests
         Click(w.ASource);
         Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
         Assert.Contains(PjAbout.SourceOnline, w.AProblem.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    // ---- the mark in motion (issue #172): as Midway's About window does it ----
+
+    /// <summary>Off screen and shown without taking the focus, so the tests never disturb the desktop.</summary>
+    private static PjAbout OffScreen(PjAbout w)
+    {
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = -20000;
+        w.Top = -20000;
+        w.ShowActivated = false;
+        w.ShowInTaskbar = false;
+        return w;
+    }
+
+    private static PjAbout Moving(Func<bool> prefersStill) => OffScreen(new PjAbout(_ => null, Path.GetTempPath(), prefersStill));
+
+    /// <summary>Who listens to SystemParameters.StaticPropertyChanged now, read from the event's own field.</summary>
+    private static Delegate[] MotionListeners()
+    {
+        FieldInfo? f = typeof(SystemParameters).GetField(nameof(SystemParameters.StaticPropertyChanged), BindingFlags.NonPublic | BindingFlags.Static);
+        Assert.NotNull(f);
+        return (f.GetValue(null) as Delegate)?.GetInvocationList() ?? [];
+    }
+
+    /// <summary>Who listens to RenderCapability.TierChanged on this thread now (WPF keeps it per thread, on the dispatcher's MediaContext).</summary>
+    private static Delegate[] TierListeners()
+    {
+        Type? media = typeof(System.Windows.Media.Visual).Assembly.GetType("System.Windows.Media.MediaContext");
+        Assert.NotNull(media);
+        MethodInfo? from = media.GetMethod("From", BindingFlags.NonPublic | BindingFlags.Static, [typeof(System.Windows.Threading.Dispatcher)]);
+        Assert.NotNull(from);
+        object? context = from.Invoke(null, [System.Windows.Threading.Dispatcher.CurrentDispatcher]);
+        Assert.NotNull(context);
+        FieldInfo? f = media.GetField("TierChanged", BindingFlags.NonPublic | BindingFlags.Instance);
+        Assert.NotNull(f);
+        return (f.GetValue(context) as Delegate)?.GetInvocationList() ?? [];
+    }
+
+    /// <summary>Tells the window, through its real subscription, that Windows changed <paramref name="name"/>.</summary>
+    private static void SettingChanged(PjAbout w, string name)
+    {
+        Delegate[] mine = [.. MotionListeners().Where(d => ReferenceEquals(d.Target, w))];
+        Assert.Single(mine);
+        _ = mine[0].DynamicInvoke(null, new PropertyChangedEventArgs(name));
+    }
+
+    [Fact]
+    public void TheMarkMovesWhileShownStopsWhenHiddenOrMinimisedAndLetsGoOnClose() => Sta.Run(() =>
+    {
+        PjAbout w = Moving(() => false);
+        Assert.False(w.IsWatchingMotionSettings);
+        Assert.False(w.Mark!.IsMoving);                              // built, not shown: nothing runs
+        w.Show();
+        Assert.True(w.IsWatchingMotionSettings);
+        PuddleJumper.App.PuddleJumperMark m = w.Mark!;
+        Assert.False(m.IsStill);
+        Assert.True(m.IsMoving);
+        Assert.True(PuddleJumperMarkTests.Animated(m));
+        Assert.True(Sta.Until(() => PuddleJumperMarkTests.Now(m) > TimeSpan.FromMilliseconds(300)));
+
+        // hidden or minimised the storyboard is not paused but released: WPF keeps working every frame for a paused one
+        w.Hide();
+        Assert.False(m.IsMoving);
+        Assert.True(Sta.Until(() => !PuddleJumperMarkTests.Animated(m)));
+        TimeSpan at = m.StoppedAt;
+        Assert.True(at > TimeSpan.FromMilliseconds(300));
+        w.Show();
+        Assert.True(m.IsMoving);
+        Assert.True(PuddleJumperMarkTests.Animated(m));
+        Assert.InRange(PuddleJumperMarkTests.Now(m), at, at + TimeSpan.FromSeconds(1));   // carries on, not from the start
+
+        w.WindowState = WindowState.Minimized;
+        Assert.False(m.IsMoving);
+        Assert.True(Sta.Until(() => !PuddleJumperMarkTests.Animated(m)));
+        w.WindowState = WindowState.Normal;
+        Assert.True(m.IsMoving);
+        w.Close();
+        Assert.False(m.IsMoving);                                    // the storyboard is stopped and released
+        Assert.Null(w.Mark);
+        Assert.Null(w.AMark.Child);
+    });
+
+    [Fact]
+    public void WithAnimationEffectsOffOrOverRemoteDesktopTheMarkStandsStill() => Sta.Run(() =>
+    {
+        PjAbout w = Moving(() => true);
+        w.Show();
+        Assert.True(w.Mark!.IsStill);
+        Assert.False(w.Mark.IsMoving);
+        Assert.Equal(PuddleJumper.App.PuddleJumperMark.StillStars, w.Mark.Sky.Children.Count);   // mark.svg's own picture
+        w.Close();
+    });
+
+    [Fact]
+    public void ItSwitchesBetweenMovingAndStillWhileOpen() => Sta.Run(() =>
+    {
+        bool still = false;
+        PjAbout w = Moving(() => still);
+        w.Show();
+        PuddleJumper.App.PuddleJumperMark moving = w.Mark!;
+        Assert.False(moving.IsStill);
+        Assert.True(moving.IsMoving);
+
+        still = true;                                                // animation effects switched off
+        SettingChanged(w, nameof(SystemParameters.ClientAreaAnimation));
+        Assert.NotSame(moving, w.Mark);
+        Assert.True(w.Mark!.IsStill);
+        Assert.Same(w.Mark.Root, w.AMark.Child);
+        Assert.False(moving.IsMoving);                               // the old storyboard is stopped and released
+
+        still = false;                                               // the Remote Desktop session ended
+        SettingChanged(w, nameof(SystemParameters.IsRemoteSession));
+        Assert.False(w.Mark!.IsStill);
+        Assert.True(w.Mark.IsMoving);                                // on screen, so it moves at once
+        Assert.Same(w.Mark.Root, w.AMark.Child);
+        w.Close();
+    });
+
+    [Fact]
+    public void ItKeepsTheMarkWhenNothingItCaresAboutChanged() => Sta.Run(() =>
+    {
+        bool still = false;
+        PjAbout w = Moving(() => still);
+        w.Show();
+        PuddleJumper.App.PuddleJumperMark m = w.Mark!;
+        SettingChanged(w, nameof(SystemParameters.ClientAreaAnimation));   // told, but still moving: not restarted
+        Assert.Same(m, w.Mark);
+        Assert.True(m.IsMoving);
+        still = true;
+        SettingChanged(w, nameof(SystemParameters.HighContrast));          // not one the mark follows
+        Assert.Same(m, w.Mark);
+        w.RefreshMotion();                                                 // as on losing hardware drawing
+        Assert.NotSame(m, w.Mark);
+        Assert.True(w.Mark!.IsStill);
+        w.Close();
+    });
+
+    [Fact]
+    public void ItStopsListeningForSettingsOnCloseAndNeverBeforeItIsShown() => Sta.Run(() =>
+    {
+        bool still = false;
+        PjAbout w = Moving(() => still);
+        Assert.DoesNotContain(MotionListeners(), d => ReferenceEquals(d.Target, w));
+        Assert.DoesNotContain(TierListeners(), d => ReferenceEquals(d.Target, w));
+        still = true;
+        w.RefreshMotion();
+        Assert.False(w.Mark!.IsStill);                               // not listening yet: nothing redrawn
+        w.Show();
+        Assert.Contains(MotionListeners(), d => ReferenceEquals(d.Target, w));
+        Assert.Contains(TierListeners(), d => ReferenceEquals(d.Target, w));
+        w.Close();
+        Assert.False(w.IsWatchingMotionSettings);
+        // really gone from WPF's lists, not only marked as off: either would keep the closed window alive
+        Assert.DoesNotContain(MotionListeners(), d => ReferenceEquals(d.Target, w));
+        Assert.DoesNotContain(TierListeners(), d => ReferenceEquals(d.Target, w));
+        w.RefreshMotion();
+        Assert.Null(w.Mark);                                         // nothing is drawn again once closed
+        Assert.Null(w.AMark.Child);
+    });
+
+    [Fact]
+    public void ScreenReadersHearTheLogosDescription() => Sta.Run(() =>
+    {
+        // a plain Viewbox has no automation peer, so its name was never read out
+        PjAbout w = Moving(() => false);
+        w.Show();
+        AutomationPeer? peer = UIElementAutomationPeer.CreatePeerForElement(w.AMark);
+        Assert.NotNull(peer);
+        Assert.Equal(AutomationControlType.Image, peer.GetAutomationControlType());
+        Assert.StartsWith("Puddle Jumper's logo", peer.GetName(), StringComparison.Ordinal);
+        Assert.True(peer.IsContentElement());
+        Assert.Null(peer.GetChildren());                             // one picture, not dozens of shapes
+        w.Close();
+    });
+
+    [Fact]
+    public void ItsIdleCostIsTheMidwayMarksOrLess() => Sta.Run(() =>
+    {
+        // nothing runs for a window that is not shown, and nothing is left running after it closes
+        PjAbout w = Moving(() => false);
+        PuddleJumper.App.PuddleJumperMark m = w.Mark!;
+        Assert.False(PuddleJumperMarkTests.Animated(m));
+        w.Show();
+        w.Hide();
+        Assert.True(Sta.Until(() => !PuddleJumperMarkTests.Animated(m)));
+        w.Show();
+        w.Close();
+        Assert.True(Sta.Until(() => !PuddleJumperMarkTests.Animated(m)));
+    });
+
+    [Fact]
+    public void TheMarkIsNotChangedByHighContrastOrTheTheme() => Sta.Run(() =>
+    {
+        // the logo keeps its own colours on any theme, as Midway's: it is a picture, not a control
+        PjAbout w = Moving(() => true);
+        System.Windows.Media.Color tile = ((System.Windows.Media.SolidColorBrush)((System.Windows.Shapes.Rectangle)w.Mark!.Root.Children[0]).Fill).Color;
+        Assert.Equal(System.Windows.Media.Color.FromRgb(0x1E, 0x22, 0x27), tile);
         w.Close();
     });
 
