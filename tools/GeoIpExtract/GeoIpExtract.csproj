@@ -11,6 +11,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Midway.Core\Midway.Core.csproj" />
+    <!-- tools\MidwayPgp.cs as a library: the verify option checks the Tor release's signatures with it, no GnuPG (#185) -->
+    <ProjectReference Include="..\MidwayPgpCheck\MidwayPgpCheck.csproj" />
   </ItemGroup>
 
 </Project>

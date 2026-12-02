@@ -52,7 +52,7 @@ Done on 2 Dec 2026 with GnuPG 2.4.9 (MSYS), a throwaway `GNUPGHOME` that was del
 8. The downloaded files, the key and the throwaway `GNUPGHOME` were deleted; only what the tool wrote is in `assets\geoip`.
 
 ## Refreshing the pair later
-A monthly check (`.github/workflows/geoip-freshness.yml`, on the 3rd, or run by hand) compares the newest stable bundle's lists, after checking the bundle against its signed checksum list, with `assets/geoip/SHA256SUMS`. When they differ it opens one issue; it changes nothing in the repository. The steps below are what the owner then approves.
+A monthly check (`.github/workflows/geoip-freshness.yml`, on the 3rd, or run by hand) compares the newest stable bundle's lists, after checking the bundle against its signed checksum list, with `assets/geoip/SHA256SUMS`. When they differ it opens one issue; it changes nothing in the repository. That check runs on Ubuntu in GitHub and still uses GnuPG there (the tool in the steps below is built for Windows); it checks the checksum list's signature and the bundle's hash, but not the 90-day age or the order of releases, which matter only for what is saved. The steps below are what the owner then approves.
 
 Done only when a newer bundle is wanted (each app version brings the pair it was built with; the Settings window offers the update). Needs an approved download.
 
@@ -61,20 +61,36 @@ Done only when a newer bundle is wanted (each app version brings the pair it was
    - `tor-expert-bundle-windows-x86_64-<version>.tar.gz.asc`
    - `sha256sums-signed-build.txt`
    - `sha256sums-signed-build.txt.asc`
-2. **Verify it** the way `tools\MidwayTorDownload.ps1` does (it holds the bundle in memory, so it cannot hand you a file: the repository has no command that saves a verified bundle, and nothing was added for it). By hand, with GnuPG (the steps in the record above were run exactly like this):
-   1. The Tor Browser Developers key is `EF6E286DDA85EA2A4BA7DE684E2C6E8793298290`. `tools\tor-browser-developers.asc` is Midway's copy; `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` is the live one (the script prefers it, so a key the Tor Project withdrew is noticed). Import one into a throwaway `GNUPGHOME` and check `gpg --fingerprint` shows exactly that fingerprint. On Windows a `GNUPGHOME` path with a drive letter can confuse MSYS GnuPG: use the `/c/...` form.
-   2. `gpg --verify <bundle>.asc <bundle>` and `gpg --verify sha256sums-signed-build.txt.asc sha256sums-signed-build.txt` must both say "Good signature" from that key (the `VALIDSIG` line's last field is the primary fingerprint).
-   3. The line in `sha256sums-signed-build.txt` for exactly `tor-expert-bundle-windows-x86_64-<version>.tar.gz` must have the same SHA-256 as the file (`Get-FileHash`). Keep that value: the next step uses it.
-   4. The signature must be recent (the script refuses one over 90 days old) and the version must not be older than a release already used (the tool also refuses a pair older than the one in `assets\geoip`).
-3. **Run the tool** from the checkout (the hash is the one from the signed list, not one computed from the file: that is the point):
+   - the Tor Browser Developers key, saved as `key.asc`, from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (step 2 says why)
+2. **Verify and extract, in one command** (issue #185; no GnuPG and nothing else to install: it uses the same OpenPGP check as `tools\MidwayTorDownload.ps1`, `tools\MidwayPgp.cs`). From the checkout, with the bundle and its three companions in one folder under their download names:
+   ```
+   dotnet run -c Release --project tools\GeoIpExtract -- C:\full\path\tor-expert-bundle-windows-x86_64-<version>.tar.gz --verify --key C:\full\path\key.asc
+   ```
+   It checks, in this order, and stops at the first that fails:
+   1. The key file is the Tor Browser Developers key, `EF6E286DDA85EA2A4BA7DE684E2C6E8793298290`, compared by fingerprint (a key with any other fingerprint is refused). `--key` is the copy fetched live from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (the PowerShell tool prefers it too, so a signing key the Tor Project has withdrawn is noticed). Without `--key` the tool uses Midway's own copy, `tools\tor-browser-developers.asc`, which was saved earlier and could still trust a signing key withdrawn since: say `--key` for a real refresh.
+   2. The signature on `sha256sums-signed-build.txt` is good, made by that key (or one of its signing subkeys); then the same for the bundle's own `.asc`.
+   3. `sha256sums-signed-build.txt` names exactly `tor-expert-bundle-windows-x86_64-<version>.tar.gz`, once, with the same SHA-256 as the file (so a validly signed bundle of another release or another architecture is refused).
+   4. Both signatures are no more than 90 days old, and the release is not older than the one named in `assets\geoip\NOTICE.txt` (`--allow-older` goes back on purpose).
+   5. Only then does it take the lists out, with the hash from the signed list, exactly as before (what is checked there is listed below).
+
+   Exit code 0: the four files are in `assets\geoip` and the tool prints the entry line. Exit code 2: it refused, said why in a sentence and wrote nothing. Exit code 1: the command was wrong. `--out <folder>` writes elsewhere. The tool reads only the files named and downloads nothing. It does not look at whether a newer release exists, or ask a second mirror: use the newest stable release listed at `https://dist.torproject.org/torbrowser/`, and download the four files from there (or the same files from a mirror and compare, if wanted).
+
+   If the bundle was checked some other way (GnuPG by hand, as in the record above), `--sha256 <hash from the signed list>` in place of `--verify` skips the signature steps and holds the file to that hash alone:
    ```
    dotnet run -c Release --project tools\GeoIpExtract -- C:\full\path\tor-expert-bundle-windows-x86_64-<version>.tar.gz --sha256 <hash from the signed list>
    ```
-   Exit code 0: the four files are in `assets\geoip` and the tool prints the entry line. Exit code 2: it refused, said why and wrote nothing. The refusals are listed below. `--out <folder>` writes elsewhere; `--allow-older` goes back to an older pair on purpose.
-4. **Change the notice** in `THIRD-PARTY-NOTICES.md` (below: the version and the date in the entry), then run `tests\check.ps1`, then commit `assets\geoip` and the notice **in one commit**. `GeoIpShippingTests` fails if the lists are there without the entry, with a half set, or with a manifest that does not match.
-5. Reinstall the app on the test PC (the install is what reads the files). Settings then shows "Country counts are off" with **Add the list of countries**, for a proxy that was set up without them, or "A newer list of countries is ready" with **Update the list of countries**, for one that has the older pair.
+3. **Change the notice** in `THIRD-PARTY-NOTICES.md` (below: the version and the date in the entry), then run `tests\check.ps1`, then commit `assets\geoip` and the notice **in one commit**. `GeoIpShippingTests` fails if the lists are there without the entry, with a half set, or with a manifest that does not match.
+4. Reinstall the app on the test PC (the install is what reads the files). Settings then shows "Country counts are off" with **Add the list of countries**, for a proxy that was set up without them, or "A newer list of countries is ready" with **Update the list of countries**, for one that has the older pair.
 
 ### What the tool refuses (nothing is written, exit code 2)
+With `--verify`, first (`TorBundleVerifier`, tested with made-up keys and bundles in `GeoIpVerifyTests`, no network):
+- A key file that is not a readable public key with the pinned fingerprint.
+- A checksum list or a bundle whose signature is not good: changed after signing, signed by another key or by a key that is not a current signing key of the pinned one, a weak or SHA-1 signature, an expired or future-dated one, a revoked or expired key.
+- A signed list that does not name exactly this file once, or names it with another hash.
+- A signature over 90 days old (either one), or a release older than the one named in `assets\geoip\NOTICE.txt`.
+- A missing, empty, oversized or linked companion file.
+
+Then, with `--verify` or `--sha256`:
 - A file not named `tor-expert-bundle-windows-<arch>-<version>.tar.gz`, a link, an empty file or one over 200 MB, or a hash that is not the one given.
 - Not a readable tar.gz, one that unpacks to over 512 MB, or one without `data/geoip` and `data/geoip6` each once as a plain file.
 - A list the proxy could not read (`GeoIpLists.Problem`: size, plain text, every line a comment or `low,high,CC`, in order, no blank line, at least 1000 ranges).
@@ -110,7 +126,8 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 ```
 
 ## Not done, or not verified
-- The signature check used GnuPG, not `tools\MidwayTorDownload.ps1` itself: that script holds the bundle in memory and cannot save it, so it was not run. It checks the same things (the same key by fingerprint, both signatures, the file named once in the signed list, age under 90 days); GnuPG does not apply the script's rule "not older than a release this PC already had", which has no record to compare with here, and the tool's own "not older than the pair already in the folder" had no pair to compare with.
+- `GeoIpExtract --verify` (#185) has been run only on made-up keys and bundles, never on a real Tor release (the tests do not download). The first real refresh should be run with it and the result compared with GnuPG once. It does not download, ask a second mirror or look for a newer release, so "newest stable" and "the mirrors agree" stay a person's check.
+- The 2 Dec 2026 record's signature check used GnuPG, not `tools\MidwayTorDownload.ps1` itself: that script holds the bundle in memory and cannot save it, so it was not run. It checks the same things (the same key by fingerprint, both signatures, the file named once in the signed list, age under 90 days); GnuPG does not apply the script's rule "not older than a release this PC already had", which has no record to compare with here, and the tool's own "not older than the pair already in the folder" had no pair to compare with.
 - The licence reading is the headers' own words (CC BY-SA 4.0, IPFire Project) plus the share-alike reasoning above. Tor's source tree, which carries Tor's own statement, was not read. Not legal advice; the owner confirms.
 - The pair was taken from one mirror (`dist.torproject.org`), as the script would: the signature and the signed checksum list are what make it trustworthy, and both were checked.
 - Midway's own app (the PowerShell version) does not ship the lists: this change is Puddle Jumper's. A Midway .exe would copy them the same way and be listed in the table above.
