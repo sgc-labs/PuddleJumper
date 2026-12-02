@@ -1,0 +1,14 @@
+The two files beside this one, geoip and geoip6, are Tor's lists of which country each internet address is in. The proxy looks
+each visitor's address up in them to count visitors by country. They are the Tor Project's lists, made from the IPFire Project's
+Location database, which is licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/). They are shipped
+unchanged, as separate data files, with their own headers. Nothing in them was edited.
+
+For THIRD-PARTY-NOTICES.md (the line below, exactly as it is):
+
+**Tor's country lists (`geoip`, `geoip6`)**, from the Tor Expert Bundle 16.0.3, converted by the Tor Project from the IPFire Location database, made 13 Nov 2026. IPFire Project, https://location.ipfire.org/. Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/. The files are shipped unchanged, with their headers.
+
+Where they came from (written by tools\GeoIpExtract; do not edit by hand):
+  bundle   tor-expert-bundle-windows-x86_64-16.0.3.tar.gz
+           SHA-256 b70cabe2b93b5b1fd144466e42afaabe7a1a470228912657b3b5776e9cb7a9f1 (the file was checked against this before the lists were taken out)
+  geoip    data/geoip   9895356 bytes, SHA-256 f4c082786dcf75f97c49c99a9dcb223f7db41ff625359fe3f2bfbd03e6ee0b3d
+  geoip6   data/geoip6  16342488 bytes, SHA-256 609d6c039be905a1b9900df487235d600f62d08ca07612dacbd5c59cea648502
