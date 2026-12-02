@@ -173,8 +173,7 @@ public sealed class PuddleJumperWindowTests
 
     private static PjWindow ButtonWindow(Func<ControlAction, CancellationToken, Task<ControlResult>> run)
     {
-        // As in the running app, continuations come back to the window's own thread.
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        Sta.UseDispatcherContext();
         var w = new PjWindow { RunAction = run, Settle = TimeSpan.Zero };
         w.Apply(Reading(), Taken);   // Running: the button says Pause
         return w;
@@ -226,7 +225,7 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void AcceptedStartSaysStartingUpAndNotInstalledSaysNothingIsSetUp() => Sta.Run(() =>
     {
-        SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(System.Windows.Threading.Dispatcher.CurrentDispatcher));
+        Sta.UseDispatcherContext();
         var w = new PjWindow { RunAction = (_, _) => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero };
         w.Apply(null, DateTimeOffset.Now);               // not running: the button says Start
         Assert.Equal("Start", w.AAction.Content);
