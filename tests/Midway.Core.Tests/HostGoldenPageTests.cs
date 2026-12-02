@@ -55,10 +55,29 @@ public sealed class HostGoldenPageTests
 
     [Theory]
     [InlineData("running", "Starting up.")]
-    [InlineData("off", "Switched off in its settings.")]
+    [InlineData("off", "The proxy is switched off.")]
+    [InlineData("nat-open", "Ready: waiting for someone to connect.")]
+    [InlineData("nat-moderate", "Ready, but this network suits fewer kinds of visitor.")]
+    [InlineData("nat-strict", "Ready, but this network suits fewer kinds of visitor.")]
     public void TheRealPagesGiveTheSentencesThePersonSees(string page, string headline)
     {
         Assert.Equal(headline, SnowflakeSummary.Of(SnowflakeMetrics.Parse(Page(page))).Headline);
+    }
+
+    // The three pages are what the host's own listener and metrics page write when the proxy library reports each NAT type it can
+    // (proxy/lib/snowflake.go v2.15.4 lines 1001, 1017, 1021): the host passes the library's word through, and the C# must understand it.
+    // The old tests used made-up "restricted" and "unrestricted", which the library no longer says, so the warning never showed (#181, item 1).
+    [Theory]
+    [InlineData("nat-open", "open", NetworkReach.EveryKind)]
+    [InlineData("nat-moderate", "moderate", NetworkReach.FewerKinds)]
+    [InlineData("nat-strict", "strict", NetworkReach.FewerKinds)]
+    [InlineData("running", "unknown", NetworkReach.NotKnown)]
+    public void TheRealPagesSayWhatTheLibrarySaysAboutTheNetwork(string page, string nat, NetworkReach reach)
+    {
+        SnowflakeReading r = SnowflakeMetrics.Parse(Page(page));
+        Assert.Equal(nat, r.NatType);
+        Assert.Equal(reach, r.Reach);
+        Assert.Contains($"midway_snowflake_nat_type{{type=\"{nat}\"}} 1", Page(page), StringComparison.Ordinal);   // the page really says it
     }
 
     [Fact]

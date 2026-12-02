@@ -18,6 +18,19 @@ public sealed class GeoIpReportTests
         GeoIpReport.Of(settings, missing ? null : Head(false, four), missing ? null : Head(true, six), available, now ?? Now);
 
     [Fact]
+    public void ADateIsWrittenInThePcsLanguageAsTheTotalsAre()
+    {
+        System.Globalization.CultureInfo was = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("fr-FR");
+            Assert.Equal("This proxy's list of countries is from " + Made.ToString("d MMM yyyy", new System.Globalization.CultureInfo("fr-FR")) + ".", Of(Named, Made, Made, null).Sentence);
+            Assert.DoesNotContain("Nov", Of(Named, Made, Made, null).Sentence, StringComparison.Ordinal);   // French for November is not "Nov"
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = was; }
+    }
+
+    [Fact]
     public void ARecentListIsCurrentAndSaysWhenItWasMadeAndHasNoButton()
     {
         GeoIpReport r = Of(Named, Made, Made, null);

@@ -7,7 +7,8 @@ namespace Midway.Core.Tests;
 /// <summary>
 /// The whole life of a proxy on a real Windows, with the real program: set up (service, event log source, folder, speed limit, start),
 /// change its settings while it runs, and remove it. Needs an administrator, so it is skipped otherwise; run it on a throwaway Windows VM
-/// (in a container the real program cannot start as a service: services.exe runs in session 1 there and Go's IsWindowsService wants session 0, checked with a probe; so it skips there), never on a PC with a real proxy (it then stops by itself, changing nothing).
+/// (in a container the real program cannot start as a service: services.exe runs in session 1 there and Go's IsWindowsService wants session 0, checked with a probe; so it skips there), never on a PC with a real proxy
+/// (it is then skipped, changing nothing, and the run shows "Skipped" with the reason, not a pass). The real proxy program it runs talks to the Tor Project's servers for a short time.
 /// </summary>
 public sealed class SnowflakeLifecycleWindowsTests
 {
@@ -38,14 +39,37 @@ public sealed class SnowflakeLifecycleWindowsTests
     private static Task<ElevatedResult> RunAsync(IElevatedOperation op, List<string> said, params (string Key, object Value)[] values) =>
         ElevatedRunner.RunAsync(op, new ElevatedRequest(op.Name, Args(values), Guid.NewGuid().ToString("D")), p => { said.Add(p.Say); return Task.CompletedTask; }, CancellationToken.None);
 
-    [ElevatedFact]
+    /// <summary>Why this test cannot run here, or null. It is a skip the runner shows (not a pass that did nothing): see <see cref="LifecycleFactAttribute"/>.</summary>
+    private static string? WhyNotHere()
+    {
+        if (!Host.IsElevated) { return "needs an elevated (administrator) process"; }
+        if (RepoProgram() is null) { return "this checkout has no built proxy program (snowflake\\midway-snowflake.exe: snowflake\\build.ps1 makes it)"; }
+        // in a container "sc start" of the real program fails with 1053 though "-console" runs (services.exe is in session 1 in a container and Go's IsWindowsService wants session 0, checked with a probe); run this on a Windows VM or PC
+        if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
+        try
+        {
+            // a real proxy lives here: never touch this PC (a proxy of any name counts)
+            if (new WindowsPcInventory().SnowflakeServices().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
+        {
+            return "the PC's services could not be listed, so it cannot be checked that no real proxy is here";
+        }
+        return null;
+    }
+
+    /// <summary>A fact that is skipped, with the reason shown in the test run, wherever <see cref="WhyNotHere"/> says it cannot run.</summary>
+    [AttributeUsage(AttributeTargets.Method)]
+    private sealed class LifecycleFactAttribute : FactAttribute
+    {
+        public LifecycleFactAttribute() => Skip = WhyNotHere();
+    }
+
+    [LifecycleFact]
     public async Task AProxyIsSetUpChangedAndRemovedWithTheRealProgram()
     {
-        string? program = RepoProgram();
-        if (program is null) { return; }   // a checkout without the program: nothing to run
+        string program = RepoProgram() ?? throw new InvalidOperationException("the proxy program is gone since the test was found");
         WindowsPcInventory pc = new();
-        if (pc.SnowflakeServices().Count > 0) { return; }   // a real proxy lives here: never touch this PC
-        if (InContainer()) { return; }   // in a container "sc start" of the real program fails with 1053 though "-console" runs (services.exe is in session 1 in a container and Go's IsWindowsService wants session 0, checked with a probe); run this on a Windows VM or PC
 
         string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only
         AdminOnly.CreateFolder(admin);

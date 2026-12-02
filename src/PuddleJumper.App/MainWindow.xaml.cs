@@ -49,6 +49,8 @@ public partial class MainWindow : Window
         _status = status;
         InitializeComponent();
         RunSetUp = SetUpWithHelper;
+        RunSwitchOn = SwitchOnWithHelper;
+        ConfirmSetUp = ShowSetupNotice;
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         CancellationTokenSource cancel = new();
@@ -107,6 +109,7 @@ public partial class MainWindow : Window
             ControlAction.Start => "Start",
             ControlAction.Continue => "Continue",
             ControlAction.SetUp => "Set up",
+            ControlAction.SwitchOn => "Switch on",
             _ => "Pause",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -114,14 +117,16 @@ public partial class MainWindow : Window
             ControlAction.Start => "Start the proxy",
             ControlAction.Continue => "Continue the proxy",
             ControlAction.SetUp => "Set up the proxy on this PC",
+            ControlAction.SwitchOn => "Switch the proxy on",
             _ => "Pause the proxy",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
         {
             ControlAction.Start => "Turns the proxy on.",
-            ControlAction.Continue => "Lets the proxy help people again.",
-            ControlAction.SetUp => "Puts the proxy on this PC. Windows asks your permission first.",
-            _ => "Stops the proxy helping people until you continue it.",
+            ControlAction.Continue => PauseNotes.ContinueHelp,
+            ControlAction.SetUp => "Shows what the proxy shares and with whom, then puts it on this PC. Windows asks your permission first.",
+            ControlAction.SwitchOn => "Switches the proxy on again. Windows asks your permission first.",
+            _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
@@ -141,11 +146,11 @@ public partial class MainWindow : Window
 
     private static string Details(SnowflakeReading r)
     {
-        string nat = r.NatType switch
+        string nat = r.Reach switch
         {
-            "unrestricted" => "Your network works with everyone",
-            "restricted" => "Your network works with fewer people",
-            _ => "Your network has not been checked yet",
+            NetworkReach.EveryKind => "Your network suits every kind of visitor",
+            NetworkReach.FewerKinds => "Your network suits fewer kinds of visitor",
+            _ => "Which visitors your network suits is not known yet",
         };
         return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Proxy version " + r.Version;
     }
@@ -237,6 +242,7 @@ public partial class MainWindow : Window
         ControlAction action = _action;
         if (_acting || action == ControlAction.None) { return; }
         if (action == ControlAction.SetUp) { await SetUpAsync(); return; }
+        if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
@@ -286,6 +292,7 @@ public partial class MainWindow : Window
                 if (!AskYesNo(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?")) { Note("Nothing was changed."); return; }
                 _torAccepted = true;
             }
+            if (!ConfirmSetUp()) { Note("Nothing was changed."); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
             ElevatedOutcome outcome = await RunSetUp(_closed);
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
             Note(outcome.Declined ? "Nothing was changed." : string.Empty);
@@ -307,16 +314,63 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained.</summary>
+    /// <summary>
+    /// Switches the proxy on again through the elevated helper (its settings say it is off; Windows asks for permission first), with the
+    /// progress window up. Like Set up, a run the person declined or that failed leaves everything as it was.
+    /// </summary>
+    private async Task SwitchOnAsync()
+    {
+        _acting = true;
+        bool hadFocus = AAction.IsKeyboardFocused;
+        AAction.IsEnabled = false;
+        try
+        {
+            ElevatedOutcome outcome = await RunSwitchOn(_closed);
+            if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
+            Note(outcome.Declined ? "Nothing was changed." : string.Empty);
+            await Task.Delay(Settle, _closed);
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested)
+            {
+                AAction.IsEnabled = true;
+                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }
+            }
+        }
+    }
+
+    /// <summary>What the helper is asked to do to switch the proxy on: its one setting, <c>enabled</c>, and nothing else.</summary>
+    internal static Dictionary<string, JsonElement> SwitchOnArguments() => new() { ["enabled"] = JsonSerializer.SerializeToElement(true) };
+
+    /// <summary>What the Switch on button does; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunSwitchOn { get; set; } = null!;
+
+    private Task<ElevatedOutcome> SwitchOnWithHelper(CancellationToken cancel)
+    {
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSettingsChange.OperationName, SwitchOnArguments(), new RunAsHelperStarter(), progress, c), cancel, AppName);
+    }
+
+    /// <summary>The name on the progress window and the questions the app asks.</summary>
+    internal const string AppName = "Puddle Jumper";
+
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained (the same ones <see cref="SetupNotice"/> tells the person).</summary>
     internal static Dictionary<string, JsonElement> SetupArguments(string userSid, bool torWarningAccepted = false)
     {
         Dictionary<string, JsonElement> args = new()
         {
         ["userSid"] = JsonSerializer.SerializeToElement(userSid),
-        ["capacity"] = JsonSerializer.SerializeToElement(10),
-        ["capGB"] = JsonSerializer.SerializeToElement(0),
-        ["capDay"] = JsonSerializer.SerializeToElement(1),
-        ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true),
+        ["capacity"] = JsonSerializer.SerializeToElement(SetupNotice.People),
+        ["capGB"] = JsonSerializer.SerializeToElement(SetupNotice.MonthlyGB),
+        ["capDay"] = JsonSerializer.SerializeToElement(SetupNotice.MonthStartsOnDay),
+        ["pauseOnBattery"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnBattery),
         };
         if (torWarningAccepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
         return args;
@@ -326,7 +380,7 @@ public partial class MainWindow : Window
     {
         string? sid = WindowsIdentity.GetCurrent().User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), new RunAsHelperStarter(), progress, c), cancel);
+        return ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), new RunAsHelperStarter(), progress, c), cancel, AppName);
     }
 
     private bool _torAccepted;
@@ -340,6 +394,15 @@ public partial class MainWindow : Window
             return null;   // the helper checks again, with administrator rights
         }
     };
+
+    /// <summary>Shows what the proxy shares, with whom and how it starts, and says whether the person chose to set it up; a test swaps it.</summary>
+    internal Func<bool> ConfirmSetUp { get; set; } = null!;
+
+    private bool ShowSetupNotice()
+    {
+        SetupNoticeWindow notice = new() { Owner = IsVisible ? this : null };
+        return ShowModal(notice) == true;
+    }
 
     /// <summary>Asks a yes-or-no question (the default is no); a test swaps it.</summary>
     internal Func<string, bool> AskYesNo { get; set; } = text =>

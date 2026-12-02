@@ -17,7 +17,7 @@ public sealed class PuddleJumperWindowTests
     {
         State = state,
         ClientsNow = 3,
-        NatType = "unrestricted",
+        NatType = "open",
         BrokerOk = true,
         BridgeOk = true,
         DayKB = 350,
@@ -44,7 +44,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Helping 3 people right now.", w.AHeadline.Text);
         Assert.Equal(Visibility.Collapsed, w.ANextStep.Visibility);
         Assert.Equal(SnowflakeSummary.Totals(Reading()), w.ATotals.Text);
-        Assert.Contains("Your network works with everyone", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("Your network suits every kind of visitor", w.ADetails.Text, StringComparison.Ordinal);
         Assert.Contains("Proxy version 0.9.0", w.ADetails.Text, StringComparison.Ordinal);
         Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
         Assert.Equal("Working", AutomationProperties.GetName(w.ADot));
@@ -98,7 +98,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedByUser, "Continue")]
     [InlineData(ProxyState.PausedOnBattery, null)]
     [InlineData(ProxyState.PausedByCap, null)]
-    [InlineData(ProxyState.Off, null)]
+    [InlineData(ProxyState.Off, "Switch on")]
     [InlineData(ProxyState.Error, null)]
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
     {
@@ -244,7 +244,7 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         int runs = 0;
         TaskCompletionSource<ElevatedOutcome> held = new();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => { runs++; return held.Task; } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return held.Task; } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -264,7 +264,7 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         int runs = 0;
         string? asked = null;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = t => { asked = t; return false; }, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = t => { asked = t; return false; }, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -281,7 +281,7 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         int runs = 0;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = _ => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = _ => true, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -300,7 +300,7 @@ public sealed class PuddleJumperWindowTests
     public void ADeclinedSetUpSaysNothingWasChangedAndKeepsOfferingIt() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Outcome(done: false, declined: true)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -312,10 +312,166 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void NothingIsSetUpBeforeThePersonHasChosenAfterReadingWhatItShares() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        List<string> order = [];
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero,
+            CheckTor = () => { order.Add("tor"); return "A Tor bridge runs here."; },
+            AskYesNo = _ => { order.Add("tor asked"); return true; },
+            ConfirmSetUp = () => { order.Add("what it shares"); return false; },
+            RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); },
+        };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(0, runs);                                   // Cancel on the confirmation: nothing was asked of Windows
+        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal(["tor", "tor asked", "what it shares"], order);   // the bridge question first, then the one every person sees
+        w.Close();
+    });
+
+    [Fact]
+    public void TheConfirmationIsShownEveryTimeAndAYesGoesAhead() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0, shown = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => { shown++; return true; }, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(1, shown);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSetUpButtonSaysItShowsWhatTheProxySharesFirst() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Contains("Shows what the proxy shares and with whom, then puts it on this PC. Windows asks your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheNoticeSaysWhatTheSetupWillReallyDo()
+    {
+        string all = string.Join("\n", PuddleJumper.App.SetupNotice.Paragraphs);
+        // the numbers it tells are the numbers it sends (one source), and each is in the words
+        Dictionary<string, System.Text.Json.JsonElement> args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal(10, args["capacity"].GetInt32());
+        Assert.Equal(0, args["capGB"].GetInt32());
+        Assert.True(args["pauseOnBattery"].GetBoolean());
+        Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
+        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", all, StringComparison.Ordinal);
+        // who sees the address (library names and host.go:583-586) and where the data goes
+        Assert.Contains("People you help can see this PC's network address", all, StringComparison.Ordinal);
+        Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
+        Assert.Contains("Google", all, StringComparison.Ordinal);
+        Assert.Contains("BlackBerry", all, StringComparison.Ordinal);
+        Assert.Contains("passes through this PC to the Tor Project's Snowflake server, and nowhere else", all, StringComparison.Ordinal);
+        // it starts with Windows (DelayedStart) and how to stop it
+        Assert.Contains("starts by itself a short while after Windows starts", all, StringComparison.Ordinal);
+        Assert.Contains("press Pause", all, StringComparison.Ordinal);
+        Assert.Contains("Remove the proxy", all, StringComparison.Ordinal);
+        Assert.Contains("Windows will ask for your permission next.", all, StringComparison.Ordinal);
+        Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
+        Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("Stargate", all, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void TheNoticeWindowShowsItsWordsAndHasTwoButtonsWithEnterAndEscDoingTheRightThing() => Sta.Run(() =>
+    {
+        var notice = new PuddleJumper.App.SetupNoticeWindow();
+        Assert.Equal("Puddle Jumper", notice.Title);
+        Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
+        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
+        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, notice.AParagraphs.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
+        Assert.Equal("Set up", notice.ASetUp.Content);
+        Assert.Equal("Cancel", notice.ACancel.Content);
+        Assert.True(notice.ASetUp.IsDefault);   // Enter sets up
+        Assert.True(notice.ACancel.IsCancel);   // Esc does not
+        Assert.False(notice.Chosen);
+        notice.ASetUp.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(notice.Chosen);
+    });
+
+    [Fact]
+    public void ASwitchedOffProxyShowsASwitchOnButtonThatAsksForExactlyThat() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Dictionary<string, System.Text.Json.JsonElement> sent = PjWindow.SwitchOnArguments();
+        Assert.Equal("enabled", Assert.Single(sent).Key);   // that setting and nothing else
+        Assert.True(sent["enabled"].GetBoolean());
+        int runs = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Assert.Equal("The proxy is switched off.", w.AHeadline.Text);
+        Assert.Equal("Switch on", w.AAction.Content);
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Switch the proxy on", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Contains("Press Switch on", w.ANextStep.Text, StringComparison.Ordinal);   // the words name the button that is there
+        Click(w);
+        Click(w);   // pressed again while it works
+        Assert.True(Sta.Until(() => runs >= 1 && !w.IsActing));
+        Assert.Equal(1, runs);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASwitchOnThePersonDeclinedSaysNothingWasChanged() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Outcome(done: false, declined: true)) };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("open", "Your network suits every kind of visitor")]
+    [InlineData("unrestricted", "Your network suits every kind of visitor")]
+    [InlineData("moderate", "Your network suits fewer kinds of visitor")]
+    [InlineData("strict", "Your network suits fewer kinds of visitor")]
+    [InlineData("restricted", "Your network suits fewer kinds of visitor")]
+    [InlineData("unknown", "Which visitors your network suits is not known yet")]
+    public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading() with { NatType = nat, Version = string.Empty }, Taken);
+        Assert.Equal(sentence, w.ADetails.Text);
+        Assert.DoesNotContain("works with everyone", w.ADetails.Text, StringComparison.Ordinal);   // an open network can serve any visitor; it does not mean everyone is sent
+        w.Close();
+    });
+
+    [Fact]
+    public void PauseAndContinueSayWhatTheyDoToAScreenReader() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        Assert.Equal("Stops the proxy helping people, and disconnects anyone using it now, until you continue it or Windows restarts.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        w.Apply(Reading(ProxyState.PausedByUser), Taken);
+        Assert.Equal("Lets the proxy help people again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).NextStep, w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Fact]
     public void AFailedSetUpLeavesTheSetUpButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Outcome(done: false)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -505,7 +661,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Your network has not been checked yet", w.ADetails.Text);
+        Assert.Equal("Which visitors your network suits is not known yet", w.ADetails.Text);
         w.Close();
     });
     [Fact]

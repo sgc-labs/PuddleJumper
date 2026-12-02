@@ -18,7 +18,7 @@ public sealed class TrayHostTests
     {
         State = state,
         ClientsNow = 2,
-        NatType = "unrestricted",
+        NatType = "open",
         BrokerOk = true,
         BridgeOk = true,
     };

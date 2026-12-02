@@ -45,6 +45,9 @@ public enum ControlAction
 
     /// <summary>Set the proxy up on this PC (it is not there yet).</summary>
     SetUp,
+
+    /// <summary>Switch the proxy on again: it is there and answering, but its settings say it is off (needs Windows' permission, as Set up does).</summary>
+    SwitchOn,
 }
 
 /// <summary>
@@ -56,11 +59,12 @@ public static partial class SnowflakeServiceControl
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
-    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it.</summary>
+    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it, Switch on when its settings say it is off.</summary>
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Pause,
         ProxyState.PausedByUser => ControlAction.Continue,
+        ProxyState.Off => ControlAction.SwitchOn,
         _ => ControlAction.None,
     };
 
@@ -80,7 +84,7 @@ public static partial class SnowflakeServiceControl
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "This account is not allowed to do that with the proxy.",
+        ControlResult.NotAllowed => "Only the Windows account that set the proxy up can do that.",
         ControlResult.NotInstalled => "The proxy is not set up on this PC yet.",
         ControlResult.NotRunning => "The proxy is not running, so there is nothing to pause or continue.",
         ControlResult.Refused => "The proxy cannot do that in its current state.",

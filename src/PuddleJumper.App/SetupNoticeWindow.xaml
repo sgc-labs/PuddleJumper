@@ -1,0 +1,35 @@
+<Window x:Class="PuddleJumper.App.SetupNoticeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Puddle Jumper" Width="460" SizeToContent="Height" MinWidth="380" MinHeight="260"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14"
+        FocusManager.FocusedElement="{Binding ElementName=ASetUp}">
+    <!-- What setting the proxy up means, said before anything is shared. The text scrolls if the window is taller than the screen; the two
+         buttons stay below it, always in view. Enter sets up, Esc cancels. -->
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <ScrollViewer x:Name="AScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+            <StackPanel Margin="28,24,28,4">
+                <TextBlock x:Name="AHeading" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                <StackPanel x:Name="AParagraphs" Margin="0,4,0,0" />
+            </StackPanel>
+        </ScrollViewer>
+
+        <Grid Grid.Row="1" Margin="28,16,28,20">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ACancel" Grid.Column="1" MinWidth="88" Padding="14,6" Margin="10,0,10,0" Content="Cancel" IsCancel="True"
+                    AutomationProperties.HelpText="Does not set up the proxy. Nothing is changed." />
+            <Button x:Name="ASetUp" Grid.Column="2" MinWidth="88" Padding="14,6" Content="Set up" IsDefault="True"
+                    AutomationProperties.HelpText="Sets up the proxy as described above. Windows asks your permission next." />
+        </Grid>
+    </Grid>
+</Window>

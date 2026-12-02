@@ -28,7 +28,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedByUser, ControlAction.Continue)]
     [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
-    [InlineData(ProxyState.Off, ControlAction.None)]
+    [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
     [InlineData(ProxyState.Error, ControlAction.None)]
     [InlineData(ProxyState.Unknown, ControlAction.None)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
@@ -50,6 +50,13 @@ public sealed class SnowflakeServiceControlTests
         {
             Assert.NotEmpty(SnowflakeServiceControl.Sentence(r));
         }
+    }
+
+    [Fact]
+    public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
+    {
+        // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
+        Assert.Equal("Only the Windows account that set the proxy up can do that.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Theory]

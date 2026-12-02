@@ -1,0 +1,59 @@
+# HELP midway_snowflake_bridge_ok 1 if the Snowflake bridge answered the last check, 0 if not, -1 before the first check.
+# TYPE midway_snowflake_bridge_ok gauge
+midway_snowflake_bridge_ok -1
+# HELP midway_snowflake_bridge_retry_at_seconds When the proxy checks the bridge again after a failure (unix seconds, 0 none due).
+# TYPE midway_snowflake_bridge_retry_at_seconds gauge
+midway_snowflake_bridge_retry_at_seconds 0
+# HELP midway_snowflake_broker_last_ok_seconds When a broker poll last succeeded (unix seconds, 0 never).
+# TYPE midway_snowflake_broker_last_ok_seconds gauge
+midway_snowflake_broker_last_ok_seconds 0
+# HELP midway_snowflake_broker_ok 1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.
+# TYPE midway_snowflake_broker_ok gauge
+midway_snowflake_broker_ok -1
+# HELP midway_snowflake_cap_kb The monthly data cap, in and out together, in KB (0 none).
+# TYPE midway_snowflake_cap_kb gauge
+midway_snowflake_cap_kb 1e+06
+# HELP midway_snowflake_clients People connected through this proxy now (client data channels open).
+# TYPE midway_snowflake_clients gauge
+midway_snowflake_clients 0
+# HELP midway_snowflake_day_connections Client connections that ended today (local time).
+# TYPE midway_snowflake_day_connections gauge
+midway_snowflake_day_connections 0
+# HELP midway_snowflake_day_kb Traffic relayed today (local time), in KB.
+# TYPE midway_snowflake_day_kb gauge
+midway_snowflake_day_kb{dir="in"} 0
+midway_snowflake_day_kb{dir="out"} 0
+# HELP midway_snowflake_info Midway's Snowflake host: its version and the upstream proxy library it runs.
+# TYPE midway_snowflake_info gauge
+midway_snowflake_info{commit="1c644981fb5628880eb7d66baa8099a02aad4052",upstream="2.15.4",version="1"} 1
+# HELP midway_snowflake_month_connections Client connections that ended in this cap period.
+# TYPE midway_snowflake_month_connections gauge
+midway_snowflake_month_connections 0
+# HELP midway_snowflake_month_kb Traffic relayed in this cap period, in KB.
+# TYPE midway_snowflake_month_kb gauge
+midway_snowflake_month_kb{dir="in"} 0
+midway_snowflake_month_kb{dir="out"} 0
+# HELP midway_snowflake_nat_type The NAT type the proxy found (unknown until tested).
+# TYPE midway_snowflake_nat_type gauge
+midway_snowflake_nat_type{type="open"} 1
+# HELP midway_snowflake_period_start_seconds When this cap period started (unix seconds).
+# TYPE midway_snowflake_period_start_seconds gauge
+midway_snowflake_period_start_seconds 1.7963928e+09
+# HELP midway_snowflake_proxy_starts Proxy runs started in this process (1, plus one per resume).
+# TYPE midway_snowflake_proxy_starts gauge
+midway_snowflake_proxy_starts 1
+# HELP midway_snowflake_settings The SHA-256 of the settings file the host uses: the last one it read and took.
+# TYPE midway_snowflake_settings gauge
+midway_snowflake_settings{sha256="4b31b4cbdeeb670051c61731b3aff73869f3c6e38445de21103721c797b56a1e"} 1
+# HELP midway_snowflake_state The host's state.
+# TYPE midway_snowflake_state gauge
+midway_snowflake_state{state="running"} 1
+# HELP tor_snowflake_proxy_connection_timeouts_total The total number of client connection attempts that failed after successful rendezvous. Note that failures can occur for reasons outside of the proxy's control, such as the client's NAT and censorship situation.
+# TYPE tor_snowflake_proxy_connection_timeouts_total counter
+tor_snowflake_proxy_connection_timeouts_total 0
+# HELP tor_snowflake_proxy_traffic_inbound_bytes_total The total in bound traffic by the snowflake proxy (KB)
+# TYPE tor_snowflake_proxy_traffic_inbound_bytes_total counter
+tor_snowflake_proxy_traffic_inbound_bytes_total 0
+# HELP tor_snowflake_proxy_traffic_outbound_bytes_total The total out bound traffic by the snowflake proxy (KB)
+# TYPE tor_snowflake_proxy_traffic_outbound_bytes_total counter
+tor_snowflake_proxy_traffic_outbound_bytes_total 0
