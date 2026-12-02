@@ -272,15 +272,19 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
-    private static System.Windows.Media.Color EdgePixel(PjAbout w)
+    private static List<System.Windows.Media.Color> EdgePixels(PjAbout w)
     {
-        // the middle row of the logo, at the tile's left edge (the tile's rim is 1 pixel wide at the window's 128 px picture, from 8 px in)
+        // the middle row of the logo across the tile's left edge (the rim is 1 pixel wide at the window's 128 px picture, about 8 px in):
+        // a few pixels either side, as where exactly the rim lands depends on how the machine rounds the layout
         w.Background = SystemColors.WindowBrush;
         Looks.ShowOutOfSight(w);
         Looks.Pixels px = new(Looks.Picture(w, 1, SystemColors.WindowColor));
         System.Windows.Point left = w.AMark.TransformToAncestor((FrameworkElement)w.Content).Transform(new System.Windows.Point(0, 0));
-        return px.At((int)Math.Round(left.X) + 8, (int)Math.Round(left.Y) + 64);
+        int x0 = (int)Math.Round(left.X), y = (int)Math.Round(left.Y) + 64;
+        return [.. Enumerable.Range(3, 12).Select(d => px.At(x0 + d, y))];
     }
+
+    private static bool Near(System.Windows.Media.Color a, System.Windows.Media.Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 30;
 
     [Fact]
     public void InHighContrastTheLogosDarkTileHasAnEdgeInTheTextColour() => Sta.Run(() =>
@@ -290,15 +294,14 @@ public sealed class PjAboutWindowTests
         using (Midway.Shell.Contrast.Force(true))
         {
             PjAbout w = Moving(() => true);
-            System.Windows.Media.Color edge = EdgePixel(w);
-            Assert.True(Math.Abs(edge.R - text.R) + Math.Abs(edge.G - text.G) + Math.Abs(edge.B - text.B) < 30, "the tile's edge is " + edge + ", the text colour " + text);
+            List<System.Windows.Media.Color> edge = EdgePixels(w);
+            Assert.True(edge.Any(c => Near(c, text)), "no pixel across the tile's edge is the text colour " + text + ": " + string.Join(" ", edge));
             w.Close();
         }
         using (Midway.Shell.Contrast.Force(false))
         {
             PjAbout w = Moving(() => true);
-            System.Windows.Media.Color edge = EdgePixel(w);
-            Assert.NotEqual(text, edge);   // outside high contrast the rim is the logo's own dark grey
+            Assert.DoesNotContain(EdgePixels(w), c => Near(c, text));   // outside high contrast the rim is the logo's own dark grey
             w.Close();
         }
     });
