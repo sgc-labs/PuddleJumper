@@ -15,11 +15,15 @@ namespace PuddleJumper.App;
 public partial class App : Application, IDisposable
 {
     private AppShell? _shell;
+    private UnexpectedErrors? _errors;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        // The last resort (#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
+        // in a test host; taken off again in OnExit.
+        _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
@@ -67,6 +71,8 @@ public partial class App : Application, IDisposable
     /// <summary>Removes the tray icon and lets go of the one-copy lock.</summary>
     public void Dispose()
     {
+        _errors?.Dispose();
+        _errors = null;
         _shell?.Dispose();
         _shell = null;
         GC.SuppressFinalize(this);

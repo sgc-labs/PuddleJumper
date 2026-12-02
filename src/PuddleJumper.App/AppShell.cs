@@ -124,6 +124,9 @@ internal sealed class AppShell : IDisposable
         _window.Activate();
     }
 
+    /// <summary>Says something in a notification next to the tray icon, if there is one yet.</summary>
+    internal void Say(string text) => _tray?.Say(text);
+
     /// <summary>Removes the tray icon, stops watching Windows' settings and lets go of the one-copy lock.</summary>
     public void Dispose()
     {

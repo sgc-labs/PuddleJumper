@@ -112,6 +112,12 @@ under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its c
   files with it. There is no switch here yet to turn these off: the proxy and the helper write them, not the app, and
   changing that needs your permission from Windows and a change to the proxy (issue #163; the Midway widget has its
   "Keep history and logs" switch).
+- **If Puddle Jumper itself hits an unexpected error** (a bug in one of its timers, say), it carries on rather than ending and
+  taking the tray icon with it, and says so once an hour at most in a tray notification ("Puddle Jumper hit a problem and
+  carried on..."). It keeps only a count while it runs and writes nothing about the error to any file or message: the
+  support log is written only by the elevated helper, in a folder only administrators can change, so the app has no place of
+  its own to write one. An error that ends the whole .NET process (one on a background thread that is not a task) is not
+  caught: .NET does not allow a program to carry on after one (issue #207).
 - People you help can see this PC's network address, as with any Snowflake proxy. So can the Tor Project's servers the
   proxy talks to (the one that gives it work and checks your network, and the Snowflake server), and two servers, one run
   by Google and one by BlackBerry, that help it find that address. What the people send passes through this PC to the Tor
