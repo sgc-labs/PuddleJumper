@@ -135,7 +135,7 @@ public sealed class TrayShellTests
         timer.Stop();
         Assert.False(timer.IsEnabled);
         int after = ticks;
-        Assert.False(Sta.Until(() => ticks > after + 1));   // stopped: no more
+        Assert.False(Sta.Until(() => ticks > after + 1, TimeSpan.FromSeconds(2)));   // stopped: no more
     });
 
     [Fact]
@@ -146,11 +146,11 @@ public sealed class TrayShellTests
         Delegate[] mine = [.. ParameterListeners().Where(d => ReferenceEquals(d.Target, watcher))];
         Assert.Single(mine);
         _ = mine[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.ClientAreaAnimation)));   // not one it follows
-        Assert.False(Sta.Until(() => calls > 0));
+        Assert.False(Sta.Until(() => calls > 0, TimeSpan.FromSeconds(2)));
         _ = mine[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.HighContrast)));
         Assert.True(Sta.Until(() => calls == 1));
         Assert.True(Sta.Until(() => calls == 2));   // a second later: the system's colours settle after the message
-        Assert.False(Sta.Until(() => calls > 2));
+        Assert.False(Sta.Until(() => calls > 2, TimeSpan.FromSeconds(2)));
     });
 
     [Fact]
@@ -163,7 +163,7 @@ public sealed class TrayShellTests
         _ = before[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.HighContrast)));
         watcher.Dispose();                           // with its call-backs still waiting
         Assert.DoesNotContain(ParameterListeners(), d => ReferenceEquals(d.Target, watcher));
-        Assert.False(Sta.Until(() => calls > 0));
+        Assert.False(Sta.Until(() => calls > 0, TimeSpan.FromSeconds(2)));
         watcher.Dispose();                           // twice is harmless
     });
 
