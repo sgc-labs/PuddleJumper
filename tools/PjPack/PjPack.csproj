@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Packs Puddle Jumper's publish folder into its per-machine installer with the vpk tool (.config\dotnet-tools.json), then checks what came out
+       without installing it. A developer tool: it is never shipped and downloads nothing itself (the vpk tool is restored by `dotnet tool restore`,
+       which the owner approved at exactly 1.2.161). Program.cs says how to run it; docs\packaging-puddle-jumper.md says what the owner does around it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>PjPack</RootNamespace>
+    <AssemblyName>PjPack</AssemblyName>
+  </PropertyGroup>
+
+</Project>

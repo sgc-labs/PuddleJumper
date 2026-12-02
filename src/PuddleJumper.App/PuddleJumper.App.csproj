@@ -35,11 +35,17 @@
 
   <ItemGroup>
     <PackageReference Include="H.NotifyIcon.Wpf" Version="2.4.1" />
+    <!-- The installer's startup hook only (Program.cs, InstallHooks.cs): VelopackApp.Build().Run() must be the first thing Main does. Nothing
+         else of it is used: no update check, no download (docs\packaging-puddle-jumper.md). The packing tool, vpk, is a local dotnet tool
+         (.config\dotnet-tools.json), never a reference. The same version as the tool; PackSetupTests keeps the two equal. -->
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
+    <!-- WPF's generated Main (App.xaml) is not the entry: Program.Main is, so Velopack's startup hook runs before anything else -->
+    <StartupObject>PuddleJumper.App.Program</StartupObject>
     <!-- what Explorer's Properties, Task Manager and the installer's list show for the program (Directory.Build.props says Midway for all three apps) -->
     <Product>Puddle Jumper</Product>
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
