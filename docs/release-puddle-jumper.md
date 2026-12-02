@@ -43,7 +43,7 @@ Blocking: findings 1 (NAT names), 9 (tray stops updating when minimised), 13 (fi
 **Owner: approve the Velopack package and its tool.** What is needed and why an agent cannot do it: both are downloads from nuget.org, and the rules for agents forbid adding a package or downloading anything without approval.
 - The library, `Velopack`, added to `src\PuddleJumper.App`. Needed only for its install and uninstall hooks (and for updates, if decision 2 changes). Whether the installer works without calling it has not been checked: do not assume.
 - The command-line tool, `vpk`, which builds the installer. Same version as the library.
-- Both at one version you approve (its licence, MIT, is already in `THIRD-PARTY-NOTICES.md`; the table row for Puddle Jumper is corrected by #181; Velopack's own Rust crates still need their notices, `THIRD-PARTY-NOTICES.md` near line 1404).
+- Both at one version you approve (its licence, MIT, is already in `THIRD-PARTY-NOTICES.md`; the table row for Puddle Jumper is corrected by #181; Velopack's own Rust crates have theirs since #199, in `THIRD-PARTY-NOTICES.md`).
 
 ```powershell
 $dotnet = Join-Path $env:LOCALAPPDATA 'Microsoft\dotnet\dotnet.exe'
