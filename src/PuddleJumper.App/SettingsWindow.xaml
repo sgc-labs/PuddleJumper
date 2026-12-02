@@ -4,7 +4,7 @@
         xmlns:shell="clr-namespace:Midway.Shell;assembly=Midway.Shell"
         Title="Puddle Jumper settings" Width="460" SizeToContent="Height" MinWidth="380" MinHeight="260"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
-        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" shell:TextScale.FontSize="14" shell:TextScale.Grows="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- The choices scroll if the window is taller than the screen (a small screen at high scaling, or long sentences); the buttons
          stay below them, always in view. Tab goes top to bottom, then to the buttons. Enter saves, Esc cancels. -->
@@ -16,7 +16,7 @@
 
         <ScrollViewer x:Name="AScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="28,24,28,4">
-                <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock Text="Settings" shell:TextScale.FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level1" />
 
                 <CheckBox x:Name="ALimitPeople" Margin="0,20,0,0" AutomationProperties.Name="Limit how many people can use it at once"
                           AutomationProperties.HelpText="When ticked, you can set the most people at once.">
@@ -27,7 +27,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="APeople" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most people at once" />
+                    <TextBox x:Name="APeople" shell:TextScale.Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most people at once" />
                     <TextBlock Grid.Column="1" Text="people at once, at most" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
                 </Grid>
 
@@ -40,13 +40,13 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="AGB" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most data each month, in gigabytes" />
+                    <TextBox x:Name="AGB" shell:TextScale.Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Most data each month, in gigabytes" />
                     <TextBlock Grid.Column="1" Text="GB each month, at most" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
                 </Grid>
                 <!-- the box follows its words, and goes to the next line with them if the words are long -->
                 <WrapPanel Margin="26,8,0,0">
                     <TextBlock Text="The month starts on day" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
-                    <TextBox x:Name="ADay" Width="48" Padding="6,4" Margin="10,0,0,0" VerticalAlignment="Center"
+                    <TextBox x:Name="ADay" shell:TextScale.Width="48" Padding="6,4" Margin="10,0,0,0" VerticalAlignment="Center"
                              AutomationProperties.Name="Day of the month the allowance starts again" />
                 </WrapPanel>
 
@@ -59,7 +59,7 @@
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <TextBox x:Name="ASpeed" Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Fastest it may send, in megabits a second" />
+                    <TextBox x:Name="ASpeed" shell:TextScale.Width="64" Padding="6,4" VerticalAlignment="Top" AutomationProperties.Name="Fastest it may send, in megabits a second" />
                     <TextBlock Grid.Column="1" Text="megabits a second, at most" Margin="10,0,0,0" TextWrapping="Wrap" VerticalAlignment="Center" shell:SecondaryText.Dim="True" />
                 </Grid>
                 <TextBlock x:Name="ASpeedNote" Margin="26,6,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True"

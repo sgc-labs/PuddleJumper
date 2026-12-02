@@ -42,8 +42,25 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   by the shape of its dot, never by colour alone. In Windows' high contrast the text is not dimmed and the dot uses the
   text colour. Settings and About scroll, with their buttons kept in view, when the screen is too small for them.
   Checked by automated tests (names, tab order, key handling, pictures of each window at 100% to 200% scaling in light
-  and dark, and the shapes and colours of the dot). Not checked: a real screen reader, a real switch to high contrast,
-  a real display at 150% or 200%, and Windows' "Text size" setting, which is not followed yet.
+  and dark, and the shapes and colours of the dot).
+- Follows Windows' **Settings > Accessibility > Text size** (100% to 225%; it only reads the setting, never changes it).
+  Every window's text, the number boxes in Settings, the state mark and the tray menu grow with it, and the windows grow
+  too, by half as much, never past the screen (what does not fit scrolls, with the buttons kept in view). It follows a
+  change while the app runs. The main window's **Settings** and action buttons go on a line below **Updated** and **About**
+  when a longer label or bigger text leaves no room, and a button's words wrap instead of running off the window.
+  Not covered: Windows' own confirmation boxes (Remove, and the settings warnings) and the notification Windows shows
+  from the tray; they are Windows' to draw, this app does not change their text size, and whether Windows does was not
+  checked.
+- Declares per-monitor DPI awareness (version 2) in the program's manifest, so a window moved to a screen at another
+  scaling is drawn at that screen's scale, not stretched.
+- **Checked on this PC, 2 December 2026** (a 150% display, no screen reader running): the built program is per-monitor
+  aware at 144 dpi; each window was drawn at 150% and at Windows' real high contrast (switched on for a few seconds and
+  switched off again), and the tray icons and menu with it; each window's UI Automation tree was read the way a screen
+  reader reads it (names, roles, help, live regions, order). In high contrast the paused ring in the tray icon was a thin
+  grey line at 16 and 20 pixels, and is now a solid line of the text colour.
+  **Not checked:** a real screen reader (Narrator, NVDA and JAWS were not run), the Text size setting changed with
+  Windows' own slider while the app runs (the following is tested with a stand-in for the setting and with a scratch
+  registry key), a display at 200%, and moving a window between two screens of different scaling.
 - Runs one copy at a time. Starting a second shows the first one's window.
 
 ## How it works

@@ -21,6 +21,7 @@ Puddle Jumper is free software (GNU General Public License, version 3 or later).
 - **Settings**: how many people at once (1 to 200), a monthly data limit (1 GB and up, sent and received together, with the day of the month it starts again, 1 to 28), a speed limit (1 megabit a second and up), and pausing while the PC runs on battery. **Remove the proxy** is there too.
 - **Starts with Windows**: the proxy does, once it is set up, a short while after Windows starts. Puddle Jumper itself starts when you sign in only if you tick "Start when I sign in to Windows" in the tray menu; it then sits in the tray without opening its window.
 - Follows Windows' light and dark colours, works with high contrast and with Windows' animation settings, and runs one copy at a time. Closing the window hides it to the tray; "Close Puddle Jumper" in the tray menu ends the app. The proxy carries on either way.
+- Follows Windows' Settings > Accessibility > Text size (100% to 225%): the text in every window and in the tray menu, and the windows themselves, grow with it, and keep following it while the app runs. Drawn at the scale of each screen it is on. Windows' own confirmation boxes are Windows' to draw and are not covered. Not tested with a screen reader or on a 200% display.
 
 When you press Set up, the proxy starts with these choices: 10 people at once, no monthly limit, no speed limit, and paused while on battery. You can change all four in Settings.
 
@@ -83,6 +84,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | The proxy starts with Windows | `SnowflakeServiceCommands.DelayedStart`; the "Starting it with Windows" step |
 | Start when I sign in: off until ticked, tray only | `StartWithWindows.cs`; `AppShell.StartsInTray` |
 | Light and dark, high contrast, animation settings, one copy, close to tray | `App.xaml` (`ThemeMode="System"`); `MotionPreference.cs`; `AppShell.cs`; `SingleInstance` |
+| Follows Windows' Text size; per-monitor DPI | `TextScale.cs` (reads `HKCU\Software\Microsoft\Accessibility\TextScaleFactor`, read only); `app.manifest` (`PerMonitorV2`); `EdgeRow.cs` (footer) |
 | Address visible to the people helped | `AboutWindow.xaml.cs:24`; library help text `proxy/main.go:39`; #125. Not read from a Tor Project web page |
 | The Tor Project's servers and the two STUN servers | `proxy/lib/snowflake.go:62-66` (broker, network check, Snowflake server, STUN); `snowflake\host\host.go:583-586` (the host always uses these) |
 | Data goes only to the Tor Project's Snowflake server | `host.go:589` (pattern `snowflake.torproject.net$`), `snowflake.go:724` (`checkIsRelayURLAcceptable`); `snowflake\host\UPSTREAM.txt` (private addresses and non-TLS refused) |
