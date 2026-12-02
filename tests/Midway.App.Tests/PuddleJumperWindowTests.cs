@@ -301,6 +301,45 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void TheSettingsButtonIsThereOnceTheProxyIsSetUpAndNotBefore() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.NoteNotInstalled();
+        w.Apply(null, Taken);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        w.Apply(Reading(), Taken.AddSeconds(5));
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSettingsButtonOpensTheSettingsInUseAndARemovalMakesItNotSetUp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SnowflakeSettings? shown = null;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.NotInstalled), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ShowSettings = s => { shown = s; return true; } };
+        w.Apply(Reading(), Taken);
+        w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(7, shown!.Capacity);
+        w.Apply(null, Taken.AddSeconds(5));
+        Assert.Equal("Set up", w.AAction.Content);   // removed through the window: nothing is set up now
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsThatCannotBeReadAreSaidAndNoWindowOpens() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        bool opened = false;
+        var w = new PjWindow { ReadSettings = () => null, ShowSettings = _ => { opened = true; return false; } };
+        w.Apply(Reading(), Taken);
+        w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.False(opened);
+        Assert.Equal("The proxy's settings could not be read.", w.ANextStep.Text);
+        w.Close();
+    });
+
+    [Fact]
     public void TheSetupAsksForTheNumbersANewProxyStartsWithAndNothingElse()
     {
         var args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");

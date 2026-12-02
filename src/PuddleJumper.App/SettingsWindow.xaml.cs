@@ -1,0 +1,141 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.Text.Json;
+using System.Windows;
+using Midway.Core;
+using Midway.Shell;
+
+namespace PuddleJumper.App;
+
+/// <summary>
+/// The proxy's settings, as plain choices (issue #171): how many people at once, a monthly limit, battery; and removing the proxy.
+/// Saving and removing go through the elevated helper (Windows asks for permission first), with the progress window up.
+/// </summary>
+public partial class SettingsWindow : Window
+{
+    private readonly SnowflakeSettingsForm _form;
+    private readonly CancellationToken _closed;
+    private bool _busy;
+
+    /// <summary>Creates the window on the settings now in use.</summary>
+    /// <param name="current">The settings the proxy uses now.</param>
+    public SettingsWindow(SnowflakeSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(current);
+        _form = new SnowflakeSettingsForm(current);
+        InitializeComponent();
+        CancellationTokenSource cancel = new();
+        _closed = cancel.Token;
+        ALimitPeople.IsChecked = _form.LimitPeople;
+        APeople.Text = _form.People.ToString(CultureInfo.CurrentCulture);
+        ALimitMonth.IsChecked = _form.LimitMonth;
+        AGB.Text = _form.MonthGB.ToString(CultureInfo.CurrentCulture);
+        ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
+        APause.IsChecked = _form.PauseOnBattery;
+        ALimitPeople.Click += (_, _) => Sync();
+        ALimitMonth.Click += (_, _) => Sync();
+        ASave.Click += async (_, _) => await SaveAsync();
+        ARemove.Click += async (_, _) => await RemoveAsync();
+        Closed += (_, _) =>
+        {
+            cancel.Cancel();
+            cancel.Dispose();
+        };
+        Sync();
+        RunSave = changes => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeSettingsChange.OperationName, changes, new RunAsHelperStarter(), progress, c), _closed);
+        RunRemove = () => ElevatedFlow.RunAsync(this, (progress, c) => ElevatedLauncher.RunAsync(HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), new RunAsHelperStarter(), progress, c), _closed);
+    }
+
+    /// <summary>True once the proxy was removed from this PC through this window.</summary>
+    public bool Removed { get; private set; }
+
+    /// <summary>Saves these changes through the helper; a test swaps it for one that touches nothing.</summary>
+    internal Func<IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunSave { get; set; }
+
+    /// <summary>Removes the proxy through the helper; a test swaps it for one that touches nothing.</summary>
+    internal Func<Task<ElevatedOutcome>> RunRemove { get; set; }
+
+    /// <summary>Asks the person a yes-or-no question (a sentence and the button that does it); a test swaps it.</summary>
+    internal Func<string, string, bool> Confirm { get; set; } = (sentence, yes) =>
+        MessageBox.Show(sentence, "Puddle Jumper", MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel) == MessageBoxResult.OK;
+
+    private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+
+    private void Sync()
+    {
+        APeople.IsEnabled = ALimitPeople.IsChecked == true;
+        AGB.IsEnabled = ALimitMonth.IsChecked == true;
+        ADay.IsEnabled = ALimitMonth.IsChecked == true;
+    }
+
+    /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
+    private bool ReadForm()
+    {
+        _form.LimitPeople = ALimitPeople.IsChecked == true;
+        _form.LimitMonth = ALimitMonth.IsChecked == true;
+        _form.PauseOnBattery = APause.IsChecked == true;
+        // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
+        bool peopleOk = TryNumber(APeople.Text, out int people);
+        bool gbOk = TryNumber(AGB.Text, out int gb);
+        bool dayOk = TryNumber(ADay.Text, out int day);
+        _form.People = peopleOk ? people : 0;
+        _form.MonthGB = gbOk ? gb : 0;
+        _form.MonthStartsOnDay = dayOk ? day : 0;
+        string? problem = _form.Problem;
+        AProblem.Text = problem ?? string.Empty;
+        AProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+        return problem is null;
+    }
+
+    private static bool TryNumber(string text, out int value) =>
+        int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out value);
+
+    private async Task SaveAsync()
+    {
+        if (_busy || !ReadForm()) { return; }
+        IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
+        if (changes is null)
+        {
+            Close();   // nothing differs: nothing to do
+            return;
+        }
+        if (_form.Warning is { } warning && !Confirm(warning, "Save")) { return; }
+        await RunBusyAsync(async () =>
+        {
+            ElevatedOutcome outcome = await RunSave(changes);
+            if (outcome.Result.Done) { Close(); }
+        });
+    }
+
+    private async Task RemoveAsync()
+    {
+        if (_busy) { return; }
+        if (!Confirm("Remove the proxy from this PC? It stops helping people and its files are deleted. You can set it up again later.", "Remove")) { return; }
+        await RunBusyAsync(async () =>
+        {
+            ElevatedOutcome outcome = await RunRemove();
+            if (outcome.Result.Done)
+            {
+                Removed = true;
+                Close();
+            }
+        });
+    }
+
+    private async Task RunBusyAsync(Func<Task> work)
+    {
+        _busy = true;
+        ASave.IsEnabled = ARemove.IsEnabled = false;
+        try { await work(); }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        finally
+        {
+            _busy = false;
+            if (!_closed.IsCancellationRequested) { ASave.IsEnabled = ARemove.IsEnabled = true; }
+        }
+    }
+}

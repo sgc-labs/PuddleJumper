@@ -1,0 +1,72 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+
+namespace Midway.Core;
+
+/// <summary>
+/// What the settings window holds while the person edits: the proxy's settings as choices a beginner understands (a limit on people at
+/// once, a monthly limit, battery), what is wrong with them in a plain sentence, and exactly the settings that changed, ready for the
+/// elevated helper's <c>snowflake-settings</c>.
+/// </summary>
+public sealed class SnowflakeSettingsForm
+{
+    private readonly SnowflakeSettings _original;
+
+    /// <summary>The form for the settings now in use.</summary>
+    public SnowflakeSettingsForm(SnowflakeSettings original)
+    {
+        ArgumentNullException.ThrowIfNull(original);
+        _original = original;
+        LimitPeople = original.Capacity > 0;
+        People = original.Capacity > 0 ? original.Capacity : 10;
+        LimitMonth = original.CapGB > 0;
+        MonthGB = original.CapGB > 0 ? original.CapGB : 100;
+        MonthStartsOnDay = original.CapDay;
+        PauseOnBattery = original.PauseOnBattery;
+    }
+
+    /// <summary>Whether the number of people at once is limited (off means no limit).</summary>
+    public bool LimitPeople { get; set; }
+
+    /// <summary>How many people may use the proxy at once, from 1 to 200 (when limited).</summary>
+    public int People { get; set; }
+
+    /// <summary>Whether a monthly amount of data is the most it may use.</summary>
+    public bool LimitMonth { get; set; }
+
+    /// <summary>The monthly amount, in GB (when limited).</summary>
+    public int MonthGB { get; set; }
+
+    /// <summary>The day of the month the allowance starts again, from 1 to 28.</summary>
+    public int MonthStartsOnDay { get; set; }
+
+    /// <summary>Whether it pauses while the PC runs on battery.</summary>
+    public bool PauseOnBattery { get; set; }
+
+    /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
+    public string? Problem =>
+        LimitPeople && People is < 1 or > 200 ? "Choose between 1 and 200 people at once, or turn the limit off."
+        : LimitMonth && MonthGB is < 1 or > 999999 ? "Choose a monthly amount from 1 GB up, or turn the limit off."
+        : MonthStartsOnDay is < 1 or > 28 ? "The month can start on any day from 1 to 28."
+        : null;
+
+    /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
+    public IReadOnlyDictionary<string, JsonElement>? Changes()
+    {
+        if (Problem is not null) { return null; }
+        Dictionary<string, JsonElement> changes = [];
+        int capacity = LimitPeople ? People : 0;
+        int gb = LimitMonth ? MonthGB : 0;
+        if (capacity != _original.Capacity) { changes["capacity"] = JsonSerializer.SerializeToElement(capacity); }
+        if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
+        if (MonthStartsOnDay != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(MonthStartsOnDay); }
+        if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
+        return changes.Count == 0 ? null : changes;
+    }
+
+    /// <summary>A sentence to show before saving when the change would disconnect people using the proxy now, or null.</summary>
+    public string? Warning => Changes() is { } c && c.ContainsKey("capacity")
+        ? "Changing how many people can use it at once disconnects anyone using it now. It starts helping again after about 3 minutes."
+        : null;
+}

@@ -40,7 +40,10 @@
             </Grid.ColumnDefinitions>
             <TextBlock x:Name="AUpdated" Grid.Column="0" FontSize="12" VerticalAlignment="Center"
                        Opacity="0.75" />
-            <Button x:Name="AAction" Grid.Column="1" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button x:Name="ASettings" MinWidth="96" Padding="14,6" Margin="0,0,10,0" Content="Settings" Visibility="Collapsed" Click="OnSettings" />
+                <Button x:Name="AAction" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" />
+            </StackPanel>
         </Grid>
     </Grid>
 </Window>

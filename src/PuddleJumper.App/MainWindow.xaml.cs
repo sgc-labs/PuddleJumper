@@ -48,6 +48,7 @@ public partial class MainWindow : Window
         _status = status;
         InitializeComponent();
         RunSetUp = SetUpWithHelper;
+        ShowSettings = ShowSettingsWindow;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         _timer.Tick += async (_, _) => await AskAsync();
@@ -101,6 +102,7 @@ public partial class MainWindow : Window
             _ => "Pause the proxy",
         });
         AAction.IsEnabled = !_acting;
+        ASettings.Visibility = _action == ControlAction.SetUp ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up
         // The colour is never the only signal: the sentence says it, and a screen reader is told the level too
         // (a shape is often left out of what a screen reader reads, so it is also on the sentence).
         string level = summary.Level switch
@@ -223,7 +225,45 @@ public partial class MainWindow : Window
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
     internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel);
 
-    internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
+    private void OnSettings(object sender, RoutedEventArgs e)
+    {
+        if (_acting) { return; }
+        SnowflakeSettings? current = ReadSettings();
+        if (current is null)
+        {
+            Note("The proxy's settings could not be read.");
+            return;
+        }
+        if (ShowSettings(current)) { _status.NoteNotInstalled(); }   // removed through the window: nothing is set up now
+        _ = AskAsync();
+    }
+
+    /// <summary>The settings the proxy uses, from its settings file (a few hundred bytes; the person may read it), or null.</summary>
+    internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
+    {
+        try
+        {
+            System.IO.FileInfo file = new(SnowflakeProxy.ConfPath);
+            if (!file.Exists || file.Length > SnowflakeConf.MostBytes) { return null; }
+            return SnowflakeConf.TryParse(System.IO.File.ReadAllText(file.FullName), out SnowflakeSettings? s, out _) ? s : null;
+        }
+        catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            return null;
+        }
+    };
+
+    /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
+    internal Func<SnowflakeSettings, bool> ShowSettings { get; set; } = null!;
+
+    private bool ShowSettingsWindow(SnowflakeSettings current)
+    {
+        SettingsWindow window = new(current) { Owner = this };
+        _ = window.ShowDialog();
+        return window.Removed;
+    }
+
+        internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
 
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
 

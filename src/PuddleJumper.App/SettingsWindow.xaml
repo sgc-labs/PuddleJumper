@@ -1,0 +1,43 @@
+<Window x:Class="PuddleJumper.App.SettingsWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Puddle Jumper settings" Width="460" SizeToContent="Height" MinWidth="380"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" FontSize="14">
+    <StackPanel Margin="28,24,28,20">
+        <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" />
+
+        <CheckBox x:Name="ALimitPeople" Margin="0,20,0,0" Content="Limit how many people can use it at once" />
+        <StackPanel Orientation="Horizontal" Margin="26,8,0,0">
+            <TextBox x:Name="APeople" Width="64" Padding="6,4" AutomationProperties.Name="Most people at once" />
+            <TextBlock Text="people at once, at most" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.75" />
+        </StackPanel>
+
+        <CheckBox x:Name="ALimitMonth" Margin="0,20,0,0" Content="Limit how much it uses each month" />
+        <StackPanel Orientation="Horizontal" Margin="26,8,0,0">
+            <TextBox x:Name="AGB" Width="64" Padding="6,4" AutomationProperties.Name="Most data each month, in gigabytes" />
+            <TextBlock Text="GB each month, at most" Margin="10,0,0,0" VerticalAlignment="Center" Opacity="0.75" />
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" Margin="26,8,0,0">
+            <TextBlock Text="The month starts on day" VerticalAlignment="Center" Opacity="0.75" />
+            <TextBox x:Name="ADay" Width="48" Padding="6,4" Margin="10,0,0,0" AutomationProperties.Name="Day of the month the allowance starts again" />
+        </StackPanel>
+
+        <CheckBox x:Name="APause" Margin="0,20,0,0" Content="Pause while this PC is running on battery" />
+
+        <TextBlock x:Name="AProblem" Margin="0,18,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"
+                   FontWeight="SemiBold" Visibility="Collapsed" />
+        <TextBlock x:Name="AWarning" Margin="0,18,0,0" TextWrapping="Wrap" Opacity="0.85" Visibility="Collapsed" />
+
+        <Grid Margin="0,24,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="ARemove" Grid.Column="0" HorizontalAlignment="Left" Padding="14,6" Content="Remove the proxy…" />
+            <Button x:Name="ACancel" Grid.Column="1" MinWidth="88" Padding="14,6" Margin="0,0,10,0" Content="Cancel" IsCancel="True" />
+            <Button x:Name="ASave" Grid.Column="2" MinWidth="88" Padding="14,6" Content="Save" IsDefault="True" />
+        </Grid>
+    </StackPanel>
+</Window>

@@ -1,0 +1,95 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+
+namespace Midway.Core.Tests;
+
+/// <summary>The settings window's choices: what is shown, what is wrong, and exactly what changed.</summary>
+public sealed class SnowflakeSettingsFormTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    [Fact]
+    public void TheFormStartsAsTheSettingsInUse()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.True(f.LimitPeople);
+        Assert.Equal(10, f.People);
+        Assert.False(f.LimitMonth);
+        Assert.Equal(1, f.MonthStartsOnDay);
+        Assert.True(f.PauseOnBattery);
+        Assert.Null(f.Problem);
+        Assert.Null(f.Changes());
+        Assert.Null(f.Warning);
+    }
+
+    [Fact]
+    public void NoLimitOnPeopleIsZero()
+    {
+        SnowflakeSettingsForm f = new(Now with { Capacity = 0 });
+        Assert.False(f.LimitPeople);
+        Assert.Null(f.Changes());   // the number shown behind an off switch is not a change
+        f.LimitPeople = true;
+        Assert.Equal(10, f.Changes()!["capacity"].GetInt32());
+        f = new SnowflakeSettingsForm(Now) { LimitPeople = false };
+        Assert.Equal(0, f.Changes()!["capacity"].GetInt32());
+    }
+
+    [Fact]
+    public void OnlyWhatChangedIsSent()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 50, MonthStartsOnDay = 15, PauseOnBattery = false };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capDay", "capGB", "pauseOnBattery"], c.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((50, 15, false), (c["capGB"].GetInt32(), c["capDay"].GetInt32(), c["pauseOnBattery"].GetBoolean()));
+    }
+
+    [Fact]
+    public void ALimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
+    {
+        SnowflakeSettingsForm f = new(Now) { People = 20 };
+        Assert.Contains("disconnects anyone using it now", f.Warning, StringComparison.Ordinal);
+        f = new SnowflakeSettingsForm(Now) { PauseOnBattery = false };
+        Assert.Null(f.Warning);   // battery and the monthly limit apply at once, with nobody dropped
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(201, true)]
+    [InlineData(1, false)]
+    [InlineData(200, false)]
+    public void PeopleAtOnceMustBeFromOneTo200WhenLimited(int people, bool problem)
+    {
+        SnowflakeSettingsForm f = new(Now) { People = people };
+        Assert.Equal(problem, f.Problem is not null);
+        Assert.Equal(problem, f.Changes() is null && people != 10);
+    }
+
+    [Fact]
+    public void ABadChoiceNeverProducesChangesAndOffSwitchesIgnoreTheirNumbers()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 0 };
+        Assert.NotNull(f.Problem);
+        Assert.Null(f.Changes());
+        f.LimitMonth = false;   // off: the 0 behind it no longer matters
+        Assert.Null(f.Problem);
+        f.MonthStartsOnDay = 29;
+        Assert.NotNull(f.Problem);
+        f.MonthStartsOnDay = 0;
+        Assert.NotNull(f.Problem);
+    }
+
+    [Fact]
+    public void EveryChangeTheFormMakesIsOneTheHelperAccepts()
+    {
+        SnowflakeSettingsForm f = new(Now) { People = 200, LimitMonth = true, MonthGB = 999999, MonthStartsOnDay = 28, PauseOnBattery = false };
+        FakePcPlan(f.Changes()!);
+    }
+
+    private static void FakePcPlan(IReadOnlyDictionary<string, JsonElement> changes)
+    {
+        FakePc pc = new();
+        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\Midway\Snowflake");
+        Assert.NotEmpty(op.Plan(changes));
+    }
+}
