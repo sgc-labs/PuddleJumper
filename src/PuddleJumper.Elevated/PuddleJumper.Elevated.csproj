@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Puddle Jumper's elevated helper (issue #165): a console-less program the app starts with Windows' administrator prompt.
+       It shows nothing; it talks to the app over a pipe only that person and SYSTEM can open. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Midway.Core\Midway.Core.csproj" />
+  </ItemGroup>
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+  </PropertyGroup>
+
+</Project>
