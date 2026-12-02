@@ -1,0 +1,116 @@
+# Puddle Jumper: draft listing text
+
+**Draft.** Written 2 Dec 2026 against main at bf491e4. For the project page, and for any package or app listing the owner decides to make (#143). Nothing here has been submitted anywhere. The rules for this file:
+
+- Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
+- No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
+- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's tool is called Snowflake, and a listing named for it could look official); "Snowflake proxy" appears in the descriptions only to say what the program runs. `[owner to confirm]`
+- Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
+
+---
+
+## Name
+
+Puddle Jumper
+
+## Publisher / author
+
+SGC Labs contributors `[as in the repository's licence headers; owner to confirm the public publisher name]`
+
+## One line (about 80 characters)
+
+Help people in censored countries reach the internet, from your Windows PC.
+
+## Short description (about 250 characters)
+
+Runs a Tor Snowflake proxy on your PC so people whose internet is censored can connect through you. One button to set up, one sentence to say what it is doing, a tray icon, and one button to remove it. Free software. Not made by the Tor Project.
+
+## Long description
+
+Puddle Jumper helps people in countries that block Tor. It runs a Snowflake proxy on your Windows PC: a small program from the Tor Project that lets someone whose internet is censored connect through your connection for a little while, then move on. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
+
+**What you get**
+
+- One button sets the proxy up. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
+- One sentence, in the window and in the tray, says what the proxy is doing and what to press if something is wrong.
+- Start, Pause and Continue, in the window and the tray menu.
+- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and pausing while your PC runs on battery.
+- One button removes the proxy and what it set up.
+- Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
+
+**What it shares, and with whom**
+
+- The people you help can see your PC's network address.
+- The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people.
+- What passes through is other people's data, on its way to the Tor Project's server. Check your internet provider's terms, and whose connection it is, before you start.
+- Puddle Jumper has no accounts, no analytics and, in this version, no update check.
+
+**Safety**
+
+The proxy runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does a short list of fixed jobs (set up, change settings, remove, and one for country lists that this version does not use) and nothing else, and puts things back if a job fails. The proxy program is built from the Tor Project's proxy library, unchanged, and Puddle Jumper installs only the program whose SHA-256 it was built with.
+
+**This version**
+
+A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; a PC with Smart App Control switched on will block it). It needs an administrator account to set up. It has been tested on Windows 11, 64-bit. `[fill from the real-PC checks]`
+
+**Free software**
+
+GNU General Public License, version 3 or later. The source is at https://github.com/sgc-labs/Midway. `[the repository is private today: do not publish this link until #97 is done]`
+
+Puddle Jumper is not made, endorsed or supported by the Tor Project. Tor and Snowflake are names the Tor Project uses for its own software.
+
+## Tags / keywords
+
+censorship, privacy, Tor, proxy, open source, volunteer, internet freedom, tray, Windows
+
+("Snowflake" is left out of the tags on purpose, above.)
+
+## Category
+
+Utilities, or Networking, whichever the channel offers `[channel's own list not checked]`
+
+## Icon
+
+`assets\logo-pj\png\icon-256.png` (sizes 16 to 256 are in `assets\logo-pj\png`; see `assets\logo-pj\README.md` for the source). The mark is the app's own, not the Tor Project's.
+
+## Screenshots to take on the real PC (none exist yet)
+
+1. The main window, dark theme, ready and helping (the sentence and the totals visible).
+2. The same, light theme.
+3. Settings, with the four fields.
+4. The tray icon and its menu at 100% and 150% scale.
+5. The About window.
+
+Take them from a build, with no personal paths, names or addresses on screen (the address of the PC must not be visible). Do not use mock-ups: a screenshot of anything else would be a claim. Do not show the Windows permission prompt with a real account name.
+
+## Links
+
+- Release notes: `docs\release-notes-puddle-jumper-0.9.0.md` (on the release page).
+- Privacy: `PRIVACY.md` `[not yet written: release checklist step 11]`.
+- Licence: `LICENSE`. Other software: `THIRD-PARTY-NOTICES.md`.
+
+## Channels (#143)
+
+| Channel | State |
+|---|---|
+| GitHub Releases | First, as a pre-release, once the repository is public (#97) and the checklist is done |
+| winget and any other package index | Only after the release is signed (#98) and the owner approves; each has its own rules to read at the time |
+| Microsoft Store | Not planned (#143) |
+
+---
+
+## Where each sentence comes from
+
+The long description repeats the release notes, so the sources are in the table at the end of `docs\release-notes-puddle-jumper-0.9.0.md`. The ones specific to this file:
+
+| Fact | Source |
+|---|---|
+| "Fixed jobs ... one for country lists that this version does not use" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); a search of `src\PuddleJumper.App` finds nothing that starts the geoip job, and `BundledGeoIpPin` is null |
+| Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
+| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:28`; `docs\decisions.md` |
+| Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
+| Free software, GPL-3.0-or-later | `LICENSE`; #96 |
+| Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
+| Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |
+| Names Puddle Jumper, Midway stay; no "Stargate" | `docs\decisions.md` line 6 (#176) |
+| "Not made by the Tor Project" is the only sentence about the Tor Project's endorsement | No agreement with the Tor Project is recorded anywhere in the repository |
