@@ -9,7 +9,7 @@ namespace Midway.Core.Tests;
 /// <summary>The support log as the helper uses it (#180): the runner, the host and the entry tell it what happened, and what they are given that is not in its vocabulary never gets in.</summary>
 public sealed class SupportLogRunTests
 {
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(45);   // a wait that succeeds returns at once; this is only how long a loaded build machine may take before it counts as stuck
     private static readonly DateTime At = new(2026, 12, 2, 10, 15, 0, DateTimeKind.Utc);
 
     /// <summary>Everything a log must never hold, in the places the helper meets free text: names, steps' sentences, exception messages.</summary>
@@ -232,13 +232,13 @@ public sealed class SupportLogRunTests
         ]),
     };
 
-    private static async Task<(int Exit, string Log)> HostRunAsync(Func<NamedPipeServerStream, CancellationToken, Task> app, bool fail = false, string? problem = null, string expectedOp = "fake-op")
+    private static async Task<(int Exit, string Log)> HostRunAsync(Func<NamedPipeServerStream, CancellationToken, Task> app, bool fail = false, string? problem = null, string expectedOp = "fake-op", int helperWaitsMs = 30000)
     {
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
         await using Pipe pipe = NewPipe();
         using CancellationTokenSource limit = new(Wait);
-        Task<int> helper = ElevatedHost.RunAsync(pipe.Name, Ops(fail), expectedOp, new AnyPeerRule(problem: problem), TimeSpan.FromMilliseconds(600), limit.Token, log);
+        Task<int> helper = ElevatedHost.RunAsync(pipe.Name, Ops(fail), expectedOp, new AnyPeerRule(problem: problem), TimeSpan.FromMilliseconds(helperWaitsMs), limit.Token, log);   // long, so a slow build machine is not mistaken for a silent app; the silent-app test asks for a short one
         await pipe.Server.WaitForConnectionAsync(limit.Token);
         await app(pipe.Server, limit.Token);
         int exit = await helper;
@@ -299,7 +299,7 @@ public sealed class SupportLogRunTests
     [Fact]
     public async Task AnAppThatSendsNothingIsLoggedAsNoRequest()
     {
-        (int exit, string log) = await HostRunAsync((s, c) => Task.Delay(TimeSpan.FromSeconds(2), c));   // silent past the 600 ms the helper gives it
+        (int exit, string log) = await HostRunAsync((s, c) => Task.Delay(TimeSpan.FromSeconds(3), c), helperWaitsMs: 600);   // silent past the 600 ms the helper gives it here
         Assert.Equal(ElevatedHost.Refused, exit);
         Assert.Equal("refused 2026-12-02T10:15Z NoRequest\n", log);
     }

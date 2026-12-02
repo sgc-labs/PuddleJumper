@@ -458,14 +458,16 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         string v4 = Path.Combine(lists, "geoip"), v6 = Path.Combine(lists, "geoip6"), sums = Path.Combine(lists, "SHA256SUMS");
         File.WriteAllText(v4, "# stand-in list\n");
         string arg = "-p:PjGeoIpFolder=" + lists + Path.DirectorySeparatorChar;
+        // with the proxy program this run uses, so the checks on the lists are reached on a build machine that has not built the real one (its absence is the first error)
+        string[] withProgram = [.. fixture.Inputs.Args, arg];
         // one of the two
-        Assert.Contains("PJ0009", fixture.PublishExpectingFailure("lists-one", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0009", fixture.PublishExpectingFailure("lists-one", withProgram).Result.Output, StringComparison.Ordinal);
         File.WriteAllText(v6, "# stand-in list six\n");
         // a pair nobody approved
-        Assert.Contains("PJ0010", fixture.PublishExpectingFailure("lists-unapproved", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0010", fixture.PublishExpectingFailure("lists-unapproved", withProgram).Result.Output, StringComparison.Ordinal);
         // a pair that is not the one approved
         File.WriteAllText(sums, new string('c', 64) + "  geoip\n" + new string('d', 64) + "  geoip6\n");
-        Assert.Contains("PJ0011", fixture.PublishExpectingFailure("lists-other", arg).Result.Output, StringComparison.Ordinal);
+        Assert.Contains("PJ0011", fixture.PublishExpectingFailure("lists-other", withProgram).Result.Output, StringComparison.Ordinal);
         // the approved pair goes beside the program, unchanged
         File.WriteAllText(sums, PublishFixture.Sha256(v4) + "  geoip\n" + PublishFixture.Sha256(v6) + "  geoip6\n");
         string layout = fixture.Publish("lists-approved", arg);

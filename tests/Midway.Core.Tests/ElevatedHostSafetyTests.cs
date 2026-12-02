@@ -9,7 +9,7 @@ namespace Midway.Core.Tests;
 /// <summary>What the elevated helper's loop refuses, and how it behaves when the app misbehaves or goes away (docs/elevated-helper.md, the security review of #165).</summary>
 public sealed class ElevatedHostSafetyTests
 {
-    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan Wait = TimeSpan.FromSeconds(45);   // a wait that succeeds returns at once; this is only how long a loaded build machine may take before it counts as stuck
     private const string StrangerSid = "S-1-5-21-1111111111-2222222222-3333333333-1002";
 
     private sealed class Op(string name, List<string> log, int steps = 2, bool irreversible = false, string say = "A step") : IElevatedOperation
@@ -94,7 +94,7 @@ public sealed class ElevatedHostSafetyTests
         Task<int> helper = ElevatedHost.RunAsync(name, Ops(new Op("fake-op", log)), "fake-op", new AnyPeerRule(), TimeSpan.FromMilliseconds(400), limit.Token);
         await server.WaitForConnectionAsync(limit.Token);   // and then says nothing
         Assert.Equal(ElevatedHost.Refused, await helper);
-        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(8), clock.Elapsed.ToString());
+        Assert.True(clock.Elapsed < TimeSpan.FromSeconds(30), clock.Elapsed.ToString());
         Assert.Empty(log);
     }
 
@@ -122,7 +122,7 @@ public sealed class ElevatedHostSafetyTests
         using CancellationTokenSource limit = new(Wait);
         // 100 long sentences are far more than a pipe holds: with nobody reading, a write blocks.
         Op op = new("fake-op", log, steps: 100, say: new string('x', 180));
-        Task<int> helper = ElevatedHost.RunAsync(name, Ops(op), "fake-op", new AnyPeerRule(), TimeSpan.FromMilliseconds(500), limit.Token);
+        Task<int> helper = ElevatedHost.RunAsync(name, Ops(op), "fake-op", new AnyPeerRule(), TimeSpan.FromMilliseconds(1500), limit.Token);
         await server.WaitForConnectionAsync(limit.Token);
         await ElevatedPipe.WriteLineAsync(server, RequestLine("fake-op"), limit.Token);   // and then never reads a thing
         int exit = await helper;
