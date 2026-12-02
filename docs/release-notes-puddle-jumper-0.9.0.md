@@ -1,6 +1,6 @@
 # Puddle Jumper 0.9.0 (pre-release): draft release notes
 
-**Draft.** Written 2 Dec 2026 against main at bf491e4. Everything between the two rules below is the text for the release page; everything outside them is for whoever publishes it. A sentence marked `[to check]` depends on a check or a fix that is not done yet (named in `docs\release-puddle-jumper.md`): fix or test it, then take the marker out, or delete the sentence. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). "Snowflake" appears only as the name of the Tor Project's tool, and is kept out of titles and tags as a suggestion of the author, not a recorded decision: the owner can overrule it.
+**Draft.** Written 2 Dec 2026 against main at bf491e4; the installing section and the update claim were re-read on 3 Dec 2026 against main at 0488104. Everything between the two rules below is the text for the release page; everything outside them is for whoever publishes it. A sentence marked `[to check]` depends on a check or a fix that is not done yet (named in `docs\release-puddle-jumper.md`): fix or test it, then take the marker out, or delete the sentence. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). "Snowflake" appears only as the name of the Tor Project's tool, and is kept out of titles and tags as a suggestion of the author, not a recorded decision: the owner can overrule it.
 
 ---
 
@@ -11,6 +11,10 @@ Puddle Jumper helps people in countries that block Tor. It runs a Snowflake prox
 Puddle Jumper is free software (GNU General Public License, version 3 or later). It is not made or endorsed by the Tor Project, which owns the name Tor.
 
 **This is a pre-release and it is not code-signed.** Windows may show "Windows protected your PC" when you run it: choose More info, then Run anyway. A PC with Smart App Control switched on will block it, and Smart App Control has no exception for one program. `[to check against a downloaded copy]`
+
+### Installing it
+
+Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page after the welcome says that uninstalling does not remove the proxy (see Known limits). To update, install the next release's file over this one; to remove Puddle Jumper, use Windows' Settings, Apps. Puddle Jumper only sets the proxy up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check: nobody has run the installer yet]`
 
 ### What it does
 
@@ -55,12 +59,12 @@ What Puddle Jumper itself contacts: only the proxy on your own PC. It opens a we
 - **The speed limit** is a Windows rule for the proxy's own program. Whether it holds all of the proxy's traffic has not been measured. `[to check in step 8 of the release checklist]`
 - **No country figures** in this version.
 - **One proxy per PC, and it is named for Midway.** Puddle Jumper and the Midway app share one proxy: if Midway set one up, Puddle Jumper shows and controls that one, and Remove removes it. Windows lists it as "Midway Snowflake proxy". `[delete if the names change before release]`
-- **Remove the proxy before you uninstall Puddle Jumper**; the proxy is separate from the app and keeps running after the app is closed. `[to check against the installer]`
+- **Remove the proxy before you uninstall Puddle Jumper**: open it, press Settings, then "Remove the proxy". The proxy is separate from the app and keeps running after the app is closed, and uninstalling Puddle Jumper does not stop or remove it. The installer's first page says the same. `[to check on a real install and uninstall]`
 - **Tested on** Windows 11 on one PC, 64-bit; Windows 10 and other versions have not been tried. `[fill from the real-PC checks]`
 
 ### Check the download
 
-Each file's SHA-256 is in `SHA256SUMS.txt` on this page. In PowerShell: `Get-FileHash <file> -Algorithm SHA256`. `[add the values]`
+The SHA-256 of `PuddleJumper-win.msi` is in `SHA256SUMS.txt` on this page. In PowerShell: `Get-FileHash PuddleJumper-win.msi -Algorithm SHA256`. `[add the values]`
 
 ### Licence and source
 
@@ -92,7 +96,8 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Bridge advice | `TorOnPc.cs:53`; library help `proxy/main.go:39`; #125 |
 | What is kept: totals, a log of about 2 MB with addresses scrubbed, no visitor list, no country | `UPSTREAM.txt` (log capped at 2 x 1 MB, addresses scrubbed, never unsafe logging); `docs\proxy-host-facts.md`; `SnowflakeOperations.BundledGeoIpPin` is null |
 | Puddle Jumper writes no log or settings file; one Run value | A search of `src\PuddleJumper.App` and `src\Midway.Shell` finds no file write; `StartWithWindows.cs` |
-| Contacts only the proxy on this PC; links only when pressed; no update check | `SnowflakeProxy.cs` (`http://127.0.0.1`), `AboutWindow.xaml.cs` `Open`; no Velopack reference in any project (re-check at release) |
+| Contacts only the proxy on this PC; links only when pressed; no update check | `SnowflakeProxy.cs` (`http://127.0.0.1`), `AboutWindow.xaml.cs` `Open`; the app references Velopack for its install hooks only, with no update manager or source and the library told not to apply a package at start: test `NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue`, `docs\packaging-puddle-jumper.md` "Updates: absent, on purpose" (re-check at release) |
+| Installing: one MSI, for everyone, Program Files, one Start menu entry, no desktop icon, Windows may ask first, first page about the proxy; to update install over it; the refusal for a copy elsewhere | `tools\PjPack` (`PackPlan.cs`, `ReleaseInspector.cs`: `--instLocation PerMachine`, `--shortcuts StartMenuRoot`, `--msi --noPortable`, Setup.exe deleted), `tools\PjPack\InstallerReadme.txt`, `docs\packaging-puddle-jumper.md` "What the MSI does" (read from the MSI's tables, not run), `RefusalFixes.cs` |
 | LocalService, own identity, one privilege, folder administrators-only | `SnowflakeServiceCommands.cs` (`obj=`, `sidtype`, `privs`); `SnowflakeSetup.MakeFolder` (`AdminOnly.Check` in the lifecycle test) |
 | Four jobs, one at a time, undo newest first | `SnowflakeOperations.Allowlist`; `ElevatedRunner.cs`; `docs\elevated-helper.md` |
 | Library 2.15.4 unchanged; built twice to the same bytes; the pinned hash | `snowflake\host\UPSTREAM.txt`; `snowflake\build.ps1`; `.github\workflows\snowflake.yml`; `SnowflakeOperations.PinnedExeSha256` |

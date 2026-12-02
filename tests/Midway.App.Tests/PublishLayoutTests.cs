@@ -378,6 +378,41 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotEqual("none", p["DebugType"].ToLowerInvariant());
     }
 
+    // ---- what Windows shows for the helper: its file properties (#188) ----
+
+    [Theory]
+    [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj", "src/PuddleJumper.App/PuddleJumper.App.csproj", "Puddle Jumper")]
+    [InlineData("src/Midway.Elevated/Midway.Elevated.csproj", "src/Midway.App/Midway.App.csproj", "Midway")]
+    public void HelpersFilePropertiesNameTheAppTheyBelongTo(string helper, string app, string product)
+    {
+        Dictionary<string, string> h = Dotnet.Evaluate(helper, releasePublish: false, "Product", "AssemblyTitle", "Description", "Company", "Version", "Copyright");
+        Dictionary<string, string> a = Dotnet.Evaluate(app, releasePublish: false, "Product", "Company", "Version", "Copyright");
+        Assert.Equal(product, h["Product"]);
+        Assert.Equal(a["Product"], h["Product"]);                      // identical within a build (#98)
+        Assert.Equal(product + " setup helper", h["AssemblyTitle"]);   // the approval prompt's program name
+        Assert.Contains(product, h["Description"], StringComparison.Ordinal);
+        Assert.Equal("SGC Labs", h["Company"]);
+        Assert.Equal(a["Company"], h["Company"]);
+        Assert.Equal(a["Version"], h["Version"]);
+        Assert.Equal(a["Copyright"], h["Copyright"]);
+    }
+
+    [Fact]
+    public void ThePublishedHelperSaysWhoItIsInItsFileProperties()
+    {
+        FileVersionInfo helper = FileVersionInfo.GetVersionInfo(Path.Combine(fixture.Shipped, Helper));
+        FileVersionInfo app = FileVersionInfo.GetVersionInfo(Path.Combine(fixture.Shipped, App));
+        Assert.Equal("Puddle Jumper setup helper", helper.FileDescription);   // what Windows' approval prompt and Task Manager show
+        Assert.Equal("Puddle Jumper", helper.ProductName);
+        Assert.Equal("SGC Labs", helper.CompanyName);
+        Assert.False(string.IsNullOrWhiteSpace(helper.LegalCopyright));
+        Assert.Equal(app.ProductName, helper.ProductName);
+        Assert.Equal(app.CompanyName, helper.CompanyName);
+        Assert.Equal(app.FileVersion, helper.FileVersion);
+        Assert.Equal(app.ProductVersion, helper.ProductVersion);
+        Assert.Matches(@"^\d+\.\d+\.\d+\.\d+$", helper.FileVersion ?? string.Empty);
+    }
+
     // ---- nothing in it names the folder it was built in ----
 
     [Fact]
