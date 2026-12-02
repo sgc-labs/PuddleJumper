@@ -13,7 +13,8 @@
                                                       and SnowflakeOperations.PinnedExeSha256)
            snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
            snowflake\LICENSE-snowflake.txt            the proxy library's licence
-           snowflake\geoip, snowflake\geoip6          Tor's country lists, only when assets\geoip holds an approved pair (below)
+           snowflake\geoip, snowflake\geoip6,         Tor's country lists and their notice, only when assets\geoip holds an approved pair
+           snowflake\geoip-NOTICE.txt                 and the proxy program is in the layout (all copied by this file, below)
            LICENSE, THIRD-PARTY-NOTICES.md            the GPL and everyone else's licences (copied by PuddleJumper.App.csproj)
            THIRD-PARTY-NOTICES-dotnet.txt             the licences inside .NET's runtime, from the runtime pack the program was published with
 
@@ -31,6 +32,21 @@
     <PjGeoIpFolder Condition="'$(PjGeoIpFolder)' == ''">$(MSBuildThisFileDirectory)..\assets\geoip\</PjGeoIpFolder>
     <PjHelperProject>$(MSBuildThisFileDirectory)PuddleJumper.Elevated\PuddleJumper.Elevated.csproj</PjHelperProject>
   </PropertyGroup>
+
+  <!-- Tor's country lists: the one place that copies them, into the build output and the publish layout alike (snowflake\geoip, snowflake\geoip6 and
+       snowflake\geoip-NOTICE.txt, where the helper looks; docs\geoip-lists.md). Copied only when $(PjGeoIpFolder) holds the whole pair with its sums file,
+       which is also what Midway.Core embeds the pin from; GeoIpShippingTests fails a set that is half there, and a release publish checks the pair
+       (PJ0009 to PJ0011 below). A release layout made without the proxy program carries none of it: the lists are data nothing reads without the program. -->
+  <PropertyGroup>
+    <_PjShipGeoIp>false</_PjShipGeoIp>
+    <_PjShipGeoIp Condition="Exists('$(PjGeoIpFolder)geoip') And Exists('$(PjGeoIpFolder)geoip6') And Exists('$(PjGeoIpFolder)SHA256SUMS')">true</_PjShipGeoIp>
+    <_PjShipGeoIp Condition="'$(ReleasePublish)' == 'true' And !Exists('$(PjSnowflakeExe)')">false</_PjShipGeoIp>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(_PjShipGeoIp)' == 'true'">
+    <None Include="$(PjGeoIpFolder)geoip" Link="snowflake\geoip" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="$(PjGeoIpFolder)geoip6" Link="snowflake\geoip6" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="$(PjGeoIpFolder)NOTICE.txt" Link="snowflake\geoip-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('$(PjGeoIpFolder)NOTICE.txt')" />
+  </ItemGroup>
 
   <!-- the helper is built in the same pass as the app (so its packages are restored with the app's), and its output is not an app reference -->
   <ItemGroup Condition="'$(ReleasePublish)' == 'true'">
@@ -106,7 +122,7 @@
            Text="The country lists in $(PjGeoIpFolder) are not the pair named in its SHA256SUMS." />
   </Target>
 
-  <!-- After the app is published: the helper beside it, the proxy program and the lists in snowflake\ -->
+  <!-- After the app is published: the helper beside it, the proxy program in snowflake\ (the lists arrive with the app's own files: see the item group above) -->
   <Target Name="PjPublishLayout" AfterTargets="Publish" Condition="'$(ReleasePublish)' == 'true'">
     <PropertyGroup>
       <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
@@ -149,7 +165,6 @@
     <Copy SourceFiles="$(_PjNetPackDir)\THIRD-PARTY-NOTICES.TXT" DestinationFiles="$(_PjPublishDir)THIRD-PARTY-NOTICES-dotnet.txt" />
 
     <Copy SourceFiles="$(PjSnowflakeExe);$(PjSnowflakeNotices);$(PjSnowflakeLicence)" DestinationFolder="$(_PjPublishDir)snowflake\" Condition="'$(_PjHaveExe)' == 'true'" />
-    <Copy SourceFiles="$(PjGeoIpFolder)geoip;$(PjGeoIpFolder)geoip6" DestinationFolder="$(_PjPublishDir)snowflake\" Condition="'$(_PjHaveGeoIp)' == 'true'" />
   </Target>
 
 </Project>

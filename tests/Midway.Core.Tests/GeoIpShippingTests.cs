@@ -27,7 +27,7 @@ public sealed class GeoIpShippingTests
     {
         string root = folder.MakeDirectory("repo");
         _ = folder.MakeDirectory("repo", "assets");   // the tool makes assets\geoip, not the folder above it
-        foreach (string relative in new[] { ".gitignore", ".gitattributes", @"src\Midway.Core\Midway.Core.csproj", @"src\PuddleJumper.App\PuddleJumper.App.csproj", @"src\Midway.App\Midway.App.csproj" })
+        foreach (string relative in new[] { ".gitignore", ".gitattributes", @"src\Midway.Core\Midway.Core.csproj", @"src\PuddleJumper.App\PuddleJumper.App.csproj", @"src\PuddleJumper.Publish.targets", @"src\Midway.App\Midway.App.csproj" })
         {
             string target = Path.Combine(root, relative);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
@@ -196,9 +196,11 @@ public sealed class GeoIpShippingTests
         string root = MiniRoot(folder);
         File.WriteAllText(Path.Combine(root, "src", "Midway.Core", "Midway.Core.csproj"), "<Project />");
         File.WriteAllText(Path.Combine(root, "src", "PuddleJumper.App", "PuddleJumper.App.csproj"), "<Project />");
+        File.WriteAllText(Path.Combine(root, "src", "PuddleJumper.Publish.targets"), "<Project />");
         List<string> problems = GeoIpShipping.Problems(root);
         Assert.Contains(problems, p => p.Contains("does not embed assets\\geoip\\SHA256SUMS", StringComparison.Ordinal));
-        Assert.Contains(problems, p => p.Contains("does not copy assets\\geoip\\geoip6 to snowflake\\geoip6", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("PuddleJumper.Publish.targets does not copy assets\\geoip\\geoip6 to snowflake\\geoip6", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("does not import PuddleJumper.Publish.targets", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Contains("geoip-NOTICE.txt", StringComparison.Ordinal));
     }
 
