@@ -107,14 +107,8 @@ public sealed class ProxyListenersTests
         Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem(all, port, Environment.ProcessId + 1));
     }
 
-    [Fact]
-    public void AListenerOpenToTheNetworkIsFoundAsSuch()
-    {
-        using TcpListener listener = new(IPAddress.Any, 0);
-        listener.Start();
-        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
-        Assert.Equal("its port is open to more than this PC", ProxyListeners.Problem(ProxyListeners.Read(), port, Environment.ProcessId));
-    }
+    // A listener open to the network is found as such by the table tests above (0.0.0.0 and a real address). A live one is not opened here:
+    // a program that listens beyond the loopback makes Windows ask the person to allow it through the firewall, once for every test host.
 
     /// <summary>A one-page web server on the loopback, owned by this test's own process.</summary>
     private sealed class Page : IDisposable
