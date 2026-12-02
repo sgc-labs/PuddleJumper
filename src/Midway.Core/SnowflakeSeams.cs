@@ -48,6 +48,15 @@ public interface IProxyFiles
 
     /// <summary>Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.</summary>
     Task RemoveAsync(string root, CancellationToken cancel);
+
+    /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\Midway</c>) exists now.</summary>
+    bool ParentExists(string root);
+
+    /// <summary>
+    /// Removes the folder the proxy's folder goes in when it is empty (so a setup that made it, and failed, or a removal, leaves the PC as it
+    /// was found), and only then: never anything inside it, never a link, never a folder others can change. True when it was removed.
+    /// </summary>
+    bool RemoveEmptyParent(string root);
 }
 
 /// <summary>What a setup asks of the PC beyond services and files.</summary>

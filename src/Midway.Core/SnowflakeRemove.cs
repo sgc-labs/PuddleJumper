@@ -83,7 +83,11 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
             return Task.CompletedTask;
         }
 
-        private Task RemoveFolder(CancellationToken ct) => _hasRoot ? remove.Files.RemoveAsync(remove.Root, ct) : Task.CompletedTask;
+        private async Task RemoveFolder(CancellationToken ct)
+        {
+            if (_hasRoot) { await remove.Files.RemoveAsync(remove.Root, ct).ConfigureAwait(false); }
+            _ = remove.Files.RemoveEmptyParent(remove.Root);   // the folder above is taken away too when nothing else is in it (a setup that was cut short may have left it empty)
+        }
     }
 
     private IScRunner Sc => sc;

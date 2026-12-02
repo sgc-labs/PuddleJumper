@@ -18,8 +18,8 @@ public interface IProxyConf
 /// <summary>The proxy's own status page.</summary>
 public interface IProxyStatus
 {
-    /// <summary>The page as a reading, or null when the proxy does not answer.</summary>
-    Task<SnowflakeReading?> ReadAsync(int port, CancellationToken cancel);
+    /// <summary>The page as a reading, or null when the proxy does not answer, or when anything but the process <paramref name="processId"/> (the proxy's own) listens on the port.</summary>
+    Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel);
 }
 
 /// <summary>
@@ -248,7 +248,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             for (TimeSpan waited = TimeSpan.Zero; waited < TakeLimit; waited += TimeSpan.FromSeconds(1))
             {
                 await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
-                SnowflakeReading? reading = await op.Status.ReadAsync(_new.MetricsPort, ct).ConfigureAwait(false);
+                SnowflakeReading? reading = await op.Status.ReadAsync(_new.MetricsPort, _pid, ct).ConfigureAwait(false);
                 if (reading is null || !string.Equals(reading.SettingsSha256, wantSha, StringComparison.Ordinal)) { continue; }
                 if (_new.CapGB != _current.CapGB && reading.CapKB != (long)_new.CapGB * 1_000_000) { continue; }   // KB means 1000 bytes (docs/proxy-host-facts.md)
                 return true;
@@ -309,5 +309,11 @@ public sealed class ProxyConfFile : IProxyConf
 public sealed class ProxyStatusReader : IProxyStatus
 {
     /// <inheritdoc />
-    public Task<SnowflakeReading?> ReadAsync(int port, CancellationToken cancel) => SnowflakeProxy.FetchAsync(port, cancel);
+    public Task<SnowflakeReading?> ReadAsync(int port, int processId, CancellationToken cancel)
+    {
+        string? problem;
+        try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, processId); }
+        catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
+        return problem is null ? SnowflakeProxy.FetchAsync(port, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
+    }
 }
