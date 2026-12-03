@@ -109,7 +109,14 @@ internal static partial class AppUninstall
     {
         if (!IsProductCode(productCode)) { throw new ArgumentException("Not a product code.", nameof(productCode)); }
         // "runas" is Windows' permission question: removing a package for everyone needs it, and the app itself never runs as an administrator.
-        return new ProcessStartInfo(Path.Combine(systemDirectory, "msiexec.exe"), "/x " + productCode) { UseShellExecute = true, Verb = "runas" };
+        // "/passive" is Windows Installer's progress bar with nothing to answer: the person has already said yes twice (this app's question and
+        // Windows' permission), so the installer's own "Are you sure you want to uninstall this product?" is not asked a third time. It is not
+        // the silent switch: the elevation is the same, and the progress bar stays so the person sees it working. With the progress-only window the "files in use"
+        // question is not asked either (not run on a real install yet: #226); the app ends at once after starting this, so its own files are
+        // not held. "/norestart" means Windows Installer never restarts the PC by itself: a result of 3010 (restart needed)
+        // is left for Windows to say. The app does not wait for the installer, so it never sees an exit code (3010 or 1602, cancelled): the
+        // installer carries on after the app has ended, and a cancelled removal leaves the app installed for the person to open again.
+        return new ProcessStartInfo(Path.Combine(systemDirectory, "msiexec.exe"), "/x " + productCode + " /passive /norestart") { UseShellExecute = true, Verb = "runas" };
     }
 
     /// <summary>Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.</summary>
