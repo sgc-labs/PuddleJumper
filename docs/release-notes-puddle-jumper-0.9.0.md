@@ -14,7 +14,7 @@ Puddle Jumper is free software (GNU General Public License, version 3 or later).
 
 ### Installing it
 
-Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page after the welcome says that uninstalling does not remove the proxy (see Known limits). To update, install the next release's file over this one; to remove Puddle Jumper, use Windows' Settings, Apps. Puddle Jumper only sets the proxy up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check: nobody has run the installer yet]`
+Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. To update, install the next release's file over this one; to remove Puddle Jumper, use Windows' Settings, Apps. Puddle Jumper only sets the proxy up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check: nobody has run the installer yet]`
 
 ### What it does
 
@@ -60,7 +60,7 @@ What Puddle Jumper itself contacts: only the proxy on your own PC. It opens a we
 - **No country figures** in this version.
 - **One proxy per PC, and it is named for Midway.** Puddle Jumper and the Midway app share one proxy: if Midway set one up, Puddle Jumper shows and controls that one, and Remove removes it. Windows lists it as "Midway Snowflake proxy". `[delete if the names change before release]`
 - **Remove both at once**: in the installed Puddle Jumper, press Settings, then "Remove the proxy and Puddle Jumper". It asks first, removes the proxy, and then Windows removes Puddle Jumper (if it cannot start that, it opens Windows' list of installed apps and says what to press). `[to check on a real install]`
-- **Or remove the proxy before you uninstall Puddle Jumper yourself**: open it, press Settings, then "Remove the proxy". The proxy is separate from the app and keeps running after the app is closed, and uninstalling Puddle Jumper does not stop or remove it. The installer's first page says the same. `[to check on a real install and uninstall]`
+- **Or remove Puddle Jumper from Windows' list of apps**: that also stops sharing and removes the settings and files Puddle Jumper made. Updating to a newer version keeps sharing as it is. `[to check on a real install, upgrade and uninstall: the removal is built (#222) and was run only in a container with a stand-in service; the installer's first page still says the old thing until its text is changed]`
 - **Tested on** Windows 11 on one PC, 64-bit; Windows 10 and other versions have not been tried. `[fill from the real-PC checks]`
 
 ### Check the download
