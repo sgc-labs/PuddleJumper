@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>One plain sentence on what the proxy is doing, and when it is not working, the next step.</summary>
 /// <param name="Level">How much attention it asks for.</param>

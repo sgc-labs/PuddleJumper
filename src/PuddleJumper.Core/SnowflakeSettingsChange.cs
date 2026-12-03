@@ -3,7 +3,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>The proxy's settings file, read and replaced through one handle, never by a path the service account could swap.</summary>
 public interface IProxyConf

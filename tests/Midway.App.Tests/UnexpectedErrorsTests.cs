@@ -3,7 +3,7 @@
 using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
-using Midway.TestSupport;
+using Sgc.TestSupport;
 using PuddleJumper.App;
 
 namespace Midway.App.Tests;

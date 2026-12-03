@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
-using Midway.Core;
-using Midway.TestSupport;
+using Sgc.Core;
+using Sgc.TestSupport;
 using PjMain = PuddleJumper.App.MainWindow;
 
 namespace Midway.App.Tests;

@@ -265,7 +265,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void TheSentencesSayOnlyWhatTheReportReallyHolds()
     {
-        // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Midway.Core.Tests (the shared library keeps those).
+        // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("no folders, account or computer names or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);

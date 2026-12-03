@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.Json;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// Takes away a Snowflake proxy Midway set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its

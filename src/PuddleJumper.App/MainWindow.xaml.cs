@@ -9,8 +9,8 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using System.Windows.Threading;
-using Midway.Core;
-using Midway.Shell;
+using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 

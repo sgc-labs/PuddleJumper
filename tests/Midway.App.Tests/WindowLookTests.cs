@@ -5,8 +5,8 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using Midway.Core;
-using Midway.Shell;
+using Sgc.Core;
+using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
@@ -22,7 +22,7 @@ public sealed partial class WindowLookTests
 {
     private static readonly Looks.Theme[] Themes = [Looks.Theme.Light, Looks.Theme.Dark];
     private static readonly bool[] HighOrNot = [true, false];
-    private static readonly string[] SourceDirs = ["src/PuddleJumper.App", "src/Midway.Shell"];
+    private static readonly string[] SourceDirs = ["src/PuddleJumper.App", "src/Sgc.Shell"];
 
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 

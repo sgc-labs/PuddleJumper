@@ -3,7 +3,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// How a Snowflake proxy is laid out on disk and how Midway recognises its own (port of Get-SnowflakeImagePath, the midway-setup.txt marker

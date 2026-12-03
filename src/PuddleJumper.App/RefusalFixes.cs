@@ -5,8 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
-using Midway.Core;
-using Midway.Shell;
+using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 

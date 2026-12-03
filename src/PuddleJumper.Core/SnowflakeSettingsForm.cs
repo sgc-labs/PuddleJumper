@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.Json;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// What the settings window holds while the person edits: the proxy's settings as choices a beginner understands (a limit on people at

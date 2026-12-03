@@ -291,14 +291,14 @@ public sealed class PjAboutWindowTests
     {
         // the tile is #1E2227 and Windows' high contrast window colour can be #202020: without an outline the tile's edge is invisible (#197)
         System.Windows.Media.Color text = SystemColors.WindowTextColor;
-        using (Midway.Shell.Contrast.Force(true))
+        using (Sgc.Shell.Contrast.Force(true))
         {
             PjAbout w = Moving(() => true);
             List<System.Windows.Media.Color> edge = EdgePixels(w);
             Assert.True(edge.Any(c => Near(c, text)), "no pixel across the tile's edge is the text colour " + text + ": " + string.Join(" ", edge));
             w.Close();
         }
-        using (Midway.Shell.Contrast.Force(false))
+        using (Sgc.Shell.Contrast.Force(false))
         {
             PjAbout w = Moving(() => true);
             Assert.DoesNotContain(EdgePixels(w), c => Near(c, text));   // outside high contrast the rim is the logo's own dark grey
@@ -309,14 +309,14 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void TheLogoIsDrawnAgainWhenHighContrastIsSwitchedWhileTheWindowIsOpen() => Sta.Run(() =>
     {
-        using (Midway.Shell.Contrast.Force(false))
+        using (Sgc.Shell.Contrast.Force(false))
         {
             PjAbout w = Moving(() => true);
             w.Show();
             PuddleJumper.App.PuddleJumperMark before = w.Mark!;
             SettingChanged(w, nameof(SystemParameters.HighContrast));
             Assert.Same(before, w.Mark);   // nothing changed: not drawn again
-            using (Midway.Shell.Contrast.Force(true))
+            using (Sgc.Shell.Contrast.Force(true))
             {
                 SettingChanged(w, nameof(SystemParameters.HighContrast));
                 Assert.NotSame(before, w.Mark);

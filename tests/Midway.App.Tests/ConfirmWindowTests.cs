@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using Midway.Shell;
+using Sgc.Shell;
 using PjConfirm = PuddleJumper.App.ConfirmWindow;
 
 namespace Midway.App.Tests;

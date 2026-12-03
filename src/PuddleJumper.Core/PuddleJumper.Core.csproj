@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- What only Puddle Jumper uses: the proxy's setup, settings, removal, status, country lists and tray model (issue #208). It references the
-       shared library (Midway.Core) and no other app; Midway.Core and Midway.Shell reference nothing from here. -->
+       shared library (Sgc.Core) and no other app; Sgc.Core and Sgc.Shell reference nothing from here. -->
   <ItemGroup>
-    <ProjectReference Include="..\Midway.Core\Midway.Core.csproj" />
+    <ProjectReference Include="..\Sgc.Core\Sgc.Core.csproj" />
   </ItemGroup>
 
   <ItemGroup>

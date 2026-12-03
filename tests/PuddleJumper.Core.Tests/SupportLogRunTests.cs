@@ -15,7 +15,7 @@ public sealed class SupportLogRunTests
     /// <summary>Everything a log must never hold, in the places the helper meets free text: names, steps' sentences, exception messages.</summary>
     private static readonly string[] Hostile =
     [
-        "alice", "DESKTOP-ALICE", "S-1-5-21", "1001", "192.168.1.5", "8080", "10.0.0.7", "2001:db8", "secret.txt", "hunter2", "Midway-Core-Tests", "Users", "Windows\\", "C:\\",
+        "alice", "DESKTOP-ALICE", "S-1-5-21", "1001", "192.168.1.5", "8080", "10.0.0.7", "2001:db8", "secret.txt", "hunter2", "Sgc-Core-Tests", "Users", "Windows\\", "C:\\",
     ];
 
     private const string HostileText = @"C:\Users\<you>\secret.txt of user alice as S-1-5-21-111-222-333-1001 on DESKTOP-ALICE at 192.168.1.5:8080 / 10.0.0.7 / 2001:db8::1 password hunter2";

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// A file read from a place only administrators can change: the file and every folder above it, checked, then opened through a

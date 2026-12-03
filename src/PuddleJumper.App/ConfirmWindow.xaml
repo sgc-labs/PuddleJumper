@@ -1,7 +1,7 @@
 <Window x:Class="PuddleJumper.App.ConfirmWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:shell="clr-namespace:Midway.Shell;assembly=Midway.Shell"
+        xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         Title="Puddle Jumper" Width="460" SizeToContent="Height" MinWidth="380" MinHeight="170"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         UseLayoutRounding="True" SnapsToDevicePixels="True" FontFamily="Segoe UI" shell:TextScale.FontSize="14" shell:TextScale.Grows="True"

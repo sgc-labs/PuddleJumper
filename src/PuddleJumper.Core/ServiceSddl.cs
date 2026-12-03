@@ -3,7 +3,7 @@
 using System.Security.AccessControl;
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// A service's permissions (SDDL) with the person's account given exactly what Midway's setup gives it (port of Get-RestartSddl and

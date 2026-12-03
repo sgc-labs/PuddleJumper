@@ -5,8 +5,8 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
-using Midway.Core;
-using Midway.Shell;
+using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 

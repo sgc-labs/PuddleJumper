@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.Json;
 using System.Windows;
-using Midway.Core;
+using Sgc.Core;
 using PuddleJumper.App;
 
 namespace Midway.App.Tests;

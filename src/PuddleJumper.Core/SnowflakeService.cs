@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>The few things done to a Snowflake proxy's service through sc.exe, each with the waiting and the exit codes sorted out.</summary>
 public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationToken, Task>? delay = null)

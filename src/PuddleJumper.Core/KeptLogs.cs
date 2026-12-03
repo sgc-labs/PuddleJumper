@@ -3,7 +3,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// Deleting what Puddle Jumper's side keeps for finding out why something went wrong (issue #202): the proxy's log and crash log in its data

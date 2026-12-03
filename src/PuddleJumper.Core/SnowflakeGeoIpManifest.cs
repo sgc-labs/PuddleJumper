@@ -3,11 +3,11 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// The list of the pair of country lists that come with the app: <c>assets\geoip\SHA256SUMS</c>, in the form sha256sum writes it
-/// (64 lowercase hex digits, two spaces, the file name), with exactly the two lists in it. It is embedded in <c>Midway.Core</c> at
+/// (64 lowercase hex digits, two spaces, the file name), with exactly the two lists in it. It is embedded in <c>Sgc.Core</c> at
 /// build time when the file is in the repository, and it is what <see cref="SnowflakeOperations.BundledGeoIpPin"/> is read from: no
 /// manifest, no pin, and the app's own copies of the lists are never used. The extraction tool (tools\GeoIpExtract) writes it with
 /// <see cref="Write"/>, so the one place that knows the form is here.

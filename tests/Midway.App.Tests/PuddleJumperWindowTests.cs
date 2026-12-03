@@ -3,7 +3,7 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
-using Midway.Core;
+using Sgc.Core;
 using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace Midway.App.Tests;

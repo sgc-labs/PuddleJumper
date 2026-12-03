@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <!-- The tests of what only Puddle Jumper uses (issue #208): the proxy's setup, settings, removal, status, country lists and tray model, and the tool
-       that writes the country lists. They moved here from Midway.Core.Tests, which keeps what the apps share. -->
+       that writes the country lists. They moved here from Sgc.Core.Tests, which keeps what the apps share. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
   </PropertyGroup>
@@ -23,16 +23,16 @@
 
   <ItemGroup>
     <!-- helpers the shared library's tests have too (the checkout's root, a folder of the test's own, the pipe's peers), compiled in as they are -->
-    <Compile Include="..\Midway.Core.Tests\Support\RepoRoot.cs" Link="Support\Shared\RepoRoot.cs" />
-    <Compile Include="..\Midway.Core.Tests\Support\TestFolder.cs" Link="Support\Shared\TestFolder.cs" />
-    <Compile Include="..\Midway.Core.Tests\Support\FakePeers.cs" Link="Support\Shared\FakePeers.cs" />
-    <Compile Include="..\Midway.Core.Tests\Support\MemoryStore.cs" Link="Support\Shared\MemoryStore.cs" />
+    <Compile Include="..\Sgc.Core.Tests\Support\RepoRoot.cs" Link="Support\Shared\RepoRoot.cs" />
+    <Compile Include="..\Sgc.Core.Tests\Support\TestFolder.cs" Link="Support\Shared\TestFolder.cs" />
+    <Compile Include="..\Sgc.Core.Tests\Support\FakePeers.cs" Link="Support\Shared\FakePeers.cs" />
+    <Compile Include="..\Sgc.Core.Tests\Support\MemoryStore.cs" Link="Support\Shared\MemoryStore.cs" />
   </ItemGroup>
 
   <ItemGroup>
     <Using Include="Xunit" />
-    <Using Include="Midway.Core" />
-    <Using Include="Midway.Core.Tests" />
+    <Using Include="Sgc.Core" />
+    <Using Include="Sgc.Core.Tests" />
   </ItemGroup>
 
   <ItemGroup>

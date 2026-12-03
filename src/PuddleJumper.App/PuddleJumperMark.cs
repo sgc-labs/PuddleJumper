@@ -6,7 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Shapes;
-using Midway.Shell;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 

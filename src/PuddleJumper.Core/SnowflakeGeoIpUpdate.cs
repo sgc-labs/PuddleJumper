@@ -3,7 +3,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// Puts the lists that tell which country each visitor is in (geoip and geoip6) into a proxy that has none, or a newer pair into one

@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>What pausing or continuing the proxy's Windows service came to.</summary>
 public enum ControlResult

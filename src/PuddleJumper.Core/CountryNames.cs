@@ -3,7 +3,7 @@
 using System.Collections.Frozen;
 using System.Globalization;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>Connections from one country, as the proxy counts them (issue #184).</summary>
 /// <param name="Code">The country's two-letter code as the proxy's list gives it (upper case), or <see cref="CountryNames.Unknown"/>.</param>

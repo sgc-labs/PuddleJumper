@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.IO;
-using Midway.Core;
+using Sgc.Core;
 using PuddleJumper.App;
 
 namespace Midway.App.Tests;
@@ -123,8 +123,8 @@ public sealed class AppShellTests
         Assert.False(AppShell.StartsInTray(["--other", "tray", "-tray"]));
         Assert.True(AppShell.StartsInTray(["--other", "--tray"]));
         Assert.False(AppShell.StartsInTray([]));
-        Assert.Equal("--tray", Midway.Core.StartWithWindows.TrayArgument);   // the argument the sign-in command carries
-        Assert.EndsWith(" --tray", Midway.Core.StartWithWindows.CommandFor(@"C:\x\PuddleJumper.exe"), StringComparison.Ordinal);
+        Assert.Equal("--tray", Sgc.Core.StartWithWindows.TrayArgument);   // the argument the sign-in command carries
+        Assert.EndsWith(" --tray", Sgc.Core.StartWithWindows.CommandFor(@"C:\x\PuddleJumper.exe"), StringComparison.Ordinal);
     }
 
     [Fact]

@@ -3,7 +3,7 @@
 using System.Text.RegularExpressions;
 using System.Globalization;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>What the Snowflake host says it is doing (midway_snowflake_state).</summary>
 public enum ProxyState

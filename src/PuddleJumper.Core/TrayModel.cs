@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>What a tray menu entry does.</summary>
 public enum TrayCommand

@@ -5,7 +5,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using Microsoft.Win32;
-using Midway.Core;
+using Sgc.Core;
 
 namespace PuddleJumper.App;
 

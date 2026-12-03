@@ -9,8 +9,8 @@ using System.Windows.Automation.Provider;
 using System.Windows.Controls;
 using H.NotifyIcon;
 using System.Windows.Controls.Primitives;
-using Midway.Core;
-using Midway.Shell;
+using Sgc.Core;
+using Sgc.Shell;
 using PuddleJumper.App;
 
 namespace Midway.App.Tests;

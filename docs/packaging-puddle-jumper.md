@@ -14,7 +14,7 @@ dotnet run -c Release --project tools\PjPack -- pack
 
 The first line restores `vpk` 1.2.161 from `.config\dotnet-tools.json` (nuget.org, or this PC's NuGet cache). The second publishes the layout below. The third packs it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish` and `--out` change what it reads and writes; the version is the one in `Directory.Build.props`). The release files are then in `dist\PuddleJumper\releases`; **only `PuddleJumper-win.msi` is published** (`PjPack` deletes Setup.exe and never makes Portable.zip; why is below).
 
-Give `ArtifactsPath` a full path, as above: a relative one is resolved from each project's own folder, which leaves a `dist` folder with generated `.cs` files inside `src\Midway.Core`, `src\PuddleJumper.Core` and the others, and the next build then fails on duplicate attributes. (Found when this page's earlier command, which was relative, was run.)
+Give `ArtifactsPath` a full path, as above: a relative one is resolved from each project's own folder, which leaves a `dist` folder with generated `.cs` files inside `src\Sgc.Core`, `src\PuddleJumper.Core` and the others, and the next build then fails on duplicate attributes. (Found when this page's earlier command, which was relative, was run.)
 
 `tests\check.ps1 -Publish` runs the publish into `.publish-check\` and runs what it made; `-Pack` does the same publish and then the pack and the checks into `.pack-check\`, and deletes both.
 

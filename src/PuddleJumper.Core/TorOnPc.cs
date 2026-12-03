@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.RegularExpressions;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>A Windows service that runs tor.exe: its name, the torrc it was told to use, the torrc's text (null when there is none or it could not be read in full) and the path of its tor.exe.</summary>
 /// <param name="Name">The service's name.</param>

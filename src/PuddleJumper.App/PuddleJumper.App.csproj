@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Midway.Core\Midway.Core.csproj" />
+    <ProjectReference Include="..\Sgc.Core\Sgc.Core.csproj" />
     <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />
-    <ProjectReference Include="..\Midway.Shell\Midway.Shell.csproj" />
+    <ProjectReference Include="..\Sgc.Shell\Sgc.Shell.csproj" />
   </ItemGroup>
 
   <ItemGroup>

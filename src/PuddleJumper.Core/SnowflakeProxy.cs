@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Http;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// Finds the local Snowflake proxy and asks it how it is. The proxy's settings are in a folder only administrators

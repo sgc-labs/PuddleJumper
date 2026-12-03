@@ -6,7 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
-using Midway.Shell;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 
@@ -175,11 +175,11 @@ public partial class AboutWindow : Window
     /// <summary>Asks the person where to save the report, offering a name; the path chosen, or null when they cancel. The real one is Windows' own save box.</summary>
     internal Func<string, string?>? ChooseFile { get; set; }
 
-    /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Midway.Core.AdminOnly.CheckChain"/>).</summary>
+    /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Sgc.Core.AdminOnly.CheckChain"/>).</summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
     /// <summary>True when the person turned logs off in Settings (issue #202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
-    internal Func<bool> LogsAreOff { get; set; } = () => Midway.Core.SnowflakeLogChoice.TurnedOff(Midway.Core.SnowflakeProxy.ConfPath);
+    internal Func<bool> LogsAreOff { get; set; } = () => Sgc.Core.SnowflakeLogChoice.TurnedOff(Sgc.Core.SnowflakeProxy.ConfPath);
 
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;

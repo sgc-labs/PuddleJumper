@@ -7,7 +7,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>The Application event log sources in the real registry. Needs an elevated process to change anything.</summary>
 public sealed partial class RegistryEventSources : IEventSources

@@ -3,7 +3,7 @@
 using System.Text;
 using System.Text.Json;
 
-namespace Midway.Core;
+namespace Sgc.Core;
 
 /// <summary>
 /// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1). Each step is undone, newest
