@@ -7,7 +7,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>How a Snowflake proxy is laid out, and how Midway recognises its own and the one exe it will install (issue #125).</summary>
 public sealed class SnowflakeLayoutTests
 {
-    private const string Sha = "58c35a200d5aacc148f909e453ce024d9fd64e5a6c9fe8e145182f71ef4971ab";
+    private const string Sha = "acad856b7fa1685ba01f673a84387061119968b193fbd36045151d440779975e";
 
     [Fact]
     public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()

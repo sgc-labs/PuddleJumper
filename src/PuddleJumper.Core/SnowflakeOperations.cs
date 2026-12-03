@@ -6,7 +6,7 @@ namespace Sgc.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one midway-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "58c35a200d5aacc148f909e453ce024d9fd64e5a6c9fe8e145182f71ef4971ab";
+    public const string PinnedExeSha256 = "acad856b7fa1685ba01f673a84387061119968b193fbd36045151d440779975e";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
