@@ -1,0 +1,42 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.SetupNoticeMock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+             Width="480">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- The setup notice: what is shared, and with whom, in three short lines before anything is shared; the exact wording is one tap away. -->
+    <StackPanel>
+        <d:BrandHeader x:Name="AHeader" Style="{StaticResource Brand.Style.Header}" Title="Puddle Jumper" />
+        <StackPanel Margin="28,28,28,0">
+            <TextBlock x:Name="AHeading" Text="Set up Puddle Jumper?" Style="{StaticResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
+            <TextBlock x:Name="ALine1" Text="People whose internet is censored will connect through this PC." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,14,0,0" />
+            <TextBlock x:Name="ALine2" Text="They can see this PC's network address. What they send passes through, and you never see it." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
+            <TextBlock x:Name="ALine3" Text="Up to 10 at once. It starts with Windows. Pause or remove it any time." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
+            <Expander x:Name="AExact" Header="Exactly what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Text="Puddle Jumper uses Snowflake, a small program from the Tor Project. Someone whose internet is censored connects through your internet connection for a little while, then moves on." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="People you help can see this PC's network address. So can the Tor Project's servers Snowflake talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="What people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="It starts with 10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="Sharing starts by itself a short while after Windows starts, whether or not Puddle Jumper is open. To stop it for now, press Pause sharing. To take it off this PC, open Settings and choose Remove." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Text="Windows will ask for your permission next." />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+        <Border Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
+            <WrapPanel HorizontalAlignment="Right">
+                <Button x:Name="ACancel" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Cancel" IsCancel="True" Margin="0,0,10,0"
+                        AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
+                <Button x:Name="ASetUp" Style="{StaticResource Brand.Style.Button.Primary}" Content="Set up" IsDefault="True"
+                        AutomationProperties.HelpText="Sets up Puddle Jumper as described above. Windows asks your permission next." />
+            </WrapPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

@@ -1,0 +1,29 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.ProgressMock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+             Width="440">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- The window shown while Windows' permission and the helper's steps are under way: the step in words, the bar, and no button until it ends. -->
+    <StackPanel>
+        <StackPanel Margin="28,32,28,24">
+            <d:StatusHero x:Name="AHero" Style="{StaticResource Brand.Style.Hero}" Margin="0,0,0,24" Visibility="Collapsed" />
+            <TextBlock x:Name="ASay" Style="{StaticResource Brand.Style.Text.Subtitle}" AutomationProperties.LiveSetting="Polite" />
+            <ProgressBar x:Name="ABar" Style="{StaticResource Brand.Style.ProgressBar}" Margin="0,16,0,0" AutomationProperties.Name="Progress" />
+        </StackPanel>
+        <Border x:Name="AButtons" Style="{StaticResource Brand.Style.FooterBar}" Visibility="Collapsed">
+            <WrapPanel HorizontalAlignment="Right">
+                <Button x:Name="AFix" Style="{StaticResource Brand.Style.Button.Primary}" Content="Fix it" Margin="0,0,10,0" Visibility="Collapsed"
+                        AutomationProperties.HelpText="Fixes what the message says." />
+                <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" AutomationProperties.HelpText="Closes this window." />
+            </WrapPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

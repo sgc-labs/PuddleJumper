@@ -1,0 +1,46 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.TrayMock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- The tray's menu, its tooltip and the note Windows shows when the window is closed to the tray. The menu is the app's own (a WPF context menu in the
+         brand's surface); the tooltip and the note are Windows' to draw, so only their words are ours. -->
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
+        <ContentControl x:Name="AMenuHost" Margin="0,0,28,0" VerticalAlignment="Top" IsTabStop="False">
+            <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="12" Padding="0,6" SnapsToDevicePixels="True">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="18" ShadowDepth="4" Direction="270" Color="Black" Opacity="{DynamicResource Brand.ShadowOpacity}" />
+                </Border.Effect>
+                <StackPanel Width="272">
+                    <MenuItem x:Name="AOpen" Header="Open Puddle Jumper" Style="{StaticResource Brand.Style.MenuItem}" />
+                    <MenuItem x:Name="APause" Header="Pause sharing" Style="{StaticResource Brand.Style.MenuItem}" />
+                    <MenuItem x:Name="ASettings" Header="Settings" Style="{StaticResource Brand.Style.MenuItem}" />
+                    <MenuItem x:Name="AAbout" Header="About Puddle Jumper" Style="{StaticResource Brand.Style.MenuItem}" />
+                    <Separator Style="{StaticResource Brand.Style.MenuSeparator}" />
+                    <MenuItem x:Name="AStartup" Header="Start when I sign in to Windows" IsCheckable="True" IsChecked="True" Style="{StaticResource Brand.Style.MenuItem}" />
+                    <MenuItem x:Name="AExit" Header="Close Puddle Jumper" Style="{StaticResource Brand.Style.MenuItem}" />
+                </StackPanel>
+            </Border>
+        </ContentControl>
+        <StackPanel Width="300" VerticalAlignment="Top">
+            <TextBlock Text="Tooltip, drawn by Windows" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,0,0,6" />
+            <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="6" Padding="10,6" HorizontalAlignment="Left">
+                <TextBlock x:Name="ATip" Text="Puddle Jumper - Helping 3 people" Style="{StaticResource Brand.Style.Text.Body}" />
+            </Border>
+            <TextBlock Text="Note, drawn by Windows" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,24,0,6" />
+            <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                <StackPanel>
+                    <TextBlock Text="Puddle Jumper" Style="{StaticResource Brand.Style.Text.Body}" FontWeight="SemiBold" />
+                    <TextBlock x:Name="ANote" Text="Still here in the tray. Sharing carries on by itself." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </StackPanel>
+</UserControl>
