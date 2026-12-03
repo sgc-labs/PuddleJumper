@@ -13,7 +13,9 @@ public partial class SettingsMock : UserControl
     public SettingsMock(bool notesOpen = false)
     {
         InitializeComponent();
+        ASpeedNote.Text = SettingsWindow.SpeedNoteText;   // the notes that are long are the window's own words, not a second copy of them
+        ALogsNote.Text = SettingsWindow.LogsNoteText;
         if (!notesOpen) { return; }
-        foreach (ToggleButton info in new[] { APeopleInfo, AMonthInfo, ASpreadInfo }) { info.IsChecked = true; }
+        foreach (ToggleButton info in new[] { APeopleInfo, AMonthInfo, ASpreadInfo, ASpeedInfo, ALogsInfo, ACountryInfo }) { info.IsChecked = true; }
     }
 }

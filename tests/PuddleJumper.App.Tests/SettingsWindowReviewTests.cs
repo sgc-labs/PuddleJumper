@@ -1,0 +1,499 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using Sgc.Core;
+using Sgc.Shell;
+using Sgc.TestSupport;
+
+namespace PuddleJumper.App.Tests;
+
+// What the strict review of the Settings window asked for (issues #225, #233, #242, #244): the update while it was open, the button that updates sharing, the facts a person
+// needs on show and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
+public sealed partial class SettingsWindowTests
+{
+    private static readonly string[] UpdateFacts = ["a few seconds", "reconnects", "paused, it runs for up to 30 seconds before it is paused again", "Windows asks for your permission next"];
+
+    private static string AccessName(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
+
+    private static string HelpOf(DependencyObject e) => System.Windows.Automation.AutomationProperties.GetHelpText(e);
+
+    // ---- issue 225: this copy was replaced by an upgrade while it was open
+
+    [Fact]
+    public void WhileThisCopyIsStillTheOneOnDiskNothingIsSaidEverythingGoesAheadAndItWasLookedAtAwayFromTheWindowsThread() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.Version.Asked >= 1 && p.SharingReads >= 1));   // looked at as it opened
+        w.APause.IsChecked = false;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Single(p.Saved);
+        Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
+    });
+
+    [Fact]
+    public void TheWindowAsksTheRealCheckOfThisProgramByDefaultAndTheAppRemembersTheProgramFirstThing() => Sta.Run(() =>
+    {
+        SettingsWindow w = new(Now, 0);
+        Assert.Same(ThisProgram.Check, w.ProgramCheck);   // not a stand-in that never finds anything
+        w.Close();
+        MainWindow main = new();
+        Assert.Same(ThisProgram.Check, main.ProgramCheck);
+        main.Close();
+        string start = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
+        int remember = start.IndexOf("ThisProgram.Remember()", StringComparison.Ordinal);
+        Assert.True(remember > 0, "the app does not note its program file when it starts");
+        Assert.True(remember < start.IndexOf("base.OnStartup(e)", StringComparison.Ordinal), "it is noted after other things have started");
+    });
+
+    [Fact]
+    public void AReplacedCopyIsSaidWhenTheWindowOpensWithOneButtonThatOpensTheNewVersionAndTheKeyboardIsOnIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        p.Version.Replaced = true;
+        SettingsWindow w = Make(p);
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
+        Assert.Equal("Puddle Jumper was updated while it was open. Open the new version to make changes.", w.AStaleText.Text);
+        Assert.DoesNotContain("newer", w.AStaleText.Text, StringComparison.Ordinal);
+        Assert.Contains(w.AStaleText, said);   // announced
+        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Assertive, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AStaleText));
+        Assert.Equal("Open the new version", AccessName(w.AOpenNew));
+        Assert.False(string.IsNullOrWhiteSpace(HelpOf(w.AOpenNew)));
+        Assert.False(InsideScroller(w.AStale));   // never out of sight
+        Assert.Same(w.AOpenNew, Looks.Focused(w));   // below the scrolling part: Tab would take fourteen stops to get there
+        Click(w.AOpenNew);
+        Assert.Equal(1, p.Opened);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Remove")]
+    [InlineData("Remove Puddle Jumper")]
+    [InlineData("Delete logs")]
+    [InlineData("Countries")]
+    [InlineData("Update sharing")]
+    public void WithTheCopyReplacedNoChangeIsStartedNothingIsAskedAndTheKeyboardGoesToTheButtonThatFixesIt(string which) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true), Sharing = SharingProgramState.UpdateReady };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Settle(Looked(w));
+        Assert.True(Sta.Until(() => p.SharingReads >= 1 && w.AUpdate.Visibility == Visibility.Visible));
+        p.Version.Replaced = true;   // an upgrade ran while the window was open
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            switch (which)
+            {
+                case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
+                case "Remove": Click(w.ARemove); break;
+                case "Remove Puddle Jumper": w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); Click(w.ARemoveAll); break;
+                case "Delete logs": w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); break;
+                case "Update sharing": Click(w.AUpdateNow); break;
+                default: Click(w.ACountryButton); break;
+            }
+            Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
+            Assert.Contains(w.AStaleText, said);
+        }
+        Assert.Same(w.AOpenNew, Looks.Focused(w));
+        Assert.Empty(p.Asked);                 // no question the person could not follow through on
+        Assert.Empty(p.Saved);
+        Assert.Empty(p.HelperRuns);
+        Assert.Equal(0, p.Removed);
+        Assert.Equal(0, p.CountryRuns);
+        Assert.False(p.Closed);
+        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and the window is not left busy
+        w.Close();
+    });
+
+    [Fact]
+    public void ASaveWithNothingChangedStillJustClosesWhateverIsInstalled() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        p.Version.Replaced = true;
+        SettingsWindow w = Make(p);
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Empty(p.Saved);
+        Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
+    });
+
+    [Fact]
+    public void TheLookAtTheProgramFileIsNotMadeOnTheCallersThreadAndSaysReplacedOnlyWhenTheFileChanged() => Sta.Run(() =>
+    {
+        int ui = Environment.CurrentManagedThreadId;
+        ReadsOnThread reader = new();
+        RunningProgram program = RunningProgram.Remember(System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-test", "PuddleJumper.App.exe"), reader);
+        ReplacedProgramCheck check = new(program);
+        Assert.Equal([ui], reader.Threads);   // noted at the start, on the thread that starts the app
+        Assert.False(check.HasBeenReplacedAsync().GetAwaiter().GetResult());   // the file is as it was
+        reader.Replaced = true;
+        Assert.True(check.HasBeenReplacedAsync().GetAwaiter().GetResult());    // an upgrade changed it
+        Assert.Equal(3, reader.Threads.Count);
+        Assert.All(reader.Threads.Skip(1), t => Assert.NotEqual(ui, t));       // the looks at the file were not on the caller's thread
+        reader.Throws = true;
+        Assert.False(check.HasBeenReplacedAsync().GetAwaiter().GetResult());   // a file that cannot be looked at is never called replaced
+    });
+
+    /// <summary>A file reader that says the file was there at the start and then is gone (or changed), and notes the thread each look was on.</summary>
+    private sealed class ReadsOnThread : IProgramFileReader
+    {
+        public bool Replaced { get; set; }
+
+        public bool Throws { get; set; }
+
+        public List<int> Threads { get; } = [];
+
+        public ProgramFileFacts? Read(string path)
+        {
+            Threads.Add(Environment.CurrentManagedThreadId);
+            if (Throws) { throw new System.IO.IOException("the disk went away"); }
+            return Replaced ? new ProgramFileFacts(2, new DateTime(2026, 12, 4, 0, 0, 0, DateTimeKind.Utc), "2.0") : new ProgramFileFacts(1, new DateTime(2026, 12, 1, 0, 0, 0, DateTimeKind.Utc), "1.0");
+        }
+    }
+
+    // ---- issue 233: the button that updates sharing
+
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate)]
+    [InlineData(SharingProgramState.NotSetUp)]
+    [InlineData(SharingProgramState.Unknown)]
+    public void NothingIsOfferedForASharingProgramThatIsUpToDateNotSetUpOrNotKnown(SharingProgramState state) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = state };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads == 1));
+        Settle(Looked(w));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.DoesNotContain(Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible), b => b.Content as string == "Update sharing");
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady, SettingsWindow.SharingUpdateText)]
+    [InlineData(SharingProgramState.NeedsRepair, SettingsWindow.SharingRepairText)]
+    public void AnUpdateThatIsReadyOrAnUpdateCutShortShowsOneButtonThatSaysWhatItCostsAndIsAnnounced(SharingProgramState state, string text) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = state };
+        SettingsWindow w = Make(p);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            Looks.ShowOutOfSight(w);
+            Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+            Assert.Equal(text, w.AUpdateText.Text);
+            Assert.Contains(w.AUpdateText, said);
+        }
+        Assert.Equal("Update sharing", w.AUpdateNow.Content);
+        Assert.Equal("Update sharing", AccessName(w.AUpdateNow));
+        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
+        string help = HelpOf(w.AUpdateNow);
+        Assert.Contains("a few seconds", help, StringComparison.Ordinal);
+        Assert.Contains("reconnects", help, StringComparison.Ordinal);
+        Assert.Contains("up to 30 seconds", help, StringComparison.Ordinal);
+        Assert.Contains("paused again", help, StringComparison.Ordinal);
+        Assert.Contains("Windows asks", help, StringComparison.Ordinal);
+        Assert.False(InsideScroller(w.AUpdate));   // never out of sight
+        Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update sharing");
+        Assert.Contains("a few seconds", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
+        Assert.Contains("reconnects", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void ThePressAsksWhatItCostsBeforeAnythingIsAskedOfWindowsAndANoDoesNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, Yes = false };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        string asked = p.Asked.Single();
+        Assert.Equal(SettingsWindow.UpdateSharingQuestion, asked);
+        Assert.Equal("Update sharing|Not now", p.Labels.Single());
+        foreach (string fact in UpdateFacts)
+        {
+            Assert.Contains(fact, asked, StringComparison.Ordinal);
+        }
+        ConfirmCopy copy = ConfirmCopy.Known(asked, "Not now") ?? throw new InvalidOperationException("the dialog does not know the question");
+        Assert.Equal("Update sharing?", copy.Question);
+        Assert.Contains("few seconds", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
+        Assert.Contains("reconnects", copy.Line, StringComparison.Ordinal);
+        Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);
+        Assert.Contains("paused again", copy.Line, StringComparison.Ordinal);
+        Assert.Empty(p.HelperRuns);
+        Assert.True(w.AUpdateNow.IsEnabled && w.ASave.IsEnabled);
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);   // still offered
+        w.Close();
+    });
+
+    [Fact]
+    public void AYesStartsTheHelperWithTheUpdateOperationAndTheAccountAndNothingElseThenLooksAgainAndTheButtonGoes() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, SharingAfter = SharingProgramState.UpToDate };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        _ = w.AUpdateNow.Focus();
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Collapsed));
+        (string operation, IReadOnlyDictionary<string, JsonElement> args) = Assert.Single(p.HelperRuns);
+        Assert.Equal("snowflake-update", operation);
+        Assert.Equal(SnowflakeUpdate.OperationName, operation);
+        Assert.Equal(["userSid"], args.Keys);
+        Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
+        Assert.Equal(2, p.SharingReads);   // looked at again, not assumed
+        Assert.False(p.Closed);            // the window stays: the person may have more to change
+        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);
+        Assert.NotNull(Looks.Focused(w));
+        Assert.True(Sta.Until(() => Looks.Focused(w) is UIElement { IsVisible: true }));   // the button that had the keyboard is gone: it is not left nowhere
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUpdateThatLeavesTheProgramDifferentKeepsOfferingTheButtonRatherThanClaimingItWorked() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, SharingAfter = SharingProgramState.UpdateReady };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => p.SharingReads == 2 && w.ASave.IsEnabled));
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void ARepairIsStartedByTheSameButtonWithTheSameOperation() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.NeedsRepair };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => p.HelperRuns.Count == 1));
+        Assert.Equal("snowflake-update", p.HelperRuns[0].Operation);
+        Assert.Equal(["userSid"], p.HelperRuns[0].Args.Keys);
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUpdateThatDidNotFinishSaysWhyAboveTheButtonsAndLeavesTheButton() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, HelperDone = false };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal("no", w.AProblem.Text);
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        Assert.Equal(1, p.SharingReads);   // nothing changed, so nothing is looked at again
+        Assert.True(w.AUpdateNow.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void ADeclinedPermissionPromptIsSaidInWordsForTheUpdateToo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, Declined = true };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text);
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhileTheUpdateRunsNoButtonCanBePressedAgainAndASecondPressRunsNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, HoldHelper = new TaskCompletionSource() };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => p.HelperRuns.Count == 1));
+        Assert.False(w.AUpdateNow.IsEnabled);
+        Assert.False(w.ASave.IsEnabled);
+        Click(w.AUpdateNow);
+        Click(w.ARemove);
+        p.HoldHelper.SetResult();
+        Assert.True(Sta.Until(() => w.ASave.IsEnabled));
+        Assert.Single(p.HelperRuns);
+        Assert.Equal(0, p.Removed);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheDefaultWayOfLookingAtTheSharingProgramIsTheCoresAndNeverThrows() => Sta.Run(() =>
+    {
+        SettingsWindow w = new(Now, 0);
+        using CancellationTokenSource cancelled = new();
+        cancelled.Cancel();
+        SharingProgramState state = w.ReadSharingProgram(cancelled.Token).GetAwaiter().GetResult();
+        Assert.Contains(state, new[] { SharingProgramState.Unknown, SharingProgramState.NotSetUp, SharingProgramState.UpToDate });   // cancelled: nothing is ever offered on it
+        Assert.Equal(["userSid"], SettingsWindow.SharingUpdateArguments("S-1-5-21-1-2-3-1001").Keys);
+        w.Close();
+    });
+
+    // ---- the question for deleting the logs says what else is saved
+
+    [Fact]
+    public void TheDeleteLogsQuestionSaysThatOtherChangesAreSavedWithItButOnlyWhenThereAreSome() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe plain = new();
+        SettingsWindow a = Make(plain, Now with { KeepLogs = false });
+        Click(a.ADeleteLogs);
+        Assert.True(Sta.Until(() => plain.Closed));
+        Assert.Equal(SettingsWindow.DeleteLogsQuestion, plain.Asked.Single());
+        Assert.DoesNotContain("other changes", plain.Asked.Single(), StringComparison.Ordinal);
+
+        Probe more = new();
+        SettingsWindow b = Make(more, Now with { KeepLogs = false });
+        b.APause.IsChecked = false;   // another change in the window (one that drops nobody, so no other question is asked)
+        Click(b.ADeleteLogs);
+        Assert.True(Sta.Until(() => more.Asked.Count == 1));
+        Assert.Equal(SettingsWindow.DeleteLogsAndSaveQuestion, more.Asked.Single());
+        Assert.Contains("Your other changes in this window are saved with it.", more.Asked.Single(), StringComparison.Ordinal);
+        ConfirmCopy copy = ConfirmCopy.Known(more.Asked.Single(), "Keep them") ?? throw new InvalidOperationException();
+        Assert.Contains("Your other changes in this window are saved with it.", copy.Line, StringComparison.Ordinal);   // on the line, not behind Learn more
+        Assert.True(Sta.Until(() => more.Closed));
+        Assert.Equal(["deleteLogs", "keepLogs", "pauseOnBattery"], more.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());   // and the other change is saved, as the question said
+    });
+
+    [Fact]
+    public void TurningLogsOffAndPressingSaveAsksTheShortQuestionBecauseSavingIsWhatWasPressed() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        w.AKeepLogs.IsChecked = false;
+        w.APause.IsChecked = false;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());
+    });
+
+    // ---- facts a person needs are on show, not only behind an "i"
+
+    [Fact]
+    public void WhatTheSpeedLimitIsIsSaidWhereItIsSetAsAGuideWhileTheLimitIsOnAndNotWhileItIsOff() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe(), null, speed: 20);
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(true, w.ALimitSpeed.IsChecked);
+        Assert.Equal(Visibility.Visible, w.ASpeedGuide.Visibility);
+        Assert.True(w.ASpeedGuide.IsVisible);
+        Assert.Contains("guide", w.ASpeedGuide.Text, StringComparison.Ordinal);
+        Assert.Contains("not been measured", w.ASpeedGuide.Text, StringComparison.Ordinal);
+        w.ALimitSpeed.IsChecked = false;
+        Assert.Equal(Visibility.Collapsed, w.ASpeedGuide.Visibility);
+        w.ALimitSpeed.IsChecked = true;
+        Assert.Equal(Visibility.Visible, w.ASpeedGuide.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhatTickingSpreadDoesAtItsLimitIsOnShowAndSaysTheSharingStopsUntilMidnight() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe(), Now with { CapGB = 60 });
+        Looks.ShowOutOfSight(w);
+        Assert.False(w.ASpreadNote.IsVisible);
+        w.ASpread.IsChecked = true;
+        w.UpdateLayout();
+        Assert.True(w.ASpreadNote.IsVisible);
+        Assert.Contains("stops until midnight", w.ASpreadNote.Text, StringComparison.Ordinal);
+        Assert.Contains("about 2 GB a day", w.ASpreadNote.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Collapsed, w.ASpreadInfoNote.Visibility);   // the "i" says more; the consequence is not left to it
+        w.ALimitMonth.IsChecked = false;
+        Assert.False(w.ASpreadNote.IsVisible);   // with the monthly limit off, spreading does nothing and says nothing
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(GeoIpState.NotThere, false, "No list of countries, so people are not counted by country.")]
+    [InlineData(GeoIpState.NotThere, true, "")]    // a button adds it, and says so
+    [InlineData(GeoIpState.Unreadable, false, "The list of countries could not be read.")]
+    [InlineData(GeoIpState.Unreadable, true, "The list of countries could not be read.")]
+    [InlineData(GeoIpState.Old, false, "The list of countries may be out of date.")]
+    [InlineData(GeoIpState.UpdateAvailable, true, "")]
+    [InlineData(GeoIpState.Current, false, "")]
+    public void WhyCountsAreOffOrMayBeOldIsOnShowUnderTheRowWhileThatIsSo(GeoIpState state, bool fixable, string reason) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable) };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Settle(Looked(w));
+        Assert.Equal(reason, w.ACountryReason.Visibility == Visibility.Visible ? w.ACountryReason.Text : string.Empty);
+        Assert.Equal(reason.Length > 0, w.ACountryReason.IsVisible);
+        Assert.Equal(Visibility.Collapsed, w.ACountryNotes.Visibility);   // the long sentence is still behind the "i"
+        w.Close();
+    });
+
+    [Fact]
+    public void TheCountryButtonSaysThatSharingStopsForAMomentInItsHelpTextAndBehindTheGlyphToo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        Assert.Contains("stops for a moment", HelpOf(w.ACountryButton), StringComparison.Ordinal);
+        Assert.Contains("disconnected", HelpOf(w.ACountryButton), StringComparison.Ordinal);
+        Assert.Contains("stops for a moment", w.ACountryHelp.Text, StringComparison.Ordinal);
+        Assert.Contains("disconnected", w.ACountryHelp.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    // ---- the words a voice control says are in the names (Label in Name)
+
+    [Fact]
+    public void EveryNameStartsWithTheWordsOnScreenSoVoiceControlCanSayThem() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        (TextBox Box, string Label)[] boxes =
+        [
+            (w.APeople, "Limit people at once"), (w.AGB, "Limit data each month"), (w.ADay, w.ADayLabel.Text), (w.ASpeed, "Limit speed"),
+        ];
+        foreach ((TextBox box, string label) in boxes)
+        {
+            Assert.StartsWith(label, AccessName(box), StringComparison.Ordinal);
+        }
+        Assert.Equal("Month starts on day", w.ADayLabel.Text);
+        Assert.Same(w.ADayLabel, System.Windows.Automation.AutomationProperties.GetLabeledBy(w.ADay));
+        // and a switch or a button is named by the words on it, whatever else its name says
+        foreach (ContentControl control in Looks.Walk(w).OfType<ContentControl>().Where(c => c is CheckBox or Button && c.Content is string))
+        {
+            Assert.Contains((string)control.Content, AccessName(control), StringComparison.Ordinal);
+        }
+        w.Close();
+    });
+}

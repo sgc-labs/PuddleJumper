@@ -42,12 +42,29 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
 
     /// <summary>Delete the logs kept so far (the "no" button is the caller's: when logs are being turned off, "Keep what is there" says the save still goes ahead).</summary>
     /// <param name="keep">What the button that keeps them says.</param>
-    internal static ConfirmCopy DeleteLogs(string keep) => new(
+    /// <param name="savesOthers">True when other changes made in the window are saved with it (the button that deletes the logs saves them too): said on the line, not behind Learn more.</param>
+    internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false) => new(
         "Delete the logs?",
-        "They are the short notes kept for working out what went wrong.",
+        savesOthers ? "They are the short notes kept for working out what went wrong. Your other changes in this window are saved with it." : "They are the short notes kept for working out what went wrong.",
         "Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.",
         "Delete logs",
         keep);
+
+    /// <summary>Put the newer sharing program in place (Settings, Update sharing): what the person must know before agreeing is on the line.</summary>
+    internal static ConfirmCopy UpdateSharing { get; } = new(
+        "Update sharing?",
+        "It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again.",
+        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Update sharing",
+        "Not now");
+
+    /// <summary>The app was replaced by an upgrade while it was open: the one thing to do is open the new version.</summary>
+    internal static ConfirmCopy OpenNewVersion { get; } = new(
+        "Open the new version?",
+        "Puddle Jumper was updated while it was open, so this copy cannot make changes any more.",
+        string.Empty,
+        UpdatedWhileOpen.Button,
+        "Not now");
 
     /// <summary>Add or update the list of countries; the consequence (sharing stops for a moment) is on the line.</summary>
     /// <param name="action">What the button in Settings says, such as "Update the list of countries".</param>
@@ -83,6 +100,9 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         ArgumentNullException.ThrowIfNull(text);
         if (text == SettingsWindow.RemoveQuestion) { return RemoveSharing with { No = no }; }
         if (text == SettingsWindow.DeleteLogsQuestion) { return DeleteLogs(no); }
+        if (text == SettingsWindow.DeleteLogsAndSaveQuestion) { return DeleteLogs(no, savesOthers: true); }
+        if (text == SettingsWindow.UpdateSharingQuestion) { return UpdateSharing with { No = no }; }
+        if (text == UpdatedWhileOpen.Sentence) { return OpenNewVersion with { No = no }; }
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
         {
             if (text == AppUninstall.Question(new AppUninstallPlan(kind, null))) { return RemoveApp(kind) with { No = no }; }

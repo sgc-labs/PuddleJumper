@@ -237,7 +237,7 @@ public sealed class WindowAccessTests
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
-            ["Most people at once", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
+            ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
              "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app…", "Cancel", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
@@ -248,8 +248,8 @@ public sealed class WindowAccessTests
         _ = Looks.Focused(w);
         w.ALimitPeople.Focus();
         Assert.Equal(
-            ["Most people at once", "About limiting people at once", "Limit data each month", "Most data each month, in gigabytes, sent and received together", "About the monthly limit",
-             "Day of the month the allowance starts again", "Spread it across the month"],
+            ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "Limit data each month, in gigabytes, sent and received together", "About the monthly limit",
+             "Month starts on day", "Spread it across the month"],
             TabOrder(w).Where(NotTheScrollArea).Take(7));
         w.Close();
     });
@@ -287,6 +287,7 @@ public sealed class WindowAccessTests
     [Fact]
     public void ATypedKeyThatIsNotEnterOrEscDoesNotCloseAWindowSoTheKeyTestsCanFail() => Sta.Run(() =>
     {
+        Sta.UseDispatcherContext();   // the save looks at the running program first, so it finishes on the window's own thread
         Assert.False(Looks.DialogEndedByKey(About(), 'x'));              // the helper says false when the key did nothing: a key test is never vacuous
         PjSettings w = Settings();
         w.RunSave = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false));   // never the real helper

@@ -57,7 +57,26 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.SpeedNoteText;
         yield return SettingsWindow.CountsNotShown;
         yield return SettingsWindow.PermissionNotGiven;
-        yield return SettingsWindow.NewerVersionIsInstalled;
+        yield return SettingsWindow.DeleteLogsAndSaveQuestion;
+        yield return SettingsWindow.SpreadWithoutAmount;
+        yield return SettingsWindow.SpeedGuideText;
+        yield return SettingsWindow.SharingUpdateText;
+        yield return SettingsWindow.SharingRepairText;
+        yield return SettingsWindow.UpdateSharingQuestion;
+        yield return UpdatedWhileOpen.Sentence;
+        yield return UpdatedWhileOpen.Button;
+        yield return UpdatedWhileOpen.ButtonHelp;
+        foreach (ConfirmCopy copy in new[] { ConfirmCopy.UpdateSharing, ConfirmCopy.OpenNewVersion, ConfirmCopy.DeleteLogs("Keep them", savesOthers: true) })
+        {
+            yield return copy.Question;
+            yield return copy.Line;
+            yield return copy.More;
+        }
+        foreach (GeoIpState state in Enum.GetValues<GeoIpState>())
+        {
+            foreach (bool fixable in new[] { false, true }) { yield return SettingsWindow.CountryReason(new GeoIpReport(state, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), fixable)); }
+        }
+        yield return SettingsWindow.CountryReason(null);
         foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
         foreach (ControlAction action in Enum.GetValues<ControlAction>())
         {

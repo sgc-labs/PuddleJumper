@@ -57,6 +57,7 @@ public partial class MainWindow : Window
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
         ConfirmSetUp = ShowSetupNotice;
+        OfferNewVersion = () => ConfirmWindow.Ask(this, UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now");
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         CancellationTokenSource cancel = new();
@@ -275,6 +276,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = false;
         try
         {
+            if (await StopIfReplacedAsync()) { return; }   // nothing is started that the helper of this copy could not finish
             string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and tor's settings: never on the window's thread
             _torAccepted = false;
             if (warning is not null)
@@ -315,6 +317,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = false;
         try
         {
+            if (await StopIfReplacedAsync()) { return; }
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
             Note(outcome.Declined ? "Nothing was changed." : string.Empty);
@@ -334,6 +337,30 @@ public partial class MainWindow : Window
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }
             }
         }
+    }
+
+    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue #225); a test swaps it for a fake.</summary>
+    internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
+
+    /// <summary>Asks, in an app window, whether to open the new version (the one button that fixes it); true for yes. A test swaps it.</summary>
+    internal Func<bool> OfferNewVersion { get; set; } = null!;
+
+    /// <summary>What a yes does: opens the installed copy and ends this one. A test swaps it.</summary>
+    internal Action OpenNewVersion { get; set; } = UpdatedWhileOpen.OpenNew;
+
+    /// <summary>
+    /// True (after saying so and offering the new version) when this copy was replaced by an upgrade while it was open: it cannot start the helper any more, so a change is
+    /// not started, and the person is not sent through Windows' permission prompt for nothing. The look is away from the window's thread, and "not sure" is not "replaced".
+    /// </summary>
+    private async Task<bool> StopIfReplacedAsync()
+    {
+        bool replaced;
+        try { replaced = await ProgramCheck.HasBeenReplacedAsync(); }
+        catch (Exception e) when (e is not OutOfMemoryException) { replaced = false; }
+        if (!replaced) { return false; }
+        Note("Nothing was changed.");
+        if (OfferNewVersion()) { OpenNewVersion(); }
+        return true;
     }
 
     /// <summary>What the helper is asked to do to switch the proxy on: its one setting, <c>enabled</c>, and nothing else.</summary>

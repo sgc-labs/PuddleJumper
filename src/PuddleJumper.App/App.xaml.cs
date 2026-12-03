@@ -21,6 +21,7 @@ public partial class App : Application, IDisposable
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
+        ThisProgram.Remember();   // first of all: the file this copy runs from, as it is now, so a window can tell later that an upgrade replaced it (#225)
         base.OnStartup(e);
         // The last resort (#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
         // in a test host; taken off again in OnExit.
