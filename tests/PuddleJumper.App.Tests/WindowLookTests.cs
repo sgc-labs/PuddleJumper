@@ -360,6 +360,22 @@ public sealed partial class WindowLookTests
         Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not Tab skips it
     }
 
+    /// <summary>Buttons in the scrolling part: after scrolling to the end each is inside what the person sees, and drawn.</summary>
+    private static void CheckReachedByScrolling(PjSettings w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons)
+    {
+        w.AScroll.ScrollToEnd();
+        w.UpdateLayout();
+        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
+        foreach (Button b in buttons)
+        {
+            Assert.True(b.IsVisible, where + ": " + b.Name + " is not there");
+            Rect inScroll = b.TransformToAncestor(w.AScroll).TransformBounds(new Rect(b.RenderSize));
+            Assert.True(inScroll.Top >= -0.5 && inScroll.Bottom <= w.AScroll.ViewportHeight + 0.5, where + ": " + b.Name + " is out of view at the end of the scroll (" + inScroll + " in " + w.AScroll.ViewportHeight + ")");
+            Rect box = b.TransformToAncestor(w).TransformBounds(new Rect(b.RenderSize));
+            Assert.True(px.NotBackground(Looks.Backdrop(theme), (int)(box.X * scale), (int)(box.Y * scale), (int)(box.Right * scale), (int)(box.Bottom * scale)) > 20, where + ": " + b.Name + " is not drawn");
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Screens))]
     public void EveryWindowFitsTheScreenAtThatScaleWithItsButtonsInView(string screen, double heightDevicePixels, double scale) => Sta.Run(() =>
@@ -381,6 +397,7 @@ public sealed partial class WindowLookTests
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");   // the installed copy's extra button, which wraps beside the other
             CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
+            CheckReachedByScrolling(settings, where + " Settings", scale, theme, [settings.ARemove, settings.ARemoveAll]);   // and when scrolled to the end they are in view and drawn
             settings.Close();
 
             PjMain main = Shown();

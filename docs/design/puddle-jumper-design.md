@@ -217,7 +217,7 @@ Every control keeps the repository's accessibility rules: an accessible name and
 
 ## 10. Word budget
 
-A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and the real windows and fails if one goes over.
+A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and the real windows, in each state that changes what is on show, and fails if one goes over.
 
 The main window's rows are counted on the real window, with real readings (the period has a start date, so a tile says "Since 1 Dec", three words) and in a 12-hour clock (the time says "AM" or "PM", a word that "Updated 10:42" has not: a 24-hour clock is one word fewer). The other rows are counted on their mock-ups, and the real windows are held to the same budgets by their own tests.
 
@@ -235,7 +235,14 @@ The main window's rows are counted on the real window, with real readings (the p
 | Main, warning, stricter network | 34 | 33 | Learn more (54 words) |
 | Main, warning, retry time and stricter network | 34 | 33 | Learn more (61 words) |
 | Main, problem | 30 | 30 | Learn more (21 words) |
-| Settings | 60 | 52 | an info glyph beside each setting (79 words) |
+| Settings, usual | 60 | 49 (52 for the installed copy, which has a second removal button) | an info glyph beside each of six settings (about 190 words, the speed and logs notes being the longest) |
+| Settings, speed could not be read | 62 | 59 | the same |
+| Settings, spread ticked | 68 | 65 | the same |
+| Settings, speed limit on | 63 | 60 | the same |
+| Settings, list of countries missing (the button shows) | 57 | 54 | the same |
+| Settings, countries could not be checked | 61 | 58 | the same |
+| Settings, list of countries old | 61 | 58 | the same |
+| Settings, all of it at once (installed copy, spread, speed limit, list old) | 90 | 88 | the same |
 | Setup notice | 86 | 86 | "Exactly what is shared" (the full account, 187 words) |
 | About | 34 | 32 | "Legal, and what is shared" (153 words, including what Snowflake is) |
 | Remove sharing question | 28 | 23 | Learn more (32 words); the other questions have their own budgets, below |
@@ -245,6 +252,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Tray menu and note | 48 | 48 | none (a menu) |
 | Installer readme page | 90 | 78 | none (a plain text page) |
 
+Settings is counted in the real window, by state. The usual state is held to the 60 the design asked for. A line that says something a person must know to agree to what the control does is on show only while it applies, and is short (about 16 words at most): that the speed could not be read, that a spread limit stops sharing for the rest of the day, that the speed limit is a guide, and why country counts are off or old. Each is then counted in the state it belongs to, with its own budget a little over what was measured, and the worst of them together is held to 90. The states cannot hide a fact: the longer sentence for each is still behind its glyph. The two strips above the footer (an update while the window was open, and sharing to update) are not counted: they appear only when there is something to fix, and each carries its one button.
 The questions each have a budget of their own, counted in the real window (the question, its line, "Learn more" and the two buttons), because a question that must say what it does cannot all be as short as the removal question. The number is the true one, held by `WordBudgetTests` (`EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow`), and no question meets its budget by leaving a consequence out: who is disconnected, what is deleted, what else is saved and a warning about Tor are on the line, not behind "Learn more".
 
 | Question | On show | Behind Learn more |
@@ -264,12 +272,13 @@ For comparison, the windows today carry a sentence under almost every control an
 Rules that make the budget hold:
 
 1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why. The two exceptions are the setup notice and the questions: what a person must know before agreeing is never shortened away, so their lines are as long as the facts need, and their budgets above are the true numbers.
-2. No sentence under a control. A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
+2. No sentence under a control, with one exception (8). A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
 3. Never explain a button that is named after what it does.
 4. The reason, the history and the detail go behind "Learn more", which is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
 5. What a button press comes to ("Nothing was changed.", "Sharing is not running right now.") takes the place of the state's line for ten seconds, so it is a line too: eight words or fewer, and the window then holds the state's budget with the note's words in place of the line's. `WordBudgetTests` counts every note in every state.
 6. The setup notice is the one place that may not hide its substance. It keeps everything a person might refuse over (who connects, what they can see and that the Tor Project's servers and servers run by Google and BlackBerry learn the address too, that you do not see what they send, how many at once and that there is no data or speed limit, that it starts with Windows, that it can be paused or removed, and that Windows asks for permission next) in four short lines that are always on show, and puts the exact wording one click away. Its budget is not met by leaving a consequence out.
 7. A person who uses a screen reader hears the consent before a button can be pressed: the window and the button that has the keyboard both carry the question and every line on show as their description (`SetupNotice.Spoken`, `ConfirmCopy.Spoken`), and `PjSetupNoticeTests` and `ConfirmWindowTests` read them from the automation tree.
+8. A fact that a person needs in order to use a control well is never only behind a glyph. It is on show, in a short line, for as long as it applies (the exception to rule 2), and is also in the help text. A glyph is for the reason, not for the consequence.
 
 ## 11. The windows
 
@@ -365,9 +374,26 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 +----------------------------------------------------+
 ```
 
-The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it).
+The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it). The sub-rows (the month's start day, Spread it across the month, the notes, Delete logs) are indented by a spacer that grows with the text size, so they stay under their label at every size up to 225%.
+
+The glyph is a toggle that a screen reader says is expanded or collapsed (it has the expand and collapse pattern, not the toggle one), and open is shown by a shape and not by colour alone: a closed glyph is an "i" in a thin ring, an open one is a cross in a thick ring. The tests press it with the keyboard.
+
+Every box is named by its visible label first, so a screen reader and a voice command say what is on screen: "Limit people at once, how many", "Limit data each month, in gigabytes, sent and received together", "Month starts on day" (labelled by the text beside it) and "Limit speed, in megabits a second".
 
 Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbit/s; Pause on battery; Privacy; Keep logs; Delete logs…; Countries; Country counts, On (or Off, or Checking…); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Cancel; Save.
+
+Lines on show only while they apply (rule 6 in section 10), each in the row it is about:
+
+| Line | When |
+|---|---|
+| Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
+| Treat this limit as a guide: it has not been measured. | the speed limit is on |
+| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: It stops for the rest of the day after a thirtieth of the monthly amount, until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
+| Close and reopen Settings to try again. | the countries could not be checked |
+| No list of countries, so people are not counted by country. | there is no list and no button to add one |
+| The list of countries could not be read. | the list is damaged |
+| The list of countries may be out of date. | the list is old |
+| Add (or Update) the list of countries… | a button, when the list is missing or can be updated; its help text and the note behind the glyph say that sharing stops for a moment, so anyone being helped is disconnected, and that Windows asks first |
 
 Behind the glyphs (all closed):
 
@@ -375,12 +401,19 @@ Behind the glyphs (all closed):
 |---|---|
 | Limit people at once | The most people who can use it at the same time. |
 | Limit data each month | Sent and received count together. 1 GB is 1,000,000,000 bytes. |
-| Spread it across the month | It stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight. |
-| Limit speed | The fastest it may send, in megabits a second. |
-| Keep logs | Short notes for working out why something went wrong. Turn this off and none are written. |
-| Country counts | Adds or updates the list of countries. Windows asks for your permission first. |
+| Spread it across the month | So the monthly amount is not used up in the first days: each day gets a thirtieth of it. |
+| Limit speed | What a megabit a second is, that the limit is a Windows rule for Puddle Jumper's own program so the rest of the internet is not slowed, and that it has not been measured, so treat it as a guide (the whole `SpeedNoteText`). |
+| Keep logs | What the logs are and are not, what is lost with them off and what is not (the whole `LogsNoteText`). |
+| Country counts | Whether counts are on and why, the date of the list, that counts are not shown yet, and what the button does, including that sharing stops for a moment. |
 
-The same sentences as help text (for a screen reader) stay on the controls; the removal buttons' help text keeps "Asks you to confirm … Windows asks your permission first". Problems (a number out of range, a failed save) appear in the existing read-only error box above the footer, with a live setting, not in a dialog.
+The same sentences as help text (for a screen reader) stay on the controls; the removal buttons' help text keeps "Asks you to confirm … Windows asks your permission first". Problems (a number out of range, a failed save) appear in the existing read-only error box above the footer, with a live setting, not in a dialog. A permission that was not given says "Windows did not get your permission, so nothing was changed." (it is said when the helper did not start, which is also what happens when Windows refused).
+
+Delete logs asks first and says what is deleted and that the totals are not. When other things in the window were changed, the question also says "Your other changes in this window are saved with it", because they are.
+
+Two strips sit above the footer, outside the scrolling part, so that neither is out of sight:
+
+- **Updated while it was open.** When Puddle Jumper is replaced by an update while Settings is open, the window says "Puddle Jumper was updated while it was open. Open the new version to make changes." with one button, "Open the new version". The text is announced and the keyboard goes to the button. The check is made when the window opens and again before each change (Save, Remove, Remove Puddle Jumper, the list of countries, Update sharing), off the window's thread, and "not sure" is never "replaced". The main window does the same before Set up and Switch sharing on; Start, Pause and Continue are not stopped, because they do not use the helper of this copy and pausing is a safety action.
+- **Update sharing.** When the sharing program in use is not the one that comes with this version (an update is ready, or an update was cut short), the window says so and shows one button, "Update sharing"; nothing is shown when it is up to date, not set up, or could not be told. The question first says that it takes a few seconds, that anyone Puddle Jumper is helping reconnects, and that if sharing is paused it runs for up to 30 seconds before it is paused again (the service is stopped to replace the program and started again, and a pause is only kept in memory, so it runs until it has answered and is paused again, at most the 30 second start limit), then that settings and totals are kept and that Windows asks next. It runs the helper's `snowflake-update` operation with the account (`userSid`) and nothing else, and looks again afterwards: the strip goes only when the program in use is the new one.
 
 ### 11.3 Setup notice
 
@@ -560,7 +593,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 **All windows.** Merge `Brand.xaml` in `App.xaml`, call `BrandTheme.Follow` once at start, set `Style="{StaticResource Brand.Style.Window}"`, call `BrandTitleBar.Apply`. Replace every "the proxy" with the vocabulary in section 11. Replace hard-coded colours, sizes and thicknesses with tokens.
 
 - **MainWindow.** Band with the app's mark, name, Settings and About; `StatusHero` fed by `SnowflakeSummary` (headline, one line, level); two `StatTile`s replacing the totals text; the footer bar holds "Updated" and the one action; everything else (`NextStep` beyond one line, the explanation) into one `Brand.Style.Disclosure` named Learn more. Shorten the summary's headlines to the table in 11.1 (they are shared with the tray tooltip, so the tray follows).
-- **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box.
+- **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box. As applied (#230, #244): the budget is counted by state in the real window, the facts a person needs are on show while they apply, the boxes are named by their labels, and the two strips above the footer are in (see 11.2).
 - **SetupNoticeWindow.** Band, the four lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
 - **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").
 - **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a support report secondary; the legal text behind a disclosure.

@@ -87,8 +87,8 @@
                 <StackPanel Orientation="Horizontal">
                     <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="10" shell:TextScale.Width="64" AutomationProperties.Name="Example" />
                     <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="20" shell:TextScale.Width="64" IsEnabled="False" Margin="10,0,0,0" AutomationProperties.Name="Example, off" />
-                    <ToggleButton Style="{StaticResource Brand.Style.InfoGlyph}" Margin="14,0,0,0" AutomationProperties.Name="Example, closed" />
-                    <ToggleButton Style="{StaticResource Brand.Style.InfoGlyph}" IsChecked="True" Margin="4,0,0,0" AutomationProperties.Name="Example, open" />
+                    <d:InfoGlyphButton Style="{StaticResource Brand.Style.InfoGlyph}" Margin="14,0,0,0" AutomationProperties.Name="Example, closed" />
+                    <d:InfoGlyphButton Style="{StaticResource Brand.Style.InfoGlyph}" IsChecked="True" Margin="4,0,0,0" AutomationProperties.Name="Example, open" />
                 </StackPanel>
                 <Expander Header="Learn more" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,8,0,0" IsExpanded="True">
                     <TextBlock Text="What opens is secondary text." Style="{StaticResource Brand.Style.Text.Secondary}" />

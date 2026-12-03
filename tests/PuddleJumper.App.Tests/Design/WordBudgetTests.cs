@@ -215,16 +215,41 @@ public sealed class WordBudgetTests
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
         Assert.InRange(closed, 40, 60);
-        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock()) >= 20, "the notes exist, behind their glyphs");
+        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their six glyphs, and the mock opens all six");
     });
 
-    /// <summary>The real Settings window, laid out and counted: the words on show as it opens and the words behind its "i" buttons.</summary>
-    private static (int Shown, int Behind) RealSettings(bool installed, string countState)
+    private static readonly SnowflakeSettings Usual = new(10, 12345, 0, 1, true, true);
+
+    /// <summary>The window's own settings in the busiest way they can be set: a monthly amount, spread over the days.</summary>
+    private static readonly SnowflakeSettings Spread = Usual with { CapGB = 50, CapSpread = true };
+
+    private static readonly GeoIpReport CountsCurrent = new(GeoIpState.Current, new DateTime(2026, 11, 13, 0, 0, 0, DateTimeKind.Utc), false);
+
+    private static readonly GeoIpReport ListMissing = new(GeoIpState.NotThere, null, true);
+
+    private static readonly GeoIpReport ListOld = new(GeoIpState.Old, new DateTime(2026, 5, 13, 0, 0, 0, DateTimeKind.Utc), false);
+
+    private sealed class NeverReplaced : PuddleJumper.App.IProgramReplaced
     {
-        SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
+        public Task<bool> HasBeenReplacedAsync() => Task.FromResult(false);
+    }
+
+    /// <summary>
+    /// The real Settings window with a countries report that the window itself looks up (so its own Loaded handler can only say the same), laid out and counted: the
+    /// words on show as it opens and the words behind its "i" buttons.
+    /// </summary>
+    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report)
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = new(settings, speed)
+        {
+            ProgramCheck = new NeverReplaced(),
+            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate),
+            ReadCountries = (_, _) => Task.FromResult(report),
+        };
         if (installed) { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); }   // the installed copy's second removal button
-        w.ACountryState.Text = countState;
         Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown");   // so the count is of the state that is meant
         FrameworkElement content = (FrameworkElement)w.Content;
         int shown = Words(content);
         foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(g => g.Style == g.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
@@ -234,16 +259,46 @@ public sealed class WordBudgetTests
         return (shown, all - shown);
     }
 
-    [Theory]
-    [InlineData(false, "On")]
-    [InlineData(true, "Checking…")]
-    [InlineData(true, "Could not check")]
-    public void TheRealSettingsWindowStaysWithinItsBudgetAndEveryExplanationIsBehindItsGlyph(bool installed, string countState) => Sta.Run(() =>
+    // every state that puts a sentence on show that is not there in the usual one, each held to a budget of its own (measured 49 to 88; the usual state is held to the design's 60)
+    public static TheoryData<string, bool, bool, bool, int, string> SettingsStates => new()
     {
-        (int shown, int behind) = RealSettings(installed, countState);
-        Assert.True(shown <= 60, $"{shown} words on show in the real Settings window, budget 60");
-        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
-        Assert.True(behind >= 60, $"the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
+        { "usual", false, false, false, 60, "current" },
+        { "usual, installed copy", true, false, false, 60, "current" },
+        { "speed unreadable", false, false, true, 62, "current" },
+        { "spread ticked", false, true, false, 68, "current" },
+        { "speed limit on", false, false, false, 63, "current" },
+        { "country button", false, false, false, 57, "missing" },
+        { "countries could not be checked", false, false, false, 61, "none" },
+        { "list of countries old", false, false, false, 61, "old" },
+        { "everything at once", true, true, false, 90, "old" },
+        { "everything at once, speed unreadable", true, true, true, 90, "none" },
+    };
+
+    [Theory]
+    [MemberData(nameof(SettingsStates))]
+    public void TheRealSettingsWindowStaysWithinItsBudgetInEveryStateAndEveryExplanationIsBehindItsGlyph(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries) => Sta.Run(() =>
+    {
+        GeoIpReport? report = countries switch { "current" => CountsCurrent, "missing" => ListMissing, "old" => ListOld, _ => null };
+        int? speed = speedUnknown ? null : state is "speed limit on" or "everything at once" ? 20 : 0;
+        (int shown, int behind) = RealSettings(installed, spread ? Spread : Usual, speed, report);
+        Assert.True(shown <= budget, $"{state}: {shown} words on show in the real Settings window, budget {budget}");
+        Assert.True(shown >= 40, $"{state}: {shown} words is too few to be the window");
+        Assert.True(behind >= 100, $"{state}: the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
+        Assert.True(behind <= 260, $"{state}: {behind} words behind the glyphs is an essay");
+    });
+
+    [Fact]
+    public void EachStateThatAddsASentenceAddsOnlyThatSentenceToTheUsualCount() => Sta.Run(() =>
+    {
+        (int usual, _) = RealSettings(false, Usual, 0, CountsCurrent);
+        (int unreadable, _) = RealSettings(false, Usual, null, CountsCurrent);
+        (int spread, _) = RealSettings(false, Spread, 0, CountsCurrent);
+        (int missing, _) = RealSettings(false, Usual, 0, ListMissing);
+        Assert.True(unreadable > usual, "an unreadable speed says so on show");
+        Assert.True(spread > usual, "a spread that is ticked says what it does at the limit on show");
+        Assert.True(missing != usual, "the country button is counted");
+        Assert.InRange(unreadable - usual, 1, 16);
+        Assert.InRange(spread - usual, 1, 24);
     });
 
     /// <summary>

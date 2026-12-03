@@ -2,6 +2,7 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
              Width="480">
     <UserControl.Resources>
         <ResourceDictionary>
@@ -31,10 +32,10 @@
                         <CheckBox x:Name="ALimitPeople" Style="{StaticResource Brand.Style.Switch}" Content="Limit people at once" IsChecked="True"
                                   AutomationProperties.HelpText="When on, you can set the most people at once." />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBox x:Name="APeople" Style="{StaticResource ANumber}" Text="10" AutomationProperties.Name="Most people at once"
+                            <TextBox x:Name="APeople" Style="{StaticResource ANumber}" Text="10" AutomationProperties.Name="Limit people at once, how many"
                                      AutomationProperties.HelpText="A whole number from 1 to 200." />
                             <TextBlock Text="people" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
-                            <ToggleButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
+                            <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
                     <TextBlock Text="The most people who can use it at the same time." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
@@ -45,9 +46,9 @@
                         <CheckBox x:Name="ALimitMonth" Style="{StaticResource Brand.Style.Switch}" Content="Limit data each month" IsChecked="True"
                                   AutomationProperties.HelpText="When on, you can set the most data it uses each month, and the day the month starts." />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBox x:Name="AGB" Style="{StaticResource ANumber}" Text="50" AutomationProperties.Name="Most data each month, in gigabytes" />
+                            <TextBox x:Name="AGB" Style="{StaticResource ANumber}" Text="50" AutomationProperties.Name="Limit data each month, in gigabytes, sent and received together" />
                             <TextBlock Text="GB" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
-                            <ToggleButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
+                            <d:InfoGlyphButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </StackPanel>
                     </shell:EdgeRow>
                     <TextBlock Text="Sent and received count together. 1 GB is 1,000,000,000 bytes." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
@@ -55,7 +56,7 @@
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <TextBlock Text="Month starts on day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
                         <StackPanel Orientation="Horizontal">
-                            <TextBox x:Name="ADay" Style="{StaticResource ANumber}" Text="1" AutomationProperties.Name="Day of the month the limit starts again"
+                            <TextBox x:Name="ADay" Style="{StaticResource ANumber}" Text="1" AutomationProperties.Name="Month starts on day"
                                      AutomationProperties.HelpText="A day of the month from 1 to 28." />
                             <Border Margin="10,0,6,0" shell:TextScale.Width="44" />
                             <Border Width="32" />
@@ -64,9 +65,9 @@
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <CheckBox x:Name="ASpread" Style="{StaticResource Brand.Style.Switch}" Content="Spread it across the month" IsChecked="False"
                                   AutomationProperties.HelpText="When on, it also stops for the rest of the day once it has used a thirtieth of the monthly amount." />
-                        <ToggleButton x:Name="ASpreadInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
+                        <d:InfoGlyphButton x:Name="ASpreadInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month" />
                     </shell:EdgeRow>
-                    <TextBlock Text="It stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight." Style="{StaticResource Brand.Style.Text.Secondary}"
+                    <TextBlock Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it." Style="{StaticResource Brand.Style.Text.Secondary}"
                                Margin="76,-4,20,12" Visibility="{Binding IsChecked, ElementName=ASpreadInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -74,12 +75,12 @@
                         <CheckBox x:Name="ALimitSpeed" Style="{StaticResource Brand.Style.Switch}" Content="Limit speed" IsChecked="False"
                                   AutomationProperties.HelpText="When on, you can set the fastest it may send." />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
-                            <TextBox x:Name="ASpeed" Style="{StaticResource ANumber}" Text="20" IsEnabled="False" AutomationProperties.Name="Fastest it may send, in megabits a second" />
+                            <TextBox x:Name="ASpeed" Style="{StaticResource ANumber}" Text="20" IsEnabled="False" AutomationProperties.Name="Limit speed, in megabits a second" />
                             <TextBlock Text="Mbit/s" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
-                            <ToggleButton x:Name="ASpeedInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit" />
+                            <d:InfoGlyphButton x:Name="ASpeedInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The fastest it may send, in megabits a second." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock x:Name="ASpeedNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ASpeedInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -95,9 +96,9 @@
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="AKeepLogs" Style="{StaticResource Brand.Style.Switch}" Content="Keep logs" IsChecked="True"
                                   AutomationProperties.HelpText="When on, short notes are kept for working out why something went wrong." />
-                        <ToggleButton x:Name="ALogsInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
+                        <d:InfoGlyphButton x:Name="ALogsInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs" />
                     </shell:EdgeRow>
-                    <TextBlock Text="Short notes for working out why something went wrong. Turn this off and none are written." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock x:Name="ALogsNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ALogsInfo, Converter={StaticResource AShow}}" />
                     <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
                             AutomationProperties.HelpText="Turn Keep logs off first. Then it asks you to confirm and deletes the logs kept so far." />
@@ -112,10 +113,10 @@
                     <StackPanel Orientation="Horizontal">
                         <TextBlock x:Name="ACountryState" Text="On" Style="{StaticResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <ToggleButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
+                        <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                     </StackPanel>
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list of countries. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, so anyone it is helping is disconnected. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>

@@ -10,11 +10,9 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's settings window (issue #171): plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
-public sealed class SettingsWindowTests
+public sealed partial class SettingsWindowTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
-
-    private static readonly string[] SwitchNames = ["ALimitPeople", "ALimitMonth", "ASpread", "ALimitSpeed", "AKeepLogs", "APause"];
 
     private static ElevatedOutcome Outcome(bool done) => new(new ElevatedResult(done, done ? null : "no", Undone: !done), Declined: false);
 
@@ -22,17 +20,20 @@ public sealed class SettingsWindowTests
     private static ElevatedOutcome Result(Probe p, bool done) =>
         p.Declined ? new ElevatedOutcome(new ElevatedResult(false, ElevatedLauncher.NothingChanged, Undone: true), Declined: true) : Outcome(done);
 
-    /// <summary>A stand-in for the detector of issue #225: says a newer version is installed when told to, and counts the times it was asked.</summary>
-    private sealed class FakeVersion : IInstalledVersionCheck
+    /// <summary>A stand-in for the detector of issue #225: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
+    private sealed class FakeProgram : IProgramReplaced
     {
-        public bool Newer { get; set; }
+        public bool Replaced { get; set; }
 
         public int Asked { get; private set; }
 
-        public bool NewerVersionInstalled()
+        public List<int> Threads { get; } = [];
+
+        public Task<bool> HasBeenReplacedAsync()
         {
             Asked++;
-            return Newer;
+            Threads.Add(Environment.CurrentManagedThreadId);
+            return Task.FromResult(Replaced);
         }
     }
 
@@ -92,22 +93,47 @@ public sealed class SettingsWindowTests
         /// <summary>True when Windows' permission prompt is answered no, for every run of the helper.</summary>
         public bool Declined { get; set; }
 
-        /// <summary>What says whether a newer version is installed (never, until a test says so).</summary>
-        public FakeVersion Version { get; } = new();
+        /// <summary>What says whether this copy was replaced by an upgrade (never, until a test says so).</summary>
+        public FakeProgram Version { get; } = new();
 
-        /// <summary>How many times the button for a newer version was pressed.</summary>
+        /// <summary>How many times the button for the new version was pressed.</summary>
         public int Opened { get; set; }
+
+        /// <summary>What the look at the sharing program in use finds now (up to date, until a test says otherwise).</summary>
+        public SharingProgramState Sharing { get; set; } = SharingProgramState.UpToDate;
+
+        /// <summary>What the look finds once the helper has done the update.</summary>
+        public SharingProgramState SharingAfter { get; set; } = SharingProgramState.UpToDate;
+
+        /// <summary>How many times the sharing program was looked at.</summary>
+        public int SharingReads { get; set; }
+
+        /// <summary>What was asked of the helper through the window's one door for named operations: the operation and its arguments.</summary>
+        public List<(string Operation, IReadOnlyDictionary<string, JsonElement> Args)> HelperRuns { get; } = [];
+
+        public bool HelperDone { get; set; } = true;
+
+        public TaskCompletionSource? HoldHelper { get; set; }
     }
 
-    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null)
+    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0)
     {
-        SettingsWindow w = new(settings ?? Now)
+        SettingsWindow w = new(settings ?? Now, speed)
         {
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = sentence => p.Told.Add(sentence),
-            VersionCheck = p.Version,
+            ProgramCheck = p.Version,
             OpenNewVersion = () => p.Opened++,
+            UserSid = () => "S-1-5-21-1-2-3-1001",
+            ReadSharingProgram = _ => { p.SharingReads++; return Task.FromResult(p.Sharing); },
+            RunHelper = async (operation, args) =>
+            {
+                p.HelperRuns.Add((operation, args));
+                if (p.HoldHelper is { } hold) { await hold.Task; }
+                if (p.HelperDone) { p.Sharing = p.SharingAfter; }
+                return Result(p, p.HelperDone);
+            },
             StartUninstall = plan => { p.Uninstalls.Add(plan); return p.UninstallResult; },
             Confirm = (sentence, yes, no) => { p.Asked.Add(sentence); p.Labels.Add(yes + "|" + no); return p.Yes; },
             ReadCountries = async (settings, _) =>
@@ -148,12 +174,18 @@ public sealed class SettingsWindowTests
         Assert.Equal(false, w.ASpread.IsChecked);
         Assert.True(w.ASpread.IsEnabled);
         Assert.Equal(System.Windows.Visibility.Collapsed, w.ASpreadNote.Visibility);   // nothing to say until it is ticked
-        w.ASpread.IsChecked = true;
-        Assert.Equal("That is about 1 GB a day.", w.ASpreadNote.Text);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            w.ASpread.IsChecked = true;
+            Assert.Contains(w.ASpreadNote, said);   // a screen reader is told what ticking it does
+        }
+        Assert.Equal("That is about 1 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
         w.AGB.Text = "100";   // the figure follows what is typed
-        Assert.Equal("That is about 3.3 GB a day.", w.ASpreadNote.Text);
-        w.AGB.Text = "1x";    // half-way through typing: nothing is said, and nothing is wrong yet
-        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASpreadNote.Visibility);
+        Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
+        w.AGB.Text = "1x";    // half-way through typing: no figure, but what happens is still said
+        Assert.Equal(System.Windows.Visibility.Visible, w.ASpreadNote.Visibility);
+        Assert.Equal(SettingsWindow.SpreadWithoutAmount, w.ASpreadNote.Text);
         w.AGB.Text = "30";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
@@ -179,7 +211,7 @@ public sealed class SettingsWindowTests
         Probe p = new();
         SettingsWindow w = Make(p, Now with { CapGB = 100, CapSpread = true });
         Assert.Equal(true, w.ASpread.IsChecked);
-        Assert.Equal("That is about 3.3 GB a day.", w.ASpreadNote.Text);
+        Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
         Assert.Empty(p.Saved);
@@ -673,6 +705,8 @@ public sealed class SettingsWindowTests
         Assert.Equal("Country counts are off", CountryHeadline(w));
         Assert.Equal(Visibility.Visible, w.ACountryText.Visibility);
         Assert.Contains("works the same without one", w.ACountryText.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // why it is off is on show, not only behind the "i"
+        Assert.Equal("No list of countries, so people are not counted by country.", w.ACountryReason.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // not an error
         w.Close();
@@ -687,6 +721,7 @@ public sealed class SettingsWindowTests
         Settle(Looked(w));
         Assert.Equal("Country counts are on", CountryHeadline(w));
         Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
+        Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // counts are on and the list is current: nothing to explain
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         w.Close();
     });
@@ -777,6 +812,8 @@ public sealed class SettingsWindowTests
         Settle(Looked(w));
         Assert.Equal("Country counts could not be checked just now", CountryHeadline(w));
         Assert.Equal("Close this window and open it again to try once more.", w.ACountryText.Text);
+        Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // what to do is on show: the row says only "Could not check"
+        Assert.Equal("Close and reopen Settings to try again.", w.ACountryReason.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         w.Close();
         Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
@@ -838,7 +875,8 @@ public sealed class SettingsWindowTests
         Assert.False(w.ALimitSpeed.IsEnabled);
         Assert.False(w.ASpeed.IsEnabled);
         Assert.Equal(Visibility.Visible, w.ASpeedUnknown.Visibility);
-        Assert.Equal("Its speed limit could not be read just now, so it cannot be changed. Close this window and try again.", w.ASpeedUnknown.Text);
+        Assert.Equal("Could not read the speed limit. Close and reopen Settings.", w.ASpeedUnknown.Text);
+        Assert.Equal(Visibility.Collapsed, w.ASpeedGuide.Visibility);   // no limit is on, so there is no guide to say
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
         w.Close();
     });
@@ -889,20 +927,43 @@ public sealed class SettingsWindowTests
         w.Close();
     });
 
-    [Fact]
-    public void TheSwitchesAreNotChangedByClickAnyMoreSoNoCodePathDependsOnAClick() => Sta.Run(() =>
+    /// <summary>Presses and lets go of a key on an element, as the keyboard does (the events WPF raises for a real key), in a window that is shown.</summary>
+    private static void PressKey(Window w, UIElement target, System.Windows.Input.Key key)
     {
-        string code = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml.cs"));
-        foreach (string name in SwitchNames)
+        PresentationSource source = PresentationSource.FromVisual(w) ?? throw new InvalidOperationException("the window is not shown");
+        foreach (RoutedEvent kind in new[] { System.Windows.Input.Keyboard.PreviewKeyDownEvent, System.Windows.Input.Keyboard.KeyDownEvent })
         {
-            Assert.DoesNotContain(name + ".Click", code, StringComparison.Ordinal);
+            target.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = kind });
         }
-        Assert.Contains("choice.Checked +=", code, StringComparison.Ordinal);
-        Assert.Contains("choice.Unchecked +=", code, StringComparison.Ordinal);
+        foreach (RoutedEvent kind in new[] { System.Windows.Input.Keyboard.PreviewKeyUpEvent, System.Windows.Input.Keyboard.KeyUpEvent })
+        {
+            target.RaiseEvent(new System.Windows.Input.KeyEventArgs(System.Windows.Input.Keyboard.PrimaryDevice, source, Environment.TickCount, key) { RoutedEvent = kind });
+        }
+    }
+
+    [Fact]
+    public void ASwitchIsChangedByTheSpaceKeyAndItsNumberBoxFollowsWithNoClickAnywhere() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        (CheckBox Switch, Func<bool> Follows)[] cases =
+        [
+            (w.ALimitPeople, () => w.APeople.IsEnabled),
+            (w.ALimitMonth, () => w.AGB.IsEnabled),
+            (w.ALimitSpeed, () => w.ASpeed.IsEnabled),
+        ];
+        foreach ((CheckBox sw, Func<bool> follows) in cases)
+        {
+            bool checkedBefore = sw.IsChecked == true, followedBefore = follows();
+            PressKey(w, sw, System.Windows.Input.Key.Space);
+            Assert.NotEqual(checkedBefore, sw.IsChecked == true);   // the key changed it
+            Assert.NotEqual(followedBefore, follows());             // and the box beside it followed
+        }
+        w.Close();
     });
 
     [Fact]
-    public void TheGlyphsAreTogglesThatOpenTheirNoteAndTellAScreenReader() => Sta.Run(() =>
+    public void TheGlyphsExpandAndCollapseTheirNoteAndTellAScreenReaderWhichItIs() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
@@ -916,16 +977,24 @@ public sealed class SettingsWindowTests
             Assert.False(string.IsNullOrWhiteSpace(Name(glyph)));
             Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(glyph)));
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(note));
-            System.Windows.Automation.Provider.IToggleProvider toggle = (System.Windows.Automation.Provider.IToggleProvider)System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(glyph)!
-                .GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle)!;
+            System.Windows.Automation.Peers.AutomationPeer peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(glyph)!;
+            Assert.Null(peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle));   // it expands and collapses: it is not an "on" and "off" switch
+            System.Windows.Automation.Provider.IExpandCollapseProvider note1 = (System.Windows.Automation.Provider.IExpandCollapseProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.ExpandCollapse)!;
+            Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, note1.ExpandCollapseState);
             List<UIElement> said = [];
             using (LiveRegion.Watch(said))
             {
-                toggle.Toggle();
+                note1.Expand();
                 Assert.Equal(Visibility.Visible, note.Visibility);
+                Assert.Equal(System.Windows.Automation.ExpandCollapseState.Expanded, note1.ExpandCollapseState);
                 Assert.Same(note, Assert.Single(said));   // the note appears out of the reader's sight, so it is read out
             }
-            toggle.Toggle();
+            note1.Collapse();
+            Assert.Equal(Visibility.Collapsed, note.Visibility);
+            Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, note1.ExpandCollapseState);
+            PressKey(w, glyph, System.Windows.Input.Key.Space);   // and the keyboard does the same
+            Assert.Equal(Visibility.Visible, note.Visibility);
+            PressKey(w, glyph, System.Windows.Input.Key.Space);
             Assert.Equal(Visibility.Collapsed, note.Visibility);
         }
         w.Close();
@@ -1013,6 +1082,7 @@ public sealed class SettingsWindowTests
                 press(w);
                 Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled), name + ": nothing was said");
                 Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text);
+                Assert.Equal(SettingsWindow.PermissionNotGiven, Name(w.AProblem));   // what a screen reader is told, not only what is drawn
                 Assert.Same(w.AProblem, said.Last());   // announced, not only drawn
             }
             Assert.Contains("nothing was changed", w.AProblem.Text, StringComparison.Ordinal);
@@ -1145,88 +1215,5 @@ public sealed class SettingsWindowTests
         Assert.All(glyphs, g => Assert.Equal(glyphs[0].Left, g.Left, 0.5));    // the "i" is the last column of every row
         Assert.All(glyphs, g => Assert.True(g.Left > boxes[0].Right));
         w.Close();
-    });
-
-    // ---- issue 225: a newer version installed while this one is open
-
-    [Fact]
-    public void WhileNoNewerVersionIsInstalledNothingIsSaidAndEverythingGoesAhead() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new();
-        SettingsWindow w = Make(p);
-        Looks.ShowOutOfSight(w);
-        w.APause.IsChecked = false;
-        Click(w.ASave);
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Single(p.Saved);
-        Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
-        Assert.IsType<NoVersionCheck>(new SettingsWindow(Now, 0).VersionCheck);   // until the detector is put behind the interface, a window behaves as it did
-    });
-
-    [Fact]
-    public void ANewerVersionIsSaidWhenTheWindowOpensWithOneButtonThatOpensItAndNothingElse() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new();
-        p.Version.Newer = true;
-        SettingsWindow w = Make(p);
-        List<UIElement> said = [];
-        using IDisposable watch = LiveRegion.Watch(said);
-        Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
-        Assert.Equal("A newer version of Puddle Jumper is installed. Open it to make changes.", w.AStaleText.Text);
-        Assert.Contains(w.AStaleText, said);   // announced
-        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Assertive, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AStaleText));
-        Assert.Equal("Open the new version", Name(w.AOpenNew));
-        Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.AOpenNew)));
-        Assert.False(InsideScroller(w.AStale));   // never out of sight
-        Click(w.AOpenNew);
-        Assert.Equal(1, p.Opened);
-        w.Close();
-    });
-
-    [Theory]
-    [InlineData("Save")]
-    [InlineData("Remove")]
-    [InlineData("Remove Puddle Jumper")]
-    [InlineData("Delete logs")]
-    [InlineData("Countries")]
-    public void WithANewerVersionInstalledNoChangeIsStartedAndNothingIsAskedBecauseItWouldFailAndSayTheWrongThing(string which) => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
-        SettingsWindow w = Make(p);
-        Settle(Looked(w));
-        p.Version.Newer = true;
-        switch (which)
-        {
-            case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
-            case "Remove": Click(w.ARemove); break;
-            case "Remove Puddle Jumper": w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); Click(w.ARemoveAll); break;
-            case "Delete logs": w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); break;
-            default: Click(w.ACountryButton); break;
-        }
-        Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
-        Assert.Empty(p.Asked);                 // no question the person could not follow through on
-        Assert.Empty(p.Saved);
-        Assert.Equal(0, p.Removed);
-        Assert.Equal(0, p.CountryRuns);
-        Assert.False(p.Closed);
-        Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and the window is not left busy
-        w.Close();
-    });
-
-    [Fact]
-    public void ASaveWithNothingChangedStillJustClosesWhateverIsInstalled() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        Probe p = new();
-        p.Version.Newer = true;
-        SettingsWindow w = Make(p);
-        Click(w.ASave);
-        Assert.True(Sta.Until(() => p.Closed));
-        Assert.Empty(p.Saved);
-        Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
     });
 }

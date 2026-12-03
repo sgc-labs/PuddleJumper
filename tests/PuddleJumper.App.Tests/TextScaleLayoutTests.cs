@@ -157,12 +157,16 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(busiest, where + "Main, a warning with everything open", scale, theme, workWidth, workHeight);
             busiest.Close();
 
-            PjSettings settings = new(Now, 0);
+            PjSettings settings = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the monthly limit spread, and a speed limit: the lines that say what they do are on show
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);   // the installed copy has both removals
-            settings.AStale.Visibility = Visibility.Visible;   // the busiest the window gets: a newer version, a problem, every note open
-            settings.AStaleText.Text = PjSettings.NewerVersionIsInstalled;
+            settings.AStale.Visibility = Visibility.Visible;   // the busiest the window gets: an update while it was open, sharing to update, a problem, every note open
+            settings.AStaleText.Text = PuddleJumper.App.UpdatedWhileOpen.Sentence;
+            settings.AUpdate.Visibility = Visibility.Visible;
+            settings.AUpdateText.Text = PjSettings.SharingUpdateText;
+            settings.ACountryReason.Visibility = Visibility.Visible;   // the longest of the reasons counts are off
+            settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
             foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
             settings.Close();

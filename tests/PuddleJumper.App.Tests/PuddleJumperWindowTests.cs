@@ -459,6 +459,108 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    /// <summary>What says whether this copy was replaced while it was open; the real one reads the file on disk, so a test says it.</summary>
+    private sealed class ReplacedOrNot(bool replaced) : PuddleJumper.App.IProgramReplaced
+    {
+        public int Looks { get; private set; }
+
+        public Task<bool> HasBeenReplacedAsync()
+        {
+            Looks++;
+            return Task.FromResult(replaced);
+        }
+    }
+
+    [Theory]
+    [InlineData("set up", true)]
+    [InlineData("set up", false)]
+    [InlineData("switch on", true)]
+    [InlineData("switch on", false)]
+    public void AnUpdateWhileTheWindowWasOpenStopsSetUpAndSwitchOnBeforeAnythingIsAskedOfWindowsAndAYesOpensTheNewVersion(string which, bool yes) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int helper = 0, confirmed = 0, offered = 0, opened = 0;
+        ReplacedOrNot program = new(replaced: true);
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => null,
+            ConfirmSetUp = () => { confirmed++; return true; },
+            RunSetUp = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
+            RunSwitchOn = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
+            ProgramCheck = program,
+            OfferNewVersion = () => { offered++; return yes; },
+            OpenNewVersion = () => opened++,
+        };
+        if (which == "set up")
+        {
+            w.NoteNotInstalled();
+            w.Apply(null, DateTimeOffset.Now);
+        }
+        else { w.Apply(Reading(ProxyState.Off), Taken); }
+        Click(w);
+        Assert.True(Sta.Until(() => offered == 1 && !w.IsActing));
+        Assert.Equal(0, helper);                 // the helper of this copy is not started: it would find nothing to run
+        Assert.Equal(0, confirmed);              // and the person is not asked a question about something that cannot happen
+        Assert.Equal(yes ? 1 : 0, opened);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        Assert.True(w.AAction.IsEnabled);        // the button is back: a person who says Not now is not stuck
+        Assert.Equal(1, program.Looks);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("set up")]
+    [InlineData("switch on")]
+    public void AProgramThatWasNotReplacedGoesAheadAsBefore(string which) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int helper = 0, offered = 0;
+        ReplacedOrNot program = new(replaced: false);
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => null,
+            ConfirmSetUp = () => true,
+            RunSetUp = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
+            RunSwitchOn = _ => { helper++; return Task.FromResult(Outcome(done: true)); },
+            ProgramCheck = program,
+            OfferNewVersion = () => { offered++; return true; },
+        };
+        if (which == "set up")
+        {
+            w.NoteNotInstalled();
+            w.Apply(null, DateTimeOffset.Now);
+        }
+        else { w.Apply(Reading(ProxyState.Off), Taken); }
+        Click(w);
+        Assert.True(Sta.Until(() => helper == 1 && !w.IsActing));
+        Assert.Equal(0, offered);
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUpdateWhileTheWindowWasOpenDoesNotStopPauseBecausePausingNeedsNoHelperOfThisCopy() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<ControlAction> done = [];
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            ProgramCheck = new ReplacedOrNot(replaced: true),
+            OfferNewVersion = () => throw new InvalidOperationException("pause must never ask about a new version"),
+            RunAction = (action, _) => { done.Add(action); return Task.FromResult(ControlResult.Done); },
+        };
+        w.Apply(Reading(ProxyState.Running), Taken);
+        Click(w);
+        Assert.True(Sta.Until(() => done.Count == 1 && !w.IsActing));
+        Assert.Equal(ControlAction.Pause, done.Single());
+        w.Close();
+    });
+
     [Fact]
     public void ASwitchOnThePersonDeclinedSaysNothingWasChanged() => Sta.Run(() =>
     {

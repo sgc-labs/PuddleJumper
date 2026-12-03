@@ -38,7 +38,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - One sentence, in the window and in the tray, says what Puddle Jumper is doing and what to press if something is wrong.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
-- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and pausing while your PC runs on battery.
+- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and pausing while your PC runs on battery. A button, **Update sharing**, shows only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper...** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app...** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
