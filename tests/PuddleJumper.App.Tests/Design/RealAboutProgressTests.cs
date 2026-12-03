@@ -43,12 +43,12 @@ public sealed class RealAboutProgressTests
         Assert.True(shown <= 34, $"{shown} words on show in the real About window, budget 34");
         Assert.True(shown >= 18, $"{shown} words is too few to be the window");
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
-        Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ANotAffiliated.IsVisible);
+        Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
         int all = WordBudgetTests.Words((FrameworkElement)w.Content);
-        Assert.InRange(all - shown, 50, 130);                                  // the small print is all still there, and not an essay
-        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ANotAffiliated.IsVisible);
+        Assert.InRange(all - shown, 50, 160);                                  // the small print is all still there (with what Snowflake is), and not an essay
+        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
         w.Close();
     });
 
@@ -66,11 +66,12 @@ public sealed class RealAboutProgressTests
         }
         Assert.Equal(mock.ASmallPrint.Header, w.ASmallPrint.Header);
         Assert.Equal("Legal, and what is shared", w.ASmallPrint.Header);
-        // the three paragraphs of the mock-up's small print, word for word, in the real window's
+        // the four paragraphs of the mock-up's small print, word for word, in the real window's
         string[] drawnPrint = [.. ((StackPanel)mock.ASmallPrint.Content).Children.OfType<TextBlock>().Select(t => t.Text)];
-        string[] realPrint = [w.ALegal.Text, w.AShare.Text, w.ANotAffiliated.Text];
+        string[] realPrint = [w.ALegal.Text, w.AShare.Text, w.ASnowflake.Text, w.ANotAffiliated.Text];
         Assert.Equal(AboutWindow.LegalText, drawnPrint[0]);
         Assert.Equal(SharingNotice.Both, drawnPrint[1]);
+        Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[2]);
         Assert.Equal(drawnPrint, realPrint);
         w.Close();
     });
@@ -119,6 +120,86 @@ public sealed class RealAboutProgressTests
             int words = Shown(w);
             Assert.True(words <= budget, $"{stage}: {words} words in the real window, budget {budget}");
             Assert.True(words >= 1, stage);
+            w.Close();
+        }
+    });
+
+    /// <summary>Every sentence the app can give a person as the reason a run did not finish: the helper's refusals, what the runner says of a run that went wrong, and what the launcher says when it could not even start.</summary>
+    private static List<string> EveryReason()
+    {
+        List<string> all = [.. ElevatedReasons.All.Select(ElevatedReasons.Say)];
+        foreach (Type holder in (Type[])[typeof(ElevatedRunner), typeof(ElevatedLauncher)])
+        {
+            all.AddRange(holder.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
+                .Where(f => f.IsLiteral && f.FieldType == typeof(string)).Select(f => (string)f.GetRawConstantValue()!));
+        }
+        return all;
+    }
+
+    /// <summary>Every step sentence the helper announces (the list the support log keeps whole, so a new step cannot be left out of it), and the one before the first.</summary>
+    private static List<string> EveryStep()
+    {
+        System.Reflection.PropertyInfo known = typeof(SupportVocabulary).GetProperty("KnownStepSentences", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;
+        return [.. (IEnumerable<string>)known.GetValue(null)!, "Waiting for Windows' approval"];
+    }
+
+    /// <summary>Whether a run that ends with this reason has put everything back (false: it may be part done).</summary>
+    private static bool AllPutBack(string reason) =>
+        reason != ElevatedRunner.NotAllPutBack && reason != ElevatedRunner.StoppedNotAllPutBack && reason != ElevatedRunner.CouldNotFinish && reason != ElevatedLauncher.LostTouch;
+
+    [Fact]
+    public void EveryRealReasonFitsTheFailedBudgetOrSitsBehindAClosedLearnMoreAndNothingIsLeftOut() => Sta.Run(() =>
+    {
+        List<string> reasons = EveryReason();
+        Assert.True(reasons.Count >= 25, $"{reasons.Count} reasons: the list is not the list it was meant to be");
+        int behind = 0;
+        ElevatedFix?[] fixes = [null, new(ElevatedFixKind.OpenInstalledCopy, "C:\\x\\y.exe"), new(ElevatedFixKind.GetInstaller, "https://example.test/")];
+        foreach (string reason in reasons)
+        {
+            foreach (ElevatedFix? fix in fixes)
+            {
+                ProgressWindow w = new("Puddle Jumper");
+                w.Step(new ElevatedProgress(2, 4, "Setting the speed limit"));
+                w.End(new ElevatedResult(false, reason, AllPutBack(reason)), fix, fix is null ? null : _ => { });
+                int words = Shown(w);
+                Assert.True(words <= 20, $"{words} words on show for: {reason}");
+                Assert.False(w.AMore.IsExpanded);                                              // closed until a person opens it
+                // nothing is lost: the whole reason is on show or behind Learn more, and what is on show is the truth about the PC
+                if (w.AMore.IsVisible)
+                {
+                    Assert.Equal(reason, w.AWhy.Text);
+                    Assert.False(w.AWhy.IsVisible);
+                    Assert.Equal(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, w.ASay.Text);
+                    Assert.True(ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow);
+                    w.AMore.IsExpanded = true;
+                    w.UpdateLayout();
+                    Assert.True(w.AWhy.IsVisible);
+                    if (fix is null) { behind++; }
+                }
+                else
+                {
+                    Assert.Equal(reason, w.ASay.Text);
+                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow);
+                }
+                w.Close();
+            }
+        }
+        Assert.True(behind >= 10, $"{behind} reasons are behind Learn more: the long ones are really being tested");
+    });
+
+    [Fact]
+    public void EveryRealStepFitsTheWorkingBudget() => Sta.Run(() =>
+    {
+        List<string> steps = EveryStep();
+        Assert.True(steps.Count >= 25, $"{steps.Count} steps: the list is not the list it was meant to be");
+        foreach (string step in steps)
+        {
+            ProgressWindow w = new("Puddle Jumper");
+            w.Step(new ElevatedProgress(2, 4, step));
+            int words = Shown(w);
+            Assert.True(words <= 8, $"{words} words on show for the step: {step}");
+            Assert.Equal(step, w.ASay.Text);
+            Assert.False(w.AMore.IsVisible);
             w.Close();
         }
     });

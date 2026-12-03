@@ -184,6 +184,7 @@ public sealed class TextScaleLayoutTests
 
             ProgressWindow progress = new();
             progress.End(new ElevatedResult(false, "It could not finish, so nothing was changed. Try again in a minute.", Undone: true));
+            progress.AMore.IsExpanded = true;   // the longest it is: the whole reason is open
             CheckNothingClipped(progress, where + "Progress", scale, theme, workWidth, workHeight);
             progress.Close();
 
@@ -205,6 +206,7 @@ public sealed class TextScaleLayoutTests
 
             ProgressWindow fixable = new("Puddle Jumper");
             fixable.End(new ElevatedResult(false, ElevatedLauncher.NotProtected, Undone: true), new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, "C:\\x\\y.exe"), _ => { });
+            fixable.AMore.IsExpanded = true;
             CheckNothingClipped(fixable, where + "Progress, with a fix", scale, theme, workWidth, workHeight);
             fixable.Close();
         }

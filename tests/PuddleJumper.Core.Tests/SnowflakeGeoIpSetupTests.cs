@@ -44,7 +44,7 @@ public sealed class SnowflakeGeoIpSetupTests
         Assert.True(s.GeoIPv6);
         Assert.Contains("GeoIP=geoip\r\nGeoIPv6=geoip6\r\n", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);   // as the host's own test data has them
         Assert.Equal(7, said.Count);
-        Assert.Equal("Looking for the list of which country each visitor is in", said[1]);
+        Assert.Equal("Looking for the list of countries", said[1]);
         Assert.All(said, line => Assert.DoesNotContain("geoip", line, StringComparison.OrdinalIgnoreCase));
     }
 

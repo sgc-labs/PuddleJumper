@@ -88,7 +88,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             new("Checking this is your Puddle Jumper", Check, Checks: true),
             new("Looking at the sharing program", Look, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
-            new("Stopping sharing for a moment, if it is running", Stop, UndoStop),
+            new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Replacing the sharing program", Swap, UndoSwap),
             new("Saving the list of countries", Save, UndoSave),
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),

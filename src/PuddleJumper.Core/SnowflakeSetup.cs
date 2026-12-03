@@ -67,7 +67,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
             new("Checking your computer", Check, Checks: true),
-            .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of which country each visitor is in", FindLists, Checks: true)] : [],
+            .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of countries", FindLists, Checks: true)] : [],
             new("Setting up sharing", MakeService, UndoService),
             new("Setting up its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),

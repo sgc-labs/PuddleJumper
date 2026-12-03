@@ -168,7 +168,9 @@ public sealed class RefusalFixesTests : IDisposable
         bool closed = false;
         w.Closed += (_, _) => closed = true;
         w.End(new ElevatedResult(false, ElevatedLauncher.NotProtected, Undone: true), fix, f => acted = f);
-        Assert.Equal(ElevatedLauncher.NotProtected, w.ASay.Text);
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.ASay.Text);   // 33 words: the short line is on show, and the whole of it behind Learn more
+        Assert.Equal(ElevatedLauncher.NotProtected, w.AWhy.Text);
+        Assert.Equal(Visibility.Visible, w.AMore.Visibility);
         Assert.Equal(Visibility.Visible, w.AFix.Visibility);
         Assert.Equal(Visibility.Visible, w.AClose.Visibility);   // Close is still there
         Assert.Equal("Open the download page", w.AFix.Content);
