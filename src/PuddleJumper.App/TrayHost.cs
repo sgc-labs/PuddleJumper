@@ -25,6 +25,7 @@ internal sealed class TrayHost : ITrayHost
     private string _menuKey = string.Empty;
     private SummaryLevel? _level;
     private TrayLook _look;
+    private readonly Func<DateTimeOffset> _now;
     private readonly bool _canStartWithWindows;
     private bool _startsWithWindows;
     private bool _asking;
@@ -38,6 +39,7 @@ internal sealed class TrayHost : ITrayHost
     internal TrayHost(ProxyStatus status, TrayParts parts, TrayActions actions)
     {
         (_status, _parts, _actions) = (status, parts, actions);
+        _now = parts.Now ?? (() => DateTimeOffset.Now);
         _look = parts.Look();
         // Start-with-Windows needs to know where the program is: without that the choice is not offered. Its tick is read here, when
         // the menu opens and after a change, never at each poll (it is the person's registry, and nothing about it changes by itself).
@@ -46,7 +48,7 @@ internal sealed class TrayHost : ITrayHost
         parts.Icon.Clicked += OnClicked;
         parts.Icon.MenuOpening += OnMenuOpening;
         _status.Changed += Apply;
-        _ = _status.ShowLooking(DateTimeOffset.Now);   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (#228)
+        _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (#228)
         parts.Icon.Show();
         parts.Timer.Tick += OnTick;
         parts.Timer.Start();
@@ -106,7 +108,7 @@ internal sealed class TrayHost : ITrayHost
         {
             CancellationToken stop = _stop.Token;
             ControlResult result = await _parts.Control(offered, stop);
-            if (command == TrayCommand.Start && result == ControlResult.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }
+            if (command == TrayCommand.Start && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Say(SnowflakeServiceControl.Sentence(result));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
@@ -138,7 +140,7 @@ internal sealed class TrayHost : ITrayHost
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
             if (_disposed) { return; }
-            _ = _status.Observe(reading, DateTimeOffset.Now);   // raises Changed, which draws it
+            _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }
         finally
         {

@@ -48,7 +48,7 @@ public sealed class PjSetupNoticeTests
     {
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
-        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(w.AHeading));
+        Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(w.AHeading));   // the band's name above it is the page's heading, so the question is the next one down
         Assert.Equal(4, w.ALines.Children.Count);
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal("Exactly what is shared", w.AExact.Header);
@@ -95,7 +95,7 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("BlackBerry", shown, StringComparison.Ordinal);
         Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
         Assert.Contains("Puddle Jumper does not show it to you", shown, StringComparison.Ordinal);   // and that the person does not see it: the code's own claim
-        Assert.Contains($"Up to {SetupNotice.People} at once, with no data or speed limit.", shown, StringComparison.Ordinal);   // that nothing caps data or speed
+        Assert.Contains($"Up to {SetupNotice.People} people can use it at once, with no data or speed limit.", shown, StringComparison.Ordinal);   // what the number counts, and that nothing caps data or speed
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
         Assert.Contains("Pause or remove it any time.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
@@ -121,24 +121,52 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void SetUpIsTheMainButtonAndHoldsEnterAndCancelHoldsEscape() => Sta.Run(() =>
+    public void TheKeyboardStartsOnTheQuestionNotOnAButtonAndNeitherButtonIsTheDefaultSoAnEnterBeforeAnythingIsReadAgreesToNothing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
-        Assert.True(w.ASetUp.IsDefault && !w.ASetUp.IsCancel);
+        Assert.False(w.ASetUp.IsDefault || w.ASetUp.IsCancel);                    // Enter anywhere in the window does not press Set up
         Assert.True(w.ACancel.IsCancel && !w.ACancel.IsDefault);
-        Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);
+        Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);   // it still looks like the main button
         Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);
         Assert.Equal("Does not set up Puddle Jumper. Nothing is changed.", AutomationProperties.GetHelpText(w.ACancel));
         Looks.ShowOutOfSight(w);
-        Assert.Same(w.ASetUp, Looks.Focused(w));                                  // the keyboard starts on Set up, as it did
+        Assert.Same(w.AHeading, Looks.Focused(w));                                // the keyboard starts on the question
+        // Enter, pressed once or held (it repeats), does nothing while the keyboard is there: the person who pressed Set up in the main window and is still holding Enter has agreed to nothing
+        for (int i = 0; i < 5; i++) { Assert.False(Looks.Press(w, System.Windows.Input.Key.Enter)); }
+        Assert.False(w.Chosen);
+        Assert.True(w.IsVisible);
         w.Close();
 
         SetupNoticeWindow escaped = new();
         Assert.True(Looks.DialogEndedByKey(escaped, Looks.Esc));
         Assert.False(escaped.Chosen);                                             // Esc is Cancel: nothing is set up
         SetupNoticeWindow entered = new();
-        Assert.True(Looks.DialogEndedByKey(entered, Looks.Enter));
-        Assert.True(entered.Chosen);                                              // Enter is Set up
+        Assert.False(Looks.DialogEndedByKey(entered, Looks.Enter));               // Enter, typed into the window as it opens, ends nothing
+        Assert.False(entered.Chosen);
+    });
+
+    [Fact]
+    public void WhenTabHasPutTheKeyboardOnSetUpEnterSetsUpAsAPersonWhoHasReadItMeans() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        for (int i = 0; i < 6 && !ReferenceEquals(Looks.Focused(w), w.ASetUp); i++) { _ = Looks.Tab(w); }
+        Assert.Same(w.ASetUp, Looks.Focused(w));                                  // Tab gets there: the question, the disclosure, Cancel, Set up
+        Assert.False(w.Chosen);
+        Assert.True(Looks.Press(w, System.Windows.Input.Key.Enter));              // the button took the key itself
+        Assert.True(w.Chosen);
+    });
+
+    [Fact]
+    public void EnterOnCancelIsCancelAndSetsUpNothing() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        for (int i = 0; i < 6 && !ReferenceEquals(Looks.Focused(w), w.ACancel); i++) { _ = Looks.Tab(w); }
+        Assert.Same(w.ACancel, Looks.Focused(w));
+        Assert.True(Looks.Press(w, System.Windows.Input.Key.Enter));
+        Assert.False(w.Chosen);
+        w.Close();
     });
 
     [Fact]
@@ -161,7 +189,7 @@ public sealed class PjSetupNoticeTests
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
-        Assert.True(w.ASetUp.IsDefault);                                           // Enter is Set up, while the keyboard is anywhere that does not take Enter itself
+        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button
         ToggleButton header = Header(w.AExact);
         _ = header.Focus();
         Assert.Same(header, Looks.Focused(w));
@@ -190,25 +218,69 @@ public sealed class PjSetupNoticeTests
 
     private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
 
-    /// <summary>The consent is heard before Set up can be pressed: the keyboard starts on Set up, and a screen reader gets the question and every line with it and with the window.</summary>
+    /// <summary>
+    /// The consent is heard before Set up can be pressed: the keyboard starts on the question (so a reader says it first), the window's description holds the question and every line, every line is
+    /// announced as the window opens, and the buttons say only what they do, short, instead of repeating the consent at each.
+    /// </summary>
     [Fact]
-    public void TheConsentIsHeardWithTheButtonThatHasTheKeyboardAndWithTheWindow() => Sta.Run(() =>
+    public void TheConsentIsHeardFromTheWindowAsItOpensAndTheButtonsSayOnlyWhatTheyDo() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
-        Looks.ShowOutOfSight(w);
-        Assert.Same(w.ASetUp, Looks.Focused(w));
-        Assert.Equal("Puddle Jumper", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w).GetName());
-        foreach (string heard in new[] { HelpOf(w), HelpOf(w.ASetUp) })
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
         {
-            Assert.StartsWith(SetupNotice.Heading, heard, StringComparison.Ordinal);       // the question first
-            foreach (string line in OnShow(w).Split('\n')) { Assert.Contains(line, heard, StringComparison.Ordinal); }   // then every line a person sees
-            Assert.Contains("no data or speed limit", heard, StringComparison.Ordinal);
-            Assert.Contains("Google and BlackBerry", heard, StringComparison.Ordinal);
-            Assert.Contains("Windows will ask for your permission next.", heard, StringComparison.Ordinal);
-            Assert.DoesNotContain("described above", heard, StringComparison.Ordinal);   // a reader cannot find "above"
+            Looks.ShowOutOfSight(w);
+            Assert.True(Sta.Until(() => said.Count >= 4), "the lines were not announced as the window opened");
         }
-        Assert.Equal(SetupNotice.Spoken, HelpOf(w.ASetUp));
+        Assert.Same(w.AHeading, Looks.Focused(w));
+        Assert.Equal(w.ALines.Children.OfType<TextBlock>().ToList(), said.OfType<TextBlock>().ToList());   // every line, once, in the order a person reads them
+        Assert.All(w.ALines.Children.OfType<TextBlock>(), line => Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line)));
+        Assert.Equal("Puddle Jumper", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w).GetName());
+        string heard = HelpOf(w);
+        Assert.StartsWith(SetupNotice.Heading, heard, StringComparison.Ordinal);       // the question first
+        foreach (string line in OnShow(w).Split('\n')) { Assert.Contains(line, heard, StringComparison.Ordinal); }   // then every line a person sees
+        Assert.Contains("no data or speed limit", heard, StringComparison.Ordinal);
+        Assert.Contains("Google and BlackBerry", heard, StringComparison.Ordinal);
+        Assert.Contains("Windows will ask for your permission next.", heard, StringComparison.Ordinal);
+        Assert.DoesNotContain("described above", heard, StringComparison.Ordinal);   // a reader cannot find "above"
+        Assert.Equal(SetupNotice.Spoken, heard);
+        // the buttons are short: 86 words said at each one was read again every time the keyboard moved between them
+        Assert.Equal(SetupNotice.SetUpHelp, HelpOf(w.ASetUp));
+        Assert.Equal(SetupNotice.CancelHelp, HelpOf(w.ACancel));
+        Assert.True(HelpOf(w.ASetUp).Split(' ').Length <= 12 && HelpOf(w.ACancel).Split(' ').Length <= 12);
+        Assert.Contains("Windows asks for your permission", HelpOf(w.ASetUp), StringComparison.Ordinal);   // what pressing it leads to
         w.Close();
+    });
+
+    // ---- issue 253: the account leaves out the battery on a PC that has none
+
+    [Fact]
+    public void TheAccountSaysPausedOnBatteryOnlyOnAPcThatHasABatteryAndSaysTheNumberOfChoicesItLeavesYou() => Sta.Run(() =>
+    {
+        using (BatteryPresence.Force(true))
+        {
+            SetupNoticeWindow with = new();
+            Assert.Contains("and paused while this PC runs on battery. You can change all four in Settings.", Disclosure(with), StringComparison.Ordinal);
+            with.Close();
+        }
+        using (BatteryPresence.Force(false))
+        {
+            SetupNoticeWindow without = new();
+            string account = Disclosure(without);
+            Assert.DoesNotContain("battery", account, StringComparison.OrdinalIgnoreCase);                // nothing about a battery on a PC with none
+            Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
+            Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six paragraphs, one of them shorter
+            Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("battery", HelpOf(without), StringComparison.OrdinalIgnoreCase);
+            without.Close();
+        }
+        // the three choices it names are the three that Settings shows on a PC with no battery: people, data and speed
+        using (BatteryPresence.Force(false))
+        {
+            SettingsWindow settings = new(new Sgc.Core.SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
+            Assert.False(settings.BatteryShown);
+            settings.Close();
+        }
     });
 
     [Fact]

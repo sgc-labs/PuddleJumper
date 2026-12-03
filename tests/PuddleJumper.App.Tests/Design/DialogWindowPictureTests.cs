@@ -148,7 +148,7 @@ public sealed class DialogWindowPictureTests
         again.AExact.IsExpanded = true;
         Looks.ShowOutOfSight(again);
         Assert.True(again.AScroll.ScrollableHeight > 0);                    // it really scrolls here
-        Assert.Same(again.ASetUp, Looks.Focused(again));                    // the keyboard is still on Set up, whose description holds the consent
+        Assert.Same(again.AHeading, Looks.Focused(again));                  // the keyboard starts on the question, so a first Enter agrees to nothing
         Assert.True(again.ASetUp.TransformToAncestor(again).TransformBounds(new Rect(again.ASetUp.RenderSize)).Bottom <= again.RenderSize.Height);   // the buttons are not scrolled away
         again.Close();
     });

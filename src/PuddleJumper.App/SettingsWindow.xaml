@@ -13,7 +13,8 @@
          is outside the scrolling part, above the footer, so it is never out of sight. Tab goes top to bottom, then to the buttons. Enter saves, Esc cancels.
          The words on show are held to a budget (docs/design/puddle-jumper-design.md section 10): the usual state has no sentence, and a line that a person needs
          (what the spread does at its limit, that a speed limit is a guide, why country counts are off) is there only while it applies, under its setting.
-         The sub-rows are indented by a spacer that grows with the text (shell:TextScale.Zoom), as the switch does, so they stay under the switch's words at 225%.
+         The sub-rows are indented by a spacer made the way the switch is: a 44-wide part that grows with the text (shell:TextScale.Zoom) and a 14 gap after it that does not,
+         so the words of a sub-row start where the words of the switch above start at every text size (a test measures it at 100% to 225%).
          Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test) is given it by BrandWindow.Prepare. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -74,7 +75,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <DockPanel VerticalAlignment="Center">
-                                <Border DockPanel.Dock="Left" Width="58" Height="1" shell:TextScale.Zoom="True" />
+                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                                 <TextBlock x:Name="ADayLabel" Text="Month starts on day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
@@ -88,7 +89,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <DockPanel Grid.ColumnSpan="3">
-                                <Border DockPanel.Dock="Left" Width="58" Height="1" shell:TextScale.Zoom="True" />
+                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                                 <CheckBox x:Name="ASpread" Style="{DynamicResource Brand.Style.Switch}" Content="Spread it across the month" VerticalAlignment="Center"
                                           AutomationProperties.HelpText="When on, it also stops for the rest of the day once it has used a thirtieth of the monthly amount, and starts again at midnight, so it does not use up the whole month in the first days." />
                             </DockPanel>
@@ -98,11 +99,11 @@
                         <!-- what a day's share is and what happens at it, said on show while "Spread it across the month" is ticked (it follows the typing): a person ticking it
                              must see that it stops sharing for the day, not find it behind the "i" -->
                         <DockPanel Margin="20,0,20,6" Visibility="{Binding Visibility, ElementName=ASpreadNote}">
-                            <Border DockPanel.Dock="Left" Width="58" Height="1" shell:TextScale.Zoom="True" />
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ASpreadInfoNote}">
-                            <Border DockPanel.Dock="Left" Width="58" Height="1" shell:TextScale.Zoom="True" />
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ASpreadInfoNote" Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it."
                                        Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
@@ -115,8 +116,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="ALimitSpeed" Style="{DynamicResource Brand.Style.Switch}" Content="Limit speed" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, you can set the fastest it may send." />
+                            <CheckBox x:Name="ALimitSpeed" Style="{DynamicResource Brand.Style.Switch}" Content="Limit speed" VerticalAlignment="Center" />
                             <TextBox x:Name="ASpeed" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit speed, in megabits a second" />
                             <TextBlock Grid.Column="2" Text="Mbit/s" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="52" Margin="10,0,6,0" VerticalAlignment="Center" />
@@ -124,14 +124,15 @@
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
                         <!-- said whenever it applies, not behind the "i": the switch is greyed out and a person needs to know why -->
-                        <TextBlock x:Name="ASpeedUnknown" Text="Could not read the speed limit. Close and reopen Settings."
+                        <TextBlock x:Name="ASpeedUnknown"
                                    Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <!-- on show while the limit is on: it was not measured whether it holds everything that is sent, so it is a guide (the whole note is behind the "i") -->
-                        <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" />
+                        <TextBlock x:Name="ASpeedGuide" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                        <Separator x:Name="APauseDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <Grid Margin="20,6">
+                        <!-- only on a PC that has a battery (issue 253): hiding the switch never changes what is saved, and the divider above it goes with it -->
+                        <Grid x:Name="APauseRow" Margin="20,6">
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, Puddle Jumper pauses while this PC is running on battery, and carries on when it is plugged in." />
                         </Grid>
@@ -156,7 +157,7 @@
                         <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <!-- the button's own padding is fixed (14), so its box starts that much before the switch's words, at any text size -->
                         <DockPanel Margin="6,-2,20,10" HorizontalAlignment="Left">
-                            <Border DockPanel.Dock="Left" Width="58" Height="1" shell:TextScale.Zoom="True" />
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…"
                                     AutomationProperties.HelpText="Only while Keep logs is off. Asks you to confirm, then saves your other changes in this window as well, and deletes the logs kept so far. Windows asks your permission first." />
                         </DockPanel>
@@ -182,7 +183,7 @@
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
                         <!-- why counts are off or out of date, in a few words, while that is so (the whole sentence is behind the "i") -->
-                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" />
+                        <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                             <TextBlock x:Name="ACountryNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,4,0,0" Visibility="Collapsed" />
@@ -209,7 +210,10 @@
         </ScrollViewer>
 
         <!-- What needs the person's eye is here, outside the scrolling part: a newer version is installed (one button opens it), a number is wrong, a change was refused. -->
-        <StackPanel Grid.Row="1" Margin="28,0,28,12">
+        <!-- They take at most two fifths of the window (in code, StripsShare), and scroll inside that: with all three on show at the biggest text on a small screen they would otherwise leave the choices a
+             few pixels (measured: 17), and nothing could be read or reached. A button in them takes the keyboard to itself and scrolls into view. -->
+        <ScrollViewer x:Name="AStrips" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <StackPanel Margin="28,0,28,12">
             <Border x:Name="AStale" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
                     Padding="14,10" Margin="0,12,0,0" Visibility="Collapsed">
                 <shell:EdgeRow Gap="10">
@@ -247,6 +251,7 @@
                          Visibility="Collapsed" />
             </Grid>
         </StackPanel>
+        </ScrollViewer>
 
         <!-- Cancel and Save, always in view -->
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">

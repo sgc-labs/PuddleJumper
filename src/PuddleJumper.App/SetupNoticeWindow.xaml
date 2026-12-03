@@ -5,11 +5,12 @@
         Title="Puddle Jumper" Width="480" SizeToContent="Height" MinWidth="380" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
-        FocusManager.FocusedElement="{Binding ElementName=ASetUp}">
+        FocusManager.FocusedElement="{Binding ElementName=AHeading}">
     <!-- What setting Puddle Jumper up means, said before anything is shared (issue 230, docs\design\puddle-jumper-design.md section 11.3): the consent in a few
          short lines that are always on show, and the whole account, every fact the old notice held, one click away behind "Exactly what is shared". The text
-         scrolls when the window is taller than the screen or the text is large; the two buttons stay below it, always in view. Enter sets up (the main
-         button), Esc cancels. Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test)
+         scrolls when the window is taller than the screen or the text is large; the two buttons stay below it, always in view. The keyboard starts on the
+         question, not on a button, and neither button is the window's default: Enter pressed (or held) before anything is read, or on "Exactly what is shared", agrees to nothing. Enter on
+         Set up, once Tab has put the keyboard there, sets up (AcceptsReturn), as Space and a click do; Esc cancels. Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test)
          is given it by BrandWindow.Prepare. -->
     <Grid>
         <Grid.RowDefinitions>
@@ -22,7 +23,8 @@
 
         <ScrollViewer x:Name="AScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="28,24,28,16">
-                <TextBlock x:Name="AHeading" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
+                <TextBlock x:Name="AHeading" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level2" Focusable="True" KeyboardNavigation.IsTabStop="False"
+                           FocusVisualStyle="{DynamicResource Brand.Style.FocusVisual}" />
                 <StackPanel x:Name="ALines" Margin="0,4,0,0" />
                 <!-- The whole of the account, closed until the person opens it. -->
                 <Expander x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0">
@@ -33,9 +35,9 @@
 
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="0,0,10,0" Content="Cancel" IsCancel="True"
+                <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="0,0,10,0" Content="Cancel" IsCancel="True" KeyboardNavigation.AcceptsReturn="True"
                         AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
-                <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" IsDefault="True" />
+                <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" KeyboardNavigation.AcceptsReturn="True" />
             </WrapPanel>
         </Border>
     </Grid>

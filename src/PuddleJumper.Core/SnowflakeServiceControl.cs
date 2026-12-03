@@ -84,7 +84,7 @@ public static partial class SnowflakeServiceControl
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "Use the Windows account that set it up.",
+        ControlResult.NotAllowed => "Use the Windows account that set up sharing.",
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => "Sharing cannot do that in its current state.",

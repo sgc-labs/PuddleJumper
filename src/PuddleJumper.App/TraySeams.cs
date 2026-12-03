@@ -72,6 +72,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="SetStartsWithWindows">Turns that on or off.</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="CanStartWithWindows">Whether Puddle Jumper knows where its own program is, so the choice can be offered at all (null: it can).</param>
+/// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -82,7 +83,8 @@ internal sealed record TrayParts(
     Func<bool> StartsWithWindows,
     Action<bool> SetStartsWithWindows,
     TimeSpan Settle,
-    Func<bool>? CanStartWithWindows = null)
+    Func<bool>? CanStartWithWindows = null,
+    Func<DateTimeOffset>? Now = null)
 {
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
@@ -161,11 +163,32 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tray library's icon, for the tests to raise its events on.</summary>
     internal TaskbarIcon Taskbar => _icon;
 
-    /// <inheritdoc />
-    public void Show() => _icon.ForceCreate(enablesEfficiencyMode: false);
+    /// <summary>
+    /// The words held for the tooltip until the icon is in the tray. Windows builds the name a screen reader says for a tray button from the tooltip the icon was added with and the
+    /// current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"), so the icon is added with none and given its tooltip straight after: the name is then
+    /// the current tooltip alone (seen with Windows' own accessibility tree, in a trial with a bare icon). A tooltip set before the icon is added waits here.
+    /// </summary>
+    private string _tip = string.Empty;
+
+    private bool _added;
+
+    /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
+    internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
     /// <inheritdoc />
-    public void SetToolTip(string text) => _icon.ToolTipText = text;
+    public void Show()
+    {
+        _icon.ForceCreate(enablesEfficiencyMode: false);
+        _added = true;
+        _icon.ToolTipText = _tip;   // after the add, never in it
+    }
+
+    /// <inheritdoc />
+    public void SetToolTip(string text)
+    {
+        _tip = text;
+        if (_added) { _icon.ToolTipText = text; }
+    }
 
     /// <inheritdoc />
     public void SetIcon(System.Drawing.Icon icon) => _icon.Icon = icon;

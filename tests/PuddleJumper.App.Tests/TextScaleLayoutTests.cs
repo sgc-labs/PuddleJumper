@@ -51,7 +51,9 @@ public sealed class TextScaleLayoutTests
     private static PjMain ShownBusiestMain()
     {
         PjMain w = new();
-        w.Apply(Running with { ClientsNow = 0, BrokerOk = false, NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        // the bridge (not the broker) not answering, with the time it tries again: that is the longest explanation there is (61 words, the retry time being its last sentence)
+        w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        Assert.Contains("It tries again at about", w.ADetails.Text, StringComparison.Ordinal);   // the busiest one is the one laid out, not a shorter one
         w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused));
         w.ALearn.IsExpanded = true;
         return w;
@@ -169,6 +171,9 @@ public sealed class TextScaleLayoutTests
             settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
             foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
+            // the three strips and the footer sit outside the scrolling choices: with all of them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
+            Assert.True(settings.AScroll.ViewportHeight >= 200, where + "Settings: the choices have only " + settings.AScroll.ViewportHeight + " of height left");
+            Assert.Equal(settings.AStrips.ScrollableHeight > 0, settings.AStrips.IsTabStop);   // if the messages scroll the keyboard can reach them, and if not they are not a stop
             settings.Close();
 
             PjAbout about = new(_ => null, Path.GetTempPath(), () => true);
@@ -248,6 +253,39 @@ public sealed class TextScaleLayoutTests
             Assert.True(last.Right <= box.ActualWidth - box.Padding.Right - 1, box.Name + ": '" + box.Text + "' does not fit in " + box.ActualWidth);
             Assert.Equal(0, box.HorizontalOffset);
         }
+        w.Close();
+    });
+
+    /// <summary>
+    /// The sub-rows of Settings (the month's start day, Spread it across the month, the notes under it, Delete logs) start where the words of the switch above them start, MEASURED at every
+    /// text size: the switch's track grows with the text and the gap after it does not, so the indent has to be made the same way (it was a plain 58, right only at 100%).
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(125)]
+    [InlineData(150)]
+    [InlineData(200)]
+    [InlineData(225)]
+    public void TheSubRowsInSettingsStandUnderTheWordsOfTheirSwitchAtEveryTextSize(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.ASpreadInfo.IsChecked = true;                                       // and the note behind its glyph
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(Visibility.Visible, w.ASpreadNote.Visibility);
+        double Left(FrameworkElement e) => Box(e, w).Left;
+        double words = Left(Visuals(w.ALimitMonth).OfType<TextBlock>().Single());   // where the words of "Limit data each month" start
+        double track = Left(w.ALimitMonth);                                         // and where its switch starts, which is where its sub-rows' switches start
+        Assert.True(words > track + 40, "the words start " + (words - track) + " after the switch");
+        Assert.Equal(words, Left(w.ADayLabel), 0.6);
+        Assert.Equal(words, Left(w.ASpread), 0.6);                                   // a switch inside a switch's row starts where the words above start
+        Assert.Equal(words, Left(w.ASpreadNote), 0.6);
+        Assert.Equal(words, Left(w.ASpreadInfoNote), 0.6);
+        Assert.Equal(words, Left(Visuals(w.ADeleteLogs).OfType<TextBlock>().Single()), 0.6);   // the button's own padding is fixed, so it is the words that line up
+        // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
+        Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
         w.Close();
     });
 

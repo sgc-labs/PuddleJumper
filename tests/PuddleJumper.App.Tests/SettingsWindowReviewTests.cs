@@ -261,6 +261,9 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(["userSid"], args.Keys);
         Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
         Assert.Equal(2, p.SharingReads);   // looked at again, not assumed
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal(SettingsWindow.SharingUpdated, w.AProblem.Text);   // it does not finish in silence: the progress window that said so is gone
+        Assert.Equal(Visibility.Visible, w.ANoteShape.Visibility);       // a note, not a problem
         Assert.False(p.Closed);            // the window stays: the person may have more to change
         Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);
         Assert.NotNull(Looks.Focused(w));
@@ -279,6 +282,7 @@ public sealed partial class SettingsWindowTests
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => p.SharingReads == 2 && w.ASave.IsEnabled));
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        Assert.NotEqual(SettingsWindow.SharingUpdated, w.AProblem.Text);   // and it does not say it is up to date either
         w.Close();
     });
 
@@ -386,6 +390,44 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("Your other changes in this window are saved with it.", copy.Line, StringComparison.Ordinal);   // on the line, not behind Learn more
         Assert.True(Sta.Until(() => more.Closed));
         Assert.Equal(["deleteLogs", "keepLogs", "pauseOnBattery"], more.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());   // and the other change is saved, as the question said
+    });
+
+    [Fact]
+    public void TurningLogsOffIsNotAnOtherChangeWhenTheButtonThatDeletesThemIsPressedRightAfter() => Sta.Run(() =>
+    {
+        // Delete logs is only reachable once the switch is off, so for a person who had logs on and has just turned them off, that change is why the button is there:
+        // the question must not tell them "your other changes are saved with it" when there are none (second review of Settings)
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);   // logs were on
+        w.AKeepLogs.IsChecked = false;
+        Click(w.ADeleteLogs);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());
+        Assert.Equal(["deleteLogs", "keepLogs"], p.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());
+    });
+
+    [Fact]
+    public void TheLookAtTheProgramThatFindsItReplacedDoesNotTakeTheKeyboardOutOfABoxThePersonIsTypingIn() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        TaskCompletionSource<bool> look = new();
+        p.Version.Hold = look;   // a slow look: the person is typing before it finishes
+        SettingsWindow w = Make(p, Now with { Capacity = 10 });
+        Looks.ShowOutOfSight(w);
+        _ = w.APeople.Focus();
+        Assert.Same(w.APeople, Looks.Focused(w));
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            look.SetResult(true);
+            Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
+            Assert.Contains(w.AStaleText, said);        // it is announced
+        }
+        Assert.Same(w.APeople, Looks.Focused(w));       // and the person is still in their box: Tab gets to the button
+        Assert.True(w.AOpenNew.IsEnabled && w.AOpenNew.IsVisible);
+        w.Close();
     });
 
     [Fact]

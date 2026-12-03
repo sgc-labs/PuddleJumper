@@ -25,6 +25,9 @@ public sealed partial class SettingsWindowTests
     {
         public bool Replaced { get; set; }
 
+        /// <summary>When set, the look does not finish until the test says what it found.</summary>
+        public TaskCompletionSource<bool>? Hold { get; set; }
+
         public int Asked { get; private set; }
 
         public List<int> Threads { get; } = [];
@@ -33,7 +36,7 @@ public sealed partial class SettingsWindowTests
         {
             Asked++;
             Threads.Add(Environment.CurrentManagedThreadId);
-            return Task.FromResult(Replaced);
+            return Hold is { } hold ? hold.Task : Task.FromResult(Replaced);
         }
     }
 
@@ -253,7 +256,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("still helps people", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("totals still add up", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("limits still work", w.ALogsNote.Text, StringComparison.Ordinal);
-        Assert.Contains("support report", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("record for troubleshooting", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Equal("Keep logs", Name(w.AKeepLogs));   // the name is the words on the switch
         Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.AKeepLogs)));
         Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs)));
@@ -663,7 +666,8 @@ public sealed partial class SettingsWindowTests
         Settle(w.LoadCountriesAsync());
         Assert.Equal("Country counts are on", CountryHeadline(w));
         Assert.Equal(Visibility.Visible, w.ACountryNote.Visibility);
-        Assert.Equal("Puddle Jumper does not show these counts yet.", w.ACountryNote.Text);
+        Assert.Equal(SettingsWindow.CountsNotShown, w.ACountryNote.Text);
+        Assert.DoesNotContain("does not show", w.ACountryNote.Text, StringComparison.Ordinal);   // the main window does show them: the two windows agree
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(w.LoadCountriesAsync());
         Assert.Equal("Country counts are off", CountryHeadline(w));
@@ -1006,7 +1010,7 @@ public sealed partial class SettingsWindowTests
     {
         for (DependencyObject? p = System.Windows.Media.VisualTreeHelper.GetParent(e); p is not null; p = System.Windows.Media.VisualTreeHelper.GetParent(p))
         {
-            if (p is System.Windows.Controls.ScrollViewer) { return true; }
+            if (p is System.Windows.Controls.ScrollViewer { Name: "AScroll" }) { return true; }   // the choices; the messages scroll inside a part of their own, only when they are too tall for it
         }
         return false;
     }

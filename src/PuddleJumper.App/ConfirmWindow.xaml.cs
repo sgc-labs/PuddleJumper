@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using Sgc.Shell;
 
 namespace PuddleJumper.App;
@@ -16,6 +17,15 @@ public partial class ConfirmWindow : Window
 {
     /// <summary>The label of a notice's one button.</summary>
     internal const string OkLabel = "OK";
+
+    /// <summary>What a screen reader says the button that goes ahead does.</summary>
+    internal const string GoesAheadHelp = "Goes ahead.";
+
+    /// <summary>What a screen reader says the button that changes nothing does (unless the copy says something else, <see cref="ConfirmCopy.NoHelp"/>).</summary>
+    internal const string ChangesNothingHelp = "Changes nothing.";
+
+    /// <summary>What a screen reader says a notice's one button does.</summary>
+    internal const string ClosesNoticeHelp = "Closes this message.";
 
     /// <summary>Builds a question from a sentence (shown in the design's words when it is one of the app's known questions, see <see cref="ConfirmCopy.For"/>).</summary>
     /// <param name="text">The question, in plain words.</param>
@@ -46,11 +56,20 @@ public partial class ConfirmWindow : Window
         ANo.Content = copy.No;
         AutomationProperties.SetName(AYes, copy.Yes);
         AutomationProperties.SetName(ANo, copy.No);
-        string spoken = copy.Spoken;
-        AutomationProperties.SetHelpText(AYes, spoken + " Goes ahead.");   // each button says what it agrees to, so the question is heard whichever of them has the keyboard
-        AutomationProperties.SetHelpText(ANo, spoken + " " + (copy.NoHelp ?? "Changes nothing."));
+        // The question and its line are the window's description and are announced as it opens (Loaded below); each button says only what it does, short, so a person who moves between the two is not read
+        // the whole question again at each (it was 60 to 80 words for the Tor warnings).
+        AutomationProperties.SetHelpText(AYes, GoesAheadHelp);
+        AutomationProperties.SetHelpText(ANo, copy.NoHelp ?? ChangesNothingHelp);
         AutomationProperties.SetName(this, Title);
-        AutomationProperties.SetHelpText(this, spoken);
+        AutomationProperties.SetHelpText(this, copy.Spoken);
+        foreach (TextBlock said in new[] { AQuestion, ALine })
+        {
+            AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
+        }
+        Loaded += (_, _) =>
+        {
+            foreach (TextBlock said in new[] { AQuestion, ALine }.Where(b => b.Visibility == Visibility.Visible)) { LiveRegion.Announce(said); }
+        };
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "The question, scrolling text");
         AYes.Click += (_, _) => Choose();
@@ -79,7 +98,7 @@ public partial class ConfirmWindow : Window
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ConfirmWindow w = new(new ConfirmCopy(string.Empty, text, string.Empty, OkLabel, OkLabel)) { IsNotice = true };
         w.AYes.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetHelpText(w.ANo, text + " Closes this message.");
+        AutomationProperties.SetHelpText(w.ANo, ClosesNoticeHelp);
         return w;
     }
 

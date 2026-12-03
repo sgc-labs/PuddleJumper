@@ -173,18 +173,26 @@ public sealed class ConfirmWindowTests
     private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
 
     [Fact]
-    public void EveryQuestionIsHeardBeforeAButtonIsPressedAndTheKeepButtonSaysWhatItDoes() => Sta.Run(() =>
+    public void EveryQuestionIsHeardAsTheWindowOpensAndTheButtonsSayOnlyWhatTheyDoAndTheKeepButtonSaysWhatItDoes() => Sta.Run(() =>
     {
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
             PjConfirm w = new(q.Copy);
-            Looks.ShowOutOfSight(w);
+            List<UIElement> said = [];
+            using (LiveRegion.Watch(said))
+            {
+                Looks.ShowOutOfSight(w);
+                Assert.True(Sta.Until(() => said.Count >= (string.IsNullOrWhiteSpace(q.Copy.Line) ? 1 : 2)), q.Name + ": the question was not announced as the window opened");
+            }
             string spoken = q.Copy.Question + " " + q.Copy.Line;
             Assert.Equal(spoken, q.Copy.Spoken);
-            // what a screen reader gets from the automation tree: with the window, and with each button, so the question is heard whichever has the keyboard
-            Assert.StartsWith(spoken, HelpOf(w), StringComparison.Ordinal);
-            Assert.StartsWith(spoken, HelpOf(w.ANo), StringComparison.Ordinal);
-            Assert.StartsWith(spoken, HelpOf(w.AYes), StringComparison.Ordinal);
+            // what a screen reader gets from the automation tree: the question and its line as the window's description, and announced as it opens (the question first, then its line)
+            Assert.Equal(spoken, HelpOf(w));
+            Assert.Equal([(UIElement)w.AQuestion, w.ALine], said);
+            Assert.All(said, e => Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(e)));
+            // and each button says only what it does: the Tor warnings are 60 to 80 words, which were read again at every Tab between the two buttons
+            Assert.Equal(PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
+            Assert.True(HelpOf(w.ANo).Split(' ').Length <= 12, q.Name + ": " + HelpOf(w.ANo));
             Assert.Same(w.ANo, Looks.Focused(w));
             w.Close();
         }
@@ -199,7 +207,14 @@ public sealed class ConfirmWindowTests
         Assert.EndsWith("Changes nothing.", HelpOf(plain.ANo), StringComparison.Ordinal);
         plain.Close();
         PjConfirm notice = PjConfirm.Notice("It could not be opened.");
-        Assert.Equal("It could not be opened. Closes this message.", HelpOf(notice.ANo));
+        List<UIElement> noticeSaid = [];
+        using (LiveRegion.Watch(noticeSaid))
+        {
+            Looks.ShowOutOfSight(notice);
+            Assert.True(Sta.Until(() => noticeSaid.Count >= 1), "the notice was not announced as the window opened");
+        }
+        Assert.Equal([(UIElement)notice.ALine], noticeSaid);   // a notice is its sentence, said as it opens
+        Assert.Equal("Closes this message.", HelpOf(notice.ANo));
         Assert.Equal("It could not be opened.", HelpOf(notice));
         notice.Close();
     });
@@ -332,6 +347,9 @@ internal static class ConfirmCopies
         Ask("Remove Puddle Jumper (installed apps)", AppUninstall.Question(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)), AppUninstall.YesLabel, AppUninstall.NoLabel),
         Ask("Delete the logs (button)", SettingsWindow.DeleteLogsQuestion, "Delete them", "Keep them"),
         Ask("Delete the logs (turning logs off)", SettingsWindow.DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere),
+        Ask("Delete the logs (button, other changes saved with it)", SettingsWindow.DeleteLogsAndSaveQuestion, "Delete them", "Keep them"),
+        Ask("Update sharing", SettingsWindow.UpdateSharingQuestion, "Update sharing", "Not now"),
+        Ask("Open the new version", UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now"),
         Ask("Update the list of countries", SettingsWindow.CountriesQuestion("Update the list of countries"), "Continue", "Not now"),
         Ask("Add the list of countries", SettingsWindow.CountriesQuestion("Add the list of countries"), "Continue", "Not now"),
         Ask("Changed number of people", CapacityWarning(), "Save the change", "Do not save"),

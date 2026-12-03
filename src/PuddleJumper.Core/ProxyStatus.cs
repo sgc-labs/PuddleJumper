@@ -12,16 +12,24 @@ public sealed record ProxyView(SnowflakeReading? Reading, SnowflakeSummary Summa
 /// <summary>
 /// What the app knows about the proxy between readings, in one place so the window and the tray never disagree: that
 /// Start was just accepted (so "starting up", then "did not stay on"), that no proxy is set up on this PC (so no Start
-/// button that cannot work), and that one missed poll after a good reading is not "not running". Used from the UI thread.
+/// button that cannot work), that one missed poll after a good reading is not "not running", and that no answer in the first minutes after Puddle Jumper started is "checking". Used from the UI thread.
 /// </summary>
 public sealed class ProxyStatus
 {
     private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(30);
 
+    /// <summary>
+    /// How long after Puddle Jumper started that no answer is "still checking" and not "not running" (#228). Sharing is installed to start a short while after Windows does
+    /// (Windows starts such a service a minute or two after the PC starts, sometimes longer on a slow PC), and Puddle Jumper can start when the person signs in, so for the first
+    /// minutes no answer only means it is not up yet. Counted from the clock, not from the number of polls: the tray polls every 30 seconds and the window every 5.
+    /// </summary>
+    public static readonly TimeSpan SignInGrace = TimeSpan.FromMinutes(3);
+
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
+    private DateTimeOffset? _began;
     private bool _notInstalled;
     private bool _shownReading;
-    private bool _observed;
+    private bool _everRead;
     private int _misses;
 
     /// <summary>Raised when a new view is worked out (by <see cref="Observe"/> or <see cref="Show"/>).</summary>
@@ -30,24 +38,25 @@ public sealed class ProxyStatus
     /// <summary>The latest view, or null before the first.</summary>
     public ProxyView? Current { get; private set; }
 
-    /// <summary>A poll's answer. Null when it is the first miss after a good reading, or the first answer of all missing (still checking): keep showing what is shown.</summary>
+    /// <summary>
+    /// A poll's answer. Null when what is shown should stay: it is the first miss after a good reading, or nothing has answered yet and Puddle Jumper started less than
+    /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed or nothing is set up: those already know what they are waiting for).
+    /// </summary>
     public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now)
     {
+        _began ??= now;   // the first thing the app does is the start of the clock
         if (reading is null && _shownReading && _misses < 1)
         {
             _misses++;
             return null;
         }
-        // The very first answer is allowed to be a miss: sharing starts a short while after Windows does, and the tray can start at sign-in, so one
-        // reading that gets no answer is "still checking", not "not running". Not when Start was just pressed or nothing is set up: those already know.
-        bool firstReading = !_observed;
-        _observed = true;
-        if (reading is null && firstReading && _startPressed == DateTimeOffset.MinValue && !_notInstalled)
+        if (reading is null && !_everRead && _startPressed == DateTimeOffset.MinValue && !_notInstalled && now - _began.Value < SignInGrace)
         {
             return null;
         }
         _misses = 0;
         _shownReading = reading is not null;
+        _everRead |= reading is not null;
         return Show(reading, now);
     }
 
@@ -76,10 +85,11 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// What is shown before the first reading is in (the tray just started): it is checking, and nothing is offered, so it never says "not running" about a thing that
-    /// has not been asked yet (#228). The first answer, or the second miss (the first is allowed: sharing may still be starting), replaces it.
+    /// has not been asked yet (#228). The first answer replaces it, or the first miss once <see cref="SignInGrace"/> has passed (at once when Start was pressed or nothing is set up).
     /// </summary>
     public ProxyView ShowLooking(DateTimeOffset now)
     {
+        _began ??= now;
         ProxyView view = new(null, SnowflakeSummary.Looking, ControlAction.None, now);
         Current = view;
         Changed?.Invoke(view);
