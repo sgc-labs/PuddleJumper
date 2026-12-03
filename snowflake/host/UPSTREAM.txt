@@ -41,6 +41,10 @@ with its defaults, except where noted:
   -ephemeral-ports-range,
   -covertdtls-fingerprint
 
+Country lists: the library only asks (GeoIP interface, GetCountryByAddr, once per connection that
+ends); the host loads the two files itself, with geolist.go (sorted arrays, issue #227), not the
+Tor Project's geoip package, whose answers it keeps one for one (geolist_test.go compares them).
+
 Library behaviour the host depends on (checked against v2.15.4; check again on every update):
   - Stop() closes a channel that Start() makes, so Stop before Start has made it panics. The
     host stops a run only after EventOnCurrentNATTypeDetermined, which Start sends after
