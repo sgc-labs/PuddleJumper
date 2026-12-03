@@ -28,6 +28,12 @@ internal static class SupportReportFile
     /// <summary>The name offered in the save box.</summary>
     internal const string SuggestedName = "Puddle Jumper support report.txt";
 
+    /// <summary>
+    /// The folder the save box opens in: the person's Documents, so it never opens in the program's own folder (Program Files, where a standard user may
+    /// not save and where Windows would then offer its own "save in Documents instead" question). Null if Windows gives none: the box then chooses.
+    /// </summary>
+    internal static string? StartFolder(string documents) => string.IsNullOrWhiteSpace(documents) ? null : documents;
+
     /// <summary>The app's name as the report prints it.</summary>
     internal const string AppName = "Puddle Jumper";
 

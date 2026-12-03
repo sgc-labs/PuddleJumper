@@ -15,6 +15,14 @@ public sealed class PjAboutSupportReportTests
 
     private static readonly string[] Leaks = ["alice", "secret", "DESKTOP", "192.168", "8080", "S-1-5"];
 
+    [Fact]
+    public void TheSaveBoxOpensInDocumentsAndLeavesItToWindowsWhenThereIsNone()
+    {
+        Assert.Equal(@"D:\My documents", SupportReportFile.StartFolder(@"D:\My documents"));
+        Assert.Null(SupportReportFile.StartFolder(string.Empty));
+        Assert.Null(SupportReportFile.StartFolder("  "));
+    }
+
     private static string NewFolder()
     {
         string dir = Path.Combine(Path.GetTempPath(), "pjreport-" + Guid.NewGuid().ToString("N")[..8]);

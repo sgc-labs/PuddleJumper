@@ -232,6 +232,7 @@ public partial class AboutWindow : Window
             AddExtension = true,
             Filter = "Text file (*.txt)|*.txt",
             OverwritePrompt = true,
+            InitialDirectory = SupportReportFile.StartFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
         };
         return box.ShowDialog(this) == true ? box.FileName : null;
     }
