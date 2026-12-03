@@ -170,7 +170,7 @@ public sealed class PjInstallerFactsTests
         // PjUninstallRemovalTests). The readme names the button by the words the app shows, and says both routes end the same way.
         Assert.Contains("use Windows' list of apps, or open Puddle Jumper, press Settings, then press Remove Puddle Jumper. Either way, sharing stops", readme, StringComparison.Ordinal);
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        Assert.Contains("Text=\"Remove Puddle Jumper…\"", settings, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Remove Puddle Jumper…\"", settings, StringComparison.Ordinal);
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml"));
         Assert.Contains("Content=\"Settings\"", main, StringComparison.Ordinal);
         Assert.DoesNotContain("leaves sharing running", readme, StringComparison.Ordinal);

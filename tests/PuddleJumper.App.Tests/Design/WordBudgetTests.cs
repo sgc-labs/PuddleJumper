@@ -126,7 +126,35 @@ public sealed class WordBudgetTests
         int closed = Shown(BrandMode.Light, new SettingsMock());
         Assert.InRange(closed, 40, 60);
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock()) >= 20, "the notes exist, behind their glyphs");
-            });
+    });
+
+    /// <summary>The real Settings window, laid out and counted: the words on show as it opens and the words behind its "i" buttons.</summary>
+    private static (int Shown, int Behind) RealSettings(bool installed, string countState)
+    {
+        SettingsWindow w = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
+        if (installed) { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); }   // the installed copy's second removal button
+        w.ACountryState.Text = countState;
+        Looks.ShowOutOfSight(w);
+        FrameworkElement content = (FrameworkElement)w.Content;
+        int shown = Words(content);
+        foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(g => g.Style == g.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
+        w.UpdateLayout();
+        int all = Words(content);
+        w.Close();
+        return (shown, all - shown);
+    }
+
+    [Theory]
+    [InlineData(false, "On")]
+    [InlineData(true, "Checking…")]
+    [InlineData(true, "Could not check")]
+    public void TheRealSettingsWindowStaysWithinItsBudgetAndEveryExplanationIsBehindItsGlyph(bool installed, string countState) => Sta.Run(() =>
+    {
+        (int shown, int behind) = RealSettings(installed, countState);
+        Assert.True(shown <= 60, $"{shown} words on show in the real Settings window, budget 60");
+        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
+        Assert.True(behind >= 60, $"the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
+    });
 
     [Fact]
     public void TheSetupNoticeKeepsConsentInThreeShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>

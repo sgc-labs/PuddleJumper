@@ -46,6 +46,8 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.LogsNoteText;
         yield return SettingsWindow.SpeedNoteText;
         yield return SettingsWindow.CountsNotShown;
+        yield return SettingsWindow.PermissionNotGiven;
+        yield return SettingsWindow.NewerVersionIsInstalled;
         foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
         foreach (ControlAction action in Enum.GetValues<ControlAction>())
         {
@@ -124,9 +126,11 @@ public sealed class PjVocabularyTests
     public void TheRemovalButtonsAreNamedAsTheAppAndTheInstallerSayThem()
     {
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        int first = settings.IndexOf("Text=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
-        int second = settings.IndexOf("Text=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);
-        Assert.True(first > 0 && second > first, "the app's own removal comes first, the one that keeps the app second");
-        Assert.Contains("x:Name=\"ARemoveAll\"", settings[..second], StringComparison.Ordinal);
+        int keep = settings.IndexOf("Content=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);
+        int all = settings.IndexOf("Content=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
+        Assert.True(keep > 0 && all > keep, "the removal that keeps the app comes first, the one that goes furthest last (the design's order)");
+        Assert.Contains("x:Name=\"ARemove\"", settings[..keep], StringComparison.Ordinal);
+        Assert.Contains("x:Name=\"ARemoveAll\"", settings[keep..all], StringComparison.Ordinal);
+        Assert.Contains("Brand.Style.Button.QuietDanger", settings[..all], StringComparison.Ordinal);
     }
 }

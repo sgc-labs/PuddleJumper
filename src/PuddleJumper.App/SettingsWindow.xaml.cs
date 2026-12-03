@@ -2,10 +2,12 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Sgc.Core;
 using Sgc.Shell;
@@ -13,8 +15,10 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The proxy's settings, as plain choices (issue #171): how many people at once, a monthly limit, battery; and removing the proxy.
-/// Saving and removing go through the elevated helper (Windows asks for permission first), with the progress window up.
+/// Puddle Jumper's settings, as plain choices (issues #171 and #230): switches and number boxes in cards, no sentence on show (each is behind the small "i" of
+/// its setting), and removing sharing, or removing Puddle Jumper, in a section of their own. Saving and removing go through the elevated helper (Windows asks
+/// for permission first), with the progress window up. What needs the person's eye (a number that is wrong, a refusal, a newer version) is said in a strip
+/// above the footer, outside the scrolling part, and announced to a screen reader (issue #224).
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -36,8 +40,10 @@ public partial class SettingsWindow : Window
         _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
+        BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
-        Confirm = (sentence, yes, no) => ConfirmWindow.Ask(this, sentence, yes, no);
+        BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
+        Confirm =(sentence, yes, no) => ConfirmWindow.Ask(this, sentence, yes, no);
         Tell = sentence => ConfirmWindow.Tell(this, sentence);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
@@ -58,21 +64,39 @@ public partial class SettingsWindow : Window
         APause.IsChecked = _form.PauseOnBattery;
         AKeepLogs.IsChecked = _form.KeepLogs;
         ALogsNote.Text = LogsNoteText;
-        ALimitPeople.Click += (_, _) => Sync();
-        AKeepLogs.Click += (_, _) => Sync();
+        ASpeedNote.Text = SpeedNoteText;
+        // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue #224).
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, AKeepLogs })
+        {
+            choice.Checked += (_, _) => Sync();
+            choice.Unchecked += (_, _) => Sync();
+        }
+        foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
+        {
+            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (ACountryInfo, ACountryNotes),
+        })
+        {
+            glyph.Checked += (_, _) => ShowNote(note, open: true);
+            glyph.Unchecked += (_, _) => ShowNote(note, open: false);
+        }
         ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
-        ALimitMonth.Click += (_, _) => Sync();
-        ASpread.Click += (_, _) => Sync();
         AGB.TextChanged += (_, _) => ShowSpreadNote();
-        ALimitSpeed.Click += (_, _) => Sync();
+        AOpenNew.Click += (_, _) => OpenNewVersion();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemove.Click += async (_, _) => await RemoveAsync();
         ARemoveAll.Click += async (_, _) => await RemoveAllAsync();
         UninstallPlan = AppUninstall.PlanForThisCopy();   // only the installed copy has an app to remove
         ACountryButton.Click += async (_, _) => await UpdateCountriesAsync();
-        Loaded += async (_, _) => await LoadCountriesAsync();
+        Loaded += async (_, _) =>
+        {
+            ShowNewerVersion(VersionCheck.NewerVersionInstalled());   // said as the window opens, not only when something is pressed
+            await LoadCountriesAsync();
+        };
+        System.ComponentModel.PropertyChangedEventHandler look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(() => BrandWindow.ColourTitleBar(this, hideTitle: false)); } };
+        SystemParameters.StaticPropertyChanged += look;   // high contrast switched on or off while it is open: the title bar follows at once
         Closed += (_, _) =>
         {
+            SystemParameters.StaticPropertyChanged -= look;
             cancel.Cancel();
             cancel.Dispose();
         };
@@ -142,8 +166,19 @@ public partial class SettingsWindow : Window
         ShowSpreadNote();
         ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = _speedKnown;
-        ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept the proxy is writing them
-        ASpeedNote.Text = _speedKnown ? SpeedNoteText : "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again.";
+        ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
+        ASpeedUnknown.Visibility = _speedKnown ? Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why
+    }
+
+    /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
+    private static void ShowNote(UIElement note, bool open)
+    {
+        note.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        if (!open) { return; }
+        foreach (TextBlock sentence in note is TextBlock own ? [own] : note is Panel panel ? panel.Children.OfType<TextBlock>().Where(t => t.Visibility == Visibility.Visible) : [])
+        {
+            LiveRegion.Announce(sentence);
+        }
     }
 
     /// <summary>
@@ -154,7 +189,7 @@ public partial class SettingsWindow : Window
     {
         string share = ASpread.IsChecked == true && ALimitMonth.IsChecked == true && TryNumber(AGB.Text, out int gb) && gb is >= 1 and <= 999999
             ? SnowflakeSettingsForm.DailyShareText(gb) : string.Empty;
-        ASpreadNote.Text = share.Length == 0 ? string.Empty : $"That is {share}. Once it has used that, it stops until midnight.";
+        ASpreadNote.Text = share.Length == 0 ? string.Empty : $"That is {share}.";   // what happens at that point is behind the "i"
         ASpreadNote.Visibility = share.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -180,18 +215,77 @@ public partial class SettingsWindow : Window
         string? problem = _form.Problem;
         if (problem is null)
         {
-            AProblem.Visibility = Visibility.Collapsed;
-            AProblem.Text = string.Empty;
+            ClearStatus();
             return true;
         }
-        AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
-        LiveRegion.Say(AProblem, problem, always: true);   // again, if the same thing is wrong again
+        Say(problem, isProblem: true);
         if (OffendingBox(problem) is { } box)
         {
             _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over
             box.SelectAll();
         }
         return false;
+    }
+
+    /// <summary>
+    /// Says a sentence in the strip above the footer (never inside the scrolling part, so it is always in view) and tells a screen reader, again if it is the same
+    /// sentence again. A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
+    /// </summary>
+    private void Say(string sentence, bool isProblem)
+    {
+        AProblemShape.Visibility = isProblem ? Visibility.Visible : Visibility.Collapsed;
+        ANoteShape.Visibility = isProblem ? Visibility.Collapsed : Visibility.Visible;
+        AProblem.SetResourceReference(Control.ForegroundProperty, isProblem ? "Brand.DangerText" : "Brand.Text");
+        AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+        LiveRegion.Say(AProblem, sentence, always: true);
+    }
+
+    private void ClearStatus()
+    {
+        AProblem.Visibility = Visibility.Collapsed;
+        AProblem.Text = string.Empty;
+    }
+
+    /// <summary>Said when the person does not allow what Windows asks permission for: nothing was done (issue #224; before, the window said nothing at all).</summary>
+    internal const string PermissionNotGiven = "You did not allow it, so nothing was changed.";
+
+    /// <summary>
+    /// Says what a run of the helper that did not finish came to, in the strip above the footer: that permission was not given (the progress window just
+    /// closes then), or the sentence the run ended with, which the progress window shows too but which is gone once it is closed.
+    /// </summary>
+    private void SayNotDone(ElevatedOutcome outcome)
+    {
+        if (outcome.Declined) { Say(PermissionNotGiven, isProblem: false); }
+        else { Say(string.IsNullOrWhiteSpace(outcome.Result.Reason) ? ElevatedRunner.CouldNotGoAhead : outcome.Result.Reason, isProblem: true); }
+    }
+
+    /// <summary>What says whether a newer version is installed; a test swaps it for a fake.</summary>
+    internal IInstalledVersionCheck VersionCheck { get; set; } = new NoVersionCheck();
+
+    /// <summary>What the button for a newer version does: opens the installed copy and ends this one; a test swaps it.</summary>
+    internal Action OpenNewVersion { get; set; } = () =>
+    {
+        string launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.LauncherName);
+        if (!File.Exists(launcher)) { ConfirmWindow.Tell(null, RefusalFixes.CouldNotOpen); return; }
+        _ = App.HandOver(launcher);   // says by itself when the installed copy could not be started
+    };
+
+    /// <summary>Said above the footer while a newer version is installed.</summary>
+    internal const string NewerVersionIsInstalled = "A newer version of Puddle Jumper is installed. Open it to make changes.";
+
+    /// <summary>Shows or hides the notice and its one button.</summary>
+    private void ShowNewerVersion(bool newer)
+    {
+        AStale.Visibility = newer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
+        if (newer) { LiveRegion.Say(AStaleText, NewerVersionIsInstalled, always: true); }
+    }
+
+    /// <summary>True (with the notice and its button shown) when a newer version is installed: nothing is started, because the change would fail and say the wrong thing.</summary>
+    private bool StopForNewerVersion()
+    {
+        bool newer = VersionCheck.NewerVersionInstalled();
+        ShowNewerVersion(newer);
+        return newer;
     }
 
     /// <summary>
@@ -225,6 +319,7 @@ public partial class SettingsWindow : Window
     private async Task SaveAsync(bool deleteKept = false)
     {
         if (_busy || !ReadForm()) { return; }
+        if ((deleteKept || _form.Changes() is not null) && StopForNewerVersion()) { return; }   // nothing to change, nothing to stop for
         _form.DeleteKept = false;
         if (deleteKept)
         {
@@ -246,12 +341,13 @@ public partial class SettingsWindow : Window
         {
             ElevatedOutcome outcome = await RunSave(changes);
             if (outcome.Result.Done) { Close(); }
+            else { SayNotDone(outcome); }
         });
     }
 
     private async Task RemoveAsync()
     {
-        if (_busy) { return; }
+        if (_busy || StopForNewerVersion()) { return; }
         if (!Confirm(RemoveQuestion, "Remove sharing", "Keep it")) { return; }
         await RunBusyAsync(async () =>
         {
@@ -261,6 +357,7 @@ public partial class SettingsWindow : Window
                 Removed = true;
                 Close();
             }
+            else { SayNotDone(outcome); }
         });
     }
 
@@ -270,12 +367,16 @@ public partial class SettingsWindow : Window
     /// </summary>
     private async Task RemoveAllAsync()
     {
-        if (_busy || UninstallPlan is not { } plan) { return; }
+        if (_busy || UninstallPlan is not { } plan || StopForNewerVersion()) { return; }
         if (!Confirm(AppUninstall.Question(plan), AppUninstall.YesLabel, AppUninstall.NoLabel)) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
-            if (!outcome.Result.Done) { return; }   // the progress window has said why; the app stays
+            if (!outcome.Result.Done)
+            {
+                SayNotDone(outcome);   // the progress window has said why, and is gone once it is closed; the app stays
+                return;
+            }
             Removed = true;
             UninstallStart result = StartUninstall(plan);
             switch (result)
@@ -293,9 +394,10 @@ public partial class SettingsWindow : Window
     internal async Task LoadCountriesAsync()
     {
         GeoIpReport? report;
-        ACountryHeadline.Text = "Checking country counts…";
+        SayCountryState("Checking…", "Checking country counts…");
         ACountryText.Visibility = Visibility.Collapsed;
         ACountryButton.Visibility = Visibility.Collapsed;
+        ACountryHelp.Visibility = Visibility.Collapsed;
         try
         {
             report = await ReadCountries(_settings, _closed);
@@ -317,21 +419,34 @@ public partial class SettingsWindow : Window
         _report = report;
         if (report is null)
         {
-            ACountryHeadline.Text = "Country counts could not be checked just now";
+            SayCountryState("Could not check", "Country counts could not be checked just now");
             ACountryText.Text = "Close this window and open it again to try once more.";
             ACountryButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            ACountryHeadline.Text = report.Headline;
+            SayCountryState(report.CountsOn ? "On" : "Off", report.Headline);
             ACountryText.Text = report.Sentence;
             ACountryButton.Content = report.ButtonText;
             ACountryButton.Visibility = report.Fixable ? Visibility.Visible : Visibility.Collapsed;
         }
+        ACountryHelp.Visibility = report is { Fixable: true } ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         ACountryNote.Text = CountsNotShown;
         ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
         ACountryButton.IsEnabled = !_busy;
+    }
+
+    /// <summary>
+    /// What the row of country counts shows ("On", "Off", "Checking…" or "Could not check") and, for a screen reader, the whole sentence ("Country counts are on"), which is
+    /// told again whenever it changes.
+    /// </summary>
+    internal string CountryHeadline => AutomationProperties.GetName(ACountryState);
+
+    private void SayCountryState(string shown, string sentence)
+    {
+        AutomationProperties.SetName(ACountryState, sentence);
+        LiveRegion.Say(ACountryState, shown);
     }
 
     /// <summary>Said while counts are on: the proxy keeps them, and Puddle Jumper has no place to show them yet (they are on the proxy's own status page on this PC).</summary>
@@ -358,13 +473,17 @@ public partial class SettingsWindow : Window
 
     private async Task UpdateCountriesAsync()
     {
-        if (_busy || _report is not { Fixable: true } report) { return; }
+        if (_busy || _report is not { Fixable: true } report || StopForNewerVersion()) { return; }
         string sentence = $"{report.ButtonText}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected.";
         if (!Confirm(sentence, "Continue", "Not now")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunCountries();
-            if (!outcome.Result.Done) { return; }
+            if (!outcome.Result.Done)
+            {
+                SayNotDone(outcome);
+                return;
+            }
             // a finished run leaves the settings file naming both lists (the helper writes them when they were not named)
             _settings = _settings with { GeoIP = true, GeoIPv6 = true };
             await LoadCountriesAsync();
@@ -376,6 +495,7 @@ public partial class SettingsWindow : Window
         _busy = true;
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
         ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = false;
+        ClearStatus();   // what was said about the last try is not about this one
         try { await work(); }
         catch (OperationCanceledException)
         {

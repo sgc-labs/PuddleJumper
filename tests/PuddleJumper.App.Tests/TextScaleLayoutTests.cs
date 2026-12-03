@@ -146,6 +146,10 @@ public sealed class TextScaleLayoutTests
             PjSettings settings = new(Now, 0);
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);   // the installed copy has both removals
+            settings.AStale.Visibility = Visibility.Visible;   // the busiest the window gets: a newer version, a problem, every note open
+            settings.AStaleText.Text = PjSettings.NewerVersionIsInstalled;
+            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
             settings.Close();
 
