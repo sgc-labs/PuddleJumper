@@ -6,7 +6,7 @@
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         FocusManager.FocusedElement="{Binding ElementName=ASetUp}">
-    <!-- What setting Puddle Jumper up means, said before anything is shared (issue 230, docs\design\puddle-jumper-design.md section 11.3): the consent in three
+    <!-- What setting Puddle Jumper up means, said before anything is shared (issue 230, docs\design\puddle-jumper-design.md section 11.3): the consent in a few
          short lines that are always on show, and the whole account, every fact the old notice held, one click away behind "Exactly what is shared". The text
          scrolls when the window is taller than the screen or the text is large; the two buttons stay below it, always in view. Enter sets up (the main
          button), Esc cancels. Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test)
@@ -35,8 +35,7 @@
             <WrapPanel HorizontalAlignment="Right">
                 <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="0,0,10,0" Content="Cancel" IsCancel="True"
                         AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
-                <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" IsDefault="True"
-                        AutomationProperties.HelpText="Sets up Puddle Jumper as described above. Windows asks your permission next." />
+                <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" IsDefault="True" />
             </WrapPanel>
         </Border>
     </Grid>

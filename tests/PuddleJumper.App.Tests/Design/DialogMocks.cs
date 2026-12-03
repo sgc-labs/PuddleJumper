@@ -20,6 +20,7 @@ public partial class SetupNoticeMock : UserControl
         ALine1.Text = SetupNotice.Lines[0];
         ALine2.Text = SetupNotice.Lines[1];
         ALine3.Text = SetupNotice.Lines[2];
+        ALine4.Text = SetupNotice.Lines[3];
         AExact.Header = SetupNotice.ExactlyHeader;
         StackPanel account = (StackPanel)AExact.Content;
         account.Children.Clear();
