@@ -118,9 +118,14 @@ public partial class MainWindow : Window
         SnowflakeSummary summary = view.Summary;
         DateTimeOffset taken = view.Taken;
         _action = view.Action;
-        // What a button press came to stays for a few seconds, so it can be read, before the next reading replaces it.
-        bool noted = _note.Length > 0 && taken < _noteUntil;
-        ShowSummary(summary, noted ? _note : summary.Line);
+        // What a button press came to stays for a few seconds, so it can be read, before the next reading replaces it. A note is about the state it was said in: once
+        // the level or the button has changed (sharing came back while the person was fixing what the note says), it is no longer true and goes at once, not at its time.
+        bool noted = _note.Length > 0 && taken < _noteUntil && summary.Level == _noteLevel && view.Action == _noteAction;
+        bool noteEnded = _note.Length > 0 && !noted;
+        if (noteEnded) { _note = string.Empty; _noteUntil = DateTimeOffset.MinValue; }
+        // The line going back to the state's own, with the state itself unchanged, is not news: the screen reader was told the note, and the state before it.
+        bool quiet = noteEnded && AHero.Level == summary.Level && AHero.Headline == summary.Headline;
+        ShowSummary(summary, noted ? _note : summary.Line, quiet);
         ShowFigures(reading);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
@@ -183,10 +188,14 @@ public partial class MainWindow : Window
     /// <summary>Shows the state: the hero (its level as a shape and a colour, the headline and at most one line) and what is kept behind Learn more.</summary>
     /// <param name="summary">What it is doing.</param>
     /// <param name="line">The line under the headline: the summary's own, or what a button press just came to.</param>
-    private void ShowSummary(SnowflakeSummary summary, string line)
+    /// <param name="quiet">True when only the line goes back to what the state says: a screen reader is not told again.</param>
+    private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false)
     {
         AHero.Level = summary.Level;
-        AHero.Line = line;
+        // Nothing is known yet while it checks: a screen reader hears "Checking", not the words for a ring ("Not helping right now"), which would be a claim
+        AHero.Status = summary.IsLooking ? CheckingStatus : string.Empty;
+        if (quiet) { AHero.SetLineQuietly(line); }
+        else { AHero.Line = line; }
         AHero.Headline = summary.Headline;   // last: the hero tells a screen reader about each change, and the headline is what it should end on
         string more = summary.More;   // the reason and what to do about it, closed until the person opens it
         ADetails.Text = more;
@@ -275,7 +284,7 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
-        bool ran = false;
+        Helper helper = Helper.NotAsked;
         try
         {
             if (await StopIfReplacedAsync()) { return; }   // nothing is started that the helper of this copy could not finish
@@ -287,8 +296,9 @@ public partial class MainWindow : Window
                 _torAccepted = true;
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
+            helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSetUp(_closed);
-            ran = true;
+            helper = Helper.Answered;
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
@@ -300,7 +310,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            if (!ran) { NoteCouldNotGoAhead(); }   // never an unhandled exception from a button (#259); after the run, what failed was only the look at the result, which the next reading shows
+            NoteFailedBefore(helper);   // never an unhandled exception from a button (#259)
         }
         finally
         {
@@ -322,12 +332,13 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
-        bool ran = false;
+        Helper helper = Helper.NotAsked;
         try
         {
             if (await StopIfReplacedAsync()) { return; }
+            helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
-            ran = true;
+            helper = Helper.Answered;
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
@@ -339,7 +350,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            if (!ran) { NoteCouldNotGoAhead(); }
+            NoteFailedBefore(helper);
         }
         finally
         {
@@ -570,14 +581,17 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
 
     internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
 
-    /// <summary>Switches sharing on (the tray's Switch sharing on, which showed this window first); does nothing while a button press is still working.</summary>
+    /// <summary>What the window says when a choice from the tray's menu arrives while a button press is still working (one thing at a time).</summary>
+    internal const string StillWorking = "Still working. Try again in a moment.";
+
+    /// <summary>Switches sharing on (the tray's Switch sharing on, which showed this window first); while a button press is still working it says so instead of doing nothing.</summary>
     internal async Task SwitchOnFromTrayAsync()
     {
-        if (_acting) { return; }
+        if (_acting) { Note(StillWorking); return; }
         await SwitchOnAsync();
     }
 
@@ -611,14 +625,48 @@ public partial class MainWindow : Window
     /// <summary>What a run that failed and could not put everything back says when its reason is too long for a line.</summary>
     internal const string DidNotFinishTryAgain = "It did not finish. Try again.";
 
-    private void NoteCouldNotGoAhead() => NoteHowItEnded(new ElevatedOutcome(new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true), Declined: false));
+    /// <summary>How far a press got with the helper, which is what decides what can truthfully be said when something throws.</summary>
+    private enum Helper
+    {
+        /// <summary>The helper has not been asked to do anything: nothing can have been changed.</summary>
+        NotAsked,
+
+        /// <summary>It was asked and has not answered: what it did is not known.</summary>
+        Asked,
+
+        /// <summary>It answered, and the outcome was handled; what failed after that was only the look at the result, which the next reading shows.</summary>
+        Answered,
+    }
+
+    /// <summary>
+    /// Says what an unexpected failure in a press came to. "Nothing was changed" only when the helper was never asked; once it was, what it did is not known, so the
+    /// line is "It did not finish. Try again." Nothing about the failure itself (its text, a folder, an account) is said or kept.
+    /// </summary>
+    private void NoteFailedBefore(Helper helper)
+    {
+        if (helper == Helper.Answered) { return; }
+        ElevatedResult result = helper == Helper.NotAsked
+            ? new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true)
+            : new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false);
+        NoteHowItEnded(new ElevatedOutcome(result, Declined: false));
+    }
+
+    /// <summary>What a screen reader hears as the hero's status while nothing is known yet.</summary>
+    internal const string CheckingStatus = "Checking";
 
     internal void Note(string text, TimeSpan? keep = null)
     {
         _note = text;
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + (keep ?? NoteFor);
-        if (text.Length > 0) { AHero.Line = text; }   // shown at once, not at the next reading, and the hero tells a screen reader
+        _noteLevel = AHero.Level;   // what it was said about: it goes when this changes
+        _noteAction = _action;
+        if (text.Length == 0) { return; }
+        AHero.Line = text;   // shown at once, not at the next reading, and the hero tells a screen reader
+        AHero.AnnounceAgain();   // ...even if it is the very same words as before: a second try that fails for the same reason is still news
     }
+
+    private SummaryLevel _noteLevel;
+    private ControlAction _noteAction;
 
     /// <summary>What a button press does to the service; the real one asks Windows. A test swaps it for one that touches nothing.</summary>
     internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) => action switch

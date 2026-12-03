@@ -11,6 +11,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
@@ -567,12 +568,82 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void WhileCheckingTheHeroIsNamedWithoutADoubledStopAndSaysItIsNotHelpingYet() => Sta.Run(() =>
+    public void WhileCheckingTheHeroIsNamedWithoutADoubledStopAndItsStatusIsCheckingNotAClaimAboutHelping() => Sta.Run(() =>
     {
         PjMain w = new();
         AutomationPeer peer = Peer(w.AHero);
         Assert.Equal("Checking… It will be a moment.", peer.GetName());
-        Assert.Equal("Not helping right now", peer.GetItemStatus());
+        Assert.Equal("Checking", peer.GetItemStatus());   // nothing is known yet: not "Not helping right now", which says something about sharing
+        Assert.NotEqual(StatusHero.LevelName(SummaryLevel.Paused), peer.GetItemStatus());
+        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        Assert.Equal("Not helping right now", peer.GetItemStatus());   // a real pause has the words for a pause again
+        w.Apply(null, DateTimeOffset.Now);
+        Assert.Equal("Not working", peer.GetItemStatus());
+        w.Close();
+    });
+
+    [Fact]
+    public void ANoteThatRunsOutGoesBackToTheStatesLineWithoutTellingTheScreenReaderTheWholeStatementAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        Settle();
+        List<UIElement> heard = [];
+        using (LiveRegion.Watch(heard))
+        {
+            w.Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)), "what the press came to was not announced");
+            Settle();
+            heard.Clear();
+            Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(11));   // the ten seconds are over, the state is the same
+            Settle();
+            Assert.Equal("Continue when you are ready.", w.AHero.Line);   // the line is the state's again...
+            Assert.DoesNotContain(w.AHero, heard);                          // ...and nobody is read the whole statement a second time
+            w.Apply(Running, DateTimeOffset.Now.AddSeconds(16));            // a real change is still announced
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void ARepeatOfTheSameFailureIsAnnouncedAgainEvenThoughTheWordsDidNotChange() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        Settle();
+        List<UIElement> heard = [];
+        using (LiveRegion.Watch(heard))
+        {
+            ElevatedResult failed = new(false, SnowflakeServiceControl.Sentence(ControlResult.NotAllowed), Undone: true);
+            w.Note(PjMain.FailureLine(failed), TimeSpan.FromMinutes(1));
+            Assert.True(Sta.Until(() => heard.Count == 1, TimeSpan.FromSeconds(5)));
+            Settle();
+            w.Note(PjMain.FailureLine(failed), TimeSpan.FromMinutes(1));   // the second try fails for the same reason: the line is the very same words
+            Assert.True(Sta.Until(() => heard.Count == 2, TimeSpan.FromSeconds(5)), "the same failure the second time was not announced");
+            Settle();
+            Assert.Equal(2, heard.Count);   // once each, not more
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void AFailureNoteGoesAtOnceWhenTheLevelOrTheButtonChangesNotOnlyAtItsTime() => Sta.Run(() =>
+    {
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now);
+        w.Note("Use the Windows account that set up sharing.", TimeSpan.FromMinutes(1));
+        w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(5));
+        Assert.Equal("Use the Windows account that set up sharing.", w.AHero.Line);   // the same state: the reason stays for the minute
+        w.Apply(Running, DateTimeOffset.Now.AddSeconds(10));                           // the person fixed it, and sharing is back
+        Assert.Equal(string.Empty, w.AHero.Line);                                     // the reason is not said over "Helping 3 people"
+        Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);
+        w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(15));
+        Assert.Equal("Switch it on to share again.", w.AHero.Line);                   // and it does not come back with the old state
         w.Close();
     });
 

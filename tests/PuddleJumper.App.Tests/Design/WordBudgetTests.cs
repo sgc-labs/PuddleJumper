@@ -210,6 +210,17 @@ public sealed class WordBudgetTests
         }
     });
 
+    /// <summary>The list above is only as good as it is complete: a sentence written straight into a call of Note, anywhere in the window, must be one the list counts.</summary>
+    [Fact]
+    public void NoSentenceIsWrittenIntoANoteCallThatTheCountOfNotesDoesNotHave()
+    {
+        string source = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
+        string[] literals = [.. System.Text.RegularExpressions.Regex.Matches(source, "\\bNote\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Select(m => m.Groups[1].Value)];
+        Assert.NotEmpty(literals);   // the scan finds the calls there are
+        HashSet<string> counted = [.. MainWindow.AllNotes];
+        foreach (string literal in literals) { Assert.True(counted.Contains(literal), $"Note(\"{literal}\") is in the window but is not among the notes that are counted: add it to MainWindow.AllNotes (or give it a constant that is there)"); }
+    }
+
     [Fact]
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
