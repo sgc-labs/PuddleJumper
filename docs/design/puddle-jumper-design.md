@@ -1,6 +1,6 @@
 # Puddle Jumper design language
 
-Status: proposed, built and rendered in the gallery (issue #223). Applying it to the real windows is the next change (issue #230); nothing in the app uses it yet.
+Status: built and rendered in the gallery (issue #223), and applied to every window of Puddle Jumper (issue #230).
 
 The words and numbers here are not a second copy of anything. The colours and pairings in sections 3 and 4 are generated from `src/Sgc.Shell/Design/BrandLight.xaml`, `BrandDark.xaml` and `BrandContrast.cs`, the copy in section 11 is what the mock-ups in `tests/PuddleJumper.App.Tests/Design/` show, and the word budgets in section 10 are enforced by `WordBudgetTests`. If one of them changes, a test fails until this document says the same.
 
@@ -58,6 +58,7 @@ All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one 
 | `Brand.AccentPressed` | #124790 | #3C86DB | Highlight |
 | `Brand.OnAccent` | #FFFFFF | #0A1220 | HighlightText |
 | `Brand.Focus` | #1B66C9 | #79B6FF | Highlight |
+| `Brand.FocusOnHeader` | #79B6FF | #79B6FF | Highlight |
 | `Brand.Ring` | Transparent | Transparent | WindowText |
 | `Brand.Border` | #D9DFE6 | #2D333B | WindowText |
 | `Brand.BorderControl` | #7A8594 | #7C8591 | WindowText |
@@ -91,7 +92,7 @@ In a Windows high contrast theme the brand colours disappear. Every token in `Br
 - surfaces are `Window`, text is `WindowText`, a link-like accent is `HotTrack`, the primary button is `Highlight` with `HighlightText`, disabled things are `GrayText`;
 - the band is a window-coloured bar with a `WindowText` line under it, the hairline is that one line, the tints, the halo, the stars and the shadows are gone;
 - the four states are all `WindowText` and differ only by shape and word, which is why the shapes exist;
-- borders are `WindowText`, one pixel, so every card and control has an edge.
+- borders are `WindowText`, one pixel, so every card and control has an edge. The quiet buttons (the ones with no fill: Licence, Delete logs, the removal buttons, and Settings and About on the band) take their edge from `Brand.Ring`, which is clear in the light and dark sets and `WindowText` here, so they too look like buttons.
 
 The gallery draws high contrast with a stand-in for Windows' "High contrast black" colours (the real theme cannot be switched on from a test); it is the `-high-contrast` set of pictures.
 
@@ -123,6 +124,7 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area | 3.18 | 5.03 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
 | `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
+| `FocusOnHeader` #79B6FF / #79B6FF | `Header` #1E2227 / #1E2227 | keyboard focus ring on the dark band (Settings and About) | 7.57 | 7.57 | 3 |
 | `Good` #1C7C45 / #3DBB78 | `Window` #F3F5F8 / #14171B | working shape on the window | 4.78 | 7.34 | 3 |
 | `Good` #1C7C45 / #3DBB78 | `Card` #FFFFFF / #1D2127 | working shape on a card | 5.23 | 6.60 | 3 |
 | `Paused` #5B6675 / #9AA5B4 | `Window` #F3F5F8 / #14171B | not helping shape on the window | 5.34 | 7.20 | 3 |
@@ -182,7 +184,7 @@ Rules:
 - It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
 - It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), and when the state is not Good. A paused, warned or failed emblem never moves.
 - It is drawn at 20 frames a second (`BrandMotion.FramesPerSecond`), not WPF's 60: the breath takes five seconds a cycle, so more frames would be drawn for no change anyone can see.
-- No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region).
+- No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region), when what it says changes, not when only a number in it does ("Helping 3 people" becoming "Helping 4 people" with a reading), and not while it is off the screen (#263).
 - No transitions on buttons beyond colour; no slides, no fades of whole windows.
 
 ## 8. Icons
