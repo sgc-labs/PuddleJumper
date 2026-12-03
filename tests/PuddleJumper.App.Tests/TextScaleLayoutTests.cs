@@ -214,7 +214,7 @@ public sealed class TextScaleLayoutTests
             Assert.True(box.Right <= right + 0.5, name + " runs off the window (" + box + ", edge " + right + ")");
             Assert.True(box.Bottom <= Frame(w).ActualHeight + 0.5, name + " is cut off at the bottom (" + box + ")");
         }
-        Assert.False(action.IntersectsWith(settings) || action.IntersectsWith(about) || settings.IntersectsWith(about), "the buttons overlap");
+        Assert.False(action.IntersectsWith(settings) || action.IntersectsWith(about) || settings.IntersectsWith(about), "the buttons overlap: action " + action + ", settings " + settings + ", about " + about);
         // all the words are there: each button is as tall as its wrapped lines
         foreach (Button b in new[] { w.AAction, w.ASettings, w.AAbout })
         {
@@ -223,8 +223,10 @@ public sealed class TextScaleLayoutTests
             Rect inner = Box(text, w), outer = Box(b, w);
             Assert.True(inner.Right <= outer.Right + 0.5 && inner.Bottom <= outer.Bottom + 0.5, b.Name + "'s words are cut off");
         }
-        // the buttons are below the words on the left, not beside them
-        Assert.True(action.Top >= Box(w.AAbout, w).Bottom - 0.5 || settings.Top >= Box(w.AAbout, w).Bottom - 0.5, "the buttons did not go below");
+        // the band's links are below its name, not beside it, and the footer's button is below the time, not beside it
+        Rect title = Box(Visuals(w.AHeader).OfType<TextBlock>().First(t => t.Text == "Puddle Jumper"), w);
+        Assert.True(settings.Top >= title.Bottom - 0.5 && about.Top >= title.Bottom - 0.5, "the band's links did not go below its name (" + title + ")");
+        Assert.True(action.Top >= Box(w.AUpdated, w).Bottom - 0.5, "the button did not go below the time");
         w.Close();
     });
 
@@ -234,11 +236,19 @@ public sealed class TextScaleLayoutTests
         PjMain w = ShownMain();
         Looks.UseFluent(w, Looks.Theme.Light);
         Looks.ShowOutOfSight(w);   // 480 wide: room for all of it
-        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), updated = Box(w.AUpdated, w);
-        Assert.Equal(action.Bottom, settings.Bottom, 0.5);   // one line
-        Assert.True(settings.Right < action.Left);
-        Assert.Equal(Frame(w).ActualWidth, action.Right, 0.5);   // flush with the end
-        Assert.True(updated.Right < settings.Left);
+        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w), updated = Box(w.AUpdated, w);
+        // the footer: the time at the start, the button flush with the end of what the bar holds, on one line
+        Border footer = Visuals(w).OfType<Border>().First(b => b.Child is EdgeRow);
+        Rect bar = Box(footer, w);
+        Assert.Equal(bar.Right - footer.Padding.Right, action.Right, 0.5);
+        Assert.True(updated.Right < action.Left);
+        Assert.True(Math.Abs((action.Top + action.Bottom - updated.Top - updated.Bottom) / 2) < action.Height, "the time and the button are not on one line");
+        // the band: its links at the end, on the line of the name
+        Rect title = Box(Visuals(w.AHeader).OfType<TextBlock>().First(t => t.Text == "Puddle Jumper"), w);
+        Assert.Equal(settings.Bottom, about.Bottom, 0.5);
+        Assert.True(settings.Right < about.Left);
+        Assert.True(title.Right < settings.Left);
+        Assert.Equal(Box(w.AHeader, w).Right - 16, about.Right, 1.0);   // the band keeps 16 at its end
         w.Close();
     });
 

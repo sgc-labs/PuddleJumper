@@ -146,13 +146,29 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheStateDotIsNoSignalToAScreenReaderTheSentenceCarriesIt() => Sta.Run(() =>
+    public void TheHeroIsReadAsOneStatementWithItsLevelAndItsPictureIsNotRead() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Null(UIElementAutomationPeer.CreatePeerForElement(w.ADot));   // a shape: skipped, not read as an unnamed thing
-        Assert.Equal("Puddle Jumper is helping 3 people right now.", Peer(w.AHeadline).GetName());
-        Assert.Equal("Working", AutomationProperties.GetItemStatus(w.AHeadline));
+        Assert.Equal("Helping 3 people", Peer(w.AHero).GetName());
+        Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
+        Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
+        w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+        Assert.Equal("Paused. Continue when you are ready.", Peer(w.AHero).GetName());
+        Assert.Equal("Not helping right now", Peer(w.AHero).GetItemStatus());
+        w.Close();
+    });
+
+    [Fact]
+    public void TheMarkIsAnImageWithANameAndTheTilesAreReadFigureFirst() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
+        MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
+        Assert.Equal("Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it", Peer(mark).GetName());
+        Assert.Equal("5 connections, Today, 350 KB", Peer(w.AToday).GetName());
+        Assert.Equal("41 connections, This period, 4.6 MB", Peer(w.ASince).GetName());
         w.Close();
     });
 
@@ -224,13 +240,16 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabInTheMainWindowGoesToAboutThenSettingsThenTheButtonThatActs() => Sta.Run(() =>
+    public void TabInTheMainWindowGoesFromSettingsToAboutThenLearnMoreThenTheButtonThatActs() => Sta.Run(() =>
     {
-        PjMain w = new();
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };   // shown, it asks Windows whether Puddle Jumper is set up: not on this PC
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
-        w.AAbout.Focus();
-        Assert.Equal(["Settings", "Pause sharing"], TabOrder(w).Take(2));
+        w.ASettings.Focus();
+        Assert.Equal(["About", "Learn more", "Pause sharing"], TabOrder(w).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
+        w.Apply(null, DateTimeOffset.Now);                                             // no reading: still an explanation to open, and the action is Start
+        w.ASettings.Focus();
+        Assert.Equal(["About", "Learn more", "Start sharing"], TabOrder(w).Take(3));
         w.Close();
     });
 
@@ -447,19 +466,19 @@ public sealed class WindowAccessTests
     // ---- live regions in the main and progress windows ----
 
     [Fact]
-    public void AChangedSentenceInTheMainWindowIsAnnouncedAndAnUnchangedOneIsNot() => Sta.Run(() =>
+    public void TheHeroOfTheMainWindowIsAPoliteLiveRegionThatSaysWhatChanged() => Sta.Run(() =>
     {
         PjMain w = new();
-        List<UIElement> said = [];
-        using IDisposable watch = LiveRegion.Watch(said);
+        Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHero));
+        List<string> heard = [];
+        AutomationPeer peer = Peer(w.AHero);
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Contains(w.AHeadline, said);
-        said.Clear();
-        w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same sentence, a new poll
-        Assert.Empty(said);
+        heard.Add(peer.GetName());
+        w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words
+        Assert.Equal(heard[0], peer.GetName());
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.Contains(w.AHeadline, said);
-        Assert.Contains(w.ANextStep, said);                          // paused has a next step to say
+        Assert.NotEqual(heard[0], peer.GetName());
+        Assert.Contains("Continue when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
         w.Close();
     });
 
@@ -469,11 +488,9 @@ public sealed class WindowAccessTests
         Sta.UseDispatcherContext();
         PjMain w = new() { RunAction = (_, _) => Task.FromResult(ControlResult.Failed), Settle = TimeSpan.Zero };
         w.Apply(Running, DateTimeOffset.Now);
-        List<UIElement> said = [];
-        using IDisposable watch = LiveRegion.Watch(said);
         Click(w.AAction);
-        Assert.True(Sta.Until(() => said.Contains(w.ANextStep)));
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.ANextStep.Text);
+        Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Failed)));   // in the hero, which is the live region
+        Assert.Contains(SnowflakeServiceControl.Sentence(ControlResult.Failed), Peer(w.AHero).GetName(), StringComparison.Ordinal);
         w.Close();
     });
 

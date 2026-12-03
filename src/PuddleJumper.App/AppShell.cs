@@ -63,7 +63,7 @@ internal sealed record ShellParts(
 internal sealed class AppShell : IDisposable
 {
     /// <summary>What the person is told the first time the window is closed to the tray.</summary>
-    internal const string ClosedToTrayNote = "Puddle Jumper is still here in the tray. Close it from the tray menu. Sharing carries on by itself.";
+    internal const string ClosedToTrayNote = "Still here in the tray. Sharing carries on by itself.";
 
     private readonly ShellParts _parts;
     private IDisposable? _single;

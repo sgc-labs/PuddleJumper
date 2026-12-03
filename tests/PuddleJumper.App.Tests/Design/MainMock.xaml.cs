@@ -24,11 +24,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
-        "Your network suits every kind of visitor.\nVersion 0.9.0");
+        "Your network does not limit who can connect.");
+
+    /// <summary>Set up and waiting, on a network that limits who can connect: a calm note, never a warning.</summary>
+    public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Ready to share", "Your network limits who you can help.", "Pause sharing", true,
+        "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.");
 
     /// <summary>People connected now.</summary>
     public static MainMockState Helping { get; } = new("helping", SummaryLevel.Good, "Helping 3 people", string.Empty, "Pause sharing", true,
-        "Your network suits every kind of visitor.\nVersion 0.9.0");
+        "Your network does not limit who can connect.");
 
     /// <summary>Paused by the person.</summary>
     public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
@@ -42,8 +46,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", null, true,
         "If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.");
 
-    /// <summary>The six states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Helping, Paused, Warning, Problem];
+    /// <summary>The seven states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Limited, Helping, Paused, Warning, Problem];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>

@@ -63,8 +63,8 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
-        // the headlines name Puddle Jumper themselves; one that does not is given the name, so the tooltip always says whose it is
-        string tooltip = summary.Headline.StartsWith("Puddle Jumper", StringComparison.Ordinal) ? summary.Headline : "Puddle Jumper - " + summary.Headline;
+        // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is
+        string tooltip = "Puddle Jumper - " + summary.Headline;
         return new TrayModel(Fit(tooltip), summary.Level, menu);
     }
 

@@ -11,10 +11,10 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 ## What you get
 
 - **One button to set it up.** Press **Set up** and Windows asks for your permission. Puddle Jumper itself never runs as an administrator.
-- **One sentence that says what it is doing**, in its window and in the tray: for example "Puddle Jumper is helping 3 people right now." or "Puddle Jumper is paused." When something is wrong, the window says what is wrong and gives a button that fixes it.
+- **One statement that says what it is doing**, in its window and in the tray: for example "Helping 3 people" or "Paused", with at most one short line under it that says what to do or what happens next. When something is wrong, the window says what is wrong and gives a button that fixes it, and what explains it is behind **Learn more**.
 - **Start sharing, Pause sharing, Continue sharing and Switch sharing on**, in the window and in the tray menu. The window offers one at a time, the one that fits.
 - **Settings** for how many people can use it at once, a monthly data limit, a speed limit and pausing while your PC runs on battery.
-- **Totals**: how many connections have finished, and how much traffic has passed through, today and since the current period began.
+- **Two figures**: how many connections have finished, and how much data has passed through, today and since the current period began.
 - **One button to remove it** (**Remove Puddle Jumper...** in Settings) and one to remove only the sharing (**Remove sharing but keep the app...**).
 - Light and dark colours that follow Windows, high contrast, Windows' text size and animation settings, and a keyboard-only way round every window.
 

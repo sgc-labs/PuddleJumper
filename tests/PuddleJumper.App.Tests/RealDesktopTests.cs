@@ -205,8 +205,7 @@ public sealed class RealDesktopTests
                 + " DIPs at " + (VisualTreeHelper.GetDpi(w).DpiScaleX * 96).ToString("0", CultureInfo.InvariantCulture) + " dpi; text colours: " + Palette(px, 5));
             if (name == "main-running")
             {
-                Brush? dot = ((PjMain)w).ADot.Fill ?? ((PjMain)w).ADot.Stroke;
-                say(tag + " main-running: state mark paint = " + (dot is SolidColorBrush s ? s.Color.ToString(CultureInfo.InvariantCulture) : dot?.GetType().Name ?? "none") + ", Contrast.IsHigh = " + Contrast.IsHigh);
+                say(tag + " main-running: hero level = " + ((PjMain)w).AHero.Level + ", Contrast.IsHigh = " + Contrast.IsHigh);
                 say(tag + " main-running: secondary text opacity = " + ((PjMain)w).AUpdated.Opacity.ToString(CultureInfo.InvariantCulture));
             }
             w.Close();

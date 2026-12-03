@@ -153,7 +153,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheMainWindowIsReadInTheOrderItIsSeenWithTheHeadlineALiveRegionAndTheStateMarkLeftOut() => Sta.Run(() =>
+    public void TheMainWindowIsReadInTheOrderItIsSeenWithTheStatementALiveRegionAndTheLogoAPicture() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         List<Node> peers = PeerTree(w);
@@ -161,21 +161,27 @@ public sealed class ScreenReaderTreeTests
         List<Node> stops = [];
         for (int i = 0; i < peers.Count; i++) { if (peers[i].Type is "Text" or "Button" && !(i > 0 && peers[i - 1].Type == "Button" && peers[i].Depth > peers[i - 1].Depth)) { stops.Add(peers[i]); } }
         string[] texts = [.. stops.Select(n => n.Name)];
-        // headline, what to do next (not shown for a healthy proxy), totals, details, when, About, Settings, Pause
-        Assert.Equal("Puddle Jumper is helping 3 people right now.", texts[0]);
-        Assert.Equal(["About", "Settings", "Pause sharing"], texts[^3..]);
-        Assert.Contains(texts, t => t.StartsWith("Today: 5 connections", StringComparison.Ordinal));
-        Assert.Contains(texts, t => t.StartsWith("Updated ", StringComparison.Ordinal));
+        // headline and line (one statement), the two figures, Learn more, when, then what to do; the band's name and links come first
+        Assert.Equal(["Settings", "About"], texts.Where(t => t is "Settings" or "About"));
+        Assert.Equal("Pause sharing", texts[^1]);
+        Assert.StartsWith("Updated ", texts[^2], StringComparison.Ordinal);
+        Assert.Contains("Helping 3 people", texts);
+        Assert.Contains("5 connections, Today, 350 KB", texts);
+        Assert.Contains(texts, t => t.StartsWith("41 connections, This period", StringComparison.Ordinal));
+        Assert.True(texts.ToList().IndexOf("Helping 3 people") < texts.ToList().IndexOf("5 connections, Today, 350 KB"), "the statement comes before the figures");
         // the order is the order on the screen: each is no higher up than the one before, judged by its lower edge (the buttons share a line)
         Node[] shown = [.. stops.Where(n => n.Box.Height > 0)];
         for (int i = 1; i < shown.Length; i++)
         {
             Assert.True(shown[i].Box.Bottom >= shown[i - 1].Box.Bottom - 1, "'" + shown[i].Name + "' is read after '" + shown[i - 1].Name + "' but is above it");
         }
-        Node headline = peers.First(n => n.Name == "Puddle Jumper is helping 3 people right now.");
+        Node headline = peers.First(n => n.Name == "Helping 3 people");
         Assert.Equal("Polite", headline.Live);   // a change is spoken without moving the keyboard
-        Assert.Equal(1, texts.Count(t => t == "Puddle Jumper is helping 3 people right now."));   // never read twice
-        Assert.DoesNotContain(peers, n => n.Type == "Image" || n.Type == "Custom");   // the state mark is a shape: it is skipped, its meaning is in the sentence and its status
+        Assert.Equal("Working", headline.Status);   // the shape is a picture: the level is said in words
+        Assert.Equal(1, texts.Count(t => t == "Helping 3 people"));   // never read twice
+        Node logo = Assert.Single(peers, n => n.Type == "Image");   // the app's mark is one named picture; the shapes inside it are not read
+        Assert.StartsWith("Puddle Jumper's logo", logo.Name, StringComparison.Ordinal);
+        Assert.DoesNotContain(peers, n => n.Type == "Custom");
         w.Close();
     });
 

@@ -223,6 +223,7 @@ A hard limit on the words a person can read in a window as it opens: text that i
 |---|---|---|---|
 | Main, not set up | 18 | 17 | Learn more (25 words) |
 | Main, ready | 30 | 30 | Learn more (9 words) |
+| Main, ready, stricter network | 32 | 32 | Learn more (30 words) |
 | Main, helping | 26 | 25 | Learn more (9 words) |
 | Main, paused | 30 | 28 | Learn more (23 words) |
 | Main, warning | 34 | 32 | Learn more (25 words) |
@@ -284,10 +285,10 @@ Headline is at most five words; the line is at most eight; the button is the one
 | State | Shape | Headline | Line | Button | Behind Learn more |
 |---|---|---|---|---|---|
 | Not set up | ring | Not set up yet | Help people get past internet censorship. | Set up | Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts. |
-| Looking (no answer yet) | ring | Looking… | It will be a moment. | none | If this takes more than a minute, close Puddle Jumper and open it again. |
+| Checking (no answer yet) | ring | Checking… | It will be a moment. | none | If this takes more than a minute, close Puddle Jumper and open it again. |
 | Starting | ring | Starting up | This can take a few minutes. | Pause sharing | It can take a few minutes to find out whether it can help anyone. |
-| Ready | circle | Ready to share | Waiting for someone to connect. | Pause sharing | Your network suits every kind of visitor. Version 0.9.0 |
-| Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network suits every kind of visitor. Version 0.9.0 |
+| Ready | circle | Ready to share | Waiting for someone to connect. | Pause sharing | Your network does not limit who can connect. |
+| Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network does not limit who can connect. |
 | Paused by you | ring | Paused | Continue when you are ready. | Continue sharing | Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself. |
 | Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | none | none |
 | Paused, data limit used | ring | Paused for now | The data limit is used up. | none | It continues by itself when a new period starts. |
@@ -296,13 +297,14 @@ Headline is at most five words; the line is at most eight; the button is the one
 | Not running | diamond | Not running | Start it to share again. | Start sharing | If this keeps happening, open About and press Save a support report. |
 | Warning, with people | triangle | Helping 3 people | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
 | Warning, none | triangle | Sharing, with a warning | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
-| Fewer kinds of visitor | triangle | Ready, with a limit | You can help some people, not everyone. | Pause sharing | Some home routers do this. |
+| Ready, stricter network | circle | Ready to share | Your network limits who you can help. | Pause sharing | Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault. |
+| Helping, stricter network | circle | Helping 3 people | Your network limits who you can help. | Pause sharing | The same note. |
 | Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you. |
 | Unknown state | diamond | Needs an update | Update Puddle Jumper. | none | This version does not know what Puddle Jumper reported. |
 
 Figures. "Today" and "Since 1 Dec" (the date the period started; "This period" when there is none) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections that finished, and the data that passed through." The footer's "Updated 10:42" is the time of the reading.
 
-Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, the two-line totals text, and the version. Moved out of the window entirely: nothing a person needs to act on.
+Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, and the two-line totals text. Moved out of the window entirely: the sharing program's version ("Proxy version 1" meant nothing to a person and sat under the wrong name, #220; About shows the app's own version).
 
 ### 11.2 Settings
 
@@ -465,7 +467,7 @@ The first row is in the mock-up and is word-for-word from the existing strings. 
 +------------------------------+
 ```
 
-Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
+Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). Before the first reading is in it says "Puddle Jumper - Checking…", with a ring and nothing to press; it never says not running about something it has not asked yet. The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
 
 Notifications (each at most one line):
 
@@ -506,7 +508,7 @@ Used with hide for the main window, the setup notice and About (which have the b
 
 Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
 
-- `DesignGalleryTests` draws every component (`components`), the main window in six states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
+- `DesignGalleryTests` draws every component (`components`), the main window in seven states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
 - `WordBudgetTests`: the budgets in section 10.
@@ -516,7 +518,7 @@ The pictures in `docs/design/`:
 
 | Picture | Shows |
 |---|---|
-| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, helping, paused, warning, problem |
+| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, ready with a stricter network, helping, paused, warning, problem |
 | `settings-light.png`, `-dark.png`, `-high-contrast.png` | Settings, notes closed and open |
 | `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | setup notice (closed and open), About (closed and open), the removal question, progress (working, done, failed) |
 | `tray-light.png`, `-dark.png`, `-high-contrast.png` | the tray menu, tooltip and note |
@@ -528,7 +530,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 
 **All windows.** Merge `Brand.xaml` in `App.xaml`, call `BrandTheme.Follow` once at start, set `Style="{StaticResource Brand.Style.Window}"`, call `BrandTitleBar.Apply`. Replace every "the proxy" with the vocabulary in section 11. Replace hard-coded colours, sizes and thicknesses with tokens.
 
-- **MainWindow.** Band with the app's mark, name, Settings and About; `StatusHero` fed by `SnowflakeSummary` (headline, one line, level); two `StatTile`s replacing the totals text; the footer bar holds "Updated" and the one action; everything else (`NextStep` beyond one line, the version, the explanation) into one `Brand.Style.Disclosure` named Learn more. Shorten the summary's headlines to the table in 11.1 (they are shared with the tray tooltip, so the tray follows).
+- **MainWindow.** Band with the app's mark, name, Settings and About; `StatusHero` fed by `SnowflakeSummary` (headline, one line, level); two `StatTile`s replacing the totals text; the footer bar holds "Updated" and the one action; everything else (`NextStep` beyond one line, the explanation) into one `Brand.Style.Disclosure` named Learn more. Shorten the summary's headlines to the table in 11.1 (they are shared with the tray tooltip, so the tray follows).
 - **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box.
 - **SetupNoticeWindow.** Band, the three lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the three short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
 - **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").

@@ -151,11 +151,34 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         Assert.True(rig.Icon.Shown);
         Assert.True(rig.Timer.IsEnabled);
-        Assert.Equal("Puddle Jumper is not sharing.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
-        Assert.Equal(SummaryLevel.Problem, Assert.Single(rig.Made).Level);
-        Assert.Single(rig.Icon.Icons);
+        Assert.Equal([SummaryLevel.Paused, SummaryLevel.Problem], rig.Made.Select(m => m.Level));   // the ring while it was checking, then the diamond of the first answer (none)
+        Assert.Equal(2, rig.Icon.Icons.Count);
         Assert.Single(rig.ReadTokens);   // it asked the proxy once, at the start
+    }
+
+    [Fact]
+    public void UntilTheFirstReadingIsInTheTrayIsCheckingAndOffersNothingToPress()
+    {
+        TaskCompletionSource<SnowflakeReading?> first = new();
+        using Rig rig = new Rig().Build(_ => first.Task);   // the proxy has not answered yet
+        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (#228)
+        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal(SummaryLevel.Paused, Assert.Single(rig.Made).Level);   // a ring, not the diamond of a problem
+        first.SetResult(Running());
+        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.Contains("Pause sharing", rig.Icon.MenuText);
+    }
+
+    [Fact]
+    public void IfTheFirstAskGetsNoAnswerTheTrayThenSaysItIsNotRunning()
+    {
+        TaskCompletionSource<SnowflakeReading?> first = new();
+        using Rig rig = new Rig().Build(_ => first.Task);
+        first.SetResult(null);
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);   // it was asked, and it did not answer
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
     }
 
     [Fact]
@@ -171,13 +194,13 @@ public sealed class TrayHostTests
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        Assert.Equal("Puddle Jumper is helping 2 people right now.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
         Assert.Contains("Pause sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         Assert.Contains("Continue sharing", rig.Icon.MenuText);
-        Assert.Equal(SummaryLevel.Paused, rig.Made[^1].Level);
+        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);   // the ring was drawn while it was checking, and is kept
     }
 
     [Fact]
@@ -198,9 +221,9 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);   // back to working: the first one again
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
-        Assert.Equal(3, rig.Made.Count);   // the problem the first (no answer) ask came to, working, paused
+        Assert.Equal(3, rig.Made.Count);   // the ring while it was checking (paused is the same ring), the diamond of the first (no answer) ask, working
         Assert.Equal(3, rig.Host.CachedIcons);
-        Assert.Same(rig.MadeIcons[1], rig.Icon.Icons[^2]);
+        Assert.Same(rig.MadeIcons[2], rig.Icon.Icons[^2]);
     }
 
     [Theory]
@@ -352,7 +375,7 @@ public sealed class TrayHostTests
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal([ControlAction.Start], rig.Controls);
         Assert.Empty(rig.Icon.Notes);   // done is said by the icon, not a notification
-        Assert.Equal("Puddle Jumper is starting up.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Starting up", rig.Icon.ToolTips[^1]);
         Assert.Equal(2, rig.ReadTokens.Count);   // and the proxy is asked what it did
     }
 
@@ -363,7 +386,7 @@ public sealed class TrayHostTests
         rig.Control = (_, _) => Task.FromResult(ControlResult.NotInstalled);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.NotInstalled), Assert.Single(rig.Icon.Notes));
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not set up yet", rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change before it is set up
     }
@@ -451,7 +474,7 @@ public sealed class TrayHostTests
         held.SetResult(Running());
         await rig.Host.AskAsync();   // the answer has been drawn; a new ask goes ahead
         Assert.Equal(2, rig.ReadTokens.Count);
-        Assert.Contains("Puddle Jumper is helping 2 people right now.", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -460,7 +483,7 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         rig.Read = _ => throw new InvalidOperationException("odd");
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper is not sharing.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         rig.Read = _ => Task.FromCanceled<SnowflakeReading?>(new CancellationToken(true));
         await rig.Host.AskAsync();   // cancelled: nothing drawn, nothing thrown
     }
@@ -531,7 +554,7 @@ public sealed class TrayHostTests
         rig.Look = () => throw new UnauthorizedAccessException();
         rig.Host.RefreshLook();
         Assert.Equal(drawn, rig.Made.Count);
-        Assert.Equal(1, rig.Host.CachedIcons);
+        Assert.Equal(2, rig.Host.CachedIcons);   // the ring it showed while checking, and the diamond of the first answer (none)
     }
 
     [Fact]

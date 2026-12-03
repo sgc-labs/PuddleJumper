@@ -65,6 +65,18 @@ public sealed class ProxyStatus
         return view;
     }
 
+    /// <summary>
+    /// What is shown before the first reading is in (the tray just started): it is checking, and nothing is offered, so it never says "not running" about a thing that
+    /// has not been asked yet (#228). The first answer, or the first miss, replaces it.
+    /// </summary>
+    public ProxyView ShowLooking(DateTimeOffset now)
+    {
+        ProxyView view = new(null, SnowflakeSummary.Looking, ControlAction.None, now);
+        Current = view;
+        Changed?.Invoke(view);
+        return view;
+    }
+
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {

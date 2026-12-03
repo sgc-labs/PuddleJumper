@@ -13,7 +13,7 @@ public sealed class ProxyStatusTests
     public void AGoodReadingGivesItsSummaryAndAction()
     {
         ProxyView v = new ProxyStatus().Show(Running(), T);
-        Assert.Equal("Puddle Jumper is helping 1 person right now.", v.Summary.Headline);
+        Assert.Equal("Helping 1 person", v.Summary.Headline);
         Assert.Equal(ControlAction.Pause, v.Action);
         Assert.Equal(T, v.Taken);
     }
@@ -22,8 +22,27 @@ public sealed class ProxyStatusTests
     public void NoReadingAtFirstIsNotRunningWithStart()
     {
         ProxyView v = new ProxyStatus().Observe(null, T)!;
-        Assert.Equal("Puddle Jumper is not sharing.", v.Summary.Headline);
+        Assert.Equal("Not running", v.Summary.Headline);
         Assert.Equal(ControlAction.Start, v.Action);
+    }
+
+    [Fact]
+    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrMissReplacesIt()
+    {
+        ProxyStatus s = new();
+        List<ProxyView> seen = [];
+        s.Changed += seen.Add;
+        ProxyView looking = s.ShowLooking(T);
+        Assert.Same(looking, s.Current);
+        Assert.Equal(SnowflakeSummary.Looking, looking.Summary);
+        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet (#228)
+        Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
+        Assert.Null(looking.Reading);
+        Assert.Single(seen);                                    // the tray is told, so it draws it
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(1))!.Summary.Headline);   // asked, and no answer: now it can say so
+        Assert.Equal(ControlAction.Start, s.Current!.Action);
+        s.ShowLooking(T.AddSeconds(2));
+        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(3))!.Summary.Headline);
     }
 
     [Fact]
@@ -32,8 +51,8 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         Assert.NotNull(s.Observe(Running(), T));
         Assert.Null(s.Observe(null, T.AddSeconds(5)));
-        Assert.Equal("Puddle Jumper is helping 1 person right now.", s.Current!.Summary.Headline);
-        Assert.Equal("Puddle Jumper is not sharing.", s.Observe(null, T.AddSeconds(10))!.Summary.Headline);
+        Assert.Equal("Helping 1 person", s.Current!.Summary.Headline);
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(10))!.Summary.Headline);
         Assert.NotNull(s.Observe(Running(), T.AddSeconds(15)));
         Assert.Null(s.Observe(null, T.AddSeconds(20)));   // and a good reading gives back the one miss
     }
@@ -44,13 +63,13 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         s.NoteStartAccepted(T);
         ProxyView starting = s.Show(null, T.AddSeconds(5));
-        Assert.Equal("Puddle Jumper is starting up.", starting.Summary.Headline);
+        Assert.Equal("Starting up", starting.Summary.Headline);
         Assert.Equal(ControlAction.None, starting.Action);
         ProxyView gone = s.Show(null, T.AddSeconds(31));
-        Assert.Equal("Puddle Jumper did not stay on.", gone.Summary.Headline);
+        Assert.Equal("Did not stay on", gone.Summary.Headline);
         Assert.Equal(ControlAction.Start, gone.Action);
         s.Show(Running(), T.AddSeconds(40));
-        Assert.Equal("Puddle Jumper is not sharing.", s.Show(null, T.AddSeconds(50)).Summary.Headline);   // an answer ended that start's story
+        Assert.Equal("Not running", s.Show(null, T.AddSeconds(50)).Summary.Headline);   // an answer ended that start's story
     }
 
     [Fact]
@@ -59,7 +78,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", v.Summary.Headline);
+        Assert.Equal("Not set up yet", v.Summary.Headline);
         Assert.Equal(ControlAction.SetUp, v.Action);   // the one thing that fixes it
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
@@ -71,7 +90,7 @@ public sealed class ProxyStatusTests
         ProxyStatus s = new();
         s.NoteNotInstalled();
         s.NoteStartAccepted(T);
-        Assert.Equal("Puddle Jumper is starting up.", s.Show(null, T.AddSeconds(1)).Summary.Headline);
+        Assert.Equal("Starting up", s.Show(null, T.AddSeconds(1)).Summary.Headline);
     }
 
     [Fact]

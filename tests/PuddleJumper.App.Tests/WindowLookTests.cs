@@ -70,6 +70,12 @@ public sealed partial class WindowLookTests
         w.Resources[SystemColors.ControlBrushKey] = Frozen(HighBack);
         w.Resources[SystemColors.ControlTextBrushKey] = Frozen(HighText);
         w.Resources[SystemColors.GrayTextBrushKey] = Frozen(HighGray);
+        // the family's high contrast tokens are built from the colours (not the brushes) of the same system keys
+        w.Resources[SystemColors.WindowColorKey] = HighBack;
+        w.Resources[SystemColors.WindowTextColorKey] = HighText;
+        w.Resources[SystemColors.ControlColorKey] = HighBack;
+        w.Resources[SystemColors.ControlTextColorKey] = HighText;
+        w.Resources[SystemColors.GrayTextColorKey] = HighGray;
     }
 
     private static Rect Box(FrameworkElement e, Window w, double scale)
@@ -125,12 +131,11 @@ public sealed partial class WindowLookTests
     }
 
     [Fact]
-    public void ColoursInCodeAreOnlyTheLogoTheTrayArtworkAndTheStateDot()
+    public void ColoursInCodeAreOnlyTheLogoAndTheTrayArtwork()
     {
         Dictionary<string, string> allowed = new(StringComparer.OrdinalIgnoreCase)
         {
             ["PuddleJumperMark.cs"] = "the logo is a picture on its own dark tile, as any logo is (WCAG 1.4.3 and 1.4.11 exempt logotypes); it is the same in every theme by design",
-            ["MainWindow.xaml.cs"] = "the state dot: three colours checked at 3 to 1 on both themes, and Windows' text colour from the theme in high contrast",
             ["TrayIconImage.cs"] = "the tray icon's pixel maps; it has its own high contrast palette (TrayLook), tested in PuddleJumperTrayIconTests",
             ["TrayIconPainter.cs"] = "as TrayIconImage.cs",
             ["TrayLook.cs"] = "as TrayIconImage.cs",
@@ -175,89 +180,68 @@ public sealed partial class WindowLookTests
         }
     }
 
-    // ---- the state dot ----
+    // ---- the state: a shape as well as a colour (the family's hero) ----
+
+    private static FrameworkElement Part(PjMain w, string name) => (FrameworkElement)(w.AHero.Template.FindName(name, w.AHero) ?? throw new InvalidOperationException(name + " is not in the hero's template"));
 
     [Fact]
-    public void TheDotsColoursAreReadableOnTheLightAndDarkWindows()
+    public void EachLevelOfTheMainWindowHasAShapeNoOtherHasAndOnlyTheGoodOneHasTheGate() => Sta.Run(() =>
     {
-        foreach (Looks.Theme theme in Themes)
+        PjMain w = Shown();
+        Looks.ShowOutOfSight(w);
+        string[] shapes = ["AShapeGood", "AShapePaused", "AShapeWarning", "AShapeProblem"];
+        (ProxyState State, string Shape)[] cases =
+        [
+            (ProxyState.Running, "AShapeGood"),             // a disc
+            (ProxyState.PausedByUser, "AShapePaused"),      // a ring
+            (ProxyState.Error, "AShapeProblem"),            // a diamond
+        ];
+        foreach ((ProxyState state, string shape) in cases)
         {
-            foreach (Color c in new[] { PjMain.GoodColour, PjMain.WarningColour, PjMain.ProblemColour })
-            {
-                Assert.True(Looks.Ratio(c, Looks.Backdrop(theme)) >= 3.0, c + " on " + theme + ": " + Looks.Ratio(c, Looks.Backdrop(theme)).ToString("0.00", System.Globalization.CultureInfo.InvariantCulture));   // WCAG 1.4.11
-            }
+            w.Apply(Running with { State = state }, DateTimeOffset.Now);
+            w.UpdateLayout();
+            Assert.Equal([shape], [.. shapes.Where(s => Part(w, s).IsVisible)]);   // exactly one shape, so the state is not the colour alone
+            Assert.Equal(state == ProxyState.Running, Part(w, "AGate").IsVisible);
         }
-        Assert.Equal(3, new[] { PjMain.GoodColour, PjMain.WarningColour, PjMain.ProblemColour }.Distinct().Count());
-    }
-
-    [Fact]
-    public void TheDotIsAShapeAsWellAsAColourTheTrayIconsFour()
-    {
-        Dictionary<string, SummaryLevel> shapes = [];
-        foreach (SummaryLevel level in Enum.GetValues<SummaryLevel>())
-        {
-            Geometry g = PjMain.DotShape(level);
-            shapes[g.GetType().Name + " " + g.Bounds.ToString(System.Globalization.CultureInfo.InvariantCulture)] = level;
-        }
-        Assert.Equal(Enum.GetValues<SummaryLevel>().Length, shapes.Count);   // each level has a shape no other has
-        Assert.IsType<EllipseGeometry>(PjMain.DotShape(SummaryLevel.Good));
-        Assert.IsType<EllipseGeometry>(PjMain.DotShape(SummaryLevel.Paused));   // a ring: it is drawn as an outline, not filled
-        Sta.Run(() =>
-        {
-            PjMain w = new();
-            w.Apply(Running, DateTimeOffset.Now);
-            Assert.NotNull(w.ADot.Fill);
-            Assert.Equal(0, w.ADot.StrokeThickness);
-            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-            Assert.Null(w.ADot.Fill);
-            Assert.NotNull(w.ADot.Stroke);
-            Assert.True(w.ADot.StrokeThickness > 0);
-            w.Apply(null, DateTimeOffset.Now);
-            Assert.NotNull(w.ADot.Fill);
-            Assert.Null(w.ADot.Stroke);   // the ring's outline is cleared when it is a filled shape again
-            w.Close();
-        });
-    }
-
-    [Fact]
-    public void InHighContrastTheDotIsWindowsTextColourFromTheThemeForEveryLevelAndFollowsTheSwitch() => Sta.Run(() =>
-    {
-        PjMain w = new();
-        UseHighContrastColours(w);
-        using (Contrast.Force(true))
-        {
-            foreach (ProxyState state in new[] { ProxyState.Running, ProxyState.PausedByUser, ProxyState.Error })
-            {
-                w.Apply(Running with { State = state }, DateTimeOffset.Now);
-                Brush? paint = state == ProxyState.PausedByUser ? w.ADot.Stroke : w.ADot.Fill;
-                Assert.Equal(HighText, Assert.IsType<SolidColorBrush>(paint).Color);   // read from the window's resources: the theme's colour
-            }
-            w.Apply(null, DateTimeOffset.Now);
-        }
-        using (Contrast.Force(false))
-        {
-            w.RefreshLook();   // high contrast switched off while the window is open
-            Assert.Equal(PjMain.ProblemColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
-        }
-        using (Contrast.Force(true))
-        {
-            w.RefreshLook();   // and on again
-            Assert.Equal(HighText, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
-        }
+        w.Apply(Running with { BrokerOk = false }, DateTimeOffset.Now);   // people are connected but a Tor Project server did not answer: working, with a warning
+        w.UpdateLayout();
+        Assert.Equal(["AShapeWarning"], [.. shapes.Where(s => Part(w, s).IsVisible)]);
         w.Close();
     });
 
     [Fact]
-    public void OutsideHighContrastTheDotHasTheColourOfItsLevel() => Sta.Run(() =>
+    public void WhenHighContrastIsSwitchedWhileTheWindowIsOpenItsTitleBarAndMarkAreDrawnAgain() => Sta.Run(() =>
     {
-        using IDisposable normal = Contrast.Force(false);
         PjMain w = new();
-        w.Apply(Running, DateTimeOffset.Now);
-        Assert.Equal(PjMain.GoodColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
-        w.Apply(Running with { State = ProxyState.Running, NatType = "strict", BrokerOk = false }, DateTimeOffset.Now);
-        w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal(PjMain.ProblemColour, Assert.IsType<SolidColorBrush>(w.ADot.Fill).Color);
+        UseHighContrastColours(w);
+        Looks.ShowOutOfSight(w);
+        object? before = w.AHeader.Mark;
+        Assert.IsType<MarkView>(before);
+        using (Contrast.Force(true)) { w.RefreshLook(); }
+        Assert.NotSame(before, w.AHeader.Mark);   // a fresh picture of the logo, not the one that was on screen
+        using (Contrast.Force(false)) { w.RefreshLook(); }
+        Assert.IsType<MarkView>(w.AHeader.Mark);
         w.Close();
+    });
+
+    [Fact]
+    public void InHighContrastTheStateShapeIsWindowsTextColourForEveryLevel() => Sta.Run(() =>
+    {
+        using (Contrast.Force(true))
+        {
+            PjMain w = new();   // built in high contrast, so it wears the high contrast tokens
+            UseHighContrastColours(w);
+            Looks.ShowOutOfSight(w);
+            foreach ((ProxyState state, string shape) in new[] { (ProxyState.Running, "AShapeGood"), (ProxyState.Error, "AShapeProblem") })
+            {
+                w.Apply(Running with { State = state }, DateTimeOffset.Now);
+                w.UpdateLayout();
+                Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
+                Rect box = Box(Part(w, shape), w, 1);
+                Assert.Equal(HighText, px.At((int)(box.X + (box.Width / 2)), (int)(box.Y + (box.Height / 2))));   // the theme's colour; the shape and the words say the level
+            }
+            w.Close();
+        }
     });
 
     [Fact]
@@ -309,6 +293,7 @@ public sealed partial class WindowLookTests
             PjAbout about = About();
             PjSettings settings = Settings();
             PjMain main = Shown();
+            main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
             foreach (Window w in new Window[] { about, settings, main })
             {
                 UseHighContrastColours(w);
@@ -318,10 +303,11 @@ public sealed partial class WindowLookTests
             [
                 (about, about.AWhat, about.ALegal),
                 (settings, settings.ALimitPeople, settings.ASpeedNote),
-                (main, main.ATotals, main.ADetails),
+                (main, Part(main, "AHeadline"), main.ADetails),
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
+                if (!high && w == main) { continue; }   // outside high contrast the main window wears the family's own colours (BrandTokenTests holds their contrast), not the theme's
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);
@@ -330,10 +316,6 @@ public sealed partial class WindowLookTests
                 if (high) { Assert.True(s >= 0.9, w.GetType().Name + " secondary text in high contrast " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
                 else { Assert.True(s <= 0.85, w.GetType().Name + " secondary text outside it " + s.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }   // it is dimmed, so the measure tells the two apart
             }
-            Looks.Pixels dot = new(Looks.Picture(main, 1, HighBack));
-            Rect d = Box(main.ADot, main, 1);
-            Color centre = dot.At((int)(d.X + (d.Width / 2)), (int)(d.Y + (d.Height / 2)));
-            Assert.Equal(high ? HighText : PjMain.GoodColour, centre);
             about.Close();
             settings.Close();
             main.Close();

@@ -3,6 +3,7 @@
 using System.Windows;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
@@ -25,6 +26,7 @@ public partial class App : Application, IDisposable
         // in a test host; taken off again in OnExit.
         _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
+        BrandTheme.Follow(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new("PuddleJumper");
