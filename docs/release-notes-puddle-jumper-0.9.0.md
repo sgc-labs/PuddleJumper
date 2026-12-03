@@ -78,8 +78,8 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 
 | Sentence or fact | Source |
 |---|---|
-| What Puddle Jumper is (the opening sentence); no ports, relay or browser needed | `src\PuddleJumper.App\README.md` (opening); `AboutWindow.xaml` (same sentence, to be matched by the app's own change); the Tor Project's proxy README ("standalone (not browser-based)", `proxy/README.md` in the library) |
-| Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml:28`, `docs\decisions.md` |
+| What Puddle Jumper is (the opening sentence); no ports, relay or browser needed | `src\PuddleJumper.App\README.md` (opening); `Wording.cs` `SharingNotice.What` (the same sentence in the window shown before Set up; About says a shorter one, `AboutWindow.Sentence`); the Tor Project's proxy README ("standalone (not browser-based)", `proxy/README.md` in the library) |
+| Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml:69-70` (behind Legal, and what is shared), `docs\decisions.md` |
 | Unsigned; SmartScreen and Smart App Control behaviour | #98 (checked 1 Dec 2026 against Microsoft's pages); to be re-tested with a downloaded copy (#60) |
 | Set up with one button, Windows' prompt, app never elevated | `MainWindow.xaml.cs` `SetUpWithHelper`; `RunAsHelperStarter` (`runas`) |
 | One sentence; the tray shapes; colour never the only signal | `SnowflakeSummary.cs`; `TrayModel.cs`; #170 comment (circle, ring, triangle, diamond); `MainWindow.xaml.cs` (screen-reader names) |
@@ -91,7 +91,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Start when I sign in: off until ticked, tray only | `StartWithWindows.cs`; `AppShell.StartsInTray` |
 | Light and dark, high contrast, animation settings, one copy, close to tray | `App.xaml` (`ThemeMode="System"`); `MotionPreference.cs`; `AppShell.cs`; `SingleInstance` |
 | Follows Windows' Text size; per-monitor DPI | `TextScale.cs` (reads `HKCU\Software\Microsoft\Accessibility\TextScaleFactor`, read only); `app.manifest` (`PerMonitorV2`); `EdgeRow.cs` (footer) |
-| Address visible to the people helped | `AboutWindow.xaml.cs:24`; library help text `proxy/main.go:39`; #125. Not read from a Tor Project web page |
+| Address visible to the people helped | `AboutWindow.xaml.cs:28` (behind Legal, and what is shared); library help text `proxy/main.go:39`; #125. Not read from a Tor Project web page |
 | The Tor Project's servers and the two STUN servers | `proxy/lib/snowflake.go:62-66` (broker, network check, Snowflake server, STUN); `snowflake\host\host.go:583-586` (the host always uses these) |
 | Data goes only to the Tor Project's Snowflake server | `host.go:589` (pattern `snowflake.torproject.net$`), `snowflake.go:724` (`checkIsRelayURLAcceptable`); `snowflake\host\UPSTREAM.txt` (private addresses and non-TLS refused) |
 | Does not change your own programs' internet use | The only network policy made is the speed limit for the proxy's program (`SnowflakeSetup.MakeLimit`) |
@@ -108,4 +108,4 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Speed limit is a Windows policy; not measured | `WindowsSpeedLimits.cs`; #125 last comments |
 | One proxy per PC, named Midway | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
-| Licence and source | `LICENSE`; `AboutWindow.xaml.cs:27-33`; `THIRD-PARTY-NOTICES.md` |
+| Licence and source | `LICENSE`; `AboutWindow.xaml.cs:31-37`; `THIRD-PARTY-NOTICES.md` |

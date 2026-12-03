@@ -49,6 +49,17 @@ public sealed class WindowAccessTests
 
     private static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
+    /// <summary>Everything drawn under an element, templates included (a logical walk stops at a control's template).</summary>
+    private static IEnumerable<DependencyObject> VisualDescendants(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (DependencyObject inner in VisualDescendants(child)) { yield return inner; }
+        }
+    }
+
     private static AutomationPeer Peer(UIElement e) => UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException(e.GetType().Name + " has no automation peer");
 
     private static string[] Names(IEnumerable<Control> controls) => [.. controls.Select(c => Peer(c).GetName())];
@@ -58,7 +69,7 @@ public sealed class WindowAccessTests
 
     /// <summary>The controls Tab visits, in order, starting after what has the keyboard now and ending when it comes round to it again.</summary>
     /// <summary>A scrolling area is on the keyboard's way exactly when the window is taller than the screen (by design, so the keyboard can scroll it): whether it is depends on the machine, so the order of the controls is checked without it.</summary>
-    private static bool NotTheScrollArea(string name) => !name.EndsWith(", scrolling", StringComparison.Ordinal);
+    private static bool NotTheScrollArea(string name) => !name.Contains(", scrolling", StringComparison.Ordinal);   // "…, scrolling text"
 
     private static string[] TabOrder(Window w)
     {
@@ -134,7 +145,9 @@ public sealed class WindowAccessTests
     public void TheTitlesAreHeadingsAndTheWindowsAreNamed() => Sta.Run(() =>
     {
         PjAbout about = About();
-        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(about.ATitle));
+        Looks.ShowOutOfSight(about);   // the banner's name is drawn by its template, which exists once the window is laid out
+        TextBlock name = VisualDescendants(about.ABanner).OfType<TextBlock>().Single(t => t.Text == "Puddle Jumper");
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(name));
         Assert.Equal("About Puddle Jumper", about.Title);
         PjSettings settings = Settings();
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(Looks.Walk(settings).OfType<TextBlock>().First(t => t.Text == "Settings")));
@@ -199,8 +212,9 @@ public sealed class WindowAccessTests
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
         Assert.Equal(
             ["Licence: the GNU General Public License, version 3 or later", "Source code", "Other software Puddle Jumper uses, and its licences",
-             "Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it"],
-            TabOrder(w));
+             "Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it",
+             "Legal, and what is shared"],   // the small print's disclosure comes last, before Close, which has the keyboard to start with
+            TabOrder(w).Where(NotTheScrollArea));
         w.Close();
     });
 

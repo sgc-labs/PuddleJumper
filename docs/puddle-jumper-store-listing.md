@@ -4,7 +4,7 @@
 
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
-- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's technology is called Snowflake, and a listing named for it could look official); each description may say "Snowflake" once, in the sentence that says what Puddle Jumper is (the same sentence as in the app's README and About). `[owner to confirm]`
+- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's technology is called Snowflake, and a listing named for it could look official); each description may say "Snowflake" once, in the sentence that says what Puddle Jumper is (the same sentence as in the app's README and the window shown before Set up). `[owner to confirm]`
 - Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
@@ -109,7 +109,7 @@ The long description repeats the release notes, so the sources are in the table 
 |---|---|
 | "Fixed jobs ... add or update the list of countries" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
-| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:28`; `docs\decisions.md` |
+| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:69-70` (behind Legal, and what is shared); `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
 | Free software, GPL-3.0-or-later | `LICENSE`; #96 |
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |

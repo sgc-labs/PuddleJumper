@@ -19,6 +19,8 @@ public sealed class PjAboutWindowTests
     public void ItShowsTheVersionTheNoticeAndWhatSharingMeans() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath());
+        Assert.Equal(PjAbout.Sentence, w.AWhat.Text);                  // the one sentence on show; the setup notice keeps the longer account of what it is
+        Assert.Equal("Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc.", w.ANotAffiliated.Text);
         Assert.StartsWith("Version ", w.AVersion.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("+", w.AVersion.Text, StringComparison.Ordinal);
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
@@ -274,13 +276,13 @@ public sealed class PjAboutWindowTests
 
     private static List<System.Windows.Media.Color> EdgePixels(PjAbout w)
     {
-        // the middle row of the logo across the tile's left edge (the rim is 1 pixel wide at the window's 128 px picture, about 8 px in):
+        // the middle row of the logo across the tile's left edge (the rim is 1 pixel wide at the banner's 96 px picture, about 6 px in):
         // a few pixels either side, as where exactly the rim lands depends on how the machine rounds the layout
         w.Background = SystemColors.WindowBrush;
         Looks.ShowOutOfSight(w);
         Looks.Pixels px = new(Looks.Picture(w, 1, SystemColors.WindowColor));
         System.Windows.Point left = w.AMark.TransformToAncestor((FrameworkElement)w.Content).Transform(new System.Windows.Point(0, 0));
-        int x0 = (int)Math.Round(left.X), y = (int)Math.Round(left.Y) + 64;
+        int x0 = (int)Math.Round(left.X), y = (int)Math.Round(left.Y) + 48;
         return [.. Enumerable.Range(3, 12).Select(d => px.At(x0 + d, y))];
     }
 
@@ -324,6 +326,97 @@ public sealed class PjAboutWindowTests
             }
             w.Close();
         }
+    });
+
+    // ---- the family's look (issue #230) ----
+
+    private static Style Resolved(FrameworkElement owner, string key) => (Style)owner.FindResource(key);
+
+    [Fact]
+    public void TheBannerHoldsTheMovingMarkTheNameAndTheVersion() => Sta.Run(() =>
+    {
+        PjAbout w = Moving(() => false);
+        Assert.Same(Resolved(w, "Brand.Style.Banner"), w.ABanner.Style);
+        Assert.Same(w.AMark, w.ABanner.Mark);                        // the mark in the band is the one the window moves
+        Assert.Equal("Puddle Jumper", w.ABanner.Title);
+        Assert.Same(w.AVersion, w.ABanner.Actions);                  // the version sits under the name, in the band's muted colour
+        w.Show();
+        Assert.True(w.Mark!.IsMoving);                               // in motion, as before, while shown
+        Assert.Same(w.Mark.Root, w.AMark.Child);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheButtonsAreQuietForTheThreeThingsToOpenSecondaryForTheReportAndMainForClose() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        foreach (System.Windows.Controls.Button quiet in new[] { w.ALicence, w.ASource, w.ANotices }) { Assert.Same(Resolved(w, "Brand.Style.Button.Quiet"), quiet.Style); }
+        Assert.Same(Resolved(w, "Brand.Style.Button.Secondary"), w.AReport.Style);
+        Assert.Same(Resolved(w, "Brand.Style.Button.Primary"), w.AClose.Style);
+        Assert.Same(Resolved(w, "Brand.Style.Window"), w.Style);
+        w.Close();
+    });
+
+    private static PjAbout About() => new(_ => null, Path.GetTempPath(), () => true);
+
+    [Fact]
+    public void TheSmallPrintIsBehindAClosedDisclosureThatKeepsEveryFactItHeld() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        Assert.False(w.ASmallPrint.IsExpanded);
+        Assert.False(w.ALegal.IsVisible);
+        Assert.False(w.AShare.IsVisible);
+        Assert.False(w.ANotAffiliated.IsVisible);
+        Assert.Equal("Legal, and what is shared", w.ASmallPrint.Header);
+        w.ASmallPrint.IsExpanded = true;
+        w.UpdateLayout();
+        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ANotAffiliated.IsVisible);
+        // the notice GPL-3.0 asks for, who sees the address, where the data goes and who made it: all of it, in the words it had
+        Assert.Equal(PjAbout.LegalText, w.ALegal.Text);
+        Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
+        Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
+        Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
+        Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("nowhere else", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("not affiliated with the Tor Project", w.ANotAffiliated.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheDisclosureCanBeOpenedFromTheKeyboardAndIsNamedForAScreenReader() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        System.Windows.Controls.Primitives.ToggleButton header = (System.Windows.Controls.Primitives.ToggleButton)w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint);
+        Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab; Space or Enter opens it
+        Assert.Equal("Legal, and what is shared", UIElementAutomationPeer.CreatePeerForElement(header).GetName());
+        Assert.Equal("Legal, and what is shared", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
+        header.IsChecked = true;                                       // what Space does
+        Assert.True(w.ASmallPrint.IsExpanded);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(Sgc.Shell.Design.BrandMode.Light)]
+    [InlineData(Sgc.Shell.Design.BrandMode.Dark)]
+    public void TheWindowWearsTheColoursOfTheSetWindowsAsksFor(Sgc.Shell.Design.BrandMode mode) => Sta.Run(() =>
+    {
+        using IDisposable forced = Sgc.Shell.Design.BrandTheme.Force(mode);
+        PjAbout w = About();
+        System.Windows.Media.Color page = Assert.IsType<System.Windows.Media.SolidColorBrush>(w.Background).Color;
+        Assert.Equal(Assert.IsType<System.Windows.Media.SolidColorBrush>(Sgc.Shell.Design.BrandTheme.Tokens(mode)["Brand.Window"]).Color, page);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheTitleBarIsColouredAndTheWindowKeepsItsTitleForTheTaskbarAndScreenReaders() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        Assert.Equal("About Puddle Jumper", w.Title);                // the band says the name; the title bar's text is drawn in the bar's colour, the title stays
+        Looks.ShowOutOfSight(w);
+        Assert.Equal("About Puddle Jumper", w.Title);
+        w.Close();
     });
 
     [Fact]

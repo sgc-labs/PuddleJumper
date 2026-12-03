@@ -24,7 +24,8 @@ public sealed class PuddleJumperMark
 {
     /// <summary>
     /// The frames a second the moving mark asks for, as in Midway's. The snow moves under half a pixel a frame at the About
-    /// window's 128 px; only the craft moves faster, a few pixels a frame, and only for under two seconds in twelve. More frames
+    /// banner's 96 px (and under 0.7 of one at Windows' largest text size, 225%, where the banner draws the mark 2.25 times
+    /// as large); only the craft moves faster, a few pixels a frame, and only for under two seconds in twelve. More frames
     /// would add little anyone could see, and each frame costs about the same whatever moves in it.
     /// </summary>
     public const int FrameRate = 20;

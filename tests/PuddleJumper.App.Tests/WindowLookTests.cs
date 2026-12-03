@@ -294,6 +294,7 @@ public sealed partial class WindowLookTests
             PjSettings settings = Settings();
             PjMain main = Shown();
             main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
+            about.ASmallPrint.IsExpanded = true;   // and what is behind the small print
             foreach (Window w in new Window[] { about, settings, main })
             {
                 UseHighContrastColours(w);
@@ -307,7 +308,7 @@ public sealed partial class WindowLookTests
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
-                if (!high && w == main) { continue; }   // outside high contrast the main window wears the family's own colours (BrandTokenTests holds their contrast), not the theme's
+                if (!high && w != settings) { continue; }   // outside high contrast the main window and About wear the family's own colours (BrandTokenTests holds their contrast), not the theme's
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);

@@ -243,8 +243,10 @@ public sealed class PuddleJumperMarkTests
     public void TheSnowMovesUnderHalfAPixelAFrameAndOnlyTheCraftIsFaster() => Sta.Run(() =>
     {
         double fastestFlake = PjMark.Flakes.Max(f => (PjMark.Bottom - PjMark.Top) / f.FallSeconds);     // grid units a second
-        double perFrame = fastestFlake * 128 / PjMark.GridSize / PjMark.FrameRate;                       // at the About window's 128 px
+        double perFrame = fastestFlake * 96 / PjMark.GridSize / PjMark.FrameRate;                        // at the About banner's 96 px
         Assert.True(perFrame < 0.5, perFrame.ToString(CultureInfo.InvariantCulture));
+        double largest = perFrame * 2.25;                                                                // Windows' largest text size draws the banner's mark 2.25 times as large
+        Assert.True(largest < 0.7, largest.ToString(CultureInfo.InvariantCulture));
         PjMark m = PjMark.Create(still: false);
         (double At, double Value)[] x = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[0]);
         Assert.True(Math.Abs(x[2].Value - x[1].Value) / (x[2].At - x[1].At) > fastestFlake);             // the craft's glide, on average
