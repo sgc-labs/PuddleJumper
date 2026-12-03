@@ -350,6 +350,7 @@ public sealed class SettingsWindowTests
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Contains("disconnects anyone using it now", p.Asked[0], StringComparison.Ordinal);
+        Assert.NotNull(ConfirmCopy.Known(p.Asked[0], "Do not save"));   // the dialog shows it in the design's words, whole
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
         w.Close();
@@ -720,6 +721,7 @@ public sealed class SettingsWindowTests
         Assert.StartsWith("Update the list of countries? ", p.Asked[0], StringComparison.Ordinal);
         Assert.Contains("stops for a moment and starts again", p.Asked[0], StringComparison.Ordinal);
         Assert.Contains("disconnected", p.Asked[0], StringComparison.Ordinal);
+        Assert.Equal("Update the list of countries?", ConfirmCopy.Known(p.Asked[0], "Not now")?.Question);   // the dialog shows it in the design's words
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();

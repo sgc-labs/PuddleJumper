@@ -402,7 +402,8 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Puddle Jumper", notice.Title);
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
-        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, notice.AParagraphs.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
+        Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
+        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, notice.AParagraphs.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));   // the whole account, behind "Exactly what is shared"
         Assert.Equal("Set up", notice.ASetUp.Content);
         Assert.Equal("Cancel", notice.ACancel.Content);
         Assert.True(notice.ASetUp.IsDefault);   // Enter sets up

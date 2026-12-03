@@ -7,37 +7,62 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// A question with two buttons that say what they do ("Remove the proxy" and "Keep it"), or a notice with one (issue #196). It is an app
-/// window rather than Windows' message box so that it follows Windows' Text size like every other window of the app. The button that changes
-/// nothing has the keyboard, and Enter and Esc both press it, as in the message box it replaces; going ahead takes a click or Tab and Space.
+/// A question with two buttons that say what they do ("Remove sharing" and "Keep it"), or a notice with one (issues #196 and #230): the question, one line that says
+/// what happens, Learn more for the rest (<see cref="ConfirmCopy"/>). It is an app window rather than Windows' message box so that it follows Windows' Text size like
+/// every other window of the app. The button that changes nothing is the main one and has the keyboard, and Enter and Esc both press it, as in the message box it
+/// replaces; going ahead takes a click or Tab and Space.
 /// </summary>
 public partial class ConfirmWindow : Window
 {
     /// <summary>The label of a notice's one button.</summary>
     internal const string OkLabel = "OK";
 
-    /// <summary>Builds a question.</summary>
+    /// <summary>Builds a question from a sentence (shown in the design's words when it is one of the app's known questions, see <see cref="ConfirmCopy.For"/>).</summary>
     /// <param name="text">The question, in plain words.</param>
     /// <param name="yes">What the button that goes ahead says it does.</param>
     /// <param name="no">What the button that changes nothing says.</param>
     public ConfirmWindow(string text, string yes, string no)
+        : this(ConfirmCopy.For(text, yes, no))
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        ArgumentException.ThrowIfNullOrWhiteSpace(yes);
-        ArgumentException.ThrowIfNullOrWhiteSpace(no);
+    }
+
+    /// <summary>Builds a question from its words.</summary>
+    /// <param name="copy">The question, the line, Learn more and the two buttons.</param>
+    internal ConfirmWindow(ConfirmCopy copy)
+    {
+        ArgumentNullException.ThrowIfNull(copy);
+        ArgumentException.ThrowIfNullOrWhiteSpace(copy.Yes);
+        ArgumentException.ThrowIfNullOrWhiteSpace(copy.No);
+        if (string.IsNullOrWhiteSpace(copy.Question) && string.IsNullOrWhiteSpace(copy.Line)) { throw new ArgumentException("A confirmation says something.", nameof(copy)); }
+        BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
-        AText.Text = text;
-        AYes.Content = yes;
-        ANo.Content = no;
-        AutomationProperties.SetName(AYes, yes);
-        AutomationProperties.SetName(ANo, no);
+        DialogLook.Follow(this, hideTitle: false);   // no band, so the title bar shows the name
+        SetText(AQuestion, copy.Question);
+        SetText(ALine, copy.Line);
+        if (string.IsNullOrWhiteSpace(copy.Question)) { ALine.Margin = new Thickness(0); }
+        AMoreText.Text = copy.More;
+        AMore.Visibility = string.IsNullOrWhiteSpace(copy.More) ? Visibility.Collapsed : Visibility.Visible;
+        AYes.Content = copy.Yes;
+        ANo.Content = copy.No;
+        AutomationProperties.SetName(AYes, copy.Yes);
+        AutomationProperties.SetName(ANo, copy.No);
         AutomationProperties.SetHelpText(AYes, "Goes ahead, as the question says.");
         AutomationProperties.SetHelpText(ANo, "Changes nothing.");
         AutomationProperties.SetName(this, Title);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "The question, scrolling text");
         AYes.Click += (_, _) => Choose();
+        Copy = copy;
     }
+
+    private static void SetText(System.Windows.Controls.TextBlock block, string text)
+    {
+        block.Text = text;
+        block.Visibility = string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    /// <summary>The words this window shows.</summary>
+    internal ConfirmCopy Copy { get; }
 
     /// <summary>True once the person chose the button that goes ahead (also when the window was not shown as a dialog, as in a test).</summary>
     internal bool Chosen { get; private set; }
@@ -49,7 +74,8 @@ public partial class ConfirmWindow : Window
     /// <param name="text">What to tell the person.</param>
     internal static ConfirmWindow Notice(string text)
     {
-        ConfirmWindow w = new(text, OkLabel, OkLabel) { IsNotice = true };
+        ArgumentException.ThrowIfNullOrWhiteSpace(text);
+        ConfirmWindow w = new(new ConfirmCopy(string.Empty, text, string.Empty, OkLabel, OkLabel)) { IsNotice = true };
         w.AYes.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(w.ANo, "Closes this message.");
         return w;

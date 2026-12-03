@@ -164,6 +164,52 @@ public sealed class WordBudgetTests
         Assert.True(Behind(BrandMode.Light, new SetupNoticeMock(), new SetupNoticeMock()) >= 120, "the full account is still there, behind its disclosure");
     });
 
+    /// <summary>The real setup notice, laid out and counted: the budget is held by the window the person gets (the same words as the mock-up, which reads them from it).</summary>
+    [Fact]
+    public void TheRealSetupNoticeKeepsConsentInThreeShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    {
+        PuddleJumper.App.SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        FrameworkElement content = (FrameworkElement)w.Content;
+        int shown = Words(content);
+        w.AExact.IsExpanded = true;
+        w.UpdateLayout();
+        int behind = Words(content) - shown;
+        w.Close();
+        Assert.True(shown <= 60, $"{shown} words on show in the real setup notice, budget 60");
+        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
+        Assert.True(behind >= 120, $"{behind} words behind Exactly what is shared: the account was cut");
+    });
+
+    /// <summary>A real confirmation counted as it opens: the question, one line and the buttons, with Learn more closed.</summary>
+    private static (int Shown, int Behind) RealConfirm(PuddleJumper.App.ConfirmCopy copy)
+    {
+        PuddleJumper.App.ConfirmWindow w = new(copy);
+        Looks.ShowOutOfSight(w);
+        FrameworkElement content = (FrameworkElement)w.Content;
+        int shown = Words(content);
+        w.AMore.IsExpanded = true;
+        w.UpdateLayout();
+        int all = Words(content);
+        w.Close();
+        return (shown, all - shown);
+    }
+
+    [Fact]
+    public void TheRealRemovalQuestionIsHeldToTheDesignsBudgetAndEveryOtherQuestionStaysShort() => Sta.Run(() =>
+    {
+        (int shown, int behind) = RealConfirm(PuddleJumper.App.ConfirmCopy.RemoveSharing);
+        Assert.True(shown <= 28, $"{shown} words on show in the real removal question, budget 28");
+        Assert.True(shown >= 12);
+        Assert.True(behind >= 20, $"{behind} words behind Learn more: the detail was cut");
+        foreach (PuddleJumper.App.ConfirmCopy copy in PuddleJumper.App.Tests.ConfirmCopies.All)
+        {
+            (int s, int b) = RealConfirm(copy);
+            Assert.True(s <= 40, $"{copy.Question}: {s} words on show");          // a question with a consequence on its line is longer than the removal question, and still short
+            Assert.True(b <= 60, $"{copy.Question}: {b} words behind Learn more is an essay");
+        }
+    });
+
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using Sgc.Core;
 using Sgc.Shell;
 using PjConfirm = PuddleJumper.App.ConfirmWindow;
 
@@ -19,7 +20,9 @@ public sealed class ConfirmWindowTests
     public void ItShowsTheSentenceAndTwoButtonsThatSayWhatTheyDo() => Sta.Run(() =>
     {
         PjConfirm w = new("Remove it?", "Remove sharing", "Keep it");
-        Assert.Equal("Remove it?", w.AText.Text);
+        Assert.Equal("Remove it?", w.AQuestion.Text);          // a sentence that is only a question is the question
+        Assert.Equal(Visibility.Collapsed, w.ALine.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
         Assert.Equal("Remove sharing", w.AYes.Content);
         Assert.Equal("Keep it", w.ANo.Content);
         Assert.Equal("Remove sharing", AutomationProperties.GetName(w.AYes));
@@ -64,11 +67,11 @@ public sealed class ConfirmWindowTests
     [Fact]
     public void TheTextFollowsWindowsTextSizeAndScrollsReachablyWhenTooLong() => Sta.Run(() =>
     {
-        double at100 = new PjConfirm("x", "Yes", "No").AText.FontSize;
+        double at100 = new PjConfirm("x", "Yes", "No").ALine.FontSize;
         using (TextScale.Force(200))
         {
             PjConfirm big = new("x", "Yes", "No");
-            Assert.Equal(at100 * 2, big.AText.FontSize, 0.01);
+            Assert.Equal(at100 * 2, big.ALine.FontSize, 0.01);
             Assert.Equal(at100 * 2, big.AYes.FontSize, 0.01);
             big.Close();
         }
@@ -81,6 +84,121 @@ public sealed class ConfirmWindowTests
     });
 
     [Fact]
+    public void ItShowsTheQuestionOneLineAndLearnMoreClosedAndEveryWordIsTheCopys() => Sta.Run(() =>
+    {
+        ConfirmCopy copy = ConfirmCopy.RemoveSharing;
+        PjConfirm w = new(copy);
+        Assert.Equal(copy.Question, w.AQuestion.Text);
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(w.AQuestion));
+        Assert.Equal(copy.Line, w.ALine.Text);
+        Assert.Equal(Visibility.Visible, w.AMore.Visibility);
+        Assert.False(w.AMore.IsExpanded);                          // closed until the person opens it
+        Assert.Equal("Learn more", w.AMore.Header);
+        Assert.Equal("Learn more", AutomationProperties.GetName(w.AMore));
+        Assert.Equal(copy.More, w.AMoreText.Text);
+        Assert.Equal(copy.Yes, w.AYes.Content);
+        Assert.Equal(copy.No, w.ANo.Content);
+        Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ANo.Style);     // the safe button is the main one
+        Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.AYes.Style);
+        w.Close();
+    });
+
+    [Fact]
+    public void EveryRealQuestionHasButtonsThatSayWhatTheyDoAndIsAQuestion()
+    {
+        foreach (ConfirmCopy copy in ConfirmCopies.All)
+        {
+            Assert.NotEqual("Yes", copy.Yes);
+            Assert.NotEqual("No", copy.No);
+            Assert.NotEqual(copy.Yes, copy.No);
+            Assert.EndsWith("?", copy.Question, StringComparison.Ordinal);
+            Assert.NotEmpty(copy.Line);
+        }
+    }
+
+    [Fact]
+    public void ANoticeIsTheSentenceAndOneButtonWithNoQuestion() => Sta.Run(() =>
+    {
+        PjConfirm w = PjConfirm.Notice(AppUninstall.PressUninstall);
+        Assert.Equal(Visibility.Collapsed, w.AQuestion.Visibility);
+        Assert.Equal(AppUninstall.PressUninstall, w.ALine.Text);   // said whole, nothing behind Learn more
+        Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASentenceWithAParagraphShowsTheLastAsTheQuestionAndKeepsTheWarningWhole() => Sta.Run(() =>
+    {
+        string warning = TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? throw new InvalidOperationException("no warning");
+        PjConfirm w = new(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?", "Set it up anyway", "Do not set it up");
+        Assert.Equal("Do you want to set it up anyway?", w.AQuestion.Text);
+        Assert.Equal(warning, w.ALine.Text);                       // a warning is never shortened or hidden
+        Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
+        w.Close();
+    });
+
+    /// <summary>The sentences the Settings window asks today are the ones the design's four dialogs, and the one for a changed limit, replace.</summary>
+    [Fact]
+    public void EveryQuestionTheAppAsksIsShownInTheDesignsWordsAndLosesNoConsequence()
+    {
+        ConfirmCopy remove = ConfirmCopy.Known(SettingsWindow.RemoveQuestion, "Keep it") ?? throw new InvalidOperationException();
+        Assert.Equal("Remove sharing from this PC?", remove.Question);
+        Assert.Equal("Remove sharing", remove.Yes);
+        Assert.Equal("Keep it", remove.No);
+        Assert.Contains("disconnected", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
+        Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
+        Assert.Contains("removed for Midway too", remove.More, StringComparison.Ordinal);
+        Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper stays", remove.More, StringComparison.Ordinal);
+
+        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
+        {
+            ConfirmCopy app = ConfirmCopy.Known(AppUninstall.Question(new AppUninstallPlan(kind, null)), AppUninstall.NoLabel) ?? throw new InvalidOperationException();
+            Assert.Equal("Remove Puddle Jumper from this PC?", app.Question);
+            Assert.Equal(AppUninstall.YesLabel, app.Yes);
+            Assert.Equal(AppUninstall.NoLabel, app.No);
+            Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
+            Assert.Contains("disconnected", app.Line, StringComparison.Ordinal);
+            Assert.Contains("deleted", app.More, StringComparison.Ordinal);
+            Assert.Contains("removed for Midway too", app.More, StringComparison.Ordinal);
+            Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
+            Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
+            string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said
+            Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
+        }
+
+        ConfirmCopy logs = ConfirmCopy.Known(SettingsWindow.DeleteLogsQuestion, "Keep what is there") ?? throw new InvalidOperationException();
+        Assert.Equal("Delete the logs?", logs.Question);
+        Assert.Equal("Delete logs", logs.Yes);
+        Assert.Equal("Keep what is there", logs.No);                // saying no while turning logs off still saves, and the button says so
+        Assert.Contains("deleted for good", logs.More, StringComparison.Ordinal);
+        Assert.Contains("The totals are not", logs.More, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
+
+        ConfirmCopy update = ConfirmCopy.UpdateCountries("Update the list of countries");
+        Assert.Equal("Update the list of countries?", update.Question);
+        Assert.Equal("Update", update.Yes);
+        Assert.Equal("Not now", update.No);
+        Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
+        Assert.Contains("disconnected", update.Line, StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
+        Assert.Equal("Add", ConfirmCopy.UpdateCountries("Add the list of countries").Yes);
+    }
+
+    /// <summary>What the Settings window asks must be recognised from the words the code gives it, so a change to them that this does not follow fails here.</summary>
+    [Fact]
+    public void TheCapacityWarningTheFormGivesIsTheOneTheDialogRecognisesAndShowsWhole()
+    {
+        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 20 };
+        string warning = form.Warning ?? throw new InvalidOperationException("no warning for a changed number of people");
+        Assert.StartsWith(ConfirmCopy.CapacityWarningStart, warning, StringComparison.Ordinal);
+        ConfirmCopy copy = ConfirmCopy.Known(warning, "Do not save") ?? throw new InvalidOperationException("the warning is not recognised");
+        Assert.Equal(warning, copy.Line);                          // the whole warning, on show
+        Assert.Equal("Do not save", copy.No);
+    }
+
+    [Fact]
     public void NoWindowsMessageBoxIsLeftInPuddleJumper()
     {
         string dir = Repo.File("src/PuddleJumper.App");
@@ -89,4 +207,21 @@ public sealed class ConfirmWindowTests
             Assert.DoesNotContain("MessageBox", File.ReadAllText(file), StringComparison.Ordinal);   // Windows' box ignores Text size
         }
     }
+}
+
+/// <summary>Every confirmation the app can show, in the design's words (the vocabulary and the word-budget tests read them).</summary>
+internal static class ConfirmCopies
+{
+    /// <summary>The four dialogs of the design, the variants of them the code has, and the one for a changed number of people.</summary>
+    internal static IReadOnlyList<ConfirmCopy> All { get; } =
+    [
+        ConfirmCopy.RemoveSharing,
+        ConfirmCopy.RemoveApp(UninstallKind.Package),
+        ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage),
+        ConfirmCopy.DeleteLogs("Keep them"),
+        ConfirmCopy.DeleteLogs("Keep what is there"),
+        ConfirmCopy.UpdateCountries("Update the list of countries"),
+        ConfirmCopy.UpdateCountries("Add the list of countries"),
+        ConfirmCopy.SaveDisconnects("Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.", "Do not save"),
+    ];
 }

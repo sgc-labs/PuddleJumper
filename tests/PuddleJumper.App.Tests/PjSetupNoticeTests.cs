@@ -1,0 +1,178 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using PuddleJumper.App.Tests.Design;
+using Sgc.Shell;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// The setup notice (issue #230): the consent in three short lines that are always on show, and every fact the old notice held one click away behind
+/// "Exactly what is shared". Nothing a person must know before agreeing is left out, and nothing is shown that the code does not do.
+/// </summary>
+public sealed class PjSetupNoticeTests
+{
+    /// <summary>The parts of the account a person acts on or must know before agreeing.</summary>
+    private static readonly string[] Acted =
+    [
+        "People you help can see this PC's network address", "Tor Project's servers", "Google", "BlackBerry",
+        "passes through this PC to the Tor Project's Snowflake server, and nowhere else", "does not show it to you",
+        "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
+        "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
+        "press Pause sharing", "press Remove Puddle Jumper", "Windows will ask for your permission next.",
+    ];
+
+    /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
+    private static ToggleButton Header(DependencyObject root) => Find(root) ?? throw new InvalidOperationException("no header");
+
+    private static ToggleButton? Find(DependencyObject root)
+    {
+        for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = System.Windows.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is ToggleButton button) { return button; }
+            if (Find(child) is { } inner) { return inner; }
+        }
+        return null;
+    }
+
+    private static string Disclosure(SetupNoticeWindow w) => string.Join("\n", w.AParagraphs.Children.OfType<TextBlock>().Select(t => t.Text));
+
+    private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
+
+    [Fact]
+    public void ItShowsTheQuestionAndThreeShortLinesAndTheAccountIsClosedBehindExactlyWhatIsShared() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
+        Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(w.AHeading));
+        Assert.Equal(3, w.ALines.Children.Count);
+        Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
+        Assert.Equal("Exactly what is shared", w.AExact.Header);
+        Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
+        Assert.False(w.AExact.IsExpanded);                              // closed until the person asks
+        Assert.Equal(Visibility.Visible, w.AExact.Visibility);          // and there, a real disclosure: keyboard, screen reader and high contrast work
+        Assert.Equal(SetupNotice.Paragraphs, w.AParagraphs.Children.OfType<TextBlock>().Select(t => t.Text));
+        Assert.Equal("Puddle Jumper", w.AHeader.Title);
+        Assert.NotNull(w.AHeader.Mark);
+        w.Close();
+    });
+
+    [Fact]
+    public void EveryFactTheOldNoticeHeldIsStillBehindExactlyWhatIsShared() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        string all = Disclosure(w);
+        // the facts come from SharingNotice (the one source About and the README use) and from the notice's own words
+        Assert.Contains(SharingNotice.What, all, StringComparison.Ordinal);       // what it is, that Tor's technology does it, that the Tor Project does not make it
+        Assert.Contains(SharingNotice.Address, all, StringComparison.Ordinal);    // who sees the address: the people helped, the Tor Project's servers, Google's and BlackBerry's
+        Assert.Contains(SharingNotice.Data, all, StringComparison.Ordinal);       // where what they send goes, and that Puddle Jumper does not show it
+        Assert.Contains(SetupNotice.Defaults, all, StringComparison.Ordinal);     // the four choices it starts with, and that Settings changes them
+        Assert.Contains(SetupNotice.StartsWithWindows, all, StringComparison.Ordinal);   // that it starts by itself, and how to stop it and remove it
+        Assert.Contains(SetupNotice.Next, all, StringComparison.Ordinal);         // that Windows asks next
+        // and the parts of those facts a person acts on
+        foreach (string part in Acted)
+        {
+            Assert.Contains(part, all, StringComparison.Ordinal);
+        }
+        Assert.Equal(6, w.AParagraphs.Children.Count);                            // nothing dropped, nothing merged
+        w.Close();
+    });
+
+    [Fact]
+    public void TheThreeLinesKeepTheConsentOnShowAndAgreeWithTheAccountBehindThem() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        string shown = OnShow(w);
+        Assert.Contains("censored", shown, StringComparison.Ordinal);                                // who connects
+        Assert.Contains("through this PC", shown, StringComparison.Ordinal);
+        Assert.Contains("can see this PC's network address", shown, StringComparison.Ordinal);       // what they see
+        Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
+        Assert.Contains("Puddle Jumper does not show it to you", shown, StringComparison.Ordinal);   // and that the person does not see it: the code's own claim
+        Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
+        Assert.Contains("Pause or remove it any time.", shown, StringComparison.Ordinal);
+        Assert.Equal($"Up to {SetupNotice.People} at once. It starts with Windows. Pause or remove it any time.", SetupNotice.LineLimits);
+        Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
+        Assert.Equal(SetupNotice.People, MainWindow.SetupArguments("S-1-5-21-1-2-3-1001")["capacity"].GetInt32());
+        // each of the three lines is a short form of a sentence in the account, so none says anything the account does not
+        Assert.Contains("network address", SharingNotice.Address, StringComparison.Ordinal);
+        Assert.Contains("does not show it to you", SharingNotice.Data, StringComparison.Ordinal);
+        Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
+        Assert.Contains("Pause sharing", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
+        Assert.Contains("Remove Puddle Jumper", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
+        foreach (string text in new[] { shown, Disclosure(w) })
+        {
+            Assert.DoesNotContain("proxy", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("service", text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Stargate", text, StringComparison.OrdinalIgnoreCase);
+        }
+        Assert.DoesNotContain("Snowflake", shown, StringComparison.Ordinal);                       // named only in the account behind the disclosure
+        w.Close();
+    });
+
+    [Fact]
+    public void SetUpIsTheMainButtonAndHoldsEnterAndCancelHoldsEscape() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Assert.True(w.ASetUp.IsDefault && !w.ASetUp.IsCancel);
+        Assert.True(w.ACancel.IsCancel && !w.ACancel.IsDefault);
+        Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);
+        Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);
+        Assert.Equal("Does not set up Puddle Jumper. Nothing is changed.", AutomationProperties.GetHelpText(w.ACancel));
+        Assert.Equal("Sets up Puddle Jumper as described above. Windows asks your permission next.", AutomationProperties.GetHelpText(w.ASetUp));
+        Looks.ShowOutOfSight(w);
+        Assert.Same(w.ASetUp, Looks.Focused(w));                                  // the keyboard starts on Set up, as it did
+        w.Close();
+
+        SetupNoticeWindow escaped = new();
+        Assert.True(Looks.DialogEndedByKey(escaped, Looks.Esc));
+        Assert.False(escaped.Chosen);                                             // Esc is Cancel: nothing is set up
+        SetupNoticeWindow entered = new();
+        Assert.True(Looks.DialogEndedByKey(entered, Looks.Enter));
+        Assert.True(entered.Chosen);                                              // Enter is Set up
+    });
+
+    [Fact]
+    public void TheDisclosureOpensWithTheKeyboardAndItsHeaderIsAButtonAScreenReaderCanPress() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        ToggleButton header = Header(w.AExact);
+        Assert.True(header.Focusable && header.IsTabStop);
+        Assert.False(w.AExact.IsExpanded);
+        ((System.Windows.Automation.Provider.IToggleProvider)new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(header)).Toggle();   // what a screen reader's press does
+        Assert.True(w.AExact.IsExpanded);
+        w.Close();
+    });
+
+    [Fact]
+    public void ItWearsTheFamilysLookInEverySet() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Assert.NotNull(w.TryFindResource("Brand.Style.Window"));
+        Assert.Same(w.TryFindResource("Brand.Style.Window"), w.Style);
+        Assert.Same(w.TryFindResource("Brand.Style.Text.Title"), w.AHeading.Style);
+        foreach (TextBlock line in w.ALines.Children.OfType<TextBlock>()) { Assert.Same(w.TryFindResource("Brand.Style.Text.Body"), line.Style); }
+        foreach (TextBlock note in w.AParagraphs.Children.OfType<TextBlock>()) { Assert.Same(w.TryFindResource("Brand.Style.Text.Secondary"), note.Style); }
+        w.Close();
+    });
+
+    [Fact]
+    public void TheNoticeIsHeldToTheDesignsWordBudgetInTheRealWindow() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        FrameworkElement content = (FrameworkElement)w.Content;
+        int shown = WordBudgetTests.Words(content);
+        w.AExact.IsExpanded = true;
+        w.UpdateLayout();
+        int all = WordBudgetTests.Words(content);
+        w.Close();
+        Assert.True(shown <= 60, $"{shown} words on show in the real setup notice, budget 60");
+        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
+        Assert.True(all - shown >= 120, $"the account behind Exactly what is shared has {all - shown} words: something was dropped");
+    });
+}

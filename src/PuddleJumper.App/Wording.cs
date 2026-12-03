@@ -53,8 +53,23 @@ internal static class SetupNotice
     /// <summary>Whether it pauses on battery.</summary>
     internal const bool PauseOnBattery = true;
 
-    /// <summary>The window's heading.</summary>
-    internal const string Heading = "Set up Puddle Jumper on this PC?";
+    /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
+    internal const string Heading = "Set up Puddle Jumper?";
+
+    /// <summary>The first of the three lines always on show: who connects, and through what.</summary>
+    internal const string LineWho = "People whose internet is censored will connect through this PC.";
+
+    /// <summary>The second line: what they can see, and that the person does not see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).</summary>
+    internal const string LineSees = "They can see this PC's network address. What they send passes through, and Puddle Jumper does not show it to you.";
+
+    /// <summary>The third line: how many at once (the number the setup sends), that it starts with Windows, and that it can be paused or removed.</summary>
+    internal static string LineLimits => $"Up to {People} at once. It starts with Windows. Pause or remove it any time.";
+
+    /// <summary>The three lines that are always on show, top to bottom.</summary>
+    internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits];
+
+    /// <summary>The name of the closed disclosure that holds the whole account, <see cref="Paragraphs"/>.</summary>
+    internal const string ExactlyHeader = "Exactly what is shared";
 
     /// <summary>What it is.</summary>
     internal const string What = SharingNotice.What;
