@@ -180,7 +180,8 @@ The family has one motion: **the breath**. While the state is Good, the halo beh
 Rules:
 
 - It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
-- It stops while the window is not shown, and when the state is not Good. A paused, warned or failed emblem never moves.
+- It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), and when the state is not Good. A paused, warned or failed emblem never moves.
+- It is drawn at 20 frames a second (`BrandMotion.FramesPerSecond`), not WPF's 60: the breath takes five seconds a cycle, so more frames would be drawn for no change anyone can see.
 - No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region).
 - No transitions on buttons beyond colour; no slides, no fades of whole windows.
 
@@ -556,6 +557,10 @@ Readme page (`tools/PjPack/InstallerReadme.txt`), new copy, 78 words:
 > To remove both, open Puddle Jumper, press Settings, then Remove Puddle Jumper. If you uninstalled it already, install it again first.
 
 It keeps the one thing that must not be lost: uninstalling the app leaves sharing running, and how to remove both. The longer "or remove sharing first" route is left out because Settings offers it by name; the release notes keep it.
+
+### 11.9 Windows on the screen
+
+`ScrollAccess.FitToScreen` keeps a window inside the usable area of the screen it is on: never taller or wider, and, when its content grows or shrinks after it is placed (the small print opened in About at 225% text), moved up or left just far enough that all of it, and the buttons at its foot, are in view. A window that is already inside is not moved. `TextScale.Grows` works from the size the window was designed at, so a window held back by a small screen comes back to the designed size at 100%. A scroll area is a keyboard stop and shows its scroll bar only when more than one device-independent unit is out of view (`ScrollAccess.ScrollTolerance`): layout rounding can leave a fraction of a pixel that is not worth either.
 
 ## 12. The title bar
 
