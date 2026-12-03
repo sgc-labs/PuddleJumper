@@ -27,6 +27,7 @@ public sealed class SnowflakeSettingsForm
         LimitMonth = original.CapGB > 0;
         MonthGB = original.CapGB > 0 ? original.CapGB : 100;
         MonthStartsOnDay = original.CapDay;
+        SpreadMonth = original.CapSpread;
         PauseOnBattery = original.PauseOnBattery;
     }
 
@@ -44,6 +45,25 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>The day of the month the allowance starts again, from 1 to 28.</summary>
     public int MonthStartsOnDay { get; set; }
+
+    /// <summary>
+    /// Whether the monthly amount is spread across the month (issue #204): it also stops for the rest of the day once the day has used a
+    /// thirtieth of it (<see cref="DailyShareText"/>). Off unless chosen; only matters with the monthly limit on.
+    /// </summary>
+    public bool SpreadMonth { get; set; }
+
+    /// <summary>
+    /// What a day's share of a monthly amount is, as the person reads it ("about 3.3 GB a day", or in MB below 1 GB), or an empty string when
+    /// there is no amount to share. It is the number the proxy stops at, rounded to read: the proxy takes a thirtieth rounded down.
+    /// </summary>
+    public static string DailyShareText(int monthGB)
+    {
+        long kb = SnowflakeSettings.DailyShareKB(monthGB);
+        if (kb <= 0) { return string.Empty; }
+        return kb >= 1_000_000
+            ? string.Create(System.Globalization.CultureInfo.CurrentCulture, $"about {kb / 1_000_000.0:0.#} GB a day")
+            : string.Create(System.Globalization.CultureInfo.CurrentCulture, $"about {Math.Max(1, (long)Math.Round(kb / 1000.0))} MB a day");
+    }
 
     /// <summary>Whether the most it may send is limited (off means no limit).</summary>
     public bool LimitSpeed { get; set; }
@@ -73,6 +93,8 @@ public sealed class SnowflakeSettingsForm
         if (gb != _original.CapGB) { changes["capGB"] = JsonSerializer.SerializeToElement(gb); }
         int day = LimitMonth ? MonthStartsOnDay : _original.CapDay;   // with the monthly limit off its box is greyed out: what is in it is not a choice
         if (day != _original.CapDay) { changes["capDay"] = JsonSerializer.SerializeToElement(day); }
+        bool spread = LimitMonth ? SpreadMonth : _original.CapSpread;   // like the day: with the limit off its box is greyed out, so it is not a choice
+        if (spread != _original.CapSpread) { changes["capSpread"] = JsonSerializer.SerializeToElement(spread); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
         int speed = LimitSpeed ? SpeedMbit : 0;
         if (speed != _originalSpeed) { changes["rateMbit"] = JsonSerializer.SerializeToElement(speed); }

@@ -31,6 +31,22 @@ func TestConfigDefaults(t *testing.T) {
 	}
 }
 
+func TestConfigCapSpread(t *testing.T) {
+	c, err := ParseConfig([]byte("MetricsPort=9981\nCapGB=30\nCapSpread=1\n"))
+	if err != nil || !c.CapSpread || c.CapGB != 30 {
+		t.Fatalf("%+v, %v", c, err)
+	}
+	c2, err := ParseConfig([]byte(c.Format()))
+	if err != nil || c2 != c {
+		t.Fatalf("round trip: %+v, %v", c2, err)
+	}
+	// it is off unless the file says so, and written only when on, so an old file reads back the same
+	c, err = ParseConfig([]byte("MetricsPort=9981\nCapSpread=0\n"))
+	if err != nil || c.CapSpread || strings.Contains(c.Format(), "CapSpread") {
+		t.Fatalf("%+v, %v", c, err)
+	}
+}
+
 func TestConfigTestRun(t *testing.T) {
 	text := "MetricsPort=9981\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9981/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n"
 	c, err := ParseConfig([]byte(text))
@@ -69,6 +85,9 @@ func TestConfigRefusals(t *testing.T) {
 		"CapGB too high":              base + "CapGB=1000000\n",
 		"CapDay zero":                 base + "CapDay=0\n",
 		"CapDay 29":                   base + "CapDay=29\n",
+		"CapSpread 2":                 base + "CapSpread=2\n",
+		"CapSpread yes":               base + "CapSpread=yes\n",
+		"CapSpread twice":             base + "CapSpread=1\nCapSpread=1\n",
 		"PauseOnBattery 2":            base + "PauseOnBattery=2\n",
 		"Enabled yes":                 base + "Enabled=yes\n",
 		"GeoIP relative path":         base + "GeoIP=..\\geoip\n",
@@ -133,6 +152,7 @@ func TestConfigMidwayWritten(t *testing.T) {
 		want Config
 	}{
 		{"midway-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true}},
+		{"midway-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true, Enabled: true}},
 		{"midway-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false,
 			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
 	} {

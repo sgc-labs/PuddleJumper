@@ -115,6 +115,98 @@ func TestLedgerCap(t *testing.T) {
 	}
 }
 
+func TestDailyShareKB(t *testing.T) {
+	for _, tc := range []struct{ monthKB, want int64 }{
+		{0, 0},
+		{-5, 0},
+		{29, 0}, // a thirtieth rounds down
+		{30, 1},
+		{1000000, 33333},            // 1 GB: 33,333.3 KB, rounded down
+		{30000000, 1000000},         // 30 GB is 1 GB a day, exactly
+		{100000000, 3333333},        // 100 GB
+		{999999000000, 33333300000}, // the most the file allows (999999 GB)
+	} {
+		got := DailyShareKB(tc.monthKB)
+		if got != tc.want {
+			t.Errorf("DailyShareKB(%d) = %d, want %d", tc.monthKB, got, tc.want)
+		}
+		if tc.monthKB > 0 && got*30 > tc.monthKB {
+			t.Errorf("DailyShareKB(%d) = %d: thirty days of it are over the cap", tc.monthKB, got)
+		}
+	}
+}
+
+func TestLedgerSpread(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	t0 := time.Date(2026, 12, 10, 12, 0, 0, 0, loc)
+	l := NewLedger(t0, 30, 1) // 30 GB: a day's share is 1,000,000 KB
+	l.Add(t0, 600000, 400000, 0)
+	if l.CapReached(t0) || l.CapHit(t0) != CapNone {
+		t.Fatal("the day's share counted while the cap is not spread")
+	}
+	l.SetSpread(true)
+	if l.CapHit(t0) != CapDay || !l.CapReached(t0) {
+		t.Fatal("a day at its share is not stopped once the cap is spread")
+	}
+	if l.CapHit(time.Date(2026, 12, 10, 23, 59, 59, 0, loc)) != CapDay {
+		t.Fatal("released before midnight")
+	}
+	if l.CapHit(time.Date(2026, 12, 11, 0, 0, 0, 0, loc)) != CapNone {
+		t.Fatal("still stopped at local midnight")
+	}
+	// 1 KB under the share is not stopped; the next day's traffic counts again
+	d11 := time.Date(2026, 12, 11, 9, 0, 0, 0, loc)
+	l.Add(d11, 999999, 0, 0)
+	if l.CapHit(d11) != CapNone {
+		t.Fatal("stopped 1 KB early")
+	}
+	l.Add(d11, 0, 1, 0)
+	if l.CapHit(d11) != CapDay {
+		t.Fatal("the next day's share is not counted")
+	}
+	// switching it off releases at once
+	l.SetSpread(false)
+	if l.CapReached(d11) {
+		t.Fatal("still stopped after the spread was switched off")
+	}
+	// the month's cap holds whether or not it is spread, and is the one named
+	l.SetSpread(true)
+	l.SetCap(d11, 2, 1) // 2 GB: the month's totals (2,000,000 KB) have reached it
+	if got := l.CapHit(d11); got != CapMonth {
+		t.Fatalf("month and day both reached: %v, want the month's", got)
+	}
+	// without a cap there is nothing to spread
+	l.SetCap(d11, 0, 1)
+	l.Add(d11, 9e9, 9e9, 0)
+	if l.CapHit(d11) != CapNone {
+		t.Fatal("a spread with no cap stopped the proxy")
+	}
+	// a thirtieth a day uses the month's cap in thirty days; the month's cap then holds through the 31st
+	l = NewLedger(time.Date(2026, 12, 1, 0, 0, 0, 0, loc), 30, 1)
+	l.SetSpread(true)
+	for d := 1; d <= 31; d++ {
+		day := time.Date(2026, 12, d, 12, 0, 0, 0, loc)
+		if l.CapReached(day) {
+			if d != 31 {
+				t.Fatalf("stopped on day %d, before its share was used", d)
+			}
+			if l.CapHit(day) != CapMonth {
+				t.Fatalf("day 31 is stopped by %v, want the month's cap", l.CapHit(day))
+			}
+			return
+		}
+		l.Add(day, DailyShareKB(30000000), 0, 0) // exactly the day's share
+		want := CapDay
+		if d == 30 {
+			want = CapMonth // thirty shares are the whole cap
+		}
+		if got := l.CapHit(day); got != want {
+			t.Fatalf("day %d after its share: %v, want %v", d, got, want)
+		}
+	}
+	t.Fatal("day 31 was not stopped by the month's cap")
+}
+
 func TestLedgerDST(t *testing.T) {
 	// Clocks go forward at 01:00 on 29 March 2026 and back at 02:00 on 25 October 2026 in
 	// London; New York changes at 02:00 local. Midnight exists on both days, and the period

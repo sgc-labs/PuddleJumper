@@ -29,6 +29,7 @@ type Config struct {
 	MetricsPort    int    // loopback port for the metrics page
 	CapGB          int64  // monthly data cap, in and out together; 0 = none
 	CapDay         int    // day of the month the cap starts again (1 to 28)
+	CapSpread      bool   // also stop for the rest of the day at a thirtieth of the cap (see DailyShareKB); only with CapGB > 0
 	PauseOnBattery bool   // pause while the PC runs on battery
 	GeoIP          string // file name beside the conf, or "" for none
 	GeoIPv6        string
@@ -128,6 +129,10 @@ func (c *Config) set(key, value string) error {
 		v, err := parseRange(value, 1, 28)
 		c.CapDay = int(v)
 		return err
+	case "CapSpread":
+		v, err := parseBool(value)
+		c.CapSpread = v
+		return err
 	case "PauseOnBattery":
 		v, err := parseBool(value)
 		c.PauseOnBattery = v
@@ -210,6 +215,9 @@ func (c Config) Format() string {
 	var s strings.Builder
 	fmt.Fprintf(&s, "Capacity=%d\nMetricsPort=%d\nCapGB=%d\nCapDay=%d\nPauseOnBattery=%d\nEnabled=%d\n",
 		c.Capacity, c.MetricsPort, c.CapGB, c.CapDay, b(c.PauseOnBattery), b(c.Enabled))
+	if c.CapSpread { // written only when on, as Midway writes it, so a file without it stays as it was
+		s.WriteString("CapSpread=1\n")
+	}
 	if c.GeoIP != "" {
 		fmt.Fprintf(&s, "GeoIP=%s\n", c.GeoIP)
 	}

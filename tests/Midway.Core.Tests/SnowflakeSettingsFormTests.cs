@@ -68,6 +68,56 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
+    public void SpreadingTheMonthIsOffUntilChosenAndSentOnlyWhenItChanges()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.False(f.SpreadMonth);
+        f.LimitMonth = true;
+        f.MonthGB = 30;
+        f.SpreadMonth = true;
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capGB", "capSpread"], c.Keys.Order(StringComparer.Ordinal));
+        Assert.True(c["capSpread"].GetBoolean());
+        SnowflakeSettingsForm same = new(Now with { CapGB = 30, CapSpread = true });
+        Assert.True(same.SpreadMonth);
+        Assert.Null(same.Changes());
+        same.SpreadMonth = false;
+        Assert.False(same.Changes()!["capSpread"].GetBoolean());
+        same.SpreadMonth = true;
+        same.MonthGB = 60;   // a new amount keeps the choice, and sends only the amount
+        Assert.Equal(["capGB"], same.Changes()!.Keys);
+    }
+
+    [Fact]
+    public void WithTheMonthlyLimitOffTheSpreadBoxIsNotAChoice()
+    {
+        SnowflakeSettingsForm f = new(Now with { CapGB = 30, CapSpread = true }) { LimitMonth = false, SpreadMonth = false };   // greyed out, whatever is in it
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capGB"], c.Keys);   // the limit is taken off; whether it was spread is left as it was
+        Assert.Equal(0, c["capGB"].GetInt32());
+        SnowflakeSettingsForm none = new(Now) { SpreadMonth = true };
+        Assert.Null(none.Changes());
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(-5, "")]
+    [InlineData(1, "about 33 MB a day")]
+    [InlineData(29, "about 967 MB a day")]
+    [InlineData(30, "about 1 GB a day")]
+    [InlineData(100, "about 3.3 GB a day")]
+    public void TheDailyShareIsSaidInPlainWords(int gb, string said)
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+            Assert.Equal(said, SnowflakeSettingsForm.DailyShareText(gb));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
     public void ALimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
     {
         SnowflakeSettingsForm f = new(Now) { People = 20 };

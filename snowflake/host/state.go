@@ -45,6 +45,15 @@ import (
 // correction would start it again and release the cap: the period moves as it would have
 // with the clock right on the last day counted.
 
+// Spreading the cap (CapSpread, issue #204): on top of the month's cap, the proxy also stops
+// for the rest of the local day once the day's traffic, in and out together, reaches a
+// thirtieth of the cap (DailyShareKB). It is the Tor Project's advice for a small allowance,
+// so the whole month is not used in the first days. The day's totals are the ones the host
+// always keeps, so nothing new is stored: switching it on part-way through a day counts what
+// that day has already carried, and the day's allowance comes back at local midnight. The
+// month's cap still holds on its own: a thirtieth a day over a 31-day month is a day's share
+// more than the cap, and the month's cap is what ends that.
+
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
 const stateVersion = 2
@@ -69,8 +78,29 @@ type Ledger struct {
 	mu    sync.Mutex
 	t     Totals // t.CapDay is the CapDay in use
 	capKB int64
-	dirty bool
+	// spread: also stop at DailyShareKB(capKB) in a day (see the top of this file)
+	spread bool
+	dirty  bool
 }
+
+// DailyShareKB is the day's allowance when a monthly cap of monthKB is spread across the
+// month: a thirtieth of it, rounded down (never more than a thirtieth of what the person
+// allowed). 0 for no cap (monthKB 0, or below it).
+func DailyShareKB(monthKB int64) int64 {
+	if monthKB <= 0 {
+		return 0
+	}
+	return monthKB / 30
+}
+
+// CapHit says which limit, if any, is reached.
+type CapHit int
+
+const (
+	CapNone  CapHit = iota
+	CapMonth        // the month's cap
+	CapDay          // the day's allowance (only while the cap is spread)
+)
 
 // PeriodStart is the start of the cap period that contains now: local midnight on capDay
 // of this month, or of the month before if that is still to come.
@@ -168,12 +198,39 @@ func (l *Ledger) SetCap(now time.Time, capGB int64, capDay int) {
 	l.roll(now)
 }
 
-// CapReached rolls the period forward and says whether in plus out has reached the cap.
-func (l *Ledger) CapReached(now time.Time) bool {
+// SetSpread switches spreading the cap across the month on or off (see the top of this
+// file). It does nothing while there is no cap.
+func (l *Ledger) SetSpread(on bool) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.spread = on
+}
+
+// CapHit rolls the period forward and says which limit in plus out has reached: the month's
+// cap first, then (while the cap is spread) the day's allowance.
+func (l *Ledger) CapHit(now time.Time) CapHit {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.roll(now)
-	return l.capKB > 0 && l.t.MonthInKB+l.t.MonthOutKB >= l.capKB
+	if l.capKB <= 0 {
+		return CapNone
+	}
+	if l.t.MonthInKB+l.t.MonthOutKB >= l.capKB {
+		return CapMonth
+	}
+	if l.spread && l.t.DayInKB+l.t.DayOutKB >= DailyShareKB(l.capKB) {
+		return CapDay
+	}
+	return CapNone
+}
+
+// CapReached says whether either limit is reached.
+func (l *Ledger) CapReached(now time.Time) bool { return l.CapHit(now) != CapNone }
+
+// NextDayStart is the local midnight after the day that contains t.
+func NextDayStart(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d+1, 0, 0, 0, 0, t.Location())
 }
 
 // Snapshot returns a copy of the totals (after rolling to now) and the cap in KB.
