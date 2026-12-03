@@ -23,6 +23,20 @@ public sealed class PjBrandStartTests
     }
 
     [Fact]
+    public void TheApplicationsResourcesHaveTheShapeTheLiveTestUsesAFileMergedIntoTheTopLevelDictionaryAndNothingElse()
+    {
+        // BrandLiveTests follows a window's resources, because a test cannot make an Application; it is a fair stand-in only while the application's are the same shape
+        System.Xml.Linq.XDocument app = System.Xml.Linq.XDocument.Parse(Read("src/PuddleJumper.App/App.xaml"));
+        System.Xml.Linq.XNamespace p = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
+        System.Xml.Linq.XElement resources = Assert.Single(app.Root!.Elements(p + "Application.Resources")).Elements().Single();
+        Assert.Equal(p + "ResourceDictionary", resources.Name);
+        Assert.DoesNotContain(resources.Attributes(), a => a.Name.LocalName == "Source");          // no file of its own at the top: the tokens go there, over the light ones in Brand.xaml
+        System.Xml.Linq.XElement merged = Assert.Single(resources.Elements(p + "ResourceDictionary.MergedDictionaries")).Elements().Single();
+        Assert.Equal("pack://application:,,,/Sgc.Shell;component/Design/Brand.xaml", (string?)merged.Attribute("Source"));
+        Assert.Single(resources.Descendants(p + "ResourceDictionary"));   // the one Brand.xaml, no other dictionary
+    }
+
+    [Fact]
     public void TheMainWindowNamesTheWindowStyleSoTheApplicationsLookReachesIt()
     {
         string xaml = Read("src/PuddleJumper.App/MainWindow.xaml");
