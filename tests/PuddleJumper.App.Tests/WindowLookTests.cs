@@ -70,6 +70,12 @@ public sealed partial class WindowLookTests
         w.Resources[SystemColors.ControlBrushKey] = Frozen(HighBack);
         w.Resources[SystemColors.ControlTextBrushKey] = Frozen(HighText);
         w.Resources[SystemColors.GrayTextBrushKey] = Frozen(HighGray);
+        // the family's high contrast tokens are built from the colours (not the brushes) of the same system keys
+        w.Resources[SystemColors.WindowColorKey] = HighBack;
+        w.Resources[SystemColors.WindowTextColorKey] = HighText;
+        w.Resources[SystemColors.ControlColorKey] = HighBack;
+        w.Resources[SystemColors.ControlTextColorKey] = HighText;
+        w.Resources[SystemColors.GrayTextColorKey] = HighGray;
     }
 
     private static Rect Box(FrameworkElement e, Window w, double scale)
@@ -322,6 +328,7 @@ public sealed partial class WindowLookTests
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
+                if (!high && w == main) { continue; }   // outside high contrast the main window wears the family's own colours (BrandTokenTests holds their contrast), not the theme's
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);

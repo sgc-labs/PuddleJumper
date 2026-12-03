@@ -3,5 +3,12 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              ShutdownMode="OnExplicitShutdown" ThemeMode="System">
     <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- the family's look (issues 223 and 230): its styles and the light tokens. BrandTheme.Follow (App.xaml.cs) swaps the tokens for the dark set
+                     or Windows' own colours when Windows' theme or high contrast changes -->
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/Brand.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
     </Application.Resources>
 </Application>

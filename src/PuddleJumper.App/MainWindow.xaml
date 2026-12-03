@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         Title="Puddle Jumper" Width="480" Height="400" MinWidth="380" MinHeight="300"
+        Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterScreen" UseLayoutRounding="True" SnapsToDevicePixels="True"
         FontFamily="Segoe UI" shell:TextScale.FontSize="14" shell:TextScale.Grows="True">
     <Window.Resources>

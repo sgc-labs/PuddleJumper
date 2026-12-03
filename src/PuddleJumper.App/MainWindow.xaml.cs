@@ -48,7 +48,9 @@ public partial class MainWindow : Window
     {
         ArgumentNullException.ThrowIfNull(status);
         _status = status;
+        BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
+        BrandWindow.ColourTitleBar(this, hideTitle: false);
         AskYesNo = AskInWindow;
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
@@ -84,7 +86,11 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Draws the state dot again (high contrast was switched on or off).</summary>
-    internal void RefreshLook() => ShowDot(_level);
+    internal void RefreshLook()
+    {
+        ShowDot(_level);
+        BrandWindow.ColourTitleBar(this, hideTitle: false);   // high contrast gets Windows' own title bar, and the brand's title bar comes back with it
+    }
 
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
     internal void Apply(SnowflakeReading? reading, DateTimeOffset taken) => ApplyView(_status.Show(reading, taken));

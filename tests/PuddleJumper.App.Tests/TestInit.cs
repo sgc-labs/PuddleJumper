@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Runtime.CompilerServices;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests;
 
@@ -16,6 +17,7 @@ internal static class TestInit
     internal static void Init()
     {
         TextScale.Reader = () => 100;
+        BrandTheme.Reader = () => BrandMode.Light;   // and never on its theme: a window is drawn in the light set unless the test says otherwise
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }
