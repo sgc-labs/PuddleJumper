@@ -4,106 +4,133 @@ using System.Globalization;
 
 namespace Sgc.Core;
 
-/// <summary>One plain sentence on what Puddle Jumper is doing, and when it is not working, the next step.</summary>
+/// <summary>
+/// What Puddle Jumper is doing, in the three pieces the window and the tray show (docs\design\puddle-jumper-design.md, section 11.1): a headline of at most five
+/// words (the tray's tooltip is "Puddle Jumper - " and the headline), one short line of at most eight words that says what to do or what happens next, and the
+/// explanation that is kept behind the window's Learn more. The words never say "the proxy": Puddle Jumper is the thing that shares.
+/// </summary>
 /// <param name="Level">How much attention it asks for.</param>
-/// <param name="Headline">The state in one sentence.</param>
-/// <param name="NextStep">What to do, or what happens by itself; empty when nothing needs saying.</param>
-public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, string NextStep)
+/// <param name="Headline">The state in a few words.</param>
+/// <param name="Line">One short line under the headline; empty when nothing needs saying.</param>
+public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, string Line)
 {
-    private const string StartingNextStep = "It can take a few minutes to find out whether it can help anyone.";
+    /// <summary>What a person reads when the headline asks for more: the reason and the detail, which the window keeps behind Learn more; empty when there is none.</summary>
+    public string More { get; init; } = string.Empty;
 
-    /// <summary>What to add when a Tor Project server did not answer: the proxy keeps trying by itself, and the only thing the person can check is their own connection.</summary>
+    private const string StartingMore = "It can take a few minutes to find out whether it can help anyone.";
+
+    private const string SupportMore = "If this keeps happening, open About and press Save a support report.";
+
+    private const string ServerDidNotAnswer = "A Tor Project server did not answer. This usually clears by itself.";
+
+    private const string NoNewPeople = "New people cannot connect just now.";
+
+    /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
 
-    /// <summary>
-    /// What a pause comes to, which the person should know after pressing Pause: it disconnects anyone using the proxy (a pause stops the
-    /// proxy's run), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy
-    /// again), and the proxy then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).
-    /// </summary>
-    internal const string PausedNextStep = "Choose Continue sharing to help people again; it can take a few minutes to start. Anyone who was using it was disconnected. If Windows restarts, it helps again by itself.";
+    /// <summary>What a pause comes to, which the person should know after pressing Pause: it disconnects anyone using it (a pause stops the proxy's run), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy again), and it then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).</summary>
+    internal const string PausedMore = "Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.";
 
-    /// <summary>What to show for the first moments after the person pressed Start, before the proxy answers.</summary>
-    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Puddle Jumper is starting up.", StartingNextStep);
+    /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
+    public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.")
+    {
+        More = "If this takes more than a minute, close Puddle Jumper and open it again.",
+    };
 
-    /// <summary>What to show when the person pressed Start, it was accepted, and the proxy still does not answer.</summary>
-    public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Puddle Jumper did not stay on.", "Press Start sharing to try again.");
+    /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
+    public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
 
-    /// <summary>What to show when Windows says there is no proxy on this PC: nothing can be started.</summary>
-    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Problem, "Puddle Jumper is not set up on this PC yet.", "Press Set up. Windows will ask for your permission first.");
+    /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
+    public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
 
-    /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: the host did not answer).</summary>
+    /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
+    public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
+    {
+        More = "Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts.",
+    };
+
+    /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: it did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>
     /// <param name="now">The time the reading was taken (for how far off a retry is); the clock when omitted.</param>
     public static SnowflakeSummary Of(SnowflakeReading? reading, DateTimeOffset? now = null)
     {
-        if (reading is null) { return new(SummaryLevel.Problem, "Puddle Jumper is not sharing.", "Press Start sharing to turn it on."); }
+        if (reading is null) { return new(SummaryLevel.Problem, "Not running", "Start it to share again.") { More = SupportMore }; }
         return reading.State switch
         {
-            ProxyState.Starting => new(SummaryLevel.Paused, "Puddle Jumper is starting up.", StartingNextStep),
+            ProxyState.Starting => StartingUp,
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
-            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Puddle Jumper is paused.", PausedNextStep),
-            ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Puddle Jumper is paused while this PC is on battery.", "It continues by itself when the PC is plugged in."),
-            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Puddle Jumper is paused: the data limit for this period is used.", "It continues by itself when a new period starts."),
-            ProxyState.Off => new(SummaryLevel.Paused, "Puddle Jumper is switched off.", "Press Switch sharing on to turn it on again. Windows asks for your permission first."),
-            ProxyState.Error => new(SummaryLevel.Problem, "Puddle Jumper ran into an error.", "It tries again every 5 minutes by itself. If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you."),
-            _ => new(SummaryLevel.Problem, "Puddle Jumper is in a state this version does not know.", "Update Puddle Jumper."),
+            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
+            ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
+            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = "It continues by itself when a new period starts." },
+            ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
+            ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
+            {
+                More = "If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.",
+            },
+            _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
         };
     }
 
+    /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and what passed through.</summary>
+    /// <param name="Label">"Today", or "Since 1 Dec" (the date the period started), or "This period" when there is none.</param>
+    /// <param name="Number">The connections that finished, large.</param>
+    /// <param name="Detail">The unit and the data: "connections · 350 KB".</param>
+    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections, Today, 350 KB".</param>
+    public sealed record Figure(string Label, string Number, string Detail, string Spoken);
+
     /// <summary>
-    /// The connections and traffic, as two short lines (today, then since the current period started). The traffic is a sentence of its
-    /// own: it is everything the proxy passed on, connections still open included, not only the traffic of the connections that finished
-    /// (see <c>docs\proxy-host-facts.md</c>).
+    /// The connections and data, as two figures (today, then since the current period started). The data is everything that passed through, connections still open
+    /// included, not only that of the connections that finished (see <c>docs\proxy-host-facts.md</c>), so it is a detail of its own beside the count, never "N finished, X".
     /// </summary>
-    public static string Totals(SnowflakeReading reading)
+    /// <param name="reading">A reading.</param>
+    public static IReadOnlyList<Figure> Figures(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
         string since = reading.PeriodStart is { } start && start <= DateTimeOffset.Now.AddDays(1)   // a start in the future is a clock that was ahead: not shown
             ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
             : "This period";
-        return string.Create(CultureInfo.CurrentCulture,
-            $"Today: {Connections(reading.DayConnections)}. {Passed(reading.DayKB)}{Environment.NewLine}{since}: {Connections(reading.PeriodConnections)}. {Passed(reading.PeriodKB)}");
+        return [Figure1("Today", reading.DayConnections, reading.DayKB), Figure1(since, reading.PeriodConnections, reading.PeriodKB)];
     }
 
-    private static string Passed(long kb) => Formats.FormatTotal(kb * 1000.0) + " passed through.";
-
-    private static string Connections(long n) => Formats.FormatCount((int)Math.Min(n, int.MaxValue), "connection finished", "connections finished");
+    private static Figure Figure1(string label, long connections, long kb)
+    {
+        int n = (int)Math.Min(connections, int.MaxValue);
+        string data = Formats.FormatTotal(kb * 1000.0);
+        string unit = n == 1 ? "connection" : "connections";
+        string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
+        return new Figure(label, number, $"{unit} · {data}", $"{Formats.FormatCount(n, "connection", "connections")}, {label}, {data}");
+    }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
     {
-        string? problem = null;
+        bool broker = r.BrokerOk == false;
+        bool bridge = !broker && r.BridgeOk == false;
         string again = string.Empty;
-        if (r.BrokerOk == false) { problem = "a Tor Project server did not answer properly"; }
-        else if (r.BridgeOk == false)
+        // The retry time is the host's estimate, and its waits run up to a day: only a time still ahead, and near, is worth saying.
+        if (bridge && r.BridgeRetryAt is { } at && at > now && at - now <= TimeSpan.FromHours(12))
         {
-            problem = "a Tor Project server did not answer properly";
-            // The retry time is the host's estimate, and its waits run up to a day: only a time still ahead, and near, is worth saying.
-            if (r.BridgeRetryAt is { } at && at > now && at - now <= TimeSpan.FromHours(12))
-            {
-                again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
-            }
+            again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
         }
+        bool problem = broker || bridge;
         if (r.ClientsNow > 0)
         {
-            string helping = $"Puddle Jumper is helping {Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people")} right now.";
-            return problem is null
-                ? new(SummaryLevel.Good, helping, string.Empty)
-                : new(SummaryLevel.Warning, helping, $"New people cannot be sent to you at the moment: {problem}. Puddle Jumper keeps trying by itself.{again}");
+            string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
+            return problem
+                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again }   // people are connected, so this PC is online: no advice to check it
+                : new(SummaryLevel.Good, helping, string.Empty) { More = Network(r.Reach) };
         }
-        if (r.BrokerOk == false)
-        {
-            return new(SummaryLevel.Warning, "The Tor Project did not give Puddle Jumper any work just now.",
-                "If this PC is online, this usually clears by itself. Puddle Jumper keeps trying. " + CheckConnection);
-        }
-        if (r.BridgeOk == false)
-        {
-            return new(SummaryLevel.Warning, "A Tor Project server did not answer, so Puddle Jumper is waiting.", "This usually clears by itself." + again + " " + CheckConnection);
-        }
+        if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection }; }
         if (r.Reach == NetworkReach.FewerKinds)
         {
-            return new(SummaryLevel.Warning, "Puddle Jumper is ready, but this network suits fewer kinds of visitor.",
-                "Some home routers do this. You can still help people, just not everyone.");
+            return new(SummaryLevel.Warning, "Ready, with a limit", "You can help some people, not everyone.") { More = "Some home routers do this." };
         }
-        return new(SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.", string.Empty);
+        return new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.") { More = Network(r.Reach) };
     }
+
+    private static string Network(NetworkReach reach) => reach switch
+    {
+        NetworkReach.EveryKind => "Your network suits every kind of visitor.",
+        NetworkReach.FewerKinds => "Your network suits fewer kinds of visitor.",
+        _ => "Which visitors your network suits is not known yet.",
+    };
 }

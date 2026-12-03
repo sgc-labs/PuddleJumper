@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's technology is called Snowflake, and a listing named for it could look official); each description may say "Snowflake" once, in the sentence that says what Puddle Jumper is (the same sentence as in the app's README and About). `[owner to confirm]`
-- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Puddle Jumper is helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
+- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
 ---

@@ -31,64 +31,71 @@ public sealed class PuddleJumperWindowTests
     public void ABuiltWindowIsLookingUntilItHasAnAnswer() => Sta.Run(() =>
     {
         var w = new PjWindow();
-        Assert.Equal("Checking on Puddle Jumper…", w.AHeadline.Text);
-        Assert.Equal(string.Empty, w.ATotals.Text);
+        Assert.Equal("Checking…", w.AHero.Headline);   // not "not running": nothing has been asked yet
+        Assert.Equal("It will be a moment.", w.AHero.Line);
+        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void ARunningProxyShowsTheSentenceTheTotalsAndTheDetails() => Sta.Run(() =>
+    public void ARunningProxyShowsTheStatementTheTwoFiguresAndWhatIsBehindLearnMore() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Puddle Jumper is helping 3 people right now.", w.AHeadline.Text);
-        Assert.Equal(Visibility.Collapsed, w.ANextStep.Visibility);
-        Assert.Equal(SnowflakeSummary.Totals(Reading()), w.ATotals.Text);
+        Assert.Equal("Helping 3 people", w.AHero.Headline);
+        Assert.Equal(string.Empty, w.AHero.Line);
+        Assert.Equal(SummaryLevel.Good, w.AHero.Level);
+        Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
+        Assert.Equal("Today", w.AToday.Header);
+        Assert.Equal("5", w.AToday.Content);
+        Assert.Equal("connections · 350 KB", w.AToday.Detail);
+        Assert.Equal("5 connections, Today, 350 KB", AutomationProperties.GetName(w.AToday));
+        Assert.Equal("This period", w.ASince.Header);   // no date for the start of the period in this reading
+        Assert.Equal("41", w.ASince.Content);
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
         Assert.Contains("Your network suits every kind of visitor", w.ADetails.Text, StringComparison.Ordinal);
-        Assert.Contains("Sharing program version 0.9.0", w.ADetails.Text, StringComparison.Ordinal);
         Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
-        Assert.Equal("Working", AutomationProperties.GetName(w.ADot));
         w.Close();
     });
 
     [Fact]
-    public void NoAnswerShowsTheProblemItsNextStepAndNoTotals() => Sta.Run(() =>
+    public void NoAnswerShowsTheProblemItsNextStepAndNoFigures() => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
         w.Apply(null, Taken);
-        Assert.Equal("Puddle Jumper is not sharing.", w.AHeadline.Text);
-        Assert.Equal(Visibility.Visible, w.ANextStep.Visibility);
-        Assert.Equal("Press Start sharing to turn it on.", w.ANextStep.Text);
+        Assert.Equal("Not running", w.AHero.Headline);
+        Assert.Equal("Start it to share again.", w.AHero.Line);
         Assert.Equal("Start sharing", w.AAction.Content);
-        Assert.Equal(string.Empty, w.ATotals.Text);
-        Assert.Equal(string.Empty, w.ADetails.Text);
-        Assert.Equal("Not working", AutomationProperties.GetName(w.ADot));
+        Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
         w.Close();
     });
 
     [Theory]
-    [InlineData(ProxyState.PausedByUser, "Not helping right now")]
-    [InlineData(ProxyState.PausedOnBattery, "Not helping right now")]
-    [InlineData(ProxyState.Error, "Not working")]
-    public void EachStateTellsAScreenReaderTheLevelAsWellAsTheColour(ProxyState state, string name) => Sta.Run(() =>
+    [InlineData(ProxyState.PausedByUser, SummaryLevel.Paused, "Not helping right now")]
+    [InlineData(ProxyState.PausedOnBattery, SummaryLevel.Paused, "Not helping right now")]
+    [InlineData(ProxyState.Error, SummaryLevel.Problem, "Not working")]
+    public void EachStateTellsAScreenReaderTheLevelAsWellAsTheShape(ProxyState state, SummaryLevel level, string name) => Sta.Run(() =>
     {
         var w = new PjWindow();
         w.Apply(Reading(state), Taken);
-        Assert.Equal(name, AutomationProperties.GetName(w.ADot));
+        Assert.Equal(level, w.AHero.Level);
+        Assert.Equal(name, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHero).GetItemStatus());
         w.Close();
     });
 
     [Fact]
-    public void TheDotChangesColourWithTheLevelOutsideHighContrast() => Sta.Run(() =>
+    public void TheHeroChangesLevelWithTheState() => Sta.Run(() =>
     {
-        if (SystemParameters.HighContrast) { return; }   // in high contrast the dot is one system colour by design
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Color good = ((SolidColorBrush)w.ADot.Fill).Color;
+        Assert.Equal(SummaryLevel.Good, w.AHero.Level);
+        Assert.True(w.AHero.Breathes);   // the halo breathes only while it is working
         w.Apply(Reading(ProxyState.Error), Taken);
-        Color problem = ((SolidColorBrush)w.ADot.Fill).Color;
-        Assert.NotEqual(good, problem);
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
+        Assert.False(w.AHero.Breathes);
         w.Close();
     });
 
@@ -128,14 +135,14 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.NoteStartPressed(Taken);
         w.Apply(null, Taken.AddSeconds(5));
-        Assert.Equal("Puddle Jumper is starting up.", w.AHeadline.Text);
+        Assert.Equal("Starting up", w.AHero.Headline);
         Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
         w.Apply(null, Taken.AddSeconds(31));
-        Assert.Equal("Puddle Jumper did not stay on.", w.AHeadline.Text);
+        Assert.Equal("Did not stay on", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         w.Apply(Reading(), Taken.AddSeconds(40));
         w.Apply(null, Taken.AddSeconds(50));
-        Assert.Equal("Puddle Jumper is not sharing.", w.AHeadline.Text);   // an answer ended the story of that start
+        Assert.Equal("Not running", w.AHero.Headline);   // an answer ended the story of that start
         w.Close();
     });
 
@@ -145,7 +152,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, Taken);
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.Equal("Set up", w.AAction.Content);
         w.Apply(Reading(), Taken.AddSeconds(5));
         Assert.Equal("Pause sharing", w.AAction.Content);   // once it answers, that is forgotten
@@ -206,8 +213,8 @@ public sealed class PuddleJumperWindowTests
         var w = ButtonWindow((_, _) => Task.FromResult(ControlResult.Refused));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), w.ANextStep.Text);
-        Assert.Equal(Visibility.Visible, w.ANextStep.Visibility);
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Refused), w.AHero.Line);
+        Assert.NotEmpty(w.AHero.Line);
         w.Close();
     });
 
@@ -217,7 +224,7 @@ public sealed class PuddleJumperWindowTests
         var w = ButtonWindow((_, _) => throw new InvalidOperationException("boom"));
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.ANextStep.Text);
+        Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.Failed), w.AHero.Line);
         Assert.True(w.AAction.IsEnabled);
         w.Close();
     });
@@ -231,7 +238,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.Equal("Set up", w.AAction.Content);   // a Start that can never work is not offered again: Set up is
         w.Close();
     });
@@ -254,7 +261,7 @@ public sealed class PuddleJumperWindowTests
         held.SetResult(Outcome(done: true));
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal(1, runs);
-        Assert.Equal("Puddle Jumper is starting up.", w.AHeadline.Text);
+        Assert.Equal("Starting up", w.AHero.Headline);
         w.Close();
     });
 
@@ -272,7 +279,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Contains("A Tor bridge runs here.", asked, StringComparison.Ordinal);
         Assert.Contains("set it up anyway", asked, StringComparison.Ordinal);
         Assert.Equal(0, runs);
-        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
     });
 
@@ -305,9 +312,9 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.Equal("Set up", w.AAction.Content);
-        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
     });
 
@@ -330,7 +337,7 @@ public sealed class PuddleJumperWindowTests
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal(0, runs);                                   // Cancel on the confirmation: nothing was asked of Windows
-        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
         Assert.Equal("Set up", w.AAction.Content);
         Assert.Equal(["tor", "tor asked", "what it shares"], order);   // the bridge question first, then the one every person sees
         w.Close();
@@ -415,11 +422,11 @@ public sealed class PuddleJumperWindowTests
         int runs = 0;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.Apply(Reading(ProxyState.Off), Taken);
-        Assert.Equal("Puddle Jumper is switched off.", w.AHeadline.Text);
+        Assert.Equal("Switched off", w.AHero.Headline);
         Assert.Equal("Switch sharing on", w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         Assert.Equal("Switch sharing on", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
-        Assert.Contains("Press Switch sharing on", w.ANextStep.Text, StringComparison.Ordinal);   // the words name the button that is there
+        Assert.Contains("Switch it on", w.AHero.Line, StringComparison.Ordinal);   // the line says what to do, in the words of the button that is there
         Click(w);
         Click(w);   // pressed again while it works
         Assert.True(Sta.Until(() => runs >= 1 && !w.IsActing));
@@ -435,17 +442,17 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(ProxyState.Off), Taken);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Nothing was changed.", w.ANextStep.Text);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
     });
 
     [Theory]
-    [InlineData("open", "Your network suits every kind of visitor")]
-    [InlineData("unrestricted", "Your network suits every kind of visitor")]
-    [InlineData("moderate", "Your network suits fewer kinds of visitor")]
-    [InlineData("strict", "Your network suits fewer kinds of visitor")]
-    [InlineData("restricted", "Your network suits fewer kinds of visitor")]
-    [InlineData("unknown", "Which visitors your network suits is not known yet")]
+    [InlineData("open", "Your network suits every kind of visitor.")]
+    [InlineData("unrestricted", "Your network suits every kind of visitor.")]
+    [InlineData("moderate", "Your network suits fewer kinds of visitor.")]
+    [InlineData("strict", "Your network suits fewer kinds of visitor.")]
+    [InlineData("restricted", "Your network suits fewer kinds of visitor.")]
+    [InlineData("unknown", "Which visitors your network suits is not known yet.")]
     public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -463,7 +470,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or Windows restarts.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
         Assert.Equal("Lets Puddle Jumper help people again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
-        Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).NextStep, w.ANextStep.Text);
+        Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);
         w.Close();
     });
 
@@ -476,7 +483,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", w.AHeadline.Text);
+        Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.Equal("Set up", w.AAction.Content);
         w.Close();
     });
@@ -530,7 +537,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);
-        Assert.Equal("Puddle Jumper's settings could not be read.", w.ANextStep.Text);
+        Assert.Equal("Puddle Jumper's settings could not be read.", w.AHero.Line);
         w.Close();
     });
 
@@ -608,7 +615,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         Task first = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted));
-        Assert.Equal("The settings could not be opened. Try again in a moment.", w.ANextStep.Text);
+        Assert.Equal("The settings could not be opened. Try again in a moment.", w.AHero.Line);
         fail = false;
         Task second = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => second.IsCompleted));
@@ -661,20 +668,24 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Which visitors your network suits is not known yet", w.ADetails.Text);
+        Assert.Equal("Which visitors your network suits is not known yet.", w.ADetails.Text);
         w.Close();
     });
     [Fact]
     public void TheLongestStateFitsTheWindowAndWhatDoesNotFitScrollsInsteadOfBeingCutOff() => Sta.Run(() =>
     {
         var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };
-        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a two-line headline, a next step, totals and details
+        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // a warning with its line, the two figures and the longest explanation
         w.Show();
         w.UpdateLayout();
-        System.Windows.Controls.ScrollViewer scroll = Assert.IsType<System.Windows.Controls.ScrollViewer>(w.ADetails.Parent is System.Windows.Controls.Panel p ? p.Parent : null);
-        Point bottom = w.ADetails.TranslatePoint(new Point(0, w.ADetails.ActualHeight), scroll);
-        Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the last line is inside the window at its usual size");
+        System.Windows.Controls.ScrollViewer scroll = w.AScroll;
+        Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);
+        Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the figures are inside the window at its usual size");
+        Assert.True(w.ALearn.IsVisible);   // and so is the way to the explanation
         Assert.Equal(0, scroll.ScrollableHeight, 0.5);
+        w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
+        w.UpdateLayout();
+        Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);
         w.Height = w.MinHeight;   // the smallest the window can be: the rest is reached by scrolling, never lost
         w.UpdateLayout();
         Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);

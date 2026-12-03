@@ -149,44 +149,47 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     private static SnowflakeSummary Summary(string state, params string[] replace) => SnowflakeSummary.Of(SnowflakeMetrics.Parse(With(state, replace)));
-
     [Fact]
     public void NoAnswerIsAProblemWithANextStep()
     {
         SnowflakeSummary s = SnowflakeSummary.Of(null);
         Assert.Equal(SummaryLevel.Problem, s.Level);
-        Assert.Equal("Puddle Jumper is not sharing.", s.Headline);
-        Assert.Equal("Press Start sharing to turn it on.", s.NextStep);
-        Assert.DoesNotContain("service", s.NextStep, StringComparison.OrdinalIgnoreCase);   // a beginner is never told to start a Windows service
+        Assert.Equal("Not running", s.Headline);
+        Assert.Equal("Start it to share again.", s.Line);
+        Assert.DoesNotContain("service", s.Line + s.More, StringComparison.OrdinalIgnoreCase);   // a beginner is never told to start a Windows service
     }
 
     [Fact]
     public void AProxyThatDidNotStayOnAndOneThatIsNotSetUpHaveTheirOwnSentences()
     {
-        Assert.Equal("Puddle Jumper did not stay on.", SnowflakeSummary.NotStaying.Headline);
-        Assert.Equal("Press Start sharing to try again.", SnowflakeSummary.NotStaying.NextStep);
-        Assert.Equal("Puddle Jumper is not set up on this PC yet.", SnowflakeSummary.NotSetUp.Headline);
-        Assert.Equal("Press Set up. Windows will ask for your permission first.", SnowflakeSummary.NotSetUp.NextStep);   // the button that is there
+        Assert.Equal("Did not stay on", SnowflakeSummary.NotStaying.Headline);
+        Assert.Equal("Start it again.", SnowflakeSummary.NotStaying.Line);
+        Assert.Equal("Not set up yet", SnowflakeSummary.NotSetUp.Headline);
+        Assert.Equal("Help people get past internet censorship.", SnowflakeSummary.NotSetUp.Line);
     }
 
     [Fact]
-    public void StartingUpIsNotAProblem()
+    public void StartingUpIsNotAProblemAndNeitherIsLookingBeforeTheFirstAnswer()
     {
         Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.StartingUp.Level);
-        Assert.Equal("Puddle Jumper is starting up.", SnowflakeSummary.StartingUp.Headline);
+        Assert.Equal("Starting up", SnowflakeSummary.StartingUp.Headline);
+        Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.Looking.Level);   // before the first reading it is looking: it does not say it is not running
+        Assert.Equal("Checking…", SnowflakeSummary.Looking.Headline);
     }
 
     [Fact]
     public void RunningWithPeopleSaysHowMany()
     {
-        Assert.Equal(new SnowflakeSummary(SummaryLevel.Good, "Puddle Jumper is helping 3 people right now.", string.Empty), Summary("running"));
-        Assert.Equal("Puddle Jumper is helping 1 person right now.", Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 1").Headline);
+        SnowflakeSummary s = Summary("running");
+        Assert.Equal((SummaryLevel.Good, "Helping 3 people", string.Empty), (s.Level, s.Headline, s.Line));
+        Assert.Equal("Helping 1 person", Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 1").Headline);
     }
 
     [Fact]
     public void RunningWithNoOneIsReady()
     {
-        Assert.Equal(new SnowflakeSummary(SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.", string.Empty), Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0"));
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0");
+        Assert.Equal((SummaryLevel.Good, "Ready to share", "Waiting for someone to connect."), (s.Level, s.Headline, s.Line));
     }
 
     // The proxy library (v2.15.4) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
@@ -198,8 +201,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Equal("Puddle Jumper is ready, but this network suits fewer kinds of visitor.", s.Headline);
-        Assert.Equal("Some home routers do this. You can still help people, just not everyone.", s.NextStep);
+        Assert.Equal("Ready, with a limit", s.Headline);
+        Assert.Equal("You can help some people, not everyone.", s.Line);
+        Assert.Equal("Some home routers do this.", s.More);
     }
 
     [Theory]
@@ -218,9 +222,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Theory]
-    [InlineData("open", SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.")]
-    [InlineData("unrestricted", SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.")]
-    [InlineData("unknown", SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.")]   // not found out yet is no reason to warn
+    [InlineData("open", SummaryLevel.Good, "Ready to share")]
+    [InlineData("unrestricted", SummaryLevel.Good, "Ready to share")]
+    [InlineData("unknown", SummaryLevel.Good, "Ready to share")]   // not found out yet is no reason to warn
     public void AnOpenOrUnknownNetworkIsNotWarnedAbout(string type, SummaryLevel level, string headline)
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
@@ -232,17 +236,18 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);   // the Tor Project may have answered with an error: nothing to blame this PC for
-        Assert.Equal("The Tor Project did not give Puddle Jumper any work just now.", s.Headline);
-        Assert.Contains("usually clears by itself", s.NextStep, StringComparison.Ordinal);
-        Assert.EndsWith("If it does not clear within an hour, check this PC's internet connection.", s.NextStep, StringComparison.Ordinal);   // the one thing the person can check
+        Assert.Equal("Sharing, with a warning", s.Headline);
+        Assert.Equal("New people cannot connect just now.", s.Line);
+        Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("If it does not clear within an hour, check this PC's internet connection.", s.More, StringComparison.Ordinal);   // the one thing the person can check
     }
 
     [Fact]
     public void AServerThatDidNotAnswerAlsoSaysWhatToCheckIfItDoesNotClear()
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
-        Assert.Contains("This usually clears by itself.", s.NextStep, StringComparison.Ordinal);
-        Assert.EndsWith("check this PC's internet connection.", s.NextStep, StringComparison.Ordinal);
+        Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("check this PC's internet connection.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -251,8 +256,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Contains("did not answer", s.Headline, StringComparison.Ordinal);
-        Assert.Contains("It tries again at about " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.NextStep, StringComparison.Ordinal);
+        Assert.Contains("did not answer", s.More, StringComparison.Ordinal);
+        Assert.Contains("It tries again at about " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.More, StringComparison.Ordinal);
     }
 
     [Theory]
@@ -262,7 +267,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + secondsFromNow;
         SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
-        Assert.DoesNotContain("tries again at", s.NextStep, StringComparison.Ordinal);
+        Assert.DoesNotContain("tries again at", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -270,8 +275,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Equal("Puddle Jumper is helping 3 people right now.", s.Headline);
-        Assert.Contains("New people cannot be sent to you", s.NextStep, StringComparison.Ordinal);
+        Assert.Equal("Helping 3 people", s.Headline);
+        Assert.Equal("New people cannot connect just now.", s.Line);
+        Assert.DoesNotContain("internet connection", s.More, StringComparison.Ordinal);   // people are connected, so this PC is online: no advice to check it
         Assert.Equal(SummaryLevel.Warning, Summary("running", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0").Level);
     }
 
@@ -283,42 +289,65 @@ public sealed class SnowflakeMetricsTests : IDisposable
             foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
                 SnowflakeSummary s = replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|'));
-                string all = s.Headline + " " + s.NextStep;
+                string all = s.Headline + " " + s.Line + " " + s.More;
                 Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("bridge", all, StringComparison.OrdinalIgnoreCase);
                 Assert.DoesNotContain("NAT", all, StringComparison.Ordinal);
+                Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);   // Puddle Jumper is the one thing that shares
             }
         }
     }
 
+    [Fact]
+    public void EveryStatementIsAHeadlineOfAtMostFiveWordsAndALineOfAtMostEightWithTheExplanationBehindLearnMore()
+    {
+        List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp];
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        {
+            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "midway_snowflake_clients 3|midway_snowflake_clients 0" })
+            {
+                all.Add(replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|')));
+            }
+        }
+        foreach (SnowflakeSummary s in all)
+        {
+            Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
+            Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);
+            Assert.False(s.Headline.EndsWith('.'), s.Headline);   // a headline is not a sentence
+        }
+    }
+
     [Theory]
-    [InlineData("starting", SummaryLevel.Paused, "Puddle Jumper is starting up.")]
-    [InlineData("paused_user", SummaryLevel.Paused, "Puddle Jumper is paused.")]   // its next step is checked on its own below
-    [InlineData("paused_battery", SummaryLevel.Paused, "Puddle Jumper is paused while this PC is on battery.")]
-    [InlineData("paused_cap", SummaryLevel.Paused, "Puddle Jumper is paused: the data limit for this period is used.")]
-    [InlineData("off", SummaryLevel.Paused, "Puddle Jumper is switched off.")]
-    [InlineData("error", SummaryLevel.Problem, "Puddle Jumper ran into an error.")]
-    [InlineData("something_new", SummaryLevel.Problem, "Puddle Jumper is in a state this version does not know.")]
+    [InlineData("starting", SummaryLevel.Paused, "Starting up")]
+    [InlineData("paused_user", SummaryLevel.Paused, "Paused")]   // its line is checked on its own below
+    [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
+    [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
+    [InlineData("off", SummaryLevel.Paused, "Switched off")]
+    [InlineData("error", SummaryLevel.Problem, "Something went wrong")]
+    [InlineData("something_new", SummaryLevel.Problem, "Needs an update")]
     public void EveryOtherStateHasItsSentence(string state, SummaryLevel level, string headline)
     {
         SnowflakeSummary s = Summary(state);
         Assert.Equal(level, s.Level);
         Assert.Equal(headline, s.Headline);
-        Assert.NotEmpty(s.NextStep);
+        Assert.NotEmpty(s.Line);
     }
 
     [Fact]
-    public void TotalsGiveTodayAndThisPeriodInPlainUnits()
+    public void FiguresGiveTodayAndThisPeriodInPlainUnits()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
-        string since = DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
-        // two sentences each: the traffic is everything passed on in the period, open connections included, so it is not said as the finished ones' traffic
-        Assert.Equal("Today: 5 connections finished. 350 KB passed through." + Environment.NewLine + "Since " + since + ": 41 connections finished. 4.6 MB passed through.", SnowflakeSummary.Totals(r));
-        Assert.StartsWith("Today: 1 connection finished. ", SnowflakeSummary.Totals(r with { DayConnections = 1 }), StringComparison.Ordinal);
-        Assert.Contains("This period: 41 connections finished.", SnowflakeSummary.Totals(r with { PeriodStart = null }), StringComparison.Ordinal);
-        Assert.Contains("This period:", SnowflakeSummary.Totals(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) }), StringComparison.Ordinal);   // a clock that was ahead
-        Assert.DoesNotContain("finished,", SnowflakeSummary.Totals(r), StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
+        string since = "Since " + DateTimeOffset.FromUnixTimeSeconds(1795000000).ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        IReadOnlyList<SnowflakeSummary.Figure> figures = SnowflakeSummary.Figures(r);
+        Assert.Equal(2, figures.Count);
+        // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "5", "connections · 350 KB", "5 connections, Today, 350 KB"), figures[0]);
+        Assert.Equal(new SnowflakeSummary.Figure(since, "41", "connections · 4.6 MB", "41 connections, " + since + ", 4.6 MB"), figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "1", "connection · 350 KB", "1 connection, Today, 350 KB"), SnowflakeSummary.Figures(r with { DayConnections = 1 })[0]);
+        Assert.Equal("This period", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
+        Assert.Equal("This period", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
+        Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
     }
 
     [Fact]
@@ -326,15 +355,17 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("paused_user");
         Assert.Equal(SummaryLevel.Paused, s.Level);
-        Assert.Equal("Choose Continue sharing to help people again; it can take a few minutes to start. Anyone who was using it was disconnected. If Windows restarts, it helps again by itself.", s.NextStep);
+        Assert.Equal("Continue when you are ready.", s.Line);
+        Assert.Equal("Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.", s.More);
     }
 
     [Fact]
     public void ASwitchedOffProxyHasAButtonAndSaysSo()
     {
         SnowflakeSummary s = Summary("off");
-        Assert.Equal("Press Switch sharing on to turn it on again. Windows asks for your permission first.", s.NextStep);
-        Assert.Equal(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // the sentence names a button that is offered
+        Assert.Equal("Switch it on to share again.", s.Line);
+        Assert.Equal("Windows asks for your permission first.", s.More);
+        Assert.Equal(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("off"))));   // the line points at a button that is offered
         Assert.NotEqual(ControlAction.SwitchOn, SnowflakeServiceControl.ActionFor(SnowflakeMetrics.Parse(With("running"))));
     }
 
@@ -342,7 +373,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void AnErrorSaysWhereToGoWhenItKeepsHappening()
     {
         SnowflakeSummary s = Summary("error");
-        Assert.Equal("It tries again every 5 minutes by itself. If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.", s.NextStep);
-        Assert.DoesNotContain("please report", s.NextStep, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("It tries again every 5 minutes.", s.Line);
+        Assert.Equal("If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.", s.More);
+        Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
     }
 }

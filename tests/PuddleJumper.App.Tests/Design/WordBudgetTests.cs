@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using Sgc.Core;
 using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests.Design;
@@ -73,6 +74,47 @@ public sealed class WordBudgetTests
         int words = Shown(BrandMode.Light, new MainMock(mock));
         Assert.True(words <= budget, $"{state}: {words} words, budget {budget}");
         Assert.True(words >= 8, $"{state}: {words} words is too few to be the window");   // the count must see the text, or the budget means nothing
+    });
+
+    /// <summary>The real main window in a state, laid out and counted: the budget is held by the window the person gets, not only by the mock-up.</summary>
+    private static (int Shown, int Behind) RealMain(string state)
+    {
+        SnowflakeReading? reading = state switch
+        {
+            "ready" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 0, PeriodConnections = 0 },
+            "helping" => new() { State = ProxyState.Running, ClientsNow = 3, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
+            "paused" => new() { State = ProxyState.PausedByUser, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
+            "warning" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = false, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
+            "problem" => new() { State = ProxyState.Error, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
+            _ => null,
+        };
+        MainWindow w = new();
+        if (state == "not set up") { w.NoteNotInstalled(); }
+        w.Apply(reading, new DateTimeOffset(2026, 12, 2, 10, 42, 0, TimeSpan.Zero));
+        Looks.ShowOutOfSight(w);
+        FrameworkElement content = (FrameworkElement)w.Content;
+        int shown = Words(content);
+        w.ALearn.IsExpanded = true;
+        w.UpdateLayout();
+        int all = Words(content);
+        w.Close();
+        return (shown, all - shown);
+    }
+
+    [Theory]
+    [InlineData("not set up", 18)]
+    [InlineData("ready", 30)]
+    [InlineData("helping", 26)]
+    [InlineData("paused", 30)]
+    [InlineData("warning", 34)]
+    [InlineData("problem", 30)]
+    public void TheRealMainWindowStaysWithinItsBudgetInEveryStateAndTheExplanationIsBehindLearnMore(string state, int budget) => Sta.Run(() =>
+    {
+        (int shown, int behind) = RealMain(state);
+        Assert.True(shown <= budget, $"{state}: {shown} words on show in the real window, budget {budget}");
+        Assert.True(shown >= 8, $"{state}: {shown} words is too few to be the window");
+        Assert.True(behind >= 5, $"{state}: the explanation is not behind Learn more ({behind} words)");
+        Assert.True(behind <= 40, $"{state}: {behind} words behind Learn more is an essay");
     });
 
     [Fact]

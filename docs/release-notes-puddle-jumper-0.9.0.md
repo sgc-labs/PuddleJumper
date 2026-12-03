@@ -19,9 +19,9 @@ Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyo
 ### What it does
 
 - **Sets itself up with one button, Set up.** Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
-- **Says what Puddle Jumper is doing in one sentence**, in its window and in the tray: ready, helping some number of people right now, paused, or what is wrong and what to press. The tray icon carries a small mark for each state: a circle when it is working, a ring when it is paused, a triangle for a warning and a diamond for a problem. The colour is never the only signal.
+- **Says what Puddle Jumper is doing in one short statement**, in its window and in the tray: ready, helping some number of people, paused, or what is wrong and what to press. The tray icon carries a small mark for each state: a circle when it is working, a ring when it is paused, a triangle for a warning and a diamond for a problem. The colour is never the only signal.
 - **Start sharing, Pause sharing, Continue sharing and Switch sharing on**, in the window and in the tray menu.
-- **Shows what it has done**: how many connections have finished, and how much data has passed through, today and since the current period began.
+- **Shows what it has done** in two figures: how many connections have finished, and how much data has passed through, today and since the current period began.
 - **Settings**: how many people at once (1 to 200), a monthly data limit (1 GB and up, sent and received together, with the day of the month it starts again, 1 to 28), a speed limit (1 megabit a second and up), and pausing while the PC runs on battery. **Remove Puddle Jumper** and **Remove sharing but keep the app** are there too.
 - **Starts with Windows**: sharing does, once it is set up, a short while after Windows starts. Puddle Jumper itself starts when you sign in only if you tick "Start when I sign in to Windows" in the tray menu; it then sits in the tray without opening its window.
 - Follows Windows' light and dark colours, works with high contrast and with Windows' animation settings, and runs one copy at a time. Closing the window hides it to the tray; "Close Puddle Jumper" in the tray menu ends the app. Sharing carries on either way.

@@ -32,14 +32,14 @@ public sealed class TextScaleTests
         {
             PjMain w = ShownMain();
             Looks.ShowOutOfSight(w);
-            double headline = w.AHeadline.FontSize;
-            Assert.Equal(22, headline);
+            TextBlock headline = (TextBlock)w.AHero.Template.FindName("AHeadline", w.AHero);   // the hero draws its headline in its own template
+            Assert.Equal(28, headline.FontSize);
             TextScale.Reader = () => 150;
             TextScale.Refresh();   // what Windows' message, or its registry key changing, does
-            Assert.True(Sta.Until(() => Math.Abs(w.AHeadline.FontSize - 33) < 0.01), "the headline did not follow: " + w.AHeadline.FontSize);
+            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - 42) < 0.01), "the headline did not follow: " + headline.FontSize);
             TextScale.Reader = () => 100;
             TextScale.Refresh();
-            Assert.True(Sta.Until(() => Math.Abs(w.AHeadline.FontSize - 22) < 0.01), "the headline did not come back: " + w.AHeadline.FontSize);
+            Assert.True(Sta.Until(() => Math.Abs(headline.FontSize - 28) < 0.01), "the headline did not come back: " + headline.FontSize);
             w.Close();
         }
         finally
@@ -101,22 +101,22 @@ public sealed class TextScaleTests
         double most = SystemParameters.WorkArea.Width * 0.92;
         PjMain plain = ShownMain();
         Assert.Equal(480, plain.Width);
-        Assert.Equal(400, plain.Height);
-        Assert.Equal(300, plain.MinHeight);
+        Assert.Equal(580, plain.Height);
+        Assert.Equal(360, plain.MinHeight);
         plain.Close();
 
         using (TextScale.Force(225))
         {
             PjMain big = ShownMain();
             Assert.Equal(Math.Min(480 * 1.625, most), big.Width, 0.5);
-            Assert.Equal(Math.Min(400 * 1.625, SystemParameters.WorkArea.Height * 0.92), big.Height, 0.5);
+            Assert.Equal(Math.Min(580 * 1.625, SystemParameters.WorkArea.Height * 0.92), big.Height, 0.5);
             Assert.Equal(380, big.MinWidth);   // the narrowest it can be made is the same: the footer wraps there
-            Assert.True(big.MinHeight > 300);
+            Assert.True(big.MinHeight > 360);
             // and it follows a change while open
             using (TextScale.Force(100))
             {
                 Assert.Equal(480, big.Width, 0.5);
-                Assert.Equal(400, big.Height, 0.5);
+                Assert.Equal(580, big.Height, 0.5);
             }
             big.Close();
         }

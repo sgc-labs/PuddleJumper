@@ -59,16 +59,18 @@ public sealed class PjVocabularyTests
         {
             SnowflakeSummary summary = SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 2, BrokerOk = true, BridgeOk = true });
             yield return summary.Headline;
-            yield return summary.NextStep;
+            yield return summary.Line;
+            yield return summary.More;
         }
-        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp,
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp,
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, NatType = "strict" }) })
         {
             yield return summary.Headline;
-            yield return summary.NextStep;
+            yield return summary.Line;
+            yield return summary.More;
         }
         yield return TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? string.Empty;
     }

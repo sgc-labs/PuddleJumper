@@ -54,11 +54,11 @@ public sealed class HostGoldenPageTests
     }
 
     [Theory]
-    [InlineData("running", "Puddle Jumper is starting up.")]
-    [InlineData("off", "Puddle Jumper is switched off.")]
-    [InlineData("nat-open", "Puddle Jumper is ready and waiting for someone to connect.")]
-    [InlineData("nat-moderate", "Puddle Jumper is ready, but this network suits fewer kinds of visitor.")]
-    [InlineData("nat-strict", "Puddle Jumper is ready, but this network suits fewer kinds of visitor.")]
+    [InlineData("running", "Starting up")]
+    [InlineData("off", "Switched off")]
+    [InlineData("nat-open", "Ready to share")]
+    [InlineData("nat-moderate", "Ready, with a limit")]
+    [InlineData("nat-strict", "Ready, with a limit")]
     public void TheRealPagesGiveTheSentencesThePersonSees(string page, string headline)
     {
         Assert.Equal(headline, SnowflakeSummary.Of(SnowflakeMetrics.Parse(Page(page))).Headline);

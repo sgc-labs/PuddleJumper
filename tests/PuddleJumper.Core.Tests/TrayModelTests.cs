@@ -5,13 +5,13 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>What the tray icon says and offers (issue #170).</summary>
 public sealed class TrayModelTests
 {
-    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.", string.Empty);
+    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.");
 
     [Fact]
-    public void TheTooltipNamesTheAppAndSaysWhatTheProxyIsDoing()
+    public void TheTooltipNamesTheAppAndSaysWhatItIsDoing()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
-        Assert.Equal("Puddle Jumper is ready and waiting for someone to connect.", m.Tooltip);
+        Assert.Equal("Puddle Jumper - Ready to share", m.Tooltip);   // whose it is, then the statement; the line is for the window
         Assert.Equal(SummaryLevel.Good, m.Level);
     }
 
