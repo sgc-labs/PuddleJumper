@@ -80,15 +80,15 @@ public static partial class SnowflakeServiceControl
     /// <summary>Continues a paused service.</summary>
     public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("continue", service, cancel);
 
-    /// <summary>One plain sentence on a result, for the window; empty for <see cref="ControlResult.Done"/>.</summary>
+    /// <summary>One plain sentence on a result, for the window (where it takes the place of the hero's line, so at most eight words) and the tray's notification; empty for <see cref="ControlResult.Done"/>.</summary>
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "Only the Windows account that set up sharing can do that.",
-        ControlResult.NotInstalled => "Sharing is not set up on this PC yet.",
-        ControlResult.NotRunning => "Sharing is not running, so there is nothing to pause or continue.",
+        ControlResult.NotAllowed => "Use the Windows account that set it up.",
+        ControlResult.NotInstalled => "Sharing is not set up yet.",
+        ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => "Sharing cannot do that in its current state.",
-        _ => "Windows did not take that. Try again in a moment.",
+        _ => "Windows did not take that. Try again.",
     };
 
     /// <summary>sc.exe's exit code (a Windows error number) as a result.</summary>

@@ -56,20 +56,21 @@ public sealed class SnowflakeServiceControlTests
     public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
     {
         // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
-        Assert.Equal("Only the Windows account that set up sharing can do that.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
+        Assert.Equal("Use the Windows account that set it up.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Fact]
     public void TheSentencesAreTheOnesTheDesignGivesAndNoneSaysTheProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
-        Assert.Equal("Sharing is not set up on this PC yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
-        Assert.Equal("Sharing is not running, so there is nothing to pause or continue.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
+        Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
+        Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
         Assert.Equal("Sharing cannot do that in its current state.", SnowflakeServiceControl.Sentence(ControlResult.Refused));
-        Assert.Equal("Windows did not take that. Try again in a moment.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
+        Assert.Equal("Windows did not take that. Try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
         {
             Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r), StringComparison.OrdinalIgnoreCase);
+            Assert.InRange(SnowflakeServiceControl.Sentence(r).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);   // it takes the place of the window's line, which is eight words at most
         }
     }
 
