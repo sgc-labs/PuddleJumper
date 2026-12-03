@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>How a Snowflake proxy is laid out, and how Midway recognises its own and the one exe it will install (issue #125).</summary>
+public sealed class SnowflakeLayoutTests
+{
+    private const string Sha = "a4bd31d01ce9815a263591081b3988d15932304ba05aa4a70c156b3a85c90a4d";
+
+    [Fact]
+    public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()
+    {
+        Assert.Equal("\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"", SnowflakeLayout.ImagePath(@"C:\ProgramData\Midway\Snowflake"));
+    }
+
+    [Fact]
+    public void TheMarkerNamesTheServiceTheKindTheTimeAndTheHash()
+    {
+        string m = SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 3, 9, 5, 0, DateTimeKind.Utc), Sha);
+        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256={Sha}\r\n", m);
+        Assert.True(SnowflakeLayout.MarkerIsFor(m, "MidwaySnowflake"));
+    }
+
+    [Theory]
+    [InlineData("service=Other\r\nkind=snowflake\r\n")]                  // another service's folder
+    [InlineData("service=MidwaySnowflake\r\nkind=relay\r\n")]            // not a Snowflake proxy
+    [InlineData("service=MidwaySnowflake\r\n")]
+    [InlineData("kind=snowflake\r\n")]
+    [InlineData("service=MidwaySnowflake2\r\nkind=snowflake\r\n")]       // a service with the same start
+    [InlineData("xservice=MidwaySnowflake\r\nkind=snowflake\r\n")]
+    [InlineData("")]
+    [InlineData(null)]
+    public void AMarkerThatIsNotExactlyThisServicesIsNotAccepted(string? text)
+    {
+        Assert.False(SnowflakeLayout.MarkerIsFor(text, "MidwaySnowflake"));
+    }
+
+    [Fact]
+    public void AMarkerOverFourKilobytesIsNotAccepted()
+    {
+        Assert.False(SnowflakeLayout.MarkerIsFor("service=MidwaySnowflake\nkind=snowflake\n" + new string('x', SnowflakeLayout.MostMarkerBytes), "MidwaySnowflake"));
+    }
+
+    [Fact]
+    public void OnlyBytesThatHashToThePinnedValueAreThePinnedExe()
+    {
+        byte[] exe = Encoding.ASCII.GetBytes("not really an exe");
+        string sha = SnowflakeLayout.Sha256(exe);
+        Assert.Equal(64, sha.Length);
+        Assert.Equal(sha, sha.ToLowerInvariant());
+        Assert.True(SnowflakeLayout.IsPinned(exe, sha));
+        Assert.False(SnowflakeLayout.IsPinned([.. exe, 0], sha));          // one byte more
+        Assert.False(SnowflakeLayout.IsPinned(exe, Sha));
+        Assert.Throws<ArgumentException>(() => SnowflakeLayout.IsPinned(exe, sha.ToUpperInvariant()));   // the pin is written one way only
+        Assert.Throws<ArgumentException>(() => SnowflakeLayout.IsPinned(exe, "abc"));
+    }
+
+    [Fact]
+    public void TheEmptyFileHasTheKnownSha()
+    {
+        Assert.Equal("e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", SnowflakeLayout.Sha256([]));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1x")]
+    [InlineData("a b")]
+    [InlineData("MidwaySnowflake\n")]
+    public void ANameThatIsNotAServiceNameIsRefused(string service)
+    {
+        Assert.Throws<ArgumentException>(() => SnowflakeLayout.Marker(service, DateTime.UtcNow, Sha));
+        Assert.Throws<ArgumentException>(() => SnowflakeLayout.MarkerIsFor("x", service));
+    }
+}

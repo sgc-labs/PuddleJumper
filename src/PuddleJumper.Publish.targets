@@ -35,7 +35,7 @@
 
   <!-- Tor's country lists: the one place that copies them, into the build output and the publish layout alike (snowflake\geoip, snowflake\geoip6 and
        snowflake\geoip-NOTICE.txt, where the helper looks; docs\geoip-lists.md). Copied only when $(PjGeoIpFolder) holds the whole pair with its sums file,
-       which is also what Midway.Core embeds the pin from; GeoIpShippingTests fails a set that is half there, and a release publish checks the pair
+       which is also what PuddleJumper.Core embeds the pin from; GeoIpShippingTests fails a set that is half there, and a release publish checks the pair
        (PJ0009 to PJ0011 below). A release layout made without the proxy program carries none of it: the lists are data nothing reads without the program. -->
   <PropertyGroup>
     <_PjShipGeoIp>false</_PjShipGeoIp>

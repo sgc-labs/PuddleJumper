@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>What the window and the tray share about the proxy between readings (issue #170).</summary>
+public sealed class ProxyStatusTests
+{
+    private static readonly DateTimeOffset T = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);
+
+    private static SnowflakeReading Running() => new() { State = ProxyState.Running, ClientsNow = 1 };
+
+    [Fact]
+    public void AGoodReadingGivesItsSummaryAndAction()
+    {
+        ProxyView v = new ProxyStatus().Show(Running(), T);
+        Assert.Equal("Helping 1 person right now.", v.Summary.Headline);
+        Assert.Equal(ControlAction.Pause, v.Action);
+        Assert.Equal(T, v.Taken);
+    }
+
+    [Fact]
+    public void NoReadingAtFirstIsNotRunningWithStart()
+    {
+        ProxyView v = new ProxyStatus().Observe(null, T)!;
+        Assert.Equal("The proxy is not running.", v.Summary.Headline);
+        Assert.Equal(ControlAction.Start, v.Action);
+    }
+
+    [Fact]
+    public void OneMissedPollAfterAGoodOneChangesNothingAndTheSecondDoes()
+    {
+        ProxyStatus s = new();
+        Assert.NotNull(s.Observe(Running(), T));
+        Assert.Null(s.Observe(null, T.AddSeconds(5)));
+        Assert.Equal("Helping 1 person right now.", s.Current!.Summary.Headline);
+        Assert.Equal("The proxy is not running.", s.Observe(null, T.AddSeconds(10))!.Summary.Headline);
+        Assert.NotNull(s.Observe(Running(), T.AddSeconds(15)));
+        Assert.Null(s.Observe(null, T.AddSeconds(20)));   // and a good reading gives back the one miss
+    }
+
+    [Fact]
+    public void AfterStartIsAcceptedItIsStartingUpThenDidNotStayOn()
+    {
+        ProxyStatus s = new();
+        s.NoteStartAccepted(T);
+        ProxyView starting = s.Show(null, T.AddSeconds(5));
+        Assert.Equal("Starting up.", starting.Summary.Headline);
+        Assert.Equal(ControlAction.None, starting.Action);
+        ProxyView gone = s.Show(null, T.AddSeconds(31));
+        Assert.Equal("The proxy did not stay on.", gone.Summary.Headline);
+        Assert.Equal(ControlAction.Start, gone.Action);
+        s.Show(Running(), T.AddSeconds(40));
+        Assert.Equal("The proxy is not running.", s.Show(null, T.AddSeconds(50)).Summary.Headline);   // an answer ended that start's story
+    }
+
+    [Fact]
+    public void AProxyThatIsNotSetUpOffersToSetItUpUntilItAnswers()
+    {
+        ProxyStatus s = new();
+        s.NoteNotInstalled();
+        ProxyView v = s.Show(null, T);
+        Assert.Equal("The proxy is not set up on this PC yet.", v.Summary.Headline);
+        Assert.Equal(ControlAction.SetUp, v.Action);   // the one thing that fixes it
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
+    }
+
+    [Fact]
+    public void AcceptingStartForgetsNotSetUp()
+    {
+        ProxyStatus s = new();
+        s.NoteNotInstalled();
+        s.NoteStartAccepted(T);
+        Assert.Equal("Starting up.", s.Show(null, T.AddSeconds(1)).Summary.Headline);
+    }
+
+    [Fact]
+    public void EveryViewIsAnnouncedToWhoeverIsListening()
+    {
+        ProxyStatus s = new();
+        List<ProxyView> seen = [];
+        s.Changed += seen.Add;
+        s.Observe(Running(), T);
+        s.Observe(null, T.AddSeconds(5));   // a tolerated miss is not a change
+        s.Show(null, T.AddSeconds(10));
+        Assert.Equal(2, seen.Count);
+        Assert.Same(s.Current, seen[^1]);
+    }
+}

@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- The tests of what only Puddle Jumper uses (issue #208): the proxy's setup, settings, removal, status, country lists and tray model, and the tool
+       that writes the country lists. They moved here from Midway.Core.Tests, which keeps what the apps share. -->
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="10.1.1" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="4.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="TestData\*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="TestData" />
+    <!-- the confs the Go host itself tests against: the C# writer must produce exactly these -->
+    <None Include="..\..\snowflake\host\testdata\midway-written*.conf" CopyToOutputDirectory="PreserveNewest" LinkBase="TestData\host" />
+    <!-- a manifest of the form assets\geoip\SHA256SUMS has, embedded under the name the app's own is, so GeoIpManifest.FromResource has something to read -->
+    <EmbeddedResource Include="TestData\geoip-manifest-sample.txt" LogicalName="Midway.geoip.SHA256SUMS" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- helpers the shared library's tests have too (the checkout's root, a folder of the test's own, the pipe's peers), compiled in as they are -->
+    <Compile Include="..\Midway.Core.Tests\Support\RepoRoot.cs" Link="Support\Shared\RepoRoot.cs" />
+    <Compile Include="..\Midway.Core.Tests\Support\TestFolder.cs" Link="Support\Shared\TestFolder.cs" />
+    <Compile Include="..\Midway.Core.Tests\Support\FakePeers.cs" Link="Support\Shared\FakePeers.cs" />
+    <Compile Include="..\Midway.Core.Tests\Support\MemoryStore.cs" Link="Support\Shared\MemoryStore.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Midway.Core" />
+    <Using Include="Midway.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PuddleJumper.Core\PuddleJumper.Core.csproj" />
+    <!-- the tool that writes assets\geoip: its checks are tested here -->
+    <ProjectReference Include="..\..\tools\GeoIpExtract\GeoIpExtract.csproj" />
+    <!-- made-up OpenPGP keys and signatures (the PowerShell tests use the same file), for the tool's verify tests -->
+    <ProjectReference Include="..\Midway.PgpTestSigner\Midway.PgpTestSigner.csproj" />
+  </ItemGroup>
+
+</Project>

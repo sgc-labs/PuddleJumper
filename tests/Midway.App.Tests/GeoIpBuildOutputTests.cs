@@ -51,10 +51,12 @@ public sealed class GeoIpBuildOutputTests
     }
 
     [Fact]
-    public void TheAppsMidwayCoreCarriesThePinExactlyWhenTheRepositoryHasTheManifest()
+    public void TheAppsPuddleJumperCoreCarriesThePinExactlyWhenTheRepositoryHasTheManifest()
     {
-        // the Midway.Core.dll that was copied next to the app, not only the one this test loaded
-        Assembly core = Assembly.LoadFile(Path.Combine(AppOutput(), "Midway.Core.dll"));
+        // the shared library carries no list's pin (issue #208): only the library of the app that ships the lists does
+        Assert.Null(GeoIpManifest.FromResource(Assembly.LoadFile(Path.Combine(AppOutput(), "Midway.Core.dll"))));
+        // the PuddleJumper.Core.dll that was copied next to the app, not only the one this test loaded
+        Assembly core = Assembly.LoadFile(Path.Combine(AppOutput(), "PuddleJumper.Core.dll"));
         GeoIpPin? pin = GeoIpManifest.FromResource(core);
         if (RepositoryHasTheLists)
         {
