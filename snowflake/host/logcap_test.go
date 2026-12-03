@@ -69,6 +69,66 @@ func TestCappedFileRotates(t *testing.T) {
 	}
 }
 
+// A log that is switched off creates no file, writes nothing, and lets go of the file it had at
+// once (so the file can be deleted while the host runs); switched on again, it adds to what is
+// there. What the sink learns about the broker and the bridge does not depend on it.
+func TestCappedFileOffKeepsNothing(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "snowflake.log")
+	c, err := newCappedFile(path, maxLogSize, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n, err := c.Write([]byte("one\n")); n != 4 || err != nil {
+		t.Fatalf("an off log refused a write: %d, %v", n, err)
+	}
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("an off log made files: %v", entries)
+	}
+	c.setKeep(true)
+	c.Write([]byte("two\n"))
+	c.setKeep(false)
+	if err := os.Remove(path); err != nil { // fails on Windows while the file is open
+		t.Fatalf("the log did not let go of its file: %v", err)
+	}
+	c.Write([]byte("three\n"))
+	if entries, _ := os.ReadDir(dir); len(entries) != 0 {
+		t.Fatalf("a log switched off wrote: %v", entries)
+	}
+	c.setKeep(true)
+	c.Write([]byte("four\n"))
+	c.Close()
+	if got, _ := os.ReadFile(path); string(got) != "four\n" {
+		t.Fatalf("after switching on: %q", got)
+	}
+	c2, err := newCappedFile(path, maxLogSize, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c2.Write([]byte("five\n"))
+	c2.setKeep(false)
+	c2.setKeep(true)
+	c2.Write([]byte("six\n"))
+	c2.Close()
+	if got, _ := os.ReadFile(path); string(got) != "four\nfive\nsix\n" {
+		t.Fatalf("a log switched off and on again did not add to the file: %q", got)
+	}
+}
+
+func TestOffLogStillFeedsTheStatus(t *testing.T) {
+	c, err := newCappedFile(filepath.Join(t.TempDir(), "snowflake.log"), maxLogSize, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	st := newStatus()
+	now := time.Unix(1796130900, 0)
+	sink := &logSink{out: c, st: st, now: func() time.Time { return now }}
+	sink.Write([]byte("2026/12/01 13:15:00 Poll interval set to 5s\n"))
+	if v := st.View(); v.BrokerOK != 1 {
+		t.Fatalf("the broker's answer was not noticed with the log off: %+v", v)
+	}
+}
+
 func TestCappedFileReopenKeepsCap(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "snowflake.log")

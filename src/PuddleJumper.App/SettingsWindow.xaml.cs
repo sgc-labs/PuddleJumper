@@ -55,7 +55,11 @@ public partial class SettingsWindow : Window
         ALimitSpeed.IsChecked = _form.LimitSpeed;
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
+        AKeepLogs.IsChecked = _form.KeepLogs;
+        ALogsNote.Text = LogsNoteText;
         ALimitPeople.Click += (_, _) => Sync();
+        AKeepLogs.Click += (_, _) => Sync();
+        ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
         ALimitMonth.Click += (_, _) => Sync();
         ALimitSpeed.Click += (_, _) => Sync();
         ASave.Click += async (_, _) => await SaveAsync();
@@ -133,6 +137,7 @@ public partial class SettingsWindow : Window
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
         ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = _speedKnown;
+        ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept the proxy is writing them
         ASpeedNote.Text = _speedKnown ? SpeedNoteText : "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again.";
     }
 
@@ -143,6 +148,7 @@ public partial class SettingsWindow : Window
         _form.LimitMonth = ALimitMonth.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
         _form.LimitSpeed = ALimitSpeed.IsChecked == true;
+        _form.KeepLogs = AKeepLogs.IsChecked == true;
         bool speedOk = TryNumber(ASpeed.Text, out int speed);
         _form.SpeedMbit = speedOk ? speed : 0;
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
@@ -197,9 +203,20 @@ public partial class SettingsWindow : Window
     private static bool TryNumber(string text, out int value) =>
         int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.CurrentCulture, out value);
 
-    private async Task SaveAsync()
+    /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
+    private async Task SaveAsync(bool deleteKept = false)
     {
         if (_busy || !ReadForm()) { return; }
+        _form.DeleteKept = false;
+        if (deleteKept)
+        {
+            if (!Confirm(DeleteLogsQuestion, "Delete them", "Keep them")) { return; }
+            _form.DeleteKept = true;
+        }
+        else if (_form.TurnsLogsOff)
+        {
+            _form.DeleteKept = Confirm(DeleteLogsQuestion, "Delete them", "Keep what is there");   // "no" keeps them, as the person had them: the save still goes ahead
+        }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
         {
@@ -308,6 +325,16 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for the proxy's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything the proxy sends, so treat it as a guide.";
 
+    /// <summary>
+    /// What the logs are, what is lost with them off and what is not (issue #202). Said only as true as the code: the proxy's log and its record of crashes
+    /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
+    /// monthly limit counts from, are kept either way.
+    /// </summary>
+    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: the proxy's own log and its record of crashes, and a note of what Puddle Jumper did each time Windows asked for your permission. With this off, none are written. The proxy still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the support report in About will have nothing new in it.";
+
+    /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
+    internal const string DeleteLogsQuestion = "Delete the logs kept so far? The proxy's log and its record of crashes, and Puddle Jumper's note of what it did, are deleted for good. The proxy's totals are not. Windows asks for your permission with the save.";
+
     /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
     internal const string RemoveQuestion = "Remove the proxy from this PC? It stops helping people, anyone using it is disconnected, and its files and its totals are deleted. If the Midway app set this proxy up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
 
@@ -330,7 +357,7 @@ public partial class SettingsWindow : Window
     {
         _busy = true;
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
-        ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = false;
+        ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = false;
         try { await work(); }
         catch (OperationCanceledException)
         {
@@ -342,6 +369,7 @@ public partial class SettingsWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = true;
+                Sync();   // the button that deletes logs is on only while logs are off
                 if (had is UIElement { IsVisible: true, IsEnabled: true } element) { _ = element.Focus(); }
             }
         }

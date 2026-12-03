@@ -28,12 +28,13 @@ public sealed class PjAboutSupportReportTests
         File.WriteAllBytes(Path.Combine(programDir, "support", "support.log"), Encoding.Latin1.GetBytes(text));
     }
 
-    private static PjAbout Window(string programDir, Func<string, string?>? choose)
+    private static PjAbout Window(string programDir, Func<string, string?>? choose, bool logsOff = false)
     {
         PjAbout w = new(_ => null, programDir, () => true)
         {
             ChooseFile = choose,
             LogCheck = _ => null,   // the folder is a scratch one: the real check (admin-only all the way up) is tested where it can pass
+            LogsAreOff = () => logsOff,   // never the real proxy's settings file on this PC
             UtcNow = () => new DateTime(2026, 12, 3, 8, 30, 0, DateTimeKind.Utc),
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -20000,
@@ -107,6 +108,40 @@ public sealed class PjAboutSupportReportTests
             Assert.False(asked);
             Assert.Equal("Puddle Jumper has not recorded anything to report yet.", w.AReportState.Text);
             Assert.True(w.AReport.IsEnabled);
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
+    [Fact]
+    public void WithLogsTurnedOffAndNoLogThePersonIsToldWhyAndWhereToChangeIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            bool asked = false;
+            PjAbout w = Window(dir, _ => { asked = true; return null; }, logsOff: true);
+            Finish(w.SaveReportAsync());
+            Assert.False(asked);
+            Assert.Equal("Logs are turned off in Settings, so Puddle Jumper has recorded nothing to report. Turn them on there if you want a report next time.", w.AReportState.Text);
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
+    [Fact]
+    public void AnOldLogIsStillReportedWithLogsOffBecauseItWasKeptBeforeAndNothingDeletedIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            PlaceLog(dir, Log);
+            string target = Path.Combine(dir, "mine.txt");
+            PjAbout w = Window(dir, _ => target, logsOff: true);
+            Finish(w.SaveReportAsync());
+            Assert.True(File.Exists(target));
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }

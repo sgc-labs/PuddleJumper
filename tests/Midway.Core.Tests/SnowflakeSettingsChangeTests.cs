@@ -11,7 +11,7 @@ public sealed class SnowflakeSettingsChangeTests
     private const string Root = @"C:\ProgramData\Midway\Snowflake";
     private const string Service = "MidwaySnowflake";
 
-    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc);
 
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
@@ -218,6 +218,140 @@ public sealed class SnowflakeSettingsChangeTests
         ElevatedResult r = await RunAsync(pc, (key, value));
         Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
         Assert.Empty(pc.Log);
+    }
+
+    // ---- logs (issue #202)
+
+    [Fact]
+    public async Task TurningLogsOffWritesTheKeyTheProxyTakesAndDeletesNothingUnlessAsked()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True(Conf(pc).KeepLogs);
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false));
+        Assert.True(r.Done);
+        SnowflakeSettings now = Conf(pc);
+        Assert.False(now.KeepLogs);
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);   // the proxy showed it took the file with the key
+        Assert.Contains("sc control", pc.Log);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("logs delete", StringComparison.Ordinal));
+        Assert.Contains("KeepLogs=0", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        // and on again: the key goes, and the file is the one setup made
+        Assert.True((await RunAsync(pc, ("keepLogs", true))).Done);
+        Assert.DoesNotContain("KeepLogs", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheLogsAreDeletedLastAndOnlyAfterTheProxyShowedItTookTheFileThatSwitchedThemOff()
+    {
+        FakePc pc = await WithProxyAsync();
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
+        Assert.True(r.Done);
+        int wrote = pc.Log.IndexOf("conf write");
+        int control = pc.Log.IndexOf("sc control");
+        int read = pc.Log.LastIndexOf("status read");
+        int proxy = pc.Log.IndexOf("logs delete proxy");
+        int support = pc.Log.IndexOf("logs delete support");
+        Assert.True(wrote >= 0 && wrote < control && control < read && read < proxy && proxy < support, string.Join(", ", pc.Log));
+        Assert.Equal(support, pc.Log.Count - 1);   // the very last thing
+    }
+
+    [Fact]
+    public async Task LogsThatAreAlreadyOffCanBeDeletedWithNoChangeToTheFileOrTheProxy()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("keepLogs", false))).Done);
+        pc.Log.Clear();
+        byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
+        Assert.True(r.Done);
+        Assert.Equal(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.DoesNotContain("conf write", pc.Log);
+        Assert.DoesNotContain("sc control", pc.Log);
+        Assert.Contains("logs delete proxy", pc.Log);
+        Assert.Contains("logs delete support", pc.Log);
+    }
+
+    [Fact]
+    public async Task AProxyThatIsStoppedHasItsLogsDeletedToo()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.ServiceState = "STOPPED";
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
+        Assert.True(r.Done);
+        Assert.False(Conf(pc).KeepLogs);
+        Assert.DoesNotContain("sc control", pc.Log);
+        Assert.Contains("logs delete proxy", pc.Log);
+    }
+
+    [Fact]
+    public async Task NothingIsDeletedWhenTheProxyDoesNotTakeTheFileThatSwitchedLogsOff()
+    {
+        FakePc pc = await WithProxyAsync();
+        byte[] old = pc.Folder![SnowflakeLayout.ConfName];
+        pc.IgnoreReload = true;
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
+        Assert.False(r.Done);
+        Assert.Equal(old, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("logs delete", StringComparison.Ordinal));   // the proxy was still writing them: not touched
+    }
+
+    [Fact]
+    public async Task ALogThatCannotBeDeletedMakesTheRunSayItCouldNotFinishAndPutsTheSettingsBack()
+    {
+        FakePc pc = await WithProxyAsync();
+        pc.ProxyLogsStuck = true;
+        ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.CouldNotFinish, r.Reason);   // the same button again finishes it
+        Assert.True(Conf(pc).KeepLogs);   // not left half way: logs on as before, and the person presses the button again
+        Assert.DoesNotContain("logs delete support", pc.Log);
+        pc.ProxyLogsStuck = false;
+        Assert.True((await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true))).Done);
+    }
+
+    [Fact]
+    public async Task ADeletionIsOnlyUnderstoodTogetherWithLogsOff()
+    {
+        FakePc pc = await WithProxyAsync();
+        foreach ((string, object)[] request in new[]
+        {
+            new (string, object)[] { ("deleteLogs", true) },                                  // no keepLogs: the proxy may go on writing
+            new (string, object)[] { ("deleteLogs", true), ("keepLogs", true) },              // logs kept
+            new (string, object)[] { ("deleteLogs", true), ("capacity", 20) },
+            new (string, object)[] { ("deleteLogs", "yes"), ("keepLogs", false) },            // not a bool
+            new (string, object)[] { ("keepLogs", 0) },                                       // not a bool
+            new (string, object)[] { ("keepLogs", "no") },
+        })
+        {
+            ElevatedResult r = await RunAsync(pc, request);
+            Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        }
+        Assert.Empty(pc.Log);
+        // deleteLogs false is no request to delete: it changes nothing else and is fine alongside a change
+        Assert.True((await RunAsync(pc, ("deleteLogs", false), ("capacity", 12))).Done);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("logs delete", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnOperationWithNoWayToDeleteLogsDoesNotPretendTo()
+    {
+        FakePc pc = await WithProxyAsync();
+        SnowflakeSettingsChange bare = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+        ElevatedResult r = await ElevatedRunner.RunAsync(bare, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("keepLogs", false), ("deleteLogs", true)), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);
+        Assert.Empty(pc.Log);
+    }
+
+    [Fact]
+    public async Task TheDeletionStepIsAnnouncedInPlainWordsAndTheLastOne()
+    {
+        FakePc pc = await WithProxyAsync();
+        IReadOnlyList<ElevatedStep> steps = Change(pc).Plan(Args(("keepLogs", false), ("deleteLogs", true)));
+        Assert.Equal(SnowflakeSettingsChange.DeleteLogsStep, steps[^1].Say);
+        Assert.True(steps[^1].Irreversible);
+        Assert.Equal("Deleting the logs kept so far", SnowflakeSettingsChange.DeleteLogsStep);
+        Assert.Equal(6, Change(pc).Plan(Args(("keepLogs", false))).Count);   // without the request, no step for it
     }
 
     [Fact]

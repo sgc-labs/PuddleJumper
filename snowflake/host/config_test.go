@@ -15,7 +15,7 @@ func TestConfigValid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := Config{Capacity: 20, MetricsPort: 9981, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: false}
+	want := Config{Capacity: 20, MetricsPort: 9981, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: false, KeepLogs: true}
 	if c != want {
 		t.Fatalf("got %+v, want %+v", c, want)
 	}
@@ -28,6 +28,37 @@ func TestConfigDefaults(t *testing.T) {
 	}
 	if c.Capacity != 10 || c.CapDay != 1 || !c.Enabled || c.CapGB != 0 || c.PauseOnBattery || c.TestRun || c.Broker != "" {
 		t.Fatalf("defaults: %+v", c)
+	}
+}
+
+// KeepLogs is on when it is not there, and only 0 or 1 are taken; off is written (and read
+// back) as KeepLogs=0, and on is not written at all, so a conf from before the key is unchanged.
+func TestConfigKeepLogs(t *testing.T) {
+	c, err := ParseConfig([]byte("MetricsPort=9981\n"))
+	if err != nil || !c.KeepLogs {
+		t.Fatalf("absent: %+v, %v", c, err)
+	}
+	for text, want := range map[string]bool{"KeepLogs=1\n": true, "KeepLogs=0\r\n": false} {
+		c, err := ParseConfig([]byte("MetricsPort=9981\n" + text))
+		if err != nil || c.KeepLogs != want {
+			t.Fatalf("%q: %+v, %v", text, c, err)
+		}
+	}
+	for _, bad := range []string{"KeepLogs=2\n", "KeepLogs=\n", "KeepLogs=true\n", "KeepLogs=00\n", "KeepLogs= 0\n", "KeepLogs=0\nKeepLogs=0\n", "keeplogs=0\n"} {
+		if _, err := ParseConfig([]byte("MetricsPort=9981\n" + bad)); err == nil {
+			t.Errorf("%q was taken", bad)
+		}
+	}
+	off := defaultConfig()
+	off.MetricsPort, off.KeepLogs = 9981, false
+	back, err := ParseConfig([]byte(off.Format()))
+	if err != nil || back != off || !strings.Contains(off.Format(), "KeepLogs=0\n") {
+		t.Fatalf("round trip: %+v, %v", back, err)
+	}
+	on := off
+	on.KeepLogs = true
+	if strings.Contains(on.Format(), "KeepLogs") {
+		t.Fatalf("a conf that keeps logs names the key: %q", on.Format())
 	}
 }
 
@@ -132,8 +163,9 @@ func TestConfigMidwayWritten(t *testing.T) {
 		file string
 		want Config
 	}{
-		{"midway-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true}},
-		{"midway-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false,
+		{"midway-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
+		{"midway-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
+		{"midway-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false, KeepLogs: true,
 			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
 	} {
 		data, err := os.ReadFile(filepath.Join("testdata", tc.file))

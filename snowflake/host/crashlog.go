@@ -41,6 +41,16 @@ const maxCrashLogSize = 256 * 1024
 // not scrubbed is kept.
 const maxCrashScrub = 4 * maxCrashLogSize
 
+// setCrashLog follows the KeepLogs setting: on, crash output goes to path as openCrashLog
+// arranges; off, crash output goes to standard error only, and the runtime lets go of the file
+// at once, so it can be deleted.
+func setCrashLog(path string, keep bool) error {
+	if keep {
+		return openCrashLog(path)
+	}
+	return debug.SetCrashOutput(nil, debug.CrashOptions{})
+}
+
 // openCrashLog scrubs the crash logs, moves one that is too big aside, and sends crash
 // output to path.
 func openCrashLog(path string) error {

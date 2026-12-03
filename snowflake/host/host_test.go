@@ -6,8 +6,10 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -138,6 +140,56 @@ func TestHostReload(t *testing.T) {
 	if !h.restartWanted {
 		t.Fatal("a Capacity change during a run did not ask for a restart")
 	}
+}
+
+// A reload that switches KeepLogs closes the log file (and tells the crash log) before the page
+// shows the new file's hash, writes nothing more while it is off, and adds to the file again
+// when it is switched on. The totals are not touched.
+func TestHostReloadSwitchesLogs(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	logPath := filepath.Join(h.dataDir, "snowflake.log")
+	var err error
+	if h.logFile, err = newCappedFile(logPath, maxLogSize, true); err != nil {
+		t.Fatal(err)
+	}
+	var told []bool
+	h.onKeepLogs = func(keep bool) { told = append(told, keep) }
+	write := func(s string) {
+		if err := os.WriteFile(h.confPath, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := log.Writer()
+	log.SetOutput(h.logFile)
+	t.Cleanup(func() { log.SetOutput(old) })
+
+	h.reload() // the same file: nothing is switched
+	if len(told) != 0 {
+		t.Fatalf("a reload that changed nothing told the crash log: %v", told)
+	}
+	write("MetricsPort=9981\nKeepLogs=0\n")
+	h.reload()
+	if h.cfg.KeepLogs || len(told) != 1 || told[0] {
+		t.Fatalf("KeepLogs=0: %+v, told %v", h.cfg, told)
+	}
+	if err := os.Remove(logPath); err != nil { // not while the file is open
+		t.Fatalf("the log was still open after the reload: %v", err)
+	}
+	log.Print("written while off")
+	if _, err := os.Stat(logPath); err == nil {
+		t.Fatal("the log was written while off")
+	}
+	write("MetricsPort=9981\n")
+	h.reload()
+	if !h.cfg.KeepLogs || len(told) != 2 || !told[1] {
+		t.Fatalf("KeepLogs back on: %+v, told %v", h.cfg, told)
+	}
+	got, _ := os.ReadFile(logPath)
+	if !strings.Contains(string(got), "logs are on again") || strings.Contains(string(got), "written while off") {
+		t.Fatalf("the log after switching on:\n%s", got)
+	}
+	h.logFile.Close()
 }
 
 // People now goes to 0 as soon as a run is told to stop or ends by itself, and that run's

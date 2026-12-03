@@ -16,6 +16,9 @@ internal static class SupportReportFile
     /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
     internal const string NothingYet = "Puddle Jumper has not recorded anything to report yet.";
 
+    /// <summary>Said instead when there is nothing to report because the person turned logs off in Settings (issue #202): it says why and where to change it.</summary>
+    internal const string NothingBecauseOff = "Logs are turned off in Settings, so Puddle Jumper has recorded nothing to report. Turn them on there if you want a report next time.";
+
     /// <summary>Said when the file was written. True to the report: it says what was done and when (<see cref="SupportReport"/>), and holds nothing else of the PC.</summary>
     internal const string Saved = "Saved. You can send that file to whoever is helping you. It says what was done and when, and has no folders, account or computer names or addresses in it.";
 

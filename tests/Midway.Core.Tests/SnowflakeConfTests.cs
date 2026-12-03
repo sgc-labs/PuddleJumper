@@ -17,6 +17,27 @@ public sealed class SnowflakeConfTests
     }
 
     [Fact]
+    public void LogsOffIsWrittenAsKeepLogsZeroOnlyAndTheHostsOwnTestFileAgrees()
+    {
+        SnowflakeSettings off = new(20, 23456, 100, 15, PauseOnBattery: true, Enabled: true, GeoIP: true, GeoIPv6: true, KeepLogs: false);
+        Assert.Equal(Host("midway-written-nologs.conf"), Crlf(SnowflakeConf.Write(off)));
+        Assert.DoesNotContain("KeepLogs", SnowflakeConf.Write(off with { KeepLogs = true }), StringComparison.Ordinal);   // logs on is the file it always was
+        Assert.True(SnowflakeConf.TryParse(Host("midway-written-nologs.conf"), out SnowflakeSettings? back, out _));
+        Assert.Equal(off, back);
+        Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? none, out _));
+        Assert.True(none!.KeepLogs);   // a conf from before the key keeps logs
+    }
+
+    [Theory]
+    [InlineData("MetricsPort=2000\nKeepLogs=2\n")]
+    [InlineData("MetricsPort=2000\nKeepLogs=\n")]
+    [InlineData("MetricsPort=2000\nKeepLogs=false\n")]
+    [InlineData("MetricsPort=2000\nKeepLogs=0\nKeepLogs=0\n")]
+    [InlineData("MetricsPort=2000\nkeeplogs=0\n")]
+    public void AKeepLogsThatIsNotZeroOrOneOrIsGivenTwiceIsRefused(string text) =>
+        Assert.False(SnowflakeConf.TryParse(text, out _, out _));
+
+    [Fact]
     public void ATestProxyGetsTheFixedLoopbackEndpointsAndTheHostsOwnTestFileAgrees()
     {
         SnowflakeSettings s = new(0, 1024, 0, 28, PauseOnBattery: false, Enabled: false, TestRun: true);

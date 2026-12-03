@@ -198,6 +198,17 @@ public sealed class RefusalFixesTests : IDisposable
     });
 
     [Fact]
+    public void ARunThatTurnsLogsOffOrDeletesThemStartsTheHelperWithItsSupportLogOffAndOneThatTurnsThemOnDoesNot()
+    {
+        // what the run itself says decides (the choice on disk is not looked at when it is given); the one way every button starts the helper reads it
+        Assert.False(RefusalFixes.KeepsSupportLog(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(false) }));
+        Assert.False(RefusalFixes.KeepsSupportLog(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(false), ["deleteLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(true) }));
+        Assert.True(RefusalFixes.KeepsSupportLog(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(true) }));
+        string code = File.ReadAllText(Repo.File("src/PuddleJumper.App/RefusalFixes.cs"));
+        Assert.Contains("new RunAsHelperStarter(KeepsSupportLog(args))", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void EveryButtonThatNeedsTheHelperGoesThroughTheOneWayThatOffersTheFix()
     {
         // A button that called the launcher by itself would show the refusal without its button.

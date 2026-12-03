@@ -125,6 +125,139 @@ public sealed class SettingsWindowTests
         Assert.Empty(p.Asked);   // no warning for a change that drops nobody
     });
 
+    // ---- logs (issue #202)
+
+    [Fact]
+    public void TheLogsRowIsOnWhenLogsAreKeptSaysWhatStillWorksAndOffersNoDeletionWhileTheyAreKept() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Assert.True(w.AKeepLogs.IsChecked);
+        Assert.False(w.ADeleteLogs.IsEnabled);   // logs being written are not deleted from under the proxy
+        Assert.Equal(SettingsWindow.LogsNoteText, w.ALogsNote.Text);
+        Assert.Contains("still helps people", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("totals still add up", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("limits still work", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Contains("support report", w.ALogsNote.Text, StringComparison.Ordinal);
+        Assert.Equal("Keep logs to help fix problems", System.Windows.Automation.AutomationProperties.GetName(w.AKeepLogs));
+        Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.AKeepLogs)));
+        Assert.False(string.IsNullOrWhiteSpace(System.Windows.Automation.AutomationProperties.GetHelpText(w.ADeleteLogs)));
+        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(w.ALogsTitle));
+        w.Close();
+    });
+
+    [Fact]
+    public void ALogsRowForAProxyThatKeepsNoneStartsUntickedAndOffersTheDeletion() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe(), Now with { KeepLogs = false });
+        Assert.False(w.AKeepLogs.IsChecked);
+        Assert.True(w.ADeleteLogs.IsEnabled);
+        w.AKeepLogs.IsChecked = true;
+        Click(w.AKeepLogs);
+        Assert.False(w.ADeleteLogs.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void TurningLogsOffOffersToDeleteWhatIsKeptAndAYesSendsBothWordsInOneRequest() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p);
+        w.AKeepLogs.IsChecked = false;
+        Click(w.AKeepLogs);
+        Assert.True(w.ADeleteLogs.IsEnabled);
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());
+        Assert.Equal("Delete them|Keep what is there", p.Labels.Single());
+        IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
+        Assert.Equal(["deleteLogs", "keepLogs"], sent.Keys.Order().ToList());
+        Assert.False(sent["keepLogs"].GetBoolean());
+        Assert.True(sent["deleteLogs"].GetBoolean());
+    });
+
+    [Fact]
+    public void ANoToTheOfferKeepsWhatIsThereAndStillTurnsLogsOff() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p);
+        w.AKeepLogs.IsChecked = false;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
+        Assert.Equal(["keepLogs"], sent.Keys);   // nothing about deleting
+        Assert.False(sent["keepLogs"].GetBoolean());
+    });
+
+    [Fact]
+    public void TurningLogsOnAsksNothingAndSendsOnlyThat() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { KeepLogs = false });
+        w.AKeepLogs.IsChecked = true;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Empty(p.Asked);
+        Assert.True(p.Saved.Single()["keepLogs"].GetBoolean());
+        Assert.Single(p.Saved.Single());
+    });
+
+    [Fact]
+    public void SavingOtherThingsWithLogsAlreadyOffDoesNotAskAboutLogsAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { KeepLogs = false });
+        w.APause.IsChecked = false;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Empty(p.Asked);
+        Assert.Equal(["pauseOnBattery"], p.Saved.Single().Keys);
+    });
+
+    [Fact]
+    public void TheDeleteButtonAsksOnceAndWithAYesSavesLogsOffTogetherWithTheDeletionThatOnlyThatButtonCanDo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { KeepLogs = false });
+        Click(w.ADeleteLogs);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());   // once, not again for the save
+        Assert.Equal("Delete them|Keep them", p.Labels.Single());
+        IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
+        Assert.False(sent["keepLogs"].GetBoolean());
+        Assert.True(sent["deleteLogs"].GetBoolean());
+    });
+
+    [Fact]
+    public void ANoToTheDeleteButtonSavesAndDeletesNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p, Now with { KeepLogs = false });
+        Click(w.ADeleteLogs);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.Empty(p.Saved);
+        Assert.False(p.Closed);
+        w.Close();
+    });
+
+    [Fact]
+    public void AFailedDeletionLeavesTheWindowOpenAndTheButtonWorksAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { SaveDone = false };
+        SettingsWindow w = Make(p, Now with { KeepLogs = false });
+        Click(w.ADeleteLogs);
+        Assert.True(Sta.Until(() => p.Saved.Count == 1 && w.ASave.IsEnabled));
+        Assert.False(p.Closed);
+        Assert.True(w.ADeleteLogs.IsEnabled);   // the same button again finishes it
+        w.Close();
+    });
+
     [Fact]
     public void ChangingHowManyPeopleWarnsFirstAndANoSavesNothing() => Sta.Run(() =>
     {

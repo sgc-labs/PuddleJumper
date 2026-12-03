@@ -6,7 +6,7 @@ namespace Midway.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one midway-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "21db236e70c1ca754e130815399552a475a3fb38e23174727d5eff274bb11656";
+    public const string PinnedExeSha256 = "7581c8376be1d6ff179c174da71eb8b2d9c548634b66c00336a77aafc5c6c77a";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
@@ -49,7 +49,7 @@ public static class SnowflakeOperations
         [
             new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp),
             new SnowflakeRemove(sc, events, files, root, limits: limits),
-            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits),
+            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder)),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);

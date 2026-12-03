@@ -33,6 +33,7 @@ type Config struct {
 	GeoIP          string // file name beside the conf, or "" for none
 	GeoIPv6        string
 	Enabled        bool
+	KeepLogs       bool // write snowflake.log and crash.log; false sends both nowhere (state.json, the totals, is always kept)
 
 	TestRun  bool
 	Broker   string // test only: http://127.0.0.1:<port>/...
@@ -42,7 +43,7 @@ type Config struct {
 }
 
 func defaultConfig() Config {
-	return Config{Capacity: 10, CapDay: 1, Enabled: true}
+	return Config{Capacity: 10, CapDay: 1, Enabled: true, KeepLogs: true}
 }
 
 var (
@@ -136,6 +137,10 @@ func (c *Config) set(key, value string) error {
 		v, err := parseBool(value)
 		c.Enabled = v
 		return err
+	case "KeepLogs":
+		v, err := parseBool(value)
+		c.KeepLogs = v
+		return err
 	case "TestRun":
 		v, err := parseBool(value)
 		c.TestRun = v
@@ -215,6 +220,9 @@ func (c Config) Format() string {
 	}
 	if c.GeoIPv6 != "" {
 		fmt.Fprintf(&s, "GeoIPv6=%s\n", c.GeoIPv6)
+	}
+	if !c.KeepLogs {
+		s.WriteString("KeepLogs=0\n")
 	}
 	if c.TestRun {
 		fmt.Fprintf(&s, "TestRun=1\nBroker=%s\nRelay=%s\nStun=%s\nNatProbe=%s\n", c.Broker, c.Relay, c.Stun, c.NatProbe)

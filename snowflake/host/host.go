@@ -84,8 +84,11 @@ type Host struct {
 	runEv chan runEvent
 
 	logFile *cappedFile
-	srv     *http.Server
-	srvDone chan struct{}
+	// onKeepLogs, when set, is told each time a reload switches logging off or on, so the
+	// crash log follows the log (main.go); the log file itself is switched here
+	onKeepLogs func(keep bool)
+	srv        *http.Server
+	srvDone    chan struct{}
 
 	geo    sf.GeoIP
 	geoKey string
@@ -239,7 +242,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
 	}
-	h.logFile, err = openCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize)
+	h.logFile, err = newCappedFile(filepath.Join(h.dataDir, "snowflake.log"), maxLogSize, cfg.KeepLogs)
 	if err != nil {
 		return nil, err
 	}
@@ -336,10 +339,20 @@ func (h *Host) reload() {
 		log.Printf("host: the new settings were refused, the previous ones stay: %v", err)
 		return
 	}
+	o := h.cfg
+	// Logging is switched before the page shows the file's hash: whoever waits for that hash to
+	// delete the logs (the settings tool does) finds them closed. Off, the last line says so;
+	// on again, the first does.
+	if n.KeepLogs && !o.KeepLogs {
+		h.setKeepLogs(true)
+		log.Printf("host: logs are on again")
+	} else if !n.KeepLogs && o.KeepLogs {
+		log.Printf("host: logs are off: nothing more is written to the log or the crash log")
+		h.setKeepLogs(false)
+	}
 	// the file was taken: the page shows its hash even when MetricsPort, TestRun or the test
 	// endpoints in it wait for the next start (Midway's settings tool never changes those)
 	h.status.setSettings(sum)
-	o := h.cfg
 	if n.MetricsPort != o.MetricsPort || n.TestRun != o.TestRun || n.Broker != o.Broker || n.Relay != o.Relay ||
 		n.Stun != o.Stun || n.NatProbe != o.NatProbe {
 		log.Printf("host: MetricsPort, TestRun and the test endpoints change only when the service starts again")
@@ -358,6 +371,16 @@ func (h *Host) reload() {
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
 	h.checkPower(now, true)
 	h.checkCap(now)
+}
+
+// setKeepLogs switches the log file, and the crash log through onKeepLogs.
+func (h *Host) setKeepLogs(keep bool) {
+	if h.logFile != nil {
+		h.logFile.setKeep(keep)
+	}
+	if h.onKeepLogs != nil {
+		h.onKeepLogs(keep)
+	}
 }
 
 func (h *Host) runEvent(ev runEvent) {
