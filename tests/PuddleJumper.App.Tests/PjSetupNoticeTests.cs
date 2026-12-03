@@ -148,6 +148,28 @@ public sealed class PjSetupNoticeTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(System.Windows.Input.Key.Enter)]
+    [InlineData(System.Windows.Input.Key.Space)]
+    public void EnterAndSpaceOnTheDisclosureOpenAndCloseItAndNeverSetUpWhichIsTheWindowsDefaultButton(System.Windows.Input.Key key) => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ASetUp.IsDefault);                                           // Enter is Set up, while the keyboard is anywhere that does not take Enter itself
+        ToggleButton header = Header(w.AExact);
+        _ = header.Focus();
+        Assert.Same(header, Looks.Focused(w));
+        Assert.True(Looks.Press(w, key));                                          // the header took the key
+        Assert.True(w.AExact.IsExpanded);
+        Assert.False(w.Chosen);                                                    // not Set up: that is agreeing, and Windows' permission prompt would be the only guard left
+        Assert.True(w.IsVisible);
+        Assert.True(Looks.Press(w, key));
+        Assert.False(w.AExact.IsExpanded);
+        Assert.False(w.Chosen);
+        Assert.True(w.IsVisible);
+        w.Close();
+    });
+
     [Fact]
     public void ItWearsTheFamilysLookInEverySet() => Sta.Run(() =>
     {

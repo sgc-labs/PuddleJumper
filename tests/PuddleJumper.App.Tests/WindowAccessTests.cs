@@ -210,11 +210,33 @@ public sealed class WindowAccessTests
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
-        Assert.Equal(
-            ["Licence: the GNU General Public License, version 3 or later", "Source code", "Other software Puddle Jumper uses, and its licences",
-             "Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it",
-             "Legal, and what is shared"],   // the small print's disclosure comes last, before Close, which has the keyboard to start with
-            TabOrder(w).Where(NotTheScrollArea));
+        // Tab goes round from Close: first to the scrolling area when About scrolls (it is a stop exactly then, by design: so the keyboard can scroll it, and
+        // whether it scrolls depends on the screen the tests run on), then down the page, and the small print's disclosure comes last, before Close again
+        string[] page = ["Licence: the GNU General Public License, version 3 or later", "Source code", "Other software Puddle Jumper uses, and its licences",
+            "Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it",
+            "Legal, and what is shared"];
+        bool scrolls = w.AScroll.ScrollableHeight > 0;
+        Assert.Equal(scrolls, w.AScroll.IsTabStop);
+        string[] expected = scrolls ? ["About Puddle Jumper, scrolling text", .. page] : page;
+        Assert.Equal(expected, TabOrder(w));
+        Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
+        w.Close();
+    });
+
+    [Fact]
+    public void OnAScreenTooSmallForAboutTabGoesToTheScrollingAreaFirstAndCloseStaysInView() => Sta.Run(() =>
+    {
+        PjAbout w = About();
+        w.MaxHeight = 300;   // the work area of a small screen at high scaling: About is taller than that, so it scrolls
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.AScroll.ScrollableHeight > 0);
+        Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
+        string[] order = TabOrder(w);
+        Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
+        Assert.Equal("Legal, and what is shared", order[^1]);
+        Assert.Equal(6, order.Length);
+        Assert.Same(w.AClose, Looks.Focused(w));
+        Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();
     });
 
@@ -493,6 +515,48 @@ public sealed class WindowAccessTests
         w.Close();
     });
 
+    private static void Settle() => _ = Sta.Until(() => false, TimeSpan.FromMilliseconds(250));   // lets the dispatcher run what was queued at background priority
+
+    [Fact]
+    public void ANewStateOfTheMainWindowIsAnnouncedOnceAndTheSameStateAgainIsNot() => Sta.Run(() =>
+    {
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        w.Apply(Running, DateTimeOffset.Now);
+        Looks.ShowOutOfSight(w);
+        Settle();
+        List<UIElement> heard = [];
+        using (LiveRegion.Watch(heard))
+        {
+            // a new state sets the level, the line and the headline one after the other: one announcement once they are all in, not three
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)), "a new state was not announced");
+            Settle();
+            Assert.Equal(1, heard.Count(e => ReferenceEquals(e, w.AHero)));
+            heard.Clear();
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now.AddSeconds(30));   // the next poll says the same
+            Settle();
+            Assert.DoesNotContain(w.AHero, heard);
+            w.Apply(Running, DateTimeOffset.Now);                                                           // and back: told again
+            Assert.True(Sta.Until(() => heard.Contains(w.AHero), TimeSpan.FromSeconds(5)));
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void AWindowThatIsNotOnScreenSaysNothingWhenItsStateChanges() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        List<UIElement> heard = [];
+        using (LiveRegion.Watch(heard))
+        {
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+            Settle();
+        }
+        Assert.Empty(heard);   // built but not shown (or hidden to the tray): nobody is looking at it
+        w.Close();
+    });
+
     [Fact]
     public void WhatAButtonPressCameToIsAnnouncedAtOnce() => Sta.Run(() =>
     {
@@ -518,7 +582,9 @@ public sealed class WindowAccessTests
         w.Step(new ElevatedProgress(2, 4, "Installing the proxy"));
         Assert.Equal(2, said.Count);
         w.End(new ElevatedResult(true, null, Undone: false));
-        Assert.Equal(3, said.Count);
+        Assert.Equal(4, said.Count);                                       // the end is told twice over: by the statement (it is on show, and is what a screen reader finds)
+        Assert.Same(w.AHero, said[2]);                                      // and by the sentence, which is hidden then and set for what reads the window's text
+        Assert.Same(w.ASay, said[3]);
         Assert.Equal("Done.", w.ASay.Text);
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.ASay));
         w.Close();

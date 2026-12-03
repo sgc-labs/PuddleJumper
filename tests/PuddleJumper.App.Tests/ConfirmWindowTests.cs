@@ -103,6 +103,27 @@ public sealed class ConfirmWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(System.Windows.Input.Key.Enter)]
+    [InlineData(System.Windows.Input.Key.Space)]
+    public void EnterAndSpaceOnLearnMoreOpenAndCloseItAndNeverPressTheSafeButtonThatIsTheWindowsDefaultAndCancel(System.Windows.Input.Key key) => Sta.Run(() =>
+    {
+        PjConfirm w = new(ConfirmCopy.RemoveSharing);
+        Looks.ShowOutOfSight(w);
+        Assert.True(w.ANo.IsDefault && w.ANo.IsCancel);
+        System.Windows.Controls.Primitives.ToggleButton header = (System.Windows.Controls.Primitives.ToggleButton)w.AMore.Template.FindName("AHeader", w.AMore);
+        _ = header.Focus();
+        Assert.Same(header, Looks.Focused(w));
+        Assert.True(Looks.Press(w, key));
+        Assert.True(w.AMore.IsExpanded);
+        Assert.False(w.Chosen);
+        Assert.True(w.IsVisible);                                   // the window is still there: Keep it (default and cancel) was not pressed, so the person can read on
+        Assert.True(Looks.Press(w, key));
+        Assert.False(w.AMore.IsExpanded);
+        Assert.True(w.IsVisible);
+        w.Close();
+    });
+
     [Fact]
     public void EveryRealQuestionHasButtonsThatSayWhatTheyDoAndIsAQuestion()
     {
