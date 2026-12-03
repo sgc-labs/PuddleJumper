@@ -11,8 +11,9 @@ namespace PuddleJumper.App;
 /// What setting Puddle Jumper up means, shown before the Set up button does anything (issue #230): a few short lines that are always on show (who connects, what
 /// they can see and who else learns it, that the person does not see what passes through, how many at once and that there is no data or speed limit, that it starts with
 /// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
-/// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. A screen reader reads the heading and every line as the window's description and
-/// as the description of the button that has the keyboard, so the consent is heard before Set up can be pressed.
+/// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
+/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the heading and every line as the
+/// window's description, and each line is announced as the window opens, so the consent is heard before Set up can be pressed.
 /// </summary>
 public partial class SetupNoticeWindow : Window
 {
@@ -26,11 +27,17 @@ public partial class SetupNoticeWindow : Window
         AHeading.Text = SetupNotice.Heading;
         foreach (string line in SetupNotice.Lines)
         {
-            _ = ALines.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 10));
+            TextBlock text = DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 10);
+            AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);   // read out as the window opens (Loaded below), since the keyboard is on the question and a reader may not read on
+            _ = ALines.Children.Add(text);
         }
-        string spoken = SetupNotice.Spoken;
-        AutomationProperties.SetHelpText(this, spoken);
-        AutomationProperties.SetHelpText(ASetUp, spoken);   // the button that has the keyboard says what it agrees to, whatever the reader does with the window's description
+        AutomationProperties.SetHelpText(this, SetupNotice.Spoken);   // the whole of what is on show, as the window's description
+        AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is read from the window, once, not again at every button
+        AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
+        Loaded += (_, _) =>
+        {
+            foreach (TextBlock text in ALines.Children.OfType<TextBlock>()) { LiveRegion.Announce(text); }
+        };
         AExact.Header = SetupNotice.ExactlyHeader;
         AutomationProperties.SetName(AExact, SetupNotice.ExactlyHeader);
         foreach (string paragraph in SetupNotice.Paragraphs)

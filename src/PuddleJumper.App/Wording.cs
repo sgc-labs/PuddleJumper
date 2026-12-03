@@ -65,8 +65,11 @@ internal static class SetupNotice
     /// </summary>
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.";
 
-    /// <summary>The third line: how many at once (the number the setup sends), that nothing caps data or speed (the choices in <see cref="Defaults"/>), that it starts with Windows, and that it can be paused or removed.</summary>
-    internal static string LineLimits => $"Up to {People} at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.";
+    /// <summary>
+    /// The third line: how many people at once (the number the setup sends; it says people, since "at once" alone does not say what is counted, issue #252), that nothing caps data or speed (the choices in
+    /// <see cref="Defaults"/>), that it starts with Windows, and that it can be paused or removed.
+    /// </summary>
+    internal static string LineLimits => $"Up to {People} people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.";
 
     /// <summary>The fourth line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;
@@ -74,8 +77,17 @@ internal static class SetupNotice
     /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
     internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
 
-    /// <summary>What a screen reader says for the window and for the button that has the keyboard: the question and every line that is on show (so the consent is heard before Set up can be pressed).</summary>
+    /// <summary>
+    /// What a screen reader is given as the window's description: the question and every line that is on show. The lines are also announced as the window opens, and the keyboard starts on the question
+    /// (not on a button), so the consent is heard before anything can be agreed to; the buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
+    /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
+
+    /// <summary>What a screen reader says the Set up button does: short, since the consent is read from the window, not from the button.</summary>
+    internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
+
+    /// <summary>What a screen reader says the Cancel button does.</summary>
+    internal const string CancelHelp = "Does not set up Puddle Jumper. Nothing is changed.";
 
     /// <summary>The name of the closed disclosure that holds the whole account, <see cref="Paragraphs"/>.</summary>
     internal const string ExactlyHeader = "Exactly what is shared";
@@ -83,8 +95,17 @@ internal static class SetupNotice
     /// <summary>What it is.</summary>
     internal const string What = SharingNotice.What;
 
-    /// <summary>The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends).</summary>
-    internal static string Defaults => $"It starts with {People} people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings.";
+    /// <summary>
+    /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue #253),
+    /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC.
+    /// </summary>
+    internal static string Defaults => DefaultsFor(BatteryPresence.Reported());
+
+    /// <summary>The choices it starts with, with or without the one that needs a battery.</summary>
+    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
+    internal static string DefaultsFor(bool battery) => battery
+        ? $"It starts with {People} people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings."
+        : $"It starts with {People} people at once, no monthly limit and no speed limit. You can change all three in Settings.";
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>
     internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for now, press Pause sharing; it helps again if Windows restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
@@ -93,5 +114,9 @@ internal static class SetupNotice
     internal const string Next = "Windows will ask for your permission next.";
 
     /// <summary>The paragraphs, top to bottom.</summary>
-    internal static IReadOnlyList<string> Paragraphs => [What, SharingNotice.Address, SharingNotice.Data, Defaults, StartsWithWindows, Next];
+    internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported());
+
+    /// <summary>The paragraphs for a PC with or without a battery.</summary>
+    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
+    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [What, SharingNotice.Address, SharingNotice.Data, DefaultsFor(battery), StartsWithWindows, Next];
 }
