@@ -57,6 +57,7 @@ public partial class AboutWindow : Window
         _tierChanged = (_, _) => RefreshMotion();
         IsVisibleChanged += (_, _) => UpdateMotion();
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
+        AWhat.Text = SharingNotice.What;
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ScrollAccess.FitToScreen(this);
@@ -232,6 +233,7 @@ public partial class AboutWindow : Window
             AddExtension = true,
             Filter = "Text file (*.txt)|*.txt",
             OverwritePrompt = true,
+            InitialDirectory = SupportReportFile.StartFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
         };
         return box.ShowDialog(this) == true ? box.FileName : null;
     }

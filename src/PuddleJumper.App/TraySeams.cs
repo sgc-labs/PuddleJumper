@@ -137,13 +137,13 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal static string HelpFor(TrayCommand command) => command switch
     {
         TrayCommand.Open => "Shows the Puddle Jumper window.",
-        TrayCommand.Start => "Turns the proxy on.",
+        TrayCommand.Start => "Turns sharing on.",
         TrayCommand.Pause => PauseNotes.PauseHelp,
         TrayCommand.Continue => PauseNotes.ContinueHelp,
-        TrayCommand.Settings => "Shows the proxy's settings.",
+        TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
         TrayCommand.StartWithWindows => "When ticked, Puddle Jumper starts in the tray when you sign in to Windows.",
-        _ => "Closes Puddle Jumper. The proxy carries on as it was.",
+        _ => "Closes Puddle Jumper. Sharing carries on as it was.",
     };
 
     /// <summary>The size of the tray menu's text at Windows' default Text size, in points: WPF's own default for a menu.</summary>

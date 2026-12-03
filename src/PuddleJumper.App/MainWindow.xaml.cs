@@ -57,7 +57,7 @@ public partial class MainWindow : Window
         ShowAbout = ShowAboutWindow;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
-        ScrollAccess.KeyboardReachable(AScroll, "What the proxy is doing, scrolling text");
+        ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
         ShowDot(SummaryLevel.Paused);   // grey until the first answer
         _timer.Tick += async (_, _) => await AskAsync();
         IsVisibleChanged += (_, _) => Resume();
@@ -111,26 +111,26 @@ public partial class MainWindow : Window
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = _action switch
         {
-            ControlAction.Start => "Start",
-            ControlAction.Continue => "Continue",
+            ControlAction.Start => "Start sharing",
+            ControlAction.Continue => "Continue sharing",
             ControlAction.SetUp => "Set up",
-            ControlAction.SwitchOn => "Switch on",
-            _ => "Pause",
+            ControlAction.SwitchOn => "Switch sharing on",
+            _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
         {
-            ControlAction.Start => "Start the proxy",
-            ControlAction.Continue => "Continue the proxy",
-            ControlAction.SetUp => "Set up the proxy on this PC",
-            ControlAction.SwitchOn => "Switch the proxy on",
-            _ => "Pause the proxy",
+            ControlAction.Start => "Start sharing",
+            ControlAction.Continue => "Continue sharing",
+            ControlAction.SetUp => "Set up Puddle Jumper on this PC",
+            ControlAction.SwitchOn => "Switch sharing on",
+            _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
         {
-            ControlAction.Start => "Turns the proxy on.",
+            ControlAction.Start => "Turns sharing on.",
             ControlAction.Continue => PauseNotes.ContinueHelp,
-            ControlAction.SetUp => "Shows what the proxy shares and with whom, then puts it on this PC. Windows asks your permission first.",
-            ControlAction.SwitchOn => "Switches the proxy on again. Windows asks your permission first.",
+            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first.",
+            ControlAction.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -179,7 +179,7 @@ public partial class MainWindow : Window
             NetworkReach.FewerKinds => "Your network suits fewer kinds of visitor",
             _ => "Which visitors your network suits is not known yet",
         };
-        return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Proxy version " + r.Version;
+        return string.IsNullOrEmpty(r.Version) ? nat : nat + Environment.NewLine + "Sharing program version " + r.Version;
     }
 
     /// <summary>The colours of the state dot outside high contrast. Each is 3 to 1 or better against both the light and the dark window (checked by a test).</summary>
@@ -456,7 +456,7 @@ public partial class MainWindow : Window
             SnowflakeSettings? current = ReadSettings();
             if (current is null)
             {
-                Note("The proxy's settings could not be read.");
+                Note("Puddle Jumper's settings could not be read.");
                 return;
             }
             _acting = true;

@@ -144,7 +144,7 @@ public static class ReleaseInspector
         bool replaces = upgrade.Length > 0 && sequence.Any(s => s[0] == "RemoveExistingProducts");
         report.Add($"The old version's uninstall hook runs when: {uninstallCondition}. A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first, so that hook runs on an upgrade too)" : "no")}.");
         Expect(upgrade.Any(u => string.Equals(u[0], PackFacts.UpgradeCode, StringComparison.OrdinalIgnoreCase)),
-            $"The MSI's upgrade code is not {PackFacts.UpgradeCode}: the app's own \"Remove the proxy and Puddle Jumper\" button finds its package by that code.", problems);
+            $"The MSI's upgrade code is not {PackFacts.UpgradeCode}: the app's own \"Remove Puddle Jumper\" button finds its package by that code.", problems);
         Expect(uninstallCondition == "(REMOVE=\"ALL\")", $"The uninstall hook runs on '{uninstallCondition}', which is not what the design assumed.", problems);
 
         // The removal of the proxy when Windows removes the app (issue #222): the one custom action PjPack adds after vpk has made the MSI.

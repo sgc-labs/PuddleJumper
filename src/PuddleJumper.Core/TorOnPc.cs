@@ -50,11 +50,11 @@ public static partial class TorOnPc
         List<TorService> all = [.. services];
         if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
         {
-            return "A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC. A bridge works best when this PC's address stays hidden, and a Snowflake proxy shows that address to everyone who connects to it. We recommend you do not set the proxy up here.";
+            return "A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC. A bridge works best when this PC's address stays hidden, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
         }
         if (all.Exists(t => BridgeKind(t.Text) == "unknown"))
         {
-            return "Tor is set up on this PC, and its settings could not be read to check whether it is a bridge (a Tor relay whose address is kept private). If it is one, a Snowflake proxy would show this PC's address, which a bridge needs to keep hidden. We recommend you do not set the proxy up here unless you know it is not a bridge.";
+            return "Tor is set up on this PC, and its settings could not be read to check whether it is a bridge (a Tor relay whose address is kept private). If it is one, Puddle Jumper would show this PC's address, which a bridge needs to keep hidden. We recommend you do not set Puddle Jumper up here unless you know it is not a bridge.";
         }
         return null;
     }

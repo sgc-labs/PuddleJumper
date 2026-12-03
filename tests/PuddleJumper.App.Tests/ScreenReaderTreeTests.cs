@@ -162,8 +162,8 @@ public sealed class ScreenReaderTreeTests
         for (int i = 0; i < peers.Count; i++) { if (peers[i].Type is "Text" or "Button" && !(i > 0 && peers[i - 1].Type == "Button" && peers[i].Depth > peers[i - 1].Depth)) { stops.Add(peers[i]); } }
         string[] texts = [.. stops.Select(n => n.Name)];
         // headline, what to do next (not shown for a healthy proxy), totals, details, when, About, Settings, Pause
-        Assert.Equal("Helping 3 people right now.", texts[0]);
-        Assert.Equal(["About", "Settings", "Pause the proxy"], texts[^3..]);
+        Assert.Equal("Puddle Jumper is helping 3 people right now.", texts[0]);
+        Assert.Equal(["About", "Settings", "Pause sharing"], texts[^3..]);
         Assert.Contains(texts, t => t.StartsWith("Today: 5 connections", StringComparison.Ordinal));
         Assert.Contains(texts, t => t.StartsWith("Updated ", StringComparison.Ordinal));
         // the order is the order on the screen: each is no higher up than the one before, judged by its lower edge (the buttons share a line)
@@ -172,9 +172,9 @@ public sealed class ScreenReaderTreeTests
         {
             Assert.True(shown[i].Box.Bottom >= shown[i - 1].Box.Bottom - 1, "'" + shown[i].Name + "' is read after '" + shown[i - 1].Name + "' but is above it");
         }
-        Node headline = peers.First(n => n.Name == "Helping 3 people right now.");
+        Node headline = peers.First(n => n.Name == "Puddle Jumper is helping 3 people right now.");
         Assert.Equal("Polite", headline.Live);   // a change is spoken without moving the keyboard
-        Assert.Equal(1, texts.Count(t => t == "Helping 3 people right now."));   // never read twice
+        Assert.Equal(1, texts.Count(t => t == "Puddle Jumper is helping 3 people right now."));   // never read twice
         Assert.DoesNotContain(peers, n => n.Type == "Image" || n.Type == "Custom");   // the state mark is a shape: it is skipped, its meaning is in the sentence and its status
         w.Close();
     });

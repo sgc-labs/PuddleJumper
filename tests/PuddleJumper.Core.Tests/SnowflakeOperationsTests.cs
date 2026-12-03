@@ -20,20 +20,20 @@ public sealed class SnowflakeOperationsTests
     public void TheRemovalTheInstallerStartsIsTheSameOperationAsTheRemoveButtonsWithTheSameStepsAndItsWaitsAreBounded()
     {
         IElevatedOperation button = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName];
-        List<TimeSpan> asked = [];
-        IElevatedOperation installers = Make(SnowflakeOperations.UninstallRemoval, (span, _) => { asked.Add(span); return Task.CompletedTask; });
+        IElevatedOperation installers = Make(SnowflakeOperations.UninstallRemoval);
         Assert.Equal(button.Name, installers.Name);
         Assert.IsType<SnowflakeRemove>(installers);
         Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say));
         Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible));
         Assert.Equal(TimeSpan.FromSeconds(35), SnowflakeOperations.UninstallRemoval.Waits);
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
-        Assert.Empty(asked);   // making the operation waits for nothing
+        // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
+        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
+        Assert.Contains("delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay)", source, StringComparison.Ordinal);
     }
 
-    private static IElevatedOperation Make(ElevatedUninstallJob job, Func<TimeSpan, CancellationToken, Task> delay)
+    private static IElevatedOperation Make(ElevatedUninstallJob job)
     {
-        // the job hands its operation the wait it is to use; the helper gives it a deadline's, this test gives its own and reads that it is the one the operation holds
         System.Reflection.MethodInfo make = typeof(ElevatedUninstallJob).GetMethod("Operation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         return (IElevatedOperation)make.Invoke(job, [new UninstallDeadline(TimeSpan.FromSeconds(35))])!;
     }

@@ -15,6 +15,14 @@ public sealed class PjAboutSupportReportTests
 
     private static readonly string[] Leaks = ["alice", "secret", "DESKTOP", "192.168", "8080", "S-1-5"];
 
+    [Fact]
+    public void TheSaveBoxOpensInDocumentsAndLeavesItToWindowsWhenThereIsNone()
+    {
+        Assert.Equal(@"D:\My documents", SupportReportFile.StartFolder(@"D:\My documents"));
+        Assert.Null(SupportReportFile.StartFolder(string.Empty));
+        Assert.Null(SupportReportFile.StartFolder("  "));
+    }
+
     private static string NewFolder()
     {
         string dir = Path.Combine(Path.GetTempPath(), "pjreport-" + Guid.NewGuid().ToString("N")[..8]);
@@ -74,8 +82,8 @@ public sealed class PjAboutSupportReportTests
             Assert.Equal(["Puddle Jumper support report.txt"], offered);
             string text = File.ReadAllText(target);
             Assert.StartsWith("Support report for Puddle Jumper, version ", text, StringComparison.Ordinal);
-            Assert.Contains("Entry 1: Setting up the proxy, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
-            Assert.Contains("Step 2 of 2 (Starting the proxy): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
+            Assert.Contains("Entry 1: Setting up sharing, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
+            Assert.Contains("Step 2 of 2 (Starting sharing): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
             Assert.Contains("Made 3 Dec 2026 08:30 UTC", text, StringComparison.Ordinal);
             Assert.Equal(Visibility.Visible, w.AReportState.Visibility);
             Assert.StartsWith("Saved.", w.AReportState.Text, StringComparison.Ordinal);

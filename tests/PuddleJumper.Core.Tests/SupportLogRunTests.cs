@@ -47,9 +47,9 @@ public sealed class SupportLogRunTests
         Op op = new(SnowflakeSetup.OperationName,
         [
             new ElevatedStep("Checking your computer", _ => Task.CompletedTask, Checks: true),
-            new ElevatedStep("Setting up the proxy", _ => Task.CompletedTask, _ => Task.CompletedTask),
-            new ElevatedStep("Putting the proxy in its own folder", _ => throw new UnauthorizedAccessException(HostileText), _ => Task.CompletedTask),
-            new ElevatedStep("Starting the proxy", _ => Task.CompletedTask),
+            new ElevatedStep("Setting up sharing", _ => Task.CompletedTask, _ => Task.CompletedTask),
+            new ElevatedStep("Putting its files in their own folder", _ => throw new UnauthorizedAccessException(HostileText), _ => Task.CompletedTask),
+            new ElevatedStep("Starting sharing", _ => Task.CompletedTask),
         ]);
         ElevatedResult r = await ElevatedRunner.RunAsync(op, Request(op.Name), _ => Task.CompletedTask, CancellationToken.None, log);
         Assert.Equal(ElevatedRunner.PutBack, r.Reason);
@@ -81,7 +81,7 @@ public sealed class SupportLogRunTests
         using SupportLogFile log = new(store, () => At);
         Op op = new("fake-op",
         [
-            new ElevatedStep("Setting up the proxy", _ => throw thrown, _ => throw new IOException(HostileText)),
+            new ElevatedStep("Setting up sharing", _ => throw thrown, _ => throw new IOException(HostileText)),
         ]);
         _ = await ElevatedRunner.RunAsync(op, Request("fake-op"), _ => Task.CompletedTask, CancellationToken.None, log);
         Assert.Contains($"step 1/1 MakeService {expected} ", store.Text, StringComparison.Ordinal);
@@ -111,14 +111,14 @@ public sealed class SupportLogRunTests
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
         using CancellationTokenSource stop = new();
-        Op op = new("fake-op", [new ElevatedStep("Setting up the proxy", async c => { await stop.CancelAsync(); c.ThrowIfCancellationRequested(); }, _ => Task.CompletedTask)]);
+        Op op = new("fake-op", [new ElevatedStep("Setting up sharing", async c => { await stop.CancelAsync(); c.ThrowIfCancellationRequested(); }, _ => Task.CompletedTask)]);
         ElevatedResult r = await ElevatedRunner.RunAsync(op, Request("fake-op"), _ => Task.CompletedTask, stop.Token, log);
         Assert.Equal(ElevatedRunner.Stopped, r.Reason);
         Assert.Contains("step 1/1 MakeService Cancelled ", store.Text, StringComparison.Ordinal);
 
         MemoryStore ok = new();
         using SupportLogFile okLog = new(ok, () => At);
-        _ = await ElevatedRunner.RunAsync(new Op("fake-op", [new ElevatedStep("Starting the proxy", _ => Task.CompletedTask)]), Request("fake-op"), _ => Task.CompletedTask, CancellationToken.None, okLog);
+        _ = await ElevatedRunner.RunAsync(new Op("fake-op", [new ElevatedStep("Starting sharing", _ => Task.CompletedTask)]), Request("fake-op"), _ => Task.CompletedTask, CancellationToken.None, okLog);
         Assert.DoesNotContain("Other", ok.Text.Replace("run 2026-12-02T10:15Z Other", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
         Assert.Contains("step 1/1 StartProxy ok ", ok.Text, StringComparison.Ordinal);
     }
@@ -129,7 +129,7 @@ public sealed class SupportLogRunTests
         MemoryStore store = new() { FailWrites = true };
         using SupportLogFile log = new(store, () => At);
         List<string> done = [];
-        Op op = new("fake-op", [new ElevatedStep("Setting up the proxy", _ => { done.Add("do"); return Task.CompletedTask; })]);
+        Op op = new("fake-op", [new ElevatedStep("Setting up sharing", _ => { done.Add("do"); return Task.CompletedTask; })]);
         ElevatedResult r = await ElevatedRunner.RunAsync(op, Request("fake-op"), _ => Task.CompletedTask, CancellationToken.None, log);
         Assert.True(r.Done);
         Assert.Equal(["do"], done);
@@ -228,8 +228,8 @@ public sealed class SupportLogRunTests
     {
         ["fake-op"] = new Op("fake-op",
         [
-            new ElevatedStep("Setting up the proxy", _ => Task.CompletedTask, _ => Task.CompletedTask),
-            new ElevatedStep("Starting the proxy", _ => fail ? throw new InvalidOperationException(HostileText) : Task.CompletedTask),
+            new ElevatedStep("Setting up sharing", _ => Task.CompletedTask, _ => Task.CompletedTask),
+            new ElevatedStep("Starting sharing", _ => fail ? throw new InvalidOperationException(HostileText) : Task.CompletedTask),
         ]),
     };
 

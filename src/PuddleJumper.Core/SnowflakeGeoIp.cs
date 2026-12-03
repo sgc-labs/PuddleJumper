@@ -147,7 +147,7 @@ public static class GeoIpLists
             rest = end < 0 ? [] : rest[(end + 1)..];
             if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
             lineNumber++;
-            if (line.Length == 0) { return $"has a blank line (line {lineNumber}), which the proxy cannot read"; }
+            if (line.Length == 0) { return $"has a blank line (line {lineNumber}), which Puddle Jumper cannot read"; }
             if (line[0] == (byte)'#')
             {
                 if (line.Length > MostCommentBytes) { return $"has a comment that is too long (line {lineNumber})"; }
@@ -286,11 +286,11 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
     /// <summary>The plain sentence for the person (no path, no file name, no jargon).</summary>
     public string Sentence => State switch
     {
-        GeoIpState.NotThere => "This proxy has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one.",
-        GeoIpState.Unreadable => "This proxy's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one.",
-        GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (this proxy's is from {Date(g)})" : string.Empty)}.",
-        GeoIpState.Old => $"This proxy's list of countries is from {Date(Generated!.Value)}, so it may be out of date.",
-        _ => Generated is { } made ? $"This proxy's list of countries is from {Date(made)}." : "This proxy has a list of countries.",
+        GeoIpState.NotThere => "Puddle Jumper has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one.",
+        GeoIpState.Unreadable => "Puddle Jumper's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one.",
+        GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (Puddle Jumper's is from {Date(g)})" : string.Empty)}.",
+        GeoIpState.Old => $"Puddle Jumper's list of countries is from {Date(Generated!.Value)}, so it may be out of date.",
+        _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
     };
 
     /// <summary>True when the proxy has a list of countries it can read, so it counts the people it helps by country (it carries on the same without one, and counts them all as unknown).</summary>

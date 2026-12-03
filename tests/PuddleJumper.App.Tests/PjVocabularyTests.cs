@@ -1,0 +1,130 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Text.RegularExpressions;
+using Sgc.Core;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Puddle Jumper is one thing to the person (issue #218): it is what shares, and "the proxy" is never a second thing in any text they read.
+/// "Snowflake" is said once, in the sentence that says what the app is (About, the setup notice and the README). Code, comments and the
+/// developer documents keep their own words; these tests read only what a person reads.
+/// </summary>
+public sealed class PjVocabularyTests
+{
+    /// <summary>Every attribute of a window's XAML that a person or a screen reader reads (comments are not attributes).</summary>
+    private static IEnumerable<(string File, string Value)> XamlTexts()
+    {
+        Regex attribute = new(@"\b(Text|Content|Title|ToolTip|AutomationProperties\.Name|AutomationProperties\.HelpText)=""([^""]*)""", RegexOptions.CultureInvariant);
+        foreach (string file in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.xaml"))
+        {
+            string text = Regex.Replace(File.ReadAllText(file), "<!--.*?-->", string.Empty, RegexOptions.Singleline | RegexOptions.CultureInvariant);
+            foreach (Match m in attribute.Matches(text)) { yield return (Path.GetFileName(file), m.Groups[2].Value); }
+        }
+    }
+
+    /// <summary>The sentences the code gives a person, from every place that holds one for the windows, the tray and the progress window.</summary>
+    private static IEnumerable<string> Sentences()
+    {
+        yield return SharingNotice.What;
+        yield return SharingNotice.Address;
+        yield return SharingNotice.Data;
+        yield return PauseNotes.PauseHelp;
+        yield return PauseNotes.ContinueHelp;
+        foreach (string paragraph in SetupNotice.Paragraphs) { yield return paragraph; }
+        yield return SetupNotice.Heading;
+        yield return AppUninstall.PressUninstall;
+        yield return AppUninstall.Declined;
+        yield return AppUninstall.CouldNotStart;
+        yield return AppUninstall.YesLabel;
+        yield return AppUninstall.NoLabel;
+        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return AppUninstall.Question(new AppUninstallPlan(kind, kind == UninstallKind.Package ? "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}" : null)); }
+        yield return AppShell.ClosedToTrayNote;
+        yield return SettingsWindow.RemoveQuestion;
+        yield return SettingsWindow.DeleteLogsQuestion;
+        yield return SettingsWindow.LogsNoteText;
+        yield return SettingsWindow.SpeedNoteText;
+        yield return SettingsWindow.CountsNotShown;
+        foreach (TrayCommand command in Enum.GetValues<TrayCommand>()) { yield return ShellTrayIcon.HelpFor(command); }
+        foreach (ControlAction action in Enum.GetValues<ControlAction>())
+        {
+            foreach (TrayMenuItem item in TrayModel.Of(SnowflakeSummary.NotSetUp, action).Menu) { yield return item.Text; }
+        }
+        foreach (ControlResult result in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(result); }
+        foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
+        yield return ElevatedLauncher.LostTouch;
+        // the main sentence for every state the host can report, and for none
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            SnowflakeSummary summary = SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 2, BrokerOk = true, BridgeOk = true });
+            yield return summary.Headline;
+            yield return summary.NextStep;
+        }
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp,
+            SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
+            SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
+            SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),
+            SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, NatType = "strict" }) })
+        {
+            yield return summary.Headline;
+            yield return summary.NextStep;
+        }
+        yield return TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? string.Empty;
+    }
+
+    [Fact]
+    public void NoWindowsTextSaysProxy()
+    {
+        foreach ((string file, string value) in XamlTexts())
+        {
+            Assert.False(value.Contains("proxy", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
+        }
+    }
+
+    [Fact]
+    public void NoSentenceTheCodeGivesAPersonSaysProxy()
+    {
+        int checkedCount = 0;
+        foreach (string sentence in Sentences())
+        {
+            Assert.False(sentence.Contains("proxy", StringComparison.OrdinalIgnoreCase), sentence);
+            checkedCount++;
+        }
+        Assert.True(checkedCount > 60, "the list of sentences is not the list it was meant to be");
+    }
+
+    [Fact]
+    public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIs()
+    {
+        // allowed: the one sentence (and the data sentence that names the Tor Project's server) in About and the setup notice; nowhere in a window's own controls
+        foreach ((string file, string value) in XamlTexts())
+        {
+            Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
+        }
+        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, SetupNotice.What, .. SetupNotice.Paragraphs];
+        foreach (string sentence in Sentences())
+        {
+            if (sentence.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
+        }
+        Assert.Contains("Snowflake", SharingNotice.What, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheAboutWindowAndTheSetupNoticeSayWhatTheAppIsInTheSameWords()
+    {
+        Assert.Equal("Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.", SharingNotice.What);
+        Assert.Equal(SharingNotice.What, SetupNotice.What);
+        Assert.Equal("Set up Puddle Jumper on this PC?", SetupNotice.Heading);
+    }
+
+    [Fact]
+    public void TheRemovalButtonsAreNamedAsTheAppAndTheInstallerSayThem()
+    {
+        string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
+        int first = settings.IndexOf("Text=\"Remove Puddle Jumper…\"", StringComparison.Ordinal);
+        int second = settings.IndexOf("Text=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);
+        Assert.True(first > 0 && second > first, "the app's own removal comes first, the one that keeps the app second");
+        Assert.Contains("x:Name=\"ARemoveAll\"", settings[..second], StringComparison.Ordinal);
+    }
+}

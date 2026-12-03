@@ -75,7 +75,7 @@
 
                 <TextBlock x:Name="ALogsTitle" Text="Logs" Margin="0,24,0,0" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
                 <CheckBox x:Name="AKeepLogs" Margin="0,6,0,0" AutomationProperties.Name="Keep logs to help fix problems"
-                          AutomationProperties.HelpText="When ticked, the proxy and Puddle Jumper keep short notes for working out why something went wrong. Untick it and none are written.">
+                          AutomationProperties.HelpText="When ticked, Puddle Jumper keeps short notes for working out why something went wrong. Untick it and none are written.">
                     <TextBlock Text="Keep logs to help fix problems" TextWrapping="Wrap" />
                 </CheckBox>
                 <TextBlock x:Name="ALogsNote" Margin="26,6,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" />
@@ -103,29 +103,26 @@
             </StackPanel>
         </ScrollViewer>
 
-        <Grid Grid.Row="1" Margin="28,16,28,20">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
-            <!-- the two removals sit apart from each other and from Save; their words wrap, so a long translation makes a button taller or moves it to the next line, never wider than the window -->
-            <WrapPanel Grid.Column="0" HorizontalAlignment="Left" VerticalAlignment="Center">
-                <Button x:Name="ARemove" Padding="14,6" Margin="0,0,24,0"
-                        AutomationProperties.Name="Remove the proxy…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes the proxy from this PC. Windows asks your permission first.">
-                    <TextBlock Text="Remove the proxy…" TextWrapping="Wrap" />
+        <!-- The removals at the start, Cancel and Save at the end, on one line while they fit. The two removal names are long, so at the usual width they
+             have the line to themselves and Cancel and Save go below, at the end; the removals wrap among themselves, and a long translation makes a
+             button taller or moves it to the next line, never wider than the window. -->
+        <shell:EdgeRow Grid.Row="1" Margin="28,16,28,20" Gap="10">
+            <WrapPanel HorizontalAlignment="Left" VerticalAlignment="Center">
+                <Button x:Name="ARemoveAll" Padding="14,6" Margin="0,2,24,2" Visibility="Collapsed"
+                        AutomationProperties.Name="Remove Puddle Jumper…"
+                        AutomationProperties.HelpText="Asks you to confirm, then stops sharing, removes Puddle Jumper's files and settings from this PC, and then removes the app. Windows asks your permission for each step.">
+                    <TextBlock Text="Remove Puddle Jumper…" TextWrapping="Wrap" />
                 </Button>
-                <Button x:Name="ARemoveAll" Padding="14,6" Visibility="Collapsed"
-                        AutomationProperties.Name="Remove the proxy and Puddle Jumper…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes the proxy from this PC and then Puddle Jumper itself. Windows asks your permission for each.">
-                    <TextBlock Text="Remove the proxy and Puddle Jumper…" TextWrapping="Wrap" />
+                <Button x:Name="ARemove" Padding="14,6" Margin="0,2,24,2"
+                        AutomationProperties.Name="Remove sharing but keep the app…"
+                        AutomationProperties.HelpText="Asks you to confirm, then stops sharing and removes Puddle Jumper's files and settings from this PC. The app stays. Windows asks your permission first.">
+                    <TextBlock Text="Remove sharing but keep the app…" TextWrapping="Wrap" />
                 </Button>
             </WrapPanel>
-            <Button x:Name="ACancel" Grid.Column="1" MinWidth="88" Padding="14,6" Margin="10,0,10,0" Content="Cancel" IsCancel="True"
+            <Button x:Name="ACancel" MinWidth="88" Padding="14,6" Content="Cancel" IsCancel="True"
                     AutomationProperties.HelpText="Closes this window without saving." />
-            <Button x:Name="ASave" Grid.Column="2" MinWidth="88" Padding="14,6" Content="Save" IsDefault="True"
-                    AutomationProperties.HelpText="Saves your changes. If the proxy is changed, Windows asks your permission first." />
-        </Grid>
+            <Button x:Name="ASave" MinWidth="88" Padding="14,6" Content="Save" IsDefault="True"
+                    AutomationProperties.HelpText="Saves your changes. If something changed, Windows asks your permission first." />
+        </shell:EdgeRow>
     </Grid>
 </Window>
