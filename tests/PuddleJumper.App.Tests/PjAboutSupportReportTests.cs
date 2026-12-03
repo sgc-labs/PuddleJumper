@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using PjAbout = PuddleJumper.App.AboutWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's "Save a support report" button (issue #180): a report of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
 public sealed class PjAboutSupportReportTests

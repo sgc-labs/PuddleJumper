@@ -5,7 +5,7 @@ using Sgc.Core;
 using Sgc.Shell;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The tray icon's behaviour (issue #170), run with no real tray: its menu and how it is rebuilt, the About, Settings and

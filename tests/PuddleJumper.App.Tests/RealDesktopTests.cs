@@ -17,7 +17,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>A test that needs a person's desktop (issue #191): skipped in every ordinary run, and run by hand with <c>PJ_REAL_DESKTOP=1</c>.</summary>
 [AttributeUsage(AttributeTargets.Method)]

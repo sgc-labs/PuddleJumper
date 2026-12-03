@@ -24,7 +24,7 @@
   <!-- Tor's country lists are copied by ..\PuddleJumper.Publish.targets, imported below: the one place that owns them (build output and publish layout) -->
 
   <ItemGroup>
-    <InternalsVisibleTo Include="Midway.App.Tests" />
+    <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
   </ItemGroup>
 
   <ItemGroup>

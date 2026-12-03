@@ -5,7 +5,7 @@ using System.Windows;
 using Sgc.Core;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's settings window (issue #171): plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
 public sealed class SettingsWindowTests

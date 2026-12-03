@@ -8,7 +8,7 @@ using System.Windows;
 using System.Windows.Automation.Peers;
 using PjAbout = PuddleJumper.App.AboutWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's About window (issue #172): the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
 public sealed class PjAboutWindowTests

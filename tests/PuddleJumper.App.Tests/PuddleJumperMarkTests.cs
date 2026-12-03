@@ -11,10 +11,9 @@ using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using Path = System.Windows.Shapes.Path;
 using System.Xml.Linq;
-using Midway.App;
 using PjMark = PuddleJumper.App.PuddleJumperMark;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall (issue #172).</summary>
 public sealed class PuddleJumperMarkTests
@@ -226,15 +225,16 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void StoryboardRunsAtTheFrameRateOfMidwaysMarkAndNeverAnimatesMoreThanItDoes() => Sta.Run(() =>
     {
-        // as cheap to draw as Midway's: the same 20 frames a second, and fewer things moving each frame
+        // as cheap to draw as Midway's: the same 20 frames a second, and fewer things moving each frame. Midway's mark is another app's code, so what it
+        // does is written here as numbers (Midway's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
+        const int MidwayFrameRate = 20, MidwayThingsMoving = 35;
         PjMark m = PjMark.Create(still: false);
-        MidwayMark midway = MidwayMark.Create(still: false);
-        Assert.Equal(MidwayMark.FrameRate, PjMark.FrameRate);
+        Assert.Equal(MidwayFrameRate, PjMark.FrameRate);
         Assert.Equal(20, Timeline.GetDesiredFrameRate(m.Story!));
-        Assert.Equal(PjMark.CycleLength, MidwayMark.CycleLength);
+        Assert.Equal(TimeSpan.FromSeconds(12), PjMark.CycleLength);
         int Count(Storyboard s) => s.Children.Sum(t => t is ParallelTimeline p ? p.Children.Count : 1);
         Assert.Equal((10 * 2) + 3, Count(m.Story!));               // a fall and a sway for each flake, the craft's two ways, the glow
-        Assert.True(Count(m.Story!) < Count(midway.Story!));
+        Assert.True(Count(m.Story!) < MidwayThingsMoving);
         Assert.Equal(21, m.Story!.Children.Count);
         foreach (Timeline t in m.Story.Children.Take(20).Concat(m.Cycle!.Children)) { Assert.NotNull(Storyboard.GetTarget(t)); }
     });

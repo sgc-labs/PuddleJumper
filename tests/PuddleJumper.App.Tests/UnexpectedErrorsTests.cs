@@ -6,7 +6,7 @@ using System.Windows.Threading;
 using Sgc.TestSupport;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The last-resort guard (issue #207): an error nobody expected in a timer's callback or an async poll is caught, counted and said

@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using Sgc.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Windows' Settings &gt; Accessibility &gt; Text size (issue #191), in Puddle Jumper's windows: every window's text, boxes and mark follow the setting, at
+/// once, while the app runs. The setting itself (what is read, how it is held, the watcher) is the library's, tested in Sgc.Shell.Tests.
+/// </summary>
+[Collection("TextScale")]
+public sealed class TextScaleTests
+{
+    private static readonly Sgc.Core.SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private static PjMain ShownMain()
+    {
+        PjMain w = new();
+        w.Apply(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
+        return w;
+    }
+
+    [Fact]
+    public void WhenWindowsChangesTheSettingAWindowThatIsOpenFollowsWithoutBeingTouched() => Sta.Run(() =>
+    {
+        try
+        {
+            PjMain w = ShownMain();
+            Looks.ShowOutOfSight(w);
+            double headline = w.AHeadline.FontSize;
+            Assert.Equal(22, headline);
+            TextScale.Reader = () => 150;
+            TextScale.Refresh();   // what Windows' message, or its registry key changing, does
+            Assert.True(Sta.Until(() => Math.Abs(w.AHeadline.FontSize - 33) < 0.01), "the headline did not follow: " + w.AHeadline.FontSize);
+            TextScale.Reader = () => 100;
+            TextScale.Refresh();
+            Assert.True(Sta.Until(() => Math.Abs(w.AHeadline.FontSize - 22) < 0.01), "the headline did not come back: " + w.AHeadline.FontSize);
+            w.Close();
+        }
+        finally
+        {
+            TextScale.Reader = () => 100;
+            TextScale.Refresh();
+        }
+    });
+
+    [Fact]
+    public void EveryTextOnEveryWindowIsTheSettingTimesItsDesignedSize() => Sta.Run(() =>
+    {
+        foreach ((string name, Func<Window> make) in AllWindows())
+        {
+            Window plain = make();
+            List<double> designed = [.. Looks.Walk(plain).OfType<FrameworkElement>().Select(e => TextElementSize(e))];
+            plain.Close();
+            using (TextScale.Force(225))
+            {
+                Window big = make();
+                List<double> now = [.. Looks.Walk(big).OfType<FrameworkElement>().Select(e => TextElementSize(e))];
+                Assert.Equal(designed.Count, now.Count);
+                for (int i = 0; i < now.Count; i++)
+                {
+                    Assert.True(Math.Abs(now[i] - (designed[i] * 2.25)) < 0.02, name + ": element " + i + " has text " + now[i] + " but " + (designed[i] * 2.25) + " was expected");
+                }
+                big.Close();
+            }
+        }
+    });
+
+    private static double TextElementSize(FrameworkElement e) => (double)e.GetValue(System.Windows.Documents.TextElement.FontSizeProperty);
+
+    internal static IEnumerable<(string Name, Func<Window> Make)> AllWindows()
+    {
+        yield return ("Main", () => ShownMain());
+        yield return ("Settings", () => new PjSettings(Now, 0));
+        yield return ("About", () => new PjAbout(_ => null, System.IO.Path.GetTempPath(), () => true));
+        yield return ("Progress", () => new ProgressWindow());
+        yield return ("Question", () => new PuddleJumper.App.ConfirmWindow(PjSettings.RemoveQuestion, "Remove the proxy", "Keep it"));
+    }
+
+    [Fact]
+    public void TheTrayMenuFollowsTheSettingToo() => Sta.Run(() =>
+    {
+        using PuddleJumper.App.ShellTrayIcon tray = new();
+        tray.SetMenu([new Sgc.Core.TrayMenuItem("Open Puddle Jumper", Sgc.Core.TrayCommand.Open), new Sgc.Core.TrayMenuItem("Close Puddle Jumper", Sgc.Core.TrayCommand.Exit)], _ => { });
+        ContextMenu menu = tray.Menu!;
+        Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize, menu.FontSize);   // 12 at 100%: what WPF gives a menu, so nothing changes for most people
+        using (TextScale.Force(150)) { Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize * 1.5, menu.FontSize); }
+        using (TextScale.Force(225)) { Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize * 2.25, menu.FontSize); }
+    });
+
+    // ---- windows grow ----
+
+    [Fact]
+    public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack() => Sta.Run(() =>
+    {
+        double most = SystemParameters.WorkArea.Width * 0.92;
+        PjMain plain = ShownMain();
+        Assert.Equal(480, plain.Width);
+        Assert.Equal(400, plain.Height);
+        Assert.Equal(300, plain.MinHeight);
+        plain.Close();
+
+        using (TextScale.Force(225))
+        {
+            PjMain big = ShownMain();
+            Assert.Equal(Math.Min(480 * 1.625, most), big.Width, 0.5);
+            Assert.Equal(Math.Min(400 * 1.625, SystemParameters.WorkArea.Height * 0.92), big.Height, 0.5);
+            Assert.Equal(380, big.MinWidth);   // the narrowest it can be made is the same: the footer wraps there
+            Assert.True(big.MinHeight > 300);
+            // and it follows a change while open
+            using (TextScale.Force(100))
+            {
+                Assert.Equal(480, big.Width, 0.5);
+                Assert.Equal(400, big.Height, 0.5);
+            }
+            big.Close();
+        }
+    });
+
+    [Fact]
+    public void ASettingsWindowIsWiderAtBiggerTextSoItsNumberBoxesFit() => Sta.Run(() =>
+    {
+        using (TextScale.Force(225))
+        {
+            PjSettings w = new(Now, 0);
+            Looks.ShowOutOfSight(w);
+            Assert.True(w.Width > 460);
+            Assert.Equal(144, w.APeople.Width);   // 64 wide at 100%
+            w.Close();
+        }
+    });
+}

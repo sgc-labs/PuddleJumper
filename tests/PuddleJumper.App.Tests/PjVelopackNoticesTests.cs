@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using PjPack;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The Rust crates inside Velopack's own programs (<c>Update.exe</c>, the stub and the MSI library, #199), which Puddle Jumper's installer carries:

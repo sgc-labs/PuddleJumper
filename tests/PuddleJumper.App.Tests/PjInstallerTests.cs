@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PjPack;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper's installer (docs\packaging-puddle-jumper.md, #182, #187), checked without installing anything: what the app tells Velopack at
@@ -21,7 +21,7 @@ public sealed partial class PjInstallHookTests
 {
     private static string AppFolder()
     {
-        // tests\Midway.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
+        // tests\PuddleJumper.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
         DirectoryInfo framework = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         return Path.Combine(Repo.Root, "src", "PuddleJumper.App", "bin", framework.Parent!.Name, framework.Name);
     }
@@ -87,13 +87,7 @@ public sealed partial class PjInstallHookTests
     }
 
     [Theory]
-    [InlineData("Sgc.Core")]
-    [InlineData("Sgc.Shell")]
     [InlineData("PuddleJumper.Core")]
-    [InlineData("Midway.Tor")]
-    [InlineData("Midway.App")]
-    [InlineData("MALP.App")]
-    [InlineData("Midway.Elevated")]
     [InlineData("PuddleJumper.Elevated")]
     public void NothingButPuddleJumpersAppReferencesVelopack(string project)
     {

@@ -13,7 +13,7 @@ using Sgc.Core;
 using Sgc.Shell;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="AppShell"/> that can be tried without touching the real tray (issue #170).</summary>
 public sealed class TrayShellTests

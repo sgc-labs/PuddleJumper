@@ -3,7 +3,7 @@
 using System.IO;
 using Sgc.Core;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The words that are written in files and not shown by a window (the app's README, the facts file the sentences rest on, the logo notes

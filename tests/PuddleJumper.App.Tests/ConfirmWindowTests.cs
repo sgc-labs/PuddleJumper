@@ -8,7 +8,7 @@ using System.Windows.Controls.Primitives;
 using Sgc.Shell;
 using PjConfirm = PuddleJumper.App.ConfirmWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>The question Puddle Jumper asks in a window of its own, in place of Windows' message box (issue #196).</summary>
 public sealed class ConfirmWindowTests

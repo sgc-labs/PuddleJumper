@@ -15,7 +15,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Every Puddle Jumper window can be used without a mouse or without sight (issue #170, #169): each control has a name and a help

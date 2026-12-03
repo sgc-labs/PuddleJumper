@@ -9,7 +9,7 @@ using Sgc.Core;
 using Sgc.Shell;
 using PjTray = PuddleJumper.App.TrayIconImage;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper's tray icon: its own hand-drawn pixel maps with a health badge, crisp at the sizes Windows shows (16, 20, 24 and

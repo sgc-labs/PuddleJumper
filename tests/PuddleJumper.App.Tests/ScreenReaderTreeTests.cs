@@ -15,7 +15,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
 using Peer = System.Windows.Automation.Peers.AutomationPeer;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// What a screen reader is given (issue #191): each window's UI Automation tree, read the two ways it can be, from the program's own side

@@ -6,7 +6,7 @@ using System.Windows.Media;
 using Sgc.Core;
 using PjWindow = PuddleJumper.App.MainWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's main window shows what the proxy says, never more or less (issue #169). Built, never shown.</summary>
 public sealed class PuddleJumperWindowTests

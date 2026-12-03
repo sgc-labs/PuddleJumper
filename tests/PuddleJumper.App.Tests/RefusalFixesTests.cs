@@ -8,7 +8,7 @@ using Sgc.Core;
 using Sgc.Shell;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The button beside a refusal for a folder the person can change (issue #186): the installed copy when there is one, otherwise the download page,
@@ -101,7 +101,7 @@ public sealed class RefusalFixesTests : IDisposable
         string docs = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
         Assert.Contains("`Puddle Jumper.exe` (Velopack's launcher", docs, StringComparison.Ordinal);
         Assert.Equal("Puddle Jumper.exe", RefusalFixes.LauncherName);
-        Assert.Contains(RefusalFixes.LauncherName, File.ReadAllText(Repo.File("tests/Midway.App.Tests/PjInstallerTests.cs")), StringComparison.Ordinal);
+        Assert.Contains(RefusalFixes.LauncherName, File.ReadAllText(Repo.File("tests/PuddleJumper.App.Tests/PjInstallerTests.cs")), StringComparison.Ordinal);
     }
 
     [Fact]

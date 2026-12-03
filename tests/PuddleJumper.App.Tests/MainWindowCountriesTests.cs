@@ -5,7 +5,7 @@ using Sgc.Core;
 using Sgc.TestSupport;
 using PjMain = PuddleJumper.App.MainWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>The countries line in Puddle Jumper's main window (issue #184): there only while the proxy counts by country and has something to say.</summary>
 public sealed class MainWindowCountriesTests

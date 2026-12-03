@@ -11,7 +11,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;
 using PjSettings = PuddleJumper.App.SettingsWindow;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// How Puddle Jumper's windows look to people who need something other than the default (issue #170, #169): high contrast, 125 to 200

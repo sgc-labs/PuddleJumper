@@ -5,7 +5,7 @@ using System.IO;
 using System.Reflection;
 using Sgc.Core;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The built app carries Tor's country lists exactly when the repository has them (docs/geoip-lists.md): beside the proxy's program as
@@ -16,7 +16,7 @@ public sealed class GeoIpBuildOutputTests
 {
     private static string AppOutput()
     {
-        // tests\Midway.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
+        // tests\PuddleJumper.App.Tests\bin\<configuration>\<framework>\ names the configuration the app was built in too
         DirectoryInfo framework = new(AppContext.BaseDirectory.TrimEnd(Path.DirectorySeparatorChar));
         string path = Path.Combine(Repo.Root, "src", "PuddleJumper.App", "bin", framework.Parent!.Name, framework.Name);
         Assert.True(File.Exists(Path.Combine(path, "PuddleJumper.App.dll")), $"{path} was not built");

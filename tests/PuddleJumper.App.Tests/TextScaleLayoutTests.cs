@@ -1,0 +1,287 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Sgc.Core;
+using Sgc.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Bigger text (150 and 225 percent), on screens at 100, 150 and 200 percent scaling (issue #191): no window clips anything, whatever the
+/// combination; the main window's footer wraps at its narrowest with labels far longer than ours; and the program says it is per-monitor DPI aware (one shared manifest, #195).
+/// </summary>
+public sealed class TextScaleLayoutTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private static readonly SnowflakeReading Running = new()
+    {
+        State = ProxyState.Running,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        Version = "0.9.0",
+        DayConnections = 5,
+        PeriodConnections = 41,
+        DayKB = 350,
+        PeriodKB = 4600,
+    };
+
+    private static readonly int[] SmallSizes = [16, 20];
+
+    private const string LongLabel = "A label much longer than ours";
+
+    private static PjMain ShownMain()
+    {
+        PjMain w = new();
+        w.Apply(Running, DateTimeOffset.Now);
+        return w;
+    }
+
+    private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
+    {
+        yield return root;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            foreach (DependencyObject inner in Visuals(VisualTreeHelper.GetChild(root, i))) { yield return inner; }
+        }
+    }
+
+    /// <summary>The window's own area (what is inside its frame and title bar), which is what its content is laid out in.</summary>
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+
+    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
+
+    private static bool InsideScroller(DependencyObject e)
+    {
+        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p is ScrollViewer) { return true; }
+        }
+        return false;
+    }
+
+    /// <summary>Shows the window on a screen of that size and scale, and checks nothing is clipped, drawn off the window or left out.</summary>
+    private static void CheckNothingClipped(Window w, string where, double scale, Looks.Theme theme, double workWidth, double workHeight)
+    {
+        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
+        Looks.UseFluent(w, theme);
+        w.MaxHeight = workHeight;
+        Looks.ShowOutOfSight(w);
+        Size client = Frame(w).RenderSize;
+        Assert.True(w.ActualHeight <= workHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + workHeight + " tall");
+        Assert.True(w.ActualWidth <= workWidth + 0.5, where + ": the window is " + w.ActualWidth + " wide on a screen " + workWidth + " wide");
+
+        foreach (FrameworkElement e in Visuals(w).OfType<FrameworkElement>().Where(e => e.IsVisible && e is TextBlock or ButtonBase or TextBox))
+        {
+            Rect box = Box(e, w);
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": " + e.GetType().Name + " " + e.Name + " runs off the side (" + box + " in " + client + ")");
+            if (!InsideScroller(e))
+            {
+                Assert.True(box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, where + ": " + e.GetType().Name + " " + e.Name + " is cut off at the bottom (" + box + " in " + client + ")");
+            }
+        }
+
+        // the words inside a button are inside the button
+        foreach (ButtonBase b in Visuals(w).OfType<ButtonBase>().Where(b => b.IsVisible))
+        {
+            Rect outer = Box(b, w);
+            foreach (TextBlock t in Visuals(b).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+            {
+                Rect inner = Box(t, w);
+                Assert.True(inner.Left >= outer.Left - 0.5 && inner.Right <= outer.Right + 0.5 && inner.Top >= outer.Top - 0.5 && inner.Bottom <= outer.Bottom + 0.5,
+                    where + ": '" + t.Text + "' is cut off by its button (" + inner + " in " + outer + ")");
+            }
+        }
+
+        // a sentence that wraps has all its lines, and a scrolling area is on the keyboard's way exactly when it scrolls
+        foreach (TextBlock t in Visuals(w).OfType<TextBlock>().Where(t => t.IsVisible && t.TextWrapping == TextWrapping.Wrap && t.Text.Length > 0))
+        {
+            Assert.True(t.ActualHeight >= t.FontSize, where + ": '" + t.Text + "' has no room");
+        }
+        foreach (ScrollViewer s in Visuals(w).OfType<ScrollViewer>().Where(s => s.Name == "AScroll"))
+        {
+            Assert.Equal(s.ScrollableHeight > 0, s.IsTabStop);
+        }
+
+        // and it is really drawn: not a blank window
+        Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
+        Assert.True(px.NotBackground(Looks.Backdrop(theme), 0, 0, px.Width, px.Height) > 200, where + ": nothing is drawn");
+    }
+
+    /// <summary>The work areas of three real screens: 1366x768 at 100%, 1920x1080 at 150%, 2560x1440 at 200% (the taskbar taken off).</summary>
+    public static TheoryData<int, double, double, double> Combinations()
+    {
+        TheoryData<int, double, double, double> data = new();
+        foreach (int percent in new[] { 100, 150, 225 })
+        {
+            data.Add(percent, 1.0, 1366, 720);
+            data.Add(percent, 1.5, 1920 / 1.5, 1032 / 1.5);
+            data.Add(percent, 2.0, 2560 / 2.0, 1392 / 2.0);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Combinations))]
+    public void NoWindowClipsAnythingAtThatTextSizeOnThatScreen(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        {
+            string where = percent + "% text at " + (int)(scale * 100) + "% scaling, " + theme + ": ";
+            PjMain main = ShownMain();
+            CheckNothingClipped(main, where + "Main", scale, theme, workWidth, workHeight);
+            main.Close();
+
+            PjSettings settings = new(Now, 0);
+            settings.AProblem.Visibility = Visibility.Visible;
+            settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
+            settings.Close();
+
+            PjAbout about = new(_ => null, Path.GetTempPath(), () => true);
+            CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
+            about.Close();
+
+            PuddleJumper.App.ConfirmWindow question = new(PjSettings.RemoveQuestion, "Remove the proxy", "Keep it");
+            CheckNothingClipped(question, where + "Question", scale, theme, workWidth, workHeight);
+            question.Close();
+
+            PuddleJumper.App.ConfirmWindow notice = PuddleJumper.App.ConfirmWindow.Notice(PuddleJumper.App.RefusalFixes.CouldNotOpen);
+            CheckNothingClipped(notice, where + "Notice", scale, theme, workWidth, workHeight);
+            notice.Close();
+
+            ProgressWindow progress = new();
+            progress.End(new ElevatedResult(false, "It could not finish, so nothing was changed. Try again in a minute.", Undone: true));
+            CheckNothingClipped(progress, where + "Progress", scale, theme, workWidth, workHeight);
+            progress.Close();
+        }
+    });
+
+    [Fact]
+    public void ThePeopleBoxesInSettingsFitTheirBiggestNumberAtTheBiggestText() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(225);
+        PjSettings w = new(Now, 0);
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.APeople.Text = "88888";
+        w.AGB.Text = "88888";
+        w.ASpeed.Text = "88888";
+        w.ADay.Text = "28";
+        Looks.ShowOutOfSight(w);
+        foreach (TextBox box in new[] { w.APeople, w.AGB, w.ASpeed, w.ADay })
+        {
+            // the text's own width fits in the box, inside its padding and border, with no scrolling sideways
+            Rect last = box.GetRectFromCharacterIndex(box.Text.Length - 1, trailingEdge: true);
+            Assert.True(last.Right <= box.ActualWidth - box.Padding.Right - 1, box.Name + ": '" + box.Text + "' does not fit in " + box.ActualWidth);
+            Assert.Equal(0, box.HorizontalOffset);
+        }
+        w.Close();
+    });
+
+    // ---- the footer ----
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void TheMainWindowsFooterWrapsAtItsNarrowestWithLabelsFarLongerThanOurs(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        PjMain w = ShownMain();
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.Width = 380;   // MinWidth: the narrowest a person can make it
+        string label = percent == 100 ? LongLabel + " and then some more words after that" : LongLabel;   // each is more than one line at that text size
+        w.AAction.Content = label;
+        w.ASettings.Content = label;
+        w.AAbout.Content = label;
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(380, w.ActualWidth, 0.5);
+
+        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w);
+        double right = Frame(w).ActualWidth;
+        foreach ((string name, Rect box) in new[] { ("action", action), ("settings", settings), ("about", about) })
+        {
+            Assert.True(box.Right <= right + 0.5, name + " runs off the window (" + box + ", edge " + right + ")");
+            Assert.True(box.Bottom <= Frame(w).ActualHeight + 0.5, name + " is cut off at the bottom (" + box + ")");
+        }
+        Assert.False(action.IntersectsWith(settings) || action.IntersectsWith(about) || settings.IntersectsWith(about), "the buttons overlap");
+        // all the words are there: each button is as tall as its wrapped lines
+        foreach (Button b in new[] { w.AAction, w.ASettings, w.AAbout })
+        {
+            TextBlock text = Visuals(b).OfType<TextBlock>().Single();
+            Assert.True(text.ActualHeight > text.FontSize * 1.8, "'" + b.Name + "' did not wrap (" + text.ActualHeight + " tall)");
+            Rect inner = Box(text, w), outer = Box(b, w);
+            Assert.True(inner.Right <= outer.Right + 0.5 && inner.Bottom <= outer.Bottom + 0.5, b.Name + "'s words are cut off");
+        }
+        // the buttons are below the words on the left, not beside them
+        Assert.True(action.Top >= Box(w.AAbout, w).Bottom - 0.5 || settings.Top >= Box(w.AAbout, w).Bottom - 0.5, "the buttons did not go below");
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenTheyFitTheFooterIsOneLineWithTheButtonsFlushWithTheEnd() => Sta.Run(() =>
+    {
+        PjMain w = ShownMain();
+        Looks.UseFluent(w, Looks.Theme.Light);
+        Looks.ShowOutOfSight(w);   // 480 wide: room for all of it
+        Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), updated = Box(w.AUpdated, w);
+        Assert.Equal(action.Bottom, settings.Bottom, 0.5);   // one line
+        Assert.True(settings.Right < action.Left);
+        Assert.Equal(Frame(w).ActualWidth, action.Right, 0.5);   // flush with the end
+        Assert.True(updated.Right < settings.Left);
+        w.Close();
+    });
+
+    // ---- high contrast: what a real switch showed ----
+
+    [Fact]
+    public void InHighContrastThePausedRingAtTheSmallestSizeIsASolidLineOfTheTextColourNotAThinGreyBlur() => Sta.Run(() =>
+    {
+        // A real switch to Windows' high contrast (RealDesktopTests, 2 December 2026) showed the ring, one line 1.15 pixels wide, as dim
+        // grey at 16 and 20 pixels. Now it is wide enough for whole pixels of the text colour.
+        Color text = Colors.White, window = Color.FromRgb(0x20, 0x20, 0x20);
+        foreach (int size in SmallSizes)
+        {
+            BitmapSource icon = PuddleJumper.App.TrayIconImage.Render(SummaryLevel.Paused, new TrayLook(false, true, text, window, size));
+            byte[] bytes = new byte[size * size * 4];
+            icon.CopyPixels(bytes, size * 4, 0);
+            int solid = 0;
+            for (int i = 0; i < bytes.Length; i += 4)
+            {
+                if (bytes[i + 3] == 255 && bytes[i + 2] == text.R && bytes[i + 1] == text.G && bytes[i] == text.B) { solid++; }
+            }
+            // the mark of the program is solid text colour too, so count only the badge's own corner
+            int badge = 0;
+            for (int y = size / 2; y < size; y++)
+            {
+                for (int x = size / 2; x < size; x++)
+                {
+                    int i = ((y * size) + x) * 4;
+                    if (bytes[i + 3] == 255 && bytes[i + 2] == text.R && bytes[i + 1] == text.G && bytes[i] == text.B) { badge++; }
+                }
+            }
+            Assert.True(badge >= 8, size + " px: only " + badge + " pixels of the ring are the text colour in full (" + solid + " in the whole icon)");
+        }
+    });
+
+    // ---- per-monitor DPI ----
+
+    [Fact]
+    public void TheProgramDeclaresPerMonitorDpiAwarenessVersionTwoInTheProgramItself() => ProgramManifest.AssertDeclaresPerMonitorDpiAwarenessVersionTwo("PuddleJumper.App");
+
+    [Fact]
+    public void TheProgramStillRunsAsTheUserWhoStartsIt() => ProgramManifest.AssertRunsAsTheUserWhoStartsIt("PuddleJumper.App");
+
+    [Fact]
+    public void TheProgramUsesTheSharedManifestFile() => ProgramManifest.AssertUsesTheSharedManifestFile("PuddleJumper.App");
+}

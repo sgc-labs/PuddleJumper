@@ -6,7 +6,7 @@ using System.IO;
 using PjPack;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper removing itself after the proxy (issue #193): the plan, the command, and what is said. Nothing here starts a real installer.</summary>
 public sealed class AppUninstallTests

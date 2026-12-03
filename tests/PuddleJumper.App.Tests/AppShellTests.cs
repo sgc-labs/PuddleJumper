@@ -5,7 +5,7 @@ using System.IO;
 using Sgc.Core;
 using PuddleJumper.App;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// How Puddle Jumper starts and ends (issue #170), with no real window, tray or lock: one copy at a time, the window not shown when

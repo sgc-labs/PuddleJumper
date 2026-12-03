@@ -10,27 +10,11 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Sgc.Core;
 
-namespace Midway.App.Tests;
+namespace PuddleJumper.App.Tests;
 
-/// <summary>What one run of the .NET command line said.</summary>
-internal sealed record DotnetResult(int ExitCode, string Output);
-
-/// <summary>Runs the real <c>dotnet</c>, on the real projects, the way the release is made (docs\packaging-puddle-jumper.md).</summary>
-internal static class Dotnet
+/// <summary>Publishes Puddle Jumper the way its release is made (docs\packaging-puddle-jumper.md).</summary>
+internal static class PjPublish
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromMinutes(6);
-
-    /// <summary>The .NET command line this test run came from, else the user-level SDK the routine check uses.</summary>
-    public static string Exe { get; } = Find();
-
-    private static string Find()
-    {
-        string? host = Environment.GetEnvironmentVariable("DOTNET_HOST_PATH");
-        if (host is not null && File.Exists(host)) { return host; }
-        string user = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Microsoft", "dotnet", "dotnet.exe");
-        return File.Exists(user) ? user : "dotnet";
-    }
-
     /// <summary>
     /// Publishes Puddle Jumper for an installer into <paramref name="output"/>, with every build file under <paramref name="artifacts"/>, so nothing
     /// is written beside the projects (a test run must not leave files where the next build or BuildOutputTests would look).
@@ -43,44 +27,10 @@ internal static class Dotnet
             "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + artifacts, "-o", output, "--nologo", "--disable-build-servers", "-p:UseSharedCompilation=false", "-v:minimal",
             .. extra,
         ];
-        return Run(args);
-    }
-
-    /// <summary>The value of each named property as MSBuild evaluates it for the project (nothing is built).</summary>
-    public static Dictionary<string, string> Evaluate(string project, bool releasePublish, params string[] names)
-    {
-        List<string> args = ["msbuild", Repo.File(project), "-nologo", "-p:Configuration=Release", "-getProperty:" + string.Join(',', names)];
-        if (releasePublish) { args.Add("-p:ReleasePublish=true"); }
-        DotnetResult result = Run(args);
-        Assert.True(result.ExitCode == 0, result.Output);
-        using JsonDocument json = JsonDocument.Parse(result.Output);
-        return json.RootElement.GetProperty("Properties").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString() ?? string.Empty, StringComparer.Ordinal);
-    }
-
-    private static DotnetResult Run(List<string> args)
-    {
-        ProcessStartInfo start = new(Exe) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true, WorkingDirectory = Repo.Root };
-        foreach (string a in args) { start.ArgumentList.Add(a); }
-        // a nested build must not inherit the test run's own build settings
-        foreach (string key in start.Environment.Keys.Where(k => k.StartsWith("MSBUILD", StringComparison.OrdinalIgnoreCase) || k.StartsWith("VSTEST", StringComparison.OrdinalIgnoreCase)).ToList())
-        {
-            start.Environment.Remove(key);
-        }
-        start.Environment["DOTNET_NOLOGO"] = "1";
-        start.Environment["DOTNET_CLI_TELEMETRY_OPTOUT"] = "1";
-        start.Environment["MSBUILDDISABLENODEREUSE"] = "1";
-        using Process process = Process.Start(start)!;
-        Task<string> output = process.StandardOutput.ReadToEndAsync();
-        Task<string> errors = process.StandardError.ReadToEndAsync();
-        if (!process.WaitForExit(Limit))
-        {
-            process.Kill(entireProcessTree: true);
-            Assert.Fail("dotnet did not finish in " + Limit);
-        }
-        process.WaitForExit();   // the output streams are complete after this
-        return new DotnetResult(process.ExitCode, output.Result + errors.Result);
+        return Dotnet.Run(args);
     }
 }
+
 
 /// <summary>The proxy program and its licences a publish is given: the real ones when this checkout has built them, else stand-ins.</summary>
 /// <param name="Args">The properties that point the publish at them (none for the real ones).</param>
@@ -139,7 +89,7 @@ public sealed class PublishFixture : IDisposable
     public string Publish(string name, params string[] extra)
     {
         string output = Path.Combine(Scratch, name);
-        DotnetResult result = Dotnet.Publish(output, Artifacts, [.. Inputs.Args, .. extra]);
+        DotnetResult result = PjPublish.Publish(output, Artifacts, [.. Inputs.Args, .. extra]);
         Assert.True(result.ExitCode == 0, "dotnet publish failed:\n" + result.Output);
         return output;
     }
@@ -148,7 +98,7 @@ public sealed class PublishFixture : IDisposable
     internal (DotnetResult Result, string Output) PublishExpectingFailure(string name, params string[] args)
     {
         string output = Path.Combine(Scratch, name);
-        return (Dotnet.Publish(output, Artifacts, args), output);
+        return (PjPublish.Publish(output, Artifacts, args), output);
     }
 
     /// <inheritdoc />
@@ -349,7 +299,6 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Theory]
     [InlineData("src/PuddleJumper.App/PuddleJumper.App.csproj")]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj")]
-    [InlineData("src/Midway.Elevated/Midway.Elevated.csproj")]
     public void AReleasePublishIsSelfContainedSingleFileCompressedAndNotTrimmed(string project)
     {
         Dictionary<string, string> p = Dotnet.Evaluate(project, releasePublish: true,
@@ -382,7 +331,6 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
 
     [Theory]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj", "src/PuddleJumper.App/PuddleJumper.App.csproj", "Puddle Jumper")]
-    [InlineData("src/Midway.Elevated/Midway.Elevated.csproj", "src/Midway.App/Midway.App.csproj", "Midway")]
     public void HelpersFilePropertiesNameTheAppTheyBelongTo(string helper, string app, string product)
     {
         Dictionary<string, string> h = Dotnet.Evaluate(helper, releasePublish: false, "Product", "AssemblyTitle", "Description", "Company", "Version", "Copyright");
