@@ -1,0 +1,550 @@
+# Puddle Jumper design language
+
+Status: proposed, built and rendered in the gallery (issue #223). Applying it to the real windows is the next change (issue #230); nothing in the app uses it yet.
+
+The words and numbers here are not a second copy of anything. The colours and pairings in sections 3 and 4 are generated from `src/Sgc.Shell/Design/BrandLight.xaml`, `BrandDark.xaml` and `BrandContrast.cs`, the copy in section 11 is what the mock-ups in `tests/PuddleJumper.App.Tests/Design/` show, and the word budgets in section 10 are enforced by `WordBudgetTests`. If one of them changes, a test fails until this document says the same.
+
+## 1. What was wrong, and what this is
+
+The windows were stock Fluent with no brand colour, a plain header, and a paragraph of explanation under every control. They read as generic and wordy. The design language below fixes both with one idea each:
+
+- **Brand.** A calm, dark brand band at the top of every window, the logo's own blue and orange used once (a thin line under the band, a ring on the "working" emblem) and nowhere else, one large statement per window, and everything else quiet.
+- **Words.** Every window has a hard budget of words on show. Anything that explains goes behind a closed "Learn more" or an info glyph. The setup notice keeps its consent and its honesty: three short lines on show, the full account one click away.
+
+The built-in Fluent theme is only the base the controls are drawn on. Every control that matters is restyled, so nothing here depends on it.
+
+## 2. Brand character
+
+Calm, capable and kind. The app helps strangers get online, quietly, in the background. It should feel like a well made piece of infrastructure, not a toy and not a security product.
+
+| Is | Is not |
+|---|---|
+| Quiet, with one clear thing to look at | Busy, with every state shouting |
+| Dark band, light page (or dark page): a gate seen from outside | Neon, gradient everywhere, glass |
+| Plain words a beginner knows | Jargon, "the proxy", "the service", "the host" |
+| Honest: what is shared is one click away, always | Hiding the consent behind friendliness |
+| One slow breath while it works | Spinners, pulsing, anything that asks for attention |
+
+Signature elements, used the same way in every window:
+
+1. **The band.** The brand surface (`#1E2227` in light and dark), the app's mark and name on the left, the app's own links on the right, and a 3 px line along its bottom edge that runs from the logo's blue (`#338CED`) to its orange (`#E76624`).
+2. **The emblem.** A disc with a shape in it (the state is a shape as well as a colour) inside a thin ring in the same two brand colours when it is working. It is the only large graphic in a window.
+3. **The page.** A pale cool grey (light) or near black (dark) with white or slightly raised cards, so the band and the emblem are the only strong things.
+4. **The banner** (About only): the band made large, with the mark, the name, the version and a few faint stars, which is the one place decoration is allowed.
+
+The shared library holds no app's mark: each app passes its own mark to the band (`BrandHeader.Mark`). Midway and MALP take the same tokens, styles and controls and bring their own mark.
+
+## 3. Colour
+
+All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one dictionary swap changes every window. There are three dictionaries with the same keys: `BrandLight.xaml`, `BrandDark.xaml` and `BrandHighContrast.xaml`. `BrandTheme.Follow` swaps them when Windows' theme or high contrast changes.
+
+| Token | Light | Dark | High contrast |
+|---|---|---|---|
+| `Brand.Window` | #F3F5F8 | #14171B | Window |
+| `Brand.Card` | #FFFFFF | #1D2127 | Window |
+| `Brand.Well` | #E9EDF2 | #0F1215 | Window |
+| `Brand.Header` | #1E2227 | #1E2227 | Window |
+| `Brand.HeaderRim` | #2B3037 | #2B3037 | WindowText |
+| `Brand.HeaderHover` | #2B3037 | #2B3037 | Window |
+| `Brand.Text` | #14181D | #F2F4F6 | WindowText |
+| `Brand.TextSecondary` | #4A5461 | #A9B1BB | WindowText |
+| `Brand.TextDisabled` | #7C8591 | #6B737C | GrayText |
+| `Brand.HeaderText` | #F2F4F6 | #F2F4F6 | WindowText |
+| `Brand.HeaderMuted` | #A3A9AF | #A3A9AF | WindowText |
+| `Brand.AccentText` | #165CB8 | #6AADF5 | HotTrack |
+| `Brand.DangerText` | #B42828 | #FF8D8D | WindowText |
+| `Brand.Accent` | #1B66C9 | #4C9AF2 | Highlight |
+| `Brand.AccentHover` | #1757AE | #6AADF5 | Highlight |
+| `Brand.AccentPressed` | #124790 | #3C86DB | Highlight |
+| `Brand.OnAccent` | #FFFFFF | #0A1220 | HighlightText |
+| `Brand.Focus` | #1B66C9 | #79B6FF | Highlight |
+| `Brand.Ring` | Transparent | Transparent | WindowText |
+| `Brand.Border` | #D9DFE6 | #2D333B | WindowText |
+| `Brand.BorderControl` | #7A8594 | #7C8591 | WindowText |
+| `Brand.KnobOn` | #FFFFFF | #0A1220 | HighlightText |
+| `Brand.KnobOff` | #5A6472 | #C5CCD5 | WindowText |
+| `Brand.Good` | #1C7C45 | #3DBB78 | WindowText |
+| `Brand.Paused` | #5B6675 | #9AA5B4 | WindowText |
+| `Brand.Warning` | #9A5B00 | #E8A93A | WindowText |
+| `Brand.Problem` | #C23030 | #FF7B7B | WindowText |
+| `Brand.GoodTint` | #381C7C45 | #403DBB78 | Transparent |
+| `Brand.PausedTint` | #385B6675 | #409AA5B4 | Transparent |
+| `Brand.WarningTint` | #389A5B00 | #40E8A93A | Transparent |
+| `Brand.ProblemTint` | #38C23030 | #40FF7B7B | Transparent |
+| `Brand.Blue` | #338CED | #338CED | Highlight |
+| `Brand.Orange` | #E76624 | #E76624 | Highlight |
+| `Brand.Star` | #A3A9AF | #A3A9AF | Transparent |
+
+Notes:
+
+- **Surfaces.** `Window` is the page, `Card` is a raised card on it, `Well` is a sunken area (a disabled number box, a code block), `Header` is the band.
+- **Text.** `Text` for what a person reads, `TextSecondary` for notes and units, `TextDisabled` only for things that are off (it is exempt from contrast, as WCAG allows for disabled controls, and is never the only way to tell something is off).
+- **Two text accents.** `AccentText` (quiet buttons and Learn more) and `DangerText` (the removal buttons) are separate from the fills `Accent` and `Problem` because text needs 4.5 to 1 and a fill needs 3 to 1: the text versions are darker in light and lighter in dark.
+- **State.** `Good`, `Paused`, `Warning` and `Problem` are the four states. They are never the only signal: each has its own shape (circle, ring, triangle, diamond) and a word. The `*Tint` tokens are the faint halo behind the emblem and are decoration only.
+- **The brand pair.** `Blue` and `Orange` are the logo's colours and `Hairline` is the gradient between them. They are used for the line under the band, the ring on the working emblem and the progress bar's fill, and for nothing else.
+- **Stars.** `Star` is the faint dots on the About banner.
+
+### High contrast
+
+In a Windows high contrast theme the brand colours disappear. Every token in `BrandHighContrast.xaml` is a Windows system colour (the file has no colour of its own; a test fails if it ever gets one), so the window follows whichever theme the person chose:
+
+- surfaces are `Window`, text is `WindowText`, a link-like accent is `HotTrack`, the primary button is `Highlight` with `HighlightText`, disabled things are `GrayText`;
+- the band is a window-coloured bar with a `WindowText` line under it, the hairline is that one line, the tints, the halo, the stars and the shadows are gone;
+- the four states are all `WindowText` and differ only by shape and word, which is why the shapes exist;
+- borders are `WindowText`, one pixel, so every card and control has an edge.
+
+The gallery draws high contrast with a stand-in for Windows' "High contrast black" colours (the real theme cannot be switched on from a test); it is the `-high-contrast` set of pictures.
+
+## 4. Contrast
+
+Every pairing the design uses is listed in `BrandContrast.Pairings` and checked by `BrandTokenTests` for light and for dark (text 4.5 to 1 or better, shapes a person must see 3 to 1 or better, WCAG 2.2). The table is generated from the same dictionaries the tests read, so it cannot drift.
+
+| Drawn | On | Used for | Light | Dark | Needs |
+|---|---|---|---|---|---|
+| `Text` #14181D / #F2F4F6 | `Window` #F3F5F8 / #14171B | body text on the window | 16.32 | 16.31 | 4.5 |
+| `Text` #14181D / #F2F4F6 | `Card` #FFFFFF / #1D2127 | body text on a card | 17.82 | 14.66 | 4.5 |
+| `Text` #14181D / #F2F4F6 | `Well` #E9EDF2 / #0F1215 | text in a sunken area | 15.16 | 17.04 | 4.5 |
+| `TextSecondary` #4A5461 / #A9B1BB | `Window` #F3F5F8 / #14171B | notes and units on the window | 7.04 | 8.30 | 4.5 |
+| `TextSecondary` #4A5461 / #A9B1BB | `Card` #FFFFFF / #1D2127 | notes and units on a card | 7.69 | 7.46 | 4.5 |
+| `TextSecondary` #4A5461 / #A9B1BB | `Well` #E9EDF2 / #0F1215 | notes in a sunken area | 6.54 | 8.67 | 4.5 |
+| `AccentText` #165CB8 / #6AADF5 | `Window` #F3F5F8 / #14171B | quiet buttons and Learn more on the window | 5.90 | 7.63 | 4.5 |
+| `AccentText` #165CB8 / #6AADF5 | `Card` #FFFFFF / #1D2127 | quiet buttons and Learn more on a card | 6.45 | 6.86 | 4.5 |
+| `DangerText` #B42828 / #FF8D8D | `Window` #F3F5F8 / #14171B | removal buttons on the window | 5.87 | 8.09 | 4.5 |
+| `DangerText` #B42828 / #FF8D8D | `Card` #FFFFFF / #1D2127 | removal buttons on a card | 6.41 | 7.27 | 4.5 |
+| `OnAccent` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | primary button label | 5.54 | 6.44 | 4.5 |
+| `OnAccent` #FFFFFF / #0A1220 | `AccentHover` #1757AE / #6AADF5 | primary button label, hovered | 6.97 | 7.95 | 4.5 |
+| `OnAccent` #FFFFFF / #0A1220 | `AccentPressed` #124790 / #3C86DB | primary button label, pressed | 9.01 | 5.02 | 4.5 |
+| `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header | 14.50 | 14.50 | 4.5 |
+| `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | header links | 6.74 | 6.74 | 4.5 |
+| `Accent` #1B66C9 / #4C9AF2 | `Window` #F3F5F8 / #14171B | primary button and switch on the window | 5.07 | 6.17 | 3 |
+| `Accent` #1B66C9 / #4C9AF2 | `Card` #FFFFFF / #1D2127 | primary button and switch on a card | 5.54 | 5.55 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | edge of a control on the window | 3.43 | 4.81 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card | 3.74 | 4.33 | 3 |
+| `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area | 3.18 | 5.03 | 3 |
+| `Focus` #1B66C9 / #79B6FF | `Window` #F3F5F8 / #14171B | keyboard focus ring on the window | 5.07 | 8.52 | 3 |
+| `Focus` #1B66C9 / #79B6FF | `Card` #FFFFFF / #1D2127 | keyboard focus ring on a card | 5.54 | 7.66 | 3 |
+| `Good` #1C7C45 / #3DBB78 | `Window` #F3F5F8 / #14171B | working shape on the window | 4.78 | 7.34 | 3 |
+| `Good` #1C7C45 / #3DBB78 | `Card` #FFFFFF / #1D2127 | working shape on a card | 5.23 | 6.60 | 3 |
+| `Paused` #5B6675 / #9AA5B4 | `Window` #F3F5F8 / #14171B | not helping shape on the window | 5.34 | 7.20 | 3 |
+| `Paused` #5B6675 / #9AA5B4 | `Card` #FFFFFF / #1D2127 | not helping shape on a card | 5.83 | 6.48 | 3 |
+| `Warning` #9A5B00 / #E8A93A | `Window` #F3F5F8 / #14171B | warning shape on the window | 4.97 | 8.70 | 3 |
+| `Warning` #9A5B00 / #E8A93A | `Card` #FFFFFF / #1D2127 | warning shape on a card | 5.43 | 7.83 | 3 |
+| `Problem` #C23030 / #FF7B7B | `Window` #F3F5F8 / #14171B | not working shape on the window | 5.11 | 7.17 | 3 |
+| `Problem` #C23030 / #FF7B7B | `Card` #FFFFFF / #1D2127 | not working shape on a card | 5.59 | 6.44 | 3 |
+| `KnobOn` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | switch knob when on | 5.54 | 6.44 | 3 |
+| `KnobOff` #5A6472 / #C5CCD5 | `Well` #E9EDF2 / #0F1215 | switch knob when off, in a sunken area | 5.10 | 11.61 | 3 |
+| `KnobOff` #5A6472 / #C5CCD5 | `Card` #FFFFFF / #1D2127 | switch knob when off, on a card | 6.00 | 9.99 | 3 |
+| `Blue` #338CED / #338CED | `Header` #1E2227 / #1E2227 | the hairline's blue end on the header | 4.66 | 4.66 | 3 |
+| `Orange` #E76624 / #E76624 | `Header` #1E2227 / #1E2227 | the hairline's orange end on the header | 4.82 | 4.82 | 3 |
+
+The brand blue and orange are not text colours and are not asked to be: they sit on the band, where they have more than 3 to 1, and as a line they carry no information a word does not also carry. High contrast has no table: its pairs are Windows' own, and Windows checks them.
+
+## 5. Type
+
+Segoe UI Variable Text where Windows has it (Windows 11), Segoe UI otherwise (`Brand.Font.Text`, with `Brand.Font.Display` for large sizes). Sizes are at Windows' 100 percent text size; every text style hands its size, line height and widths to `TextScale`, so all of them follow Windows' Text size setting and the layout grows with them.
+
+| Style (`Brand.Style.Text.*`) | Size / line | Weight | Used for |
+|---|---|---|---|
+| `Hero` | 28 / 34 (Display face) | Semibold | the one headline of a window |
+| `Numeric` | 32 / 36 (Display face) | Semibold, tabular figures | the figure in a tile |
+| `Title` | 20 / 26 | Semibold | a dialog's question, "Settings" |
+| `Subtitle` | 16 / 22 | Regular | the step in the progress window |
+| `Body` | 14 / 20 | Regular | everything a person reads first |
+| `Secondary` | 13 / 18 | Regular | notes behind a disclosure, units |
+| `Caption` | 12 / 16 | Regular | "Updated 10:42", legal text |
+| `Section` | 13 / 18 | Semibold | the small heading above a group |
+| `Label` | the control's own | Regular | text inside a button: wraps and is centred |
+
+Rules: one size step between neighbours at most; sentence case everywhere; no all capitals; no italics; a window has at most one `Hero` and the page never has more than three sizes on it.
+
+## 6. Spacing, radius and elevation
+
+**Spacing** is a 4 point grid: `Brand.Space.1` to `.7` are 4, 8, 12, 16, 24, 32 and 48. Windows have a 28 px side gutter (`Brand.Gutter`); a card's rows have 20 px; the footer bar is 16 px high on each side of its buttons. The smallest control is 36 px high (`Brand.Size.Control`).
+
+**Radius.** `Small` 6 (a tooltip), `Control` 8 (a button, a text box), `Card` 12 (a card, a tile, a menu), `Pill` 999 (a switch). Nothing else.
+
+**Elevation** has three levels and no more:
+
+| Level | What | How |
+|---|---|---|
+| 0 | the page | none |
+| 1 | a card or tile | a 1 px `Border` line, and a shadow of blur 18, depth 3, opacity `Brand.ShadowOpacity` (0.10 light, 0.35 dark, 0 in high contrast) |
+| 2 | a menu, a tooltip | a slightly deeper shadow (depth 4), with a `BorderControl` line |
+
+Dialogs are not elevated: they are windows, and Windows draws their shadow.
+
+## 7. Motion
+
+The family has one motion: **the breath**. While the state is Good, the halo behind the emblem eases between its resting size and 6 percent larger, and between full strength and 55 percent, over 2.6 seconds each way (`BrandMotion.Breathe`, a sine ease). Nothing else moves except what Windows moves (a disclosure opening, a focus change).
+
+Rules:
+
+- It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
+- It stops while the window is not shown, and when the state is not Good. A paused, warned or failed emblem never moves.
+- No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region).
+- No transitions on buttons beyond colour; no slides, no fades of whole windows.
+
+## 8. Icons
+
+Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise (`Brand.Font.Icon`). Icons are used for four things only: the info glyph (U+E946), the disclosure chevron, the title bar's own buttons (Windows draws them) and the tray menu's tick. Every icon has an accessible name on its control; none stands alone. The four state shapes are drawn as vector shapes, not font glyphs, so they never depend on a font. The app's mark is the app's own picture and is drawn once, in the band.
+
+## 9. Components
+
+All in `src/Sgc.Shell/Design/`, shown in the `components-*.png` pictures.
+
+| Component | Style or class | Notes |
+|---|---|---|
+| Window | `Brand.Style.Window` | page colour, text colour, font |
+| Brand band | `BrandHeader`, `Brand.Style.Header` | mark, name, links; 3 px hairline |
+| Banner | `Brand.Style.Banner` | the band, large, with stars (About) |
+| Status hero | `StatusHero`, `Brand.Style.Hero` | emblem, headline, one line; polite live region; the name a screen reader hears is "headline. line", the item status is the level in words |
+| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections, Today, 350 KB" |
+| Card | `Brand.Style.Card` | elevation 1 |
+| Primary button | `Brand.Style.Button.Primary` | one per window, the safe choice; accent fill |
+| Secondary button | `Brand.Style.Button.Secondary` | an outline |
+| Quiet button | `Brand.Style.Button.Quiet` | text only, accent text |
+| Quiet danger button | `Brand.Style.Button.QuietDanger` | text only, danger text; the removal buttons |
+| Header button | `Brand.Style.Button.Header` | a link on the band |
+| Switch | `Brand.Style.Switch` | a check box drawn as a switch; 36 px high |
+| Number box | `Brand.Style.TextBox` | right aligned numbers, 8 px radius, visible edge |
+| Progress bar | `Brand.Style.ProgressBar` | filled with the hairline |
+| Disclosure | `Brand.Style.Disclosure` | an expander with a quiet "Learn more" header, closed by default |
+| Info glyph | `Brand.Style.InfoGlyph` | a 32 px toggle that opens a note beside its control |
+| Footer bar | `Brand.Style.FooterBar`, `Brand.Style.Divider` | where the buttons live, always in view |
+| Menu | `Brand.Style.ContextMenu`, `.MenuItem`, `.MenuSeparator` | the tray menu |
+
+Every control keeps the repository's accessibility rules: an accessible name and help text on each, a visible focus ring (`Brand.Focus`, 2 px, 3 to 1 on every surface), scrolling content with the buttons always in view, button rows in a wrapping panel, errors in a read-only text box with a live setting.
+
+## 10. Word budget
+
+A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and fails if one goes over.
+
+| Window | Budget | Mock-up now | Behind a disclosure |
+|---|---|---|---|
+| Main, not set up | 18 | 17 | Learn more (25 words) |
+| Main, ready | 30 | 30 | Learn more (9 words) |
+| Main, helping | 26 | 25 | Learn more (9 words) |
+| Main, paused | 30 | 28 | Learn more (23 words) |
+| Main, warning | 34 | 32 | Learn more (25 words) |
+| Main, problem | 30 | 29 | Learn more (21 words) |
+| Settings | 60 | 52 | an info glyph beside each setting (79 words) |
+| Setup notice | 60 | 55 | "Exactly what is shared" (the full account, 164 words) |
+| About | 34 | 32 | "Legal, and what is shared" (120 words) |
+| Remove question | 28 | 23 | Learn more (26 words) |
+| Progress: working | 8 | 4 | none |
+| Progress: done | 4 | 2 | none |
+| Progress: failed | 20 | 16 | none |
+| Tray menu and note | 48 | 44 | none (a menu) |
+| Installer readme page | 90 | 78 | none (a plain text page) |
+
+For comparison, the windows today carry a sentence under almost every control and a paragraph or two of explanation on the setup notice, the main window and Settings.
+
+Rules that make the budget hold:
+
+1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why.
+2. No sentence under a control. A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
+3. Never explain a button that is named after what it does.
+4. The reason, the history and the detail go behind "Learn more", which is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
+5. The setup notice is the one place that may not hide its substance. It keeps the consent (who connects, what they can see, that you never see what they send, how many at once, that it starts with Windows, that it can be paused or removed) in three short lines that are always on show, and puts the exact wording one click away.
+
+## 11. The windows
+
+Sketches are 56 columns wide and not to scale. `[ x ]` is a button, `( o )` the emblem, `v` a disclosure chevron, `(i)` an info glyph. Every visible string is quoted. Strings not quoted are in the pictures only as symbols.
+
+Vocabulary, for every string: Puddle Jumper is the thing that shares, and nothing says "the proxy" to a person. The buttons are Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Settings, "Remove Puddle Jumper…" and "Remove sharing but keep the app…".
+
+### 11.1 Main window
+
+```
++----------------------------------------------------+
+| [mark] Puddle Jumper                Settings  About | <- band (dark), links at the end
++====================================================+ <- 3 px blue-to-orange line
+|                      ( o )                          | <- emblem: shape and colour = state
+|                 Helping 3 people                    | <- hero headline, 28/34, one line
+|            Waiting for someone to connect.          | <- one line, 15/22, only when it helps
+|   +-------------------+  +-------------------+      |
+|   | Today             |  | Since 1 Dec       |      | <- two tiles, number first
+|   | 5                 |  | 41                |      |
+|   | connections·350 KB|  | connections·4.6 MB|      |
+|   +-------------------+  +-------------------+      |
+|   Learn more v                                      | <- closed
++----------------------------------------------------+
+| Updated 10:42                     [ Pause sharing ] | <- footer bar: time, and the one action
++----------------------------------------------------+
+```
+
+Always on screen: the band (name, Settings, About; before set-up only About), the hero, and the footer with the one button the state offers. The two figures show once Puddle Jumper is set up. The window has no other buttons, no paragraph, no table.
+
+The hero's emblem: circle (Good), ring (Paused), triangle (Warning), diamond (Problem); the tint and halo follow the state; only Good breathes.
+
+#### States and their exact copy
+
+Headline is at most five words; the line is at most eight; the button is the one the status offers. "Learn more" is closed in every state.
+
+| State | Shape | Headline | Line | Button | Behind Learn more |
+|---|---|---|---|---|---|
+| Not set up | ring | Not set up yet | Help people get past internet censorship. | Set up | Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts. |
+| Looking (no answer yet) | ring | Looking… | It will be a moment. | none | If this takes more than a minute, close Puddle Jumper and open it again. |
+| Starting | ring | Starting up | This can take a few minutes. | Pause sharing | It can take a few minutes to find out whether it can help anyone. |
+| Ready | circle | Ready to share | Waiting for someone to connect. | Pause sharing | Your network suits every kind of visitor. Version 0.9.0 |
+| Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network suits every kind of visitor. Version 0.9.0 |
+| Paused by you | ring | Paused | Continue when you are ready. | Continue sharing | Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself. |
+| Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | none | none |
+| Paused, data limit used | ring | Paused for now | The data limit is used up. | none | It continues by itself when a new period starts. |
+| Switched off | ring | Switched off | Switch it on to share again. | Switch sharing on | Windows asks for your permission first. |
+| Did not stay on | diamond | Did not stay on | Start it again. | Start sharing | If this keeps happening, open About and press Save a support report. |
+| Not running | diamond | Not running | Start it to share again. | Start sharing | If this keeps happening, open About and press Save a support report. |
+| Warning, with people | triangle | Helping 3 people | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
+| Warning, none | triangle | Sharing, with a warning | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
+| Fewer kinds of visitor | triangle | Ready, with a limit | You can help some people, not everyone. | Pause sharing | Some home routers do this. |
+| Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you. |
+| Unknown state | diamond | Needs an update | Update Puddle Jumper. | none | This version does not know what Puddle Jumper reported. |
+
+Figures. "Today" and "Since 1 Dec" (the date the period started; "This period" when there is none) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections that finished, and the data that passed through." The footer's "Updated 10:42" is the time of the reading.
+
+Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, the two-line totals text, and the version. Moved out of the window entirely: nothing a person needs to act on.
+
+### 11.2 Settings
+
+```
++----------------------------------------------------+
+| Puddle Jumper settings                      - [] x  |  <- title bar in the band colour
++----------------------------------------------------+
+|  Settings                                           |  <- Title 20/26
+|  Limits                                             |  <- Section
+|  +------------------------------------------------+ |
+|  | [on ] Limit people at once        [ 10 ] people (i)|
+|  |------------------------------------------------| |
+|  | [on ] Limit data each month       [ 50 ] GB     (i)|
+|  |        Month starts on day        [  1 ]           |
+|  |        [off] Spread it across the month      (i)|
+|  |------------------------------------------------| |
+|  | [off] Limit speed                 [ 20 ] Mbit/s (i)|
+|  |------------------------------------------------| |
+|  | [on ] Pause on battery                           | |
+|  +------------------------------------------------+ |
+|  Privacy                                            |
+|  | [on ] Keep logs                               (i)|
+|  |       Delete logs…                               |
+|  Countries                                          |
+|  | Country counts                         On     (i)|
+|  Remove                                             |
+|  Remove sharing but keep the app…                   |  <- quiet danger buttons
+|  Remove Puddle Jumper…                              |
++----------------------------------------------------+
+|                              [ Cancel ]  [ Save ]   |  <- footer bar, always in view
++----------------------------------------------------+
+```
+
+The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it).
+
+Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbit/s; Pause on battery; Privacy; Keep logs; Delete logs…; Countries; Country counts, On (or Off, or Checking…); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Cancel; Save.
+
+Behind the glyphs (all closed):
+
+| Glyph | Note |
+|---|---|
+| Limit people at once | The most people who can use it at the same time. |
+| Limit data each month | Sent and received count together. 1 GB is 1,000,000,000 bytes. |
+| Spread it across the month | It stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight. |
+| Limit speed | The fastest it may send, in megabits a second. |
+| Keep logs | Short notes for working out why something went wrong. Turn this off and none are written. |
+| Country counts | Adds or updates the list of countries. Windows asks for your permission first. |
+
+The same sentences as help text (for a screen reader) stay on the controls; the removal buttons' help text keeps "Asks you to confirm … Windows asks your permission first". Problems (a number out of range, a failed save) appear in the existing read-only error box above the footer, with a live setting, not in a dialog.
+
+### 11.3 Setup notice
+
+```
++----------------------------------------------------+
+| [mark] Puddle Jumper                                |  <- band, no links
++====================================================+
+|  Set up Puddle Jumper?                              |  <- Title
+|  People whose internet is censored will connect      |
+|  through this PC.                                   |
+|  They can see this PC's network address. What they  |
+|  send passes through, and you never see it.         |
+|  Up to 10 at once. It starts with Windows. Pause or |
+|  remove it any time.                                |
+|  Exactly what is shared v                           |  <- closed
++----------------------------------------------------+
+|                           [ Cancel ]  [ Set up ]    |
++----------------------------------------------------+
+```
+
+On show (three lines, 55 words including buttons):
+
+1. Set up Puddle Jumper?
+2. People whose internet is censored will connect through this PC.
+3. They can see this PC's network address. What they send passes through, and you never see it.
+4. Up to 10 at once. It starts with Windows. Pause or remove it any time.
+
+Behind "Exactly what is shared" (closed; the whole of today's notice, in the same words, so nothing is lost):
+
+1. Puddle Jumper uses Snowflake, a small program from the Tor Project. Someone whose internet is censored connects through your internet connection for a little while, then moves on.
+2. People you help can see this PC's network address. So can the Tor Project's servers Snowflake talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.
+3. What people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you.
+4. It starts with 10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings.
+5. Sharing starts by itself a short while after Windows starts, whether or not Puddle Jumper is open. To stop it for now, press Pause sharing. To take it off this PC, open Settings and choose Remove.
+6. Windows will ask for your permission next.
+
+Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.") and Set up (the main button; "Sets up Puddle Jumper as described above. Windows asks your permission next."). The consent is not reduced: line 3 says the address is visible and the data is not seen, line 4 says the number, the start with Windows and how to stop it, and the disclosure carries the Tor Project, Google and BlackBerry detail. The "10" in line 4 is the default people limit and is read from it, not typed.
+
+### 11.4 Setup progress
+
+```
++----------------------------------------------------+
+| Puddle Jumper: setting up                  - [] x   |
++----------------------------------------------------+
+|  Setting the speed limit                            |  <- the step, 16/22, a live region
+|  [=========-------------------------------------]   |  <- hairline progress
++----------------------------------------------------+
+```
+
+Working: the step as the helper reports it, in one sentence, and the bar; no buttons (nothing the keyboard could do). Done: the Good emblem, "Done", and Close. Failed: the Problem emblem, "It did not finish", "Something went wrong, so the changes were put back. Try again.", and Close (plus Fix it when the helper offers a fix). The title bar text is "Puddle Jumper: setting up", "Puddle Jumper: done" and "Puddle Jumper: it did not finish".
+
+### 11.5 About
+
+```
++----------------------------------------------------+
+|   .       *          [mark]        .      *         |  <- banner: stars, mark, name, version
+|                   Puddle Jumper                     |
+|                    Version 0.9.0                    |
++====================================================+
+|   Shares a little of this PC's internet with        |
+|   people whose own is censored.                     |
+|        Licence   Source code   Other software       |  <- quiet buttons
+|              [ Save a support report ]              |
+|        Legal, and what is shared v                  |  <- closed
++----------------------------------------------------+
+|                                        [ Close ]    |
++----------------------------------------------------+
+```
+
+Exact copy on show: Puddle Jumper; Version 0.9.0; "Shares a little of this PC's internet with people whose own is censored."; Licence; Source code; Other software; Save a support report; Legal, and what is shared; Close.
+
+Behind "Legal, and what is shared": the copyright and no-warranty line, the "People you help can see this PC's network address…" account (the same two sentences as the setup notice's disclosure), and "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." The buttons' help text (what each opens) stays; the accessible name of Licence stays "Licence: the GNU General Public License, version 3 or later" and of Save a support report keeps "a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it". The save box opens in Documents.
+
+### 11.6 Confirm dialogs
+
+```
++----------------------------------------------------+
+| Puddle Jumper                              - [] x   |
++----------------------------------------------------+
+|  Remove sharing from this PC?                       |  <- Title
+|  Anyone using it is disconnected, and its files and |
+|  totals are deleted.                                |
+|  Learn more v                                       |  <- closed
++----------------------------------------------------+
+|                    [ Remove sharing ] [ Keep it ]   |  <- the safe one is the main button
++----------------------------------------------------+
+```
+
+The safe choice is the primary button and holds the keyboard: Enter and Escape both press it. The two buttons say what they do, never Yes and No.
+
+| Dialog | Question | Line | Learn more | Buttons |
+|---|---|---|---|---|
+| Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
+| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected. | Its files and totals are deleted. If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
+| Delete logs | Delete the logs? | They are the short notes kept for working out what went wrong. | This cannot be undone. Windows asks for your permission first. | Delete logs, Keep them |
+| Update the country lists | Update the country lists? | It adds or updates the list of countries used for counts. | Windows asks for your permission first. | Update, Not now |
+
+The first row is in the mock-up and is word-for-word from the existing strings. The other three keep the facts of the existing confirmations (what happens, that Windows asks) and are shorter; the application phase checks each against the existing wording before it replaces it.
+
+### 11.7 Tray menu, tooltip and notifications
+
+```
++------------------------------+
+|  Open Puddle Jumper          |
+|  Pause sharing               |  <- the one the status offers: Start sharing, Pause sharing,
+|  Settings                    |     Continue sharing or Switch sharing on
+|  About Puddle Jumper         |
+|  ---------------------------- |
+|  [x] Start when I sign in to Windows
+|  Close Puddle Jumper         |
++------------------------------+
+```
+
+Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
+
+Notifications (each at most one line):
+
+| When | Text |
+|---|---|
+| Closed to the tray | Still here in the tray. Sharing carries on by itself. |
+| Start with Windows on | Puddle Jumper will start in the tray when you sign in to Windows. |
+| Start with Windows off | Puddle Jumper will not start by itself any more. |
+| Not the account that set it up | Only the Windows account that set up sharing can do that. |
+| Not set up | Sharing is not set up on this PC yet. |
+| Not running | Sharing is not running, so there is nothing to pause or continue. |
+| Refused | Sharing cannot do that in its current state. |
+| Anything else | Windows did not take that. Try again in a moment. |
+
+### 11.8 Installer text pages
+
+The installer's pages are plain text pages of a Windows Installer package: they cannot hold a disclosure or a button of ours, so they are held to a smaller budget (90 words) and say only what a person must know before installing. The package's licence page is the licence text and does not change.
+
+Readme page (`tools/PjPack/InstallerReadme.txt`), new copy, 78 words:
+
+> Puddle Jumper shares a little of this PC's internet with people whose own is censored.
+>
+> This installs it for everyone who uses this PC. Windows may ask for permission first.
+>
+> Sharing runs by itself in the background once you set it up, even when Puddle Jumper is closed. Uninstalling Puddle Jumper does not stop or remove it.
+>
+> To remove both, open Puddle Jumper, press Settings, then Remove Puddle Jumper. If you uninstalled it already, install it again first.
+
+It keeps the one thing that must not be lost: uninstalling the app leaves sharing running, and how to remove both. The longer "or remove sharing first" route is left out because Settings offers it by name; the release notes keep it.
+
+## 12. The title bar
+
+`BrandTitleBar.Apply(window, mode, hideTitle)` colours a window's own title bar with the brand surface so it and the band read as one (Windows 11, build 22000 and later; older Windows and high contrast keep Windows' title bar). It sets only colours: the buttons, the keyboard handling (Alt+Space) and the screen reader behaviour are Windows'. With `hideTitle: true` the title bar's text is drawn in the bar's colour for windows whose band already says the name; the window keeps its `Title` for the taskbar and for screen readers.
+
+Used with hide for the main window, the setup notice and About (which have the band or the banner), and without for Settings, the confirm dialogs and the progress window (which have no band, so the title bar shows its title).
+
+## 13. The gallery and the tests
+
+Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
+
+- `DesignGalleryTests` draws every component (`components`), the main window in six states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
+- `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
+- `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
+- `WordBudgetTests`: the budgets in section 10.
+- The existing `DependencyRuleTests`, `AssetOwnershipRules` and `WindowLookTests` stay green: the shared library names no app's asset, and the new files are in a subfolder the colour scan of the windows does not read (the colours are tokens by design).
+
+The pictures in `docs/design/`:
+
+| Picture | Shows |
+|---|---|
+| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, helping, paused, warning, problem |
+| `settings-light.png`, `-dark.png`, `-high-contrast.png` | Settings, notes closed and open |
+| `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | setup notice (closed and open), About (closed and open), the removal question, progress (working, done, failed) |
+| `tray-light.png`, `-dark.png`, `-high-contrast.png` | the tray menu, tooltip and note |
+| `components-light.png`, `-dark.png`, `-high-contrast.png` | every component and the palette |
+
+## 14. Applying it (issue #230)
+
+Per window, what the application phase changes. Each is its own commit and issue where it is large; every one keeps the window's accessibility (names, help text, live regions, focus order) and its tests, and updates the tests that assert the old words.
+
+**All windows.** Merge `Brand.xaml` in `App.xaml`, call `BrandTheme.Follow` once at start, set `Style="{StaticResource Brand.Style.Window}"`, call `BrandTitleBar.Apply`. Replace every "the proxy" with the vocabulary in section 11. Replace hard-coded colours, sizes and thicknesses with tokens.
+
+- **MainWindow.** Band with the app's mark, name, Settings and About; `StatusHero` fed by `SnowflakeSummary` (headline, one line, level); two `StatTile`s replacing the totals text; the footer bar holds "Updated" and the one action; everything else (`NextStep` beyond one line, the version, the explanation) into one `Brand.Style.Disclosure` named Learn more. Shorten the summary's headlines to the table in 11.1 (they are shared with the tray tooltip, so the tray follows).
+- **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box.
+- **SetupNoticeWindow.** Band, the three lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the three short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
+- **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").
+- **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a support report secondary; the legal text behind a disclosure.
+- **ConfirmWindow.** Question, one line, Learn more, two buttons with the safe one primary and holding Enter and Escape.
+- **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `AppShell.ClosedToTrayNote`).
+- **Installer.** Replace `tools/PjPack/InstallerReadme.txt` with the copy in 11.8 and update the tests that assert it.
+- **Midway and MALP.** Take the same files from the shared library, pass their own mark to the band, and write their own copy to the same budgets.
+
+Before the application phase starts: run the gallery with `PJ_DESIGN_OUT` to see the target, and check each new string against the code that produces the old one (some states in 11.1 are new combinations of states the code already reports).
+
+## 15. Decisions
+
+- The Fluent theme is a base, not a rule. Controls that matter are restyled; the library depends on nothing new (no package, no download, no font that Windows does not have: Segoe UI Variable and Segoe Fluent Icons fall back to Segoe UI and Segoe MDL2 Assets).
+- No dark-only or light-only look: the band is the same dark surface in both, the page follows Windows.
+- The state is never colour alone, in any set.
+- The breath is the only motion, and it is off whenever Windows or the machine asks for stillness.
+- The brand is used once (a line and a ring) so that it stays a signature.
+- Not done here, and not proposed: QR codes, a speed test, and anything that adds a feature. Every string above is a shortening of a string the app already has.
