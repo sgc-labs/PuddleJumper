@@ -42,13 +42,10 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
     private sealed class Run(SnowflakeGeoIpUpdate op)
     {
         private readonly SnowflakeService _service = new(op.Sc, op.Delay);
+        private readonly GeoIpRefresh _refresh = new(op.Conf, op.Lists, op.Source, op.Root);
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [];
-        private GeoIpFiles? _new;
-        private byte[]? _old4, _old6;
-        private bool _writeFiles, _setFlags, _wasRunning, _stopTried, _startTried, _wrote4, _wrote6, _wroteConf;
-
-        private bool NothingToDo => !_writeFiles && !_setFlags;
+        private bool _wasRunning, _stopTried, _startTried;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -76,31 +73,11 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
             _wasRunning = state == "RUNNING";
         }
 
-        private async Task Find(CancellationToken ct)
-        {
-            GeoIpFiles found = await op.Source.FetchAsync(ct).ConfigureAwait(false) ?? throw new ElevatedRefusal(ElevatedWhy.ListsMissing);
-            if (GeoIpLists.Problem(found) is not null) { throw new ElevatedRefusal(ElevatedWhy.ListsMissing); }
-            _old4 = op.Lists.Read(op.Root, GeoIpLists.V4Name);
-            _old6 = op.Lists.Read(op.Root, GeoIpLists.V6Name);
-            bool inPlace = _old4 is not null && _old6 is not null && GeoIpLists.Problem(_old4, v6: false) is null && GeoIpLists.Problem(_old6, v6: true) is null;
-            // A pair in place is replaced only by one known to be newer: never by the same, an older, or one whose age cannot be told.
-            _writeFiles = !inPlace || IsNewer(found, _old4!, _old6!);
-            _setFlags = !(_current.GeoIP && _current.GeoIPv6);
-            _new = _writeFiles ? found : null;
-        }
-
-        private static bool IsNewer(GeoIpFiles found, byte[] old4, byte[] old6)
-        {
-            if (found.V4.AsSpan().SequenceEqual(old4) && found.V6.AsSpan().SequenceEqual(old6)) { return false; }
-            if (found.Generated is not { } made) { return false; }
-            DateTime? a = GeoIpLists.GeneratedOn(old4), b = GeoIpLists.GeneratedOn(old6);
-            DateTime? had = a is { } x && b is { } y ? (x < y ? x : y) : null;
-            return had is null || made > had;
-        }
+        private Task Find(CancellationToken ct) => _refresh.FindAsync(_current, _oldConf, ct);
 
         private async Task Stop(CancellationToken ct)
         {
-            if (NothingToDo || !_wasRunning) { return; }
+            if (_refresh.NothingToDo || !_wasRunning) { return; }
             _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
             await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
         }
@@ -117,39 +94,25 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
 
         private Task Save(CancellationToken ct)
         {
-            if (!_writeFiles) { return Task.CompletedTask; }
-            _wrote4 = true;   // before each call: a write that fails part-way is put back
-            op.Lists.Write(op.Root, GeoIpLists.V4Name, _new!.V4);
-            _wrote6 = true;
-            op.Lists.Write(op.Root, GeoIpLists.V6Name, _new.V6);
+            _refresh.Save();
             return Task.CompletedTask;
         }
 
         private Task UndoSave(CancellationToken ct)
         {
-            // newest first, and each as it was: put back what was there, or taken away when there was nothing
-            if (_wrote6) { PutBack(GeoIpLists.V6Name, _old6); _wrote6 = false; }
-            if (_wrote4) { PutBack(GeoIpLists.V4Name, _old4); _wrote4 = false; }
+            _refresh.UndoSave();
             return Task.CompletedTask;
-        }
-
-        private void PutBack(string name, byte[]? was)
-        {
-            if (was is null) { op.Lists.Delete(op.Root, name); }
-            else { op.Lists.Write(op.Root, name, was); }
         }
 
         private Task Flags(CancellationToken ct)
         {
-            if (!_setFlags) { return Task.CompletedTask; }
-            _wroteConf = true;
-            op.Conf.Write(op.Root, Encoding.ASCII.GetBytes(SnowflakeConf.Write(_current with { GeoIP = true, GeoIPv6 = true })));   // ASCII, no byte-order mark: the proxy refuses one
+            _refresh.Flags();
             return Task.CompletedTask;
         }
 
         private Task UndoFlags(CancellationToken ct)
         {
-            if (_wroteConf) { op.Conf.Write(op.Root, _oldConf); _wroteConf = false; }
+            _refresh.UndoFlags();
             return Task.CompletedTask;
         }
 

@@ -1,0 +1,57 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>The sharing program in the fake proxy's folder, with the two names it has beside itself while it is replaced.</summary>
+internal sealed partial class FakePc : IProxyProgram
+{
+    /// <summary>The nth rename of the program (counting from 1) fails, after the ones before it were made; 0 for none.</summary>
+    public int FailProgramRenameNumber { get; set; }
+
+    /// <summary>Writing the new program fails (after the file is made, as a full disk would).</summary>
+    public bool FailProgramWrite { get; set; }
+
+    /// <summary>Deleting the old program or the new one fails.</summary>
+    public bool FailProgramDelete { get; set; }
+
+    /// <summary>A program that does not answer when the service starts with it; null for none.</summary>
+    public byte[]? BrokenProgram { get; set; }
+
+    /// <summary>A pause the service accepts and never shows as paused.</summary>
+    public bool PauseNeverShows { get; set; }
+
+    public int ProgramRenames { get; private set; }
+
+    /// <summary>Where the program really is when a test uses real files: what the service would run (null to use the fake folder).</summary>
+    public Func<byte[]?>? ProgramInUseOverride { get; set; }
+
+    /// <summary>The program in use (what is in the folder under its own name).</summary>
+    public byte[]? ProgramInUse => ProgramInUseOverride is { } over ? over() : Folder is not null && Folder.TryGetValue(SnowflakeLayout.ExeName, out byte[]? bytes) ? bytes : null;
+
+    public bool Exists(string root, string name) => Folder is not null && FolderRoot == root && Folder.ContainsKey(name);
+
+    void IProxyProgram.Write(string root, string name, byte[] bytes)
+    {
+        Log.Add("program write " + name);
+        Assert.Equal(SnowflakeLayout.NewExeName, name);   // the program that runs is never written in place
+        Folder![name] = FailProgramWrite ? bytes[..(bytes.Length / 2)] : bytes;
+        if (FailProgramWrite) { throw new IOException("disk full"); }
+    }
+
+    public void Rename(string root, string from, string newName)
+    {
+        ProgramRenames++;
+        Log.Add($"program rename {from} {newName}");
+        if (ProgramRenames == FailProgramRenameNumber) { throw new IOException("in use"); }
+        if (!Folder!.Remove(from, out byte[]? bytes)) { throw new FileNotFoundException(from); }
+        Folder[newName] = bytes;   // what was at the new name is replaced
+    }
+
+    void IProxyProgram.Delete(string root, string name)
+    {
+        Log.Add("program delete " + name);
+        if (FailProgramDelete) { throw new IOException("in use"); }
+        _ = Folder?.Remove(name);
+    }
+
+}

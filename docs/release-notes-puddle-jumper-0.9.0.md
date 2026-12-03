@@ -47,7 +47,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 ### How it is kept safe
 
 - Sharing runs as its own Windows service under the low-privilege LocalService account, with its own identity and with every privilege but one taken away. Its folder can be changed only by administrators.
-- Windows is asked for permission once for each set-up, change of settings or removal. The part that runs with administrator rights does one of four jobs, one at a time, and nothing else can ask it for more. A job that fails part-way puts back what it changed, newest first, and says so.
+- Windows is asked for permission once for each set-up, change of settings or removal. The part that runs with administrator rights does one of five jobs, one at a time, and nothing else can ask it for more. A job that fails part-way puts back what it changed, newest first, and says so.
 - The sharing program is built from the Tor Project's own library (version 2.15.4, used unchanged) with a pinned Go toolchain, built twice to the same bytes on GitHub, and Puddle Jumper installs only the program whose SHA-256 it was built with.
 
 ### Known limits

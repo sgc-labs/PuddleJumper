@@ -1,0 +1,444 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>Replacing the sharing program of a proxy that is set up: only by the pinned one, only for this person's own proxy, the old one kept until the new one answers, every failure putting the old one back and started.</summary>
+public sealed class SnowflakeUpdateTests
+{
+    private const string Root = @"C:\ProgramData\Midway\Snowflake";
+    private const string Service = "MidwaySnowflake";
+    private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
+    private static readonly DateTime When = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
+
+    private static SnowflakeUpdate Update(FakePc pc, string? pin = null) =>
+        new(pc, pc, pc, pc, pc, pin ?? FakePc.ExeSha, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
+
+    private static Dictionary<string, JsonElement> Args(string userSid = FakePc.UserSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
+
+    private static Task<ElevatedResult> RunAsync(FakePc pc, Dictionary<string, JsonElement>? args = null, string? pin = null) =>
+        ElevatedRunner.RunAsync(Update(pc, pin), new ElevatedRequest(SnowflakeUpdate.OperationName, args ?? Args(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+
+    /// <summary>A PC with a running proxy set up by the program before the upgrade (so the pinned program is not the one in use).</summary>
+    private static async Task<FakePc> WithOldProgramAsync()
+    {
+        FakePc pc = new();
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask, random: _ => 1, limits: pc);
+        Dictionary<string, JsonElement> args = new()
+        {
+            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
+            ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
+        };
+        Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
+        pc.Folder![SnowflakeLayout.ExeName] = OldProgram;
+        pc.Log.Clear();
+        return pc;
+    }
+
+    private static List<string> Moves(FakePc pc) =>
+        [.. pc.Log.Where(l => l is "sc stop" or "sc start" or "sc pause" or "conf write" or "wait up" || l.StartsWith("program ", StringComparison.Ordinal) || l.StartsWith("list ", StringComparison.Ordinal))];
+
+    private static void AssertNothingBesideTheProgram(FakePc pc) =>
+        Assert.Equal([SnowflakeLayout.ExeName], pc.Folder!.Keys.Where(k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal)).ToList());
+
+    [Fact]
+    public async Task ARunningProxyIsStoppedGetsTheNewProgramBesideTheOldOneSwappedInStartedAndOnlyThenTheOldOneGoes()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal(
+            ["sc stop", "program write midway-snowflake.exe.new", "program rename midway-snowflake.exe midway-snowflake.exe.old", "program rename midway-snowflake.exe.new midway-snowflake.exe",
+                "sc start", "wait up", "program delete midway-snowflake.exe.old", "program delete midway-snowflake.exe.new"],
+            Moves(pc));
+    }
+
+    [Fact]
+    public async Task TheSettingsTheRightsTheSpeedLimitAndTheStartTypeAreNotTouchedAndTheServiceKeepsItsOwnProgramPath()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
+        byte[] marker = pc.Folder[SnowflakeLayout.MarkerName];
+        SpeedLimit limit = pc.Limits.Values.Single();
+        string sddl = pc.Sddl, startType = pc.StartType, image = pc.ImagePath!;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.Same(marker, pc.Folder[SnowflakeLayout.MarkerName]);
+        Assert.Equal(limit, pc.Limits.Values.Single());   // it names the program's path, which is the same
+        Assert.Equal(sddl, pc.Sddl);
+        Assert.Equal(startType, pc.StartType);
+        Assert.Equal(image, pc.ImagePath);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("limit-", StringComparison.Ordinal) || l is "conf write" or "sc sdset" or "sc config" or "sc create" or "sc delete" or "folder create" or "folder remove");
+    }
+
+    [Fact]
+    public async Task WhenTheProgramInUseIsAlreadyThePinnedOneNothingIsChangedAndTheProxyIsNotStopped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Empty(Moves(pc));
+        Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task AFileLeftBesideThePinnedProgramByARunThatWasCutShortIsTakenAwayWithoutStoppingTheProxy()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        Assert.True((await RunAsync(pc)).Done);
+        AssertNothingBesideTheProgram(pc);
+        Assert.DoesNotContain("sc stop", pc.Log);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task APausedProxyIsPausedAgainAfterItAnswersAndAStoppedOneStaysStopped()
+    {
+        FakePc paused = await WithOldProgramAsync();
+        paused.ServiceState = "PAUSED";
+        Assert.True((await RunAsync(paused)).Done);
+        Assert.Equal("PAUSED", paused.ServiceState);
+        Assert.Equal(FakePc.ExeBytes, paused.ProgramInUse);
+        List<string> moves = Moves(paused);
+        Assert.True(moves.IndexOf("wait up") < moves.IndexOf("sc pause"));   // paused only once the new program has answered
+        Assert.True(moves.IndexOf("sc stop") < moves.IndexOf("program write midway-snowflake.exe.new"));   // never swapped while it runs
+
+        FakePc stopped = await WithOldProgramAsync();
+        stopped.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(stopped)).Done);
+        Assert.Equal("STOPPED", stopped.ServiceState);
+        Assert.Equal(FakePc.ExeBytes, stopped.ProgramInUse);
+        Assert.DoesNotContain("sc start", stopped.Log);
+        Assert.DoesNotContain("sc stop", stopped.Log);
+        AssertNothingBesideTheProgram(stopped);
+    }
+
+    [Fact]
+    public async Task AProgramThatDoesNotAnswerIsTakenOutTheOldOneGoesBackAndIsStarted()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.BrokenProgram = FakePc.ExeBytes;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal(2, pc.Log.Count(l => l == "wait up"));   // the new one did not answer, the old one did
+        Assert.Equal(2, pc.Log.Count(l => l == "sc start"));
+    }
+
+    [Fact]
+    public async Task AProgramThatDoesNotAnswerOnAPausedProxyPutsTheOldOneBackPaused()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.BrokenProgram = FakePc.ExeBytes;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task APauseThatNeverShowsIsAFailureAndTheOldProgramIsPutBack()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.PauseNeverShows = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+    }
+
+    [Fact]
+    public async Task AnOldProgramThatWillNotStopIsLeftRunningAndNothingIsSwapped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.FailCommand = "stop";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("program ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ANewProgramThatCannotBeWrittenLeavesTheOldOneAloneAndRunning()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.FailProgramWrite = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);   // the half-written file is gone
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("program rename", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task ARenameThatFailsAtEitherStepPutsTheOldProgramBackAndStartsIt(int which)
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.FailProgramRenameNumber = which;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ARunCutShortBetweenItsTwoRenamesIsFinishedByTheNextOneWhichPutsTheOldProgramBackFirst()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder!.Remove(SnowflakeLayout.ExeName);   // what a crash leaves: the program is not at its name, the old one and the new one are beside
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.Folder[SnowflakeLayout.NewExeName] = FakePc.ExeBytes;
+        pc.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.Equal("program rename midway-snowflake.exe.old midway-snowflake.exe", Moves(pc).First(m => m.StartsWith("program rename", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task ARunCutShortAndThenFailingAgainStillLeavesTheOldProgramAtItsName()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder!.Remove(SnowflakeLayout.ExeName);
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.ServiceState = "STOPPED";
+        pc.FailProgramWrite = true;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);   // recovered, and not lost
+        AssertNothingBesideTheProgram(pc);
+    }
+
+    [Fact]
+    public async Task ALeftoverNewFileFromAnEarlierRunIsReplacedAndALeftoverOldFileIsNotMistakenForTheProgramInUse()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.NewExeName] = Encoding.ASCII.GetBytes("half");
+        pc.Folder[SnowflakeLayout.OldExeName] = Encoding.ASCII.GetBytes("some other old one");
+        pc.FailProgramRenameNumber = 2;   // and the run fails: what goes back is the program that was in use, not the leftover
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        pc.FailProgramRenameNumber = 0;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+    }
+
+    [Fact]
+    public async Task AnOldFileThatCannotBeRemovedAfterTheNewProgramAnsweredIsNotAFailureAndTheNextRunTakesItAway()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.FailProgramDelete = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        pc.FailProgramDelete = false;
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc)).Done);
+        AssertNothingBesideTheProgram(pc);
+        Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task CountryListsComeAtTheSameStopWhenTheyWouldComeAnyway()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Offered = GeoIpTestLists.Pair(When);
+        Assert.False(pc.Settings().GeoIP);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.Equal(pc.Offered.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal(pc.Offered.V6, pc.Folder[GeoIpLists.V6Name]);
+        Assert.True(pc.Settings().GeoIP);
+        Assert.True(pc.Settings().GeoIPv6);
+        Assert.Equal(1, pc.Log.Count(l => l == "sc stop"));   // one stop, one start
+        Assert.Equal(1, pc.Log.Count(l => l == "sc start"));
+    }
+
+    [Fact]
+    public async Task WithoutListsTheProgramIsReplacedAllTheSameAndTheSettingsAreNotWritten()
+    {
+        foreach (Exception? throws in new Exception?[] { null, new InvalidOperationException("not the pinned pair") })
+        {
+            FakePc pc = await WithOldProgramAsync();
+            pc.Offered = null;
+            pc.SourceThrows = throws;
+            Assert.True((await RunAsync(pc)).Done);
+            Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+            Assert.DoesNotContain("conf write", pc.Log);
+            Assert.DoesNotContain(pc.Log, l => l.StartsWith("list write", StringComparison.Ordinal));
+        }
+    }
+
+    [Fact]
+    public async Task AProgramThatDoesNotAnswerAlsoPutsTheListsAndTheSettingsBackAsTheyWere()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Offered = GeoIpTestLists.Pair(When);
+        pc.BrokenProgram = FakePc.ExeBytes;
+        byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.PutBack, r.Reason);
+        Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.False(pc.Folder.ContainsKey(GeoIpLists.V4Name));
+        Assert.False(pc.Folder.ContainsKey(GeoIpLists.V6Name));
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ListsThatAreNotNewerAreLeftAloneAndTheProgramIsStillReplaced()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Offered = GeoIpTestLists.Pair(When);
+        Assert.True((await RunAsync(pc)).Done);
+        byte[] v4 = pc.Folder![GeoIpLists.V4Name];
+        pc.Folder[SnowflakeLayout.ExeName] = OldProgram;   // an old program again, the same lists on offer
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Same(v4, pc.Folder[GeoIpLists.V4Name]);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("list write", StringComparison.Ordinal));
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task NothingIsChangedForAProxyThatIsNotThisAppsOwn()
+    {
+        FakePc noProxy = await WithOldProgramAsync();
+        noProxy.ServiceState = null;
+        Assert.Equal(ElevatedWhy.NoProxy, (await RunAsync(noProxy)).Why);
+
+        FakePc busy = await WithOldProgramAsync();
+        busy.ServiceState = "START_PENDING";
+        Assert.Equal(ElevatedWhy.ProxyBusy, (await RunAsync(busy)).Why);
+
+        FakePc otherImage = await WithOldProgramAsync();
+        otherImage.ImagePath = "\"C:\\Tools\\other.exe\"";
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(otherImage)).Why);
+
+        FakePc unsafeFolder = await WithOldProgramAsync();
+        unsafeFolder.FolderUnsafe = "others can change it";
+        Assert.Equal(ElevatedWhy.FolderNotSafe, (await RunAsync(unsafeFolder)).Why);
+
+        FakePc noMarker = await WithOldProgramAsync();
+        noMarker.Folder!.Remove(SnowflakeLayout.MarkerName);
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(noMarker)).Why);
+
+        FakePc otherMarker = await WithOldProgramAsync();
+        otherMarker.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\n");
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(otherMarker)).Why);
+
+        foreach (FakePc pc in new[] { noProxy, busy, otherImage, unsafeFolder, noMarker, otherMarker })
+        {
+            Assert.DoesNotContain(pc.Log, l => l is "sc stop" or "sc start" || l.StartsWith("program ", StringComparison.Ordinal));
+        }
+        Assert.Equal(OldProgram, busy.ProgramInUse);
+    }
+
+    [Fact]
+    public async Task OnlyThePersonWhoSetItUpMayUpdateItEvenIfTheNameIsAnAccountTheHostWouldAccept()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        ElevatedResult r = await RunAsync(pc, Args("S-1-5-21-1000000000-2000000000-3000000000-1002"));   // another account: the service does not let it start, stop or pause
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.DoesNotContain("sc stop", pc.Log);
+
+        FakePc noRights = await WithOldProgramAsync();
+        noRights.Sddl = FakePc.Original;   // the person's rights are gone
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(noRights)).Why);
+    }
+
+    [Fact]
+    public async Task AProgramThatComesWithTheAppThatIsNotThePinnedOneOrCannotBeReadIsNeverPutIn()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")))).Why);
+        pc.ExeUnreadable = true;
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc)).Why);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.DoesNotContain(pc.Log, l => l is "sc stop" || l.StartsWith("program ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SettingsTheNewProgramMayNotReadAreRefusedWithTheirOwnReasonBeforeAnythingIsStopped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
+        ElevatedResult r = await RunAsync(pc);
+        Assert.Equal(ElevatedWhy.SettingsNotUsable, r.Why);
+        Assert.True(r.Undone);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task AFolderWithNoProgramAndNothingToPutBackIsNotOneToActOn()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder!.Remove(SnowflakeLayout.ExeName);
+        Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc)).Why);
+        Assert.DoesNotContain(pc.Log, l => l is "sc stop" || l.StartsWith("program ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task ARequestWithoutAnAccountOrWithAnythingElseIsNotUnderstoodAndNothingIsDone()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Dictionary<string, JsonElement>[] bad =
+        [
+            [],
+            new() { ["userSid"] = JsonSerializer.SerializeToElement("S-1-5-18") },   // not a person's account
+            new() { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["path"] = JsonSerializer.SerializeToElement(@"C:\evil.exe") },
+            new() { ["userSid"] = JsonSerializer.SerializeToElement(5) },
+        ];
+        foreach (Dictionary<string, JsonElement> args in bad)
+        {
+            ElevatedResult r = await RunAsync(pc, args);
+            Assert.False(r.Done);
+            Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        }
+        Assert.Empty(pc.Log);
+    }
+
+    [Fact]
+    public void TheOperationIsOnTheAllowlistUnderItsOwnNameAndItsStepsAreAllNamedInTheSupportLog()
+    {
+        Assert.Equal("snowflake-update", SnowflakeUpdate.OperationName);
+        FakePc pc = new();
+        Assert.Equal(SnowflakeUpdate.OperationName, Update(pc).Name);
+        Assert.Equal(SupportOp.SnowflakeUpdate, SupportVocabulary.OpOf(SnowflakeUpdate.OperationName));
+        IReadOnlyList<ElevatedStep> steps = Update(pc).Plan(Args());
+        Assert.All(steps, s => Assert.NotEqual(SupportStep.Unnamed, SupportVocabulary.StepOf(s.Say)));
+        Assert.Equal(3, steps.Count(s => s.Checks));
+        Assert.Single(steps, s => s.Irreversible);
+        Assert.Equal("Removing the old sharing program", steps[^1].Say);   // the one step that cannot be put back is the last
+        Assert.Empty(pc.Log);   // planning touches nothing
+    }
+}

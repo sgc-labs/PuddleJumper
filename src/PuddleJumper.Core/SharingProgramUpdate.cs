@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Security.Cryptography;
+
+namespace Sgc.Core;
+
+/// <summary>Whether the sharing program that is set up is the one that comes with this app.</summary>
+public enum SharingProgramState
+{
+    /// <summary>It could not be told (the program could not be read, is not a file this app may read, is too big, or the copy that comes with the app is not the one this version was built with), so nothing is offered.</summary>
+    Unknown = 0,
+
+    /// <summary>Sharing is not set up on this PC.</summary>
+    NotSetUp,
+
+    /// <summary>The program in use is the one that comes with this app.</summary>
+    UpToDate,
+
+    /// <summary>The program in use is not the one that comes with this app, and the one that does is ready to be put in its place (one button, Windows asks once).</summary>
+    UpdateReady,
+}
+
+/// <summary>
+/// Tells whether the sharing program in use is the one this version of the app comes with (issue #233), by hashing the program (the
+/// app can read it: the folder lets any signed-in person read) and comparing it with the one this version was built with. Reads one file
+/// at most <see cref="MostBytes"/> long, never follows a link, and never throws. It is slow for a large file, so the app calls it away from
+/// its window's thread (<see cref="CheckAsync"/>). Nothing here changes anything: the change is the elevated helper's, and it checks all
+/// over again.
+/// </summary>
+public static class SharingProgramUpdate
+{
+    /// <summary>The most bytes the program may have (the helper's limit too).</summary>
+    public const long MostBytes = 64L * 1024 * 1024;
+
+    /// <summary>The state, read away from the caller's thread.</summary>
+    /// <param name="proxyRoot">The proxy's folder.</param>
+    /// <param name="pinnedSha256">The SHA-256 of the program this version comes with.</param>
+    /// <param name="installedExe">The program that comes with the app (it must be the pinned one for an update to be offered), or null to not look.</param>
+    /// <param name="cancel">Gives up the reading: the result is then <see cref="SharingProgramState.Unknown"/>.</param>
+    public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, CancellationToken cancel = default) =>
+        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, cancel), CancellationToken.None);
+
+    /// <summary>The state. Reads files: not for a window's thread.</summary>
+    /// <param name="proxyRoot">The proxy's folder.</param>
+    /// <param name="pinnedSha256">The SHA-256 of the program this version comes with.</param>
+    /// <param name="installedExe">The program that comes with the app (it must be the pinned one for an update to be offered), or null to not look.</param>
+    /// <param name="cancel">Gives up the reading: the result is then <see cref="SharingProgramState.Unknown"/>.</param>
+    public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, CancellationToken cancel = default)
+    {
+        try
+        {
+            if (string.IsNullOrEmpty(proxyRoot) || !Path.IsPathFullyQualified(proxyRoot) || pinnedSha256 is null || pinnedSha256.Length != 64 || !pinnedSha256.All(c => c is (>= '0' and <= '9') or (>= 'a' and <= 'f')))
+            {
+                return SharingProgramState.Unknown;
+            }
+            if (!Directory.Exists(proxyRoot)) { return SharingProgramState.NotSetUp; }
+            string? inUse = Hash(Path.Combine(proxyRoot, SnowflakeLayout.ExeName), cancel);
+            if (inUse is null) { return SharingProgramState.Unknown; }
+            if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
+            if (installedExe is null) { return SharingProgramState.UpdateReady; }
+            // The helper puts in place only the copy that comes with the app, and only when it is the pinned one: no button for an update that would be refused.
+            string? comesWith = Hash(installedExe, cancel);
+            return string.Equals(comesWith, pinnedSha256, StringComparison.Ordinal) ? SharingProgramState.UpdateReady : SharingProgramState.Unknown;
+        }
+        catch (Exception)
+        {
+            return SharingProgramState.Unknown;   // never an exception: whatever went wrong, nothing is offered
+        }
+    }
+
+    /// <summary>The file's SHA-256, or null when it is not a plain file, is too big, or cannot be read in full.</summary>
+    private static string? Hash(string path, CancellationToken cancel)
+    {
+        try
+        {
+            FileInfo info = new(path);
+            if (!info.Exists || (info.Attributes & (FileAttributes.ReparsePoint | FileAttributes.Directory)) != 0 || info.Length > MostBytes) { return null; }
+            using FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 1, FileOptions.SequentialScan);
+            using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            byte[] buffer = new byte[81920];
+            long total = 0;
+            int got;
+            while ((got = stream.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                cancel.ThrowIfCancellationRequested();
+                total += got;
+                if (total > MostBytes) { return null; }   // it grew while it was read
+                hash.AppendData(buffer, 0, got);
+            }
+            return Convert.ToHexStringLower(hash.GetHashAndReset());
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or OperationCanceledException or NotSupportedException or ArgumentException)
+        {
+            return null;
+        }
+    }
+}

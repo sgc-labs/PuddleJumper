@@ -166,7 +166,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
-    private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, GeoIpLists.V4Name, GeoIpLists.V6Name];
+    private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, GeoIpLists.V4Name, GeoIpLists.V6Name];
 
     /// <inheritdoc />
     public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)

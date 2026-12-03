@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+
+namespace Sgc.Core;
+
+/// <summary>
+/// Replaces the sharing program of a proxy that is already set up with the one that comes with this app (issue #233): an upgrade of the app
+/// brings a new program, and without this the old one runs until sharing is removed and set up again. It goes ahead only when the service and
+/// the folder are the ones a set-up made (the same checks as every other operation), the person is the one who set it up (the service lets
+/// them start, stop and pause it), the program in the app's own folder is the one this version was built with, and the program in use is
+/// not that one (when it is, nothing is changed). The service is stopped for a moment (the people connected at that moment are dropped),
+/// the new program is put in place beside the old one and swapped in with two renames in the proxy's folder, the service is started and must
+/// answer, and only then is the old program taken away. The settings, the totals, the permissions, the speed limit and whether it
+/// starts with Windows are not touched; a proxy that was paused is paused again; a proxy that was stopped stays stopped (the new program
+/// is first run the next time it is started). The country lists that come with the app are put in at the same stop when
+/// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure puts back, newest first, what was changed, and starts the old program again.
+/// A run cut short (power, a kill) is finished by the next one: a folder with the program missing and the old one beside it has it put
+/// back first, and leftovers beside a program that is the right one are taken away.
+/// </summary>
+/// <param name="sc">sc.exe.</param>
+/// <param name="files">The proxy's folder (checked, never changed here).</param>
+/// <param name="conf">The settings file.</param>
+/// <param name="program">The sharing program in the proxy's folder.</param>
+/// <param name="installed">The program that comes with the app, read from a place only administrators can change.</param>
+/// <param name="pinnedSha256">The only program that may be put in place, as its SHA-256.</param>
+/// <param name="lists">The lists in the proxy's folder.</param>
+/// <param name="geoIp">Where the country lists come from, or null to bring none.</param>
+/// <param name="runtime">Waiting for a proxy that was started.</param>
+/// <param name="root">The proxy's folder.</param>
+/// <param name="service">The service's name.</param>
+/// <param name="delay">Waits (replaceable in tests).</param>
+public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
+    IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
+{
+    /// <summary>The name on the allowlist.</summary>
+    public const string OperationName = SupportVocabulary.UpdateOperationName;
+
+    /// <summary>How long a paused proxy has to show it is paused again.</summary>
+    private const int PauseSeconds = 15;
+
+    /// <inheritdoc />
+    public string Name => OperationName;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        ElevatedArgs.Keys(args, ["userSid"]);
+        string userSid = ElevatedArgs.Text(args, "userSid");
+        _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
+        _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
+        _ = SnowflakeLayout.IsPinned([], pinnedSha256);   // and for a pin that is not a hash
+        return new Run(this, userSid).Steps();
+    }
+
+    private enum Work
+    {
+        /// <summary>The program in use is the right one and nothing is beside it: nothing to do.</summary>
+        Nothing,
+
+        /// <summary>The program in use is the right one and a run that was cut short left a file beside it: take it away.</summary>
+        Tidy,
+
+        /// <summary>Replace the program.</summary>
+        Swap,
+    }
+
+    private sealed class Run(SnowflakeUpdate op, string userSid)
+    {
+        private readonly SnowflakeService _service = new(op.Sc, op.Delay);
+        private readonly GeoIpRefresh? _refresh = op.GeoIp is null ? null : new GeoIpRefresh(op.Conf, op.Lists, op.GeoIp, op.Root);
+        private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
+        private byte[] _oldConf = [], _pinned = [];
+        private Work _work = Work.Nothing;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew;
+
+        private bool Stopping => _work == Work.Swap && _stopTried;
+
+        public IReadOnlyList<ElevatedStep> Steps() =>
+        [
+            new("Checking this is your Puddle Jumper", Check, Checks: true),
+            new("Looking at the sharing program", Look, Checks: true),
+            new("Looking for a newer list of countries", Find, Checks: true),
+            new("Stopping sharing for a moment, if it is running", Stop, UndoStop),
+            new("Replacing the sharing program", Swap, UndoSwap),
+            new("Saving the list of countries", Save, UndoSave),
+            new("Telling Puddle Jumper to use it", Flags, UndoFlags),
+            new("Starting sharing again, if it was running", Start, UndoStart),
+            new("Removing the old sharing program", Remove, Irreversible: true),
+        ];
+
+        private async Task Check(CancellationToken ct)
+        {
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
+            string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+            if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
+            ScResult shown = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
+            if (!shown.Ok || !shown.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+            _oldConf = op.Conf.Read(op.Root);
+            // The settings are kept as they are, so they must be ones the new program reads: a program of this version reads what this version writes.
+            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
+            _current = current!;
+            _wasPaused = state == "PAUSED";
+        }
+
+        private Task Look(CancellationToken ct)
+        {
+            try { _pinned = op.Installed.Read(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change
+            if (!SnowflakeLayout.IsPinned(_pinned, op.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
+            byte[]? inUse = op.Program.Read(op.Root, SnowflakeLayout.ExeName);
+            bool leftovers = op.Program.Exists(op.Root, SnowflakeLayout.NewExeName) || op.Program.Exists(op.Root, SnowflakeLayout.OldExeName);
+            _exeMissing = inUse is null;
+            if (inUse is null)
+            {
+                // A run cut short between its two renames: the old program is beside, and goes back first. With nothing to go back, it is not a folder to act on.
+                if (!op.Program.Exists(op.Root, SnowflakeLayout.OldExeName)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                _work = Work.Swap;
+            }
+            else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
+            else { _work = Work.Swap; }
+            return Task.CompletedTask;
+        }
+
+        /// <summary>Looks for country lists to bring at the same stop. A source with none, or with lists that are not right, is not a failure: the program is replaced all the same.</summary>
+        private async Task Find(CancellationToken ct)
+        {
+            if (_work != Work.Swap || _refresh is null) { return; }
+            try
+            {
+                await _refresh.FindAsync(_current, _oldConf, ct).ConfigureAwait(false);
+                _lists = !_refresh.NothingToDo;
+            }
+            catch (Exception e) when (e is ElevatedRefusal or IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            {
+                _lists = false;
+            }
+        }
+
+        private async Task Stop(CancellationToken ct)
+        {
+            if (_work != Work.Swap) { return; }
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
+            if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
+            if (state == "STOPPED") { return; }   // stays stopped
+            _wasPaused = state == "PAUSED";
+            _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
+            await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
+        }
+
+        private async Task UndoStop(CancellationToken ct)
+        {
+            if (!_stopTried) { return; }
+            await BringBackAsync("Sharing did not start again", ct).ConfigureAwait(false);
+        }
+
+        /// <summary>Starts it if it is stopped, waits for it to answer, and pauses it again if it was paused.</summary>
+        private async Task BringBackAsync(string failure, CancellationToken ct)
+        {
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            if (state is null) { return; }
+            if (state == "STOPPED")
+            {
+                _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+                string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
+                if (why.Length != 0) { throw new InvalidOperationException($"{failure}: {why}."); }
+                state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            if (_wasPaused && state == "RUNNING") { await PauseAsync(ct).ConfigureAwait(false); }
+        }
+
+        private async Task PauseAsync(CancellationToken ct)
+        {
+            await _service.RunAsync(SnowflakeServiceCommands.Pause(op.Service), "pausing sharing again", ct).ConfigureAwait(false);
+            for (int i = 0; i < PauseSeconds; i++)
+            {
+                if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) == "PAUSED") { return; }
+                await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
+            }
+            throw new InvalidOperationException("Sharing could not be paused again.");
+        }
+
+        private Task Swap(CancellationToken ct)
+        {
+            if (_work != Work.Swap) { return Task.CompletedTask; }
+            if (_exeMissing) { op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName); }   // a run that was cut short: the old program goes back first
+            else if (op.Program.Exists(op.Root, SnowflakeLayout.OldExeName)) { op.Program.Delete(op.Root, SnowflakeLayout.OldExeName); }   // a leftover of a run that was cut short is not the program that is in use
+            _newWritten = true;   // before each call: a step that fails part-way is put back
+            op.Program.Write(op.Root, SnowflakeLayout.NewExeName, _pinned);
+            _movedOld = true;
+            op.Program.Rename(op.Root, SnowflakeLayout.ExeName, SnowflakeLayout.OldExeName);
+            _movedNew = true;
+            op.Program.Rename(op.Root, SnowflakeLayout.NewExeName, SnowflakeLayout.ExeName);
+            byte[]? now = op.Program.Read(op.Root, SnowflakeLayout.ExeName);
+            if (now is null || !SnowflakeLayout.IsPinned(now, op.PinnedSha256)) { throw new IOException("The new program is not in place."); }
+            return Task.CompletedTask;
+        }
+
+        private Task UndoSwap(CancellationToken ct)
+        {
+            // The old program goes back over whatever is at the program's name (the new one, which is not running: the step after this puts the service back
+            // only once this has been done). A rename that never happened leaves no old file to put back.
+            if (_movedOld && op.Program.Exists(op.Root, SnowflakeLayout.OldExeName))
+            {
+                op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName);
+            }
+            if (_newWritten) { op.Program.Delete(op.Root, SnowflakeLayout.NewExeName); }
+            _movedOld = _movedNew = _newWritten = false;
+            return Task.CompletedTask;
+        }
+
+        private Task Save(CancellationToken ct)
+        {
+            if (_work == Work.Swap && _lists) { _refresh!.Save(); }
+            return Task.CompletedTask;
+        }
+
+        private Task UndoSave(CancellationToken ct)
+        {
+            _refresh?.UndoSave();
+            return Task.CompletedTask;
+        }
+
+        private Task Flags(CancellationToken ct)
+        {
+            if (_work == Work.Swap && _lists) { _refresh!.Flags(); }
+            return Task.CompletedTask;
+        }
+
+        private Task UndoFlags(CancellationToken ct)
+        {
+            _refresh?.UndoFlags();
+            return Task.CompletedTask;
+        }
+
+        private async Task Start(CancellationToken ct)
+        {
+            if (!Stopping) { return; }
+            _startTried = true;
+            _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+            string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
+            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            if (_wasPaused) { await PauseAsync(ct).ConfigureAwait(false); }
+        }
+
+        private async Task UndoStart(CancellationToken ct)
+        {
+            if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }   // so the old program can be put back, and the stop's undo starts it again
+        }
+
+        /// <summary>The old program is taken away only now that the new one has answered. A file that cannot be removed is left, and the next run takes it away.</summary>
+        private Task Remove(CancellationToken ct)
+        {
+            if (_work == Work.Nothing) { return Task.CompletedTask; }
+            foreach (string name in (string[])[SnowflakeLayout.OldExeName, SnowflakeLayout.NewExeName])
+            {
+                try { op.Program.Delete(op.Root, name); }
+                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* left for the next run */ }
+            }
+            return Task.CompletedTask;
+        }
+    }
+
+    private IScRunner Sc => sc;
+
+    private IProxyFiles Files => files;
+
+    private IProxyConf Conf => conf;
+
+    private IProxyProgram Program => program;
+
+    private ISnowflakeExeSource Installed => installed;
+
+    private string PinnedSha256 => pinnedSha256;
+
+    private IProxyLists Lists => lists;
+
+    private IGeoIpSource? GeoIp => geoIp;
+
+    private IProxyRuntime Runtime => runtime;
+
+    private string Root => root;
+
+    private string Service => service;
+
+    private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
+
+    private Task WaitAsync(TimeSpan time, CancellationToken cancel) => (delay ?? Task.Delay)(time, cancel);
+}

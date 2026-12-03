@@ -36,8 +36,8 @@ public sealed class PjClaimsTests
     {
         Assert.DoesNotContain("only those three things", Flat(Readme), StringComparison.Ordinal);
         Assert.DoesNotContain("It does only those", Flat(Readme), StringComparison.Ordinal);
-        Assert.Contains("only four jobs, one at a time: set-up, settings (switching sharing on is one), removal and country", Flat(Readme), StringComparison.Ordinal);
-        Assert.Equal(4, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);   // set up, settings, remove, country lists
+        Assert.Contains("only five jobs, one at a time: set-up, settings (switching sharing on is one), removal, country lists and updating the sharing program", Flat(Readme), StringComparison.Ordinal);
+        Assert.Equal(5, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);   // set up, settings, remove, country lists, update
     }
 
     [Fact]

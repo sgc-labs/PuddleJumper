@@ -11,7 +11,7 @@ public sealed class SnowflakeOperationsTests
     public void TheAllowlistIsExactlyTheOperationsWrittenSoFarEachUnderItsOwnName()
     {
         IReadOnlyDictionary<string, IElevatedOperation> all = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper");
-        Assert.Equal(["snowflake-geoip", "snowflake-remove", "snowflake-settings", "snowflake-setup"], all.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["snowflake-geoip", "snowflake-remove", "snowflake-settings", "snowflake-setup", "snowflake-update"], all.Keys.Order(StringComparer.Ordinal));
         Assert.All(all, p => Assert.Equal(p.Key, p.Value.Name));
         Assert.All(all.Keys, name => Assert.Matches("^[a-z0-9-]{1,40}$", name));   // a name the helper's command line accepts
     }

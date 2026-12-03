@@ -15,6 +15,12 @@ public static partial class SnowflakeLayout
     /// <summary>The proxy's program, and the settings file beside it.</summary>
     public const string ExeName = "midway-snowflake.exe", ConfName = "snowflake.conf", MarkerName = "midway-setup.txt";
 
+    /// <summary>
+    /// The names the program has beside itself while it is being replaced (an update): the new one as it is put in place, and the old one kept until the new one answers.
+    /// Both are in the proxy's folder (the same volume, so a rename is one step), and neither is ever run.
+    /// </summary>
+    public const string NewExeName = "midway-snowflake.exe.new", OldExeName = "midway-snowflake.exe.old";
+
     /// <summary>The most bytes a marker may have.</summary>
     public const int MostMarkerBytes = 4096;
 

@@ -138,7 +138,7 @@ public sealed class SupportLogRunTests
     [Fact]
     public async Task EveryStepOfEveryRealOperationIsNamedInTheVocabularyAndEveryOperationToo()
     {
-        // The plans of the four real operations, against an in-memory PC; a sentence changed or a step added without a name here fails this.
+        // The plans of the five real operations, against an in-memory PC; a sentence changed or a step added without a name here fails this.
         FakePc pc = new();
         const string root = @"C:\ProgramData\Midway\Snowflake";
         IElevatedOperation[] real =
@@ -147,6 +147,7 @@ public sealed class SupportLogRunTests
             new SnowflakeRemove(pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask, limits: pc),
             new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
             new SnowflakeGeoIpUpdate(pc, pc, pc, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask),
+            new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask),
         ];
         Dictionary<string, JsonElement> setupArgs = new()
         {
@@ -163,7 +164,7 @@ public sealed class SupportLogRunTests
         foreach (IElevatedOperation op in real)
         {
             Assert.NotEqual(SupportOp.Other, SupportVocabulary.OpOf(op.Name));
-            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : new Dictionary<string, JsonElement>());
+            IReadOnlyList<ElevatedStep> steps = op.Plan(op.Name == SnowflakeSetup.OperationName ? setupArgs : op.Name == SnowflakeSettingsChange.OperationName ? settingsArgs : op.Name == SnowflakeUpdate.OperationName ? new Dictionary<string, JsonElement> { ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid) } : new Dictionary<string, JsonElement>());
             Assert.NotEmpty(steps);
             foreach (ElevatedStep step in steps)
             {

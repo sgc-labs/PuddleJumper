@@ -73,7 +73,7 @@ The sharing program is the Tor Project's Snowflake library, run as a Windows ser
 
 - reads the sharing program's status page, which listens on `127.0.0.1` (this PC only),
 - asks Windows to start, pause or continue the service, using the rights the setup gives the person, and
-- for setting up, changing settings and removing, starts a small helper program that Windows asks your permission for. It does only four jobs, one at a time: set-up, settings (switching sharing on is one), removal and country lists (Settings has a button for each), and nothing else can ask it to do more.
+- for setting up, changing settings and removing, starts a small helper program that Windows asks your permission for. It does only five jobs, one at a time: set-up, settings (switching sharing on is one), removal, country lists and updating the sharing program, and nothing else can ask it to do more.
 
 ### The list of countries
 

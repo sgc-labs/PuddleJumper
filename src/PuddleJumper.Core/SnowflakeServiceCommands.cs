@@ -51,6 +51,9 @@ public static partial class SnowflakeServiceCommands
     /// <summary>Starts, stops and deletes.</summary>
     public static string[] Start(string name) => ["start", Name(name)];
 
+    /// <summary>Pauses a running service.</summary>
+    public static string[] Pause(string name) => ["pause", Name(name)];
+
     /// <summary>Stops the service.</summary>
     public static string[] Stop(string name) => ["stop", Name(name)];
 

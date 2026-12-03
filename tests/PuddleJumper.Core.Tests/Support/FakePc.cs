@@ -127,6 +127,10 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
                 if (!IgnoreReload) { TakeConf(); }
                 if (RestartOnReload) { Pid++; }
                 return Task.FromResult(new ScResult(0, "ok"));
+            case "pause":
+                if (ServiceState != "RUNNING") { return Task.FromResult(new ScResult(1062, "The service is not running.")); }
+                if (!PauseNeverShows) { ServiceState = "PAUSED"; }
+                return Task.FromResult(new ScResult(0, "paused"));
             case "stop":
                 ServiceState = StopTakesQueries > 0 ? "STOP_PENDING" : "STOPPED";
                 _stopQueriesLeft = StopTakesQueries;
@@ -249,7 +253,7 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
     public Task<string> WaitUpAsync(string service, int port, TimeSpan limit, CancellationToken cancel)
     {
         Log.Add("wait up");
-        return Task.FromResult(Answer);
+        return Task.FromResult(BrokenProgram is not null && ProgramInUse is { } running && running.AsSpan().SequenceEqual(BrokenProgram) ? "it did not answer" : Answer);
     }
 
     public byte[] Read() => ExeUnreadable ? throw new IOException("missing") : ExeBytes;
