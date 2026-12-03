@@ -52,6 +52,14 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
+    public void TheSupportReportTheHelpersSentencesPointToIsAButtonInAbout()
+    {
+        // the shared helper runner says "save a support report from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
+        string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
+        Assert.Contains("Content=\"Save a support report\"", about, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void WithALogTheReportIsSavedWhereThePersonChoosesAndTheyAreToldSo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

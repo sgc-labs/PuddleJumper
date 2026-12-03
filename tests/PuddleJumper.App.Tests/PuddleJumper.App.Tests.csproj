@@ -20,9 +20,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\Sgc.TestSupport\Sgc.TestSupport.csproj" />
+    <ProjectReference Include="$(SgcRoot)tests\Sgc.TestSupport\Sgc.TestSupport.csproj" />
     <ProjectReference Include="..\..\src\PuddleJumper.App\PuddleJumper.App.csproj" />
-    <ProjectReference Include="..\..\src\Sgc.Shell\Sgc.Shell.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Shell\Sgc.Shell.csproj" />
     <!-- not used by the code: built first, so the helper's own output is checked -->
     <ProjectReference Include="..\..\src\PuddleJumper.Elevated\PuddleJumper.Elevated.csproj" ReferenceOutputAssembly="false" Private="false" />
     <!-- the tool that packs Puddle Jumper's installer: what it checks and the command it gives vpk are tested here (PjInstallerTests) -->

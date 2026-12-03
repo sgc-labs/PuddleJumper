@@ -301,18 +301,23 @@ public sealed class GeoIpVerifyTests
     {
         string? repo = FindRepository();
         Assert.NotNull(repo);
-        string copy = File.ReadAllText(Path.Combine(repo, "tools", "tor-browser-developers.asc"));
+        // the copy of the key is in tools\ (the one repository that holds everything, which also installs it for the PowerShell app) or in the shared library's tools\ (the library holds it)
+        string own = Path.Combine(repo, "tools", "tor-browser-developers.asc"), library = Path.Combine(repo, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
+        string copy = File.ReadAllText(File.Exists(own) ? own : library);
         Assert.Matches("[0-9A-F]{40}", MidwayPgp.SigningKeyFingerprints(copy, TorBundleVerifier.PinnedFingerprint));
-        // the pin in the tool is the one the PowerShell download tool names
-        string script = File.ReadAllText(Path.Combine(repo, "tools", "MidwayTorDownload.ps1"));
-        Assert.Contains($"$script:TorPinned = '{TorBundleVerifier.PinnedFingerprint}'", script, StringComparison.Ordinal);
+        // the pin in the tool is the one the PowerShell download tool names (a script of Midway's, which is not in this repository once the apps are split)
+        string scriptFile = Path.Combine(repo, "tools", "MidwayTorDownload.ps1");
+        if (File.Exists(scriptFile))
+        {
+            Assert.Contains($"$script:TorPinned = '{TorBundleVerifier.PinnedFingerprint}'", File.ReadAllText(scriptFile), StringComparison.Ordinal);
+        }
     }
 
     private static string? FindRepository()
     {
         for (DirectoryInfo? d = new(AppContext.BaseDirectory); d is not null; d = d.Parent)
         {
-            if (File.Exists(Path.Combine(d.FullName, "Midway.sln"))) { return d.FullName; }
+            if (d.EnumerateFiles("*.sln").Any()) { return d.FullName; }
         }
         return null;
     }

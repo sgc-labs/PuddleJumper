@@ -23,10 +23,10 @@
 
   <ItemGroup>
     <!-- helpers the shared library's tests have too (the checkout's root, a folder of the test's own, the pipe's peers), compiled in as they are -->
-    <Compile Include="..\Sgc.Core.Tests\Support\RepoRoot.cs" Link="Support\Shared\RepoRoot.cs" />
-    <Compile Include="..\Sgc.Core.Tests\Support\TestFolder.cs" Link="Support\Shared\TestFolder.cs" />
-    <Compile Include="..\Sgc.Core.Tests\Support\FakePeers.cs" Link="Support\Shared\FakePeers.cs" />
-    <Compile Include="..\Sgc.Core.Tests\Support\MemoryStore.cs" Link="Support\Shared\MemoryStore.cs" />
+    <Compile Include="$(SgcRoot)tests\Sgc.Core.Tests\Support\RepoRoot.cs" Link="Support\Shared\RepoRoot.cs" />
+    <Compile Include="$(SgcRoot)tests\Sgc.Core.Tests\Support\TestFolder.cs" Link="Support\Shared\TestFolder.cs" />
+    <Compile Include="$(SgcRoot)tests\Sgc.Core.Tests\Support\FakePeers.cs" Link="Support\Shared\FakePeers.cs" />
+    <Compile Include="$(SgcRoot)tests\Sgc.Core.Tests\Support\MemoryStore.cs" Link="Support\Shared\MemoryStore.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -40,7 +40,7 @@
     <!-- the tool that writes assets\geoip: its checks are tested here -->
     <ProjectReference Include="..\..\tools\GeoIpExtract\GeoIpExtract.csproj" />
     <!-- made-up OpenPGP keys and signatures (the PowerShell tests use the same file), for the tool's verify tests -->
-    <ProjectReference Include="..\Midway.PgpTestSigner\Midway.PgpTestSigner.csproj" />
+    <ProjectReference Include="$(SgcRoot)tests\Midway.PgpTestSigner\Midway.PgpTestSigner.csproj" />
   </ItemGroup>
 
 </Project>

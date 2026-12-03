@@ -28,7 +28,7 @@ public static class Program
     /// <param name="output">Where the result goes.</param>
     /// <param name="error">Where a wrong command line is told.</param>
     /// <param name="now">The current time, for the signatures' age.</param>
-    /// <param name="repository">The folder holding Midway.sln (for the default output folder and key copy), or null when not in a checkout.</param>
+    /// <param name="repository">The folder holding the solution (*.sln; for the default output folder and key copy), or null when not in a checkout.</param>
     /// <param name="pinnedFingerprint">The key fingerprint to accept (only a test changes it).</param>
     public static int Run(string[] args, TextWriter output, TextWriter error, DateTimeOffset now, string? repository, string pinnedFingerprint = TorBundleVerifier.PinnedFingerprint)
     {
@@ -62,8 +62,8 @@ public static class Program
 
         if (verify)
         {
-            key ??= repository is null ? null : Path.Combine(repository, "tools", "tor-browser-developers.asc");
-            if (key is null) { return Usage(error, "Midway's copy of the key (tools\\tor-browser-developers.asc) was not found above the current folder: give --key."); }
+            key ??= repository is null ? null : KeyCopy(repository);
+            if (key is null) { return Usage(error, "The copy of the key (tools\\tor-browser-developers.asc, here or in the shared library's tools folder) was not found above the current folder: give --key."); }
             string beside = Path.GetDirectoryName(bundle) ?? string.Empty;
             VerifyOutcome verified = TorBundleVerifier.Verify(
                 bundle,
@@ -100,12 +100,20 @@ public static class Program
         return 1;
     }
 
-    /// <summary>The folder with Midway.sln that the current folder is in, or null.</summary>
+    /// <summary>The copy of the Tor Browser Developers key in the checkout: its own tools folder (the one repository that holds everything), else the shared library's (lib\sgc-shared, which holds it).</summary>
+    private static string? KeyCopy(string repository)
+    {
+        string own = Path.Combine(repository, "tools", "tor-browser-developers.asc");
+        string library = Path.Combine(repository, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
+        return File.Exists(own) || !File.Exists(library) ? own : library;
+    }
+
+    /// <summary>The folder with the solution (*.sln) that the current folder is in, or null.</summary>
     private static string? DefaultRepositoryFolder()
     {
         for (DirectoryInfo? d = new(Directory.GetCurrentDirectory()); d is not null; d = d.Parent)
         {
-            if (File.Exists(Path.Combine(d.FullName, "Midway.sln"))) { return d.FullName; }
+            if (d.EnumerateFiles("*.sln").Any()) { return d.FullName; }
         }
         return null;
     }

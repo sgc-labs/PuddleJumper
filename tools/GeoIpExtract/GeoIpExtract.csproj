@@ -10,10 +10,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Sgc.Core\Sgc.Core.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Core\Sgc.Core.csproj" />
     <ProjectReference Include="..\..\src\PuddleJumper.Core\PuddleJumper.Core.csproj" />
     <!-- tools\MidwayPgp.cs as a library: the verify option checks the Tor release's signatures with it, no GnuPG (#185) -->
-    <ProjectReference Include="..\MidwayPgpCheck\MidwayPgpCheck.csproj" />
+    <ProjectReference Include="$(SgcRoot)tools\MidwayPgpCheck\MidwayPgpCheck.csproj" />
   </ItemGroup>
 
 </Project>

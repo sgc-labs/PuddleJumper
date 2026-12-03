@@ -35,7 +35,7 @@ public static class Program
             }
         }
         string? root = FindRoot();
-        if (root is null) { return Usage("Midway.sln was not found above the current folder: run this from inside the repository."); }
+        if (root is null) { return Usage("No solution (*.sln) was found above the current folder: run this from inside the repository."); }
         version ??= PackPlan.VersionFromProps(File.ReadAllText(Path.Combine(root, "Directory.Build.props")));
         if (version is null) { return Usage("The version is not in Directory.Build.props: give --version."); }
         string dist = Path.Combine(root, "dist", "PuddleJumper");
@@ -123,7 +123,7 @@ public static class Program
     {
         for (DirectoryInfo? d = new(Directory.GetCurrentDirectory()); d is not null; d = d.Parent)
         {
-            if (File.Exists(Path.Combine(d.FullName, "Midway.sln"))) { return d.FullName; }
+            if (d.EnumerateFiles("*.sln").Any()) { return d.FullName; }
         }
         return null;
     }

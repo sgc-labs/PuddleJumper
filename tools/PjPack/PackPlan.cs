@@ -82,7 +82,7 @@ public static class PackFacts
 /// <param name="PublishDir">The folder <c>dotnet publish -p:ReleasePublish=true</c> filled.</param>
 /// <param name="OutputDir">Where the release files go: empty or not there yet.</param>
 /// <param name="StagingDir">Where the licence and readme are copied for vpk.</param>
-/// <param name="RepoRoot">The folder holding Midway.sln.</param>
+/// <param name="RepoRoot">The folder holding the solution (*.sln).</param>
 public sealed record PackRequest(string Version, string PublishDir, string OutputDir, string StagingDir, string RepoRoot);
 
 /// <summary>What is checked before vpk runs, and the command it is given.</summary>

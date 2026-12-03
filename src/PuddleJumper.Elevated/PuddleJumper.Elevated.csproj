@@ -2,8 +2,8 @@
 
   <!-- Puddle Jumper's elevated helper (issue #165): a console-less program the app starts with Windows' administrator prompt.
        It shows nothing; it talks to the app over a pipe only that person and SYSTEM can open. Everything it shares with the other
-       apps' helpers is in Midway.Elevated.props. -->
-  <Import Project="..\Midway.Elevated\Midway.Elevated.props" />
+       apps' helpers is in the shared library's src\Sgc.Elevated.props. -->
+  <Import Project="$(SgcRoot)src\Sgc.Elevated.props" />
 
   <ItemGroup>
     <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />

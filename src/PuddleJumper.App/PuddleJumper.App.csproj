@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <ItemGroup>
-    <ProjectReference Include="..\Sgc.Core\Sgc.Core.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Core\Sgc.Core.csproj" />
     <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />
-    <ProjectReference Include="..\Sgc.Shell\Sgc.Shell.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Shell\Sgc.Shell.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -45,12 +45,12 @@
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
-    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#191; the one file src\app.manifest, shared with Midway and MALP, #195): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
-    <ApplicationManifest>..\app.manifest</ApplicationManifest>
+    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#191; the one file src\app.manifest of the shared library, shared with Midway and MALP, #195): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
+    <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <!-- what an installer ships, made by `dotnet publish -c Release -p:ReleasePublish=true` (docs\packaging-puddle-jumper.md); a plain build is not affected -->
-  <Import Project="..\Release.Publish.props" />
+  <Import Project="$(SgcRoot)src\Release.Publish.props" />
   <Import Project="..\PuddleJumper.Publish.targets" />
 
 </Project>
