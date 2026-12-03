@@ -238,9 +238,10 @@ public sealed class WordBudgetTests
     /// The real Settings window with a countries report that the window itself looks up (so its own Loaded handler can only say the same), laid out and counted: the
     /// words on show as it opens and the words behind its "i" buttons.
     /// </summary>
-    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report)
+    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true)
     {
         Sta.UseDispatcherContext();
+        using IDisposable power = BatteryPresence.Force(battery);   // read as the window is made: "Pause on battery" is there only on a PC that has a battery
         SettingsWindow w = new(settings, speed)
         {
             ProgramCheck = new NeverReplaced(),
@@ -259,32 +260,71 @@ public sealed class WordBudgetTests
         return (shown, all - shown);
     }
 
-    // every state that puts a sentence on show that is not there in the usual one, each held to a budget of its own (measured 49 to 88; the usual state is held to the design's 60)
-    public static TheoryData<string, bool, bool, bool, int, string> SettingsStates => new()
+    // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
+    // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window is 60, which the usual state is
+    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 87.
+    public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 60, "current" },
-        { "usual, installed copy", true, false, false, 60, "current" },
-        { "speed unreadable", false, false, true, 62, "current" },
-        { "spread ticked", false, true, false, 68, "current" },
-        { "speed limit on", false, false, false, 63, "current" },
-        { "country button", false, false, false, 57, "missing" },
-        { "countries could not be checked", false, false, false, 61, "none" },
-        { "list of countries old", false, false, false, 61, "old" },
-        { "everything at once", true, true, false, 90, "old" },
-        { "everything at once, speed unreadable", true, true, true, 90, "none" },
+        { "usual", false, false, false, 49, "current", true },
+        { "usual, installed copy", true, false, false, 52, "current", true },
+        { "usual, no battery", false, false, false, 46, "current", false },
+        { "speed unreadable", false, false, true, 59, "current", true },
+        { "spread ticked", false, true, false, 65, "current", true },
+        { "speed limit on", false, false, false, 60, "current", true },
+        { "country button", false, false, false, 54, "missing", true },
+        { "countries could not be checked", false, false, false, 58, "none", true },
+        { "list of countries old", false, false, false, 58, "old", true },
+        { "everything at once", true, true, false, 88, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 87, "none", true },
     };
 
     [Theory]
     [MemberData(nameof(SettingsStates))]
-    public void TheRealSettingsWindowStaysWithinItsBudgetInEveryStateAndEveryExplanationIsBehindItsGlyph(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries) => Sta.Run(() =>
+    public void TheRealSettingsWindowStaysExactlyWithinItsBudgetInEveryStateAndEveryExplanationIsBehindItsGlyph(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries, bool battery) => Sta.Run(() =>
     {
         GeoIpReport? report = countries switch { "current" => CountsCurrent, "missing" => ListMissing, "old" => ListOld, _ => null };
         int? speed = speedUnknown ? null : state is "speed limit on" or "everything at once" ? 20 : 0;
-        (int shown, int behind) = RealSettings(installed, spread ? Spread : Usual, speed, report);
+        (int shown, int behind) = RealSettings(installed, spread ? Spread : Usual, speed, report, battery);
         Assert.True(shown <= budget, $"{state}: {shown} words on show in the real Settings window, budget {budget}");
+        Assert.True(shown >= budget - 1, $"{state}: {shown} words on show, which is more than one under its budget {budget}: the budget is the true number, so change it on purpose (and the design's table)");
         Assert.True(shown >= 40, $"{state}: {shown} words is too few to be the window");
         Assert.True(behind >= 100, $"{state}: the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
         Assert.True(behind <= 260, $"{state}: {behind} words behind the glyphs is an essay");
+    });
+
+    /// <summary>
+    /// A fact line that Settings puts on show while it applies is a short sentence (the design's "about 16 words at most", section 10): the speed could not be read, the speed limit is a guide, what
+    /// spreading the month does at its limit (with and without an amount typed), and why country counts are off or old. Counted on the real window's own text, in the worst case of each.
+    /// </summary>
+    [Fact]
+    public void EveryFactLineSettingsPutsOnShowIsAtMostSixteenWords() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = new(Spread, 20)
+        {
+            ProgramCheck = new NeverReplaced(),
+            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate),
+            ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(ListOld),
+        };
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible));
+        List<(string Name, string Text)> lines =
+        [
+            ("speed could not be read", SettingsWindow.SpeedUnknownText),
+            ("speed limit is a guide", w.ASpeedGuide.Text),
+            ("spread, with an amount", w.ASpreadNote.Text),
+            ("spread, with no amount yet", SettingsWindow.SpreadWithoutAmount),
+            ("countries old", w.ACountryReason.Text),
+        ];
+        foreach (GeoIpReport? other in new GeoIpReport?[] { null, ListMissing with { Fixable = false }, new GeoIpReport(GeoIpState.Unreadable, null, false) }) { lines.Add(("countries off: " + (other?.State.ToString() ?? "unknown"), SettingsWindow.CountryReason(other))); }
+        w.AGB.Text = "999999";   // the longest figure a day's share can be said with
+        lines.Add(("spread, the largest amount", w.ASpreadNote.Text));
+        foreach ((string name, string text) in lines)
+        {
+            int words = text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+            Assert.True(words is >= 1 and <= 16, $"{name}: '{text}' is {words} words");
+        }
+        w.Close();
     });
 
     [Fact]
@@ -306,13 +346,13 @@ public sealed class WordBudgetTests
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons. It is larger than the other windows' because it may not
     /// leave out a fact a person might refuse over, and it is the true number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 86;
+    private const int SetupNoticeBudget = 90;
 
     [Fact]
     public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
     {
         int shown = Shown(BrandMode.Light, new SetupNoticeMock());
-        Assert.InRange(shown, SetupNoticeBudget - 8, SetupNoticeBudget);
+        Assert.InRange(shown, SetupNoticeBudget - 1, SetupNoticeBudget);
         Assert.True(Behind(BrandMode.Light, new SetupNoticeMock(), new SetupNoticeMock()) >= 120, "the full account is still there, behind its disclosure");
     });
 
@@ -329,7 +369,7 @@ public sealed class WordBudgetTests
         int behind = Words(content) - shown;
         w.Close();
         Assert.True(shown <= SetupNoticeBudget, $"{shown} words on show in the real setup notice, budget {SetupNoticeBudget}");
-        Assert.True(shown >= SetupNoticeBudget - 8, $"{shown} words is too few for the window: a fact a person might refuse over was left out (budget {SetupNoticeBudget})");
+        Assert.True(shown >= SetupNoticeBudget - 1, $"{shown} words is too few for the window: a fact a person might refuse over was left out (budget {SetupNoticeBudget})");
         Assert.True(behind >= 120, $"{behind} words behind Exactly what is shared: the account was cut");
     });
 
@@ -359,6 +399,9 @@ public sealed class WordBudgetTests
         ["Remove Puddle Jumper (installed apps)"] = (42, 40),
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (33, 21),
+        ["Delete the logs (button, other changes saved with it)"] = (41, 21),
+        ["Update sharing"] = (36, 27),
+        ["Open the new version"] = (26, 0),
         ["Update the list of countries"] = (30, 17),
         ["Add the list of countries"] = (30, 17),
         ["Changed number of people"] = (32, 0),
@@ -376,8 +419,8 @@ public sealed class WordBudgetTests
             (int shown, int behind) = RealConfirm(q.Copy);
             measured.Add($"{q.Name}: {shown} on show, {behind} behind");
             (int budgetShown, int budgetBehind) = QuestionBudgets[q.Name];
-            if (shown > budgetShown || shown < budgetShown - 3) { wrong.Add($"{q.Name} shows {shown} words, budget {budgetShown}"); }   // the budget is the true number: a question that grows or shrinks says so here and in the design
-            if (behind > budgetBehind || behind < budgetBehind - 6) { wrong.Add($"{q.Name} has {behind} words behind Learn more, budget {budgetBehind}"); }
+            if (shown > budgetShown || shown < budgetShown - 1) { wrong.Add($"{q.Name} shows {shown} words, budget {budgetShown}"); }   // the budget is the true number, held exactly (at most one under): a question that grows or shrinks says so here and in the design
+            if (behind > budgetBehind || behind < budgetBehind - 1) { wrong.Add($"{q.Name} has {behind} words behind Learn more, budget {budgetBehind}"); }
         }
         Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
         Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
@@ -387,7 +430,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 18, 34);
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 54, the line under Save a record for troubleshooting being 21 of them (issue #252)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

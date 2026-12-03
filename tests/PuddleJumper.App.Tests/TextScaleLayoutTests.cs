@@ -169,6 +169,9 @@ public sealed class TextScaleLayoutTests
             settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
             foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
+            // the three strips and the footer sit outside the scrolling choices: with all of them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
+            Assert.True(settings.AScroll.ViewportHeight >= 200, where + "Settings: the choices have only " + settings.AScroll.ViewportHeight + " of height left");
+            Assert.Equal(settings.AStrips.ScrollableHeight > 0, settings.AStrips.IsTabStop);   // if the messages scroll the keyboard can reach them, and if not they are not a stop
             settings.Close();
 
             PjAbout about = new(_ => null, Path.GetTempPath(), () => true);

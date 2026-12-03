@@ -48,10 +48,18 @@ public partial class SettingsWindow : Window
         Tell = sentence => ConfirmWindow.Tell(this, sentence);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
+        ScrollAccess.KeyboardReachable(AStrips, "Settings, messages, scrolling");
+        SizeChanged += (_, _) => LimitStrips();
+        Loaded += (_, _) => LimitStrips();
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
         AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up. 1 GB is 1,000,000,000 bytes, and what is sent and what is received count together.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
-        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ".");
+        // a fact a person needs to use a switch or a box well is in its help text too, not only in the line that is shown while it applies (design rule 8): a screen reader that tabs to it hears it
+        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
+        AutomationProperties.SetHelpText(ALimitSpeed, "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
+        ASpeedUnknown.Text = SpeedUnknownText;
+        // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue #253)
+        BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ALimitPeople.IsChecked = _form.LimitPeople;
@@ -74,6 +82,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         ASpread.Checked += (_, _) => { if (ASpreadNote.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpreadNote); } };   // what ticking it does is said to a screen reader, which is not looking at it
+        ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
         {
             (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (ACountryInfo, ACountryNotes),
@@ -110,6 +119,20 @@ public partial class SettingsWindow : Window
 
     /// <summary>True once the proxy was removed from this PC through this window.</summary>
     public bool Removed { get; private set; }
+
+    /// <summary>
+    /// Whether "Pause on battery" is shown: only when Windows reports a battery (or cannot say). Hiding it changes nothing that is saved: the switch keeps what it was set to, and a save that
+    /// changes other settings sends nothing about it unless the person changed it (they cannot while it is hidden).
+    /// </summary>
+    internal bool BatteryShown
+    {
+        get => APauseRow.Visibility == Visibility.Visible;
+        private set
+        {
+            APauseRow.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+            APauseDivider.Visibility = APauseRow.Visibility;
+        }
+    }
 
     /// <summary>Saves these changes through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunSave { get; set; }
@@ -222,10 +245,13 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
-    internal const string SpreadWithoutAmount = "It stops for the rest of the day after a thirtieth of the monthly amount, until midnight.";
+    internal const string SpreadWithoutAmount = "After a thirtieth of the monthly amount is used, it stops until midnight.";
 
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
     internal const string SpeedGuideText = "Treat this limit as a guide: it has not been measured.";
+
+    /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
+    internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
     /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
     private bool ReadForm()
@@ -302,13 +328,14 @@ public partial class SettingsWindow : Window
     /// <summary>Said above the footer once this copy was replaced.</summary>
     internal const string UpdatedWhileOpenText = UpdatedWhileOpen.Sentence;
 
-    /// <summary>Shows the notice and its one button, and puts the keyboard on the button (it is the one thing to do, and it is below the scrolling part: Tab would take a while); or hides them.</summary>
-    private void ShowUpdatedWhileOpen(bool replaced)
+    /// <summary>Shows the notice and its one button, and puts the keyboard on the button (it is the one thing to do, and it is below the scrolling part: Tab would take a while), unless the look finished by itself while the person was typing in a box; or hides them.</summary>
+    private void ShowUpdatedWhileOpen(bool replaced, bool pressed)
     {
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
-        _ = AOpenNew.Focus();
+        // a person typing in a box is not pulled out of it (the look can be slow): the notice is announced, and Tab reaches the button; anywhere else, the one thing to do gets the keyboard
+        if (pressed || Keyboard.FocusedElement is not TextBox) { _ = AOpenNew.Focus(); }
     }
 
     /// <summary>Looks, away from the window's thread, at whether this copy was replaced, and says so if it was (as the window opens).</summary>
@@ -316,7 +343,7 @@ public partial class SettingsWindow : Window
     {
         bool replaced = await HasBeenReplacedAsync();
         if (_closed.IsCancellationRequested) { return; }
-        ShowUpdatedWhileOpen(replaced);
+        ShowUpdatedWhileOpen(replaced, pressed: false);
     }
 
     private async Task<bool> HasBeenReplacedAsync()
@@ -336,7 +363,7 @@ public partial class SettingsWindow : Window
         try { replaced = await HasBeenReplacedAsync(); }
         finally { _busy = false; }
         if (_closed.IsCancellationRequested) { return true; }
-        ShowUpdatedWhileOpen(replaced);
+        ShowUpdatedWhileOpen(replaced, pressed: true);
         return replaced;
     }
 
@@ -353,6 +380,14 @@ public partial class SettingsWindow : Window
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
     internal const string SharingUpdateText = "A newer version of sharing is ready. Updating takes a few seconds, and anyone Puddle Jumper is helping reconnects.";
+
+    /// <summary>How much of the window the messages above the footer may take before they scroll inside it, so the choices always have room: two fifths of the tallest the window may be.</summary>
+    internal const double StripsShare = 0.4;
+
+    private void LimitStrips() => AStrips.MaxHeight = double.IsInfinity(MaxHeight) ? double.PositiveInfinity : Math.Max(96, MaxHeight * StripsShare);
+
+    /// <summary>Said above the footer once an update finished and a second look found the program in use is the one that comes with this version (issue #252 review: it finished silently).</summary>
+    internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
     internal const string SharingRepairText = "An update of sharing was cut short, so sharing cannot start until it is finished.";
@@ -385,6 +420,7 @@ public partial class SettingsWindow : Window
                 return;
             }
             await CheckSharingAsync();   // looked at again, not assumed: the button goes when the program in use is the one that comes with this version
+            if (_sharing == SharingProgramState.UpToDate && !_closed.IsCancellationRequested) { Say(SharingUpdated, isProblem: false); }   // the strip would go quietly, and the progress window that said it is gone
         });
     }
 
@@ -423,8 +459,9 @@ public partial class SettingsWindow : Window
         _form.DeleteKept = false;
         if (deleteKept)
         {
-            // the button that deletes the logs saves every other change in the window too, and that is said in the question
-            if (!Confirm(_form.Changes() is null ? DeleteLogsQuestion : DeleteLogsAndSaveQuestion, "Delete them", "Keep them")) { return; }
+            // the button that deletes the logs saves every other change in the window too, and that is said in the question; turning the logs off is not an "other" one: it is why the button is there
+            bool saveOthers = _form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs");
+            if (!Confirm(saveOthers ? DeleteLogsAndSaveQuestion : DeleteLogsQuestion, "Delete them", "Keep them")) { return; }
             _form.DeleteKept = true;
         }
         else if (_form.TurnsLogsOff)
@@ -496,6 +533,7 @@ public partial class SettingsWindow : Window
     {
         GeoIpReport? report;
         SayCountryState("Checking…", "Checking country counts…");
+        AutomationProperties.SetHelpText(ACountryInfo, CountryInfoHelp);
         ACountryReason.Visibility = Visibility.Collapsed;
         ACountryText.Visibility = Visibility.Collapsed;
         ACountryButton.Visibility = Visibility.Collapsed;
@@ -535,8 +573,11 @@ public partial class SettingsWindow : Window
         ACountryHelp.Visibility = report is { Fixable: true } ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
-        ACountryReason.Text = reason;
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"
+        if (reason.Length == 0) { ACountryReason.Text = string.Empty; }
+        else { LiveRegion.Say(ACountryReason, reason); }   // shown before it is said, and said to a screen reader as it appears
+        // the one control in the row that the keyboard reaches says why too, so tabbing to it is enough to hear it
+        AutomationProperties.SetHelpText(ACountryInfo, reason.Length == 0 ? CountryInfoHelp : CountryInfoHelp + " " + reason);
         ACountryNote.Text = CountsNotShown;
         ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
         ACountryButton.IsEnabled = !_busy;
@@ -567,8 +608,11 @@ public partial class SettingsWindow : Window
         LiveRegion.Say(ACountryState, shown);
     }
 
-    /// <summary>Said while counts are on: the proxy keeps them, and Puddle Jumper has no place to show them yet (they are on the proxy's own status page on this PC).</summary>
-    internal const string CountsNotShown = "Puddle Jumper does not show these counts yet.";
+    /// <summary>What the "i" of the country counts does, before anything is said about why counts are off or old (the reason is added to it while there is one).</summary>
+    internal const string CountryInfoHelp = "Shows or hides a note about this setting.";
+
+    /// <summary>Said while counts are on: where they are shown. The main window says which countries people connected from, once there is someone to say it of (and says nothing before).</summary>
+    internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";
 
     /// <summary>
     /// What the speed limit is, in plain words: what a megabit is, that it is a Windows rule for the proxy's own program (so the rest of the
@@ -581,7 +625,7 @@ public partial class SettingsWindow : Window
     /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
     /// monthly limit counts from, are kept either way.
     /// </summary>
-    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: Puddle Jumper's own log and its record of crashes, and a note of what it did each time Windows asked for your permission. With this off, none are written. Puddle Jumper still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the support report in About will have nothing new in it.";
+    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: Puddle Jumper's own log and its record of crashes, and a note of what it did each time Windows asked for your permission. With this off, none are written. Puddle Jumper still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the record for troubleshooting in About will have nothing new in it.";
 
     /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
     internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
