@@ -27,12 +27,16 @@ public sealed class GeoIpShippingTests
     {
         string root = folder.MakeDirectory("repo");
         _ = folder.MakeDirectory("repo", "assets");   // the tool makes assets\geoip, not the folder above it
-        foreach (string relative in new[] { ".gitignore", ".gitattributes", @"src\PuddleJumper.Core\PuddleJumper.Core.csproj", @"src\PuddleJumper.App\PuddleJumper.App.csproj", @"src\PuddleJumper.Publish.targets", @"src\Midway.App\Midway.App.csproj" })
+        foreach (string relative in new[] { ".gitignore", ".gitattributes", @"src\PuddleJumper.Core\PuddleJumper.Core.csproj", @"src\PuddleJumper.App\PuddleJumper.App.csproj", @"src\PuddleJumper.Publish.targets" })
         {
             string target = Path.Combine(root, relative);
             _ = Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.Copy(Path.Combine(RepoRoot.Path, relative), target);
         }
+        // another app's project, made up: in this app's own repository there is none to copy (the check reads whatever other apps' projects there are)
+        string other = Path.Combine(root, "src", "Midway.App", "Midway.App.csproj");
+        _ = Directory.CreateDirectory(Path.GetDirectoryName(other)!);
+        File.WriteAllText(other, "<Project Sdk=\"Microsoft.NET.Sdk\">\n</Project>\n");
         File.WriteAllText(Path.Combine(root, "THIRD-PARTY-NOTICES.md"), notices);
         return root;
     }

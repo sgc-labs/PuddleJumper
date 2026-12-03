@@ -22,7 +22,7 @@ public sealed partial class WindowLookTests
 {
     private static readonly Looks.Theme[] Themes = [Looks.Theme.Light, Looks.Theme.Dark];
     private static readonly bool[] HighOrNot = [true, false];
-    private static readonly string[] SourceDirs = ["src/PuddleJumper.App", "src/Sgc.Shell"];
+    private static readonly string[] SourceProjects = ["PuddleJumper.App", "Sgc.Shell"];   // the second is the shared library's: in the library's folder when it is a submodule
 
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
@@ -99,7 +99,7 @@ public sealed partial class WindowLookTests
     // ---- no colour of its own ----
 
     private static IEnumerable<string> Sources(string pattern) =>
-        SourceDirs.SelectMany(d => Directory.EnumerateFiles(Repo.File(d), pattern, SearchOption.TopDirectoryOnly));
+        SourceProjects.SelectMany(p => Directory.EnumerateFiles(Repo.Src(p), pattern, SearchOption.TopDirectoryOnly));
 
     [GeneratedRegex(@"#[0-9A-Fa-f]{3,8}\b|\b(Foreground|Background|Fill|Stroke|BorderBrush|Color)\s*=\s*""(?!\{|Transparent"")|\bOpacity\s*=\s*""", RegexOptions.None)]
     private static partial Regex XamlColour();
