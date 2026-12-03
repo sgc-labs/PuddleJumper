@@ -508,7 +508,7 @@ Used with hide for the main window, the setup notice and About (which have the b
 
 Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
 
-- `DesignGalleryTests` draws every component (`components`), the main window in six states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
+- `DesignGalleryTests` draws every component (`components`), the main window in seven states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
 - `WordBudgetTests`: the budgets in section 10.
@@ -518,7 +518,7 @@ The pictures in `docs/design/`:
 
 | Picture | Shows |
 |---|---|
-| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, helping, paused, warning, problem |
+| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, ready with a stricter network, helping, paused, warning, problem |
 | `settings-light.png`, `-dark.png`, `-high-contrast.png` | Settings, notes closed and open |
 | `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | setup notice (closed and open), About (closed and open), the removal question, progress (working, done, failed) |
 | `tray-light.png`, `-dark.png`, `-high-contrast.png` | the tray menu, tooltip and note |
