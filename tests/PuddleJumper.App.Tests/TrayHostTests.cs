@@ -151,8 +151,8 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         Assert.True(rig.Icon.Shown);
         Assert.True(rig.Timer.IsEnabled);
-        Assert.Equal("Puddle Jumper - The proxy is not running.", rig.Icon.ToolTips[^1]);
-        Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal("Puddle Jumper is not sharing.", rig.Icon.ToolTips[^1]);
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Problem, Assert.Single(rig.Made).Level);
         Assert.Single(rig.Icon.Icons);
         Assert.Single(rig.ReadTokens);   // it asked the proxy once, at the start
@@ -171,12 +171,12 @@ public sealed class TrayHostTests
     {
         using Rig rig = new Rig().Build();
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
-        Assert.Equal("Puddle Jumper - Helping 2 people right now.", rig.Icon.ToolTips[^1]);
-        Assert.Contains("Pause the proxy", rig.Icon.MenuText);
-        Assert.DoesNotContain("Start the proxy", rig.Icon.MenuText);
+        Assert.Equal("Puddle Jumper is helping 2 people right now.", rig.Icon.ToolTips[^1]);
+        Assert.Contains("Pause sharing", rig.Icon.MenuText);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Good, rig.Made[^1].Level);
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
-        Assert.Contains("Continue the proxy", rig.Icon.MenuText);
+        Assert.Contains("Continue sharing", rig.Icon.MenuText);
         Assert.Equal(SummaryLevel.Paused, rig.Made[^1].Level);
     }
 
@@ -302,7 +302,7 @@ public sealed class TrayHostTests
         Rig rig = new() { PathKnown = false };
         using Rig built = rig.Build();
         Assert.DoesNotContain("Start when I sign in to Windows", built.Icon.MenuText);
-        Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], built.Icon.MenuText);
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], built.Icon.MenuText);
         _ = built.Status.Observe(Running(), DateTimeOffset.Now);
         built.Icon.OpenMenu();
         Assert.DoesNotContain("Start when I sign in to Windows", built.Icon.MenuText);
@@ -352,7 +352,7 @@ public sealed class TrayHostTests
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal([ControlAction.Start], rig.Controls);
         Assert.Empty(rig.Icon.Notes);   // done is said by the icon, not a notification
-        Assert.Equal("Puddle Jumper - Starting up.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper is starting up.", rig.Icon.ToolTips[^1]);
         Assert.Equal(2, rig.ReadTokens.Count);   // and the proxy is asked what it did
     }
 
@@ -363,8 +363,8 @@ public sealed class TrayHostTests
         rig.Control = (_, _) => Task.FromResult(ControlResult.NotInstalled);
         await rig.Host.RunAsync(TrayCommand.Start);
         Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.NotInstalled), Assert.Single(rig.Icon.Notes));
-        Assert.Equal("Puddle Jumper - The proxy is not set up on this PC yet.", rig.Icon.ToolTips[^1]);
-        Assert.DoesNotContain("Start the proxy", rig.Icon.MenuText);
+        Assert.Equal("Puddle Jumper is not set up on this PC yet.", rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.DoesNotContain("Settings", rig.Icon.MenuText);   // nothing to change before it is set up
     }
 
@@ -451,7 +451,7 @@ public sealed class TrayHostTests
         held.SetResult(Running());
         await rig.Host.AskAsync();   // the answer has been drawn; a new ask goes ahead
         Assert.Equal(2, rig.ReadTokens.Count);
-        Assert.Contains("Helping 2 people right now.", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper is helping 2 people right now.", rig.Icon.ToolTips[^1], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -460,7 +460,7 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         rig.Read = _ => throw new InvalidOperationException("odd");
         await rig.Host.AskAsync();
-        Assert.Equal("Puddle Jumper - The proxy is not running.", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper is not sharing.", rig.Icon.ToolTips[^1]);
         rig.Read = _ => Task.FromCanceled<SnowflakeReading?>(new CancellationToken(true));
         await rig.Host.AskAsync();   // cancelled: nothing drawn, nothing thrown
     }

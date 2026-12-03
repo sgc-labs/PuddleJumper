@@ -18,11 +18,11 @@ public sealed class ConfirmWindowTests
     [Fact]
     public void ItShowsTheSentenceAndTwoButtonsThatSayWhatTheyDo() => Sta.Run(() =>
     {
-        PjConfirm w = new("Remove it?", "Remove the proxy", "Keep it");
+        PjConfirm w = new("Remove it?", "Remove sharing", "Keep it");
         Assert.Equal("Remove it?", w.AText.Text);
-        Assert.Equal("Remove the proxy", w.AYes.Content);
+        Assert.Equal("Remove sharing", w.AYes.Content);
         Assert.Equal("Keep it", w.ANo.Content);
-        Assert.Equal("Remove the proxy", AutomationProperties.GetName(w.AYes));
+        Assert.Equal("Remove sharing", AutomationProperties.GetName(w.AYes));
         Assert.Equal("Keep it", AutomationProperties.GetName(w.ANo));
         Assert.NotEmpty(AutomationProperties.GetHelpText(w.AYes));
         Assert.NotEmpty(AutomationProperties.GetHelpText(w.ANo));
@@ -36,7 +36,7 @@ public sealed class ConfirmWindowTests
     [Fact]
     public void EnterAndEscAreTheSafeButtonAndGoingAheadNeedsTheOtherOne() => Sta.Run(() =>
     {
-        PjConfirm w = new("Remove it?", "Remove the proxy", "Keep it");
+        PjConfirm w = new("Remove it?", "Remove sharing", "Keep it");
         Assert.True(w.ANo.IsDefault && w.ANo.IsCancel);          // as the message box was: the default is no
         Assert.False(w.AYes.IsDefault || w.AYes.IsCancel);
         Looks.ShowOutOfSight(w);
@@ -44,8 +44,8 @@ public sealed class ConfirmWindowTests
         Assert.False(w.Chosen);
         Click(w.AYes);
         Assert.True(w.Chosen);
-        Assert.True(Looks.DialogEndedByKey(new PjConfirm("Remove it?", "Remove the proxy", "Keep it"), Looks.Esc));
-        PjConfirm entered = new("Remove it?", "Remove the proxy", "Keep it");
+        Assert.True(Looks.DialogEndedByKey(new PjConfirm("Remove it?", "Remove sharing", "Keep it"), Looks.Esc));
+        PjConfirm entered = new("Remove it?", "Remove sharing", "Keep it");
         Assert.True(Looks.DialogEndedByKey(entered, Looks.Enter));
         Assert.False(entered.Chosen);                            // Enter said no
     });

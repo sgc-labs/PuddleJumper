@@ -55,15 +55,17 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
         switch (action)
         {
-            case ControlAction.Start: menu.Add(new("Start the proxy", TrayCommand.Start)); break;
-            case ControlAction.Pause: menu.Add(new("Pause the proxy", TrayCommand.Pause)); break;
-            case ControlAction.Continue: menu.Add(new("Continue the proxy", TrayCommand.Continue)); break;
+            case ControlAction.Start: menu.Add(new("Start sharing", TrayCommand.Start)); break;
+            case ControlAction.Pause: menu.Add(new("Pause sharing", TrayCommand.Pause)); break;
+            case ControlAction.Continue: menu.Add(new("Continue sharing", TrayCommand.Continue)); break;
         }
         if (action != ControlAction.SetUp) { menu.Add(new("Settings", TrayCommand.Settings)); }   // as in the window: nothing to change before it is set up
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
-        return new TrayModel(Fit("Puddle Jumper - " + summary.Headline), summary.Level, menu);
+        // the headlines name Puddle Jumper themselves; one that does not is given the name, so the tooltip always says whose it is
+        string tooltip = summary.Headline.StartsWith("Puddle Jumper", StringComparison.Ordinal) ? summary.Headline : "Puddle Jumper - " + summary.Headline;
+        return new TrayModel(Fit(tooltip), summary.Level, menu);
     }
 
     private static string Fit(string text) =>

@@ -5,20 +5,20 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>What the tray icon says and offers (issue #170).</summary>
 public sealed class TrayModelTests
 {
-    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty);
+    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Puddle Jumper is ready and waiting for someone to connect.", string.Empty);
 
     [Fact]
     public void TheTooltipNamesTheAppAndSaysWhatTheProxyIsDoing()
     {
         TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
-        Assert.Equal("Puddle Jumper - Ready: waiting for someone to connect.", m.Tooltip);
+        Assert.Equal("Puddle Jumper is ready and waiting for someone to connect.", m.Tooltip);
         Assert.Equal(SummaryLevel.Good, m.Level);
     }
 
     [Theory]
-    [InlineData(ControlAction.Start, "Start the proxy", TrayCommand.Start)]
-    [InlineData(ControlAction.Pause, "Pause the proxy", TrayCommand.Pause)]
-    [InlineData(ControlAction.Continue, "Continue the proxy", TrayCommand.Continue)]
+    [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
+    [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
+    [InlineData(ControlAction.Continue, "Continue sharing", TrayCommand.Continue)]
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);

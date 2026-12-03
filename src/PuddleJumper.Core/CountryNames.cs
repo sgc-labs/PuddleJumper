@@ -67,8 +67,8 @@ public static class CountryNames
         List<CountryCount> known = [.. counts.Where(c => c.Code != Unknown && c.Connections > 0)];
         bool unknown = counts.Any(c => c.Code == Unknown && c.Connections > 0);
         if (known.Count == 0 && !unknown) { return string.Empty; }
-        const string Since = "Since the proxy last started up, connections have come from ";
-        if (known.Count == 0) { return "Since the proxy last started up, connections have come in, but where they came from is not known."; }
+        const string Since = "Since Puddle Jumper last started up, connections have come from ";
+        if (known.Count == 0) { return "Since Puddle Jumper last started up, connections have come in, but where they came from is not known."; }
         List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MostNamed).Select(c => Name(c.Code))];
         string where = known.Count switch
         {

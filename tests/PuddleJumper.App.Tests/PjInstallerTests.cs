@@ -157,18 +157,28 @@ public sealed class PjInstallerFactsTests
     public void TheInstallerReadmeTellsOnlyWhatTheCodeDoes()
     {
         string readme = File.ReadAllText(Repo.File(PackFacts.ReadmePath));
-        // Uninstalling takes away the installed files and nothing else: no hook is registered (TheAppUsesVelopackForItsStartupCodeAndNothingElse), so the proxy,
-        // a Windows service run from its own folder, stays. The readme says so and names the two buttons by the words the app shows.
-        Assert.Contains("Uninstalling Puddle Jumper does not stop it or remove it.", readme, StringComparison.Ordinal);
+        // what it is, in the app's own words (SharingNotice.What), and the one word the family's other windows never say: Snowflake is named here, in About and in the setup notice
+        Assert.StartsWith("Puddle Jumper lets you help people in countries that block the open internet", readme, StringComparison.Ordinal);
+        Assert.Contains("they can connect to the Tor network through your PC", readme, StringComparison.Ordinal);
+        Assert.Contains("Snowflake", readme, StringComparison.Ordinal);
+        Assert.Contains("is not made by the Tor Project", readme, StringComparison.Ordinal);
+        // it is one thing to the person: no "proxy" anywhere in what they read
+        Assert.DoesNotContain("proxy", readme, StringComparison.OrdinalIgnoreCase);
+        // the installer puts the app in for everyone on the PC, and Windows may ask first (the MSI is per machine: PjReleaseInspector checks it)
+        Assert.Contains("This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.", readme, StringComparison.Ordinal);
+        // Uninstalling takes away the installed files and nothing else: no hook is registered (TheAppUsesVelopackForItsStartupCodeAndNothingElse), so sharing,
+        // a Windows service run from its own folder, stays. The readme says so and names the button by the words the app shows.
+        Assert.Contains("that removes the app but leaves sharing running in the background", readme, StringComparison.Ordinal);
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        Assert.Contains("Text=\"Remove the proxy…\"", settings, StringComparison.Ordinal);
-        Assert.Contains("press \"Remove the proxy\"", readme, StringComparison.Ordinal);
-        // the one-step way (issue #193): the button's own words, and that it is the installed copy's
-        Assert.Contains("Text=\"Remove the proxy and Puddle Jumper…\"", settings, StringComparison.Ordinal);
-        Assert.Contains("\"Remove the proxy and Puddle Jumper\"", readme, StringComparison.Ordinal);
+        Assert.Contains("Text=\"Remove Puddle Jumper…\"", settings, StringComparison.Ordinal);
+        Assert.Contains("press Remove Puddle Jumper.", readme, StringComparison.Ordinal);
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml"));
         Assert.Contains("Content=\"Settings\"", main, StringComparison.Ordinal);
-        Assert.Contains("press Settings", readme, StringComparison.Ordinal);
+        Assert.Contains("open it, press Settings, then press", readme, StringComparison.Ordinal);
+        // the one way back for a person who already removed it from the list of apps: install again, then the same
+        Assert.Contains("If you already removed it from Windows' list of apps, install Puddle Jumper again, then do the same.", readme, StringComparison.Ordinal);
+        // the old two-button wording, which made "Puddle Jumper" and "the proxy" two things, is gone
+        Assert.DoesNotContain("Remove the proxy", readme, StringComparison.Ordinal);
         // no jargon, no command to run, no service to start, and never the product word the family must not use
         foreach (string banned in new[] { "service", "broker", "bridge", "NAT", "relay", "data folder", "command", "Stargate" })
         {
@@ -523,7 +533,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void AnMsiWithAnotherUpgradeCodeIsAProblemBecauseTheAppFindsItsOwnPackageByThatCode()
     {
         FakeMsi msi = FakeMsi.Real().Set("Upgrade", "UpgradeCode", PackFacts.UpgradeCode, "UpgradeCode", "{00000000-0000-0000-0000-000000000000}");
-        Assert.Contains(Problems(Release("upgcode"), msi), p => p.Contains("upgrade code", StringComparison.Ordinal) && p.Contains("Remove the proxy and Puddle Jumper", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("upgcode"), msi), p => p.Contains("upgrade code", StringComparison.Ordinal) && p.Contains("Remove Puddle Jumper", StringComparison.Ordinal));
         Assert.DoesNotContain(Problems(Release("upgcode2"), FakeMsi.Real()), p => p.Contains("upgrade code", StringComparison.Ordinal));
     }
 

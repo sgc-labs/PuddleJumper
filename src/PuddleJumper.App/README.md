@@ -2,37 +2,39 @@
 
 > **Early development. Not released.**
 
-Puddle Jumper is a small Windows app for people who want to help others get past internet censorship without running a
-Tor relay, opening router ports or keeping a browser tab open. It looks after a **Snowflake proxy**: a small program that
-lets a person in a country that blocks Tor connect through your PC for a while, then move on.
+Puddle Jumper lets you help people in countries that block the open internet: while it is running, they can connect to
+the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. It is a small
+Windows app for people who want to help without running a Tor relay, opening router ports or keeping a browser tab open.
 
 ## What it does today
 
-- Says in one sentence what the proxy is doing, and when something is wrong, what to press.
-- Shows how many connections have finished, and separately how much traffic the proxy has passed through, today and
-  since the current period began. The traffic is everything the proxy passed on, connections that are still open
+- Says in one sentence what Puddle Jumper is doing ("Puddle Jumper is helping 3 people right now."), and when something is
+  wrong, what to press.
+- Shows how many connections have finished, and separately how much traffic Puddle Jumper has passed through, today and
+  since the current period began. The traffic is everything it passed on, connections that are still open
   included, so it is not the traffic of the finished ones. "People helped right now" is the number of connections open
-  at that moment, which is all the proxy can see: it cannot tell one person from another.
-- Has one button that fixes or changes something: **Start** when the proxy is not running, **Pause** while it runs,
-  **Continue** after you paused it, **Switch on** when the proxy's settings say it is off (Windows asks for your
-  permission first). Pause disconnects anyone using the proxy now; Continue can take a few minutes to start (the proxy
-  waits at least 3 minutes after it stopped); and a pause does not last through a restart of Windows, which starts the
-  proxy again (read from the proxy's code; not tried on a real restart). Nothing asks you to open Windows' service list.
+  at that moment, which is all it can see: it cannot tell one person from another.
+- Has one button that fixes or changes something: **Start sharing** when it is not running, **Pause sharing** while it
+  runs, **Continue sharing** after you paused it, **Switch sharing on** when its settings say it is off (Windows asks for
+  your permission first). Pausing disconnects anyone being helped now; continuing can take a few minutes to start (it
+  waits at least 3 minutes after it stopped); and a pause does not last through a restart of Windows, which starts
+  sharing again (read from the host's code; not tried on a real restart). Nothing asks you to open Windows' service list.
 - Lives in the tray: a small dot on the icon shows whether it is working, paused, or has a problem, and the tooltip says
-  the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. The proxy runs as
-  its own Windows service and carries on by itself. The tray menu also has **Settings** (once the proxy is set up),
+  the same in words. Closing the window hides it; **Close Puddle Jumper** in the tray menu ends the app. Sharing runs as
+  its own Windows service and carries on by itself. The tray menu also has **Settings** (once Puddle Jumper is set up),
   **About Puddle Jumper** and **Start when I sign in to Windows**, which is off until you tick it; it then starts quietly
   in the tray, with no window (it writes one value in your own Run key, nothing for the whole PC).
 - Draws its tray icon by hand for each size Windows asks for (16, 20, 24 and 32 pixels, which is 100%, 125%, 150% and
   200% display scaling), so the edges stay sharp. It has its own versions for a light taskbar and for high contrast, and
   changes to them while it runs when you switch the theme or high contrast.
-- Sets the proxy up for you with one **Set up** button, and removes it again from **Settings**. Before it sets up, a
-  window says what the proxy shares and with whom (the next section), the choices it starts with (10 people at once, no
-  monthly limit, no speed limit, paused while on battery), that it starts by itself a short while after Windows starts
-  and how to stop it; you choose **Set up** or **Cancel**, and Windows then asks for your permission. The app itself
-  never runs as an administrator. Removing asks first too, and says that the proxy's files and totals are deleted,
-  that anyone using it is disconnected, and that a proxy the Midway app set up is the same one and goes with it (they
-  share one name, folder and marker).
+- Sets itself up with one **Set up** button, and removes itself again from **Settings**: **Remove Puddle Jumper...** (in the
+  installed copy: it stops sharing, removes its files and settings, then removes the app) or **Remove sharing but keep the
+  app...**. Before it sets up, a window says what Puddle Jumper is and shares and with whom (the next section), the choices it
+  starts with (10 people at once, no monthly limit, no speed limit, paused while on battery), that it starts by itself a
+  short while after Windows starts and how to stop it; you choose **Set up** or **Cancel**, and Windows then asks for your
+  permission. The app itself never runs as an administrator. Removing asks first too, and says that its files and totals are
+  deleted, that anyone being helped is disconnected, and that sharing the Midway app set up is the same one and goes with it
+  (they share one name, folder and marker).
 - Has a **Settings** window: how many people can use it at once, a monthly data limit (sent and received together; 1 GB
   is 1,000,000,000 bytes) with the day the month starts and, if you tick it, **Spread it across the month** (it then also
   stops for the rest of the day once it has used a thirtieth of the monthly amount, shows what that comes to, and starts
@@ -97,6 +99,9 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
 
 ## How it works
 
+For developers: from here on, "the proxy" means the Snowflake program Puddle Jumper runs. The app's own windows, tray and
+installer text never call it that.
+
 The proxy is the Tor Project's Snowflake proxy library, run as a Windows service with its own low-privilege identity by
 the host program in `snowflake\host`. Puddle Jumper itself is never run as an
 administrator. It:
@@ -148,8 +153,8 @@ under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its c
   support log is written only by the elevated helper, in a folder only administrators can change, so the app has no place of
   its own to write one. An error that ends the whole .NET process (one on a background thread that is not a task) is not
   caught: .NET does not allow a program to carry on after one (issue #207).
-- People you help can see this PC's network address, as with any Snowflake proxy. So can the Tor Project's servers the
-  proxy talks to (the one that gives it work and checks your network, and the Snowflake server), and two servers, one run
+- People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to (the one that
+  gives it work and checks your network, and the Snowflake server), and two servers, one run
   by Google and one by BlackBerry, that help it find that address. What the people send passes through this PC to the Tor
   Project's Snowflake server and nowhere else; it is other people's data, and Puddle Jumper does not show it to you. (The
   address facts are from the proxy library's own help and its built-in server list; the Tor Project's own web pages were

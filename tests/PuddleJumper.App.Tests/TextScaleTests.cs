@@ -79,7 +79,7 @@ public sealed class TextScaleTests
         yield return ("Settings", () => new PjSettings(Now, 0));
         yield return ("About", () => new PjAbout(_ => null, System.IO.Path.GetTempPath(), () => true));
         yield return ("Progress", () => new ProgressWindow());
-        yield return ("Question", () => new PuddleJumper.App.ConfirmWindow(PjSettings.RemoveQuestion, "Remove the proxy", "Keep it"));
+        yield return ("Question", () => new PuddleJumper.App.ConfirmWindow(PjSettings.RemoveQuestion, "Remove sharing", "Keep it"));
     }
 
     [Fact]

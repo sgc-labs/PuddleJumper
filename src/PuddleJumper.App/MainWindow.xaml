@@ -32,7 +32,7 @@
         </Grid>
         <TextBlock x:Name="AHeadline" Grid.Row="0" Grid.Column="1" shell:TextScale.FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap"
                    AutomationProperties.LiveSetting="Polite"
-                   Text="Looking for the proxy…" />
+                   Text="Checking on Puddle Jumper…" />
 
         <!-- What the proxy says scrolls if the window is small or the sentences are long, so nothing is ever cut off.
              While it scrolls the keyboard can reach it (Tab, then the arrow and Page keys). -->
@@ -58,7 +58,7 @@
             </StackPanel>
             <Button x:Name="ASettings" MinWidth="96" Padding="14,6" Content="Settings" Visibility="Collapsed" Click="OnSettings"
                     ContentTemplate="{StaticResource WrapText}"
-                    AutomationProperties.HelpText="Shows the proxy's settings, and lets you remove it." />
+                    AutomationProperties.HelpText="Shows Puddle Jumper's settings, and lets you remove it." />
             <Button x:Name="AAction" MinWidth="96" Padding="14,6" Visibility="Collapsed" Click="OnAction" ContentTemplate="{StaticResource WrapText}" />
         </shell:EdgeRow>
     </Grid>

@@ -151,7 +151,7 @@ public sealed class WindowAccessTests
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Null(UIElementAutomationPeer.CreatePeerForElement(w.ADot));   // a shape: skipped, not read as an unnamed thing
-        Assert.Equal("Helping 3 people right now.", Peer(w.AHeadline).GetName());
+        Assert.Equal("Puddle Jumper is helping 3 people right now.", Peer(w.AHeadline).GetName());
         Assert.Equal("Working", AutomationProperties.GetItemStatus(w.AHeadline));
         w.Close();
     });
@@ -161,14 +161,14 @@ public sealed class WindowAccessTests
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Equal("Pause the proxy", Peer(w.AAction).GetName());
-        Assert.Contains("until you continue", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Equal("Pause sharing", Peer(w.AAction).GetName());
+        Assert.Contains("until you press Continue sharing", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Start the proxy", Peer(w.AAction).GetName());
-        Assert.Equal("Turns the proxy on.", AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Start sharing", Peer(w.AAction).GetName());
+        Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Equal("Set up the proxy on this PC", Peer(w.AAction).GetName());
+        Assert.Equal("Set up Puddle Jumper on this PC", Peer(w.AAction).GetName());
         Assert.Contains("Windows asks your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
@@ -194,7 +194,7 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).Skip(5));
+        Assert.Equal(["Remove Puddle Jumper…", "Remove sharing but keep the app…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).Skip(5));
         w.Close();
     });
 
@@ -205,12 +205,12 @@ public sealed class WindowAccessTests
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Keep logs to help fix problems", "Remove the proxy…", "Cancel", "Save"],
+            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Keep logs to help fix problems", "Remove sharing but keep the app…", "Cancel", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         Click(w.AKeepLogs);
         w.ALimitPeople.Focus();
-        Assert.Equal(["Keep logs to help fix problems", "Delete the logs kept so far…", "Remove the proxy…"], TabOrder(w).Skip(4).Take(3));   // unticked: the button that deletes them is next
+        Assert.Equal(["Keep logs to help fix problems", "Delete the logs kept so far…", "Remove sharing but keep the app…"], TabOrder(w).Skip(4).Take(3));   // unticked: the button that deletes them is next
         w.AKeepLogs.IsChecked = true;
         Click(w.AKeepLogs);
         w.ALimitMonth.IsChecked = true;
@@ -230,7 +230,7 @@ public sealed class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
         w.AAbout.Focus();
-        Assert.Equal(["Settings", "Pause the proxy"], TabOrder(w).Take(2));
+        Assert.Equal(["Settings", "Pause sharing"], TabOrder(w).Take(2));
         w.Close();
     });
 

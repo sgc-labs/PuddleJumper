@@ -49,7 +49,7 @@ public sealed class TorOnPcTests
         Assert.StartsWith("Tor is set up on this PC", unknown, StringComparison.Ordinal);
         // the app itself asks "Do you want to set it up anyway?" after the warning, so the warning does not offer going ahead as well
         Assert.All([bridge, unknown], s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
-        Assert.All([bridge, unknown], s => Assert.Contains("We recommend you do not set the proxy up here", s, StringComparison.Ordinal));
+        Assert.All([bridge, unknown], s => Assert.Contains("We recommend you do not set Puddle Jumper up here", s, StringComparison.Ordinal));
     }
 
     [Fact]

@@ -84,10 +84,10 @@ public static partial class SnowflakeServiceControl
     public static string Sentence(ControlResult result) => result switch
     {
         ControlResult.Done => string.Empty,
-        ControlResult.NotAllowed => "Only the Windows account that set the proxy up can do that.",
-        ControlResult.NotInstalled => "The proxy is not set up on this PC yet.",
-        ControlResult.NotRunning => "The proxy is not running, so there is nothing to pause or continue.",
-        ControlResult.Refused => "The proxy cannot do that in its current state.",
+        ControlResult.NotAllowed => "Only the Windows account that set Puddle Jumper up can do that.",
+        ControlResult.NotInstalled => "Puddle Jumper is not set up on this PC yet.",
+        ControlResult.NotRunning => "Puddle Jumper is not sharing, so there is nothing to pause or continue.",
+        ControlResult.Refused => "Puddle Jumper cannot do that in its current state.",
         _ => "Windows did not take that. Try again in a moment.",
     };
 

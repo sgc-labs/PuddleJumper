@@ -53,7 +53,7 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
                 if (state is null or "STOPPED") { return; }
             }
         }
-        throw new InvalidOperationException($"The Snowflake proxy ({name}) would not stop.");
+        throw new InvalidOperationException($"Puddle Jumper ({name}) would not stop.");
     }
 
     /// <summary>Stops it, then deletes it. A service that is not there is already deleted.</summary>

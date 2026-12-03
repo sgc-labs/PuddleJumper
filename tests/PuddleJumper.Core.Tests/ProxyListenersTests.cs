@@ -87,10 +87,10 @@ public sealed class ProxyListenersTests
         Assert.Equal("nothing listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23457, 4321)], 23456, 4321));
         Assert.Equal("its port is open to more than this PC", ProxyListeners.Problem([Row("0.0.0.0", 23456, 4321)], 23456, 4321));
         Assert.Equal("its port is open to more than this PC", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("192.168.1.5", 23456, 4321)], 23456, 4321));
-        Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 6666)], 23456, 4321));   // another program took the port
-        Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("::1", 23456, 6666)], 23456, 4321));   // or listens beside the proxy
-        Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 0)], 23456, 0));   // no process id is no proof
-        Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321)], 23456, -1));
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 6666)], 23456, 4321));   // another program took the port
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("::1", 23456, 6666)], 23456, 4321));   // or listens beside the proxy
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 0)], 23456, 0));   // no process id is no proof
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321)], 23456, -1));
     }
 
     [Fact]
@@ -104,7 +104,7 @@ public sealed class ProxyListenersTests
         Assert.Equal(IPAddress.Loopback, mine.Address);
         Assert.Equal(Environment.ProcessId, mine.ProcessId);
         Assert.Null(ProxyListeners.Problem(all, port, Environment.ProcessId));
-        Assert.Equal("something other than the proxy listens on its port", ProxyListeners.Problem(all, port, Environment.ProcessId + 1));
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem(all, port, Environment.ProcessId + 1));
     }
 
     // A listener open to the network is found as such by the table tests above (0.0.0.0 and a real address). A live one is not opened here:
@@ -159,7 +159,7 @@ public sealed class ProxyListenersTests
         FakePc own = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId };
         Assert.Equal(string.Empty, await new WindowsProxyRuntime(own, (_, _) => Task.CompletedTask).WaitUpAsync("Midway", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
         FakePc other = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId + 1 };   // the page answers, but not from the service's process
-        Assert.Equal("something other than the proxy listens on its port", await new WindowsProxyRuntime(other, (_, _) => Task.CompletedTask).WaitUpAsync("Midway", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(other, (_, _) => Task.CompletedTask).WaitUpAsync("Midway", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
     }
 
     [Fact]

@@ -168,12 +168,12 @@ public sealed class AppUninstallTests
         foreach (AppUninstallPlan plan in new[] { new AppUninstallPlan(UninstallKind.Package, Code), new AppUninstallPlan(UninstallKind.InstalledAppsPage, null) })
         {
             string said = AppUninstall.Question(plan);
-            Assert.StartsWith("Remove the proxy and Puddle Jumper from this PC?", said, StringComparison.Ordinal);
+            Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
             Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);
-            Assert.Contains("anyone using it is disconnected", said, StringComparison.Ordinal);
-            Assert.Contains("If the Midway app set this proxy up, it is removed for Midway too", said, StringComparison.Ordinal);
+            Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
+            Assert.Contains("If the Midway app set up the sharing, it is removed for Midway too", said, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", said, StringComparison.Ordinal);
-            Assert.Contains("You can install it and set the proxy up again later", said, StringComparison.Ordinal);
+            Assert.Contains("You can install it and set it up again later", said, StringComparison.Ordinal);
             foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
             {
                 Assert.DoesNotContain(jargon, said, StringComparison.OrdinalIgnoreCase);
@@ -190,7 +190,7 @@ public sealed class AppUninstallTests
         Assert.Contains("press Uninstall", AppUninstall.PressUninstall, StringComparison.Ordinal);
         foreach (string text in new[] { AppUninstall.PressUninstall, AppUninstall.Declined, AppUninstall.CouldNotStart })
         {
-            Assert.StartsWith("The proxy is removed", text, StringComparison.Ordinal);   // the one fact that is true in every case
+            Assert.StartsWith("Sharing is removed", text, StringComparison.Ordinal);   // the one fact that is true in every case
             Assert.DoesNotContain("service", text, StringComparison.OrdinalIgnoreCase);
         }
     }

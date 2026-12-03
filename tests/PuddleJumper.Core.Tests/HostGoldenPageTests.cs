@@ -54,11 +54,11 @@ public sealed class HostGoldenPageTests
     }
 
     [Theory]
-    [InlineData("running", "Starting up.")]
-    [InlineData("off", "The proxy is switched off.")]
-    [InlineData("nat-open", "Ready: waiting for someone to connect.")]
-    [InlineData("nat-moderate", "Ready, but this network suits fewer kinds of visitor.")]
-    [InlineData("nat-strict", "Ready, but this network suits fewer kinds of visitor.")]
+    [InlineData("running", "Puddle Jumper is starting up.")]
+    [InlineData("off", "Puddle Jumper is switched off.")]
+    [InlineData("nat-open", "Puddle Jumper is ready and waiting for someone to connect.")]
+    [InlineData("nat-moderate", "Puddle Jumper is ready, but this network suits fewer kinds of visitor.")]
+    [InlineData("nat-strict", "Puddle Jumper is ready, but this network suits fewer kinds of visitor.")]
     public void TheRealPagesGiveTheSentencesThePersonSees(string page, string headline)
     {
         Assert.Equal(headline, SnowflakeSummary.Of(SnowflakeMetrics.Parse(Page(page))).Headline);
@@ -100,7 +100,7 @@ public sealed class HostGoldenPageTests
     public void TheRealPageGivesTheSentenceThePersonSeesWithNamesNotLetters()
     {
         string s = CountryNames.Sentence(SnowflakeMetrics.Parse(Page("countries")).Countries);
-        Assert.Equal("Since the proxy last started up, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
+        Assert.Equal("Since Puddle Jumper last started up, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
         Assert.DoesNotContain("??", s, StringComparison.Ordinal);
         Assert.DoesNotContain("IR", s, StringComparison.Ordinal);
     }

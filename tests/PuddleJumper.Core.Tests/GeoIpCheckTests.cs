@@ -93,7 +93,7 @@ public sealed class GeoIpCheckTests
         Assert.True(report.CountsOn);
         Assert.Equal("Country counts are on", report.Headline);
         Assert.False(report.Fixable);
-        Assert.Equal("This proxy's list of countries is from 13 Nov 2026.", report.Sentence);
+        Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", report.Sentence);
     }
 
     [Fact]

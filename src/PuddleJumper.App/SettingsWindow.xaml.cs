@@ -252,7 +252,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy) { return; }
-        if (!Confirm(RemoveQuestion, "Remove the proxy", "Keep it")) { return; }
+        if (!Confirm(RemoveQuestion, "Remove sharing", "Keep it")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -341,25 +341,25 @@ public partial class SettingsWindow : Window
     /// What the speed limit is, in plain words: what a megabit is, that it is a Windows rule for the proxy's own program (so the rest of the
     /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #125).
     /// </summary>
-    internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for the proxy's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything the proxy sends, so treat it as a guide.";
+    internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for Puddle Jumper's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything Puddle Jumper sends, so treat it as a guide.";
 
     /// <summary>
     /// What the logs are, what is lost with them off and what is not (issue #202). Said only as true as the code: the proxy's log and its record of crashes
     /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
     /// monthly limit counts from, are kept either way.
     /// </summary>
-    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: the proxy's own log and its record of crashes, and a note of what Puddle Jumper did each time Windows asked for your permission. With this off, none are written. The proxy still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the support report in About will have nothing new in it.";
+    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: Puddle Jumper's own log and its record of crashes, and a note of what it did each time Windows asked for your permission. With this off, none are written. Puddle Jumper still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the support report in About will have nothing new in it.";
 
     /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
-    internal const string DeleteLogsQuestion = "Delete the logs kept so far? The proxy's log and its record of crashes, and Puddle Jumper's note of what it did, are deleted for good. The proxy's totals are not. Windows asks for your permission with the save.";
+    internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
 
     /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
-    internal const string RemoveQuestion = "Remove the proxy from this PC? It stops helping people, anyone using it is disconnected, and its files and its totals are deleted. If the Midway app set this proxy up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
+    internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Midway app set up the sharing, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
 
     private async Task UpdateCountriesAsync()
     {
         if (_busy || _report is not { Fixable: true } report) { return; }
-        string sentence = $"{report.ButtonText}? If the proxy is running, it stops for a moment and starts again to use the new list, so anyone using it at that moment is disconnected.";
+        string sentence = $"{report.ButtonText}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected.";
         if (!Confirm(sentence, "Continue", "Not now")) { return; }
         await RunBusyAsync(async () =>
         {

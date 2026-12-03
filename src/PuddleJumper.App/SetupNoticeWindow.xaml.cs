@@ -22,7 +22,7 @@ public partial class SetupNoticeWindow : Window
             _ = AParagraphs.Children.Add(new TextBlock { Text = paragraph, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 12, 0, 0) });
         }
         ScrollAccess.FitToScreen(this);
-        ScrollAccess.KeyboardReachable(AScroll, "What setting up the proxy means, scrolling text");
+        ScrollAccess.KeyboardReachable(AScroll, "What setting up Puddle Jumper means, scrolling text");
         ASetUp.Click += (_, _) => Choose();
     }
 

@@ -26,7 +26,7 @@ public sealed class PjAboutWindowTests
         Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
         // #181, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server
         Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
-        Assert.Contains("the Tor Project's servers the proxy talks to", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("the Tor Project's servers Puddle Jumper talks to", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("to the Tor Project's Snowflake server, and nowhere else", w.AShare.Text, StringComparison.Ordinal);
         Assert.NotNull(w.Mark);

@@ -68,12 +68,12 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         [
             new("Checking your computer", Check, Checks: true),
             .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of which country each visitor is in", FindLists, Checks: true)] : [],
-            new("Setting up the proxy", MakeService, UndoService),
+            new("Setting up sharing", MakeService, UndoService),
             new("Setting up its record of what happens", MakeSource, UndoSource),
-            new("Putting the proxy in its own folder", MakeFolder, UndoFolder),
+            new("Putting its files in their own folder", MakeFolder, UndoFolder),
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             new("Letting you start and pause it", GrantUser),
-            new("Starting the proxy", Start, ct => _service.StopAsync(setup.Service, ct)),
+            new("Starting sharing", Start, ct => _service.StopAsync(setup.Service, ct)),
         ];
 
         private async Task Check(CancellationToken ct)
@@ -127,8 +127,8 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             await _service.RunAsync(SnowflakeServiceCommands.Describe(setup.Service), "describing the service", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.SidType(setup.Service), "giving the service its own identity", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart when the proxy stops", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after the proxy ends itself", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             ScResult sid = await setup.Sc.RunAsync(SnowflakeServiceCommands.ShowSid(setup.Service), ct).ConfigureAwait(false);
             _serviceSid = (sid.Ok ? SnowflakeServiceCommands.ParseServiceSid(sid.Output) : null) ?? throw new InvalidOperationException("The service's own identity could not be read.");
@@ -196,7 +196,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             ScResult after = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
             if (!after.Ok || !after.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal))
             {
-                throw new InvalidOperationException("The permission to pause the proxy was not recorded.");
+                throw new InvalidOperationException("The permission to pause sharing was not recorded.");
             }
         }
 
@@ -204,7 +204,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         {
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start: {why}."); }
+            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
         }
     }
 
