@@ -34,7 +34,7 @@ public sealed partial class PjInstallHookTests
         return path;
     }
 
-    [GeneratedRegex(@"\[STAThread\]\s*private static int Main\(string\[\] args\)\s*\{\s*InstallHooks\.Run\(args\);", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\[STAThread\]\s*private static int Main\(string\[\] args\)\s*\{\s*if \(InstallHooks\.Run\(args\)\) \{ return 0; \}", RegexOptions.CultureInvariant)]
     private static partial Regex MainStartsWithTheHook();
 
     [Fact]
@@ -106,10 +106,12 @@ public sealed partial class PjInstallHookTests
     [InlineData("--VELOAPP-INSTALL", "1.0.0")]
     [InlineData("--squirrel-install", "1.0.0")]
     [InlineData("--squirrel-uninstall", "1.0.0")]
-    public void EveryArgumentTheLibraryEndsTheProgramOnIsLetThroughToIt(string hook, string version)
+    public void EveryNoticeOfTheInstallerEndsTheProgramWithoutTheLibrary(string hook, string version)
     {
         Assert.True(InstallHooks.IsInstallerHook([hook, version]));
         Assert.True(InstallHooks.IsInstallerHook([version, hook]));   // wider than the library's own look, so none is ever skipped
+        Assert.True(InstallHooks.IsNotice([hook, version]));
+        Assert.True(InstallHooks.Run([hook, version]));   // ends without the library: calling it would end this test host
     }
 
     [Theory]
@@ -123,14 +125,25 @@ public sealed partial class PjInstallHookTests
         // Velopack 1.2.161's startup code, on a start that is not a hook, copies Update.exe into %LocalAppData%\PuddleJumper and opens
         // %LocalAppData%\velopack\velopack_PuddleJumper.log (#226): its WindowsVelopackLocator does both when the install folder is not writable.
         Assert.False(InstallHooks.IsInstallerHook(args));
-        InstallHooks.Run(args);   // returns at once, having named nothing of the library: a hook would end this test host
+        Assert.False(InstallHooks.IsNotice(args));
+        Assert.False(InstallHooks.Run(args));   // returns at once, having named nothing of the library: a hook would end this test host
+    }
+
+    [Theory]
+    [InlineData("--veloapp-version")]
+    [InlineData("--veloapp-install-later")]
+    public void OnlyTheInstallersNoticesAreKeptFromTheLibrary(string argument)
+    {
+        // the packing tool asks for the version to see that the startup code is there, so that one must still reach it
+        Assert.True(InstallHooks.IsInstallerHook([argument]));
+        Assert.False(InstallHooks.IsNotice([argument]));
     }
 
     [Fact]
     public void RunReachesTheLibraryOnlyBehindTheHookCheck()
     {
         string source = File.ReadAllText(Repo.File("src/PuddleJumper.App/InstallHooks.cs"));
-        int guard = source.IndexOf("if (!IsInstallerHook(args)) { return; }", StringComparison.Ordinal);
+        int guard = source.IndexOf("if (IsNotice(args)) { return true; }", StringComparison.Ordinal);
         int run = source.IndexOf("Configure(VelopackApp.Build())", StringComparison.Ordinal);
         Assert.True(guard > 0 && run > guard, "the library's startup code runs before (or without) the hook check");
     }

@@ -21,7 +21,8 @@ internal static class InstallHooks
 {
     /// <summary>Runs the library's startup code with this app's choices. Must be called first, before any window, tray icon, lock or file is made.</summary>
     /// <param name="args">The command line, which is what tells the library which hook (if any) it has been started for.</param>
-    internal static void Run(string[] args)
+    /// <returns>True when the program was started only to be told that something happened: nothing is left to do and it must end.</returns>
+    internal static bool Run(string[] args)
     {
         ArgumentNullException.ThrowIfNull(args);
         // The library's startup code is run only when the installer started the program to say something happened. Run() on any other start
@@ -29,8 +30,22 @@ internal static class InstallHooks
         // account's own folder (%LocalAppData%\PuddleJumper\Update.exe) and open a log file there (%LocalAppData%\velopack\velopack_PuddleJumper.log,
         // which holds paths of the account). Both are the managed library's doing, not the native launcher's (read from Velopack 1.2.161's
         // metadata: WindowsVelopackLocator's constructor), and an app that never updates itself wants neither, so a normal start skips it.
-        if (!IsInstallerHook(args)) { return; }
-        Configure(VelopackApp.Build()).SetArgs(args).Run();
+        if (!IsInstallerHook(args)) { return false; }
+        // Told that it was installed, updated or is about to be removed: the app registers no callback for any of them, so all the library would
+        // do is write its log into the account, make an empty "packages" folder in the install folder (both seen in a VM, #226) and end. It ends without it.
+        if (IsNotice(args)) { return true; }
+        Configure(VelopackApp.Build()).SetArgs(args).Run();   // "what version are you", which the packing tool asks, and anything a later library adds
+        return false;
+    }
+
+    /// <summary>The installer's four notices, in either of the library's spellings, in any place.</summary>
+    private static readonly string[] Notices = ["install", "updated", "obsolete", "uninstall"];
+
+    /// <summary>True when <paramref name="args"/> carry one of the installer's notices, which ask nothing of the app.</summary>
+    internal static bool IsNotice(string[] args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        return args.Any(a => a is not null && Notices.Any(n => a.Equals("--veloapp-" + n, StringComparison.OrdinalIgnoreCase) || a.Equals("--squirrel-" + n, StringComparison.OrdinalIgnoreCase)));
     }
 
     /// <summary>

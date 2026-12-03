@@ -12,7 +12,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        InstallHooks.Run(args);
+        if (InstallHooks.Run(args)) { return 0; }
         App app = new();
         app.InitializeComponent();
         return app.Run();
