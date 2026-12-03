@@ -51,6 +51,18 @@ Done on 2 Dec 2026 with GnuPG 2.4.9 (MSYS), a throwaway `GNUPGHOME` that was del
 7. `dotnet run -c Release --project tools\GeoIpExtract -- <bundle> --sha256 b70cabe2...a9f1` (the hash from the signed list) exited 0 and wrote the four files. `sha256sum` of the two written files gave the hashes in the table.
 8. The downloaded files, the key and the throwaway `GNUPGHOME` were deleted; only what the tool wrote is in `assets\geoip`.
 
+## Licence and packaging: what is confirmed (3 Dec 2026)
+- **Licence, from more than the headers.** The headers inside the signature-checked bundle say IPFire Project, CC BY-SA 4.0. IPFire's own
+  page (https://www.ipfire.org/location/why, read 3 Dec 2026) states that the IPFire Location database is licensed under CC BY-SA 4.0.
+  Creative Commons' compatibility page says CC BY-SA 4.0 is one way compatible with GPLv3: adaptations of BY-SA 4.0 material may be
+  licensed under GPLv3. The files are not adapted: they are shipped unchanged, as separate data files, with their headers and the
+  notice in `THIRD-PARTY-NOTICES.md`, which is what attribution needs.
+- **Not confirmed:** the Tor Project's own statement about these files (its repository pages could not be read from here), and IPFire's
+  attribution wording beyond naming the licence. A person with a legal question about redistribution should read the licence text itself.
+- **Packaging, checked by running it.** `dotnet publish -p:ReleasePublish=true` on `main` (3 Dec 2026) wrote `snowflake\geoip`
+  (9,895,356 bytes), `snowflake\geoip6` (16,342,488 bytes) and `snowflake\geoip-NOTICE.txt` beside the proxy program, and their SHA-256 equal
+  `assets\geoip\SHA256SUMS`. Not yet checked: the same files inside the built MSI, and after a real install (the VM test, #182).
+
 ## Refreshing the pair later
 A monthly check (`.github/workflows/geoip-freshness.yml`, on the 3rd, or run by hand) compares the newest stable bundle's lists, after checking the bundle against its signed checksum list, with `assets/geoip/SHA256SUMS`. When they differ it opens one issue; it changes nothing in the repository. That check runs on Ubuntu in GitHub and still uses GnuPG there (the tool in the steps below is built for Windows); it checks the checksum list's signature and the bundle's hash, but not the 90-day age or the order of releases, which matter only for what is saved. The steps below are what the owner then approves.
 
