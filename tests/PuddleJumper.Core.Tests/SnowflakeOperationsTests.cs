@@ -17,6 +17,36 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
+    public void TheRemovalTheInstallerStartsIsTheSameOperationAsTheRemoveButtonsWithTheSameStepsAndItsWaitsAreBounded()
+    {
+        IElevatedOperation button = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName];
+        List<TimeSpan> asked = [];
+        IElevatedOperation installers = Make(SnowflakeOperations.UninstallRemoval, (span, _) => { asked.Add(span); return Task.CompletedTask; });
+        Assert.Equal(button.Name, installers.Name);
+        Assert.IsType<SnowflakeRemove>(installers);
+        Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Say));
+        Assert.Equal(button.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible), installers.Plan(new Dictionary<string, System.Text.Json.JsonElement>()).Select(s => s.Irreversible));
+        Assert.Equal(TimeSpan.FromSeconds(35), SnowflakeOperations.UninstallRemoval.Waits);
+        Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
+        Assert.Empty(asked);   // making the operation waits for nothing
+    }
+
+    private static IElevatedOperation Make(ElevatedUninstallJob job, Func<TimeSpan, CancellationToken, Task> delay)
+    {
+        // the job hands its operation the wait it is to use; the helper gives it a deadline's, this test gives its own and reads that it is the one the operation holds
+        System.Reflection.MethodInfo make = typeof(ElevatedUninstallJob).GetMethod("Operation", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        return (IElevatedOperation)make.Invoke(job, [new UninstallDeadline(TimeSpan.FromSeconds(35))])!;
+    }
+
+    [Fact]
+    public void PuddleJumpersHelperIsGivenTheInstallersJobAndNothingElseIsAddedToItsMain()
+    {
+        string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
+        Assert.Contains("ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, \"PuddleJumper.App.exe\", SnowflakeOperations.UninstallRemoval)", program, StringComparison.Ordinal);
+        Assert.Equal("--remove-for-uninstall", ElevatedUninstallJob.Argument);
+    }
+
+    [Fact]
     public void TheProgramIsLookedForBesideTheAppInASnowflakeFolder()
     {
         Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\midway-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));

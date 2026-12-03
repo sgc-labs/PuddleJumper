@@ -151,6 +151,23 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
+    public void TheRemovalByTheInstallerWritesASupportLogOnlyWhereTheSettingsFileIsReadAndSaysLogsAreKept()
+    {
+        using TestFolder folder = new();
+        Assert.False(SnowflakeLogChoice.KeepingSafely(folder.Combine("snowflake.conf")));   // no proxy: nothing to remove, nothing to log
+        string conf = Conf(folder, "MetricsPort=2000\r\n");
+        Assert.True(SnowflakeLogChoice.KeepingSafely(conf));
+        File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=1\r\n");
+        Assert.True(SnowflakeLogChoice.KeepingSafely(conf));
+        File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=0\r\n");
+        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // the person turned logs off
+        File.WriteAllText(conf, "this is not a settings file");
+        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // not read: not a choice to write
+        File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MostBytes));
+        Assert.False(SnowflakeLogChoice.KeepingSafely(conf));
+    }
+
+    [Fact]
     public void AFileThatIsThereButCannotBeReadIsNotTakenAsAChoiceToKeepLogsButNotAsOneToTurnThemOffEither()
     {
         using TestFolder folder = new();

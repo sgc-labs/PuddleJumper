@@ -82,6 +82,24 @@ public static class SnowflakeLogChoice
     /// <param name="confPath">The proxy's snowflake.conf.</param>
     public static bool Keeping(string confPath) => Read(confPath) is Choice.NoProxy or Choice.On;
 
+    /// <summary>
+    /// For a run with no app in front of it (the removal by the installer, issue #222): true only when the settings file is read through the handle-based
+    /// reader (no link followed, as the helper is a system account then) and says logs are kept. No file, an unreadable one and a file that says off are all false.
+    /// </summary>
+    /// <param name="confPath">The proxy's snowflake.conf.</param>
+    public static bool KeepingSafely(string confPath)
+    {
+        try
+        {
+            using SafeNode file = SafeFs.OpenRoot(confPath, directory: false, SafeAccess.Read);
+            return SnowflakeConf.TryParse(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, SnowflakeConf.MostBytes)), out SnowflakeSettings? settings, out _) && settings!.KeepLogs;
+        }
+        catch (Exception)
+        {
+            return false;
+        }
+    }
+
     /// <summary>True only when the settings file can be read and says logs are off: what the person chose, as against a file that could not be read.</summary>
     public static bool TurnedOff(string confPath) => Read(confPath) == Choice.Off;
 

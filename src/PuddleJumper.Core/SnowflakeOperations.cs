@@ -34,6 +34,19 @@ public static class SnowflakeOperations
         return new FirstGeoIpSource(new RelayGeoIpSource(inventory, reader), new PinnedGeoIpSource(reader, four, six, BundledGeoIpPin));
     }
 
+    /// <summary>
+    /// What the helper does when Windows Installer removes the app (issue #222): the same removal as the Remove button's (<see cref="SnowflakeRemove"/>, built by
+    /// the same <see cref="MakeRemove"/> as the allowlist's, so its seams are the real ones), with its waits bounded so the removal of the app is never held
+    /// up for long. The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
+    /// </summary>
+    public static ElevatedUninstallJob UninstallRemoval { get; } = new(
+        delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay),
+        () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
+
+    /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they cannot differ).</summary>
+    private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null) =>
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits);
+
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
     public static IReadOnlyDictionary<string, IElevatedOperation> Allowlist(string appFolder)
@@ -48,7 +61,7 @@ public static class SnowflakeOperations
         IElevatedOperation[] operations =
         [
             new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp),
-            new SnowflakeRemove(sc, events, files, root, limits: limits),
+            MakeRemove(sc, events, files, limits),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder)),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
         ];
