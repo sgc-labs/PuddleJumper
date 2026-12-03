@@ -1,0 +1,47 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.MainMock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+             Width="480">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- The new main window (every state is MainMockState). One hero; the figures; everything that explains behind "Learn more"; the one action. -->
+    <StackPanel>
+        <d:BrandHeader x:Name="AHeader" Style="{StaticResource Brand.Style.Header}" Title="Puddle Jumper">
+            <d:BrandHeader.Actions>
+                <StackPanel Orientation="Horizontal">
+                    <Button x:Name="ASettings" Content="Settings" Style="{StaticResource Brand.Style.Button.Header}"
+                            AutomationProperties.HelpText="Shows Puddle Jumper's settings, and lets you remove it." />
+                    <Button x:Name="AAbout" Content="About" Style="{StaticResource Brand.Style.Button.Header}" Margin="2,0,0,0"
+                            AutomationProperties.HelpText="Shows the version, the licence and the source." />
+                </StackPanel>
+            </d:BrandHeader.Actions>
+        </d:BrandHeader>
+
+        <StackPanel Margin="28,32,28,0">
+            <d:StatusHero x:Name="AHero" Style="{StaticResource Brand.Style.Hero}" />
+
+            <UniformGrid x:Name="AFigures" Columns="2" Margin="0,28,0,0">
+                <d:StatTile x:Name="AToday" Style="{StaticResource Brand.Style.Stat}" Margin="0,0,6,0" />
+                <d:StatTile x:Name="ASince" Style="{StaticResource Brand.Style.Stat}" Margin="6,0,0,0" />
+            </UniformGrid>
+
+            <Expander x:Name="ALearn" Header="Learn more" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,14,0,0">
+                <TextBlock x:Name="ALearnText" Style="{StaticResource Brand.Style.Text.Secondary}" />
+            </Expander>
+        </StackPanel>
+
+        <Border Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
+            <Grid>
+                <TextBlock x:Name="AUpdated" Style="{StaticResource Brand.Style.Text.Caption}" VerticalAlignment="Center" HorizontalAlignment="Left" />
+                <Button x:Name="AAction" Style="{StaticResource Brand.Style.Button.Primary}" HorizontalAlignment="Right" />
+            </Grid>
+        </Border>
+    </StackPanel>
+</UserControl>

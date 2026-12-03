@@ -1,0 +1,27 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.MockFrame"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- A window as Windows 11 draws it, for the gallery's pictures only: a rounded frame, a title bar and the three caption buttons. The title bar is
+         the brand surface (BrandTitleBar does that in the real window) and Windows' own colours in high contrast. Never shipped. -->
+    <Border x:Name="AFrame" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource Brand.HeaderRim}" Background="{DynamicResource Brand.Window}" SnapsToDevicePixels="True">
+        <Border.Clip>
+            <RectangleGeometry x:Name="AClip" RadiusX="8" RadiusY="8" />
+        </Border.Clip>
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="32" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid Background="{DynamicResource Brand.Header}">
+                <TextBlock x:Name="ATitle" Margin="14,0,0,0" VerticalAlignment="Center" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="12"
+                           Foreground="{DynamicResource Brand.HeaderMuted}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                    <TextBlock Text="&#xE921;" Width="46" TextAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource Brand.HeaderText}" />
+                    <TextBlock Text="&#xE922;" Width="46" TextAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource Brand.HeaderText}" />
+                    <TextBlock Text="&#xE8BB;" Width="46" TextAlignment="Center" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="10" Foreground="{DynamicResource Brand.HeaderText}" />
+                </StackPanel>
+            </Grid>
+            <ContentPresenter x:Name="ABody" Grid.Row="1" />
+        </Grid>
+    </Border>
+</UserControl>

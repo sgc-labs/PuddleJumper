@@ -1,0 +1,88 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
+using Sgc.Core;
+using Sgc.Shell;
+
+namespace PuddleJumper.App.Tests.Design;
+
+/// <summary>One state of the new main window: every visible word of it (docs\design\puddle-jumper-design.md lists the same).</summary>
+/// <param name="Name">What the state is called in the pictures and the tests.</param>
+/// <param name="Level">The shape and colour.</param>
+/// <param name="Headline">The state in a few words.</param>
+/// <param name="Line">One short line, or empty.</param>
+/// <param name="Action">The one button, or null for none.</param>
+/// <param name="Figures">Whether the two figures show (not before set-up).</param>
+/// <param name="Learn">What the closed "Learn more" holds.</param>
+public sealed record MainMockState(string Name, SummaryLevel Level, string Headline, string Line, string? Action, bool Figures, string Learn)
+{
+    /// <summary>What a person has to set up, before anything is shared.</summary>
+    public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.", "Set up", false,
+        "Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts.");
+
+    /// <summary>Set up and waiting for someone.</summary>
+    public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
+        "Your network suits every kind of visitor.\nVersion 0.9.0");
+
+    /// <summary>People connected now.</summary>
+    public static MainMockState Helping { get; } = new("helping", SummaryLevel.Good, "Helping 3 people", string.Empty, "Pause sharing", true,
+        "Your network suits every kind of visitor.\nVersion 0.9.0");
+
+    /// <summary>Paused by the person.</summary>
+    public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
+        "Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.");
+
+    /// <summary>Sharing, but a Tor Project server did not answer.</summary>
+    public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
+        "A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection.");
+
+    /// <summary>It ran into an error and tries again by itself.</summary>
+    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", null, true,
+        "If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.");
+
+    /// <summary>The six states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Helping, Paused, Warning, Problem];
+}
+
+/// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>
+public partial class MainMock : UserControl
+{
+    /// <summary>Makes the mock-up in one state.</summary>
+    /// <param name="state">The state.</param>
+    public MainMock(MainMockState state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        InitializeComponent();
+        State = state;
+        AHeader.Mark = Scenes.Mark();
+        AHero.Level = state.Level;
+        AHero.Headline = state.Headline;
+        AHero.Line = state.Line;
+        AutomationProperties.SetName(ALearn, "Learn more");
+        ALearnText.Text = state.Learn;
+        ASettings.Visibility = state == MainMockState.NotSetUp ? Visibility.Collapsed : Visibility.Visible;
+        AFigures.Visibility = state.Figures ? Visibility.Visible : Visibility.Collapsed;
+        AToday.Header = "Today";
+        AToday.Content = state == MainMockState.Ready ? "0" : "5";
+        AToday.Detail = state == MainMockState.Ready ? "connections · 0 KB" : "connections · 350 KB";
+        ASince.Header = "Since 1 Dec";
+        ASince.Content = state == MainMockState.Ready ? "0" : "41";
+        ASince.Detail = state == MainMockState.Ready ? "connections · 0 KB" : "connections · 4.6 MB";
+        AUpdated.Text = state.Figures ? "Updated 10:42" : string.Empty;
+        AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
+        AAction.Content = state.Action;
+        if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }
+    }
+
+    /// <summary>The state shown.</summary>
+    public MainMockState State { get; }
+
+    private static string HelpFor(string action) => action switch
+    {
+        "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
+        "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
+        _ => "Stops sharing, and disconnects anyone using it now, until you continue or Windows restarts.",
+    };
+}

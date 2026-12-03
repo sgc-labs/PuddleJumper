@@ -1,0 +1,117 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using Sgc.Shell.Design;
+
+namespace PuddleJumper.App.Tests.Design;
+
+/// <summary>
+/// The word budget (issue #223): the owner's complaint was that the screens explain everything all the time, so each window has a hard limit on the
+/// words that are on show when it opens. Whatever more needs saying is behind a closed "Learn more" or an info glyph. The limits are in
+/// docs\design\puddle-jumper-design.md; the mock-ups, which hold the exact new copy, are counted here.
+/// </summary>
+public sealed class WordBudgetTests
+{
+    /// <summary>The words a person can read in a window as it opens: text that is shown (not collapsed, as a closed disclosure's is), counting only words (not symbols or icons).</summary>
+    /// <param name="root">The window's contents, laid out.</param>
+    internal static int Words(FrameworkElement root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        int total = 0;
+        void Walk(DependencyObject node)
+        {
+            if (node is UIElement { Visibility: not Visibility.Visible }) { return; }
+            string? text = node switch { TextBlock t => t.Text, TextBox b => b.Text, _ => null };
+            if (text is not null) { total += text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Count(w => w.Any(char.IsLetterOrDigit)); }
+            if (node is Visual)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(node); i++) { Walk(VisualTreeHelper.GetChild(node, i)); }
+            }
+        }
+        Walk(root);
+        return total;
+    }
+
+    private static int Lay(BrandMode mode, FrameworkElement mock, bool open)
+    {
+        Border host = Scenes.Host(mode, mock);
+        if (open) { Open(mock); }
+        host.Measure(new Size(2000, 2000));
+        host.Arrange(new Rect(0, 0, host.DesiredSize.Width, host.DesiredSize.Height));
+        host.UpdateLayout();
+        return Words(mock);
+    }
+
+    /// <summary>Opens every disclosure and info glyph, as a person who asks for everything would.</summary>
+    private static void Open(DependencyObject node)
+    {
+        if (node is Expander e) { e.IsExpanded = true; }
+        if (node is ToggleButton { Style: not null } t && t.Style == t.TryFindResource("Brand.Style.InfoGlyph")) { t.IsChecked = true; }
+        foreach (object child in LogicalTreeHelper.GetChildren(node)) { if (child is DependencyObject d) { Open(d); } }
+    }
+
+    /// <summary>The words on show when the window opens.</summary>
+    private static int Shown(BrandMode mode, FrameworkElement mock) => Lay(mode, mock, open: false);
+
+    /// <summary>The words that appear only when a person opens the disclosures: the explanation, kept but not in the way.</summary>
+    private static int Behind(BrandMode mode, FrameworkElement closed, FrameworkElement open) => Lay(mode, open, open: true) - Lay(mode, closed, open: false);
+
+    // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
+    [Theory]
+    [InlineData("not set up", 18)]
+    [InlineData("ready", 30)]
+    [InlineData("helping", 26)]
+    [InlineData("paused", 30)]
+    [InlineData("warning", 34)]
+    [InlineData("problem", 30)]
+    public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
+    {
+        MainMockState mock = MainMockState.All.Single(s => s.Name == state);
+        int words = Shown(BrandMode.Light, new MainMock(mock));
+        Assert.True(words <= budget, $"{state}: {words} words, budget {budget}");
+        Assert.True(words >= 8, $"{state}: {words} words is too few to be the window");   // the count must see the text, or the budget means nothing
+    });
+
+    [Fact]
+    public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
+    {
+        int closed = Shown(BrandMode.Light, new SettingsMock());
+        Assert.InRange(closed, 40, 60);
+        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock()) >= 20, "the notes exist, behind their glyphs");
+            });
+
+    [Fact]
+    public void TheSetupNoticeKeepsConsentInThreeShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    {
+        int shown = Shown(BrandMode.Light, new SetupNoticeMock());
+        Assert.InRange(shown, 40, 60);
+        Assert.True(Behind(BrandMode.Light, new SetupNoticeMock(), new SetupNoticeMock()) >= 120, "the full account is still there, behind its disclosure");
+    });
+
+    [Fact]
+    public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
+    {
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 18, 34);
+        Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
+    });
+
+    [Fact]
+    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 28));
+
+    [Theory]
+    [InlineData(ProgressStage.Working, 8)]
+    [InlineData(ProgressStage.Done, 4)]
+    [InlineData(ProgressStage.Failed, 20)]
+    public void TheProgressWindowSaysLittle(ProgressStage stage, int budget) => Sta.Run(() =>
+    {
+        int words = Shown(BrandMode.Light, new ProgressMock(stage));
+        Assert.True(words <= budget, $"{stage}: {words} words, budget {budget}");
+        Assert.True(words >= 1);
+    });
+
+    [Fact]
+    public void TheTrayMenuIsSixChoicesAndTheNoteIsOneLine() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new TrayMock()), 20, 48));
+}

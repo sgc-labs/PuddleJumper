@@ -1,0 +1,50 @@
+<UserControl x:Class="PuddleJumper.App.Tests.Design.AboutMock"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
+             xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+             Width="440">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="pack://application:,,,/Sgc.Shell;component/Design/BrandStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <!-- About: the banner (mark, name, version), one line on what it is, the four things a person may want, and the small print behind a disclosure. -->
+    <StackPanel>
+        <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper">
+            <d:BrandHeader.Actions>
+                <TextBlock x:Name="AVersion" Text="Version 0.9.0" />
+            </d:BrandHeader.Actions>
+        </d:BrandHeader>
+        <StackPanel Margin="28,24,28,0">
+            <TextBlock x:Name="AWhat" Text="Shares a little of this PC's internet with people whose own is censored." Style="{StaticResource Brand.Style.Text.Body}"
+                       TextAlignment="Center" HorizontalAlignment="Center" />
+            <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
+                <Button x:Name="ALicence" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Licence" Margin="2,0"
+                        AutomationProperties.Name="Licence: the GNU General Public License, version 3 or later"
+                        AutomationProperties.HelpText="Opens the licence in Notepad, or on the GNU website if the file is not beside the program." />
+                <Button x:Name="ASource" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Source code" Margin="2,0"
+                        AutomationProperties.HelpText="Opens the page where Puddle Jumper's source code is kept, in your web browser." />
+                <Button x:Name="ANotices" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Other software" Margin="2,0"
+                        AutomationProperties.Name="Other software Puddle Jumper uses, and its licences"
+                        AutomationProperties.HelpText="Opens the list in Notepad, or on GitHub if the file is not beside the program." />
+            </WrapPanel>
+            <Button x:Name="AReport" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Save a support report" HorizontalAlignment="Center" Margin="0,8,0,0"
+                    AutomationProperties.Name="Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it"
+                    AutomationProperties.HelpText="Asks where to save a short text file you can send to whoever is helping you." />
+            <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
+                <StackPanel Width="384">
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Text="Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" Text="People you help can see this PC's network address. So can the Tor Project's servers Snowflake talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. What people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you." />
+                    <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
+                </StackPanel>
+            </Expander>
+        </StackPanel>
+        <Border Style="{StaticResource Brand.Style.FooterBar}" Margin="0,20,0,0">
+            <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Primary}" Content="Close" IsDefault="True" IsCancel="True" HorizontalAlignment="Right"
+                    AutomationProperties.HelpText="Closes this window." />
+        </Border>
+    </StackPanel>
+</UserControl>

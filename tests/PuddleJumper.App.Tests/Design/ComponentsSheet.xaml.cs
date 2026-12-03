@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+
+namespace PuddleJumper.App.Tests.Design;
+
+/// <summary>Every component of the design system on one sheet (gallery only).</summary>
+public partial class ComponentsSheet : UserControl
+{
+    /// <summary>The tokens shown as swatches, in the order the design document lists them.</summary>
+    internal static readonly string[] Swatched =
+    [
+        "Window", "Card", "Well", "Header", "Text", "TextSecondary", "HeaderText", "HeaderMuted", "AccentText", "DangerText",
+        "Accent", "AccentHover", "OnAccent", "Focus", "BorderControl", "Border", "Good", "Paused", "Warning", "Problem", "Blue", "Orange",
+    ];
+
+    /// <summary>Makes the sheet.</summary>
+    public ComponentsSheet()
+    {
+        InitializeComponent();
+        AHeader.Mark = Scenes.Mark();
+        ABanner.Mark = Scenes.Mark(96);
+        foreach (string name in Swatched)
+        {
+            Border chip = new() { Width = 40, Height = 28, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };
+            chip.SetResourceReference(Border.BackgroundProperty, "Brand." + name);
+            chip.SetResourceReference(Border.BorderBrushProperty, "Brand.BorderControl");
+            TextBlock label = new() { Text = name, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center, Style = (Style)FindResource("Brand.Style.Text.Caption") };
+            StackPanel cell = new() { Orientation = Orientation.Horizontal, Width = 168, Margin = new Thickness(0, 0, 0, 8) };
+            cell.Children.Add(chip);
+            cell.Children.Add(label);
+            ASwatches.Children.Add(cell);
+        }
+    }
+}
