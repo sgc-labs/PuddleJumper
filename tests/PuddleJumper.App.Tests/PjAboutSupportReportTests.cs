@@ -283,6 +283,20 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
+    public void EveryButtonInAboutIsNamedByItsLabelAndTheDetailIsInItsHelpText() => Sta.Run(() =>
+    {
+        // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice (second review of the About window)
+        PjAbout w = Window(Path.GetTempPath(), _ => null);
+        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport, w.AClose })
+        {
+            string name = AutomationProperties.GetName(b);
+            Assert.True(name.Length == 0 || name == (string)b.Content, $"{b.Name} is named '{name}', not by its label '{b.Content}'");
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(b)), $"{b.Name} has no help text");
+        }
+        w.Close();
+    });
+
+    [Fact]
     public void TheSentencesSayOnlyWhatTheReportReallyHolds()
     {
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).

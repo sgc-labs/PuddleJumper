@@ -212,7 +212,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
         // Tab goes round from Close: first to the scrolling area when About scrolls (it is a stop exactly then, by design: so the keyboard can scroll it, and
         // whether it scrolls depends on the screen the tests run on), then down the page, and the small print's disclosure comes last, before Close again
-        string[] page = ["Licence: the GNU General Public License, version 3 or later", "Source code", "Other software Puddle Jumper uses, and its licences",
+        string[] page = ["Licence", "Source code", "Other software",
             "Save a record for troubleshooting",
             "Legal, and what is shared"];
         bool scrolls = w.AScroll.ScrollableHeight > 0;

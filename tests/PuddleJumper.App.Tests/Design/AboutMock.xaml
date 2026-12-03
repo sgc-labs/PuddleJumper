@@ -23,13 +23,11 @@
                        TextAlignment="Center" HorizontalAlignment="Center" />
             <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
                 <Button x:Name="ALicence" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Licence" Margin="2,0"
-                        AutomationProperties.Name="Licence: the GNU General Public License, version 3 or later"
-                        AutomationProperties.HelpText="Opens the licence in Notepad, or on the GNU website if the file is not beside the program." />
+                        AutomationProperties.HelpText="Opens the GNU General Public License, version 3 or later, in Notepad, or on the GNU website if the file is not beside the program." />
                 <Button x:Name="ASource" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Source code" Margin="2,0"
                         AutomationProperties.HelpText="Opens the page where Puddle Jumper's source code is kept, in your web browser." />
                 <Button x:Name="ANotices" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Other software" Margin="2,0"
-                        AutomationProperties.Name="Other software Puddle Jumper uses, and its licences"
-                        AutomationProperties.HelpText="Opens the list in Notepad, or on GitHub if the file is not beside the program." />
+                        AutomationProperties.HelpText="Opens the list of the other software Puddle Jumper uses, and its licences, in Notepad, or on GitHub if the file is not beside the program." />
             </WrapPanel>
             <Button x:Name="AReport" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Save a record for troubleshooting" HorizontalAlignment="Center" Margin="0,8,0,0"
                     AutomationProperties.Name="Save a record for troubleshooting"

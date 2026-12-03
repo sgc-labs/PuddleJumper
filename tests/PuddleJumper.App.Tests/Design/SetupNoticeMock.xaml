@@ -36,7 +36,7 @@
                 <Button x:Name="ACancel" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Cancel" IsCancel="True" Margin="0,0,10,0"
                         AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
                 <Button x:Name="ASetUp" Style="{StaticResource Brand.Style.Button.Primary}" Content="Set up" IsDefault="True"
-                        AutomationProperties.HelpText="Sets up Puddle Jumper. Windows asks your permission next." />
+                        AutomationProperties.HelpText="Sets up Puddle Jumper. Windows asks for your permission next." />
             </WrapPanel>
         </Border>
     </StackPanel>

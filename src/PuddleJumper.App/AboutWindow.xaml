@@ -37,13 +37,11 @@
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
                         <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnLicence"
-                                AutomationProperties.Name="Licence: the GNU General Public License, version 3 or later"
-                                AutomationProperties.HelpText="Opens the licence in Notepad, or on the GNU website if the file is not beside the program." />
+                                AutomationProperties.HelpText="Opens the GNU General Public License, version 3 or later, in Notepad, or on the GNU website if the file is not beside the program." />
                         <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnSource"
                                 AutomationProperties.HelpText="Opens the page where Puddle Jumper's source code is kept, in your web browser." />
                         <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnNotices"
-                                AutomationProperties.Name="Other software Puddle Jumper uses, and its licences"
-                                AutomationProperties.HelpText="Opens the list in Notepad, or on GitHub if the file is not beside the program." />
+                                AutomationProperties.HelpText="Opens the list of the other software Puddle Jumper uses, and its licences, in Notepad, or on GitHub if the file is not beside the program." />
                     </WrapPanel>
                     <!-- What the button is for is said on show, in one line under it (issue 252): "support report" read like a request for help or a self test, and it is neither. The name is short and
                          the detail is the help text, so a screen reader and a voice command both have the label that is on the button. -->
