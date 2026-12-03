@@ -182,7 +182,8 @@ The family has one motion: **the breath**. While the state is Good, the halo beh
 Rules:
 
 - It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
-- It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), and when the state is not Good. A paused, warned or failed emblem never moves.
+- It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), while the PC is locked or the session is disconnected (`SystemEvents.SessionSwitch`), and when the state is not Good. A paused, warned or failed emblem never moves. A window that is only covered by another keeps breathing: WPF does not say when that happens, and finding out would cost more than the breath does.
+- Asking again does not begin it again: it changes only when whether it should breathe changes, so a window going from normal to maximised does not make the halo jump back to its resting size. The clocks that drive it are taken out of WPF's timing tree when it stops, so none is left ticking.
 - It is drawn at 20 frames a second (`BrandMotion.FramesPerSecond`), not WPF's 60: the breath takes five seconds a cycle, so more frames would be drawn for no change anyone can see.
 - No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region), when what it says changes, not when only a number in it does ("Helping 3 people" becoming "Helping 4 people" with a reading), and not while it is off the screen (#263).
 - No transitions on buttons beyond colour; no slides, no fades of whole windows.
