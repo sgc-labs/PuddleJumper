@@ -396,14 +396,14 @@ Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.")
 
 ```
 +----------------------------------------------------+
-| Puddle Jumper: setting up                  - [] x   |
+| Puddle Jumper                              - [] x   |
 +----------------------------------------------------+
 |  Setting the speed limit                            |  <- the step, 16/22, a live region
 |  [=========-------------------------------------]   |  <- hairline progress
 +----------------------------------------------------+
 ```
 
-Working: the step as the helper reports it, in one sentence, and the bar; no buttons (nothing the keyboard could do). Done: the Good emblem, "Done", and Close. Failed: the Problem emblem, "It did not finish", "Something went wrong, so the changes were put back. Try again.", and Close (plus Fix it when the helper offers a fix). The title bar text is "Puddle Jumper: setting up", "Puddle Jumper: done" and "Puddle Jumper: it did not finish".
+Working: the step as the helper reports it, in one sentence, and the bar; no buttons (nothing the keyboard could do). Done: the Good emblem, "Done", and Close. Failed: the Problem emblem, "It did not finish", "Something went wrong, so the changes were put back. Try again.", and Close (plus a button for the fix, such as Open the download page, as the main button, when the helper offers one). The title bar text is "Puddle Jumper" while it works (the window is also shown for saving settings and for removing, so its title names no one job), then "Puddle Jumper: Done" and "Puddle Jumper: It did not finish", the words of the statement. Where the app holds the family's look the window uses it, and where it does not (Midway and MALP until they take it) the window dresses itself in the same look in the colours Windows asks for.
 
 ### 11.5 About
 
