@@ -42,6 +42,18 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    public void TheTooltipIsHeldUntilTheIconIsInTheTrayNotGivenToItWhenItIsAdded() => Sta.Run(() =>
+    {
+        // Windows says a tray button as the tooltip it was ADDED with plus the current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"). So the
+        // icon is added with none, and gets its words straight after: the name is then the current tooltip alone. (Seen in Windows' accessibility tree with a bare icon:
+        // added with "first" and changed to "second" it was named "first second"; added with none and given "second" it was named " second".)
+        using ShellTrayIcon icon = new();   // never shown: no icon is put in the real tray
+        icon.SetToolTip("Puddle Jumper - Checking…");
+        icon.SetToolTip("Puddle Jumper - Sharing, with a warning");
+        Assert.Equal(string.Empty, icon.AppliedToolTip);   // not yet: the icon has not been added, so there is nothing for Windows to remember as the first
+    });
+
+    [Fact]
     public void TheRealMenuWearsTheFamilysLookWithALineBeforeTheChoiceAboutWindows() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
