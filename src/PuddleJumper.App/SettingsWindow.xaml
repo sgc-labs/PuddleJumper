@@ -68,6 +68,18 @@
                     <TextBlock Text="Pause while this PC is running on battery" TextWrapping="Wrap" />
                 </CheckBox>
 
+                <TextBlock x:Name="ALogsTitle" Text="Logs" Margin="0,24,0,0" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
+                <CheckBox x:Name="AKeepLogs" Margin="0,6,0,0" AutomationProperties.Name="Keep logs to help fix problems"
+                          AutomationProperties.HelpText="When ticked, the proxy and Puddle Jumper keep short notes for working out why something went wrong. Untick it and none are written.">
+                    <TextBlock Text="Keep logs to help fix problems" TextWrapping="Wrap" />
+                </CheckBox>
+                <TextBlock x:Name="ALogsNote" Margin="26,6,0,0" TextWrapping="Wrap" shell:SecondaryText.Dim="True" />
+                <Button x:Name="ADeleteLogs" Margin="26,10,0,0" HorizontalAlignment="Left" Padding="14,6"
+                        AutomationProperties.Name="Delete the logs kept so far…"
+                        AutomationProperties.HelpText="Only while the box above is unticked. Asks you to confirm, then saves your changes and deletes the logs kept so far. Windows asks your permission first.">
+                    <TextBlock Text="Delete the logs kept so far…" TextWrapping="Wrap" />
+                </Button>
+
                 <TextBlock x:Name="ACountriesTitle" Text="Countries" Margin="0,24,0,0" FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.HeadingLevel="Level2" />
                 <TextBlock x:Name="ACountryHeadline" Margin="0,6,0,0" TextWrapping="Wrap" Text="Checking country counts…"
                            AutomationProperties.LiveSetting="Polite" />

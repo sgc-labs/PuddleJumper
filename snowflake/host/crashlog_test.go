@@ -73,6 +73,40 @@ func TestCrashLogHelper(t *testing.T) {
 	select {}
 }
 
+// With the crash log switched off (a reload with KeepLogs=0 does it with setCrashLog), a crash
+// is printed to standard error as before and nothing is written to crash.log.
+func TestCrashLogOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "crash.log")
+	cmd := exec.Command(os.Args[0], "-test.run=^TestCrashLogOffHelper$")
+	cmd.Env = append(os.Environ(), "MIDWAY_CRASH_OFF_HELPER="+path)
+	out, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(out), "panic: midway crash test") {
+		t.Fatalf("the helper did not crash as meant (%v):\n%s", err, out)
+	}
+	got, err := os.ReadFile(path)
+	if err != nil || len(got) != 0 {
+		t.Fatalf("crash.log after a crash with the log off: %d bytes, %v", len(got), err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatalf("the crash log could not be deleted: %v", err)
+	}
+}
+
+func TestCrashLogOffHelper(t *testing.T) {
+	path := os.Getenv("MIDWAY_CRASH_OFF_HELPER")
+	if path == "" {
+		t.Skip("run by TestCrashLogOff")
+	}
+	if err := setCrashLog(path, true); err != nil {
+		t.Fatal(err)
+	}
+	if err := setCrashLog(path, false); err != nil {
+		t.Fatal(err)
+	}
+	go func() { panic("midway crash test " + crashTestAddr) }()
+	select {}
+}
+
 const crashTestAddr = "192.0.2.10:443"
 
 // The scrubber on its own: addresses in a crash log (IPv4, IPv6, with and without ports)

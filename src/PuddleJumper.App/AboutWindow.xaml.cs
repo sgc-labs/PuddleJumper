@@ -178,6 +178,9 @@ public partial class AboutWindow : Window
     /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Midway.Core.AdminOnly.CheckChain"/>).</summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
+    /// <summary>True when the person turned logs off in Settings (issue #202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
+    internal Func<bool> LogsAreOff { get; set; } = () => Midway.Core.SnowflakeLogChoice.TurnedOff(Midway.Core.SnowflakeProxy.ConfPath);
+
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
@@ -205,7 +208,7 @@ public partial class AboutWindow : Window
             string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogCheck));
             if (report is null)
             {
-                ShowReportState(SupportReportFile.NothingYet);
+                ShowReportState(LogsAreOff() ? SupportReportFile.NothingBecauseOff : SupportReportFile.NothingYet);
                 return;
             }
             string? path = (ChooseFile ?? ChooseWithSaveBox)(SupportReportFile.SuggestedName);

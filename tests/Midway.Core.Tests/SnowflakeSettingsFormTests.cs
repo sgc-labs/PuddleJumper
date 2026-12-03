@@ -24,6 +24,42 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
+    public void LogsAreKeptAsTheyWereAndOnlyAChangeIsSent()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.True(f.KeepLogs);
+        Assert.False(f.TurnsLogsOff);
+        f.KeepLogs = false;
+        Assert.True(f.TurnsLogsOff);
+        IReadOnlyDictionary<string, JsonElement> off = f.Changes()!;
+        Assert.False(off["keepLogs"].GetBoolean());
+        Assert.False(off.ContainsKey("deleteLogs"));   // nothing is deleted unless the person said so
+        f.KeepLogs = true;
+        Assert.Null(f.Changes());
+        SnowflakeSettingsForm already = new(Now with { KeepLogs = false });
+        Assert.False(already.KeepLogs);
+        Assert.False(already.TurnsLogsOff);   // already off: nothing to offer on a save
+        Assert.Null(already.Changes());
+    }
+
+    [Fact]
+    public void DeletingIsSentOnlyWithLogsOffAndSaysSoInTheSameRequest()
+    {
+        SnowflakeSettingsForm f = new(Now) { KeepLogs = false, DeleteKept = true };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.False(c["keepLogs"].GetBoolean());
+        Assert.True(c["deleteLogs"].GetBoolean());
+        // logs already off and the person only asks for the old ones to go: still a request, with both words
+        SnowflakeSettingsForm already = new(Now with { KeepLogs = false }) { DeleteKept = true };
+        IReadOnlyDictionary<string, JsonElement> d = already.Changes()!;
+        Assert.False(d["keepLogs"].GetBoolean());
+        Assert.True(d["deleteLogs"].GetBoolean());
+        // a form that keeps logs never asks for a deletion, whatever was set
+        f.KeepLogs = true;
+        Assert.Null(f.Changes());
+    }
+
+    [Fact]
     public void ASpeedIsSentOnlyWhenItChanges()
     {
         SnowflakeSettingsForm same = new(Now, 8);

@@ -35,11 +35,16 @@ public interface IProxyStatus
 /// <param name="root">The proxy's folder.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
+/// <param name="limits">The proxy's speed limit, when this run may change it.</param>
+/// <param name="logs">What is deleted when a run asks for the logs kept so far to go (<c>deleteLogs</c>); none when this PC has no way to.</param>
 public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
-    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = "snowflake-settings";
+
+    /// <summary>The sentence of the last step of a run that deletes the logs kept so far (the progress window shows it; the support log names it).</summary>
+    public const string DeleteLogsStep = "Deleting the logs kept so far";
 
     /// <summary>How long a service that is starting, stopping, pausing or continuing has to settle before nothing is changed.</summary>
     public static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(30);
@@ -47,7 +52,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
     /// <summary>How long the proxy has to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "pauseOnBattery", "enabled", "rateMbit"];
+    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs"];
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -63,15 +68,20 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             args.ContainsKey("capDay") ? ElevatedArgs.Number(args, "capDay") : null,
             args.ContainsKey("pauseOnBattery") ? ElevatedArgs.Bool(args, "pauseOnBattery") : null,
             args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null,
-            args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null);
+            args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null,
+            args.ContainsKey("keepLogs") ? ElevatedArgs.Bool(args, "keepLogs") : null,
+            args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"));
         if (changes.RateMbit is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
+        // Logs are only ever deleted for a proxy that keeps none: the request says so itself, so a request that would delete the log of a proxy that goes on writing one is not understood.
+        if (changes.DeleteLogs && changes.KeepLogs is not false) { throw new ArgumentException("Logs are deleted only together with keepLogs false."); }
+        if (changes.DeleteLogs && logs is null) { throw new InvalidOperationException("Deleting logs is not available here."); }
         _ = SnowflakeConf.Write(changes.ApplyTo(SnowflakeSettings.Default(SnowflakePorts.Lowest)));   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, "x", SnowflakeLayout.ImagePath(root));         // and for a name that is not plain
         return new Run(this, changes).Steps();
     }
 
-    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null)
+    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false)
     {
         public SnowflakeSettings ApplyTo(SnowflakeSettings s) => s with
         {
@@ -80,6 +90,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             CapDay = CapDay ?? s.CapDay,
             PauseOnBattery = PauseOnBattery ?? s.PauseOnBattery,
             Enabled = Enabled ?? s.Enabled,
+            KeepLogs = KeepLogs ?? s.KeepLogs,
         };
     }
 
@@ -96,15 +107,28 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private int _pid;
         private string _typeWas = string.Empty;
 
-        public IReadOnlyList<ElevatedStep> Steps() =>
-        [
-            new("Checking this is your proxy", Check, Checks: true),
-            new("Waiting for the proxy to be ready", Settle, Checks: true),
-            new("Saving your settings", Save, Restore),
-            new("Setting how fast it can send", Limit, UndoLimit),
-            new("Setting whether it starts with Windows", StartType, UndoStartType),
-            new("Making the proxy use them", Apply, UndoApply),
-        ];
+        public List<ElevatedStep> Steps()
+        {
+            List<ElevatedStep> steps =
+            [
+                new("Checking this is your proxy", Check, Checks: true),
+                new("Waiting for the proxy to be ready", Settle, Checks: true),
+                new("Saving your settings", Save, Restore),
+                new("Setting how fast it can send", Limit, UndoLimit),
+                new("Setting whether it starts with Windows", StartType, UndoStartType),
+                new("Making the proxy use them", Apply, UndoApply),
+            ];
+            // Last: only once the proxy has taken the new file does it let go of its logs, and nothing is deleted from a run that failed before then.
+            // Not put back (there is nothing to put back): a run cut short after it began says it could not be finished, and the same button finishes it.
+            if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
+            return steps;
+        }
+
+        private async Task DeleteKept(CancellationToken ct)
+        {
+            await op.Logs!.DeleteProxyLogsAsync(op.Root, ct).ConfigureAwait(false);
+            op.Logs.DeleteSupportLog();
+        }
 
         private async Task Check(CancellationToken ct)
         {
@@ -286,6 +310,8 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
     private IProxyConf Conf => conf;
 
     private ISpeedLimits? Limits => limits;
+
+    private IKeptLogs? Logs => logs;
 
     private IProxyStatus Status => status;
 

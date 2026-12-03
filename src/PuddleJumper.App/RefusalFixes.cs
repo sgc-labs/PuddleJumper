@@ -34,7 +34,14 @@ internal static class RefusalFixes
     /// needs the helper goes about it).
     /// </summary>
     internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel) =>
-        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(), progress, c, findFix: Find), cancel, MainWindow.AppName, Apply);
+        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find), cancel, MainWindow.AppName, Apply);
+
+    /// <summary>
+    /// Whether the helper may write its support log for a run (issue #202): not when the person keeps no logs, which is what the proxy's settings
+    /// file says now, or what the run itself changes it to. Said to the helper on its command line, so it writes nothing from its first moment.
+    /// </summary>
+    internal static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args) =>
+        SnowflakeLogChoice.KeepsSupportLog(args, SnowflakeLogChoice.Keeping(SnowflakeProxy.ConfPath));
 
     /// <summary>The fix for a refused copy, looking in this PC's Program Files and checking the install as the launcher does. Runs off the window's thread.</summary>
     internal static ElevatedFix? Find(string refusedHelper) =>

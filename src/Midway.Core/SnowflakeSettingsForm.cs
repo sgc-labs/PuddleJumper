@@ -28,6 +28,7 @@ public sealed class SnowflakeSettingsForm
         MonthGB = original.CapGB > 0 ? original.CapGB : 100;
         MonthStartsOnDay = original.CapDay;
         PauseOnBattery = original.PauseOnBattery;
+        KeepLogs = original.KeepLogs;
     }
 
     /// <summary>Whether the number of people at once is limited (off means no limit).</summary>
@@ -54,6 +55,15 @@ public sealed class SnowflakeSettingsForm
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
+    /// <summary>Whether the proxy's log and crash log, and the helper's support log, are kept (issue #202); on unless the person turns it off.</summary>
+    public bool KeepLogs { get; set; }
+
+    /// <summary>True when the logs kept so far are to be deleted with this save (only ever while <see cref="KeepLogs"/> is off).</summary>
+    public bool DeleteKept { get; set; }
+
+    /// <summary>True when this save turns logs off where they are on now: the moment to offer to delete what is kept.</summary>
+    public bool TurnsLogsOff => !KeepLogs && _original.KeepLogs;
+
     /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
     public string? Problem =>
         LimitPeople && People is < 1 or > 200 ? "Choose between 1 and 200 people at once, or turn the limit off."
@@ -76,6 +86,12 @@ public sealed class SnowflakeSettingsForm
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
         int speed = LimitSpeed ? SpeedMbit : 0;
         if (speed != _originalSpeed) { changes["rateMbit"] = JsonSerializer.SerializeToElement(speed); }
+        if (KeepLogs != _original.KeepLogs) { changes["keepLogs"] = JsonSerializer.SerializeToElement(KeepLogs); }
+        if (DeleteKept && !KeepLogs)
+        {
+            changes["keepLogs"] = JsonSerializer.SerializeToElement(false);   // the helper deletes only for a proxy that keeps none, and says so in the same request
+            changes["deleteLogs"] = JsonSerializer.SerializeToElement(true);
+        }
         return changes.Count == 0 ? null : changes;
     }
 

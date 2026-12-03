@@ -36,8 +36,23 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
 - Has a **Settings** window: how many people can use it at once, a monthly data limit (sent and received together; 1 GB
   is 1,000,000,000 bytes) with the day the month starts, a speed limit (a Windows rule for the proxy's own program; a
   megabit a second is a million bits a second; whether the rule holds everything the proxy sends has not been
-  measured, #125), and pausing while the PC runs on battery. The day the month starts is checked only while the
-  monthly limit is on.
+  measured, #125), pausing while the PC runs on battery, and **Keep logs to help fix problems** (below, and in "What is
+  kept on this PC"). The day the month starts is checked only while the monthly limit is on.
+- Has one switch for the logs, **Keep logs to help fix problems** in **Settings**, on by default (#202). It turns off
+  three things together: the proxy's log, the proxy's crash log and the helper's support log. With it off, the proxy
+  still helps people, its totals still add up and your limits still work; what you lose is a record to look at if
+  something goes wrong, and **Save a support report** in About has nothing new to say (it says that logs are turned off
+  when there is nothing to report). Turning it off is saved the way every other setting is, so Windows asks for your
+  permission once, and turning it off offers to delete what is kept (**Delete them** or **Keep what is there**).
+  **Delete the logs kept so far** is also a button of its own, which is on only while the box is unticked (logs that
+  are still being written are not deleted from under the proxy); it saves any other change in the window with it, and
+  Windows asks for your permission, once. What it deletes is the proxy's log files (`snowflake.log`, `snowflake.log.1`,
+  `crash.log`, `crash.log.1` and a leftover temporary file of the crash log's cleaning) and the helper's `support.log`,
+  and nothing else: not the totals, not the settings. If a log cannot be deleted (it is open somewhere), the run says
+  it could not finish and puts the settings back as they were; press the same button again. Not checked: a proxy
+  installed by an earlier build of the host does not know the switch and refuses the file that holds it, so the change
+  is put back (the proxy has to be removed and set up again with this version); this has not been tried on a real
+  PC with an installed proxy.
 - Says in **Settings**, under **Countries**, whether **country counts** are on. The proxy can count the people it helps by
   country, but only when it has Tor's list of countries. The window says "Country counts are on" or "Country counts are
   off" and why, and shows one button only when a button can help: **Add the list of countries**, or **Update the list of
@@ -109,9 +124,22 @@ under CC BY-SA 4.0, shipped unchanged; a copy that carries it also carries its c
   `%ProgramData%\Midway\Snowflake`. The helper that does the things Windows asks your permission for keeps a short support
   log, `support\support.log` in its own folder (at most 32 KB): fixed words and numbers only (which step, how it went, and when
   to the minute, UTC), never a path, a name or an address. Removing the proxy in Settings deletes the proxy's folder, those
-  files with it. There is no switch here yet to turn these off: the proxy and the helper write them, not the app, and
-  changing that needs your permission from Windows and a change to the proxy (issue #163; the Midway widget has its
-  "Keep history and logs" switch).
+  files with it.
+  **To turn the logs off,** untick **Keep logs to help fix problems** in Settings (#202; the Midway widget has its own
+  "Keep history and logs" switch, #163). One switch covers the proxy's log, its crash log and the helper's support log; the
+  proxy's totals are not a log and are kept either way, because they are what the monthly limit counts from. How it works,
+  so the claims can be checked: the app writes `KeepLogs=0` in the proxy's settings file (`snowflake.conf`, which only
+  administrators can change, so Windows asks once), asks the running proxy to read it again, and the proxy closes its log file
+  and stops its crash output at once, with no restart; it writes nothing to either until the switch is turned on again. It
+  also does not clean the crash log's old addresses any more while off (a crash log left from before is yours to delete,
+  with the button). The app then starts the helper with the two extra words `--support-log off` (it reads the switch from
+  that same settings file each time, or from the run that is changing it), and a helper told so opens no support log: it
+  does not make, read or write the file, not even for a refusal. A copy of the app that is not set up yet has no settings
+  file and keeps the support log: nothing has been chosen. A settings file that is there but cannot be read counts as off
+  for the support log, so nothing is written on a guess. A proxy that is stopped when the switch is saved takes it when it
+  starts. When the proxy is running with logs off and you look at its status page, nothing about it changes: the status page
+  does not come from the log files. The Midway widget's view of the proxy's log reads `snowflake.log`, so with logs off
+  it shows only what was in the file before (nothing, once it is deleted).
 - **If Puddle Jumper itself hits an unexpected error** (a bug in one of its timers, say), it carries on rather than ending and
   taking the tray icon with it, and says so once an hour at most in a tray notification ("Puddle Jumper hit a problem and
   carried on..."). It keeps only a count while it runs and writes nothing about the error to any file or message: the

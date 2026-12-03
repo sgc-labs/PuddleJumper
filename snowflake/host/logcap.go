@@ -38,6 +38,7 @@ type cappedFile struct {
 	f      *os.File
 	size   int64
 	closed bool
+	off    bool // keeping nothing (KeepLogs=0): no file is open, and what is written goes nowhere
 }
 
 func openCappedFile(path string, max int64) (*cappedFile, error) {
@@ -46,6 +47,28 @@ func openCappedFile(path string, max int64) (*cappedFile, error) {
 		return nil, err
 	}
 	return c, nil
+}
+
+// newCappedFile is openCappedFile for a log that may be switched off: when it is, nothing
+// is created or opened, so a folder that holds no log stays so.
+func newCappedFile(path string, max int64, keep bool) (*cappedFile, error) {
+	if !keep {
+		return &cappedFile{path: path, max: max, off: true}, nil
+	}
+	return openCappedFile(path, max)
+}
+
+// setKeep switches the log off (the file is closed at once, so it can be deleted, and what is
+// written afterwards goes nowhere) or on again (the file is opened by the next write, and
+// adds to what is there).
+func (c *cappedFile) setKeep(keep bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.off = !keep
+	if !keep && c.f != nil {
+		c.f.Close()
+		c.f = nil
+	}
 }
 
 func (c *cappedFile) open() error {
@@ -79,13 +102,18 @@ func (c *cappedFile) rotate() error {
 func (c *cappedFile) Write(p []byte) (int, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	if c.closed {
+	if c.closed || c.off {
 		return len(p), nil
 	}
 	if int64(len(p)) > c.max {
 		p = p[:c.max]
 	}
-	if c.f == nil || c.size+int64(len(p)) > c.max {
+	if c.f == nil {
+		if err := c.open(); err != nil { // after being switched off, or a rotation that could not reopen
+			return 0, err
+		}
+	}
+	if c.size+int64(len(p)) > c.max {
 		if err := c.rotate(); err != nil {
 			return 0, err
 		}

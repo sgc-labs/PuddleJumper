@@ -145,7 +145,7 @@ public sealed class SupportLogRunTests
         [
             new SnowflakeSetup(pc, pc, pc, pc, pc, FakePc.ExeSha, root, "MidwaySnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, inventory: pc, limits: pc, geoIp: pc),
             new SnowflakeRemove(pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask, limits: pc),
-            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask, limits: pc),
+            new SnowflakeSettingsChange(pc, pc, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask, limits: pc, logs: pc),
             new SnowflakeGeoIpUpdate(pc, pc, pc, pc, pc, pc, root, "MidwaySnowflake", (_, _) => Task.CompletedTask),
         ];
         Dictionary<string, JsonElement> setupArgs = new()
@@ -157,6 +157,7 @@ public sealed class SupportLogRunTests
         {
             ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(1), ["capDay"] = JsonSerializer.SerializeToElement(1),
             ["pauseOnBattery"] = JsonSerializer.SerializeToElement(true), ["enabled"] = JsonSerializer.SerializeToElement(true), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
+            ["keepLogs"] = JsonSerializer.SerializeToElement(false), ["deleteLogs"] = JsonSerializer.SerializeToElement(true),
         };
         HashSet<SupportStep> seen = [];
         foreach (IElevatedOperation op in real)
@@ -414,6 +415,33 @@ public sealed class SupportLogRunTests
         Assert.Equal("run 2026-12-02T10:15Z Other\nbegin 1/2 MakeService\nstep 1/2 MakeService ok\nbegin 2/2 StartProxy\nstep 2/2 StartProxy ok\nend Worked exit=0", WithoutTimes(store.Text));
         Assert.DoesNotContain(Me, store.Text, StringComparison.Ordinal);   // the person's own account number is nowhere in it
         Assert.True(store.Disposed);
+    }
+
+    [Fact]
+    public async Task AHelperToldSupportLogOffOpensNoLogAtAnyPointAndStillDoesItsWork()
+    {
+        MemoryStore store = new();
+        Env env = new(store);
+        string pipe = ElevatedPipe.NewName();
+        await using NamedPipeServerStream server = ElevatedPipe.CreateServer(pipe);
+        using CancellationTokenSource limit = new(Wait);
+        Task<int> helper = ElevatedEntry.RunAsync(["--pipe", pipe, "--op", "fake-op", "--support-log", "off"], Allowlist, "Fake.App.exe", env, limit.Token);
+        await server.WaitForConnectionAsync(limit.Token);
+        await ElevatedPipe.WriteLineAsync(server, RequestLine("fake-op", ("userSid", Me)), limit.Token);
+        await Drain(server, limit.Token);
+        Assert.Equal(ElevatedHost.Worked, await helper);
+        Assert.Empty(env.OpenedFor);   // not opened, so not made, not written and not read: a log from before is left as it was
+        Assert.Equal(string.Empty, store.Text);
+    }
+
+    [Fact]
+    public async Task AHelperToldSupportLogOffLogsItsRefusalsNowhereEither()
+    {
+        MemoryStore store = new();
+        Env env = new(store) { UserSid = "S-1-5-18" };
+        Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op", "--support-log", "off"], Allowlist, "Fake.App.exe", env));
+        Assert.Empty(env.OpenedFor);
+        Assert.Equal(string.Empty, store.Text);
     }
 
     [Fact]

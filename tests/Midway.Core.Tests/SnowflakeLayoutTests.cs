@@ -7,7 +7,7 @@ namespace Midway.Core.Tests;
 /// <summary>How a Snowflake proxy is laid out, and how Midway recognises its own and the one exe it will install (issue #125).</summary>
 public sealed class SnowflakeLayoutTests
 {
-    private const string Sha = "21db236e70c1ca754e130815399552a475a3fb38e23174727d5eff274bb11656";
+    private const string Sha = "7581c8376be1d6ff179c174da71eb8b2d9c548634b66c00336a77aafc5c6c77a";
 
     [Fact]
     public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()

@@ -191,7 +191,7 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Skip(4));
+        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Skip(5));
         w.Close();
     });
 
@@ -202,8 +202,14 @@ public sealed class WindowAccessTests
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Remove the proxy…", "Cancel", "Save"],
-            TabOrder(w));   // the month, day and speed boxes are off, so Tab goes past them
+            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Keep logs to help fix problems", "Remove the proxy…", "Cancel", "Save"],
+            TabOrder(w));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
+        w.AKeepLogs.IsChecked = false;
+        Click(w.AKeepLogs);
+        w.ALimitPeople.Focus();
+        Assert.Equal(["Keep logs to help fix problems", "Delete the logs kept so far…", "Remove the proxy…"], TabOrder(w).Skip(4).Take(3));   // unticked: the button that deletes them is next
+        w.AKeepLogs.IsChecked = true;
+        Click(w.AKeepLogs);
         w.ALimitMonth.IsChecked = true;
         Click(w.ALimitMonth);
         _ = Looks.Focused(w);
