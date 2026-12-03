@@ -12,7 +12,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The About window (issues #172 and #230): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
-/// source and the notices for the software it carries, and the support report. The small print is behind a closed disclosure: the notice GPL-3.0 asks for
+/// source and the notices for the software it carries, and the button that saves a record for troubleshooting. The small print is behind a closed disclosure: the notice GPL-3.0 asks for
 /// (copyright, no warranty, the right to pass it on), what sharing means for the person who installs it, and that it is not the Tor Project's.
 /// </summary>
 public partial class AboutWindow : Window
@@ -22,7 +22,7 @@ public partial class AboutWindow : Window
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
     /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 34 words; the longer account of what it is stays in the setup notice).</summary>
-    internal const string Sentence = "Shares a little of this PC's internet with people whose own is censored.";
+    internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
     internal const string ShareText = SharingNotice.Both;
@@ -67,6 +67,7 @@ public partial class AboutWindow : Window
         IsVisibleChanged += (_, _) => UpdateMotion();
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AWhat.Text = Sentence;
+        AReportAbout.Text = SupportReportFile.WhatItIs;
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
@@ -207,7 +208,7 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>
-    /// Saves the support report where the person chooses (issue #180). The log is read, and the file written, off the window's thread; nothing is
+    /// Saves the record for troubleshooting (the support report of issue #180) where the person chooses. The log is read, and the file written, off the window's thread; nothing is
     /// asked of the person when there is nothing to report.
     /// </summary>
     internal async Task SaveReportAsync()
@@ -239,7 +240,7 @@ public partial class AboutWindow : Window
     {
         Microsoft.Win32.SaveFileDialog box = new()
         {
-            Title = "Save a support report",
+            Title = SupportReportFile.ButtonLabel,
             FileName = suggested,
             DefaultExt = ".txt",
             AddExtension = true,

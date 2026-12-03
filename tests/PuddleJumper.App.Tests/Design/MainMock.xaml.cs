@@ -44,7 +44,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>It ran into an error and tries again by itself.</summary>
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", null, true,
-        "If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.");
+        "If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
     /// <summary>The seven states the pictures show.</summary>
     public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Limited, Helping, Paused, Warning, Problem];

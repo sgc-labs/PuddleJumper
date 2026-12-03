@@ -8,7 +8,7 @@
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- About (issue 230, docs\design\puddle-jumper-design.md section 11.5): the banner with the moving mark, the name and the version, one sentence, the
-         three things a person may want to open, the support report, and the small print behind a closed disclosure. The banner and the text scroll if the
+         three things a person may want to open, the record for troubleshooting, and the small print behind a closed disclosure. The banner and the text scroll if the
          window is taller than the screen (a small screen at high scaling, or long sentences); Close stays below them, always in view. Enter and Esc both
          press Close. Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test) is
          given it by BrandWindow.Prepare. -->
@@ -45,9 +45,12 @@
                                 AutomationProperties.Name="Other software Puddle Jumper uses, and its licences"
                                 AutomationProperties.HelpText="Opens the list in Notepad, or on GitHub if the file is not beside the program." />
                     </WrapPanel>
-                    <Button x:Name="AReport" Content="Save a support report" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
-                            AutomationProperties.Name="Save a support report: a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it"
-                            AutomationProperties.HelpText="Asks where to save a short text file you can send to whoever is helping you." />
+                    <!-- What the button is for is said on show, in one line under it (issue 252): "support report" read like a request for help or a self test, and it is neither. The name is short and
+                         the detail is the help text, so a screen reader and a voice command both have the label that is on the button. -->
+                    <Button x:Name="AReport" Content="Save a record for troubleshooting" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
+                            AutomationProperties.Name="Save a record for troubleshooting"
+                            AutomationProperties.HelpText="Asks where to save a text file of what Puddle Jumper changed on this PC, and when, to give to someone helping you. Nothing is sent. It has no folders, account or computer names or addresses in it." />
+                    <TextBlock x:Name="AReportAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0" />
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                     <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen

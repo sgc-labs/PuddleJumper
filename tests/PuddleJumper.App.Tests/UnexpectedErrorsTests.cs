@@ -66,7 +66,7 @@ public sealed class UnexpectedErrorsTests
     public void TheNoticeIsInPlainWordsAndNamesAboutsSupportReport()
     {
         Assert.Equal("Puddle Jumper hit a problem and carried on. If this keeps happening, close it from the tray menu and open it again.", UnexpectedErrors.Notice);
-        Assert.Contains("Save a support report", File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml")), StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Save a record for troubleshooting", File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml")), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

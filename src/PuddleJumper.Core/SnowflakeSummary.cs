@@ -19,11 +19,17 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private const string StartingMore = "It can take a few minutes to find out whether it can help anyone.";
 
-    private const string SupportMore = "If this keeps happening, open About and press Save a support report.";
+    private const string SupportMore = "If this keeps happening, open About and press Save a record for troubleshooting.";
 
     private const string ServerDidNotAnswer = "A Tor Project server did not answer. This usually clears by itself.";
 
     private const string NoNewPeople = "New people cannot connect just now.";
+
+    /// <summary>
+    /// What a pause for the data limit comes to. The host reports the same state when the month's limit is used and when, with "Spread it across the month" on, only the day's share is, so
+    /// the app cannot tell which (<c>docs\proxy-host-facts.md</c>) and says both: it starts again by itself at midnight for a day's share, and when a new period starts for the month's.
+    /// </summary>
+    internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
 
     /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
@@ -61,11 +67,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
-            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = "It continues by itself when a new period starts." },
+            ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
-                More = "If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.",
+                More = "If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you.",
             },
             _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
         };
