@@ -27,6 +27,25 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrMissReplacesIt()
+    {
+        ProxyStatus s = new();
+        List<ProxyView> seen = [];
+        s.Changed += seen.Add;
+        ProxyView looking = s.ShowLooking(T);
+        Assert.Same(looking, s.Current);
+        Assert.Equal(SnowflakeSummary.Looking, looking.Summary);
+        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet (#228)
+        Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
+        Assert.Null(looking.Reading);
+        Assert.Single(seen);                                    // the tray is told, so it draws it
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(1))!.Summary.Headline);   // asked, and no answer: now it can say so
+        Assert.Equal(ControlAction.Start, s.Current!.Action);
+        s.ShowLooking(T.AddSeconds(2));
+        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(3))!.Summary.Headline);
+    }
+
+    [Fact]
     public void OneMissedPollAfterAGoodOneChangesNothingAndTheSecondDoes()
     {
         ProxyStatus s = new();

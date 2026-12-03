@@ -46,7 +46,7 @@ internal sealed class TrayHost : ITrayHost
         parts.Icon.Clicked += OnClicked;
         parts.Icon.MenuOpening += OnMenuOpening;
         _status.Changed += Apply;
-        _ = _status.Show(null, DateTimeOffset.Now);   // raises Changed: the first icon, tooltip and menu
+        _ = _status.ShowLooking(DateTimeOffset.Now);   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (#228)
         parts.Icon.Show();
         parts.Timer.Tick += OnTick;
         parts.Timer.Start();
