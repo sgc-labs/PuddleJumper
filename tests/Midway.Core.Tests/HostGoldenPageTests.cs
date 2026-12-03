@@ -80,6 +80,68 @@ public sealed class HostGoldenPageTests
         Assert.Contains($"midway_snowflake_nat_type{{type=\"{nat}\"}} 1", Page(page), StringComparison.Ordinal);   // the page really says it
     }
 
+    // ---- where the connections came from (#184) ----
+    // host-metrics-countries.txt is the page the host's own page code writes after 88 connections have ended (40 from IR, 25 RU, 17 CN, 2 US, 1 EU, 3 not known),
+    // made by feeding the proxy library's own EventOnProxyConnectionOver{Country} through the host's real registry and handler in a throwaway Go test that is
+    // not kept (not a live run on the network, which was not done). The numbers are the ones fed in, so a parser that adds, drops or shifts any fails here.
+
+    [Fact]
+    public void TheRealPageGivesEachCountrysEndedConnectionsExactly()
+    {
+        SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
+        Assert.Equal(
+            [new CountryCount("??", 3), new CountryCount("CN", 17), new CountryCount("EU", 1), new CountryCount("IR", 40), new CountryCount("RU", 25), new CountryCount("US", 2)],
+            r.Countries);
+        Assert.Equal(88, r.Countries.Sum(c => c.Connections));
+        Assert.Equal(88, r.DayConnections);                      // the page's own total agrees with the countries added up
+    }
+
+    [Fact]
+    public void TheRealPageGivesTheSentenceThePersonSeesWithNamesNotLetters()
+    {
+        string s = CountryNames.Sentence(SnowflakeMetrics.Parse(Page("countries")).Countries);
+        Assert.Equal("Since the proxy last started up, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
+        Assert.DoesNotContain("??", s, StringComparison.Ordinal);
+        Assert.DoesNotContain("IR", s, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARealPageWithNoCountryLinesGivesNothingToSay()
+    {
+        foreach (string name in new[] { "running", "off", "nat-open" })
+        {
+            SnowflakeReading r = SnowflakeMetrics.Parse(Page(name));
+            Assert.Empty(r.Countries);
+            Assert.Equal(string.Empty, CountryNames.Sentence(r.Countries));
+        }
+    }
+
+    [Fact]
+    public void ACountryNumberChangedOnTheRealPageChangesTheReading()
+    {
+        // this fails if the parser ignored the number (or the label) and read a fixed or neighbouring one
+        string page = Page("countries").Replace("{country=\"IR\"} 40", "{country=\"IR\"} 41", StringComparison.Ordinal);
+        Assert.NotEqual(Page("countries"), page);
+        Assert.Equal(41, SnowflakeMetrics.Parse(page).Countries.Single(c => c.Code == "IR").Connections);
+        string swapped = Page("countries").Replace("{country=\"IR\"} 40", "{country=\"IQ\"} 40", StringComparison.Ordinal);
+        IReadOnlyList<CountryCount> c = SnowflakeMetrics.Parse(swapped).Countries;
+        Assert.DoesNotContain(c, x => x.Code == "IR");
+        Assert.Equal(40, c.Single(x => x.Code == "IQ").Connections);
+    }
+
+    [Fact]
+    public void TheCountryLabelSetIsTheOneThePageAndTheHostFactsFileSay()
+    {
+        // the page: every country line has exactly one label, "country"
+        string[] lines = [.. Page("countries").Split('\n').Where(l => l.StartsWith("tor_snowflake_proxy_connections_total", StringComparison.Ordinal))];
+        Assert.Equal(6, lines.Length);
+        Assert.All(lines, l => Assert.Matches("^tor_snowflake_proxy_connections_total\\{country=\"[A-Z?]{2}\"\\} [0-9]+$", l));
+        // the facts file the label set was checked against names the same series and label
+        string facts = File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "proxy-host-facts.md"));
+        Assert.Contains("tor_snowflake_proxy_connections_total{country=\"XX\"}", facts, StringComparison.Ordinal);
+        Assert.Contains("`day_connections` and `month_connections` count client connections that have **ended**", facts, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EveryMidwaySeriesTheParserReadsIsOnTheRealPage()
     {
