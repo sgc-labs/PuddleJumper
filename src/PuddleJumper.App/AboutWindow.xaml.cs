@@ -57,6 +57,7 @@ public partial class AboutWindow : Window
         _tierChanged = (_, _) => RefreshMotion();
         IsVisibleChanged += (_, _) => UpdateMotion();
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
+        AWhat.Text = SharingNotice.What;
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ScrollAccess.FitToScreen(this);

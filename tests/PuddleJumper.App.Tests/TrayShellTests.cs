@@ -33,7 +33,7 @@ public sealed class TrayShellTests
         icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: true).Menu, chosen.Add);
         Assert.NotNull(icon.Menu);
         MenuItem[] items = [.. icon.Menu.Items.Cast<MenuItem>()];
-        Assert.Equal(["Open Puddle Jumper", "Start the proxy", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
+        Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
         Assert.Equal([false, false, false, false, true, false], items.Select(i => i.IsChecked).ToArray());
         // only the one on-or-off choice is a tick box (a screen reader then says "checked" or "not checked"); the rest are plain entries
         Assert.Equal([false, false, false, false, true, false], items.Select(i => i.IsCheckable).ToArray());

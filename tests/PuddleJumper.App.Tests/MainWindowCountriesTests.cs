@@ -37,7 +37,7 @@ public sealed class MainWindowCountriesTests
         PjMain w = new() { CountsOn = true };
         w.Apply(Reading(Some), DateTimeOffset.Now);
         Assert.Equal(Visibility.Visible, w.ACountries.Visibility);
-        Assert.Equal("Since the proxy last started up, connections have come from 3 countries: Iran, Russia and China. Some came from places that are not known.", w.ACountries.Text);
+        Assert.Equal("Since Puddle Jumper last started up, connections have come from 3 countries: Iran, Russia and China. Some came from places that are not known.", w.ACountries.Text);
         w.Close();
     });
 

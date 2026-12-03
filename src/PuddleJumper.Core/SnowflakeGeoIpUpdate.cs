@@ -52,12 +52,12 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
-            new("Checking this is your proxy", Check, Checks: true),
+            new("Checking this is your Puddle Jumper", Check, Checks: true),
             new("Looking for a newer list of countries", Find, Checks: true),
-            new("Stopping the proxy for a moment, if it is running", Stop, UndoStop),
+            new("Stopping sharing for a moment, if it is running", Stop, UndoStop),
             new("Saving the list of countries", Save, UndoSave),
-            new("Telling the proxy to use it", Flags, UndoFlags),
-            new("Starting the proxy again, if it was running", Start, UndoStart),
+            new("Telling Puddle Jumper to use it", Flags, UndoFlags),
+            new("Starting sharing again, if it was running", Start, UndoStart),
         ];
 
         private async Task Check(CancellationToken ct)
@@ -112,7 +112,7 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
             if (state is null or "RUNNING") { return; }
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start again: {why}."); }
+            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
         }
 
         private Task Save(CancellationToken ct)
@@ -159,7 +159,7 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
             _startTried = true;
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start: {why}."); }
+            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
         }
 
         private async Task UndoStart(CancellationToken ct)

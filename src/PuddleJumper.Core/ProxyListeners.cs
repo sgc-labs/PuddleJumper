@@ -32,7 +32,7 @@ public static class ProxyListeners
         TcpListenerEntry[] there = [.. listeners.Where(l => l.Port == port)];
         if (there.Length == 0) { return "nothing listens on its port"; }
         if (there.Any(l => !IPAddress.IsLoopback(l.Address))) { return "its port is open to more than this PC"; }
-        if (processId <= 0 || there.Any(l => l.ProcessId != processId)) { return "something other than the proxy listens on its port"; }
+        if (processId <= 0 || there.Any(l => l.ProcessId != processId)) { return "something other than Puddle Jumper listens on its port"; }
         return null;
     }
 

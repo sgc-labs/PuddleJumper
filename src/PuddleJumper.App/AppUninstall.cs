@@ -53,19 +53,19 @@ internal static partial class AppUninstall
     internal const string InstalledAppsAddress = "ms-settings:appsfeatures";
 
     /// <summary>The label of the button that goes ahead.</summary>
-    internal const string YesLabel = "Remove both";
+    internal const string YesLabel = "Remove Puddle Jumper";
 
     /// <summary>The label of the button that changes nothing.</summary>
-    internal const string NoLabel = "Keep both";
+    internal const string NoLabel = "Keep it";
 
     /// <summary>What the person is told once the proxy is gone and the list of installed apps has been opened (the app stays open so these words stay).</summary>
-    internal const string PressUninstall = "The proxy is removed. Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first), then follow what Windows asks.";
+    internal const string PressUninstall = "Sharing is removed. Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first), then follow what Windows asks.";
 
     /// <summary>What the person is told when they did not give Windows permission to remove the app.</summary>
-    internal const string Declined = "The proxy is removed, but Puddle Jumper was not, because permission was not given. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
+    internal const string Declined = "Sharing is removed, but Puddle Jumper was not, because permission was not given. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
 
     /// <summary>What the person is told when nothing could be started.</summary>
-    internal const string CouldNotStart = "The proxy is removed, but Puddle Jumper could not start removing itself. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
+    internal const string CouldNotStart = "Sharing is removed, but Puddle Jumper could not start removing itself. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
 
     [GeneratedRegex(@"^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}\z", RegexOptions.CultureInvariant)]
     private static partial Regex CodeShape();
@@ -139,10 +139,10 @@ internal static partial class AppUninstall
     internal static string Question(AppUninstallPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        const string proxy = "The proxy stops helping people, anyone using it is disconnected, and its files and its totals are deleted. If the Midway app set this proxy up, it is removed for Midway too.";
+        const string what = "Puddle Jumper stops sharing, anyone it is helping is disconnected, and its files and its totals are deleted. If the Midway app set up the sharing, it is removed for Midway too.";
         return plan.Kind == UninstallKind.Package
-            ? $"Remove the proxy and Puddle Jumper from this PC? {proxy} Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set the proxy up again later."
-            : $"Remove the proxy and Puddle Jumper from this PC? {proxy} Then Windows' list of installed apps opens, and you press Uninstall beside Puddle Jumper there. Windows asks for your permission for each step. You can install it and set the proxy up again later.";
+            ? $"Remove Puddle Jumper from this PC? {what} Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later."
+            : $"Remove Puddle Jumper from this PC? {what} Then Windows' list of installed apps opens, and you press Uninstall beside Puddle Jumper there. Windows asks for your permission for each step. You can install it and set it up again later.";
     }
 
     /// <summary>Asks Windows Installer which installed packages have this upgrade code.</summary>

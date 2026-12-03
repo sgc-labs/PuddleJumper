@@ -113,12 +113,12 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         {
             List<ElevatedStep> steps =
             [
-                new("Checking this is your proxy", Check, Checks: true),
-                new("Waiting for the proxy to be ready", Settle, Checks: true),
+                new("Checking this is your Puddle Jumper", Check, Checks: true),
+                new("Waiting for Puddle Jumper to be ready", Settle, Checks: true),
                 new("Saving your settings", Save, Restore),
                 new("Setting how fast it can send", Limit, UndoLimit),
                 new("Setting whether it starts with Windows", StartType, UndoStartType),
-                new("Making the proxy use them", Apply, UndoApply),
+                new("Making Puddle Jumper use them", Apply, UndoApply),
             ];
             // Last: only once the proxy has taken the new file does it let go of its logs, and nothing is deleted from a run that failed before then.
             // Not put back (there is nothing to put back): a run cut short after it began says it could not be finished, and the same button finishes it.
@@ -184,7 +184,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             if (!_wroteConf) { return; }
             op.Conf.Write(op.Root, _oldBytes);
             _wroteConf = false;
-            if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking the proxy to read its old settings again", ct).ConfigureAwait(false); }
+            if (await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its old settings again", ct).ConfigureAwait(false); }
         }
 
         private Task Limit(CancellationToken ct)
@@ -229,7 +229,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             if (changes.Enabled is not { } enabled) { return; }
             ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
             string wanted = enabled ? "delayed-auto" : "demand";
-            string was = (config.Ok ? SnowflakeServiceCommands.ParseStartType(config.Output) : null) ?? throw new InvalidOperationException("The proxy's start type could not be read.");
+            string was = (config.Ok ? SnowflakeServiceCommands.ParseStartType(config.Output) : null) ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
             if (was == wanted) { return; }
             await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, wanted), "setting whether it starts with Windows", ct).ConfigureAwait(false);
             _typeWas = was;
@@ -252,17 +252,17 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             }
             if (_running && _changed)
             {
-                if (!await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("The proxy's service is no longer running."); }
-                await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking the proxy to read its settings again", ct).ConfigureAwait(false);
-                if (!await TookAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("The proxy did not show that it took the new settings."); }
-                if (await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false) != _pid) { throw new InvalidOperationException("The proxy's service restarted, which it should not have."); }
+                if (!await IsRunningOrPausedAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("Puddle Jumper is no longer running."); }
+                await _service.RunAsync(SnowflakeServiceCommands.ParamChange(op.Service), "asking Puddle Jumper to read its settings again", ct).ConfigureAwait(false);
+                if (!await TookAsync(ct).ConfigureAwait(false)) { throw new InvalidOperationException("Puddle Jumper did not show that it took the new settings."); }
+                if (await _service.ProcessIdAsync(op.Service, ct).ConfigureAwait(false) != _pid) { throw new InvalidOperationException("Puddle Jumper restarted, which it should not have."); }
             }
             else if (!_running && changes.Enabled == true)
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 _startedByUs = true;   // a failure from here on stops it again, as it was
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start: {why}."); }
+                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
             }
         }
 
@@ -281,10 +281,10 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _new.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start again: {why}."); }
+                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
             }
-            else if (_stateBefore == "PAUSED" && now != "PAUSED") { throw new InvalidOperationException("A paused proxy cannot be put back paused."); }
-            else if (now is null || now.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("The proxy's state could not be put back."); }
+            else if (_stateBefore == "PAUSED" && now != "PAUSED") { throw new InvalidOperationException("Puddle Jumper cannot be put back paused."); }
+            else if (now is null || now.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new InvalidOperationException("Puddle Jumper's state could not be put back."); }
         }
 
         private async Task<bool> TookAsync(CancellationToken ct)

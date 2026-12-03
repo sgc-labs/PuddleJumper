@@ -27,9 +27,9 @@
                 <ColumnDefinition Width="Auto" />
             </Grid.ColumnDefinitions>
             <Button x:Name="ACancel" Grid.Column="1" MinWidth="88" Padding="14,6" Margin="10,0,10,0" Content="Cancel" IsCancel="True"
-                    AutomationProperties.HelpText="Does not set up the proxy. Nothing is changed." />
+                    AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
             <Button x:Name="ASetUp" Grid.Column="2" MinWidth="88" Padding="14,6" Content="Set up" IsDefault="True"
-                    AutomationProperties.HelpText="Sets up the proxy as described above. Windows asks your permission next." />
+                    AutomationProperties.HelpText="Sets up Puddle Jumper as described above. Windows asks your permission next." />
         </Grid>
     </Grid>
 </Window>

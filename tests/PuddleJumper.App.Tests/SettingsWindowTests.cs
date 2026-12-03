@@ -415,7 +415,7 @@ public sealed class SettingsWindowTests
         SettingsWindow w = Make(p);
         Click(w.ARemove);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal("Remove the proxy|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (#196)
+        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (#196)
         w.Close();
     });
 
@@ -442,8 +442,8 @@ public sealed class SettingsWindowTests
         string said = p.Asked[0];
         Assert.Equal(SettingsWindow.RemoveQuestion, said);
         Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("anyone using it is disconnected", said, StringComparison.Ordinal);
-        Assert.Contains("If the Midway app set this proxy up, it is removed for Midway too", said, StringComparison.Ordinal);   // one name, folder and marker
+        Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
+        Assert.Contains("If the Midway app set up the sharing, it is removed for Midway too", said, StringComparison.Ordinal);   // one name, folder and marker
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
     });
@@ -460,7 +460,7 @@ public sealed class SettingsWindowTests
         Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
         w.UninstallPlan = Package;
         Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
-        Assert.Equal("Remove the proxy and Puddle Jumper…", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));
+        Assert.Equal("Remove Puddle Jumper…", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));
         Assert.NotEqual(w.ARemove, w.ARemoveAll);
         w.UninstallPlan = null;
         Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
@@ -476,7 +476,7 @@ public sealed class SettingsWindowTests
         w.UninstallPlan = Package;
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal("Remove both|Keep both", Assert.Single(p.Labels));
+        Assert.Equal("Remove Puddle Jumper|Keep it", Assert.Single(p.Labels));
         Assert.Equal(AppUninstall.Question(Package), p.Asked[0]);
         Assert.Equal(0, p.Removed);
         Assert.Empty(p.Uninstalls);
@@ -555,7 +555,7 @@ public sealed class SettingsWindowTests
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
         Assert.Contains("A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second.", w.ASpeedNote.Text, StringComparison.Ordinal);
-        Assert.Contains("We have not yet measured whether it holds everything the proxy sends", w.ASpeedNote.Text, StringComparison.Ordinal);
+        Assert.Contains("We have not yet measured whether it holds everything Puddle Jumper sends", w.ASpeedNote.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("gentle", w.ASpeedNote.Text, StringComparison.Ordinal);   // an opinion with no source
         Assert.DoesNotContain("never the rest", w.ASpeedNote.Text, StringComparison.Ordinal);   // a promise that was not measured
         w.Close();
@@ -650,7 +650,7 @@ public sealed class SettingsWindowTests
         SettingsWindow w = Make(p);
         Settle(Looked(w));
         Assert.Equal("Country counts are on", w.ACountryHeadline.Text);
-        Assert.Equal("This proxy's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
+        Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         w.Close();
     });

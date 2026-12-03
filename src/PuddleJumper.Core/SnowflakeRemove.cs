@@ -39,11 +39,11 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
-            new("Checking that this proxy is yours to remove", Check, Checks: true),
-            new("Stopping and removing the proxy's service", RemoveService, Irreversible: true),
+            new("Checking that this is yours to remove", Check, Checks: true),
+            new("Stopping sharing and removing it from Windows", RemoveService, Irreversible: true),
             new("Removing its record of what happens", RemoveSource, Irreversible: true),
             new("Removing its speed limit", RemoveLimit, Irreversible: true),
-            new("Removing the proxy's folder", RemoveFolder, Irreversible: true),
+            new("Removing its files", RemoveFolder, Irreversible: true),
         ];
 
         private async Task Check(CancellationToken ct)

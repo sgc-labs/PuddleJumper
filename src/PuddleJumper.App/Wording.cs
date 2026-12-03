@@ -3,7 +3,8 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What sharing means, said the same way wherever the app says it (the About window, the confirmation before Set up and the README).
+/// What Puddle Jumper is and what sharing means, said the same way wherever the app says it (the About window, the confirmation before Set up
+/// and the README). <see cref="What"/> is the one sentence that names Snowflake; no other window says "proxy".
 /// Each fact is from the code or the proxy library (the table in <c>docs\release-notes-puddle-jumper-0.9.0.md</c> names the source of each):
 /// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
 /// and checks the network, and its Snowflake server, and two STUN servers (Google's and BlackBerry's) all learn it; and the visitors' data
@@ -11,8 +12,11 @@ namespace PuddleJumper.App;
 /// </summary>
 internal static class SharingNotice
 {
+    /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
+    internal const string What = "Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.";
+
     /// <summary>Who sees the PC's address.</summary>
-    internal const string Address = "People you help can see this PC's network address, as with any Snowflake proxy. So can the Tor Project's servers the proxy talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
+    internal const string Address = "People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
     internal const string Data = "What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you.";
@@ -25,14 +29,14 @@ internal static class SharingNotice
 internal static class PauseNotes
 {
     /// <summary>What Pause does: the run is stopped, so anyone connected is dropped; a pause is kept only until Continue or until Windows restarts.</summary>
-    internal const string PauseHelp = "Stops the proxy helping people, and disconnects anyone using it now, until you continue it or Windows restarts.";
+    internal const string PauseHelp = "Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or Windows restarts.";
 
     /// <summary>What Continue does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>
-    internal const string ContinueHelp = "Lets the proxy help people again. It can take a few minutes to start.";
+    internal const string ContinueHelp = "Lets Puddle Jumper help people again. It can take a few minutes to start.";
 }
 
 /// <summary>
-/// The confirmation shown before the proxy is set up, so nothing is shared before the person has read what it shares, with whom, the
+/// The confirmation shown before Puddle Jumper is set up, so nothing is shared before the person has read what it shares, with whom, the
 /// choices it starts with, that it starts with Windows and how to stop it. The facts follow <c>docs\release-notes-puddle-jumper-0.9.0.md</c>.
 /// </summary>
 internal static class SetupNotice
@@ -50,16 +54,16 @@ internal static class SetupNotice
     internal const bool PauseOnBattery = true;
 
     /// <summary>The window's heading.</summary>
-    internal const string Heading = "Set up the proxy on this PC?";
+    internal const string Heading = "Set up Puddle Jumper on this PC?";
 
     /// <summary>What it is.</summary>
-    internal const string What = "Puddle Jumper will set up a Snowflake proxy. It is a small program from the Tor Project that lets someone whose internet is censored connect through your internet connection for a little while, then move on.";
+    internal const string What = SharingNotice.What;
 
     /// <summary>The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends).</summary>
     internal static string Defaults => $"It starts with {People} people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings.";
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>
-    internal const string StartsWithWindows = "The proxy starts by itself a short while after Windows starts, whether or not Puddle Jumper is open. To stop it for now, press Pause; it helps again if Windows restarts. To take it off this PC, open Settings and choose Remove the proxy.";
+    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for now, press Pause sharing; it helps again if Windows restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
 
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";

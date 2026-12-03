@@ -56,7 +56,7 @@ public sealed class SnowflakeServiceControlTests
     public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
     {
         // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
-        Assert.Equal("Only the Windows account that set the proxy up can do that.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
+        Assert.Equal("Only the Windows account that set Puddle Jumper up can do that.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Theory]

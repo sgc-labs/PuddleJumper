@@ -44,14 +44,14 @@ public sealed class PjClaimsTests
     public void TheReadmeSaysWhatSharingMeansAsTheWindowsDo()
     {
         string readme = Flat(Readme);
-        Assert.Contains("So can the Tor Project's servers the proxy talks to", readme, StringComparison.Ordinal);
+        Assert.Contains("So can the Tor Project's servers Puddle Jumper talks to", readme, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", readme, StringComparison.Ordinal);
         Assert.Contains("passes through this PC to the Tor Project's Snowflake server and nowhere else", readme, StringComparison.Ordinal);
         Assert.Contains("10 people at once, no monthly limit, no speed limit, paused while on battery", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
         Assert.Contains("a bridge added later is not noticed", readme, StringComparison.Ordinal);
-        Assert.Contains("Switch on", readme, StringComparison.Ordinal);
+        Assert.Contains("Switch sharing on", readme, StringComparison.Ordinal);
         Assert.Contains("a pause does not last through a restart of Windows", readme, StringComparison.Ordinal);
-        Assert.Contains("the proxy waits at least 3 minutes after it stopped", readme, StringComparison.Ordinal);
+        Assert.Contains("it waits at least 3 minutes after it stopped", readme, StringComparison.Ordinal);
         Assert.Contains("it cannot tell one person from another", readme, StringComparison.Ordinal);
         Assert.Contains("is not the traffic of the finished ones", readme, StringComparison.Ordinal);
     }

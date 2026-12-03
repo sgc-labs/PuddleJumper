@@ -21,7 +21,7 @@
                 <TextBlock x:Name="ATitle" Text="Puddle Jumper" shell:TextScale.FontSize="22" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"
                            HorizontalAlignment="Center" Margin="0,12,0,0" AutomationProperties.HeadingLevel="Level1" />
                 <TextBlock x:Name="AVersion" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" Margin="0,2,0,0" />
-                <TextBlock x:Name="AWhat" Text="Shares a little of this PC's internet connection with people whose own is censored."
+                <TextBlock x:Name="AWhat"
                            TextWrapping="Wrap" TextAlignment="Center" Margin="0,14,0,0" />
                 <TextBlock x:Name="AShare" TextWrapping="Wrap" TextAlignment="Center" Margin="0,10,0,0" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" />
                 <TextBlock x:Name="ALegal" TextWrapping="Wrap" TextAlignment="Center" Margin="0,16,0,0" shell:SecondaryText.Dim="True" shell:TextScale.FontSize="12" />

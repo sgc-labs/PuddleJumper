@@ -153,7 +153,7 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
             about.Close();
 
-            PuddleJumper.App.ConfirmWindow question = new(PjSettings.RemoveQuestion, "Remove the proxy", "Keep it");
+            PuddleJumper.App.ConfirmWindow question = new(PjSettings.RemoveQuestion, "Remove sharing", "Keep it");
             CheckNothingClipped(question, where + "Question", scale, theme, workWidth, workHeight);
             question.Close();
 
