@@ -46,9 +46,11 @@ public partial class ConfirmWindow : Window
         ANo.Content = copy.No;
         AutomationProperties.SetName(AYes, copy.Yes);
         AutomationProperties.SetName(ANo, copy.No);
-        AutomationProperties.SetHelpText(AYes, "Goes ahead, as the question says.");
-        AutomationProperties.SetHelpText(ANo, "Changes nothing.");
+        string spoken = copy.Spoken;
+        AutomationProperties.SetHelpText(AYes, spoken + " Goes ahead.");   // each button says what it agrees to, so the question is heard whichever of them has the keyboard
+        AutomationProperties.SetHelpText(ANo, spoken + " " + (copy.NoHelp ?? "Changes nothing."));
         AutomationProperties.SetName(this, Title);
+        AutomationProperties.SetHelpText(this, spoken);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "The question, scrolling text");
         AYes.Click += (_, _) => Choose();
@@ -77,7 +79,7 @@ public partial class ConfirmWindow : Window
         ArgumentException.ThrowIfNullOrWhiteSpace(text);
         ConfirmWindow w = new(new ConfirmCopy(string.Empty, text, string.Empty, OkLabel, OkLabel)) { IsNotice = true };
         w.AYes.Visibility = Visibility.Collapsed;
-        AutomationProperties.SetHelpText(w.ANo, "Closes this message.");
+        AutomationProperties.SetHelpText(w.ANo, text + " Closes this message.");
         return w;
     }
 

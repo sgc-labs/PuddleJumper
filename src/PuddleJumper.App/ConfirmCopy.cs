@@ -5,7 +5,7 @@ namespace PuddleJumper.App;
 /// <summary>
 /// The words of one confirmation, in the shape the design gives every one (issue #230, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
 /// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
-/// alone: who is disconnected and what is deleted is on the line, and what is behind it is the reason, the detail and what Windows asks.
+/// alone: who is disconnected, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
 /// The long sentences the callers pass (<c>SettingsWindow.RemoveQuestion</c> and the others, which the Settings window's tests and the vocabulary test hold) are
 /// recognised by <see cref="For"/> and shown in these words; a sentence it does not know is shown whole, never cut.
 /// </summary>
@@ -14,8 +14,15 @@ namespace PuddleJumper.App;
 /// <param name="More">What is behind Learn more; empty for no Learn more.</param>
 /// <param name="Yes">What the button that goes ahead says it does.</param>
 /// <param name="No">What the button that changes nothing says.</param>
-internal sealed record ConfirmCopy(string Question, string Line, string More, string Yes, string No)
+/// <param name="NoHelp">What a screen reader says the "no" button does, when that is not "Changes nothing." (the button that keeps the logs while the rest is still saved).</param>
+internal sealed record ConfirmCopy(string Question, string Line, string More, string Yes, string No, string? NoHelp = null)
 {
+    /// <summary>What a screen reader says for the window and for the button that has the keyboard: the question and its line, so that what is being agreed to is heard before a button is pressed.</summary>
+    internal string Spoken => string.Join(" ", new[] { Question, Line }.Where(part => !string.IsNullOrWhiteSpace(part)));
+
+    /// <summary>The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.</summary>
+    internal const string KeepWhatIsThere = "Keep what is there";
+
     /// <summary>Remove sharing but keep the app (Settings, Remove sharing but keep the app).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
@@ -29,25 +36,29 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
         ? new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected.",
-            "Its files and totals are deleted. If the Midway app set sharing up, it is removed for Midway too. Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
+            "Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its files and totals are deleted.",
+            "If the Midway app set sharing up, it is removed for Midway too. Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel)
         : new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is disconnected.",
-            "Its files and totals are deleted. If the Midway app set sharing up, it is removed for Midway too. In the list, you press Uninstall beside Puddle Jumper. Windows asks for your permission for each step. You can install it and set it up again later.",
+            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is disconnected, and its files and totals are deleted.",
+            "If the Midway app set sharing up, it is removed for Midway too. In the list, you press Uninstall beside Puddle Jumper. Windows asks for your permission for each step. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel);
 
-    /// <summary>Delete the logs kept so far (the "no" button is the caller's: when logs are being turned off, "Keep what is there" says the save still goes ahead).</summary>
+    /// <summary>
+    /// Delete the logs kept so far. What is deleted, that it is for good, what is spared and that the other settings being changed are saved too are on the line, because
+    /// the person must know them before agreeing; the caller's "no" button is <paramref name="keep"/> (when logs are being turned off, "Keep what is there" says the save still goes ahead).
+    /// </summary>
     /// <param name="keep">What the button that keeps them says.</param>
     internal static ConfirmCopy DeleteLogs(string keep) => new(
         "Delete the logs?",
-        "They are the short notes kept for working out what went wrong.",
-        "Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.",
+        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. Any other changes you made in Settings are saved too.",
+        "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
-        keep);
+        keep,
+        keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.");
 
     /// <summary>Add or update the list of countries; the consequence (sharing stops for a moment) is on the line.</summary>
     /// <param name="action">What the button in Settings says, such as "Update the list of countries".</param>

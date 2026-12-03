@@ -16,6 +16,17 @@ public sealed class ConfirmWindowTests
 {
     private static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
 
+    /// <summary>The text size of the question's title and of the Learn more header (the toggle in the disclosure's template), as drawn.</summary>
+    private static (double Title, double Header) TitleAndHeaderSizes()
+    {
+        PjConfirm w = new(ConfirmCopy.RemoveSharing);
+        Looks.ShowOutOfSight(w);
+        ToggleButton header = PuddleJumper.App.Tests.Design.DrawnTree.Below(w.AMore).OfType<ToggleButton>().First();
+        (double, double) sizes = (w.AQuestion.FontSize, header.FontSize);
+        w.Close();
+        return sizes;
+    }
+
     [Fact]
     public void ItShowsTheSentenceAndTwoButtonsThatSayWhatTheyDo() => Sta.Run(() =>
     {
@@ -75,6 +86,13 @@ public sealed class ConfirmWindowTests
             Assert.Equal(at100 * 2, big.AYes.FontSize, 0.01);
             big.Close();
         }
+        (double title100, double header100) = TitleAndHeaderSizes();
+        using (TextScale.Force(200))
+        {
+            (double title200, double header200) = TitleAndHeaderSizes();
+            Assert.Equal(title100 * 2, title200, 0.01);     // the question's own title scales too
+            Assert.Equal(header100 * 2, header200, 0.01);   // and so does the Learn more header
+        }
         PjConfirm w = new(string.Join(" ", Enumerable.Repeat("A very long sentence that goes on.", 200)), "Yes", "No");
         w.MaxHeight = 300;
         Looks.ShowOutOfSight(w);
@@ -103,18 +121,68 @@ public sealed class ConfirmWindowTests
         w.Close();
     });
 
+    /// <summary>The consequences that must be on the line, not behind Learn more, when the call site's sentence names them.</summary>
+    private static readonly string[] OnTheLine = ["disconnected", "deleted", "for good", "stops for a moment"];
+
+    /// <summary>The facts that may be behind Learn more but must not be lost.</summary>
+    private static readonly string[] Kept = ["Midway", "Windows asks for your permission", "set it up again", "The totals are not", "Then Puddle Jumper closes", "Uninstall"];
+
     [Fact]
-    public void EveryRealQuestionHasButtonsThatSayWhatTheyDoAndIsAQuestion()
+    public void EveryRealQuestionIsRecognisedHasButtonsThatSayWhatTheyDoAndLosesNoConsequenceTheCallSiteNames()
     {
-        foreach (ConfirmCopy copy in ConfirmCopies.All)
+        foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
+            ConfirmCopy copy = q.Copy;
+            if (!q.Name.StartsWith("Tor", StringComparison.Ordinal)) { Assert.NotNull(ConfirmCopy.Known(q.Sentence, copy.No)); }   // the app's own question is recognised, not shown in the fallback shape
             Assert.NotEqual("Yes", copy.Yes);
             Assert.NotEqual("No", copy.No);
             Assert.NotEqual(copy.Yes, copy.No);
             Assert.EndsWith("?", copy.Question, StringComparison.Ordinal);
             Assert.NotEmpty(copy.Line);
+            foreach (string term in OnTheLine.Where(t => q.Sentence.Contains(t, StringComparison.Ordinal)))
+            {
+                Assert.True(copy.Line.Contains(term, StringComparison.Ordinal), $"{q.Name}: the call site says \"{term}\" and it must be on the line, not behind Learn more");
+            }
+            foreach (string term in Kept.Where(t => q.Sentence.Contains(t, StringComparison.Ordinal)))
+            {
+                Assert.True((copy.Line + " " + copy.More).Contains(term, StringComparison.Ordinal), $"{q.Name}: \"{term}\" is in the call site's sentence and was lost");
+            }
         }
     }
+
+    private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
+
+    [Fact]
+    public void EveryQuestionIsHeardBeforeAButtonIsPressedAndTheKeepButtonSaysWhatItDoes() => Sta.Run(() =>
+    {
+        foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
+        {
+            PjConfirm w = new(q.Copy);
+            Looks.ShowOutOfSight(w);
+            string spoken = q.Copy.Question + " " + q.Copy.Line;
+            Assert.Equal(spoken, q.Copy.Spoken);
+            // what a screen reader gets from the automation tree: with the window, and with each button, so the question is heard whichever has the keyboard
+            Assert.StartsWith(spoken, HelpOf(w), StringComparison.Ordinal);
+            Assert.StartsWith(spoken, HelpOf(w.ANo), StringComparison.Ordinal);
+            Assert.StartsWith(spoken, HelpOf(w.AYes), StringComparison.Ordinal);
+            Assert.Same(w.ANo, Looks.Focused(w));
+            w.Close();
+        }
+        // "Keep what is there" still saves, and its help says so; the other "keep" saves nothing
+        PjConfirm keep = new(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere));
+        Assert.EndsWith("Your other changes are still saved.", HelpOf(keep.ANo), StringComparison.Ordinal);
+        keep.Close();
+        PjConfirm keepNothing = new(ConfirmCopy.DeleteLogs("Keep them"));
+        Assert.EndsWith("Nothing is saved.", HelpOf(keepNothing.ANo), StringComparison.Ordinal);
+        keepNothing.Close();
+        PjConfirm plain = new(ConfirmCopy.RemoveSharing);
+        Assert.EndsWith("Changes nothing.", HelpOf(plain.ANo), StringComparison.Ordinal);
+        plain.Close();
+        PjConfirm notice = PjConfirm.Notice("It could not be opened.");
+        Assert.Equal("It could not be opened. Closes this message.", HelpOf(notice.ANo));
+        Assert.Equal("It could not be opened.", HelpOf(notice));
+        notice.Close();
+    });
 
     [Fact]
     public void ANoticeIsTheSentenceAndOneButtonWithNoQuestion() => Sta.Run(() =>
@@ -160,7 +228,7 @@ public sealed class ConfirmWindowTests
             Assert.Equal(AppUninstall.NoLabel, app.No);
             Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
             Assert.Contains("disconnected", app.Line, StringComparison.Ordinal);
-            Assert.Contains("deleted", app.More, StringComparison.Ordinal);
+            Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
             Assert.Contains("removed for Midway too", app.More, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
             Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
@@ -172,8 +240,9 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Delete the logs?", logs.Question);
         Assert.Equal("Delete logs", logs.Yes);
         Assert.Equal("Keep what is there", logs.No);                // saying no while turning logs off still saves, and the button says so
-        Assert.Contains("deleted for good", logs.More, StringComparison.Ordinal);
-        Assert.Contains("The totals are not", logs.More, StringComparison.Ordinal);
+        Assert.Contains("deleted for good", logs.Line, StringComparison.Ordinal);       // what the question does, on show
+        Assert.Contains("The totals are not", logs.Line, StringComparison.Ordinal);
+        Assert.Contains("Any other changes you made in Settings are saved too", logs.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
         Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
 
         ConfirmCopy update = ConfirmCopy.UpdateCountries("Update the list of countries");
@@ -209,19 +278,46 @@ public sealed class ConfirmWindowTests
     }
 }
 
-/// <summary>Every confirmation the app can show, in the design's words (the vocabulary and the word-budget tests read them).</summary>
+/// <summary>
+/// Every confirmation the app can show, built the way the app builds it: from the sentences and button labels its call sites pass (<c>SettingsWindow</c> and <c>MainWindow</c>, and
+/// the warnings their forms and checks really give), through <see cref="ConfirmCopy.For"/>. The vocabulary and the word-budget tests read them, so they are never held to words
+/// that are not what a person is shown.
+/// </summary>
 internal static class ConfirmCopies
 {
-    /// <summary>The four dialogs of the design, the variants of them the code has, and the one for a changed number of people.</summary>
-    internal static IReadOnlyList<ConfirmCopy> All { get; } =
+    /// <summary>One question as the app asks it: what the call site passes, and what a person is shown.</summary>
+    /// <param name="Name">What to call it in a failure message.</param>
+    /// <param name="Sentence">The sentence the call site passes.</param>
+    /// <param name="Copy">The words shown for it.</param>
+    internal sealed record Real(string Name, string Sentence, ConfirmCopy Copy);
+
+    private static Real Ask(string name, string sentence, string yes, string no) => new(name, sentence, ConfirmCopy.For(sentence, yes, no));
+
+    private static string CapacityWarning()
+    {
+        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 20 };
+        return form.Warning ?? throw new InvalidOperationException("no warning for a changed number of people");
+    }
+
+    private static string TorWarning(string? text) =>
+        TorOnPc.Warning([new("T", "tor.exe -f x", text)]) ?? throw new InvalidOperationException("no Tor warning");
+
+    /// <summary>Each question, with the sentence and labels its call site really passes.</summary>
+    internal static IReadOnlyList<Real> Questions { get; } =
     [
-        ConfirmCopy.RemoveSharing,
-        ConfirmCopy.RemoveApp(UninstallKind.Package),
-        ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage),
-        ConfirmCopy.DeleteLogs("Keep them"),
-        ConfirmCopy.DeleteLogs("Keep what is there"),
-        ConfirmCopy.UpdateCountries("Update the list of countries"),
-        ConfirmCopy.UpdateCountries("Add the list of countries"),
-        ConfirmCopy.SaveDisconnects("Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.", "Do not save"),
+        Ask("Remove sharing", SettingsWindow.RemoveQuestion, "Remove sharing", "Keep it"),
+        Ask("Remove Puddle Jumper (package)", AppUninstall.Question(new AppUninstallPlan(UninstallKind.Package, null)), AppUninstall.YesLabel, AppUninstall.NoLabel),
+        Ask("Remove Puddle Jumper (installed apps)", AppUninstall.Question(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)), AppUninstall.YesLabel, AppUninstall.NoLabel),
+        Ask("Delete the logs (button)", SettingsWindow.DeleteLogsQuestion, "Delete them", "Keep them"),
+        Ask("Delete the logs (turning logs off)", SettingsWindow.DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere),
+        Ask("Update the list of countries", SettingsWindow.CountriesQuestion("Update the list of countries"), "Continue", "Not now"),
+        Ask("Add the list of countries", SettingsWindow.CountriesQuestion("Add the list of countries"), "Continue", "Not now"),
+        Ask("Changed number of people", CapacityWarning(), "Save the change", "Do not save"),
+        Ask("Tor bridge warning", MainWindow.TorQuestion(TorWarning("BridgeRelay 1")), MainWindow.TorYes, MainWindow.TorNo),
+        Ask("Tor unreadable warning", MainWindow.TorQuestion(TorWarning(null)), MainWindow.TorYes, MainWindow.TorNo),
     ];
+
+    /// <summary>The words of each question.</summary>
+    internal static IReadOnlyList<ConfirmCopy> All { get; } = [.. Questions.Select(q => q.Copy)];
 }
+

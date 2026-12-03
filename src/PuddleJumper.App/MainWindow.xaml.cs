@@ -279,7 +279,7 @@ public partial class MainWindow : Window
             _torAccepted = false;
             if (warning is not null)
             {
-                if (!AskYesNo(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?")) { Note("Nothing was changed."); return; }
+                if (!AskYesNo(TorQuestion(warning))) { Note("Nothing was changed."); return; }
                 _torAccepted = true;
             }
             if (!ConfirmSetUp()) { Note("Nothing was changed."); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
@@ -397,7 +397,17 @@ public partial class MainWindow : Window
     /// <summary>Asks a yes-or-no question in an app window (the keyboard is on the no button); a test swaps it.</summary>
     internal Func<string, bool> AskYesNo { get; set; } = null!;
 
-    private bool AskInWindow(string text) => ConfirmWindow.Ask(this, text, "Set it up anyway", "Do not set it up");
+    private bool AskInWindow(string text) => ConfirmWindow.Ask(this, text, TorYes, TorNo);
+
+    /// <summary>What is asked when Tor is set up on this PC: the warning, whole, then the question.</summary>
+    /// <param name="warning">The warning (<see cref="TorOnPc.Warning"/>).</param>
+    internal static string TorQuestion(string warning) => warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?";
+
+    /// <summary>The button that sets up anyway.</summary>
+    internal const string TorYes = "Set it up anyway";
+
+    /// <summary>The button that does not.</summary>
+    internal const string TorNo = "Do not set it up";
 
     /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
