@@ -240,8 +240,10 @@ public sealed class SupportLogRunTests
         await using Pipe pipe = NewPipe();
         using CancellationTokenSource limit = new(Wait);
         Task<int> helper = ElevatedHost.RunAsync(pipe.Name, Ops(fail), expectedOp, new AnyPeerRule(problem: problem), TimeSpan.FromMilliseconds(helperWaitsMs), limit.Token, log);   // long, so a slow build machine is not mistaken for a silent app; the silent-app test asks for a short one
-        await pipe.Server.WaitForConnectionAsync(limit.Token);
-        await app(pipe.Server, limit.Token);
+        bool gone = false;
+        try { await pipe.Server.WaitForConnectionAsync(limit.Token); }
+        catch (IOException) { gone = true; }   // a helper that refuses the peer at once connects and goes before this looks: the pipe is closed, which is the refusal being tested
+        if (!gone) { await app(pipe.Server, limit.Token); }
         int exit = await helper;
         return (exit, store.Text);
     }
