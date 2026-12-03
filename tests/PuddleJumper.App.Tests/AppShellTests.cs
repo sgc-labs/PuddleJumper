@@ -193,8 +193,8 @@ public sealed class AppShellTests
         Assert.False(rig.Window.Close());            // not closed: cancelled
         Assert.False(rig.Window.IsVisible);          // hidden
         Assert.Equal([AppShell.ClosedToTrayNote], rig.Tray.Said);
-        Assert.Contains("tray menu", AppShell.ClosedToTrayNote, StringComparison.Ordinal);
-        Assert.Contains("Sharing carries on", AppShell.ClosedToTrayNote, StringComparison.Ordinal);
+        Assert.Equal("Still here in the tray. Sharing carries on by itself.", AppShell.ClosedToTrayNote);   // one line, as the design gives it (11.7)
+        Assert.DoesNotContain("proxy", AppShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);
         rig.ShowRequested!();
         Assert.False(rig.Window.Close());
         Assert.Single(rig.Tray.Said);                // said once

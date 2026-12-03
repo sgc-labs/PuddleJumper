@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Threading;
@@ -176,16 +177,21 @@ internal sealed class ShellTrayIcon : ITrayIcon
         if (_icon.ContextMenu is { } shown && SameEntries(shown, items))
         {
             // Only a tick changed: it is updated where it stands, so a menu that is open (or about to open) is never swapped.
-            for (int i = 0; i < items.Count; i++) { ((MenuItem)shown.Items[i]).IsChecked = items[i].Checked; }
+            MenuItem[] entries = [.. shown.Items.OfType<MenuItem>()];
+            for (int i = 0; i < items.Count; i++) { entries[i].IsChecked = items[i].Checked; }
             return;
         }
         ContextMenu menu = new();
+        BrandWindow.Prepare(menu);   // a menu with no application look (a test) wears the family's styles and colours of its own
+        menu.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.ContextMenu");   // the card surface, the family's radius and type
         AutomationProperties.SetName(menu, "Puddle Jumper");
         TextScale.SetFontSize(menu, MenuTextSize);   // the menu is its own popup, so it does not take the window's size: it follows Windows' Text size itself
         foreach (TrayMenuItem item in items)
         {
+            if (item.Command == TrayCommand.StartWithWindows) { _ = menu.Items.Add(NewSeparator()); }   // the choices about the window and sharing, then the one about Windows, then Close
             // A tick box must be one for a screen reader too: IsCheckable is what makes WPF report it as a switch with a state.
             MenuItem entry = new() { Header = item.Text, IsCheckable = IsSwitch(item.Command), IsChecked = item.Checked, Tag = item.Command };
+            entry.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.MenuItem");
             AutomationProperties.SetHelpText(entry, HelpFor(item.Command));
             TrayCommand command = item.Command;
             entry.Click += (_, _) => _choose(command);
@@ -194,9 +200,16 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _icon.ContextMenu = menu;
     }
 
+    private static Separator NewSeparator()
+    {
+        Separator line = new();
+        line.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.MenuSeparator");
+        return line;
+    }
+
     private static bool SameEntries(ContextMenu menu, IReadOnlyList<TrayMenuItem> items) =>
-        menu.Items.Count == items.Count
-        && menu.Items.Cast<MenuItem>().Zip(items).All(p => p.First.Tag is TrayCommand c && c == p.Second.Command && Equals(p.First.Header, p.Second.Text));
+        menu.Items.OfType<MenuItem>().Count() == items.Count
+        && menu.Items.OfType<MenuItem>().Zip(items).All(p => p.First.Tag is TrayCommand c && c == p.Second.Command && Equals(p.First.Header, p.Second.Text));
 
     /// <inheritdoc />
     public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.Info);

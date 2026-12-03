@@ -467,7 +467,7 @@ The first row is in the mock-up and is word-for-word from the existing strings. 
 +------------------------------+
 ```
 
-Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
+Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). Before the first reading is in it says "Puddle Jumper - Checking…", with a ring and nothing to press; it never says not running about something it has not asked yet. The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
 
 Notifications (each at most one line):
 

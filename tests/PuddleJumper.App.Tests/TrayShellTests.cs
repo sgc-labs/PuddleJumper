@@ -32,7 +32,7 @@ public sealed class TrayShellTests
         List<TrayCommand> chosen = [];
         icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: true).Menu, chosen.Add);
         Assert.NotNull(icon.Menu);
-        MenuItem[] items = [.. icon.Menu.Items.Cast<MenuItem>()];
+        MenuItem[] items = [.. icon.Menu.Items.OfType<MenuItem>()];
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
         Assert.Equal([false, false, false, false, true, false], items.Select(i => i.IsChecked).ToArray());
         // only the one on-or-off choice is a tick box (a screen reader then says "checked" or "not checked"); the rest are plain entries
@@ -41,8 +41,27 @@ public sealed class TrayShellTests
         Assert.Equal([TrayCommand.Open, TrayCommand.Start, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], chosen);
     });
 
+    [Fact]
+    public void TheRealMenuWearsTheFamilysLookWithALineBeforeTheChoiceAboutWindows() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: true).Menu, _ => { });
+        ContextMenu menu = icon.Menu!;
+        // the choices about Puddle Jumper, a line, the one about Windows, then Close
+        Assert.Equal(["MenuItem", "MenuItem", "MenuItem", "MenuItem", "Separator", "MenuItem", "MenuItem"], menu.Items.Cast<object>().Select(i => i.GetType().Name));
+        Assert.Same(menu.FindResource("Brand.Style.ContextMenu"), menu.Style);
+        foreach (MenuItem item in menu.Items.OfType<MenuItem>()) { Assert.Same(menu.FindResource("Brand.Style.MenuItem"), item.Style); }
+        Assert.Same(menu.FindResource("Brand.Style.MenuSeparator"), menu.Items.OfType<Separator>().Single().Style);
+        // the line is not an entry: it is never focused or read as a choice, and the entries keep their order for the keyboard
+        Assert.False(menu.Items.OfType<Separator>().Single().Focusable);
+        // a tick changed leaves the menu where it is, with its line
+        icon.SetMenu(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: false).Menu, _ => { });
+        Assert.Same(menu, icon.Menu);
+        Assert.False(Entry(icon, TrayCommand.StartWithWindows).IsChecked);
+    });
+
     private static MenuItem Entry(ShellTrayIcon icon, TrayCommand command) =>
-        icon.Menu!.Items.Cast<MenuItem>().Single(i => i.Tag is TrayCommand c && c == command);
+        icon.Menu!.Items.OfType<MenuItem>().Single(i => i.Tag is TrayCommand c && c == command);
 
     [Fact]
     public void TheSignInEntryIsATickBoxAScreenReaderHearsWithItsState() => Sta.Run(() =>
