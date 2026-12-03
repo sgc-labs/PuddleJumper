@@ -20,21 +20,17 @@ SGC Labs contributors `[as in the repository's licence headers; owner to confirm
 
 ## One line (about 80 characters)
 
-Be a Snowflake volunteer: help people in censored countries get online.
+Lend a little of your PC's internet to people whose own is censored.
 
 ## Short description (about 250 characters)
 
-Be a Tor Snowflake volunteer from your Windows PC. Lets people in countries that block the open internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
+A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that block the open internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC, for a little while each, then move on. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
-**What is Snowflake?** It is the Tor Project's way of reaching the Tor network from places where Tor is blocked. People connect through volunteers' internet connections, over the same kind of link a video call uses, which is hard for a censor to pick out and block. With Puddle Jumper your PC is one of those volunteers.
-
-**Is this safe for me?** The websites people visit do not see your address: they see the address of the Tor server at the far end. The people you help can see your PC's network address, as with any Snowflake volunteer. Puddle Jumper does not show you what passes through, and you can pause or remove it at any time.
-
-**Can I use it to get around censorship myself?** No. For that, use Tor Browser, or another app with Snowflake built in, and choose Snowflake in its connection settings.
+Snowflake is the Tor Project's network of volunteers: each one lends a bit of their own connection, and Tor hands it out to people whose country blocks Tor. Puddle Jumper is a Windows app for being one of those volunteers.
 
 **What you get**
 
@@ -48,7 +44,7 @@ Puddle Jumper lets you help people in countries that block the open internet. Wh
 
 **What it shares, and with whom**
 
-- The people you help can see your PC's network address.
+- The people you help can see your PC's network address. The websites they visit cannot: those see the address of a Tor server.
 - The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people.
 - What passes through is other people's data, on its way to the Tor Project's server. Check your internet provider's terms, and whose connection it is, before you start.
 - Puddle Jumper has no accounts, no analytics and, in this version, no update check.
@@ -115,7 +111,7 @@ The long description repeats the release notes, so the sources are in the table 
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
 | Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:28`; `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
-| What Snowflake is; a link like a video call's (WebRTC) | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
+| What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
 | Free software, GPL-3.0-or-later | `LICENSE`; #96 |
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
