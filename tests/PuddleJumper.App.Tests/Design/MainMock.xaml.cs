@@ -74,7 +74,7 @@ public partial class MainMock : UserControl
         ASince.Header = "Since 1 Dec";
         ASince.Content = state == MainMockState.Ready ? "0" : "41";
         ASince.Detail = state == MainMockState.Ready ? "connections · 0 KB" : "connections · 4.6 MB";
-        AUpdated.Text = state.Figures ? "Updated 10:42" : string.Empty;
+        AUpdated.Text = state.Figures ? "Updated 10:42 AM" : string.Empty;
         AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = state.Action;
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }

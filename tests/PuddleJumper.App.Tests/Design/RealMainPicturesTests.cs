@@ -1,0 +1,150 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Globalization;
+using System.Windows;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using Sgc.Core;
+using Sgc.Shell;
+using Sgc.Shell.Design;
+
+namespace PuddleJumper.App.Tests.Design;
+
+/// <summary>
+/// The real main window the way a person gets it, beside the design's pictures of it (<c>docs\design\main-states-*.png</c>, which are drawn from the mock-up): in
+/// every state the real window says what the mock-up says, so the pictures are true (the first review of the redesign found "Updated 10:42" in them where the real
+/// window said something else). With <c>PJ_DESIGN_OUT</c> set the real window's own pictures are written as <c>real-main-*.png</c>.
+/// </summary>
+public sealed class RealMainPicturesTests
+{
+    /// <summary>10:42 on the day the pictures are of, in this PC's own time zone (the window shows the time of a reading in local time).</summary>
+    private static DateTimeOffset Taken => new(new DateTime(2026, 12, 2, 10, 42, 0, DateTimeKind.Unspecified), TimeZoneInfo.Local.GetUtcOffset(new DateTime(2026, 12, 2, 10, 42, 0)));
+
+    private static SnowflakeReading Reading(ProxyState state, string nat = "open", int people = 0, bool brokerOk = true, bool empty = false) => new()
+    {
+        State = state,
+        ClientsNow = people,
+        NatType = nat,
+        BrokerOk = brokerOk,
+        BridgeOk = true,
+        DayConnections = empty ? 0 : 5,
+        DayKB = empty ? 0 : 350,
+        PeriodConnections = empty ? 0 : 41,
+        PeriodKB = empty ? 0 : 4600,
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+    };
+
+    /// <summary>The reading each state of the mock-up is a picture of (none: nothing is set up).</summary>
+    private static SnowflakeReading? ReadingOf(MainMockState state) => state.Name switch
+    {
+        "ready" => Reading(ProxyState.Running, empty: true),
+        "limited" => Reading(ProxyState.Running, nat: "moderate"),
+        "helping" => Reading(ProxyState.Running, people: 3),
+        "paused" => Reading(ProxyState.PausedByUser),
+        "warning" => Reading(ProxyState.Running, brokerOk: false),
+        "problem" => Reading(ProxyState.Error),
+        _ => null,
+    };
+
+    public static TheoryData<string> States()
+    {
+        TheoryData<string> data = [];
+        foreach (MainMockState state in MainMockState.All) { data.Add(state.Name); }
+        return data;
+    }
+
+    private static readonly MainMockState[] Biggest = [MainMockState.Warning, MainMockState.Paused];
+
+    public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
+
+    [Theory]
+    [MemberData(nameof(States))]
+    public void TheRealMainWindowSaysWhatTheMockUpSaysInEveryStateSoThePicturesAreTrue(string name) => Sta.Run(() =>
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");   // the pictures are of a 12-hour clock
+        try
+        {
+            MainMockState state = MainMockState.All.Single(s => s.Name == name);
+            MainMock mock = new(state);
+            MainWindow w = new();
+            if (state == MainMockState.NotSetUp) { w.NoteNotInstalled(); }
+            w.Apply(ReadingOf(state), Taken);
+            Looks.ShowOutOfSight(w);
+            Assert.Equal(state.Level, w.AHero.Level);
+            Assert.Equal(state.Headline, w.AHero.Headline);
+            Assert.Equal(state.Line, w.AHero.Line);
+            Assert.Equal(state.Learn, w.ADetails.Text);
+            Assert.False(w.ALearn.IsExpanded);
+            Assert.Equal(mock.ASettings.Visibility, w.ASettings.Visibility);
+            Assert.Equal(mock.AFigures.Visibility, w.AFigures.Visibility);
+            Assert.Equal(mock.AAction.Visibility, w.AAction.Visibility);
+            if (state.Action is not null) { Assert.Equal(state.Action, w.AAction.Content); }
+            Assert.Equal(mock.AUpdated.Text, w.AUpdated.Text);
+            if (state.Figures)
+            {
+                foreach ((StatTile real, StatTile drawn) in new[] { (w.AToday, mock.AToday), (w.ASince, mock.ASince) })
+                {
+                    Assert.Equal(drawn.Header, real.Header);
+                    Assert.Equal(drawn.Content, real.Content);
+                    Assert.Equal(drawn.Detail, real.Detail);
+                }
+            }
+            w.Close();
+        }
+        finally
+        {
+            CultureInfo.CurrentCulture = before;
+        }
+    });
+
+    /// <summary>The real window in a state and a colour set, shown out of sight and as tall as it wants to be.</summary>
+    private static MainWindow Shown(MainMockState state, BrandMode mode)
+    {
+        using IDisposable theme = BrandTheme.Force(mode);
+        using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
+        MainWindow w = new();
+        if (state == MainMockState.NotSetUp) { w.NoteNotInstalled(); }
+        w.Apply(ReadingOf(state), Taken);
+        w.MaxHeight = double.PositiveInfinity;
+        if (mode == BrandMode.HighContrast)
+        {
+            foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+        }
+        else
+        {
+            Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+        }
+        Looks.ShowOutOfSight(w);
+        return w;
+    }
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealMainWindowDrawsInEveryStateInEverySet(BrandMode mode) => Sta.Run(() =>
+    {
+        foreach (MainMockState state in MainMockState.All)
+        {
+            MainWindow w = Shown(state, mode);
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+            Assert.True(picture.PixelWidth > 300 && picture.PixelHeight > 300, state.Name);
+            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png")); }
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void TheRealMainWindowAtTheBiggestTextOnASmallScreenDraws() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(225);
+        foreach (MainMockState state in Biggest)
+        {
+            MainWindow w = Shown(state, BrandMode.Light);
+            w.MaxHeight = 720;
+            w.UpdateLayout();
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
+            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png")); }
+            w.Close();
+        }
+    });
+}

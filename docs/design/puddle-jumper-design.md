@@ -217,17 +217,24 @@ Every control keeps the repository's accessibility rules: an accessible name and
 
 ## 10. Word budget
 
-A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and fails if one goes over.
+A hard limit on the words a person can read in a window as it opens: text that is on screen, not collapsed, counting words and not symbols. Everything that explains is behind a closed "Learn more" or an info glyph, and is counted separately. `WordBudgetTests` counts the mock-ups and the real windows and fails if one goes over.
 
-| Window | Budget | Mock-up now | Behind a disclosure |
+The main window's rows are counted on the real window, with real readings (the period has a start date, so a tile says "Since 1 Dec", three words) and in a 12-hour clock (the time says "AM" or "PM", a word that "Updated 10:42" has not: a 24-hour clock is one word fewer). The other rows are counted on their mock-ups, and the real windows are held to the same budgets by their own tests.
+
+| Window | Budget | Now | Behind a disclosure |
 |---|---|---|---|
+| Main, checking | 10 | 9 | none |
 | Main, not set up | 18 | 17 | Learn more (25 words) |
-| Main, ready | 30 | 30 | Learn more (9 words) |
-| Main, ready, stricter network | 32 | 32 | Learn more (30 words) |
-| Main, helping | 26 | 25 | Learn more (9 words) |
-| Main, paused | 30 | 28 | Learn more (23 words) |
-| Main, warning | 34 | 32 | Learn more (25 words) |
-| Main, problem | 30 | 29 | Learn more (21 words) |
+| Main, ready | 31 | 31 | Learn more (8 words) |
+| Main, ready, stricter network | 33 | 33 | Learn more (29 words) |
+| Main, helping | 26 | 26 | Learn more (8 words) |
+| Main, helping, stricter network | 33 | 33 | Learn more (29 words) |
+| Main, paused | 30 | 29 | Learn more (23 words) |
+| Main, warning | 34 | 33 | Learn more (25 words) |
+| Main, warning, with people | 34 | 32 | Learn more (12 words) |
+| Main, warning, stricter network | 34 | 33 | Learn more (54 words) |
+| Main, warning, retry time and stricter network | 34 | 33 | Learn more (61 words) |
+| Main, problem | 30 | 30 | Learn more (21 words) |
 | Settings | 60 | 52 | an info glyph beside each setting (79 words) |
 | Setup notice | 60 | 59 | "Exactly what is shared" (the full account, 187 words) |
 | About | 34 | 32 | "Legal, and what is shared" (120 words) |
@@ -235,7 +242,7 @@ A hard limit on the words a person can read in a window as it opens: text that i
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
 | Progress: failed | 20 | 16 | none |
-| Tray menu and note | 48 | 44 | none (a menu) |
+| Tray menu and note | 48 | 48 | none (a menu) |
 | Installer readme page | 90 | 78 | none (a plain text page) |
 
 For comparison, the windows today carry a sentence under almost every control and a paragraph or two of explanation on the setup notice, the main window and Settings.
@@ -246,7 +253,8 @@ Rules that make the budget hold:
 2. No sentence under a control. A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
 3. Never explain a button that is named after what it does.
 4. The reason, the history and the detail go behind "Learn more", which is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
-5. The setup notice is the one place that may not hide its substance. It keeps the consent (who connects, what they can see, that you never see what they send, how many at once, that it starts with Windows, that it can be paused or removed) in three short lines that are always on show, and puts the exact wording one click away.
+5. What a button press comes to ("Nothing was changed.", "Sharing is not running right now.") takes the place of the state's line for ten seconds, so it is a line too: eight words or fewer, and the window then holds the state's budget with the note's words in place of the line's. `WordBudgetTests` counts every note in every state.
+6. The setup notice is the one place that may not hide its substance. It keeps the consent (who connects, what they can see, that you never see what they send, how many at once, that it starts with Windows, that it can be paused or removed) in three short lines that are always on show, and puts the exact wording one click away.
 
 ## 11. The windows
 
@@ -270,7 +278,7 @@ Vocabulary, for every string: Puddle Jumper is the thing that shares, and nothin
 |   +-------------------+  +-------------------+      |
 |   Learn more v                                      | <- closed
 +----------------------------------------------------+
-| Updated 10:42                     [ Pause sharing ] | <- footer bar: time, and the one action
+| Updated 10:42 AM                  [ Pause sharing ] | <- footer bar: time, and the one action
 +----------------------------------------------------+
 ```
 
@@ -285,9 +293,9 @@ Headline is at most five words; the line is at most eight; the button is the one
 | State | Shape | Headline | Line | Button | Behind Learn more |
 |---|---|---|---|---|---|
 | Not set up | ring | Not set up yet | Help people get past internet censorship. | Set up | Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts. |
-| Checking (no answer yet) | ring | Checking… | It will be a moment. | none | If this takes more than a minute, close Puddle Jumper and open it again. |
+| Checking (no answer yet) | ring | Checking… | It will be a moment. | none | none (it lasts for a reading or two; the first reading that gets no answer is still "Checking…", because sharing starts a short while after Windows does) |
 | Starting | ring | Starting up | This can take a few minutes. | Pause sharing | It can take a few minutes to find out whether it can help anyone. |
-| Ready | circle | Ready to share | Waiting for someone to connect. | Pause sharing | Your network does not limit who can connect. |
+| Ready | circle | Ready to share | Waiting for someone to connect. | Pause sharing | Your network does not limit who can connect. (Before the network has been tested, or after a test that failed: "Puddle Jumper does not know yet what your network allows.") |
 | Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network does not limit who can connect. |
 | Paused by you | ring | Paused | Continue when you are ready. | Continue sharing | Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself. |
 | Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | none | none |
@@ -302,7 +310,11 @@ Headline is at most five words; the line is at most eight; the button is the one
 | Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you. |
 | Unknown state | diamond | Needs an update | Update Puddle Jumper. | none | This version does not know what Puddle Jumper reported. |
 
-Figures. "Today" and "Since 1 Dec" (the date the period started; "This period" when there is none) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections that finished, and the data that passed through." The footer's "Updated 10:42" is the time of the reading.
+Figures. "Today" and "Since 1 Dec" (the date the period started; "This period" when there is none) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections that finished, and the data that passed through." The footer's "Updated 10:42 AM" is the time of the reading, to the minute, in the clock Windows is set to ("10:42" on a 24-hour clock); never with seconds.
+
+What a button press comes to ("Nothing was changed.", "Sharing is not running right now.", "Use the Windows account that set it up.", "Settings did not open. Try again.") is shown for ten seconds in the place of the state's line, in the same place and the same size, and is announced like any change of the statement. Each is eight words or fewer, and `WordBudgetTests` counts them all in every state.
+
+At the biggest text size the emblem grows with the text but never past one and a half times its size (156 px), so that on a small screen the figures start in view and the window scrolls only for what is below them.
 
 Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, and the two-line totals text. Moved out of the window entirely: the sharing program's version ("Proxy version 1" meant nothing to a person and sat under the wrong name, #220; About shows the app's own version).
 
@@ -462,7 +474,7 @@ As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the sa
 +------------------------------+
 |  Open Puddle Jumper          |
 |  Pause sharing               |  <- the one the status offers: Start sharing, Pause sharing,
-|  Settings                    |     Continue sharing or Switch sharing on
+|  Settings                    |     Continue sharing or Switch sharing on (no Settings while checking)
 |  About Puddle Jumper         |
 |  ---------------------------- |
 |  [x] Start when I sign in to Windows
@@ -470,20 +482,20 @@ As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the sa
 +------------------------------+
 ```
 
-Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). Before the first reading is in it says "Puddle Jumper - Checking…", with a ring and nothing to press; it never says not running about something it has not asked yet. The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
+Tooltip: "Puddle Jumper - " and the hero's headline ("Puddle Jumper - Helping 3 people"). Before the first reading is in it says "Puddle Jumper - Checking…", with a ring and nothing to press (not even Settings, which the window does not show yet either); it never says not running about something it has not asked yet, and the first reading that gets no answer is still "Checking…" (sharing starts a short while after Windows does, and the tray can start at sign-in): the second says "Not running". Switch sharing on is done by the window, which Windows' permission question and the progress window belong over, so the tray shows the window first. The menu is the app's own (a WPF menu in the card surface, 12 px radius, elevation 2); the tooltip and notifications are Windows' to draw, so only their words are ours.
 
-Notifications (each at most one line):
+Notifications (each one or two short sentences; Windows draws them, and the ones that a button press also leaves in the window are eight words or fewer):
 
 | When | Text |
 |---|---|
-| Closed to the tray | Still here in the tray. Sharing carries on by itself. |
+| Closed to the tray | Still here in the tray. Sharing carries on. Close it from the tray menu. |
 | Start with Windows on | Puddle Jumper will start in the tray when you sign in to Windows. |
 | Start with Windows off | Puddle Jumper will not start by itself any more. |
-| Not the account that set it up | Only the Windows account that set up sharing can do that. |
-| Not set up | Sharing is not set up on this PC yet. |
-| Not running | Sharing is not running, so there is nothing to pause or continue. |
+| Not the account that set it up | Use the Windows account that set it up. |
+| Not set up | Sharing is not set up yet. |
+| Not running | Sharing is not running right now. |
 | Refused | Sharing cannot do that in its current state. |
-| Anything else | Windows did not take that. Try again in a moment. |
+| Anything else | Windows did not take that. Try again. |
 
 ### 11.8 Installer text pages
 
@@ -514,7 +526,8 @@ Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Te
 - `DesignGalleryTests` draws every component (`components`), the main window in seven states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
-- `WordBudgetTests`: the budgets in section 10.
+- `WordBudgetTests`: the budgets in section 10, counted on the mock-ups and on the real main window in every state (with a start date for the period, a 12-hour clock, a stricter network, a warning, and every note a button press can leave).
+- `RealMainPicturesTests`: in every state the real main window says what the mock-up says (so the pictures of the mock-ups are true), and draws in all three sets and at 225% on a small screen; with `PJ_DESIGN_OUT` it writes the real window's own pictures as `real-main-*.png`.
 - The existing `DependencyRuleTests`, `AssetOwnershipRules` and `WindowLookTests` stay green: the shared library names no app's asset, and the new files are in a subfolder the colour scan of the windows does not read (the colours are tokens by design).
 
 The pictures in `docs/design/`:
