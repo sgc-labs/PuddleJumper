@@ -283,10 +283,10 @@ public sealed class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
         w.ASettings.Focus();
-        Assert.Equal(["About", "Learn more", "Pause sharing"], TabOrder(w).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
+        Assert.Equal(["About", "Learn more", "Pause sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));   // the band's links, then what is behind Learn more, then the footer's one action
         w.Apply(null, DateTimeOffset.Now);                                             // no reading: still an explanation to open, and the action is Start
         w.ASettings.Focus();
-        Assert.Equal(["About", "Learn more", "Start sharing"], TabOrder(w).Take(3));
+        Assert.Equal(["About", "Learn more", "Start sharing"], TabOrder(w).Where(NotTheScrollArea).Take(3));
         w.Close();
     });
 

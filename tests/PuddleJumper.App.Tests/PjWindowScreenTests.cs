@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using Sgc.Shell;
+using PjAbout = PuddleJumper.App.AboutWindow;
+using PjMain = PuddleJumper.App.MainWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Puddle Jumper's real windows on a screen of a known size (#254, #256): a window that grows after it is placed stays inside the usable area with its
+/// Close button in view, and the main window shows a scroll bar only when there is something to scroll to. The screen is a made-up area far from any real
+/// one, so the tests give the same answer on every PC, and a small one is tried as well as a big one.
+/// </summary>
+[Collection("TextScale")]
+public sealed class PjWindowScreenTests
+{
+    private static Rect Screen(double width, double height) => new(-10000, -10000, width, height);
+
+    private static void AssertOnScreen(Window w, Rect area, Button button, string when)
+    {
+        Assert.True(w.Top >= area.Top - 0.5, $"{when}: top {w.Top} is above {area.Top}");
+        Assert.True(w.Top + w.ActualHeight <= area.Bottom + 0.5, $"{when}: bottom {w.Top + w.ActualHeight} is below {area.Bottom}");
+        Assert.True(w.Left >= area.Left - 0.5 && w.Left + w.ActualWidth <= area.Right + 0.5, $"{when}: the window is off the side of the screen");
+        Rect where = button.TransformToAncestor(w).TransformBounds(new Rect(button.RenderSize));
+        Assert.True(button.IsVisible && where.Bottom <= w.RenderSize.Height + 0.5 && where.Top >= 0, $"{when}: {button.Content} is cut off");
+    }
+
+    [Theory]
+    [InlineData(1920, 1032, 225)]   // what a virtual machine showed: About, 225% text, the small print open, placed 82 units from the top
+    [InlineData(1920, 1032, 100)]
+    [InlineData(1024, 700, 225)]    // and a small screen
+    [InlineData(1024, 700, 100)]
+    [InlineData(1366, 728, 150)]
+    public void AboutWithItsSmallPrintOpenedAfterItWasPlacedKeepsCloseOnTheScreen(double width, double height, int percent) => Sta.Run(() =>
+    {
+        Rect area = Screen(width, height);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
+        using IDisposable text = TextScale.Force(percent);
+        PjAbout w = new(_ => null, System.IO.Path.GetTempPath(), () => true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left + 200, Top = area.Top + 82, ShowActivated = false };
+        w.Show();
+        w.UpdateLayout();
+        AssertOnScreen(w, area, w.AClose, "closed");
+        double top = w.Top;
+        double closedHeight = w.ActualHeight;
+
+        w.ASmallPrint.IsExpanded = true;   // the person opens the small print: the window grows
+        Assert.True(Sta.Until(() => w.ActualHeight > closedHeight + 20 || w.ActualHeight >= area.Height - 1), $"the window did not grow ({closedHeight} to {w.ActualHeight})");
+        w.UpdateLayout();
+        Assert.True(w.ActualHeight <= area.Height + 0.5, $"the window is {w.ActualHeight} tall on a screen {area.Height} tall");
+        AssertOnScreen(w, area, w.AClose, "opened");
+        if (top + w.ActualHeight > area.Bottom) { Assert.True(w.Top < top, "it grew past the bottom, so it was moved up"); }   // the case the virtual machine showed
+
+        w.ASmallPrint.IsExpanded = false;   // and closes it again
+        Assert.True(Sta.Until(() => w.ActualHeight < closedHeight + 20));
+        AssertOnScreen(w, area, w.AClose, "closed again");
+        w.Close();
+    });
+
+    [Fact]
+    public void AboutAt225PercentOnAScreenThatIsTooSmallToHoldItReallyGrowsPastItAndIsMovedUp() => Sta.Run(() =>
+    {
+        Rect area = Screen(1920, 900);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
+        using IDisposable text = TextScale.Force(225);
+        PjAbout w = new(_ => null, System.IO.Path.GetTempPath(), () => true) { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left + 200, Top = area.Top + 82, ShowActivated = false };
+        w.Show();
+        w.UpdateLayout();
+        double top = w.Top;
+        w.ASmallPrint.IsExpanded = true;
+        Assert.True(Sta.Until(() => w.Top < top - 1 || w.ActualHeight >= area.Height - 1), "the window was not moved up as it grew");
+        w.UpdateLayout();
+        Assert.True(w.ActualHeight > area.Height - top + area.Top - 1, "the test is only worth something if the opened window is taller than the room below it");
+        AssertOnScreen(w, area, w.AClose, "opened");
+        w.Close();
+    });
+
+    // ---- the main window's scroll bar ----
+
+    private static PjMain ShownMain(Rect area)
+    {
+        PjMain w = new() { Probe = _ => Task.FromResult(Sgc.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
+        w.Apply(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
+        w.Show();
+        w.UpdateLayout();
+        return w;
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void TheMainWindowsScrollBarAndKeyboardStopAreThereExactlyWhenMoreThanAPixelIsOutOfView(int percent) => Sta.Run(() =>
+    {
+        Rect area = Screen(1920, 1032);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
+        using IDisposable text = TextScale.Force(percent);
+        PjMain w = ShownMain(area);
+        ScrollViewer scroll = w.AScroll;
+        bool scrolls = scroll.ScrollableHeight > ScrollAccess.ScrollTolerance;
+        Assert.Equal(scrolls, scroll.IsTabStop);
+        Assert.Equal(scrolls, scroll.ComputedVerticalScrollBarVisibility == Visibility.Visible);
+        if (percent == 100) { Assert.False(scrolls, $"a 580 tall window at 100% holds the Good state (hidden: {scroll.ScrollableHeight})"); }
+        w.Close();
+    });
+}

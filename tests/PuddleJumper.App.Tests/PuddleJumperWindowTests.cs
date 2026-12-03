@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Media;
 using Sgc.Core;
+using Sgc.Shell;
 using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
@@ -615,6 +616,84 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    private const string WhyNot = "Windows did not let the setup finish. Nothing was changed.";
+
+    [Fact]
+    public void WhenSetUpFailsTheReasonStaysInTheStatusLineAfterTheProgressWindowIsGone() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, WhyNot, Undone: true), Declined: false)) };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Not set up yet", w.AHero.Headline);
+        Assert.Equal(WhyNot, w.AHero.Line);   // the helper's sentence, not a bare "Not set up yet"
+        w.Apply(null, DateTimeOffset.Now.AddSeconds(30));   // the next readings do not wipe it within a minute or two
+        Assert.Equal(WhyNot, w.AHero.Line);
+        w.Apply(null, DateTimeOffset.Now.AddMinutes(5));    // but it does not stay for ever
+        Assert.NotEqual(WhyNot, w.AHero.Line);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASetUpThatFailsWithNoReasonStillSaysSomethingATeachableOneCanActOn() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, Undone: true), Declined: false)) };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, w.AHero.Line);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("check")]     // reading the registry and tor's settings
+    [InlineData("confirm")]   // the window that says what is shared
+    [InlineData("helper")]    // the run itself
+    public void WhenSomethingInSetUpThrowsTheWindowSaysItCouldNotGoAheadAndTheButtonWorksAgain(string where) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => where == "check" ? throw new InvalidOperationException("registry") : null,
+            ConfirmSetUp = () => where == "confirm" ? throw new InvalidOperationException("window") : true,
+            RunSetUp = _ => where == "helper" ? throw new System.IO.IOException("pipe") : Task.FromResult(Outcome(done: true)),
+        };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);   // an exception here would reach the dispatcher and end the test host
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, w.AHero.Line);
+        Assert.True(w.AAction.IsEnabled);
+        Assert.Equal("Set up", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenSwitchingOnFailsTheReasonIsSaidAndWhenItThrowsTheWindowSaysItCouldNotGoAhead() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, WhyNot, Undone: true), Declined: false)) };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(WhyNot, w.AHero.Line);
+        w.Close();
+
+        var t = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => throw new System.IO.IOException("pipe") };
+        t.Apply(Reading(ProxyState.Off), Taken);
+        Click(t);
+        Assert.True(Sta.Until(() => !t.IsActing));
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, t.AHero.Line);
+        Assert.True(t.AAction.IsEnabled);
+        t.Close();
+    });
+
     [Fact]
     public void AProxyThatIsNotThereIsFoundByAskingWindowsAndOffersSetUp() => Sta.Run(() =>
     {
@@ -825,14 +904,16 @@ public sealed class PuddleJumperWindowTests
         Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);
         Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the figures are inside the window at its usual size");
         Assert.True(w.ALearn.IsVisible);   // and so is the way to the explanation
-        Assert.Equal(0, scroll.ScrollableHeight, 0.5);
+        Assert.True(scroll.ScrollableHeight <= ScrollAccess.ScrollTolerance, $"{scroll.ScrollableHeight} is hidden");   // a fraction of a pixel of rounding is not something to scroll to (#256)
+        Assert.False(scroll.IsTabStop);
+        Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);   // and shows no scroll bar
         w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
         w.UpdateLayout();
         Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);
         w.Height = w.MinHeight;   // the smallest the window can be: the rest is reached by scrolling, never lost
         w.UpdateLayout();
-        Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);
-        Assert.True(scroll.ScrollableHeight >= 0);
+        Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);   // there is something out of view now, so the bar is allowed
+        Assert.True(scroll.ScrollableHeight > ScrollAccess.ScrollTolerance);
         w.Close();
     });
 }
