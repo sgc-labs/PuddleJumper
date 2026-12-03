@@ -47,6 +47,16 @@ public sealed class TextScaleLayoutTests
         return w;
     }
 
+    /// <summary>The busiest the main window gets: a warning with the retry time and a stricter network, a note from a button press in the place of the line, and Learn more open.</summary>
+    private static PjMain ShownBusiestMain()
+    {
+        PjMain w = new();
+        w.Apply(Running with { ClientsNow = 0, BrokerOk = false, NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused));
+        w.ALearn.IsExpanded = true;
+        return w;
+    }
+
     private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
     {
         yield return root;
@@ -143,6 +153,10 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(main, where + "Main", scale, theme, workWidth, workHeight);
             main.Close();
 
+            PjMain busiest = ShownBusiestMain();
+            CheckNothingClipped(busiest, where + "Main, a warning with everything open", scale, theme, workWidth, workHeight);
+            busiest.Close();
+
             PjSettings settings = new(Now, 0);
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
@@ -230,6 +244,25 @@ public sealed class TextScaleLayoutTests
             Assert.True(last.Right <= box.ActualWidth - box.Padding.Right - 1, box.Name + ": '" + box.Text + "' does not fit in " + box.ActualWidth);
             Assert.Equal(0, box.HorizontalOffset);
         }
+        w.Close();
+    });
+
+    [Fact]
+    public void AtTheBiggestTextOnASmallScreenTheFiguresStartInViewNotOnlyBehindAScroll() => Sta.Run(() =>
+    {
+        // the emblem grows with the text, but not past one and a half times (it filled the window at 225% and pushed the figures out of sight)
+        using IDisposable size = TextScale.Force(225);
+        PjMain w = new();
+        w.Apply(Running with { ClientsNow = 0, BrokerOk = false, PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = 720;   // a 1366x768 screen's work area
+        Looks.ShowOutOfSight(w);
+        FrameworkElement emblem = (FrameworkElement)w.AHero.Template.FindName("AEmblem", w.AHero);
+        Rect shown = emblem.TransformToAncestor(Frame(w)).TransformBounds(new Rect(emblem.RenderSize));
+        Assert.True(shown.Height <= 104 * 1.5 + 0.5, "the emblem is " + shown.Height + " tall");
+        ScrollViewer scroll = w.AScroll;
+        double top = Box(w.AToday, w).Top - Box(scroll, w).Top;
+        Assert.True(top < scroll.ViewportHeight - 100, "the figures start at " + top + " in a viewport " + scroll.ViewportHeight + " tall: at least 100 of them must show without scrolling");
         w.Close();
     });
 

@@ -175,6 +175,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("Starting up", SnowflakeSummary.StartingUp.Headline);
         Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.Looking.Level);   // before the first reading it is looking: it does not say it is not running
         Assert.Equal("Checking…", SnowflakeSummary.Looking.Headline);
+        Assert.True(SnowflakeSummary.Looking.IsLooking);
+        Assert.False(SnowflakeSummary.StartingUp.IsLooking);
+        Assert.Equal(string.Empty, SnowflakeSummary.Looking.More);   // it lasts seconds: nothing to open, and no advice that would not be true ("close it and open it again" only hides it to the tray)
     }
 
     [Fact]
@@ -219,7 +222,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void ANetworkThatSuitsEveryoneAndOneNotTestedYetSayTheirOwnThingsInPlainWords()
     {
         Assert.Equal("Your network does not limit who can connect.", Summary("running", "type=\"open\"", "type=\"open\"").More);
-        Assert.Equal("It has not finished checking what your network allows.", Summary("running", "type=\"open\"", "type=\"unknown\"").More);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows.", Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
         foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
         {
             string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;

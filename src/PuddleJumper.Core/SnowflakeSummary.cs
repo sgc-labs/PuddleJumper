@@ -32,10 +32,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string PausedMore = "Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
-    public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.")
-    {
-        More = "If this takes more than a minute, close Puddle Jumper and open it again.",
-    };
+    public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
+
+    /// <summary>True for <see cref="Looking"/>: nothing is known yet, so nothing is offered (no Settings, no button) until it is.</summary>
+    public bool IsLooking => Equals(Looking);
 
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
@@ -138,6 +138,6 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     {
         NetworkReach.EveryKind => "Your network does not limit who can connect.",
         NetworkReach.FewerKinds => "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.",
-        _ => "It has not finished checking what your network allows.",
+        _ => "Puddle Jumper does not know yet what your network allows.",   // the type is unknown before the first test and again after one that failed: both are "not known yet"
     };
 }

@@ -21,6 +21,7 @@ public sealed class ProxyStatus
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _notInstalled;
     private bool _shownReading;
+    private bool _observed;
     private int _misses;
 
     /// <summary>Raised when a new view is worked out (by <see cref="Observe"/> or <see cref="Show"/>).</summary>
@@ -29,12 +30,20 @@ public sealed class ProxyStatus
     /// <summary>The latest view, or null before the first.</summary>
     public ProxyView? Current { get; private set; }
 
-    /// <summary>A poll's answer. Null when it is the first miss after a good reading: keep showing what is shown.</summary>
+    /// <summary>A poll's answer. Null when it is the first miss after a good reading, or the first answer of all missing (still checking): keep showing what is shown.</summary>
     public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now)
     {
         if (reading is null && _shownReading && _misses < 1)
         {
             _misses++;
+            return null;
+        }
+        // The very first answer is allowed to be a miss: sharing starts a short while after Windows does, and the tray can start at sign-in, so one
+        // reading that gets no answer is "still checking", not "not running". Not when Start was just pressed or nothing is set up: those already know.
+        bool firstReading = !_observed;
+        _observed = true;
+        if (reading is null && firstReading && _startPressed == DateTimeOffset.MinValue && !_notInstalled)
+        {
             return null;
         }
         _misses = 0;
@@ -67,7 +76,7 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// What is shown before the first reading is in (the tray just started): it is checking, and nothing is offered, so it never says "not running" about a thing that
-    /// has not been asked yet (#228). The first answer, or the first miss, replaces it.
+    /// has not been asked yet (#228). The first answer, or the second miss (the first is allowed: sharing may still be starting), replaces it.
     /// </summary>
     public ProxyView ShowLooking(DateTimeOffset now)
     {

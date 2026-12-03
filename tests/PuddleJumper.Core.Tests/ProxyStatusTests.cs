@@ -19,15 +19,39 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void NoReadingAtFirstIsNotRunningWithStart()
+    public void NoReadingTwiceAtFirstIsNotRunningWithStartButTheFirstMissIsStillChecking()
     {
-        ProxyView v = new ProxyStatus().Observe(null, T)!;
+        ProxyStatus s = new();
+        Assert.Null(s.Observe(null, T));   // sharing may still be starting: whatever is shown (checking) stays, for one more reading (#228)
+        Assert.Null(s.Current);            // nothing was shown in its place
+        ProxyView v = s.Observe(null, T.AddSeconds(30))!;
         Assert.Equal("Not running", v.Summary.Headline);
         Assert.Equal(ControlAction.Start, v.Action);
     }
 
     [Fact]
-    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrMissReplacesIt()
+    public void AFirstMissIsNotTolerantWhenStartWasJustPressedOrNothingIsSetUp()
+    {
+        ProxyStatus pressed = new();
+        pressed.NoteStartAccepted(T);
+        Assert.Equal("Starting up", pressed.Observe(null, T.AddSeconds(1))!.Summary.Headline);   // it already knows what it is waiting for
+        ProxyStatus notSetUp = new();
+        notSetUp.NoteNotInstalled();
+        Assert.Equal("Not set up yet", notSetUp.Observe(null, T)!.Summary.Headline);
+    }
+
+    [Fact]
+    public void AFirstGoodAnswerIsShownAtOnceAndTheFirstMissIsNotGivenBackLater()
+    {
+        ProxyStatus s = new();
+        Assert.NotNull(s.Observe(Running(), T));
+        Assert.Null(s.Observe(null, T.AddSeconds(5)));                                       // the usual one tolerated miss after a good reading
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(10))!.Summary.Headline);
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(15))!.Summary.Headline);   // and it does not go back to checking
+    }
+
+    [Fact]
+    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrTheSecondMissReplacesIt()
     {
         ProxyStatus s = new();
         List<ProxyView> seen = [];
@@ -39,7 +63,9 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
         Assert.Null(looking.Reading);
         Assert.Single(seen);                                    // the tray is told, so it draws it
-        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(1))!.Summary.Headline);   // asked, and no answer: now it can say so
+        Assert.Null(s.Observe(null, T.AddSeconds(1)));                                     // asked once, and no answer: sharing may still be starting, so still checking
+        Assert.Same(looking, s.Current);
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(2))!.Summary.Headline);   // asked twice, and no answer: now it can say so
         Assert.Equal(ControlAction.Start, s.Current!.Action);
         s.ShowLooking(T.AddSeconds(2));
         Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(3))!.Summary.Headline);

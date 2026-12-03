@@ -132,7 +132,11 @@ public sealed class TrayHostTests
                 () => Do("open"),
                 () => Do("settings"),
                 () => Do("about"),
-                () => Do("exit")));
+                () => Do("exit"),
+                () => Do("switch on")));
+            // A proxy that does not answer is "not running" only after a second reading with no answer (the first may be sharing still starting): the tests that are
+            // about what a missing proxy offers begin there. (A test that gives its own read, or the one below about the first miss, does not.)
+            if (read is null) { _ = Status.Observe(null, DateTimeOffset.Now); }
             return this;
         }
 
@@ -164,7 +168,7 @@ public sealed class TrayHostTests
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);   // the proxy has not answered yet
         Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (#228)
-        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either (#237)
         Assert.Equal(SummaryLevel.Paused, Assert.Single(rig.Made).Level);   // a ring, not the diamond of a problem
         first.SetResult(Running());
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
@@ -172,13 +176,48 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public void IfTheFirstAskGetsNoAnswerTheTrayThenSaysItIsNotRunning()
+    public async Task IfTheFirstAskGetsNoAnswerTheTrayStaysCheckingForOneMoreReadingAndThenSaysItIsNotRunning()
     {
+        // sharing starts a short while after Windows does, and the tray can start at sign-in: one failed first read is not "not running" (#228)
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);
+        int drawn = rig.Icon.ToolTips.Count;
         first.SetResult(null);
-        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);   // it was asked, and it did not answer
+        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // asked once, no answer: still checking
+        Assert.Equal(drawn, rig.Icon.ToolTips.Count);                        // and nothing was redrawn
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.DoesNotContain("Settings", rig.Icon.MenuText);                // nothing is known about it yet (#237)
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(null);
+        await rig.Host.AskAsync();                                           // the next poll, still nothing
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
+        Assert.Contains("Settings", rig.Icon.MenuText);
+    }
+
+    [Fact]
+    public async Task IfTheFirstAskIsAnsweredLateTheTrayNeverSaidNotRunning()
+    {
+        using Rig rig = new Rig().Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task SwitchSharingOnIsInTheMenuWhenSharingIsSwitchedOffAndAsksTheAppToDoItThroughTheWindow()
+    {
+        using Rig rig = new Rig().Build();
+        _ = rig.Status.Observe(Running(ProxyState.Off), DateTimeOffset.Now);
+        Assert.Equal(["Open Puddle Jumper", "Switch sharing on", "Settings", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);
+        Assert.Equal("Puddle Jumper - Switched off", rig.Icon.ToolTips[^1]);
+        await rig.Host.RunAsync(TrayCommand.SwitchOn);
+        Assert.Equal(["switch on"], rig.Actions);   // the window asks Windows for permission and shows its progress; the tray never touches the service
+        Assert.Empty(rig.Controls);
+        _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
+        await rig.Host.RunAsync(TrayCommand.SwitchOn);   // a menu that was open while it came back on: nothing
+        Assert.Equal(["switch on"], rig.Actions);
     }
 
     [Fact]

@@ -63,8 +63,8 @@ public sealed class WordBudgetTests
     // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
     [Theory]
     [InlineData("not set up", 18)]
-    [InlineData("ready", 30)]
-    [InlineData("limited", 32)]
+    [InlineData("ready", 31)]
+    [InlineData("limited", 33)]
     [InlineData("helping", 26)]
     [InlineData("paused", 30)]
     [InlineData("warning", 34)]
@@ -77,47 +77,137 @@ public sealed class WordBudgetTests
         Assert.True(words >= 8, $"{state}: {words} words is too few to be the window");   // the count must see the text, or the budget means nothing
     });
 
-    /// <summary>The real main window in a state, laid out and counted: the budget is held by the window the person gets, not only by the mock-up.</summary>
-    private static (int Shown, int Behind) RealMain(string state)
+    /// <summary>The moment every real reading was taken at (the same everywhere, so a count never depends on this PC's clock or time zone).</summary>
+    private static readonly DateTimeOffset Taken = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);
+
+    private static SnowflakeReading Counted(ProxyState state, string nat = "open", int people = 0, bool brokerOk = true, bool bridgeOk = true) => new()
     {
-        SnowflakeReading? reading = state switch
+        State = state,
+        ClientsNow = people,
+        NatType = nat,
+        BrokerOk = brokerOk,
+        BridgeOk = bridgeOk,
+        BridgeRetryAt = bridgeOk ? null : Taken.AddMinutes(30),
+        DayConnections = 5,
+        DayKB = 350,
+        PeriodConnections = 41,
+        PeriodKB = 4600,
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),   // the normal case: "Since 1 Dec" is three words, "This period" two
+    };
+
+    /// <summary>The states of the real main window that are counted, with the reading each one is given: every state the person can be in, the ones with a stricter network and the ones with a warning too.</summary>
+    private static readonly Dictionary<string, SnowflakeReading?> RealStates = new()
+    {
+        ["ready"] = Counted(ProxyState.Running),
+        ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
+        ["helping"] = Counted(ProxyState.Running, people: 3),
+        ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
+        ["paused"] = Counted(ProxyState.PausedByUser),
+        ["warning"] = Counted(ProxyState.Running, brokerOk: false),
+        ["warning, helping"] = Counted(ProxyState.Running, people: 3, brokerOk: false),
+        ["warning, limited"] = Counted(ProxyState.Running, nat: "moderate", brokerOk: false),
+        ["warning, tries again"] = Counted(ProxyState.Running, nat: "moderate", bridgeOk: false),
+        ["problem"] = Counted(ProxyState.Error),
+    };
+
+    /// <summary>The real main window in a state, laid out and counted: the budget is held by the window the person gets, not only by the mock-up. The words on show, and the words behind Learn more.</summary>
+    /// <param name="state">A key of <see cref="RealStates"/>, "not set up" or "checking".</param>
+    /// <param name="culture">The language of the time and the date (a 12-hour clock says "AM" or "PM", which is a word).</param>
+    /// <param name="note">What a button press just said, in the place of the state's own line, or null.</param>
+    private static (int Shown, int Behind, int LineWords) RealMain(string state, string culture = "en-US", string? note = null)
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);   // this test's own thread: Sta.Run gives each test one
+        try
         {
-            "ready" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 0, PeriodConnections = 0 },
-            "limited" => new() { State = ProxyState.Running, NatType = "moderate", BrokerOk = true, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
-            "helping" => new() { State = ProxyState.Running, ClientsNow = 3, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
-            "paused" => new() { State = ProxyState.PausedByUser, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
-            "warning" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = false, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
-            "problem" => new() { State = ProxyState.Error, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
-            _ => null,
-        };
-        MainWindow w = new();
-        if (state == "not set up") { w.NoteNotInstalled(); }
-        w.Apply(reading, new DateTimeOffset(2026, 12, 2, 10, 42, 0, TimeSpan.Zero));
-        Looks.ShowOutOfSight(w);
-        FrameworkElement content = (FrameworkElement)w.Content;
-        int shown = Words(content);
-        w.ALearn.IsExpanded = true;
-        w.UpdateLayout();
-        int all = Words(content);
-        w.Close();
-        return (shown, all - shown);
+            MainWindow w = new();
+            if (state == "not set up") { w.NoteNotInstalled(); }
+            if (state != "checking") { w.Apply(state == "not set up" ? null : RealStates[state], Taken); }
+            if (note is not null) { w.Note(note); }
+            Looks.ShowOutOfSight(w);
+            FrameworkElement content = (FrameworkElement)w.Content;
+            int shown = Words(content);
+            int line = w.AHero.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;   // the line on show, a note's or the state's own
+            w.ALearn.IsExpanded = true;
+            w.UpdateLayout();
+            int all = Words(content);
+            w.Close();
+            return (shown, all - shown, line);
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
     }
 
+    private static readonly string[] Cultures = ["en-US", "en-AU", "de-DE", "ja-JP"];
+
+    // What is on show in the real window, counted with a 12-hour clock (the time says "AM" or "PM": a word the mock-up's "10:42" has not) and a start date
+    // for the period ("Since 1 Dec"), which is what a person normally sees.
     [Theory]
+    [InlineData("checking", 10)]
     [InlineData("not set up", 18)]
-    [InlineData("ready", 30)]
-    [InlineData("limited", 32)]
+    [InlineData("ready", 31)]
+    [InlineData("limited", 33)]
     [InlineData("helping", 26)]
+    [InlineData("helping, limited", 33)]
     [InlineData("paused", 30)]
     [InlineData("warning", 34)]
+    [InlineData("warning, helping", 34)]
+    [InlineData("warning, limited", 34)]
+    [InlineData("warning, tries again", 34)]
     [InlineData("problem", 30)]
-    public void TheRealMainWindowStaysWithinItsBudgetInEveryStateAndTheExplanationIsBehindLearnMore(string state, int budget) => Sta.Run(() =>
+    public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
     {
-        (int shown, int behind) = RealMain(state);
-        Assert.True(shown <= budget, $"{state}: {shown} words on show in the real window, budget {budget}");
-        Assert.True(shown >= 8, $"{state}: {shown} words is too few to be the window");
-        Assert.True(behind >= 5, $"{state}: the explanation is not behind Learn more ({behind} words)");
-        Assert.True(behind <= 40, $"{state}: {behind} words behind Learn more is an essay");
+        foreach (string culture in Cultures)
+        {
+            (int shown, _, _) = RealMain(state, culture);
+            Assert.True(shown <= budget, $"{state} ({culture}): {shown} words on show in the real window, budget {budget}");
+            Assert.True(shown >= 8, $"{state} ({culture}): {shown} words is too few to be the window");
+        }
+    });
+
+    [Theory]
+    [InlineData("not set up", 5, 40)]
+    [InlineData("ready", 5, 40)]
+    [InlineData("limited", 5, 40)]
+    [InlineData("helping", 5, 40)]
+    [InlineData("helping, limited", 5, 40)]
+    [InlineData("paused", 5, 40)]
+    [InlineData("warning", 5, 65)]
+    [InlineData("warning, helping", 5, 65)]
+    [InlineData("warning, limited", 5, 65)]
+    [InlineData("warning, tries again", 5, 65)]
+    [InlineData("problem", 5, 40)]
+    public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
+    {
+        (_, int behind, _) = RealMain(state);
+        Assert.True(behind >= least, $"{state}: the explanation is not behind Learn more ({behind} words)");
+        Assert.True(behind <= most, $"{state}: {behind} words behind Learn more is an essay");
+    });
+
+    /// <summary>What a button press says takes the place of the state's line for a few seconds: it is a line, so at most eight words, and it never takes the window past what it holds.</summary>
+    [Fact]
+    public void EveryNoteAButtonPressCanLeaveIsALineOfAtMostEightWordsAndKeepsEveryStateWithinItsBudget() => Sta.Run(() =>
+    {
+        Dictionary<string, int> budget = new()
+        {
+            ["not set up"] = 18, ["ready"] = 31, ["limited"] = 33, ["helping"] = 26, ["helping, limited"] = 33, ["paused"] = 30,
+            ["warning"] = 34, ["warning, helping"] = 34, ["warning, limited"] = 34, ["warning, tries again"] = 34, ["problem"] = 30,
+        };
+        IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
+        Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three
+        foreach (string note in notes)
+        {
+            Assert.InRange(note.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 8);
+            foreach ((string state, int most) in budget)
+            {
+                (int shown, _, _) = RealMain(state, note: note);
+                (_, _, int line) = RealMain(state);   // the state's own line, which the note replaces: a state with a short line (or none) has room for a longer note
+                int allowed = most - line + 8;
+                Assert.True(shown <= allowed, $"{state} with the note '{note}': {shown} words on show, budget {allowed} (the state's {most} with its line of {line} words made eight)");
+            }
+        }
     });
 
     [Fact]

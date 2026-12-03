@@ -17,6 +17,9 @@ public enum TrayCommand
     /// <summary>Continue the proxy after the person paused it.</summary>
     Continue,
 
+    /// <summary>Switch the proxy on again after its settings say it is off (Windows asks for permission, as the main window's button does).</summary>
+    SwitchOn,
+
     /// <summary>Show the main window and then the settings (only once a proxy is set up).</summary>
     Settings,
 
@@ -58,8 +61,10 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
             case ControlAction.Start: menu.Add(new("Start sharing", TrayCommand.Start)); break;
             case ControlAction.Pause: menu.Add(new("Pause sharing", TrayCommand.Pause)); break;
             case ControlAction.Continue: menu.Add(new("Continue sharing", TrayCommand.Continue)); break;
+            case ControlAction.SwitchOn: menu.Add(new("Switch sharing on", TrayCommand.SwitchOn)); break;
         }
-        if (action != ControlAction.SetUp) { menu.Add(new("Settings", TrayCommand.Settings)); }   // as in the window: nothing to change before it is set up
+        // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
+        if (action != ControlAction.SetUp && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));

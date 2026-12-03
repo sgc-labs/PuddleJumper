@@ -19,6 +19,7 @@ public sealed class TrayModelTests
     [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
     [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
     [InlineData(ControlAction.Continue, "Continue sharing", TrayCommand.Continue)]
+    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again (#236)
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
@@ -59,6 +60,15 @@ public sealed class TrayModelTests
             Assert.Equal("Settings", settings.Text);
             Assert.False(settings.Checked);
         }
+    }
+
+    [Fact]
+    public void WhileItIsStillCheckingTheMenuHasNoSettingsAndNothingToPress()
+    {
+        // the window has no Settings button yet either: nothing is known about whether anything is set up (#237)
+        TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal("Puddle Jumper - Checking…", m.Tooltip);
     }
 
     [Fact]
