@@ -41,7 +41,8 @@ public static class SnowflakeOperations
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay),
-        () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath));
+        () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
+        appEnder: new InstalledAppEnder(new WindowsProcessTable()));
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they cannot differ).</summary>
     private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null) =>
