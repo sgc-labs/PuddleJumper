@@ -1,0 +1,232 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>The settings window's choices: what is shown, what is wrong, and exactly what changed.</summary>
+public sealed class SnowflakeSettingsFormTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    [Fact]
+    public void TheFormStartsAsTheSettingsInUse()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.True(f.LimitPeople);
+        Assert.Equal(10, f.People);
+        Assert.False(f.LimitMonth);
+        Assert.Equal(1, f.MonthStartsOnDay);
+        Assert.True(f.PauseOnBattery);
+        Assert.Null(f.Problem);
+        Assert.Null(f.Changes());
+        Assert.Null(f.Warning);
+    }
+
+    [Fact]
+    public void LogsAreKeptAsTheyWereAndOnlyAChangeIsSent()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.True(f.KeepLogs);
+        Assert.False(f.TurnsLogsOff);
+        f.KeepLogs = false;
+        Assert.True(f.TurnsLogsOff);
+        IReadOnlyDictionary<string, JsonElement> off = f.Changes()!;
+        Assert.False(off["keepLogs"].GetBoolean());
+        Assert.False(off.ContainsKey("deleteLogs"));   // nothing is deleted unless the person said so
+        f.KeepLogs = true;
+        Assert.Null(f.Changes());
+        SnowflakeSettingsForm already = new(Now with { KeepLogs = false });
+        Assert.False(already.KeepLogs);
+        Assert.False(already.TurnsLogsOff);   // already off: nothing to offer on a save
+        Assert.Null(already.Changes());
+    }
+
+    [Fact]
+    public void DeletingIsSentOnlyWithLogsOffAndSaysSoInTheSameRequest()
+    {
+        SnowflakeSettingsForm f = new(Now) { KeepLogs = false, DeleteKept = true };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.False(c["keepLogs"].GetBoolean());
+        Assert.True(c["deleteLogs"].GetBoolean());
+        // logs already off and the person only asks for the old ones to go: still a request, with both words
+        SnowflakeSettingsForm already = new(Now with { KeepLogs = false }) { DeleteKept = true };
+        IReadOnlyDictionary<string, JsonElement> d = already.Changes()!;
+        Assert.False(d["keepLogs"].GetBoolean());
+        Assert.True(d["deleteLogs"].GetBoolean());
+        // a form that keeps logs never asks for a deletion, whatever was set
+        f.KeepLogs = true;
+        Assert.Null(f.Changes());
+    }
+
+    [Fact]
+    public void ASpeedIsSentOnlyWhenItChanges()
+    {
+        SnowflakeSettingsForm same = new(Now, 8);
+        Assert.True(same.LimitSpeed);
+        Assert.Equal(8, same.SpeedMbit);
+        Assert.Null(same.Changes());
+        same.SpeedMbit = 20;
+        Assert.Equal(20, same.Changes()!["rateMbit"].GetInt32());
+        same.LimitSpeed = false;
+        Assert.Equal(0, same.Changes()!["rateMbit"].GetInt32());
+        SnowflakeSettingsForm none = new(Now);
+        Assert.False(none.LimitSpeed);
+        Assert.Null(none.Changes());
+        none.LimitSpeed = true;
+        Assert.Equal(10, none.Changes()!["rateMbit"].GetInt32());
+        none.SpeedMbit = 0;
+        Assert.Contains("speed", none.Problem, StringComparison.Ordinal);
+        none.SpeedMbit = 10001;
+        Assert.NotNull(none.Problem);
+        Assert.Null(none.Changes());
+    }
+
+    [Fact]
+    public void NoLimitOnPeopleIsZero()
+    {
+        SnowflakeSettingsForm f = new(Now with { Capacity = 0 });
+        Assert.False(f.LimitPeople);
+        Assert.Null(f.Changes());   // the number shown behind an off switch is not a change
+        f.LimitPeople = true;
+        Assert.Equal(10, f.Changes()!["capacity"].GetInt32());
+        f = new SnowflakeSettingsForm(Now) { LimitPeople = false };
+        Assert.Equal(0, f.Changes()!["capacity"].GetInt32());
+    }
+
+    [Fact]
+    public void OnlyWhatChangedIsSent()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 50, MonthStartsOnDay = 15, PauseOnBattery = false };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capDay", "capGB", "pauseOnBattery"], c.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal((50, 15, false), (c["capGB"].GetInt32(), c["capDay"].GetInt32(), c["pauseOnBattery"].GetBoolean()));
+    }
+
+    [Fact]
+    public void SpreadingTheMonthIsOffUntilChosenAndSentOnlyWhenItChanges()
+    {
+        SnowflakeSettingsForm f = new(Now);
+        Assert.False(f.SpreadMonth);
+        f.LimitMonth = true;
+        f.MonthGB = 30;
+        f.SpreadMonth = true;
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capGB", "capSpread"], c.Keys.Order(StringComparer.Ordinal));
+        Assert.True(c["capSpread"].GetBoolean());
+        SnowflakeSettingsForm same = new(Now with { CapGB = 30, CapSpread = true });
+        Assert.True(same.SpreadMonth);
+        Assert.Null(same.Changes());
+        same.SpreadMonth = false;
+        Assert.False(same.Changes()!["capSpread"].GetBoolean());
+        same.SpreadMonth = true;
+        same.MonthGB = 60;   // a new amount keeps the choice, and sends only the amount
+        Assert.Equal(["capGB"], same.Changes()!.Keys);
+    }
+
+    [Fact]
+    public void WithTheMonthlyLimitOffTheSpreadBoxIsNotAChoice()
+    {
+        SnowflakeSettingsForm f = new(Now with { CapGB = 30, CapSpread = true }) { LimitMonth = false, SpreadMonth = false };   // greyed out, whatever is in it
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["capGB"], c.Keys);   // the limit is taken off; whether it was spread is left as it was
+        Assert.Equal(0, c["capGB"].GetInt32());
+        SnowflakeSettingsForm none = new(Now) { SpreadMonth = true };
+        Assert.Null(none.Changes());
+    }
+
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(-5, "")]
+    [InlineData(1, "about 33 MB a day")]
+    [InlineData(29, "about 967 MB a day")]
+    [InlineData(30, "about 1 GB a day")]
+    [InlineData(100, "about 3.3 GB a day")]
+    public void TheDailyShareIsSaidInPlainWords(int gb, string said)
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo("en-AU");
+            Assert.Equal(said, SnowflakeSettingsForm.DailyShareText(gb));
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
+    public void ALimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
+    {
+        SnowflakeSettingsForm f = new(Now) { People = 20 };
+        Assert.Contains("disconnects anyone using it now", f.Warning, StringComparison.Ordinal);
+        f = new SnowflakeSettingsForm(Now) { PauseOnBattery = false };
+        Assert.Null(f.Warning);   // battery and the monthly limit apply at once, with nobody dropped
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(201, true)]
+    [InlineData(1, false)]
+    [InlineData(200, false)]
+    public void PeopleAtOnceMustBeFromOneTo200WhenLimited(int people, bool problem)
+    {
+        SnowflakeSettingsForm f = new(Now) { People = people };
+        Assert.Equal(problem, f.Problem is not null);
+        Assert.Equal(problem, f.Changes() is null && people != 10);
+    }
+
+    [Fact]
+    public void ABadChoiceNeverProducesChangesAndOffSwitchesIgnoreTheirNumbers()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 0 };
+        Assert.NotNull(f.Problem);
+        Assert.Null(f.Changes());
+        f.LimitMonth = false;   // off: the 0 behind it no longer matters
+        Assert.Null(f.Problem);
+        f.MonthStartsOnDay = 29;
+        Assert.Null(f.Problem);   // nor does a day in its greyed-out box (#181, item 25): the person cannot edit it, so it cannot block Save
+        f.MonthStartsOnDay = 0;
+        Assert.Null(f.Problem);
+        f.LimitMonth = true;      // on: the box can be edited, so it is checked
+        f.MonthGB = 5;
+        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+        f.MonthStartsOnDay = 29;
+        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+    }
+
+    [Fact]
+    public void ADayInAGreyedOutBoxIsNeverSent()
+    {
+        SnowflakeSettingsForm f = new(Now) { LimitMonth = false, MonthStartsOnDay = 17, PauseOnBattery = false };
+        IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
+        Assert.Equal(["pauseOnBattery"], c.Keys.Order(StringComparer.Ordinal));   // not capDay: with no monthly limit the day is not a choice
+        f.MonthStartsOnDay = 0;                      // a number that is not one, in a box that cannot be edited
+        Assert.NotNull(f.Changes());                 // Save still works
+        Assert.DoesNotContain("capDay", f.Changes()!.Keys);
+        f.LimitMonth = true;
+        f.MonthGB = 20;
+        f.MonthStartsOnDay = 17;
+        Assert.Equal(17, f.Changes()!["capDay"].GetInt32());   // on: it is a choice again
+    }
+
+    [Fact]
+    public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
+    {
+        Assert.Equal("Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.",
+            new SnowflakeSettingsForm(Now) { People = 20 }.Warning);
+        Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 20 }.Warning, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EveryChangeTheFormMakesIsOneTheHelperAccepts()
+    {
+        SnowflakeSettingsForm f = new(Now) { People = 200, LimitMonth = true, MonthGB = 999999, MonthStartsOnDay = 28, PauseOnBattery = false };
+        FakePcPlan(f.Changes()!);
+    }
+
+    private static void FakePcPlan(IReadOnlyDictionary<string, JsonElement> changes)
+    {
+        FakePc pc = new();
+        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\Midway\Snowflake");
+        Assert.NotEmpty(op.Plan(changes));
+    }
+}

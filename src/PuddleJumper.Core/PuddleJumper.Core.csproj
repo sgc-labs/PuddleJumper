@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- What only Puddle Jumper uses: the proxy's setup, settings, removal, status, country lists and tray model (issue #208). It references the
+       shared library (Midway.Core) and no other app; Midway.Core and Midway.Shell reference nothing from here. -->
+  <ItemGroup>
+    <ProjectReference Include="..\Midway.Core\Midway.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Management" Version="10.0.0" />
+    <InternalsVisibleTo Include="PuddleJumper.Core.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The pin of the country lists that come with the app (docs/geoip-lists.md): embedded only when the repository has the manifest. GeoIpManifest reads it. -->
+    <EmbeddedResource Include="..\..\assets\geoip\SHA256SUMS" LogicalName="Midway.geoip.SHA256SUMS" Condition="Exists('..\..\assets\geoip\SHA256SUMS')" />
+  </ItemGroup>
+
+</Project>

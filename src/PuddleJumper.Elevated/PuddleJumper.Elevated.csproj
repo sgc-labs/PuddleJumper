@@ -5,4 +5,8 @@
        apps' helpers is in Midway.Elevated.props. -->
   <Import Project="..\Midway.Elevated\Midway.Elevated.props" />
 
+  <ItemGroup>
+    <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />
+  </ItemGroup>
+
 </Project>

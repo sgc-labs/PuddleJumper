@@ -69,7 +69,7 @@ public sealed class PjClaimsTests
         Assert.Contains("host-metrics-nat-*.txt", facts, StringComparison.Ordinal);
         foreach (string kind in new[] { "open", "moderate", "strict" })
         {
-            Assert.True(File.Exists(Repo.File($"tests/Midway.Core.Tests/TestData/host-metrics-nat-{kind}.txt")), kind);   // the pages the facts file names are there
+            Assert.True(File.Exists(Repo.File($"tests/PuddleJumper.Core.Tests/TestData/host-metrics-nat-{kind}.txt")), kind);   // the pages the facts file names are there
         }
     }
 
@@ -104,7 +104,7 @@ public sealed class PjClaimsTests
         Assert.Contains("talks to the Tor Project's servers", Flat(runner.Replace("#", string.Empty, StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.Contains("skipped", runner, StringComparison.Ordinal);
         // the test the comment describes really is the one that makes the throwaway service (a different name would make the comment false)
-        string lifecycle = Read("tests/Midway.Core.Tests/SnowflakeLifecycleWindowsTests.cs");
+        string lifecycle = Read("tests/PuddleJumper.Core.Tests/SnowflakeLifecycleWindowsTests.cs");
         Assert.Contains("\"MidwayTest\" + Guid.NewGuid()", lifecycle, StringComparison.Ordinal);
         Assert.DoesNotContain("TestRun", lifecycle, StringComparison.Ordinal);   // the real proxy program, with its real servers, not the test-run mode
         Assert.DoesNotContain("{ return; }", lifecycle, StringComparison.Ordinal);   // no pass that is really a skip

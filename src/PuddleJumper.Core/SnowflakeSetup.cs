@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+using System.Text.Json;
+
+namespace Midway.Core;
+
+/// <summary>
+/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1). Each step is undone, newest
+/// first, if a later one fails: nothing is ever reused or replaced, only made. The lists that tell which country each visitor is in
+/// (geoip and geoip6) come from <paramref name="geoIp"/> when it has a pair the proxy can read; without one the proxy is set up all
+/// the same, and counts every country as unknown.
+/// </summary>
+/// <param name="sc">sc.exe.</param>
+/// <param name="events">The event log sources.</param>
+/// <param name="files">The proxy's folder.</param>
+/// <param name="runtime">Ports and waiting for the proxy.</param>
+/// <param name="exe">Where the proxy's program comes from.</param>
+/// <param name="pinnedSha256">The only program that may be used, as its SHA-256.</param>
+/// <param name="root">The proxy's folder, which must not exist.</param>
+/// <param name="service">The service's name.</param>
+/// <param name="now">The time, for the marker.</param>
+/// <param name="delay">Waits (replaceable in tests).</param>
+/// <param name="random">Chooses the port (replaceable in tests).</param>
+/// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
+/// <param name="limits">The PC's speed limits, or null when none can be made.</param>
+/// <param name="geoIp">Where the country lists come from, or null to set up without them.</param>
+public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null) : IElevatedOperation
+{
+    /// <summary>The name on the allowlist.</summary>
+    public const string OperationName = SupportVocabulary.SetupOperationName;
+
+    /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
+    public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
+
+    private const string DisplayName = "Midway Snowflake proxy";
+
+    /// <inheritdoc />
+    public string Name => OperationName;
+
+    /// <inheritdoc />
+    public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
+    {
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted");
+        string userSid = ElevatedArgs.Text(args, "userSid");
+        _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
+        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
+        _ = SnowflakeConf.Write(settings);   // throws for a value out of range
+        _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
+        int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
+        if (rate is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
+        if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
+        bool torAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
+        return new Run(this, userSid, settings, rate, torAccepted).Steps();
+    }
+
+    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit, bool torAccepted)
+    {
+        private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
+        private byte[] _exe = [];
+        private GeoIpFiles? _lists;
+        private int _port;
+        private string _serviceSid = string.Empty;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _parentExisted = true;
+
+        public IReadOnlyList<ElevatedStep> Steps() =>
+        [
+            new("Checking your computer", Check, Checks: true),
+            .. setup.GeoIp is not null ? (ElevatedStep[])[new("Looking for the list of which country each visitor is in", FindLists, Checks: true)] : [],
+            new("Setting up the proxy", MakeService, UndoService),
+            new("Setting up its record of what happens", MakeSource, UndoSource),
+            new("Putting the proxy in its own folder", MakeFolder, UndoFolder),
+            .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
+            new("Letting you start and pause it", GrantUser),
+            new("Starting the proxy", Start, ct => _service.StopAsync(setup.Service, ct)),
+        ];
+
+        private async Task Check(CancellationToken ct)
+        {
+            if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
+            if (setup.Files.Exists(setup.Root)) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
+            if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
+            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
+            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
+            try { _exe = setup.Exe.Read(); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
+            if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
+            CheckBesideThisPc(out List<int> taken);
+            _port = SnowflakePorts.Pick([.. setup.Runtime.ListeningPorts(), .. taken], setup.Runtime.ReservedPorts(), setup.Random);
+        }
+
+        /// <summary>
+        /// Looks for the country lists. A source with none, or with lists that are not right, is not a failure: the proxy is set up without
+        /// them (it works the same and counts every country as unknown) and the app can offer to add them later.
+        /// </summary>
+        private async Task FindLists(CancellationToken ct)
+        {
+            try
+            {
+                GeoIpFiles? found = await setup.GeoIp!.FetchAsync(ct).ConfigureAwait(false);
+                _lists = found is not null && GeoIpLists.Problem(found) is null ? found : null;
+            }
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            {
+                _lists = null;
+            }
+        }
+
+        /// <summary>Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use.</summary>
+        private void CheckBesideThisPc(out List<int> taken)
+        {
+            taken = [];
+            if (setup.Inventory is not { } pc) { return; }
+            IReadOnlyList<TorService> tors = pc.TorServices();
+            if (!torAccepted && TorOnPc.Warning(tors) is not null) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeNotConfirmed); }   // the app asks first and says yes with torWarningAccepted
+            if (pc.SnowflakeServices().Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
+            foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
+            taken.AddRange(pc.SnowflakePorts());
+        }
+
+        private async Task MakeService(CancellationToken ct)
+        {
+            await _service.RunAsync(SnowflakeServiceCommands.Create(setup.Service, DisplayName, SnowflakeLayout.ImagePath(setup.Root)), "creating the service", ct).ConfigureAwait(false);
+            _serviceMade = true;
+            await _service.RunAsync(SnowflakeServiceCommands.Describe(setup.Service), "describing the service", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.SidType(setup.Service), "giving the service its own identity", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart when the proxy stops", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after the proxy ends itself", ct).ConfigureAwait(false);
+            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
+            ScResult sid = await setup.Sc.RunAsync(SnowflakeServiceCommands.ShowSid(setup.Service), ct).ConfigureAwait(false);
+            _serviceSid = (sid.Ok ? SnowflakeServiceCommands.ParseServiceSid(sid.Output) : null) ?? throw new InvalidOperationException("The service's own identity could not be read.");
+        }
+
+        private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
+
+        private Task MakeSource(CancellationToken ct)
+        {
+            _sourceMade = true;   // before the call: a source left half-made by a failure is this tool's (it carries the mark first) and the undo must remove it
+            setup.Events.Create(setup.Service);
+            return Task.CompletedTask;
+        }
+
+        private Task UndoSource(CancellationToken ct)
+        {
+            if (_sourceMade) { _ = setup.Events.RemoveOwn(setup.Service); }
+            return Task.CompletedTask;
+        }
+
+        private Task MakeFolder(CancellationToken ct)
+        {
+            string conf = SnowflakeConf.Write(settings with { MetricsPort = _port, GeoIP = _lists is not null, GeoIPv6 = _lists is not null });
+            Dictionary<string, byte[]> contents = new(StringComparer.Ordinal)
+            {
+                [SnowflakeLayout.ExeName] = _exe,
+                [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(conf),   // ASCII, no byte-order mark: the proxy refuses one
+                [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(setup.Service, (setup.Now ?? (() => DateTime.UtcNow))(), setup.PinnedSha256)),
+            };
+            if (_lists is not null)
+            {
+                contents[GeoIpLists.V4Name] = _lists.V4;
+                contents[GeoIpLists.V6Name] = _lists.V6;
+            }
+            setup.Files.Create(setup.Root, _serviceSid, contents);
+            _folderMade = true;
+            return Task.CompletedTask;
+        }
+
+        private async Task UndoFolder(CancellationToken ct)
+        {
+            if (_folderMade) { await setup.Files.RemoveAsync(setup.Root, ct).ConfigureAwait(false); }
+            if (!_parentExisted) { _ = setup.Files.RemoveEmptyParent(setup.Root); }   // the folder above, if this setup made it and nothing else is in it
+        }
+
+        private Task MakeLimit(CancellationToken ct)
+        {
+            _limitMade = true;   // before the call, so a limit half-made by a failure is still taken away
+            setup.Limits!.Create(SnowflakeProxy.SpeedLimitName(setup.Service), Path.Combine(setup.Root, SnowflakeLayout.ExeName), rateMbit * 1_000_000L);
+            return Task.CompletedTask;
+        }
+
+        private Task UndoLimit(CancellationToken ct)
+        {
+            if (_limitMade) { setup.Limits!.Remove(SnowflakeProxy.SpeedLimitName(setup.Service)); }
+            return Task.CompletedTask;
+        }
+
+        private async Task GrantUser(CancellationToken ct)
+        {
+            ScResult shown = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
+            if (!shown.Ok) { throw new InvalidOperationException("The service's permissions could not be read."); }
+            string updated = ServiceSddl.WithUser(shown.Output.Trim(), userSid, grant: true, ServiceSddl.StartStopPauseRights);
+            await _service.RunAsync(SnowflakeServiceCommands.SdSet(setup.Service, updated), "setting the service's permissions", ct).ConfigureAwait(false);
+            ScResult after = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
+            if (!after.Ok || !after.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal))
+            {
+                throw new InvalidOperationException("The permission to pause the proxy was not recorded.");
+            }
+        }
+
+        private async Task Start(CancellationToken ct)
+        {
+            _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
+            string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
+            if (why.Length != 0) { throw new InvalidOperationException($"The proxy did not start: {why}."); }
+        }
+    }
+
+    private IScRunner Sc => sc;
+
+    private IEventSources Events => events;
+
+    private IProxyFiles Files => files;
+
+    private IProxyRuntime Runtime => runtime;
+
+    private IPcInventory? Inventory => inventory;
+
+    private ISpeedLimits? Limits => limits;
+
+    private IGeoIpSource? GeoIp => geoIp;
+
+    private ISnowflakeExeSource Exe => exe;
+
+    private string PinnedSha256 => pinnedSha256;
+
+    private string Root => root;
+
+    private string Service => service;
+
+    private Func<DateTime>? Now => now;
+
+    private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
+
+    private Func<int, int>? Random => random;
+}

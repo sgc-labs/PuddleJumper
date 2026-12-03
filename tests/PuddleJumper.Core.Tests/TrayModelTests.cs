@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>What the tray icon says and offers (issue #170).</summary>
+public sealed class TrayModelTests
+{
+    private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready: waiting for someone to connect.", string.Empty);
+
+    [Fact]
+    public void TheTooltipNamesTheAppAndSaysWhatTheProxyIsDoing()
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.Pause);
+        Assert.Equal("Puddle Jumper - Ready: waiting for someone to connect.", m.Tooltip);
+        Assert.Equal(SummaryLevel.Good, m.Level);
+    }
+
+    [Theory]
+    [InlineData(ControlAction.Start, "Start the proxy", TrayCommand.Start)]
+    [InlineData(ControlAction.Pause, "Pause the proxy", TrayCommand.Pause)]
+    [InlineData(ControlAction.Continue, "Continue the proxy", TrayCommand.Continue)]
+    public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
+    {
+        TrayModel m = TrayModel.Of(Running, action);
+        Assert.Equal([TrayCommand.Open, command, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal(text, m.Menu[1].Text);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void StartingWithWindowsIsTickedOnlyWhenTheyChoseIt(bool chosen)
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.None, chosen);
+        TrayMenuItem item = Assert.Single(m.Menu, i => i.Command == TrayCommand.StartWithWindows);
+        Assert.Equal(chosen, item.Checked);
+        Assert.Equal("Start when I sign in to Windows", item.Text);
+        Assert.DoesNotContain(m.Menu, i => i.Command != TrayCommand.StartWithWindows && i.Checked);
+    }
+
+    [Fact]
+    public void WithNothingToDoTheMenuIsOpenAndClose()
+    {
+        TrayModel m = TrayModel.Of(Running, ControlAction.None);
+        Assert.Equal([TrayCommand.Open, TrayCommand.Settings, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
+        Assert.Equal("Open Puddle Jumper", m.Menu[0].Text);
+        Assert.Equal("Close Puddle Jumper", m.Menu[^1].Text);
+    }
+
+    [Fact]
+    public void SettingsIsOfferedOnceAProxyIsSetUpAndNotBefore()
+    {
+        TrayModel notSetUp = TrayModel.Of(SnowflakeSummary.NotSetUp, ControlAction.SetUp);
+        Assert.DoesNotContain(notSetUp.Menu, i => i.Command == TrayCommand.Settings);   // the same as the window's Settings button
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
+        foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
+        {
+            TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);
+            Assert.Equal("Settings", settings.Text);
+            Assert.False(settings.Checked);
+        }
+    }
+
+    [Fact]
+    public void EveryMenuEntryHasItsOwnCommandAndNoTextIsEmpty()
+    {
+        foreach (ControlAction action in Enum.GetValues<ControlAction>())
+        {
+            TrayModel m = TrayModel.Of(Running, action);
+            Assert.Equal(m.Menu.Count, m.Menu.Select(i => i.Command).Distinct().Count());
+            Assert.All(m.Menu, i => Assert.False(string.IsNullOrWhiteSpace(i.Text)));
+            Assert.Equal(TrayCommand.Exit, m.Menu[^1].Command);   // Close is always last, where people look for it
+        }
+    }
+
+    [Fact]
+    public void ALongSentenceIsCutAtWhatWindowsShowsWithAnEllipsis()
+    {
+        SnowflakeSummary long1 = new(SummaryLevel.Problem, new string('x', 300), string.Empty);
+        string tip = TrayModel.Of(long1, ControlAction.None).Tooltip;
+        Assert.Equal(TrayModel.MostTooltipCharacters, tip.Length);
+        Assert.EndsWith("…", tip, StringComparison.Ordinal);
+        Assert.StartsWith("Puddle Jumper - xxx", tip, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EverySummaryTheProxyCanGiveFitsTheTooltip()
+    {
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            SnowflakeSummary s = SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 1, BrokerOk = false });
+            Assert.True(TrayModel.Of(s, ControlAction.None).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+        }
+        Assert.True(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+    }
+}

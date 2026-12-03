@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Midway.Core\Midway.Core.csproj" />
+    <ProjectReference Include="..\PuddleJumper.Core\PuddleJumper.Core.csproj" />
     <ProjectReference Include="..\Midway.Shell\Midway.Shell.csproj" />
   </ItemGroup>
 

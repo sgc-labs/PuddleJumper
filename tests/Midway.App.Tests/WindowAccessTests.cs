@@ -57,6 +57,9 @@ public sealed class WindowAccessTests
         Looks.Walk(w).OfType<Control>().Where(c => c.Focusable && c.IsTabStop && (c is ButtonBase or TextBoxBase));
 
     /// <summary>The controls Tab visits, in order, starting after what has the keyboard now and ending when it comes round to it again.</summary>
+    /// <summary>A scrolling area is on the keyboard's way exactly when the window is taller than the screen (by design, so the keyboard can scroll it): whether it is depends on the machine, so the order of the controls is checked without it.</summary>
+    private static bool NotTheScrollArea(string name) => !name.EndsWith(", scrolling", StringComparison.Ordinal);
+
     private static string[] TabOrder(Window w)
     {
         List<string> seen = [];
@@ -191,7 +194,7 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Skip(5));
+        Assert.Equal(["Remove the proxy…", "Remove the proxy and Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).Skip(5));
         w.Close();
     });
 
@@ -203,7 +206,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Keep logs to help fix problems", "Remove the proxy…", "Cancel", "Save"],
-            TabOrder(w));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
+            TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         Click(w.AKeepLogs);
         w.ALimitPeople.Focus();

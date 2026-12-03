@@ -89,6 +89,7 @@ public sealed partial class PjInstallHookTests
     [Theory]
     [InlineData("Midway.Core")]
     [InlineData("Midway.Shell")]
+    [InlineData("PuddleJumper.Core")]
     [InlineData("Midway.Tor")]
     [InlineData("Midway.App")]
     [InlineData("MALP.App")]

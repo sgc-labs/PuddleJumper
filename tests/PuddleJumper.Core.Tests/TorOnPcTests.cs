@@ -1,0 +1,151 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>What a tor service on the PC means for a new Snowflake proxy: a bridge refuses it, and the ports tor uses are not taken.</summary>
+public sealed class TorOnPcTests
+{
+    [Theory]
+    [InlineData("\"C:\\Program Files\\Tor\\tor.exe\" -nt-service -f \"C:\\Program Files\\Tor\\torrc\"", @"C:\Program Files\Tor\tor.exe", @"C:\Program Files\Tor\torrc")]
+    [InlineData(@"C:\Tor Bridge\tor.exe -nt-service -f C:\Tor\torrc", @"C:\Tor Bridge\tor.exe", @"C:\Tor\torrc")]
+    [InlineData(@"C:\Tor\tor.exe", @"C:\Tor\tor.exe", "")]
+    [InlineData("", "", "")]
+    public void ACommandLineIsSplitIntoTheProgramAndItsTorrc(string image, string exe, string torrc) =>
+        Assert.Equal((exe, torrc), TorOnPc.SplitImagePath(image));
+
+    [Theory]
+    [InlineData("BridgeRelay 1", "bridge")]
+    [InlineData("bridgerelay 1  # a bridge", "bridge")]
+    [InlineData("ORPort 9001\nBridgeRelay 1\n", "bridge")]
+    [InlineData("ORPort 9001\nExitRelay 0\n", "")]
+    [InlineData("# BridgeRelay 1", "")]
+    [InlineData("BridgeRelay 10", "")]
+    [InlineData("%include C:\\other.torrc", "unknown")]
+    public void ATorrcIsABridgeOnlyWhenItSaysSo(string text, string kind) => Assert.Equal(kind, TorOnPc.BridgeKind(text));
+
+    [Fact]
+    public void ATorrcThatCannotBeReadMayBeABridge() => Assert.Equal("unknown", TorOnPc.BridgeKind(null));
+
+    [Fact]
+    public void ASentenceIsGivenOnlyWhenATorServiceIsOrMayBeABridge()
+    {
+        Assert.Null(TorOnPc.Warning([new("Quiet", "a", "ORPort 9001")]));
+        Assert.Null(TorOnPc.Warning([]));
+        Assert.Contains("bridge", TorOnPc.Warning([new("Quiet", "a", "ORPort 9001"), new("Bridge", "b", "BridgeRelay 1")]), StringComparison.Ordinal);
+        Assert.Contains("could not be read", TorOnPc.Warning([new("Odd", "c", null)]), StringComparison.Ordinal);
+        Assert.All([TorOnPc.Warning([new("B", "b", "BridgeRelay 1")]), TorOnPc.Warning([new("O", "c", null)])], s => Assert.DoesNotContain("service", s!, StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public void TheWarningSaysIsSetUpForAServiceThatMayBeStoppedAndDoesNotRepeatTheQuestion()
+    {
+        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#181, item 14)
+        string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
+        Assert.StartsWith("A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC.", bridge, StringComparison.Ordinal);
+        Assert.DoesNotContain("runs on this PC", bridge, StringComparison.Ordinal);
+        string unknown = TorOnPc.Warning([new("O", "c", null)])!;
+        Assert.StartsWith("Tor is set up on this PC", unknown, StringComparison.Ordinal);
+        // the app itself asks "Do you want to set it up anyway?" after the warning, so the warning does not offer going ahead as well
+        Assert.All([bridge, unknown], s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
+        Assert.All([bridge, unknown], s => Assert.Contains("We recommend you do not set the proxy up here", s, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
+
+    [Fact]
+    public void ATextFileIsReadWithoutItsMarkAndAnUnreadableOneIsNull()
+    {
+        using TestFolder temp = new();
+        string plain = temp.Combine("plain");
+        File.WriteAllBytes(plain, [0xEF, 0xBB, 0xBF, .. "BridgeRelay 1\r\n"u8.ToArray()]);
+        Assert.Equal("bridge", TorOnPc.BridgeKind(WindowsPcInventory.ReadText(plain)));   // a leading mark must not hide the first line
+        string wide = temp.Combine("wide");
+        File.WriteAllBytes(wide, System.Text.Encoding.Unicode.GetPreamble().Concat(System.Text.Encoding.Unicode.GetBytes("BridgeRelay 1")).ToArray());
+        Assert.Null(WindowsPcInventory.ReadText(wide));
+        Assert.Null(WindowsPcInventory.Decode([0x42, 0, 0x72, 0]));
+        Assert.Null(WindowsPcInventory.ReadText(temp.Combine("missing")));
+        Assert.Null(WindowsPcInventory.ReadText("relative.txt"));
+        string big = temp.Combine("big");
+        File.WriteAllBytes(big, new byte[(1024 * 1024) + 1]);
+        Assert.Null(WindowsPcInventory.ReadText(big));
+    }
+
+    [Fact]
+    public void ThePortsATorrcUsesAreFoundAndOnesNeverBoundAreNot()
+    {
+        string text = "ORPort 443\nORPort [::]:9002 IPv6Only\nORPort 8443 NoListen\nDirPort 9030\nMetricsPort 127.0.0.1:9035\nControlPort 127.0.0.1:9051\n"
+            + "ServerTransportListenAddr obfs4 0.0.0.0:4444\nSocksPort auto\n# ORPort 1234\n";
+        Assert.Equal([443, 4444, 9002, 9030, 9035, 9051], TorOnPc.Ports(text));
+        Assert.Empty(TorOnPc.Ports(null));
+    }
+
+    // ---- inside the setup
+
+    private const string Root = @"C:\ProgramData\Midway\Snowflake";
+
+    private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange, bool accepted = false)
+    {
+        FakePc pc = new();
+        arrange(pc);
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, "MidwaySnowflake", delay: (_, _) => Task.CompletedTask, random: n => 5, inventory: pc);
+        Dictionary<string, JsonElement> args = new()
+        {
+            ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10),
+            ["capGB"] = JsonSerializer.SerializeToElement(0), ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
+        };
+        if (accepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
+        ElevatedResult result = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+        return (result, pc);
+    }
+
+    [Fact]
+    public async Task ASetupRefusesBesideATorBridgeAndChangesNothing()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "BridgeRelay 1")));
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.TorBridgeNotConfirmed, r.Why);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+    }
+
+    [Fact]
+    public async Task ASetupGoesAheadBesideABridgeWhenTheWarningWasAccepted()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:Tor	orrc", "BridgeRelay 1")), accepted: true);
+        Assert.True(r.Done);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ASetupRefusesWhenATorrcCannotBeReadInFull()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", null)));
+        Assert.False(r.Done);
+        Assert.Null(pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ASetupRefusesWhenAnotherSnowflakeProxyIsOnThePc()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.OtherProxies.Add("SomeoneElsesProxy"));
+        Assert.False(r.Done);
+        Assert.Null(pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ASetupLeavesAnOrdinaryRelayAloneAndKeepsOffItsPorts()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p =>
+        {
+            p.Tors.Add(new("tor", @"C:\Tor\torrc", "ORPort 10005\nMetricsPort 127.0.0.1:10006"));
+            p.OtherProxyPorts.Add(10007);
+        });
+        Assert.True(r.Done);
+        string conf = System.Text.Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]);
+        Assert.True(SnowflakeConf.TryParse(conf, out SnowflakeSettings? settings, out _));
+        Assert.Equal(10008, settings!.MetricsPort);
+    }
+}
