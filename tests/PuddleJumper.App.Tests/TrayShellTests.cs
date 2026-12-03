@@ -54,6 +54,22 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    public void ShowAddsTheIconWithNoTooltipThenGivesItTheLatestHeldWordsAndLaterOnesAtOnce() => Sta.Run(() =>
+    {
+        // Without this, an icon added and never given its words would have no tooltip, so no name for a screen reader, with every other test still passing.
+        using ShellTrayIcon icon = new();
+        List<string> atTheAdd = [];
+        icon.AddToTray = _ => atTheAdd.Add(icon.AppliedToolTip);   // the add itself is not done: no icon goes into the real tray
+        icon.SetToolTip("Puddle Jumper - Checking…");
+        icon.SetToolTip("Puddle Jumper - Sharing, with a warning");
+        icon.Show();
+        Assert.Equal([string.Empty], atTheAdd);                                                   // nothing was held in the icon when it was added
+        Assert.Equal("Puddle Jumper - Sharing, with a warning", icon.AppliedToolTip);              // and straight after it has the latest words, not the first
+        icon.SetToolTip("Puddle Jumper - Helping 3 people");
+        Assert.Equal("Puddle Jumper - Helping 3 people", icon.AppliedToolTip);                     // once added, a change goes straight in
+    });
+
+    [Fact]
     public void TheRealMenuWearsTheFamilysLookWithALineBeforeTheChoiceAboutWindows() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();

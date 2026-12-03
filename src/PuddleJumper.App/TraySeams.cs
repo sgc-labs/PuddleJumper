@@ -175,10 +175,13 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
     internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
+    /// <summary>What puts the icon in the tray: the library's own add. A test swaps it, so the order of the add and the tooltip is tried without an icon in the person's real tray.</summary>
+    internal Action<TaskbarIcon> AddToTray { get; set; } = icon => icon.ForceCreate(enablesEfficiencyMode: false);
+
     /// <inheritdoc />
     public void Show()
     {
-        _icon.ForceCreate(enablesEfficiencyMode: false);
+        AddToTray(_icon);
         _added = true;
         _icon.ToolTipText = _tip;   // after the add, never in it
     }
