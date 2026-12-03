@@ -118,7 +118,7 @@ public sealed partial class PjInstallHookTests
     [InlineData("--tray", "1.0.0")]
     [InlineData("veloapp-install")]
     [InlineData("C:\\x\\--veloapp-install")]
-    public void AnyOtherStartDoesNotRunTheLibrarysStartupCodeSoItLeavesNoUpdateExeCopyOrLogInTheAccount(params string[] args)
+    public void AnyOtherStartDoesNotCallTheLibrary(params string[] args)
     {
         // Velopack 1.2.161's startup code, on a start that is not a hook, copies Update.exe into %LocalAppData%\PuddleJumper and opens
         // %LocalAppData%\velopack\velopack_PuddleJumper.log (#226): its WindowsVelopackLocator does both when the install folder is not writable.

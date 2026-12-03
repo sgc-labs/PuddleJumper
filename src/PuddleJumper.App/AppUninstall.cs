@@ -112,7 +112,7 @@ internal static partial class AppUninstall
         // "/passive" is Windows Installer's progress bar with nothing to answer: the person has already said yes twice (this app's question and
         // Windows' permission), so the installer's own "Are you sure you want to uninstall this product?" is not asked a third time. It is not
         // the silent switch: the elevation is the same, and the progress bar stays so the person sees it working. With the progress-only window the "files in use"
-        // question is not asked either (not run on a real install yet: #226); the app ends at once after starting this, so its own files are
+        // question is not asked either, and Cancel is hidden (seen in a VM: #226); the app ends at once after starting this, so its own files are
         // not held. "/norestart" means Windows Installer never restarts the PC by itself: a result of 3010 (restart needed)
         // is left for Windows to say. The app does not wait for the installer, so it never sees an exit code (3010 or 1602, cancelled): the
         // installer carries on after the app has ended, and a cancelled removal leaves the app installed for the person to open again.
