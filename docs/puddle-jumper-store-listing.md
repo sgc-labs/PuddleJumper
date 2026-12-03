@@ -4,7 +4,8 @@
 
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
-- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's tool is called Snowflake, and a listing named for it could look official); "Snowflake proxy" appears in the descriptions only to say what the program runs. `[owner to confirm]`
+- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's technology is called Snowflake, and a listing named for it could look official); each description may say "Snowflake" once, in the sentence that says what Puddle Jumper is (the same sentence as in the app's README and About). `[owner to confirm]`
+- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Puddle Jumper is helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
 ---
@@ -23,19 +24,20 @@ Help people in censored countries reach the internet, from your Windows PC.
 
 ## Short description (about 250 characters)
 
-Runs a Tor Snowflake proxy on your PC so people whose internet is censored can connect through you. One button to set up, one sentence to say what it is doing, a tray icon, and one button to remove it. Free software. Not made by the Tor Project.
+Lets people in countries that block the open internet connect to the Tor network through your PC, using Tor's Snowflake technology. One button to set up, one sentence to say what it is doing, a tray icon, and one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
-Puddle Jumper helps people in countries that block Tor. It runs a Snowflake proxy on your Windows PC: a small program from the Tor Project that lets someone whose internet is censored connect through your connection for a little while, then move on. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
+Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC, for a little while each, then move on. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
 **What you get**
 
-- One button sets the proxy up. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
-- One sentence, in the window and in the tray, says what the proxy is doing and what to press if something is wrong.
-- Start, Pause and Continue, in the window and the tray menu.
+- One button, **Set up**, gets it going. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
+- One sentence, in the window and in the tray, says what Puddle Jumper is doing and what to press if something is wrong.
+- **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
+- It keeps sharing in the background after you close the window, and the tray icon stays.
 - Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and pausing while your PC runs on battery.
-- One button removes the proxy and what it set up.
+- One button, **Remove Puddle Jumper...** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app...** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
 **What it shares, and with whom**
@@ -47,7 +49,7 @@ Puddle Jumper helps people in countries that block Tor. It runs a Snowflake prox
 
 **Safety**
 
-The proxy runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does a short list of fixed jobs (set up, change settings, remove, and one for country lists that this version does not use) and nothing else, and puts things back if a job fails. The proxy program is built from the Tor Project's proxy library, unchanged, and Puddle Jumper installs only the program whose SHA-256 it was built with.
+Sharing runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does a short list of fixed jobs (set up, change settings, remove, and add or update the list of countries) and nothing else, and puts things back if a job fails. The sharing program is built from the Tor Project's own library, unchanged, and Puddle Jumper installs only the program whose SHA-256 it was built with.
 
 **This version**
 
@@ -61,7 +63,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project. Tor and Sno
 
 ## Tags / keywords
 
-censorship, privacy, Tor, proxy, open source, volunteer, internet freedom, tray, Windows
+censorship, privacy, Tor, open source, volunteer, internet freedom, tray, Windows
 
 ("Snowflake" is left out of the tags on purpose, above.)
 
@@ -105,7 +107,7 @@ The long description repeats the release notes, so the sources are in the table 
 
 | Fact | Source |
 |---|---|
-| "Fixed jobs ... one for country lists that this version does not use" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); a search of `src\PuddleJumper.App` finds nothing that starts the geoip job, and `BundledGeoIpPin` is null |
+| "Fixed jobs ... add or update the list of countries" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
 | Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:28`; `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
