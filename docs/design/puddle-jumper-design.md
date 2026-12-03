@@ -246,8 +246,8 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, countries could not be checked | 61 | 58 | the same |
 | Settings, list of countries old | 61 | 58 | the same |
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 90 | 88 | the same |
-| Setup notice | 86 | 86 | "Exactly what is shared" (the full account, 187 words) |
-| About | 34 | 32 | "Legal, and what is shared" (153 words, including what Snowflake is) |
+| Setup notice | 90 | 90 | "Exactly what is shared" (the full account, 187 words) |
+| About | 54 | 54 | "Legal, and what is shared" (153 words, including what Snowflake is) |
 | Remove sharing question | 28 | 23 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
@@ -326,15 +326,15 @@ Headline is at most five words; the line is at most eight; the button is the one
 | Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network does not limit who can connect. |
 | Paused by you | ring | Paused | Continue when you are ready. | Continue sharing | Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself. |
 | Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | none | none |
-| Paused, data limit used | ring | Paused for now | The data limit is used up. | none | It continues by itself when a new period starts. |
+| Paused, data limit used | ring | Paused for now | The data limit is used up. | none | It continues by itself: at midnight if the limit is spread across the month, or when a new period starts. |
 | Switched off | ring | Switched off | Switch it on to share again. | Switch sharing on | Windows asks for your permission first. |
-| Did not stay on | diamond | Did not stay on | Start it again. | Start sharing | If this keeps happening, open About and press Save a support report. |
-| Not running | diamond | Not running | Start it to share again. | Start sharing | If this keeps happening, open About and press Save a support report. |
+| Did not stay on | diamond | Did not stay on | Start it again. | Start sharing | If this keeps happening, open About and press Save a record for troubleshooting. |
+| Not running | diamond | Not running | Start it to share again. | Start sharing | If this keeps happening, open About and press Save a record for troubleshooting. |
 | Warning, with people | triangle | Helping 3 people | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
 | Warning, none | triangle | Sharing, with a warning | New people cannot connect just now. | Pause sharing | A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection. |
 | Ready, stricter network | circle | Ready to share | Your network limits who you can help. | Pause sharing | Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault. |
 | Helping, stricter network | circle | Helping 3 people | Your network limits who you can help. | Pause sharing | The same note. |
-| Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you. |
+| Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you. |
 | Unknown state | diamond | Needs an update | Update Puddle Jumper. | none | This version does not know what Puddle Jumper reported. |
 
 Figures. "Today" and "Since 1 Dec" (the date the period started; "This period" when there is none) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections that finished, and the data that passed through." The footer's "Updated 10:42 AM" is the time of the reading, to the minute, in the clock Windows is set to ("10:42" on a 24-hour clock); never with seconds.
@@ -362,7 +362,7 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 |  |------------------------------------------------| |
 |  | [off] Limit speed                 [ 20 ] Mbit/s (i)|
 |  |------------------------------------------------| |
-|  | [on ] Pause on battery                           | |
+|  | [on ] Pause on battery                           | |  <- only when Windows reports a battery
 |  +------------------------------------------------+ |
 |  Privacy                                            |
 |  | [on ] Keep logs                               (i)|
@@ -377,13 +377,13 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 +----------------------------------------------------+
 ```
 
-The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it). The sub-rows (the month's start day, Spread it across the month, the notes, Delete logs) are indented by a spacer that grows with the text size, so they stay under their label at every size up to 225%.
+The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it). The sub-rows (the month's start day, Spread it across the month, the notes, Delete logs) are indented by a spacer made the way the switch is made (a 44-wide part that grows with the text, and the 14 gap after it, which does not), so the words of a sub-row start where the words of the switch above start; `TextScaleLayoutTests` measures it at 100%, 125%, 150%, 200% and 225%.
 
 The glyph is a toggle that a screen reader says is expanded or collapsed (it has the expand and collapse pattern, not the toggle one), and open is shown by a shape and not by colour alone: a closed glyph is an "i" in a thin ring, an open one is a cross in a thick ring. The tests press it with the keyboard.
 
 Every box is named by its visible label first, so a screen reader and a voice command say what is on screen: "Limit people at once, how many", "Limit data each month, in gigabytes, sent and received together", "Month starts on day" (labelled by the text beside it) and "Limit speed, in megabits a second".
 
-Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbit/s; Pause on battery; Privacy; Keep logs; Delete logs…; Countries; Country counts, On (or Off, or Checking…); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Cancel; Save.
+Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbit/s; Pause on battery (only on a PC with a battery, see below); Privacy; Keep logs; Delete logs…; Countries; Country counts, On (or Off, or Checking…); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Cancel; Save.
 
 Lines on show only while they apply (rule 6 in section 10), each in the row it is about:
 
@@ -391,7 +391,7 @@ Lines on show only while they apply (rule 6 in section 10), each in the row it i
 |---|---|
 | Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
 | Treat this limit as a guide: it has not been measured. | the speed limit is on |
-| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: It stops for the rest of the day after a thirtieth of the monthly amount, until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
+| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After a thirtieth of the monthly amount is used, it stops until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
 | Close and reopen Settings to try again. | the countries could not be checked |
 | No list of countries, so people are not counted by country. | there is no list and no button to add one |
 | The list of countries could not be read. | the list is damaged |
@@ -407,16 +407,20 @@ Behind the glyphs (all closed):
 | Spread it across the month | So the monthly amount is not used up in the first days: each day gets a thirtieth of it. |
 | Limit speed | What a megabit a second is, that the limit is a Windows rule for Puddle Jumper's own program so the rest of the internet is not slowed, and that it has not been measured, so treat it as a guide (the whole `SpeedNoteText`). |
 | Keep logs | What the logs are and are not, what is lost with them off and what is not (the whole `LogsNoteText`). |
-| Country counts | Whether counts are on and why, the date of the list, that counts are not shown yet, and what the button does, including that sharing stops for a moment. |
+| Country counts | Whether counts are on and why, the date of the list, that the main window shows the countries once there are some, and what the button does, including that sharing stops for a moment. |
 
 The same sentences as help text (for a screen reader) stay on the controls; the removal buttons' help text keeps "Asks you to confirm … Windows asks your permission first". Problems (a number out of range, a failed save) appear in the existing read-only error box above the footer, with a live setting, not in a dialog. A permission that was not given says "Windows did not get your permission, so nothing was changed." (it is said when the helper did not start, which is also what happens when Windows refused).
 
-Delete logs asks first and says what is deleted and that the totals are not. When other things in the window were changed, the question also says "Your other changes in this window are saved with it", because they are.
+Delete logs asks first and says what is deleted and that the totals are not. When other things in the window were changed, the question also says "Your other changes in this window are saved with it", because they are. Turning Keep logs off is not "another change": it is why the button is there, so a person who has only done that is not told so. A test presses the button after turning logs off in a window that started with them on.
 
-Two strips sit above the footer, outside the scrolling part, so that neither is out of sight:
+**Pause on battery is shown only when Windows reports a battery** (#253): `GetSystemPowerStatus` says "no system battery" for a desktop PC, and the choice is then hidden, together with its divider, so a desktop is not asked about something that cannot happen. Anything else, and every failure or "unknown" answer, shows it (nothing is hidden on a guess; a UPS that Windows reports as a battery counts as one, and pausing on it is right). Hiding it never changes what is saved: the setting stays as it is, a drive moved to a laptop still pauses on battery, and saving from a desktop leaves it alone. It is read each time the window opens, so a PC that gains or loses a battery follows. The setup notice's account of what it starts with leaves "paused while this PC runs on battery" out, and says "change all three", on a PC that has no battery, and says it as before otherwise (`Wording.DefaultsFor`); the release notes say the choice is shown only on a PC that has a battery. The tests run both with a battery and without one.
 
-- **Updated while it was open.** When Puddle Jumper is replaced by an update while Settings is open, the window says "Puddle Jumper was updated while it was open. Open the new version to make changes." with one button, "Open the new version". The text is announced and the keyboard goes to the button. The check is made when the window opens and again before each change (Save, Remove, Remove Puddle Jumper, the list of countries, Update sharing), off the window's thread, and "not sure" is never "replaced". The main window does the same before Set up and Switch sharing on; Start, Pause and Continue are not stopped, because they do not use the helper of this copy and pausing is a safety action.
-- **Update sharing.** When the sharing program in use is not the one that comes with this version (an update is ready, or an update was cut short), the window says so and shows one button, "Update sharing"; nothing is shown when it is up to date, not set up, or could not be told. The question first says that it takes a few seconds, that anyone Puddle Jumper is helping reconnects, and that if sharing is paused it runs for up to 30 seconds before it is paused again (the service is stopped to replace the program and started again, and a pause is only kept in memory, so it runs until it has answered and is paused again, at most the 30 second start limit), then that settings and totals are kept and that Windows asks next. It runs the helper's `snowflake-update` operation with the account (`userSid`) and nothing else, and looks again afterwards: the strip goes only when the program in use is the new one.
+The facts a person needs to know about a setting are also in its control's help text, so the one control the keyboard lands on says them: the speed limit is a guide (on the switch and the box, and said when it is switched on), that the speed could not be read (on the greyed switch), and why country counts are off or old (on the "i" of that row, and said when it appears). Each test says the sentence is in the help text.
+
+Three strips sit above the footer, outside the scrolling choices, so that none is out of sight. They share the two fifths of the window's tallest height (`StripsShare`) and scroll inside it when they are taller, so at the biggest text on a small screen the choices keep at least 200 device-independent pixels (a test holds it on three screen sizes at 100% to 225%; before this, all three on show left 17):
+
+- **Updated while it was open.** When Puddle Jumper is replaced by an update while Settings is open, the window says "Puddle Jumper was updated while it was open. Open the new version to make changes." with one button, "Open the new version". The text is announced and the keyboard goes to the button, unless the check finished by itself while the person was typing in a box (they are not pulled out of it: the notice is announced and Tab gets to the button). The check is made when the window opens and again before each change (Save, Remove, Remove Puddle Jumper, the list of countries, Update sharing), off the window's thread, and "not sure" is never "replaced". The main window does the same before Set up and Switch sharing on; Start, Pause and Continue are not stopped, because they do not use the helper of this copy and pausing is a safety action.
+- **Update sharing.** When the sharing program in use is not the one that comes with this version (an update is ready, or an update was cut short), the window says so and shows one button, "Update sharing"; nothing is shown when it is up to date, not set up, or could not be told. The question first says that it takes a few seconds, that anyone Puddle Jumper is helping reconnects, and that if sharing is paused it runs for up to 30 seconds before it is paused again (the service is stopped to replace the program and started again, and a pause is only kept in memory, so it runs until it has answered and is paused again, at most the 30 second start limit), then that settings and totals are kept and that Windows asks next. It runs the helper's `snowflake-update` operation with the account (`userSid`) and nothing else, and looks again afterwards: the strip goes only when the program in use is the new one, and then the window says "Sharing is up to date." in the note line above the footer (a progress window says it too, but it is gone once closed; nothing is said when the look finds it is still not the new one).
 
 ### 11.3 Setup notice
 
@@ -431,26 +435,27 @@ Two strips sit above the footer, outside the scrolling part, so that neither is 
 |  the Tor Project's servers and servers run by       |
 |  Google and BlackBerry. What they send passes       |
 |  through, and Puddle Jumper does not show it to you.|
-|  Up to 10 at once, with no data or speed limit. It  |
-|  starts with Windows. Pause or remove it any time.  |
-|  Windows will ask for your permission next.         |
+|  Up to 10 people can use it at once, with no data   |
+|  or speed limit. It starts with Windows. Pause or   |
+|  remove it any time. Windows will ask for your      |
+|  permission next.                                   |
 |  Exactly what is shared v                           |  <- closed
 +----------------------------------------------------+
 |                           [ Cancel ]  [ Set up ]    |
 +----------------------------------------------------+
 ```
 
-On show (four lines, 86 words including the band and the buttons; the words are `SetupNotice.Lines` in `Wording.cs`, read by the window and by the mock-up):
+On show (four lines, 90 words including the band and the buttons; the words are `SetupNotice.Lines` in `Wording.cs`, read by the window and by the mock-up):
 
 1. Set up Puddle Jumper?
 2. People whose internet is censored will connect through this PC.
 3. They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.
-4. Up to 10 at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.
+4. Up to 10 people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.
 5. Windows will ask for your permission next.
 
 Behind "Exactly what is shared" (closed; the whole of the earlier notice, in the same words, so nothing is lost): the six paragraphs are the strings of `SetupNotice.Paragraphs` in `Wording.cs`, read from there by the window and by the mock-up, and a test holds every fact in them. The words in `Wording.cs` are the verified ones (for example that Puddle Jumper is not made by the Tor Project, and that removing it is "Remove Puddle Jumper"); this document does not repeat them.
 
-Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.") and Set up (the main button; its help text is the question and every line above, so a screen reader reads them with it; the window's description is the same). The consent is not reduced: line 3 says the address is visible, to whom, and that the data is not seen; line 4 says the number, that nothing caps data or speed, the start with Windows and that it can be paused or removed; line 5 says Windows asks next; and the disclosure carries the whole account. The "10" in line 4 is the default people limit and is read from it, not typed, and a test holds "no data limit" and "no speed limit" against what the setup really sends (no monthly cap, no speed value). The band's mark is for the eye only (it has no automation peer), so a screen reader does not read its long description at the top of a question about consent.
+Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.") and Set up (help text "Sets up Puddle Jumper. Windows asks for your permission next."). The question and the lines above are the window's description and are announced as the window opens, so a screen reader says them once, before any button, rather than at every button. **Neither button is the window's default, and the keyboard starts on the question, not on Set up**: an Enter pressed (or held) before anything is read agrees to nothing, which a consent must not allow. Tab goes on through "Exactly what is shared" to Cancel and then Set up, and Enter on a button does what its label says (both accept Enter), as Space and a click do; Esc cancels. The tests press Enter on opening and check nothing is agreed, then Tab to Set up, press Enter and check it is. The consent is not reduced: line 3 says the address is visible, to whom, and that the data is not seen; line 4 says the number, that nothing caps data or speed, the start with Windows and that it can be paused or removed; line 5 says Windows asks next; and the disclosure carries the whole account. The "10" in line 4 is the default people limit and is read from it, not typed, and a test holds "no data limit" and "no speed limit" against what the setup really sends (no monthly cap, no speed value). The band's mark is for the eye only (it has no automation peer), so a screen reader does not read its long description at the top of a question about consent.
 
 ### 11.4 Setup progress
 
@@ -473,19 +478,22 @@ Working: the step as the helper reports it, in one sentence, and the bar; no but
 |                   Puddle Jumper                     |
 |                    Version 0.9.0                    |
 +====================================================+
-|   Shares a little of this PC's internet with        |
-|   people whose own is censored.                     |
+|   Lets people whose internet is censored            |
+|   connect through this PC.                          |
 |        Licence   Source code   Other software       |  <- quiet buttons
-|              [ Save a support report ]              |
+|        [ Save a record for troubleshooting ]        |
+|   A text file of what Puddle Jumper changed on      |
+|   this PC, and when, to give to someone helping     |
+|   you. Nothing is sent.                             |
 |        Legal, and what is shared v                  |  <- closed
 +----------------------------------------------------+
 |                                        [ Close ]    |
 +----------------------------------------------------+
 ```
 
-Exact copy on show: Puddle Jumper; Version 0.9.0; "Shares a little of this PC's internet with people whose own is censored."; Licence; Source code; Other software; Save a support report; Legal, and what is shared; Close.
+Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "A text file of what Puddle Jumper changed on this PC, and when, to give to someone helping you. Nothing is sent." (issue #252: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Legal, and what is shared; Close.
 
-Behind "Legal, and what is shared": the copyright and no-warranty line, the "People you help can see this PC's network address…" account (the same two sentences as the setup notice's disclosure), what Snowflake is ("Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project."; About and the setup notice are the only windows that name Snowflake, and `PjVocabularyTests` holds that), and "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." Opening it never pushes Close off the screen: the window scrolls, and a window that grows after it opens is moved up so its footer stays within the work area (`ScrollAccess.KeepInView`). The buttons' help text (what each opens) stays; the accessible name of Licence stays "Licence: the GNU General Public License, version 3 or later" and of Save a support report keeps "a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it". The save box opens in Documents.
+Behind "Legal, and what is shared": the copyright and no-warranty line, the "People you help can see this PC's network address…" account (the same two sentences as the setup notice's disclosure), what Snowflake is ("Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project."; About and the setup notice are the only windows that name Snowflake, and `PjVocabularyTests` holds that), and "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." Opening it never pushes Close off the screen: the window scrolls, and a window that grows after it opens is moved up so its footer stays within the work area (`ScrollAccess.KeepInView`). The buttons' help text (what each opens) stays; the accessible name of Licence stays "Licence: the GNU General Public License, version 3 or later" and of Save a record for troubleshooting keeps "a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it". The save box opens in Documents.
 
 ### 11.6 Confirm dialogs
 
@@ -502,7 +510,7 @@ Behind "Legal, and what is shared": the copyright and no-warranty line, the "Peo
 +----------------------------------------------------+
 ```
 
-The safe choice is the primary button and holds the keyboard: Enter and Escape both press it. The two buttons say what they do, never Yes and No.
+The safe choice is the primary button and holds the keyboard: Enter and Escape both press it. The two buttons say what they do, never Yes and No. The question and its line are the window's description and are announced as it opens (polite), and the buttons carry only a short help text of their own ("Goes ahead." on the one that does it, "Changes nothing." on the other, unless the copy says something else), so a screen reader hears the question once, not again at each button. Every confirmation in `ConfirmCopies.All`, the new ones included (Update sharing, Open the new version, and Delete logs with other changes saved with it), goes through the size, fit and look checks: its own word budget in section 10, nothing clipped at 225% on three screens, and drawn in light and dark.
 
 | Dialog | Question | Line | Learn more | Buttons |
 |---|---|---|---|---|
@@ -603,7 +611,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 - **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box. As applied (#230, #244): the budget is counted by state in the real window, the facts a person needs are on show while they apply, the boxes are named by their labels, and the two strips above the footer are in (see 11.2).
 - **SetupNoticeWindow.** Band, the four lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
 - **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").
-- **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a support report secondary; the legal text behind a disclosure.
+- **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a record for troubleshooting secondary; the legal text behind a disclosure.
 - **ConfirmWindow.** Question, one line, Learn more, two buttons with the safe one primary and holding Enter and Escape.
 - **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `AppShell.ClosedToTrayNote`).
 - **Installer.** Replace `tools/PjPack/InstallerReadme.txt` with the copy in 11.8 and update the tests that assert it.
