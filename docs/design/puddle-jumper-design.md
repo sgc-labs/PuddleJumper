@@ -36,7 +36,7 @@ The shared library holds no app's mark: each app passes its own mark to the band
 
 ## 3. Colour
 
-All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one dictionary swap changes every window. There are three dictionaries with the same keys: `BrandLight.xaml`, `BrandDark.xaml` and `BrandHighContrast.xaml`. `BrandTheme.Follow` swaps them when Windows' theme or high contrast changes.
+All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one dictionary swap changes every window. There are three dictionaries with the same keys: `BrandLight.xaml`, `BrandDark.xaml` and `BrandHighContrast.xaml`. `BrandTheme.Follow` puts the current set at the top level of the application's resources and swaps it there when Windows' theme or high contrast changes (a swap inside the dictionary loaded from `Brand.xaml` is not told to windows that are already open, so it is not used; a test with a real application and an open window checks dark, high contrast and light).
 
 | Token | Light | Dark | High contrast |
 |---|---|---|---|
