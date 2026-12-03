@@ -79,7 +79,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Sentence or fact | Source |
 |---|---|
 | What Puddle Jumper is (the opening sentence); no ports, relay or browser needed | `src\PuddleJumper.App\README.md` (opening); `Wording.cs` `SharingNotice.What` (the same sentence in the window shown before Set up; About says a shorter one, `AboutWindow.Sentence`); the Tor Project's proxy README ("standalone (not browser-based)", `proxy/README.md` in the library) |
-| Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml:69-70` (behind Legal, and what is shared), `docs\decisions.md` |
+| Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml:69-71` (behind Legal, and what is shared), `docs\decisions.md` |
 | Unsigned; SmartScreen and Smart App Control behaviour | #98 (checked 1 Dec 2026 against Microsoft's pages); to be re-tested with a downloaded copy (#60) |
 | Set up with one button, Windows' prompt, app never elevated | `MainWindow.xaml.cs` `SetUpWithHelper`; `RunAsHelperStarter` (`runas`) |
 | One sentence; the tray shapes; colour never the only signal | `SnowflakeSummary.cs`; `TrayModel.cs`; #170 comment (circle, ring, triangle, diamond); `MainWindow.xaml.cs` (screen-reader names) |
@@ -109,4 +109,4 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Speed limit is a Windows policy; not measured | `WindowsSpeedLimits.cs`; #125 last comments |
 | One proxy per PC, named Midway | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
-| Licence and source | `LICENSE`; `AboutWindow.xaml.cs:31-37`; `THIRD-PARTY-NOTICES.md` |
+| Licence and source | `LICENSE`; `AboutWindow.xaml.cs:34-40`; `THIRD-PARTY-NOTICES.md` |

@@ -59,13 +59,14 @@
                              AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                              Visibility="Collapsed" />
 
-                    <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, and that this is not the Tor Project's. Closed until
-                         the person opens it. -->
+                    <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
+                         notice that names it), and that this is not the Tor Project's. Closed until the person opens it. -->
                     <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center"
                               AutomationProperties.Name="Legal, and what is shared">
                         <StackPanel>
                             <TextBlock x:Name="ALegal" Style="{DynamicResource Brand.Style.Text.Caption}" />
                             <TextBlock x:Name="AShare" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
+                            <TextBlock x:Name="ASnowflake" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
                             <TextBlock x:Name="ANotAffiliated" Style="{DynamicResource Brand.Style.Text.Caption}" Margin="0,8,0,0"
                                        Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
                         </StackPanel>

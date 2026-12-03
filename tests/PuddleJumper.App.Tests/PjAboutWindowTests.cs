@@ -371,10 +371,20 @@ public sealed class PjAboutWindowTests
         Assert.Equal("Legal, and what is shared", w.ASmallPrint.Header);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
-        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ANotAffiliated.IsVisible);
+        Assert.True(w.ALegal.IsVisible && w.AShare.IsVisible && w.ASnowflake.IsVisible && w.ANotAffiliated.IsVisible);
         // the notice GPL-3.0 asks for, who sees the address, where the data goes and who made it: all of it, in the words it had
         Assert.Equal(PjAbout.LegalText, w.ALegal.Text);
         Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
+        // what Snowflake is, in our own words, and whose it is: the one paragraph in About that names it, before the line that says it is not affiliated
+        Assert.Equal(PjAbout.SnowflakeText, w.ASnowflake.Text);
+        Assert.Contains("Snowflake is technology from the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
+        Assert.Contains("through volunteers' computers", w.ASnowflake.Text, StringComparison.Ordinal);
+        Assert.Contains("not made by or endorsed by the Tor Project", w.ASnowflake.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("official", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("proxy", w.ASnowflake.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.True(PuddleJumper.App.AboutWindow.SnowflakeText.Split(' ').Length <= 34, "a short paragraph");
+        System.Windows.Controls.StackPanel print = (System.Windows.Controls.StackPanel)w.ASmallPrint.Content;
+        Assert.True(print.Children.IndexOf(w.AShare) < print.Children.IndexOf(w.ASnowflake) && print.Children.IndexOf(w.ASnowflake) < print.Children.IndexOf(w.ANotAffiliated));
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
@@ -388,12 +398,52 @@ public sealed class PjAboutWindowTests
     {
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
-        System.Windows.Controls.Primitives.ToggleButton header = (System.Windows.Controls.Primitives.ToggleButton)w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint);
-        Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab; Space or Enter opens it
-        Assert.Equal("Legal, and what is shared", UIElementAutomationPeer.CreatePeerForElement(header).GetName());
+        Sgc.Shell.Design.DisclosureHeader header = Assert.IsType<Sgc.Shell.Design.DisclosureHeader>(w.ASmallPrint.Template.FindName("AHeader", w.ASmallPrint));
+        Assert.True(header.Focusable && header.IsTabStop);             // a stop for Tab
+        AutomationPeer peer = UIElementAutomationPeer.CreatePeerForElement(header);
+        Assert.Equal("Legal, and what is shared", peer.GetName());
         Assert.Equal("Legal, and what is shared", System.Windows.Automation.AutomationProperties.GetName(w.ASmallPrint));
-        header.IsChecked = true;                                       // what Space does
+        // a screen reader is told expanded or collapsed (not on or off), and it follows the window
+        System.Windows.Automation.Provider.IExpandCollapseProvider state = (System.Windows.Automation.Provider.IExpandCollapseProvider)peer.GetPattern(PatternInterface.ExpandCollapse)!;
+        Assert.Null(peer.GetPattern(PatternInterface.Toggle));
+        Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, state.ExpandCollapseState);
+        _ = header.Focus();
+        Assert.True(Looks.Press(w, System.Windows.Input.Key.Space));   // the real key: it opens the small print, and does not press Close
         Assert.True(w.ASmallPrint.IsExpanded);
+        Assert.True(w.IsVisible);
+        Assert.Equal(System.Windows.Automation.ExpandCollapseState.Expanded, state.ExpandCollapseState);
+        Assert.True(Looks.Press(w, System.Windows.Input.Key.Enter));   // Enter closes it again; it does not press Close either, though Close is the window's default button
+        Assert.False(w.ASmallPrint.IsExpanded);
+        Assert.True(w.IsVisible);
+        Assert.Equal(System.Windows.Automation.ExpandCollapseState.Collapsed, state.ExpandCollapseState);
+        w.Close();
+    });
+
+    [Fact]
+    public void OpeningTheSmallPrintNeverPushesCloseOffTheScreen() => Sta.Run(() =>
+    {
+        // a screen 700 tall that is not there, with About sitting low on it: the small print adds height, and the window moves up to make room for it
+        Rect screen = new(-10000, -10000, 1000, 700);
+        using IDisposable area = Sgc.Shell.ScrollAccess.UseWorkArea(_ => screen);
+        PjAbout w = About();
+        w.MaxHeight = screen.Height - 40;   // what FitToScreen makes of the real screen's height: never taller than the screen, scrolling inside it instead
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.ShowActivated = false;
+        w.Left = screen.Left;
+        w.Top = screen.Top + 50;
+        w.Show();
+        w.UpdateLayout();
+        double closedHeight = w.ActualHeight;
+        w.Top = screen.Bottom - closedHeight - 10;   // sitting low on the screen, with a little room under it
+        Assert.True(w.Top + closedHeight <= screen.Bottom + 0.5, "closed, it fits: " + closedHeight);
+        w.ASmallPrint.IsExpanded = true;
+        w.UpdateLayout();
+        Assert.True(w.ActualHeight > closedHeight, "the small print adds height");
+        Rect close = w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize));
+        double closeBottom = w.Top + (w.ActualHeight - w.RenderSize.Height) + close.Bottom;   // the window's own frame above the content, then Close inside it
+        Assert.True(w.Top + w.ActualHeight <= screen.Bottom + 0.5, "the window ends at " + (w.Top + w.ActualHeight) + " on a screen that ends at " + screen.Bottom);
+        Assert.True(closeBottom <= screen.Bottom + 0.5, "Close ends at " + closeBottom);
+        Assert.True(w.Top >= screen.Top - 0.5);
         w.Close();
     });
 
@@ -410,12 +460,60 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheTitleBarIsColouredAndTheWindowKeepsItsTitleForTheTaskbarAndScreenReaders() => Sta.Run(() =>
+    public void TheTitleBarIsColouredInTheBrandsSurfaceWithItsTextHiddenAndTheWindowKeepsItsTitleForTheTaskbarAndScreenReaders() => Sta.Run(() =>
     {
+        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
+        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);   // takes any Windows as one that can colour a title bar, and tells what is set
         PjAbout w = About();
-        Assert.Equal("About Puddle Jumper", w.Title);                // the band says the name; the title bar's text is drawn in the bar's colour, the title stays
+        Assert.Equal("About Puddle Jumper", w.Title);                // the banner says the name; the title bar's text is drawn in the bar's colour, the title stays
         Looks.ShowOutOfSight(w);
         Assert.Equal("About Puddle Jumper", w.Title);
+        IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        Assert.NotEqual(IntPtr.Zero, handle);
+        int Value(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Value(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // the banner's dark surface
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Value(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));      // the title's colour is the bar's: not seen, still there
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Edge, Value(Sgc.Shell.Design.BrandTitleBar.AttributeBorderColor));
+        Assert.Equal(1, Value(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenHighContrastIsSwitchedWhileAboutIsOpenItsTitleBarGoesBackToWindowsOwnColoursAndComesBack() => Sta.Run(() =>
+    {
+        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
+        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);
+        using IDisposable off = Sgc.Shell.Contrast.Force(false);
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        int Last(int attribute) => set.Last(s => s.Window == handle && s.Attribute == attribute).Value;
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
+        using (Sgc.Shell.Contrast.Force(true))
+        {
+            SettingChanged(w, nameof(SystemParameters.HighContrast));
+            Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));   // Windows' own
+            Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Default, Last(Sgc.Shell.Design.BrandTitleBar.AttributeTextColor));
+            Assert.Equal(0, Last(Sgc.Shell.Design.BrandTitleBar.AttributeUseImmersiveDarkMode));
+        }
+        SettingChanged(w, nameof(SystemParameters.HighContrast));
+        Assert.Equal(Sgc.Shell.Design.BrandTitleBar.Surface, Last(Sgc.Shell.Design.BrandTitleBar.AttributeCaptionColor));
+        w.Close();
+    });
+
+    [Fact]
+    public void WhereWindowsCanColourATitleBarItTookEveryColourAboutAskedFor() => Sta.Run(() =>
+    {
+        if (Environment.OSVersion.Version.Build < 22000) { return; }   // Windows 10: there is no title bar colour to set, and Windows answers that it does not know the attribute
+        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
+        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);
+        using IDisposable off = Sgc.Shell.Contrast.Force(false);
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        (IntPtr Window, int Attribute, int Value, int Result)[] mine = [.. set.Where(s => s.Window == handle)];
+        Assert.Equal(4, mine.Length);                       // dark mode, caption, text and border
+        Assert.All(mine, s => Assert.Equal(0, s.Result));   // what Windows answered: S_OK for each, so the numbers are attributes it knows
         w.Close();
     });
 

@@ -8,8 +8,9 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper is one thing to the person (issue #218): it is what shares, and "the proxy" is never a second thing in any text they read.
-/// "Snowflake" is said once, in the sentence that says what the app is (About, the setup notice and the README). Code, comments and the
-/// developer documents keep their own words; these tests read only what a person reads.
+/// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's small print,
+/// the paragraph that says what Snowflake is. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
+/// own words; these tests read only what a person reads.
 /// </summary>
 public sealed class PjVocabularyTests
 {
@@ -28,6 +29,7 @@ public sealed class PjVocabularyTests
     private static IEnumerable<string> Sentences()
     {
         yield return SharingNotice.What;
+        yield return AboutWindow.SnowflakeText;
         yield return SharingNotice.Address;
         yield return SharingNotice.Data;
         yield return PauseNotes.PauseHelp;
@@ -111,18 +113,66 @@ public sealed class PjVocabularyTests
     [Fact]
     public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIs()
     {
-        // allowed: the one sentence (and the data sentence that names the Tor Project's server) in About and the setup notice; nowhere in a window's own controls
+        // allowed: the setup notice, and About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server); nowhere in a window's own controls
         foreach ((string file, string value) in XamlTexts())
         {
+            if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml") { continue; }
             Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
         }
-        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, SetupNotice.What, .. SetupNotice.Paragraphs];
+        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs];
         foreach (string sentence in Sentences())
         {
             if (sentence.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
         }
         Assert.Contains("Snowflake", SharingNotice.What, StringComparison.Ordinal);
+        Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
     }
+
+    /// <summary>Everything a person or a screen reader reads in a window, shown or behind a closed disclosure: text, labels, accessible names and help.</summary>
+    private static IEnumerable<string> WindowTexts(System.Windows.Window w)
+    {
+        foreach (System.Windows.DependencyObject d in Looks.Walk(w))
+        {
+            switch (d)
+            {
+                case System.Windows.Controls.TextBlock t: yield return t.Text; break;
+                case System.Windows.Controls.TextBox b: yield return b.Text; break;
+                case System.Windows.Controls.ContentControl { Content: string s }: yield return s; break;
+                case Sgc.Shell.Design.StatusHero h: yield return h.Headline; yield return h.Line; break;
+            }
+            yield return System.Windows.Automation.AutomationProperties.GetName(d);
+            yield return System.Windows.Automation.AutomationProperties.GetHelpText(d);
+        }
+        yield return w.Title;
+    }
+
+    [Fact]
+    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeAndAboutSaysItOnlyBehindItsSmallPrint() => Sta.Run(() =>
+    {
+        System.Windows.Window[] others =
+        [
+            new MainWindow(),
+            new SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0),
+            new ConfirmWindow("Remove sharing?", "Remove sharing", "Keep it"),
+            new Sgc.Shell.ProgressWindow("Puddle Jumper"),
+            .. ConfirmCopies.All.Select(copy => (System.Windows.Window)new ConfirmWindow(copy)),
+        ];
+        foreach (System.Windows.Window w in others)
+        {
+            foreach (string text in WindowTexts(w)) { Assert.False(text.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{w.GetType().Name}: {text}"); }
+            w.Close();
+        }
+        AboutWindow about = new(_ => null, Path.GetTempPath(), () => true);
+        string[] mentions = [.. WindowTexts(about).Where(t => t.Contains("Snowflake", StringComparison.OrdinalIgnoreCase))];
+        Assert.Contains(AboutWindow.SnowflakeText, mentions);
+        foreach (string text in mentions) { Assert.Contains(text, (string[])[AboutWindow.SnowflakeText, SharingNotice.Both]); }   // and the data sentence, which names the Tor Project's server
+        Assert.DoesNotContain("Snowflake", about.AWhat.Text, StringComparison.Ordinal);   // the one sentence on show says "sharing"
+        Assert.False(about.ASnowflake.IsVisible);                                          // closed until the person opens the small print
+        about.Close();
+        SetupNoticeWindow notice = new();
+        Assert.Contains(WindowTexts(notice), t => t.Contains("Snowflake", StringComparison.Ordinal));
+        notice.Close();
+    });
 
     [Fact]
     public void TheAboutWindowAndTheSetupNoticeSayWhatTheAppIsInTheSameWords()

@@ -230,11 +230,11 @@ A hard limit on the words a person can read in a window as it opens: text that i
 | Main, problem | 30 | 29 | Learn more (21 words) |
 | Settings | 60 | 52 | an info glyph beside each setting (79 words) |
 | Setup notice | 60 | 59 | "Exactly what is shared" (the full account, 187 words) |
-| About | 34 | 32 | "Legal, and what is shared" (120 words) |
+| About | 34 | 32 | "Legal, and what is shared" (153 words, including what Snowflake is) |
 | Remove question | 28 | 23 | Learn more (31 words) |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
-| Progress: failed | 20 | 16 | none |
+| Progress: failed | 20 | 10 to 16 | a reason of more than 11 words is shown as one short line, and the whole of it is behind Learn more (up to about 35 words) |
 | Tray menu and note | 48 | 44 | none (a menu) |
 | Installer readme page | 90 | 78 | none (a plain text page) |
 
@@ -404,7 +404,7 @@ Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.")
 +----------------------------------------------------+
 ```
 
-Working: the step as the helper reports it, in one sentence, and the bar; no buttons (nothing the keyboard could do). Done: the Good emblem, "Done", and Close. Failed: the Problem emblem, "It did not finish", "Something went wrong, so the changes were put back. Try again.", and Close (plus a button for the fix, such as Open the download page, as the main button, when the helper offers one). The title bar text is "Puddle Jumper" while it works (the window is also shown for saving settings and for removing, so its title names no one job), then "Puddle Jumper: Done" and "Puddle Jumper: It did not finish", the words of the statement. Where the app holds the family's look the window uses it, and where it does not (Midway and MALP until they take it) the window dresses itself in the same look in the colours Windows asks for.
+Working: the step as the helper reports it, in one sentence, and the bar; no buttons (nothing the keyboard could do). Done: the Good emblem, "Done", and Close. Failed: the Problem emblem, "It did not finish", the reason, and Close (plus a button for the fix, such as Open the download page, as the main button, when the helper offers one). A reason of 11 words or fewer, such as "Something went wrong, so the changes were put back. Try again.", is shown whole. A longer one (the refusals the helper gives are up to about 35 words) is shown as one short true line, "Nothing was changed." or "It may be only part done." (which of the two is read from the run: whether it undid what it had done), with the whole reason behind a closed Learn more; a screen reader is told the whole reason either way, and the loop in `RealAboutProgressTests` holds every real reason and every real step sentence to the window's word budget. The end of a run is always announced: the statement is read with its status, "Finished" or "Not finished" (what ended, not whether something is working), after it is on screen, then the line under it. The halo stands still then, since nothing goes on any more. The title bar text is "Puddle Jumper" while it works (the window is also shown for saving settings and for removing, so its title names no one job), then "Puddle Jumper: Done" and "Puddle Jumper: It did not finish", the words of the statement. Where the app holds the family's look the window uses it, and where it does not (Midway and MALP until they take it) the window dresses itself in the same look in the colours Windows asks for.
 
 ### 11.5 About
 
@@ -426,7 +426,7 @@ Working: the step as the helper reports it, in one sentence, and the bar; no but
 
 Exact copy on show: Puddle Jumper; Version 0.9.0; "Shares a little of this PC's internet with people whose own is censored."; Licence; Source code; Other software; Save a support report; Legal, and what is shared; Close.
 
-Behind "Legal, and what is shared": the copyright and no-warranty line, the "People you help can see this PC's network address…" account (the same two sentences as the setup notice's disclosure), and "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." The buttons' help text (what each opens) stays; the accessible name of Licence stays "Licence: the GNU General Public License, version 3 or later" and of Save a support report keeps "a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it". The save box opens in Documents.
+Behind "Legal, and what is shared": the copyright and no-warranty line, the "People you help can see this PC's network address…" account (the same two sentences as the setup notice's disclosure), what Snowflake is ("Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project."; About and the setup notice are the only windows that name Snowflake, and `PjVocabularyTests` holds that), and "Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." Opening it never pushes Close off the screen: the window scrolls, and a window that grows after it opens is moved up so its footer stays within the work area (`ScrollAccess.KeepInView`). The buttons' help text (what each opens) stays; the accessible name of Licence stays "Licence: the GNU General Public License, version 3 or later" and of Save a support report keeps "a text file to send to whoever is helping you, with no folders, account or computer names or addresses in it". The save box opens in Documents.
 
 ### 11.6 Confirm dialogs
 
@@ -505,7 +505,7 @@ It keeps the one thing that must not be lost: uninstalling the app leaves sharin
 
 `BrandTitleBar.Apply(window, mode, hideTitle)` colours a window's own title bar with the brand surface so it and the band read as one (Windows 11, build 22000 and later; older Windows and high contrast keep Windows' title bar). It sets only colours: the buttons, the keyboard handling (Alt+Space) and the screen reader behaviour are Windows'. With `hideTitle: true` the title bar's text is drawn in the bar's colour for windows whose band already says the name; the window keeps its `Title` for the taskbar and for screen readers.
 
-Used with hide for the main window, the setup notice and About (which have the band or the banner), and without for Settings, the confirm dialogs and the progress window (which have no band, so the title bar shows its title).
+Used with hide for the main window, the setup notice and About (which have the band or the banner), and without for Settings, the confirm dialogs and the progress window (which have no band, so the title bar shows its title). Windows with it follow high contrast switched on or off while they are open (the progress window and About re-apply it).
 
 ## 13. The gallery and the tests
 
@@ -514,6 +514,7 @@ Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Te
 - `DesignGalleryTests` draws every component (`components`), the main window in seven states (`main-states`), Settings with its notes closed and open (`settings`), the other windows (`dialogs`) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
+- `DisclosureTests`: Learn more is an expander a screen reader is told is expanded or collapsed (ExpandCollapse, not a toggle), Enter and Space on it open and close it and never press a window's default button.
 - `WordBudgetTests`: the budgets in section 10.
 - The existing `DependencyRuleTests`, `AssetOwnershipRules` and `WindowLookTests` stay green: the shared library names no app's asset, and the new files are in a subfolder the colour scan of the windows does not read (the colours are tokens by design).
 

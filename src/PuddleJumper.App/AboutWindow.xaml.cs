@@ -27,6 +27,9 @@ public partial class AboutWindow : Window
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
     internal const string ShareText = SharingNotice.Both;
 
+    /// <summary>What Snowflake is, in Puddle Jumper's own words, and whose it is: the Tor Project's, not Puddle Jumper's. Behind the small print, next to the line that says Puddle Jumper is not affiliated with the Tor Project.</summary>
+    internal const string SnowflakeText = "Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project.";
+
     /// <summary>The GNU copy of the licence, opened when LICENSE is not beside the program.</summary>
     internal const string LicenceOnline = "https://www.gnu.org/licenses/gpl-3.0.html";
 
@@ -66,6 +69,7 @@ public partial class AboutWindow : Window
         AWhat.Text = Sentence;
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
+        ASnowflake.Text = SnowflakeText;
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();

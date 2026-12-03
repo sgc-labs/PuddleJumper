@@ -109,7 +109,7 @@ The long description repeats the release notes, so the sources are in the table 
 |---|---|
 | "Fixed jobs ... add or update the list of countries" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
-| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:69-70` (behind Legal, and what is shared); `docs\decisions.md` |
+| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:69-71` (behind Legal, and what is shared); `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |

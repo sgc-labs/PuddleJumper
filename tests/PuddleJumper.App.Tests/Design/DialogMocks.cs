@@ -94,6 +94,7 @@ public partial class AboutMock : UserControl
     {
         InitializeComponent();
         ABanner.Mark = Scenes.Mark(96);
+        ASnowflake.Text = AboutWindow.SnowflakeText;   // the real window's words
         ASmallPrint.IsExpanded = smallPrintOpen;
     }
 }

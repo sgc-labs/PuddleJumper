@@ -38,6 +38,7 @@
                 <StackPanel Width="384">
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Text="Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later." />
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" Text="People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address. What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you." />
+                    <TextBlock x:Name="ASnowflake" Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" />
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Margin="0,8,0,0" Text="Puddle Jumper is not affiliated with the Tor Project. Tor is a trademark of The Tor Project, Inc." />
                 </StackPanel>
             </Expander>
