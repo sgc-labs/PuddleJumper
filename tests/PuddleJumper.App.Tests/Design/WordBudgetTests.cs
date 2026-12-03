@@ -246,17 +246,24 @@ public sealed class WordBudgetTests
         Assert.True(behind >= 60, $"the explanations are not behind the glyphs ({behind} words)");   // the speed and logs notes alone are about 120
     });
 
+    /// <summary>
+    /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit and
+    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons. It is larger than the other windows' because it may not
+    /// leave out a fact a person might refuse over, and it is the true number (docs\design\puddle-jumper-design.md, section 10).
+    /// </summary>
+    private const int SetupNoticeBudget = 86;
+
     [Fact]
-    public void TheSetupNoticeKeepsConsentInThreeShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
     {
         int shown = Shown(BrandMode.Light, new SetupNoticeMock());
-        Assert.InRange(shown, 40, 60);
+        Assert.InRange(shown, SetupNoticeBudget - 8, SetupNoticeBudget);
         Assert.True(Behind(BrandMode.Light, new SetupNoticeMock(), new SetupNoticeMock()) >= 120, "the full account is still there, behind its disclosure");
     });
 
     /// <summary>The real setup notice, laid out and counted: the budget is held by the window the person gets (the same words as the mock-up, which reads them from it).</summary>
     [Fact]
-    public void TheRealSetupNoticeKeepsConsentInThreeShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void TheRealSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
     {
         PuddleJumper.App.SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -266,8 +273,8 @@ public sealed class WordBudgetTests
         w.UpdateLayout();
         int behind = Words(content) - shown;
         w.Close();
-        Assert.True(shown <= 60, $"{shown} words on show in the real setup notice, budget 60");
-        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
+        Assert.True(shown <= SetupNoticeBudget, $"{shown} words on show in the real setup notice, budget {SetupNoticeBudget}");
+        Assert.True(shown >= SetupNoticeBudget - 8, $"{shown} words is too few for the window: a fact a person might refuse over was left out (budget {SetupNoticeBudget})");
         Assert.True(behind >= 120, $"{behind} words behind Exactly what is shared: the account was cut");
     });
 
@@ -285,19 +292,41 @@ public sealed class WordBudgetTests
         return (shown, all - shown);
     }
 
-    [Fact]
-    public void TheRealRemovalQuestionIsHeldToTheDesignsBudgetAndEveryOtherQuestionStaysShort() => Sta.Run(() =>
+    /// <summary>
+    /// The words on show in each real question, as the real window is counted (the question, its line, "Learn more" and two buttons), and the words behind its Learn more, which are
+    /// the budget the design document's section 10 states for it. A question that must say a consequence on its line (who is disconnected, what is deleted, what else is saved, a
+    /// Tor warning shown whole) is longer than eight words, and the number here is the true one: no question meets its budget by leaving a consequence out.
+    /// </summary>
+    private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        (int shown, int behind) = RealConfirm(PuddleJumper.App.ConfirmCopy.RemoveSharing);
-        Assert.True(shown <= 28, $"{shown} words on show in the real removal question, budget 28");
-        Assert.True(shown >= 12);
-        Assert.True(behind >= 20, $"{behind} words behind Learn more: the detail was cut");
-        foreach (PuddleJumper.App.ConfirmCopy copy in PuddleJumper.App.Tests.ConfirmCopies.All)
+        ["Remove sharing"] = (23, 32),
+        ["Remove Puddle Jumper (package)"] = (32, 42),
+        ["Remove Puddle Jumper (installed apps)"] = (42, 40),
+        ["Delete the logs (button)"] = (41, 21),
+        ["Delete the logs (turning logs off)"] = (43, 21),
+        ["Update the list of countries"] = (30, 17),
+        ["Add the list of countries"] = (30, 17),
+        ["Changed number of people"] = (32, 0),
+        ["Tor bridge warning"] = (70, 0),
+        ["Tor unreadable warning"] = (82, 0),
+    };
+
+    [Fact]
+    public void EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow() => Sta.Run(() =>
+    {
+        List<string> measured = [];
+        List<string> wrong = [];
+        foreach (PuddleJumper.App.Tests.ConfirmCopies.Real q in PuddleJumper.App.Tests.ConfirmCopies.Questions)
         {
-            (int s, int b) = RealConfirm(copy);
-            Assert.True(s <= 40, $"{copy.Question}: {s} words on show");          // a question with a consequence on its line is longer than the removal question, and still short
-            Assert.True(b <= 60, $"{copy.Question}: {b} words behind Learn more is an essay");
+            (int shown, int behind) = RealConfirm(q.Copy);
+            measured.Add($"{q.Name}: {shown} on show, {behind} behind");
+            (int budgetShown, int budgetBehind) = QuestionBudgets[q.Name];
+            if (shown > budgetShown || shown < budgetShown - 3) { wrong.Add($"{q.Name} shows {shown} words, budget {budgetShown}"); }   // the budget is the true number: a question that grows or shrinks says so here and in the design
+            if (behind > budgetBehind || behind < budgetBehind - 6) { wrong.Add($"{q.Name} has {behind} words behind Learn more, budget {budgetBehind}"); }
         }
+        Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
+        Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
+        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 28, "the design's removal question stays within 28 words");
     });
 
     [Fact]

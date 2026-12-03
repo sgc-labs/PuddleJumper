@@ -328,7 +328,7 @@ public partial class SettingsWindow : Window
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(DeleteLogsQuestion, "Delete them", "Keep what is there");   // "no" keeps them, as the person had them: the save still goes ahead
+            _form.DeleteKept = Confirm(DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save still goes ahead
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
@@ -471,11 +471,14 @@ public partial class SettingsWindow : Window
     /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
     internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Midway app set up the sharing, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
 
+    /// <summary>What is asked before the list of countries is added or updated: that sharing stops for a moment and anyone it is helping is disconnected.</summary>
+    /// <param name="button">What the button says, such as "Update the list of countries".</param>
+    internal static string CountriesQuestion(string button) => $"{button}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected.";
+
     private async Task UpdateCountriesAsync()
     {
         if (_busy || _report is not { Fixable: true } report || StopForNewerVersion()) { return; }
-        string sentence = $"{report.ButtonText}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected.";
-        if (!Confirm(sentence, "Continue", "Not now")) { return; }
+        if (!Confirm(CountriesQuestion(report.ButtonText), "Continue", "Not now")) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunCountries();

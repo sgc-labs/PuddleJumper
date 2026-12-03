@@ -44,12 +44,12 @@ public sealed class PjSetupNoticeTests
     private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
 
     [Fact]
-    public void ItShowsTheQuestionAndThreeShortLinesAndTheAccountIsClosedBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void ItShowsTheQuestionAndFourShortLinesAndTheAccountIsClosedBehindExactlyWhatIsShared() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
         Assert.Equal(AutomationHeadingLevel.Level1, AutomationProperties.GetHeadingLevel(w.AHeading));
-        Assert.Equal(3, w.ALines.Children.Count);
+        Assert.Equal(4, w.ALines.Children.Count);
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal("Exactly what is shared", w.AExact.Header);
         Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
@@ -83,21 +83,28 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheThreeLinesKeepTheConsentOnShowAndAgreeWithTheAccountBehindThem() => Sta.Run(() =>
+    public void TheLinesKeepEveryFactAPersonMightRefuseOverOnShowAndAgreeWithTheAccountBehindThem() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         string shown = OnShow(w);
         Assert.Contains("censored", shown, StringComparison.Ordinal);                                // who connects
         Assert.Contains("through this PC", shown, StringComparison.Ordinal);
         Assert.Contains("can see this PC's network address", shown, StringComparison.Ordinal);       // what they see
+        Assert.Contains("Tor Project's servers", shown, StringComparison.Ordinal);                   // and who else learns it
+        Assert.Contains("Google", shown, StringComparison.Ordinal);
+        Assert.Contains("BlackBerry", shown, StringComparison.Ordinal);
         Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
         Assert.Contains("Puddle Jumper does not show it to you", shown, StringComparison.Ordinal);   // and that the person does not see it: the code's own claim
+        Assert.Contains($"Up to {SetupNotice.People} at once, with no data or speed limit.", shown, StringComparison.Ordinal);   // that nothing caps data or speed
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
         Assert.Contains("Pause or remove it any time.", shown, StringComparison.Ordinal);
-        Assert.Equal($"Up to {SetupNotice.People} at once. It starts with Windows. Pause or remove it any time.", SetupNotice.LineLimits);
+        Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
         Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
-        Assert.Equal(SetupNotice.People, MainWindow.SetupArguments("S-1-5-21-1-2-3-1001")["capacity"].GetInt32());
-        // each of the three lines is a short form of a sentence in the account, so none says anything the account does not
+        Dictionary<string, System.Text.Json.JsonElement> sent = MainWindow.SetupArguments("S-1-5-21-1-2-3-1001");
+        Assert.Equal(SetupNotice.People, sent["capacity"].GetInt32());
+        Assert.Equal(0, sent["capGB"].GetInt32());                                                    // "no data limit" is what the setup really sends: no monthly cap
+        Assert.DoesNotContain(sent.Keys, key => key.Contains("rate", StringComparison.OrdinalIgnoreCase) || key.Contains("speed", StringComparison.OrdinalIgnoreCase));   // and no speed limit
+        // each of the lines is a short form of a sentence in the account, so none says anything the account does not
         Assert.Contains("network address", SharingNotice.Address, StringComparison.Ordinal);
         Assert.Contains("does not show it to you", SharingNotice.Data, StringComparison.Ordinal);
         Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
@@ -122,7 +129,6 @@ public sealed class PjSetupNoticeTests
         Assert.Same(w.TryFindResource("Brand.Style.Button.Primary"), w.ASetUp.Style);
         Assert.Same(w.TryFindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);
         Assert.Equal("Does not set up Puddle Jumper. Nothing is changed.", AutomationProperties.GetHelpText(w.ACancel));
-        Assert.Equal("Sets up Puddle Jumper as described above. Windows asks your permission next.", AutomationProperties.GetHelpText(w.ASetUp));
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ASetUp, Looks.Focused(w));                                  // the keyboard starts on Set up, as it did
         w.Close();
@@ -182,19 +188,59 @@ public sealed class PjSetupNoticeTests
         w.Close();
     });
 
+    private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
+
+    /// <summary>The consent is heard before Set up can be pressed: the keyboard starts on Set up, and a screen reader gets the question and every line with it and with the window.</summary>
     [Fact]
-    public void TheNoticeIsHeldToTheDesignsWordBudgetInTheRealWindow() => Sta.Run(() =>
+    public void TheConsentIsHeardWithTheButtonThatHasTheKeyboardAndWithTheWindow() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
-        FrameworkElement content = (FrameworkElement)w.Content;
-        int shown = WordBudgetTests.Words(content);
-        w.AExact.IsExpanded = true;
-        w.UpdateLayout();
-        int all = WordBudgetTests.Words(content);
+        Assert.Same(w.ASetUp, Looks.Focused(w));
+        Assert.Equal("Puddle Jumper", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w).GetName());
+        foreach (string heard in new[] { HelpOf(w), HelpOf(w.ASetUp) })
+        {
+            Assert.StartsWith(SetupNotice.Heading, heard, StringComparison.Ordinal);       // the question first
+            foreach (string line in OnShow(w).Split('\n')) { Assert.Contains(line, heard, StringComparison.Ordinal); }   // then every line a person sees
+            Assert.Contains("no data or speed limit", heard, StringComparison.Ordinal);
+            Assert.Contains("Google and BlackBerry", heard, StringComparison.Ordinal);
+            Assert.Contains("Windows will ask for your permission next.", heard, StringComparison.Ordinal);
+            Assert.DoesNotContain("described above", heard, StringComparison.Ordinal);   // a reader cannot find "above"
+        }
+        Assert.Equal(SetupNotice.Spoken, HelpOf(w.ASetUp));
         w.Close();
-        Assert.True(shown <= 60, $"{shown} words on show in the real setup notice, budget 60");
-        Assert.True(shown >= 40, $"{shown} words is too few to be the window");
-        Assert.True(all - shown >= 120, $"the account behind Exactly what is shared has {all - shown} words: something was dropped");
+    });
+
+    [Fact]
+    public void TheBandsMarkIsLeftOutOfTheScreenReaderTreeAndTheNameIsHeardOnce() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        UIElement mark = (UIElement)w.AHeader.Mark!;
+        Assert.Null(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(mark));   // no peer: the long sentence about a gate and a craft is not read at the top of a question about consent
+        Assert.DoesNotContain(DrawnTree.Below(mark).OfType<UIElement>(), e => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) is not null);   // nor anything inside it
+        Assert.Equal("Puddle Jumper", w.AHeader.Title);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheHeadingAndTheDisclosureHeaderFollowTheTextSize() => Sta.Run(() =>
+    {
+        (double heading, double header, double line) Sizes()
+        {
+            SetupNoticeWindow w = new();
+            Looks.ShowOutOfSight(w);
+            (double, double, double) sizes = (w.AHeading.FontSize, Header(w.AExact).FontSize, w.ALines.Children.OfType<TextBlock>().First().FontSize);
+            w.Close();
+            return sizes;
+        }
+        (double h100, double d100, double l100) = Sizes();
+        using (TextScale.Force(225))
+        {
+            (double h225, double d225, double l225) = Sizes();
+            Assert.Equal(h100 * 2.25, h225, 0.02);
+            Assert.Equal(d100 * 2.25, d225, 0.02);
+            Assert.Equal(l100 * 2.25, l225, 0.02);
+        }
     });
 }

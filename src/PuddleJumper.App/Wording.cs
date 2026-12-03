@@ -56,17 +56,26 @@ internal static class SetupNotice
     /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
     internal const string Heading = "Set up Puddle Jumper?";
 
-    /// <summary>The first of the three lines always on show: who connects, and through what.</summary>
+    /// <summary>The first of the lines always on show: who connects, and through what.</summary>
     internal const string LineWho = "People whose internet is censored will connect through this PC.";
 
-    /// <summary>The second line: what they can see, and that the person does not see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).</summary>
-    internal const string LineSees = "They can see this PC's network address. What they send passes through, and Puddle Jumper does not show it to you.";
+    /// <summary>
+    /// The second line: what they can see, who else learns the address (the Tor Project's servers, and the two helper servers run by Google and BlackBerry), and that the person does not
+    /// see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).
+    /// </summary>
+    internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.";
 
-    /// <summary>The third line: how many at once (the number the setup sends), that it starts with Windows, and that it can be paused or removed.</summary>
-    internal static string LineLimits => $"Up to {People} at once. It starts with Windows. Pause or remove it any time.";
+    /// <summary>The third line: how many at once (the number the setup sends), that nothing caps data or speed (the choices in <see cref="Defaults"/>), that it starts with Windows, and that it can be paused or removed.</summary>
+    internal static string LineLimits => $"Up to {People} at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.";
 
-    /// <summary>The three lines that are always on show, top to bottom.</summary>
-    internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits];
+    /// <summary>The fourth line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
+    internal const string LineNext = Next;
+
+    /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
+    internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
+
+    /// <summary>What a screen reader says for the window and for the button that has the keyboard: the question and every line that is on show (so the consent is heard before Set up can be pressed).</summary>
+    internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
     /// <summary>The name of the closed disclosure that holds the whole account, <see cref="Paragraphs"/>.</summary>
     internal const string ExactlyHeader = "Exactly what is shared";
