@@ -182,7 +182,8 @@ The family has one motion: **the breath**. While the state is Good, the halo beh
 Rules:
 
 - It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
-- It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), and when the state is not Good. A paused, warned or failed emblem never moves.
+- It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), while the PC is locked or the session is disconnected (`SystemEvents.SessionSwitch`), and when the state is not Good. A paused, warned or failed emblem never moves. A window that is only covered by another keeps breathing: WPF does not say when that happens, and finding out would cost more than the breath does.
+- Asking again does not begin it again: it changes only when whether it should breathe changes, so a window going from normal to maximised does not make the halo jump back to its resting size. The clocks that drive it are taken out of WPF's timing tree when it stops, so none is left ticking.
 - It is drawn at 20 frames a second (`BrandMotion.FramesPerSecond`), not WPF's 60: the breath takes five seconds a cycle, so more frames would be drawn for no change anyone can see.
 - No state change is animated: the shape and colour change at once, and a screen reader is told (the hero is a polite live region), when what it says changes, not when only a number in it does ("Helping 3 people" becoming "Helping 4 people" with a reading), and not while it is off the screen (#263).
 - No transitions on buttons beyond colour; no slides, no fades of whole windows.
@@ -201,7 +202,7 @@ All in `src/Sgc.Shell/Design/`, shown in the `components-*.png` pictures.
 | Brand band | `BrandHeader`, `Brand.Style.Header` | mark, name, links; 3 px hairline |
 | Banner | `Brand.Style.Banner` | the band, large, with stars (About) |
 | Status hero | `StatusHero`, `Brand.Style.Hero` | emblem, headline, one line; polite live region; the name a screen reader hears is "headline. line", the item status is the level in words |
-| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections, Today, 350 KB" |
+| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections, Today, 350 KB". A figure too wide for its tile is drawn smaller (`FigureFit`), down to half its size; beyond that it is cut short with an ellipsis on one line, never wrapped, and the whole figure stays in the name a screen reader says |
 | Card | `Brand.Style.Card` | elevation 1 |
 | Primary button | `Brand.Style.Button.Primary` | one per window, the safe choice; accent fill |
 | Secondary button | `Brand.Style.Button.Secondary` | an outline |
@@ -572,13 +573,21 @@ It keeps the one thing that must not be lost: uninstalling the app leaves sharin
 
 ### 11.9 Windows on the screen
 
-`ScrollAccess.FitToScreen` keeps a window inside the usable area of the screen it is on: never taller or wider, and, when its content grows or shrinks after it is placed (the small print opened in About at 225% text), moved up or left just far enough that all of it, and the buttons at its foot, are in view. A window that is already inside is not moved. `TextScale.Grows` works from the size the window was designed at, so a window held back by a small screen comes back to the designed size at 100%. A scroll area is a keyboard stop and shows its scroll bar only when more than one device-independent unit is out of view (`ScrollAccess.ScrollTolerance`): layout rounding can leave a fraction of a pixel that is not worth either.
+One rule decides how a window sits on a screen, and it is written once, in `ScreenFollower` (`Sgc.Shell`). The text size (`TextScale.Grows`, which every window with the family style has) and `ScrollAccess.FitToScreen` both go through it, so they cannot disagree. The usable area is that of the screen the window is on, from the moment it has a handle (before the first draw), not the main screen's. Whenever that area may have changed (the window is shown, is moved to another screen, its DPI changes, the display settings or the taskbar change, the text size changes, its content grows after it opens, the person lets go of a drag, it is loaded), in this order:
+
+1. **Size.** A window that grows with the text works its width, height and minimum height out from the size it was designed at (at 100% it is that size, whatever screen it has passed over), held to 92% of the area. Nothing else sets a window's size.
+2. **Limit.** The maximum height and width are the area's, both ways: a bigger screen raises them again, never below the window's own minimums and never above a maximum its own code gave it. A raise is made before the size is asked for and a cut after it, so the size is never cut by the old limit and taken for the design.
+3. **Place.** A window that is visible and partly outside the area is moved up or left, just far enough that all of it, and the buttons at its foot, are in view. One that is not on the area at its top left (kept out of sight) is left alone, and nothing is moved under the person's hand while they drag or size the window, only when they let go.
+
+Where Size and Limit disagree the window is the smaller of the two; Place never changes a size. The listeners (Windows' settings, the window's own messages) are taken on when the window has a handle and let go when it is closed. `Midway`'s About window is held the same way, with its text in a scroll area under its title and Close.
+
+A scroll area is a keyboard stop and shows its scroll bar only when more than one device-independent unit is out of view (`ScrollAccess.ScrollTolerance`, with a thousandth of a unit for floating-point sums: exactly one unit is not something to scroll to): layout rounding can leave a fraction of a pixel that is not worth either. A viewer whose XAML says Hidden or Visible keeps what it was given; only one that was Auto is managed. A "Learn more" that opens near the foot of a scrolling window is brought into view; the keyboard stays on its header and the header stays in view.
 
 ## 12. The title bar
 
 `BrandTitleBar.Apply(window, mode, hideTitle)` colours a window's own title bar with the brand surface so it and the band read as one (Windows 11, build 22000 and later; older Windows and high contrast keep Windows' title bar). It sets only colours: the buttons, the keyboard handling (Alt+Space) and the screen reader behaviour are Windows'. With `hideTitle: true` the title bar's text is drawn in the bar's colour for windows whose band already says the name; the window keeps its `Title` for the taskbar and for screen readers.
 
-Used with hide for the main window, the setup notice and About (which have the band or the banner), and without for Settings, the confirm dialogs and the progress window (which have no band, so the title bar shows its title). Windows with it follow high contrast switched on or off while they are open (the progress window and About re-apply it).
+Used with hide for the main window, the setup notice and About (which have the band or the banner), and without for Settings, the confirm dialogs and the progress window (which have no band, so the title bar shows its title). Windows with it follow high contrast switched on or off while they are open (the progress window and About re-apply it). The progress window also follows Windows' light, dark and high contrast sets in its body when the app has not got the family's look (Midway, MALP), and lets go of Windows' settings when it closes (`BrandTheme.FollowWhile`).
 
 ## 13. The gallery and the tests
 

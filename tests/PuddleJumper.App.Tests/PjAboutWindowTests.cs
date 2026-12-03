@@ -426,13 +426,13 @@ public sealed class PjAboutWindowTests
         Rect screen = new(-10000, -10000, 1000, 700);
         using IDisposable area = Sgc.Shell.ScrollAccess.UseWorkArea(_ => screen);
         PjAbout w = About();
-        w.MaxHeight = screen.Height - 40;   // what FitToScreen makes of the real screen's height: never taller than the screen, scrolling inside it instead
         w.WindowStartupLocation = WindowStartupLocation.Manual;
         w.ShowActivated = false;
         w.Left = screen.Left;
         w.Top = screen.Top + 50;
         w.Show();
         w.UpdateLayout();
+        Assert.Equal(screen.Height, w.MaxHeight);   // what FitToScreen itself makes of this screen: never taller than it, scrolling inside it instead
         double closedHeight = w.ActualHeight;
         w.Top = screen.Bottom - closedHeight - 10;   // sitting low on the screen, with a little room under it
         Assert.True(w.Top + closedHeight <= screen.Bottom + 0.5, "closed, it fits: " + closedHeight);
