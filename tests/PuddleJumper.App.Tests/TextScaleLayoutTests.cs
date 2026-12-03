@@ -251,6 +251,39 @@ public sealed class TextScaleLayoutTests
         w.Close();
     });
 
+    /// <summary>
+    /// The sub-rows of Settings (the month's start day, Spread it across the month, the notes under it, Delete logs) start where the words of the switch above them start, MEASURED at every
+    /// text size: the switch's track grows with the text and the gap after it does not, so the indent has to be made the same way (it was a plain 58, right only at 100%).
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(125)]
+    [InlineData(150)]
+    [InlineData(200)]
+    [InlineData(225)]
+    public void TheSubRowsInSettingsStandUnderTheWordsOfTheirSwitchAtEveryTextSize(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.ASpreadInfo.IsChecked = true;                                       // and the note behind its glyph
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(Visibility.Visible, w.ASpreadNote.Visibility);
+        double Left(FrameworkElement e) => Box(e, w).Left;
+        double words = Left(Visuals(w.ALimitMonth).OfType<TextBlock>().Single());   // where the words of "Limit data each month" start
+        double track = Left(w.ALimitMonth);                                         // and where its switch starts, which is where its sub-rows' switches start
+        Assert.True(words > track + 40, "the words start " + (words - track) + " after the switch");
+        Assert.Equal(words, Left(w.ADayLabel), 0.6);
+        Assert.Equal(words, Left(w.ASpread), 0.6);                                   // a switch inside a switch's row starts where the words above start
+        Assert.Equal(words, Left(w.ASpreadNote), 0.6);
+        Assert.Equal(words, Left(w.ASpreadInfoNote), 0.6);
+        Assert.Equal(words, Left(Visuals(w.ADeleteLogs).OfType<TextBlock>().Single()), 0.6);   // the button's own padding is fixed, so it is the words that line up
+        // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
+        Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
+        w.Close();
+    });
+
     [Fact]
     public void AtTheBiggestTextOnASmallScreenTheFiguresStartInViewNotOnlyBehindAScroll() => Sta.Run(() =>
     {
