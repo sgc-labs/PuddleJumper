@@ -10,7 +10,8 @@ namespace PjPack;
 /// <para>
 /// Packs the publish folder (docs\packaging-puddle-jumper.md) into Puddle Jumper's per-machine installer with the vpk tool the repository pins
 /// (<c>.config\dotnet-tools.json</c>, restored by <c>dotnet tool restore</c>), takes away the one installer that must never be published, and
-/// looks at what came out without installing it. <c>inspect</c> does only the last part, for a folder packed earlier. Exit code: 0 done and as
+/// adds the one custom action that makes uninstalling from Windows' list of apps remove sharing too (<c>patch</c> does only that, for a folder packed earlier),
+/// and looks at what came out without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as
 /// designed, 1 the command line was wrong, 2 refused before packing or something in the release is not as designed. It installs nothing.
 /// </para>
 /// </summary>
@@ -21,7 +22,7 @@ public static class Program
     /// <summary>The program's entry.</summary>
     public static int Main(string[] args)
     {
-        if (args.Length == 0 || args[0] is not ("pack" or "inspect")) { return Usage("Say pack or inspect."); }
+        if (args.Length == 0 || args[0] is not ("pack" or "inspect" or "patch")) { return Usage("Say pack, patch or inspect."); }
         string command = args[0];
         string? version = null, publish = null, output = null;
         for (int i = 1; i < args.Length; i++)
@@ -40,7 +41,12 @@ public static class Program
         if (version is null) { return Usage("The version is not in Directory.Build.props: give --version."); }
         string dist = Path.Combine(root, "dist", "PuddleJumper");
         PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, "releases")), Path.Combine(dist, "pack-staging"), root);
-        return command == "pack" ? Pack(request) : Inspect(request);
+        return command switch
+        {
+            "pack" => Pack(request),
+            "patch" => Patch(request) ?? Inspect(request),
+            _ => Inspect(request),
+        };
     }
 
     private static int Pack(PackRequest request)
@@ -71,7 +77,34 @@ public static class Program
             File.Delete(setup);
             Console.WriteLine($"Deleted {PackFacts.SetupName}: it installs for one person only, in their profile, where the helper refuses to run. Only {PackFacts.MsiName} is published.");
         }
-        return Inspect(request);
+        return Patch(request) ?? Inspect(request);
+    }
+
+    /// <summary>
+    /// Adds the removal action to the MSI vpk made (issue #222): on a copy, in a transaction, read back and checked, then put in place of the original.
+    /// Null when it is done (or was already there), the exit code when it could not be.
+    /// </summary>
+    private static int? Patch(PackRequest request)
+    {
+        string msi = Path.Combine(request.OutputDir, PackFacts.MsiName);
+        if (!File.Exists(msi))
+        {
+            Console.Error.WriteLine($"Not patched: {PackFacts.MsiName} is not in {request.OutputDir}.");
+            return 2;
+        }
+        try
+        {
+            bool changed = UninstallRemoval.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
+            Console.WriteLine(changed
+                ? $"Added {UninstallRemoval.ActionName} to {PackFacts.MsiName}: removing Puddle Jumper from Windows' list of apps now removes sharing too. Sign the MSI after this, never before."
+                : $"{PackFacts.MsiName} already had {UninstallRemoval.ActionName}.");
+            return null;
+        }
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)
+        {
+            Console.Error.WriteLine("Not patched: " + (e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message));
+            return 2;
+        }
     }
 
     private static int Inspect(PackRequest request)
@@ -131,7 +164,7 @@ public static class Program
     private static int Usage(string problem)
     {
         Console.Error.WriteLine(problem);
-        Console.Error.WriteLine("PjPack pack|inspect [--version 0.9.0] [--publish <publish folder>] [--out <release folder>]");
+        Console.Error.WriteLine("PjPack pack|patch|inspect [--version 0.9.0] [--publish <publish folder>] [--out <release folder>]");
         return 1;
     }
 }

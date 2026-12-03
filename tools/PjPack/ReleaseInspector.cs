@@ -146,19 +146,30 @@ public static class ReleaseInspector
         Expect(upgrade.Any(u => string.Equals(u[0], PackFacts.UpgradeCode, StringComparison.OrdinalIgnoreCase)),
             $"The MSI's upgrade code is not {PackFacts.UpgradeCode}: the app's own \"Remove the proxy and Puddle Jumper\" button finds its package by that code.", problems);
         Expect(uninstallCondition == "(REMOVE=\"ALL\")", $"The uninstall hook runs on '{uninstallCondition}', which is not what the design assumed.", problems);
+
+        // The removal of the proxy when Windows removes the app (issue #222): the one custom action PjPack adds after vpk has made the MSI.
+        IReadOnlyList<string> removal = UninstallRemoval.Problems(msi);
+        problems.AddRange(removal);
+        if (removal.Count == 0)
+        {
+            report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, at sequence {UninstallRemoval.Sequence} (after InstallInitialize, before RemoveFiles), when {UninstallRemoval.Condition}; an upgrade or a repair does not run it.");
+        }
     }
 
     /// <summary>Each file's path under the install folder, from the MSI's File, Component and Directory tables (a name is "short|long": the long one is used).</summary>
-    public static IReadOnlyList<string> FilePaths(IMsiTables msi)
+    public static IReadOnlyList<string> FilePaths(IMsiTables msi) => [.. FileKeys(msi).Select(f => f.Path)];
+
+    /// <summary>Each file's key in the File table and its path under the install folder.</summary>
+    public static IReadOnlyList<(string Key, string Path)> FileKeys(IMsiTables msi)
     {
         Dictionary<string, (string Parent, string Name)> directories = msi.Rows("Directory", "Directory", "Directory_Parent", "DefaultDir")
             .ToDictionary(r => r[0], r => (r[1], LongName(r[2])), StringComparer.Ordinal);
         Dictionary<string, string> componentDirectory = msi.Rows("Component", "Component", "Directory_").ToDictionary(r => r[0], r => r[1], StringComparer.Ordinal);
-        List<string> paths = [];
-        foreach (string[] file in msi.Rows("File", "Component_", "FileName"))
+        List<(string Key, string Path)> paths = [];
+        foreach (string[] file in msi.Rows("File", "File", "Component_", "FileName"))
         {
-            if (!componentDirectory.TryGetValue(file[0], out string? directory)) { continue; }
-            List<string> parts = [LongName(file[1])];
+            if (!componentDirectory.TryGetValue(file[1], out string? directory)) { continue; }
+            List<string> parts = [LongName(file[2])];
             for (int depth = 0; directory is { Length: > 0 } && depth < 20; depth++)
             {
                 if (directory == RootDirectory) { break; }
@@ -167,7 +178,7 @@ public static class ReleaseInspector
                 directory = d.Parent;
             }
             parts.Reverse();
-            paths.Add(string.Join('\\', parts));
+            paths.Add((file[0], string.Join('\\', parts)));
         }
         return paths;
     }

@@ -358,11 +358,27 @@ public sealed class PjPackPlanTests : IDisposable
 }
 
 /// <summary>Fake MSI tables carrying what the real one for 0.9.0 holds (read on 2 Dec 2026 from the MSI vpk 1.2.161 made), so the checks can be tested by changing one thing at a time.</summary>
-internal sealed class FakeMsi : IMsiTables
+internal sealed class FakeMsi : IMsiEditor
 {
     private readonly Dictionary<string, List<Dictionary<string, string>>> _tables = new(StringComparer.Ordinal);
 
+    /// <summary>How many times the changes were committed.</summary>
+    public int Commits { get; private set; }
+
+    /// <summary>Told after each commit (a test makes the file on disk say so).</summary>
+    public Action? OnCommit { get; set; }
+
+    /// <summary>The release with the removal action PjPack adds after vpk has made the MSI, which is how a release must be to pass.</summary>
     public static FakeMsi Real(string version = "0.9.0")
+    {
+        FakeMsi msi = AsVpkMakesIt(version);
+        _ = UninstallRemoval.Apply(msi);
+        msi.Commits = 0;
+        return msi;
+    }
+
+    /// <summary>What vpk makes, before PjPack changes it.</summary>
+    public static FakeMsi AsVpkMakesIt(string version = "0.9.0")
     {
         FakeMsi msi = new();
         foreach ((string name, string value) in new[]
@@ -373,9 +389,10 @@ internal sealed class FakeMsi : IMsiTables
         {
             msi.Add("Property", ("Property", name), ("Value", value));
         }
-        msi.Add("CustomAction", ("Action", "SetQuietDefaultInstallFolder"), ("Target", "[ProgramFiles64Folder][ApplicationFolderName]"));
-        msi.Add("CustomAction", ("Action", "SetInstallHookData"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
-        msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("CustomAction", ("Action", "SetQuietDefaultInstallFolder"), ("Type", "51"), ("Target", "[ProgramFiles64Folder][ApplicationFolderName]"));
+        msi.Add("CustomAction", ("Action", "SetInstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("CustomAction", ("Action", "UninstallHookDeferred"), ("Type", "1089"), ("Source", "RustDll"), ("Target", "UninstallHookDeferred"));
         msi.Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "TARGETDIR"), ("DefaultDir", "b5gpjc8a|Puddle Jumper"));
         msi.Add("Directory", ("Directory", "dCurrent"), ("Directory_Parent", "INSTALLFOLDER"), ("DefaultDir", "current"));
         msi.Add("Directory", ("Directory", "dSnow"), ("Directory_Parent", "dCurrent"), ("DefaultDir", "7joijpop|snowflake"));
@@ -389,12 +406,16 @@ internal sealed class FakeMsi : IMsiTables
         {
             string id = "f" + file.GetHashCode(StringComparison.Ordinal);
             msi.Add("Component", ("Component", id), ("Directory_", directory));
-            msi.Add("File", ("Component_", id), ("FileName", file));
+            msi.Add("File", ("File", "k" + id), ("Component_", id), ("FileName", file));
         }
         msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper"));
         msi.Add("Upgrade", ("UpgradeCode", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}"), ("VersionMax", version + ".0"), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
-        msi.Add("InstallExecuteSequence", ("Action", "UninstallHookDeferred"), ("Condition", "(REMOVE=\"ALL\")"));
-        msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty));
+        msi.Add("InstallExecuteSequence", ("Action", "UninstallHookDeferred"), ("Condition", "(REMOVE=\"ALL\")"), ("Sequence", "3499"));
+        msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty), ("Sequence", "1401"));
+        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
+        {
+            msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", string.Empty), ("Sequence", number));
+        }
         return msi;
     }
 
@@ -421,6 +442,26 @@ internal sealed class FakeMsi : IMsiTables
         _tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)
             ? [.. rows.Select(r => columns.Select(c => r.GetValueOrDefault(c, string.Empty)).ToArray())]
             : [];
+
+    public void Insert(string table, params (string Column, object Value)[] row)
+    {
+        Dictionary<string, string> made = row.ToDictionary(c => c.Column, c => Convert.ToString(c.Value, System.Globalization.CultureInfo.InvariantCulture)!, StringComparer.Ordinal);
+        if (_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows) && rows.Any(r => r.GetValueOrDefault("Action") == made.GetValueOrDefault("Action") && made.ContainsKey("Action")))
+        {
+            throw new InvalidOperationException("A row with that key is already there.");   // as Windows Installer's own table refuses a second row with the same key
+        }
+        _ = Add(table, [.. row.Select(c => (c.Column, made[c.Column]))]);
+    }
+
+    public void Commit()
+    {
+        Commits++;
+        OnCommit?.Invoke();
+    }
+
+    public void Dispose()
+    {
+    }
 }
 
 /// <summary>What <c>tools\PjPack</c> says about a release it has packed: the checks the design relies on, each failing when its fact is not so.</summary>
