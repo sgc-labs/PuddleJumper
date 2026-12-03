@@ -31,12 +31,12 @@ public static partial class SnowflakeLayout
         return "\"" + Path.Combine(root, ExeName) + "\" -config \"" + Path.Combine(root, ConfName) + "\"";
     }
 
-    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, when, and the pinned hash.</summary>
+    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, when, and the hash of the program put there at set-up (an update of the program does not rewrite it, so the line says "at set-up").</summary>
     public static string Marker(string service, DateTime setUpUtc, string hostSha256)
     {
         RequireService(service);
         RequireSha(hostSha256);
-        return $"service={service}\r\nkind=snowflake\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Midway\r\nhost-sha256={hostSha256}\r\n";
+        return $"service={service}\r\nkind=snowflake\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Midway\r\nhost-sha256-at-setup={hostSha256}\r\n";
     }
 
     /// <summary>True when marker text names exactly this service and says it is a Snowflake proxy's folder (and is not over 4 KB).</summary>

@@ -17,7 +17,12 @@ namespace Sgc.Core;
 /// is first run the next time it is started). The country lists that come with the app are put in at the same stop when
 /// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure puts back, newest first, what was changed, and starts the old program again.
 /// A run cut short (power, a kill) is finished by the next one: a folder with the program missing and the old one beside it has it put
-/// back first, and leftovers beside a program that is the right one are taken away.
+/// back first (and, as that run had stopped a running service, the service is started again when sharing was on), and leftovers beside a program
+/// that is the right one are taken away once the service is seen running with it. The old program is never taken away before the new one has
+/// answered, so a service that is stopped keeps it. The button of the app is what starts a repair: nothing else runs this.
+/// A paused proxy is running, unpaused, from its start until its page answers (a few seconds, at most the 30 s start limit), because the host
+/// keeps a pause only in memory and the service manager has no way to start a service paused; writing Enabled=0 into the settings for that time
+/// was weighed and left out, as a crash would leave sharing switched off in a file the person reads as their own choice.
 /// </summary>
 /// <param name="sc">sc.exe.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
@@ -73,7 +78,8 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
-        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew, _confBad, _recoverStart, _answered;
+        private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
 
@@ -103,10 +109,16 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             ScResult shown = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
             if (!shown.Ok || !shown.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            _oldConf = op.Conf.Read(op.Root);
-            // The settings are kept as they are, so they must be ones the new program reads: a program of this version reads what this version writes.
-            if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
-            _current = current!;
+            _startType = SnowflakeServiceCommands.ParseStartType(config.Output) ?? "demand";
+            // The settings are kept as they are, so for a swap they must be ones the new program reads (a program of this version reads what this version writes):
+            // that is refused in Look, once it is known there is a swap. With nothing to swap, settings an older program accepted are not this run's concern.
+            try
+            {
+                _oldConf = op.Conf.Read(op.Root);
+                _confBad = !SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _);
+                if (!_confBad) { _current = current!; }
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
             _wasPaused = state == "PAUSED";
         }
 
@@ -126,6 +138,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             }
             else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
             else { _work = Work.Swap; }
+            if (_work == Work.Swap && _confBad) { throw new ElevatedRefusal(ElevatedWhy.SettingsNotUsable); }
             return Task.CompletedTask;
         }
 
@@ -150,7 +163,14 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
-            if (state == "STOPPED") { return; }   // stays stopped
+            if (state == "STOPPED")
+            {
+                // Stays stopped, except after a run cut short between its renames: that run stopped a running service and never started it again, so sharing is
+                // silently off. It is started when the person had sharing on (the settings say so and the service is not disabled). With the program in
+                // its place nothing shows a run was cut short, so a service a person stopped by hand is never started here.
+                _recoverStart = _exeMissing && _current.Enabled && _startType != "disabled";
+                return;
+            }
             _wasPaused = state == "PAUSED";
             _stopTried = true;   // before the call: a stop that fails part-way is put back by starting it again
             await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
@@ -243,11 +263,13 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
 
         private async Task Start(CancellationToken ct)
         {
-            if (!Stopping) { return; }
+            if (!Stopping && !_recoverStart) { return; }
             _startTried = true;
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            _answered = state is "RUNNING" or "PAUSED";   // seen running with its page answering: only now is the old program not needed
             if (_wasPaused) { await PauseAsync(ct).ConfigureAwait(false); }
         }
 
@@ -256,16 +278,38 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }   // so the old program can be put back, and the stop's undo starts it again
         }
 
-        /// <summary>The old program is taken away only now that the new one has answered. A file that cannot be removed is left, and the next run takes it away.</summary>
-        private Task Remove(CancellationToken ct)
+        /// <summary>
+        /// The old program is taken away only once the new one has been seen answering: the service running (or paused, after it answered) with its status
+        /// page up. A service that is stopped, or a run that did not start it, leaves the old one for a later run (or for the removal, which takes it too). A
+        /// file that cannot be removed is left, and the next run takes it away.
+        /// </summary>
+        private async Task Remove(CancellationToken ct)
         {
-            if (_work == Work.Nothing) { return Task.CompletedTask; }
-            foreach (string name in (string[])[SnowflakeLayout.OldExeName, SnowflakeLayout.NewExeName])
+            if (_work == Work.Nothing) { return; }
+            bool answered = _work == Work.Swap ? _answered : await AnsweringAsync(ct).ConfigureAwait(false);
+            if (answered) { TryDelete(SnowflakeLayout.OldExeName); }
+            TryDelete(SnowflakeLayout.NewExeName);   // never run, so never needed
+        }
+
+        /// <summary>With the right program in place and a file beside it: true only when the service is running or paused and its page answers.</summary>
+        private async Task<bool> AnsweringAsync(CancellationToken ct)
+        {
+            try
             {
-                try { op.Program.Delete(op.Root, name); }
-                catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* left for the next run */ }
+                string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+                if (state is not ("RUNNING" or "PAUSED")) { return false; }
+                return (await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false)).Length == 0;
             }
-            return Task.CompletedTask;
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+                return false;
+            }
+        }
+
+        private void TryDelete(string name)
+        {
+            try { op.Program.Delete(op.Root, name); }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* left for the next run */ }
         }
     }
 

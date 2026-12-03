@@ -18,12 +18,21 @@ public enum SharingProgramState
 
     /// <summary>The program in use is not the one that comes with this app, and the one that does is ready to be put in its place (one button, Windows asks once).</summary>
     UpdateReady,
+
+    /// <summary>
+    /// A run that replaces the program was cut short between its two renames: the program is not at its name and the old one is beside it, so sharing cannot start
+    /// until it is put back. The same one button finishes it (the helper puts the old program back first, then goes on); it is offered only when the one that comes
+    /// with the app is the pinned one, as for <see cref="UpdateReady"/>. Nothing else starts that repair: the app's button is the trigger.
+    /// </summary>
+    NeedsRepair,
 }
 
 /// <summary>
 /// Tells whether the sharing program in use is the one this version of the app comes with (issue #233), by hashing the program (the
 /// app can read it: the folder lets any signed-in person read) and comparing it with the one this version was built with. Reads one file
-/// at most <see cref="MostBytes"/> long, never follows a link, and never throws. It is slow for a large file, so the app calls it away from
+/// at most <see cref="MostBytes"/> long, and never throws. It does not open the file by handle as the helper does: it looks at the file's attributes and
+/// refuses a link or a folder, then opens it by path for reading, so a name swapped for a link between the two steps would be read through (nothing is
+/// written and nothing is offered on that account alone, since the helper checks all over again, and by handle). It is slow for a large file, so the app calls it away from
 /// its window's thread (<see cref="CheckAsync"/>). Nothing here changes anything: the change is the elevated helper's, and it checks all
 /// over again.
 /// </summary>
@@ -54,19 +63,26 @@ public static class SharingProgramUpdate
                 return SharingProgramState.Unknown;
             }
             if (!Directory.Exists(proxyRoot)) { return SharingProgramState.NotSetUp; }
-            string? inUse = Hash(Path.Combine(proxyRoot, SnowflakeLayout.ExeName), cancel);
-            if (inUse is null) { return SharingProgramState.Unknown; }
+            string program = Path.Combine(proxyRoot, SnowflakeLayout.ExeName);
+            string? inUse = Hash(program, cancel);
+            if (inUse is null)
+            {
+                // A run cut short between its renames: no program at its name, and the old one (a plain file) beside it.
+                if (Path.Exists(program) || Hash(Path.Combine(proxyRoot, SnowflakeLayout.OldExeName), cancel) is null) { return SharingProgramState.Unknown; }
+                return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.NeedsRepair : SharingProgramState.Unknown;
+            }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
-            if (installedExe is null) { return SharingProgramState.UpdateReady; }
-            // The helper puts in place only the copy that comes with the app, and only when it is the pinned one: no button for an update that would be refused.
-            string? comesWith = Hash(installedExe, cancel);
-            return string.Equals(comesWith, pinnedSha256, StringComparison.Ordinal) ? SharingProgramState.UpdateReady : SharingProgramState.Unknown;
+            return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.UpdateReady : SharingProgramState.Unknown;
         }
         catch (Exception)
         {
             return SharingProgramState.Unknown;   // never an exception: whatever went wrong, nothing is offered
         }
     }
+
+    /// <summary>The helper puts in place only the copy that comes with the app, and only when it is the pinned one: no button for a run that would be refused.</summary>
+    private static bool Offerable(string pinnedSha256, string? installedExe, CancellationToken cancel) =>
+        installedExe is null || string.Equals(Hash(installedExe, cancel), pinnedSha256, StringComparison.Ordinal);
 
     /// <summary>The file's SHA-256, or null when it is not a plain file, is too big, or cannot be read in full.</summary>
     private static string? Hash(string path, CancellationToken cancel)

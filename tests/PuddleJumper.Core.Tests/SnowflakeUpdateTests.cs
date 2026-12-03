@@ -118,7 +118,52 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(FakePc.ExeBytes, stopped.ProgramInUse);
         Assert.DoesNotContain("sc start", stopped.Log);
         Assert.DoesNotContain("sc stop", stopped.Log);
-        AssertNothingBesideTheProgram(stopped);
+        Assert.Equal(OldProgram, stopped.Folder![SnowflakeLayout.OldExeName]);   // the new program has not run: the old one is kept
+        Assert.False(stopped.Folder.ContainsKey(SnowflakeLayout.NewExeName));
+    }
+
+    [Fact]
+    public async Task TheOldProgramIsKeptWhenTheServiceIsNotSeenRunningWithTheNewOneAndALaterRunWithItRunningTakesItAway()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.Folder![SnowflakeLayout.OldExeName]);
+        pc.Log.Clear();
+        Assert.True((await RunAsync(pc)).Done);   // still stopped: nothing to take it away for yet, and it is not an error
+        Assert.Equal(OldProgram, pc.Folder[SnowflakeLayout.OldExeName]);
+        Assert.DoesNotContain("sc start", pc.Log);   // a service that was stopped without a run cut short is left stopped
+        pc.ServiceState = "RUNNING";   // the person switched it on, and the new program answers
+        Assert.True((await RunAsync(pc)).Done);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task ARunningServiceWhoseNewProgramDoesNotAnswerKeepsTheOldProgramBesideTheProgramInPlace()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;   // the right program in place, and a file beside it
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.BrokenProgram = FakePc.ExeBytes;
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.Folder[SnowflakeLayout.OldExeName]);   // running, but the page does not answer: it is not taken away
+        Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task ARunCutShortAfterTheSecondRenameLeavesTheOldProgramAndTheNextRunWithTheServiceRunningTakesItAway()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;   // both renames done, the service never started
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.Folder[SnowflakeLayout.OldExeName]);   // the new program has not run: not taken away
+        Assert.Equal("STOPPED", pc.ServiceState);
+        pc.ServiceState = "RUNNING";
+        Assert.True((await RunAsync(pc)).Done);
+        AssertNothingBesideTheProgram(pc);
     }
 
     [Fact]
@@ -214,9 +259,44 @@ public sealed class SnowflakeUpdateTests
         pc.ServiceState = "STOPPED";
         Assert.True((await RunAsync(pc)).Done);
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
-        AssertNothingBesideTheProgram(pc);
-        Assert.Equal("STOPPED", pc.ServiceState);
+        AssertNothingBesideTheProgram(pc);   // that run had stopped a running service and sharing was on: it is started, and has answered, so the old program goes
+        Assert.Equal("RUNNING", pc.ServiceState);
         Assert.Equal("program rename midway-snowflake.exe.old midway-snowflake.exe", Moves(pc).First(m => m.StartsWith("program rename", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public async Task AfterARunCutShortTheServiceIsStartedOnlyWhenSharingWasOnAndTheServiceIsNotDisabled()
+    {
+        foreach ((string what, Action<FakePc> change) in new (string, Action<FakePc>)[]
+        {
+            ("switched off in the settings", pc => pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }))),
+            ("disabled service", pc => pc.StartType = "disabled"),
+        })
+        {
+            FakePc pc = await WithOldProgramAsync();
+            pc.Folder!.Remove(SnowflakeLayout.ExeName);
+            pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+            pc.ServiceState = "STOPPED";
+            change(pc);
+            Assert.True((await RunAsync(pc)).Done, what);
+            Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+            Assert.Equal("STOPPED", pc.ServiceState);
+            Assert.DoesNotContain("sc start", pc.Log);
+            Assert.Equal(OldProgram, pc.Folder[SnowflakeLayout.OldExeName]);   // not run, so kept
+        }
+    }
+
+    [Fact]
+    public async Task AServiceThatDoesNotAnswerAfterTheRecoveryStartIsStoppedAndTheRunPutsTheOldProgramBack()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder!.Remove(SnowflakeLayout.ExeName);
+        pc.Folder[SnowflakeLayout.OldExeName] = OldProgram;
+        pc.ServiceState = "STOPPED";
+        pc.BrokenProgram = FakePc.ExeBytes;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("STOPPED", pc.ServiceState);   // as it was found
     }
 
     [Fact]
@@ -396,6 +476,18 @@ public sealed class SnowflakeUpdateTests
         Assert.True(r.Undone);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task SettingsTheNewProgramMayNotReadAreNotRefusedWhenThereIsNothingToSwap()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
+        pc.Folder[SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal(ElevatedWhy.None, r.Why);
+        Assert.Empty(Moves(pc));
     }
 
     [Fact]

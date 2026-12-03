@@ -214,7 +214,7 @@ public sealed class SnowflakeUpdateWindowsTests
             Assert.True(r.Done, r.Reason);
             Assert.Equal(FakePc.ExeBytes, File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.ExeName)));
             Assert.DoesNotContain(FilesIn(root), n => n.EndsWith(".new", StringComparison.Ordinal) || n.EndsWith(".old", StringComparison.Ordinal));
-            Assert.Equal("STOPPED", pc.ServiceState);
+            Assert.Equal("RUNNING", pc.ServiceState);   // that run had stopped a running service and sharing is on: it is started, and has answered
         }
         finally
         {

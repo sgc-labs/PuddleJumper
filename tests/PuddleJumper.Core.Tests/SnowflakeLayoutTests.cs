@@ -19,7 +19,7 @@ public sealed class SnowflakeLayoutTests
     public void TheMarkerNamesTheServiceTheKindTheTimeAndTheHash()
     {
         string m = SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 3, 9, 5, 0, DateTimeKind.Utc), Sha);
-        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256={Sha}\r\n", m);
+        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup={Sha}\r\n", m);
         Assert.True(SnowflakeLayout.MarkerIsFor(m, "MidwaySnowflake"));
     }
 

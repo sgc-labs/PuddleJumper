@@ -70,6 +70,44 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
+    public void ARunCutShortBetweenItsRenamesLeavesNoProgramAndTheOldOneBesideAndThatNeedsARepairTheSameButtonDoes()
+    {
+        using TestFolder root = new();
+        using TestFolder app = new();
+        _ = Program(root, SnowflakeLayout.OldExeName, Older);
+        string good = Program(app, "good.exe", Current);
+        string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
+        Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin));
+        Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse the run: no button
+        _ = Program(root, SnowflakeLayout.NewExeName, Current);   // the new file beside it changes nothing
+        Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
+    }
+
+    [Fact]
+    public void AProgramInPlaceIsNeverARepairWhateverIsBesideIt()
+    {
+        using TestFolder root = new();
+        _ = Program(root, SnowflakeLayout.OldExeName, Older);
+        _ = Program(root, SnowflakeLayout.ExeName, Current);   // the right program, and a leftover: nothing to offer, the helper is not nagged about it
+        Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.Check(root.Path, Pin));
+        _ = Program(root, SnowflakeLayout.ExeName, Older);
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin));
+    }
+
+    [Fact]
+    public void AnOldFileThatIsAFolderOrNoProgramAtAllIsNotARepair()
+    {
+        using TestFolder root = new();
+        _ = root.MakeDirectory(SnowflakeLayout.OldExeName);
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin));
+        using TestFolder other = new();
+        _ = other.MakeDirectory(SnowflakeLayout.ExeName);   // a folder at the program's name is not a missing program
+        _ = Program(other, SnowflakeLayout.OldExeName, Older);
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(other.Path, Pin));
+    }
+
+    [Fact]
     public void ADirectoryWhereTheProgramShouldBeIsUnknown()
     {
         using TestFolder root = new();
