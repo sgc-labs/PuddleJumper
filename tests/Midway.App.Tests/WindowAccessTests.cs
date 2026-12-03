@@ -215,7 +215,7 @@ public sealed class WindowAccessTests
         _ = Looks.Focused(w);
         w.ALimitPeople.Focus();
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes, sent and received together", "Day of the month the allowance starts again", "Limit how fast it can send"],
+            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes, sent and received together", "Day of the month the allowance starts again", "Spread it across the month"],
             TabOrder(w).Take(5));
         w.Close();
     });

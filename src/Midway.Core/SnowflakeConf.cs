@@ -16,8 +16,15 @@ namespace Midway.Core;
 /// <param name="GeoIPv6">The IPv6 country file is beside the conf (named geoip6).</param>
 /// <param name="TestRun">A test proxy: its broker, relay, STUN and NAT probe are a closed port on 127.0.0.1, so nothing leaves the PC.</param>
 /// <param name="KeepLogs">The proxy writes its log and its crash log (data\snowflake.log, data\crash.log); false sends both nowhere. Its totals (data\state.json) are kept either way. On when the conf does not say.</param>
-public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true)
+/// <param name="CapSpread">Also stop for the rest of the day once the day has used a thirtieth of the cap (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days; only with a cap (issue #204). Written only when on.</param>
+public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false)
 {
+    /// <summary>
+    /// A day's share of a monthly cap of <paramref name="capGB"/> GB (1 GB is 1,000,000 KB) when it is spread across the month: a thirtieth of it,
+    /// rounded down, in KB (the same function as the proxy's DailyShareKB in snowflake\host\state.go). 0 for no cap.
+    /// </summary>
+    public static long DailyShareKB(int capGB) => capGB <= 0 ? 0 : capGB * 1_000_000L / 30;
+
     /// <summary>The settings for a new proxy (10 at once, no cap, switched on); the port is chosen at setup.</summary>
     public static SnowflakeSettings Default(int metricsPort) => new(10, metricsPort, 0, 1, false, true);
 }
@@ -56,6 +63,7 @@ public static partial class SnowflakeConf
             if (values[i] < low || values[i] > high) { throw new ArgumentException($"{key}: {values[i]} is not a whole number from {low} to {high}."); }
             text.Append(key).Append('=').Append(values[i]).Append("\r\n");
         }
+        if (s.CapSpread) { text.Append("CapSpread=1\r\n"); }   // only when on, as the proxy's own Format writes it
         if (s.GeoIP) { text.Append("GeoIP=geoip\r\n"); }
         if (s.GeoIPv6) { text.Append("GeoIPv6=geoip6\r\n"); }
         if (!s.KeepLogs) { text.Append("KeepLogs=0\r\n"); }   // written only when off: a conf that keeps logs is the file it always was
@@ -94,6 +102,8 @@ public static partial class SnowflakeConf
             if (!Number().IsMatch(v) || !int.TryParse(v, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int n) || n < low || n > high) { why = $"{key} is not a whole number from {low} to {high}"; return false; }
             numbers[key] = n;
         }
+        bool spread = false;
+        if (seen.Remove("CapSpread", out string? sp)) { if (sp is not ("0" or "1")) { why = "CapSpread is not 0 or 1"; return false; } spread = sp == "1"; }
         bool geo = false, geo6 = false;
         if (seen.Remove("GeoIP", out string? g)) { if (g != "geoip") { why = "GeoIP is not geoip"; return false; } geo = true; }
         if (seen.Remove("GeoIPv6", out string? g6)) { if (g6 != "geoip6") { why = "GeoIPv6 is not geoip6"; return false; } geo6 = true; }
@@ -108,7 +118,7 @@ public static partial class SnowflakeConf
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
         if (seen.Count > 0) { why = $"a key Midway does not write: {seen.Keys.First()}"; return false; }
-        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs);
+        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread);
         return true;
     }
 

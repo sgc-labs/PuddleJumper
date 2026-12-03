@@ -71,6 +71,21 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
+    public async Task ASpreadCapIsWrittenAndTheProxyShowsItTookTheFileAndTakingItOffRemovesTheLine()
+    {
+        FakePc pc = await WithProxyAsync();
+        SnowflakeSettings before = Conf(pc);
+        ElevatedResult r = await RunAsync(pc, ("capGB", 30), ("capSpread", true));
+        Assert.True(r.Done);
+        Assert.Equal(before with { CapGB = 30, CapSpread = true }, Conf(pc));
+        Assert.Contains("CapSpread=1", System.Text.Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+        Assert.True((await RunAsync(pc, ("capSpread", false))).Done);
+        Assert.DoesNotContain("CapSpread", System.Text.Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        Assert.False(Conf(pc).CapSpread);
+    }
+
+    [Fact]
     public async Task ATurnedOffProxyIsStoppedAndNoLongerStartsWithWindows()
     {
         FakePc pc = await WithProxyAsync();
@@ -207,6 +222,7 @@ public sealed class SnowflakeSettingsChangeTests
     public static TheoryData<string, object> BadArguments => new()
     {
         { "capacity", -1 }, { "capacity", 201 }, { "capacity", "ten" }, { "capGB", 1_000_000 }, { "capDay", 0 }, { "capDay", 29 },
+        { "capSpread", 1 }, { "capSpread", "yes" },
         { "pauseOnBattery", 1 }, { "enabled", "yes" }, { "port", 80 }, { "metricsPort", 80 }, { "GeoIP", true },
     };
 

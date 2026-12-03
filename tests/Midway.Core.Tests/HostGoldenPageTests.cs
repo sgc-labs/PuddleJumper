@@ -133,7 +133,7 @@ public sealed class HostGoldenPageTests
     public void TheCountryLabelSetIsTheOneThePageAndTheHostFactsFileSay()
     {
         // the page: every country line has exactly one label, "country"
-        string[] lines = [.. Page("countries").Split('\n').Where(l => l.StartsWith("tor_snowflake_proxy_connections_total", StringComparison.Ordinal))];
+        string[] lines = [.. Page("countries").Split('\n').Select(l => l.TrimEnd('\r')).Where(l => l.StartsWith("tor_snowflake_proxy_connections_total", StringComparison.Ordinal))];
         Assert.Equal(6, lines.Length);
         Assert.All(lines, l => Assert.Matches("^tor_snowflake_proxy_connections_total\\{country=\"[A-Z?]{2}\"\\} [0-9]+$", l));
         // the facts file the label set was checked against names the same series and label

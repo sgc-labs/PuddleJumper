@@ -52,6 +52,7 @@ public partial class SettingsWindow : Window
         ALimitMonth.IsChecked = _form.LimitMonth;
         AGB.Text = _form.MonthGB.ToString(CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
+        ASpread.IsChecked = _form.SpreadMonth;
         ALimitSpeed.IsChecked = _form.LimitSpeed;
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
@@ -61,6 +62,8 @@ public partial class SettingsWindow : Window
         AKeepLogs.Click += (_, _) => Sync();
         ADeleteLogs.Click += async (_, _) => await SaveAsync(deleteKept: true);
         ALimitMonth.Click += (_, _) => Sync();
+        ASpread.Click += (_, _) => Sync();
+        AGB.TextChanged += (_, _) => ShowSpreadNote();
         ALimitSpeed.Click += (_, _) => Sync();
         ASave.Click += async (_, _) => await SaveAsync();
         ARemove.Click += async (_, _) => await RemoveAsync();
@@ -135,10 +138,24 @@ public partial class SettingsWindow : Window
         APeople.IsEnabled = ALimitPeople.IsChecked == true;
         AGB.IsEnabled = ALimitMonth.IsChecked == true;
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
+        ASpread.IsEnabled = ALimitMonth.IsChecked == true;
+        ShowSpreadNote();
         ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = _speedKnown;
         ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept the proxy is writing them
         ASpeedNote.Text = _speedKnown ? SpeedNoteText : "Its speed limit could not be read just now, so it cannot be changed. Close this window and try again.";
+    }
+
+    /// <summary>
+    /// Says what a day's share is while "Spread it across the month" is ticked and a monthly amount is typed (it follows the typing); nothing
+    /// otherwise. The amount in the box may be anything the person is half-way through typing, so a number that is not one says nothing.
+    /// </summary>
+    private void ShowSpreadNote()
+    {
+        string share = ASpread.IsChecked == true && ALimitMonth.IsChecked == true && TryNumber(AGB.Text, out int gb) && gb is >= 1 and <= 999999
+            ? SnowflakeSettingsForm.DailyShareText(gb) : string.Empty;
+        ASpreadNote.Text = share.Length == 0 ? string.Empty : $"That is {share}. Once it has used that, it stops until midnight.";
+        ASpreadNote.Visibility = share.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
@@ -146,6 +163,7 @@ public partial class SettingsWindow : Window
     {
         _form.LimitPeople = ALimitPeople.IsChecked == true;
         _form.LimitMonth = ALimitMonth.IsChecked == true;
+        _form.SpreadMonth = ASpread.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
         _form.LimitSpeed = ALimitSpeed.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;

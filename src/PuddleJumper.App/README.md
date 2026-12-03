@@ -34,7 +34,9 @@ lets a person in a country that blocks Tor connect through your PC for a while, 
   that anyone using it is disconnected, and that a proxy the Midway app set up is the same one and goes with it (they
   share one name, folder and marker).
 - Has a **Settings** window: how many people can use it at once, a monthly data limit (sent and received together; 1 GB
-  is 1,000,000,000 bytes) with the day the month starts, a speed limit (a Windows rule for the proxy's own program; a
+  is 1,000,000,000 bytes) with the day the month starts and, if you tick it, **Spread it across the month** (it then also
+  stops for the rest of the day once it has used a thirtieth of the monthly amount, shows what that comes to, and starts
+  again at midnight; the monthly limit still holds, and it is off unless you tick it, #204), a speed limit (a Windows rule for the proxy's own program; a
   megabit a second is a million bits a second; whether the rule holds everything the proxy sends has not been
   measured, #125), pausing while the PC runs on battery, and **Keep logs to help fix problems** (below, and in "What is
   kept on this PC"). The day the month starts is checked only while the monthly limit is on.

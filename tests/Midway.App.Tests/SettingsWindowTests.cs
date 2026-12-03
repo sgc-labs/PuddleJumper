@@ -102,6 +102,54 @@ public sealed class SettingsWindowTests
     });
 
     [Fact]
+    public void SpreadingTheMonthIsOffAndGreyedOutUntilTheMonthlyLimitIsOnAndSavesOnlyThatChoice() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { CapGB = 30 });
+        Assert.Equal(false, w.ASpread.IsChecked);
+        Assert.True(w.ASpread.IsEnabled);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASpreadNote.Visibility);   // nothing to say until it is ticked
+        w.ASpread.IsChecked = true;
+        Click(w.ASpread);
+        Assert.Equal("That is about 1 GB a day. Once it has used that, it stops until midnight.", w.ASpreadNote.Text);
+        w.AGB.Text = "100";   // the figure follows what is typed
+        Assert.Equal("That is about 3.3 GB a day. Once it has used that, it stops until midnight.", w.ASpreadNote.Text);
+        w.AGB.Text = "1x";    // half-way through typing: nothing is said, and nothing is wrong yet
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASpreadNote.Visibility);
+        w.AGB.Text = "30";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(["capSpread"], p.Saved.Single().Keys);
+        Assert.True(p.Saved.Single()["capSpread"].GetBoolean());
+    });
+
+    [Fact]
+    public void WithTheMonthlyLimitOffTheSpreadBoxIsGreyedOutAndSaysNothing() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());   // no monthly limit
+        Assert.False(w.ASpread.IsEnabled);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASpreadNote.Visibility);
+        w.ALimitMonth.IsChecked = true;
+        Click(w.ALimitMonth);
+        Assert.True(w.ASpread.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void AProxyThatSpreadsItsLimitShowsTheBoxTickedAndSavingNothingChangedSendsNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Make(p, Now with { CapGB = 100, CapSpread = true });
+        Assert.Equal(true, w.ASpread.IsChecked);
+        Assert.Equal("That is about 3.3 GB a day. Once it has used that, it stops until midnight.", w.ASpreadNote.Text);
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Empty(p.Saved);
+    });
+
+    [Fact]
     public void SavingWithNothingChangedJustClosesAndAsksForNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

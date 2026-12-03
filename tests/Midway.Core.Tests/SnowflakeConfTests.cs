@@ -56,6 +56,45 @@ public sealed class SnowflakeConfTests
         Assert.True(b!.TestRun);
     }
 
+    [Fact]
+    public void ASpreadCapIsWrittenOnlyWhenOnAndTheHostsOwnTestFileAgrees()
+    {
+        SnowflakeSettings s = new(10, 20000, 100, 1, PauseOnBattery: false, Enabled: true, CapSpread: true);
+        Assert.Equal(Host("midway-written-spread.conf"), Crlf(SnowflakeConf.Write(s)));
+        Assert.DoesNotContain("CapSpread", SnowflakeConf.Write(s with { CapSpread = false }), StringComparison.Ordinal);   // an old file reads back the same
+        Assert.True(SnowflakeConf.TryParse(Host("midway-written-spread.conf"), out SnowflakeSettings? back, out _));
+        Assert.Equal(s, back);
+        Assert.True(SnowflakeConf.TryParse(SnowflakeConf.Write(s), out SnowflakeSettings? again, out _));
+        Assert.True(again!.CapSpread);
+        Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\nCapSpread=0\n", out SnowflakeSettings? off, out _));
+        Assert.False(off!.CapSpread);
+    }
+
+    [Theory]
+    [InlineData("MetricsPort=2000\nCapSpread=2\n")]
+    [InlineData("MetricsPort=2000\nCapSpread=yes\n")]
+    [InlineData("MetricsPort=2000\nCapSpread=\n")]
+    [InlineData("MetricsPort=2000\nCapSpread=1\nCapSpread=1\n")]
+    public void ACapSpreadThatIsNotZeroOrOneIsRefused(string text)
+    {
+        Assert.False(SnowflakeConf.TryParse(text, out SnowflakeSettings? s, out string why));
+        Assert.Null(s);
+        Assert.NotEmpty(why);
+    }
+
+    /// <summary>The same table as the host's TestDailyShareKB (snowflake\host\state_test.go): a thirtieth of the cap in KB, rounded down.</summary>
+    [Theory]
+    [InlineData(0, 0L)]
+    [InlineData(-1, 0L)]
+    [InlineData(1, 33333L)]
+    [InlineData(30, 1_000_000L)]
+    [InlineData(100, 3_333_333L)]
+    [InlineData(999999, 33_333_300_000L)]
+    public void ADaysShareIsAThirtiethOfTheCapRoundedDownAsTheHostHasIt(int capGb, long kb)
+    {
+        Assert.Equal(kb, SnowflakeSettings.DailyShareKB(capGb));
+    }
+
     [Theory]
     [InlineData(-1, 2000, 0, 1)]
     [InlineData(201, 2000, 0, 1)]

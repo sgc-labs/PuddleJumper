@@ -52,7 +52,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
     /// <summary>How long the proxy has to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs"];
+    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs"];
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -66,6 +66,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             args.ContainsKey("capacity") ? ElevatedArgs.Number(args, "capacity") : null,
             args.ContainsKey("capGB") ? ElevatedArgs.Number(args, "capGB") : null,
             args.ContainsKey("capDay") ? ElevatedArgs.Number(args, "capDay") : null,
+            args.ContainsKey("capSpread") ? ElevatedArgs.Bool(args, "capSpread") : null,
             args.ContainsKey("pauseOnBattery") ? ElevatedArgs.Bool(args, "pauseOnBattery") : null,
             args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null,
             args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null,
@@ -81,13 +82,14 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         return new Run(this, changes).Steps();
     }
 
-    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false)
+    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false)
     {
         public SnowflakeSettings ApplyTo(SnowflakeSettings s) => s with
         {
             Capacity = Capacity ?? s.Capacity,
             CapGB = CapGB ?? s.CapGB,
             CapDay = CapDay ?? s.CapDay,
+            CapSpread = CapSpread ?? s.CapSpread,
             PauseOnBattery = PauseOnBattery ?? s.PauseOnBattery,
             Enabled = Enabled ?? s.Enabled,
             KeepLogs = KeepLogs ?? s.KeepLogs,

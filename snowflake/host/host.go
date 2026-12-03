@@ -258,6 +258,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
+	h.ledger.SetSpread(cfg.CapSpread)
 	h.upstream = sf.NewMetrics()
 	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
 	reg := newMetricsRegistry(h.upstream, hc)
@@ -363,12 +364,13 @@ func (h *Host) reload() {
 		log.Printf("host: people at once changes from %d to %d: the proxy restarts, which drops the people connected now", o.Capacity, n.Capacity)
 		h.restartWanted = true
 	}
-	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay {
-		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.PauseOnBattery)
+	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
+		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery)
 	}
 	h.cfg = n
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
+	h.ledger.SetSpread(n.CapSpread)
 	h.checkPower(now, true)
 	h.checkCap(now)
 }
@@ -506,14 +508,19 @@ func (h *Host) checkPower(now time.Time, force bool) {
 
 func (h *Host) checkCap(now time.Time) {
 	was := h.capPaused
-	h.capPaused = h.ledger.CapReached(now)
+	hit := h.ledger.CapHit(now)
+	h.capPaused = hit != CapNone
 	if h.capPaused != was {
-		if h.capPaused {
+		switch {
+		case hit == CapDay:
+			log.Printf("host: the day's share of the data cap (a thirtieth of %d GB) is used; paused until %s", h.cfg.CapGB,
+				NextDayStart(now).Format("2006-01-02 15:04"))
+		case hit == CapMonth:
 			t, _ := h.ledger.Snapshot(now)
 			log.Printf("host: data cap of %d GB reached; paused until %s", h.cfg.CapGB,
 				NextPeriodStart(time.Unix(t.PeriodStart, 0).In(now.Location()), h.cfg.CapDay).Format("2006-01-02 15:04"))
-		} else {
-			log.Printf("host: the data cap period started again (or the cap changed): resuming")
+		default:
+			log.Printf("host: the data cap period or day started again (or the cap changed): resuming")
 		}
 	}
 }

@@ -30,6 +30,7 @@ func testHost(t *testing.T, conf string, now time.Time) *Host {
 	}
 	h := &Host{confPath: path, dataDir: dir, cfg: cfg, status: newStatus(), now: func() time.Time { return now },
 		ledger: NewLedger(now, cfg.CapGB, cfg.CapDay), gap: restartGap, maxRuns: maxRunsPerProcess}
+	h.ledger.SetSpread(cfg.CapSpread)
 	h.status.setSettings(sum)
 	return h
 }
@@ -83,6 +84,54 @@ func TestHostCapPauses(t *testing.T) {
 	h.checkCap(next)
 	if h.capPaused || !h.desired() {
 		t.Fatal("not released on CapDay")
+	}
+}
+
+// The cap spread across the month (issue #204): the day's share pauses the proxy until local
+// midnight, the month's cap still holds, and the controller says "paused_cap" for both.
+func TestHostCapSpreadPauses(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\nCapGB=30\nCapDay=1\nCapSpread=1\n", now) // a day's share is 1,000,000 KB
+	h.ledger.Add(now, 600000, 399999, 3)
+	h.checkCap(now)
+	if h.capPaused || !h.desired() {
+		t.Fatalf("1 KB under the day's share: paused %v", h.capPaused)
+	}
+	h.ledger.Add(now, 0, 1, 0)
+	h.checkCap(now)
+	if !h.capPaused || h.desired() || h.state() != StatePausedCap {
+		t.Fatalf("at the day's share: paused %v, state %s", h.capPaused, h.state())
+	}
+	midnight := time.Date(2026, 12, 11, 0, 0, 0, 0, time.Local)
+	h.checkCap(midnight.Add(-time.Second))
+	if !h.capPaused {
+		t.Fatal("released before midnight")
+	}
+	h.checkCap(midnight)
+	if h.capPaused || !h.desired() {
+		t.Fatal("not released at local midnight")
+	}
+	// a reload that switches it off releases at once; one that switches it on pauses at once
+	now = midnight
+	h.now = func() time.Time { return now }
+	h.ledger.Add(now, 1000000, 0, 0)
+	h.checkCap(now)
+	if !h.capPaused {
+		t.Fatal("not paused again the next day")
+	}
+	if err := os.WriteFile(h.confPath, []byte("MetricsPort=9981\nCapGB=30\nCapDay=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.reload()
+	if h.capPaused || h.cfg.CapSpread {
+		t.Fatalf("switching the spread off did not release: paused %v", h.capPaused)
+	}
+	if err := os.WriteFile(h.confPath, []byte("MetricsPort=9981\nCapGB=30\nCapDay=1\nCapSpread=1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.reload()
+	if !h.capPaused || !h.cfg.CapSpread || h.state() != StatePausedCap {
+		t.Fatalf("switching the spread on did not pause: paused %v, state %s", h.capPaused, h.state())
 	}
 }
 
