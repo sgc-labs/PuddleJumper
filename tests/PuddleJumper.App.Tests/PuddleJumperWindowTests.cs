@@ -54,7 +54,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("41", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
-        Assert.Contains("Your network suits every kind of visitor", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("Your network does not limit who can connect", w.ADetails.Text, StringComparison.Ordinal);
         Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
         w.Close();
     });
@@ -447,12 +447,12 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Theory]
-    [InlineData("open", "Your network suits every kind of visitor.")]
-    [InlineData("unrestricted", "Your network suits every kind of visitor.")]
-    [InlineData("moderate", "Your network suits fewer kinds of visitor.")]
-    [InlineData("strict", "Your network suits fewer kinds of visitor.")]
-    [InlineData("restricted", "Your network suits fewer kinds of visitor.")]
-    [InlineData("unknown", "Which visitors your network suits is not known yet.")]
+    [InlineData("open", "Your network does not limit who can connect.")]
+    [InlineData("unrestricted", "Your network does not limit who can connect.")]
+    [InlineData("moderate", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
+    [InlineData("strict", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
+    [InlineData("restricted", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
+    [InlineData("unknown", "It has not finished checking what your network allows.")]
     public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -668,9 +668,25 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Which visitors your network suits is not known yet.", w.ADetails.Text);
+        Assert.Equal("It has not finished checking what your network allows.", w.ADetails.Text);
         w.Close();
     });
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void AStricterNetworkIsACalmNoteInTheGoodStateWhetherOrNotSomeoneIsConnectedAndNoVersionIsShown(int people) => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading() with { NatType = "strict", ClientsNow = people, Version = "1" }, Taken);
+        Assert.Equal(SummaryLevel.Good, w.AHero.Level);   // never the amber triangle: it is a limit, not a fault
+        Assert.Equal("Your network limits who you can help.", w.AHero.Line);
+        Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", w.AHero.Headline);
+        Assert.Contains("not a fault", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person (#220); the app's own version is in About
+        Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);
+        w.Close();
+    });
+
     [Fact]
     public void TheLongestStateFitsTheWindowAndWhatDoesNotFitScrollsInsteadOfBeingCutOff() => Sta.Run(() =>
     {

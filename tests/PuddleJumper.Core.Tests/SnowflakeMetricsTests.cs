@@ -192,20 +192,62 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((SummaryLevel.Good, "Ready to share", "Waiting for someone to connect."), (s.Level, s.Headline, s.Line));
     }
 
-    // The proxy library (v2.15.4) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
+    private const string StricterRouter = "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.";
+
+    // A stricter router is a limit, not a fault (#220): a calm note in the good state, never amber, and there whether or not someone is connected
+    // (it used to be said only while nobody was, so it vanished when the first person connected).
     [Theory]
-    [InlineData("moderate")]
-    [InlineData("strict")]
-    [InlineData("restricted")]
-    public void ANetworkThatSuitsFewerVisitorsIsAWarningNotAProblem(string type)
+    [InlineData("moderate", 0)]
+    [InlineData("strict", 0)]
+    [InlineData("restricted", 0)]
+    [InlineData("moderate", 3)]
+    [InlineData("strict", 3)]
+    [InlineData("restricted", 3)]
+    public void ANetworkThatLimitsWhoCanReachYouIsACalmNoteNotAWarningWhetherOrNotSomeoneIsConnected(string type, int people)
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
-        Assert.Equal(SummaryLevel.Warning, s.Level);
-        Assert.Equal("Ready, with a limit", s.Headline);
-        Assert.Equal("You can help some people, not everyone.", s.Line);
-        Assert.Equal("Some home routers do this.", s.More);
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
+        Assert.Equal(SummaryLevel.Good, s.Level);
+        Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", s.Headline);
+        Assert.Equal("Your network limits who you can help.", s.Line);
+        Assert.Equal(StricterRouter, s.More);
+        Assert.InRange(s.Line.Split(' ').Length, 1, 8);
+        foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
+        Assert.Contains("not a fault", s.More, StringComparison.Ordinal);   // what is limited, and that it is normal
     }
 
+    [Fact]
+    public void ANetworkThatSuitsEveryoneAndOneNotTestedYetSayTheirOwnThingsInPlainWords()
+    {
+        Assert.Equal("Your network does not limit who can connect.", Summary("running", "type=\"open\"", "type=\"open\"").More);
+        Assert.Equal("It has not finished checking what your network allows.", Summary("running", "type=\"open\"", "type=\"unknown\"").More);
+        foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
+        {
+            string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;
+            Assert.DoesNotContain("visitor", all, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("kinds", all, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    [Fact]
+    public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerEither()
+    {
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", "type=\"strict\"", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        Assert.Equal(SummaryLevel.Warning, s.Level);   // the server is the warning; the router stays a note
+        Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void NoLineSaysWhichProgramVersionIsRunning()
+    {
+        // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name (#220). Puddle Jumper's version is in About.
+        foreach (string state in new[] { "starting", "running", "paused_user", "off", "error" })
+        {
+            SnowflakeSummary s = Summary(state);
+            Assert.DoesNotContain("version", s.Headline + " " + s.Line + " " + s.More, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    // The proxy library (v2.15.4) says open, moderate or strict (proxy/lib/snowflake.go:1001, 1017, 1021); its older words are read too.
     [Theory]
     [InlineData("open", NetworkReach.EveryKind)]
     [InlineData("unrestricted", NetworkReach.EveryKind)]

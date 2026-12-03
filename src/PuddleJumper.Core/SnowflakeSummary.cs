@@ -112,25 +112,32 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             again = " It tries again at about " + at.ToLocalTime().ToString("t", CultureInfo.CurrentCulture) + ".";
         }
         bool problem = broker || bridge;
+        // A stricter router is a limit, not a fault: a calm note in the line, in the good state, whether or not someone is connected (it used to be said only while
+        // nobody was, so it vanished the moment the first person connected). It is never a warning.
+        bool limited = r.Reach == NetworkReach.FewerKinds;
+        string limit = limited ? " " + Network(r.Reach) : string.Empty;
         if (r.ClientsNow > 0)
         {
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
-                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, string.Empty) { More = Network(r.Reach) };
+                ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) };
         }
-        if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection }; }
-        if (r.Reach == NetworkReach.FewerKinds)
-        {
-            return new(SummaryLevel.Warning, "Ready, with a limit", "You can help some people, not everyone.") { More = "Some home routers do this." };
-        }
-        return new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.") { More = Network(r.Reach) };
+        if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
+        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) };
     }
 
+    /// <summary>The one line a stricter network gets (at most eight words): what is limited, in plain words, with nothing to fix.</summary>
+    internal const string LimitLine = "Your network limits who you can help.";
+
+    /// <summary>
+    /// What the network test found, in plain words. A moderate or strict answer means the router is stricter about connections from outside, so the Tor Project can send
+    /// it only people whose own connection is easier to reach: it still helps people, just fewer, and it is not a fault (<c>docs\proxy-host-facts.md</c>).
+    /// </summary>
     private static string Network(NetworkReach reach) => reach switch
     {
-        NetworkReach.EveryKind => "Your network suits every kind of visitor.",
-        NetworkReach.FewerKinds => "Your network suits fewer kinds of visitor.",
-        _ => "Which visitors your network suits is not known yet.",
+        NetworkReach.EveryKind => "Your network does not limit who can connect.",
+        NetworkReach.FewerKinds => "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.",
+        _ => "It has not finished checking what your network allows.",
     };
 }

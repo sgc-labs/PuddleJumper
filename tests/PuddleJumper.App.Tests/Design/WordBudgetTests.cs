@@ -64,6 +64,7 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("not set up", 18)]
     [InlineData("ready", 30)]
+    [InlineData("limited", 32)]
     [InlineData("helping", 26)]
     [InlineData("paused", 30)]
     [InlineData("warning", 34)]
@@ -82,6 +83,7 @@ public sealed class WordBudgetTests
         SnowflakeReading? reading = state switch
         {
             "ready" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 0, PeriodConnections = 0 },
+            "limited" => new() { State = ProxyState.Running, NatType = "moderate", BrokerOk = true, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
             "helping" => new() { State = ProxyState.Running, ClientsNow = 3, NatType = "open", BrokerOk = true, BridgeOk = true, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
             "paused" => new() { State = ProxyState.PausedByUser, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
             "warning" => new() { State = ProxyState.Running, NatType = "open", BrokerOk = false, DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 },
@@ -104,6 +106,7 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("not set up", 18)]
     [InlineData("ready", 30)]
+    [InlineData("limited", 32)]
     [InlineData("helping", 26)]
     [InlineData("paused", 30)]
     [InlineData("warning", 34)]

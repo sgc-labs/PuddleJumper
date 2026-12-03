@@ -57,8 +57,8 @@ public sealed class HostGoldenPageTests
     [InlineData("running", "Starting up")]
     [InlineData("off", "Switched off")]
     [InlineData("nat-open", "Ready to share")]
-    [InlineData("nat-moderate", "Ready, with a limit")]
-    [InlineData("nat-strict", "Ready, with a limit")]
+    [InlineData("nat-moderate", "Ready to share")]
+    [InlineData("nat-strict", "Ready to share")]
     public void TheRealPagesGiveTheSentencesThePersonSees(string page, string headline)
     {
         Assert.Equal(headline, SnowflakeSummary.Of(SnowflakeMetrics.Parse(Page(page))).Headline);
