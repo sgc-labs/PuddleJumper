@@ -4,7 +4,7 @@
 
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
-- The word "Stargate" is never used (`docs\decisions.md` line 6). "Snowflake" is kept out of the name, title and tags as the author's suggestion, not a recorded decision (the Tor Project's technology is called Snowflake, and a listing named for it could look official); each description may say "Snowflake" once, in the sentence that says what Puddle Jumper is (the same sentence as in the app's README and About). `[owner to confirm]`
+- The word "Stargate" is never used (`docs\decisions.md` line 6). "Tor" and "Snowflake" are kept out of the app's name and title and no Tor or Snowflake logo is used; "Snowflake" may be said wherever it helps in the description and the tags (#234, `docs\decisions.md`). Never "official".
 - Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Puddle Jumper is helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
@@ -20,15 +20,21 @@ SGC Labs contributors `[as in the repository's licence headers; owner to confirm
 
 ## One line (about 80 characters)
 
-Help people in censored countries reach the internet, from your Windows PC.
+Be a Snowflake volunteer: help people in censored countries get online.
 
 ## Short description (about 250 characters)
 
-Lets people in countries that block the open internet connect to the Tor network through your PC, using Tor's Snowflake technology. One button to set up, one sentence to say what it is doing, a tray icon, and one button to remove it. Free software. Not made by the Tor Project.
+Be a Tor Snowflake volunteer from your Windows PC. Lets people in countries that block the open internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC, for a little while each, then move on. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
+
+**What is Snowflake?** It is the Tor Project's way of reaching the Tor network from places where Tor is blocked. People connect through volunteers' internet connections, over the same kind of link a video call uses, which is hard for a censor to pick out and block. With Puddle Jumper your PC is one of those volunteers.
+
+**Is this safe for me?** The websites people visit do not see your address: they see the address of the Tor server at the far end. The people you help can see your PC's network address, as with any Snowflake volunteer. Puddle Jumper does not show you what passes through, and you can pause or remove it at any time.
+
+**Can I use it to get around censorship myself?** No. For that, use Tor Browser, or another app with Snowflake built in, and choose Snowflake in its connection settings.
 
 **What you get**
 
@@ -63,9 +69,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project. Tor and Sno
 
 ## Tags / keywords
 
-censorship, privacy, Tor, open source, volunteer, internet freedom, tray, Windows
-
-("Snowflake" is left out of the tags on purpose, above.)
+Snowflake, Snowflake proxy, Tor, censorship, privacy, open source, volunteer, internet freedom, tray, Windows
 
 ## Category
 
@@ -111,6 +115,8 @@ The long description repeats the release notes, so the sources are in the table 
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
 | Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:28`; `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
+| What Snowflake is; a link like a video call's (WebRTC) | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
+| Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
 | Free software, GPL-3.0-or-later | `LICENSE`; #96 |
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |

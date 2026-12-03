@@ -6,7 +6,7 @@
 
 ## Puddle Jumper 0.9.0
 
-Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
+Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It makes your PC a Tor Snowflake volunteer, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
 Puddle Jumper is free software (GNU General Public License, version 3 or later). It is not made or endorsed by the Tor Project, which owns the name Tor.
 

@@ -6,6 +6,14 @@ Puddle Jumper lets you help people in countries that block the open internet. Wh
 
 You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
+## Questions
+
+**What is Snowflake?** It is the Tor Project's way of reaching the Tor network from places where Tor is blocked. People connect through volunteers' internet connections, over the same kind of link a video call uses, which is hard for a censor to pick out and block. With Puddle Jumper your PC is one of those volunteers.
+
+**Is this safe for me?** The websites people visit do not see your address: they see the address of the Tor server at the far end. The people you help can see your PC's network address, as with any Snowflake volunteer. Puddle Jumper does not show you what passes through, and you can pause or remove it at any time.
+
+**Can I use it to get around censorship myself?** No. For that, use Tor Browser, or another app with Snowflake built in, and choose Snowflake in its connection settings.
+
 ## What you get
 
 - **One button to set it up.** Press **Set up** and Windows asks for your permission. Puddle Jumper itself never runs as an administrator.
@@ -18,13 +26,12 @@ You do not need to run a Tor relay, open ports on your router or keep a browser 
 
 ## How it works, in plain words
 
-1. **Install it.** The installer puts Puddle Jumper in `C:\Program Files\PuddleJumper` for everyone who uses the PC, and Windows may ask permission first. `[to check: nobody has run the installer yet]` Setting up works only from this installed copy: a copy run from your Downloads folder, or from anywhere else you can change, says so and offers a button.
+1. **Install it.** The installer puts Puddle Jumper in `C:\Program Files\PuddleJumper` for everyone who uses the PC, and Windows may ask permission first. Setting up works only from this installed copy: a copy run from your Downloads folder, or from anywhere else you can change, says so and offers a button.
 2. **Press Set up.** A window first says what Puddle Jumper shares and with whom (the section below), the choices it starts with (10 people at once, no monthly limit, no speed limit, paused while on battery), that it starts by itself a short while after Windows starts, and how to stop it. You choose **Set up** or **Cancel**, and then Windows asks for your permission.
 3. **It keeps sharing in the background.** Sharing runs by itself as its own Windows service, so it carries on when you close the window. Closing the window hides it; the tray icon stays. **Close Puddle Jumper** in the tray menu ends the app, and the sharing carries on without it.
 4. **The tray tells you how it is going.** A small dot on the icon shows whether Puddle Jumper is working, paused or has a problem, and the tooltip says the same in words. The dot has a different shape for each state (a circle for working, a ring for paused, a triangle for a warning and a diamond for a problem), so colour is never the only signal. The tray menu also has **Settings** (once it is set up), **About Puddle Jumper** and **Start when I sign in to Windows**, which is off until you tick it; it then starts quietly in the tray, with no window (it writes one value in your own Run key, nothing for the whole PC).
-5. **To remove it, use Puddle Jumper.** Open it, press **Settings**, then press **Remove Puddle Jumper...**. It asks first, then stops sharing, deletes its files and totals and then removes the app. If Windows cannot be asked to remove the app by itself, Puddle Jumper opens Windows' list of installed apps and says what to press. `[to check on a real install]`
-   - **Please do not remove Puddle Jumper from Windows' list of apps first.** That removes the app but leaves sharing running in the background, and nothing tells you so.
-   - If you already did, install Puddle Jumper again, open it, press **Settings**, then press **Remove Puddle Jumper...**.
+5. **To remove it**, open it, press **Settings**, then press **Remove Puddle Jumper...**. It asks first, then stops sharing, deletes its files and totals and then removes the app. If Windows cannot be asked to remove the app by itself, Puddle Jumper opens Windows' list of installed apps and says what to press.
+   - Removing it from Windows' list of apps does the same: sharing stops and its files and totals go too. If you press Cancel while Windows is removing it, sharing may already be gone: the app stays, and **Set up** starts again from the beginning.
    - **Remove sharing but keep the app...** does the same without removing the app. Both ask first, and say that anyone using Puddle Jumper at that moment is disconnected. The Midway app can set up the same sharing on a PC (they share one name, folder and marker), so removing it removes that too.
 
 ## What it shares, and with whom
