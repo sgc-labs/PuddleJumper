@@ -34,6 +34,16 @@ public sealed class PjVocabularyTests
         yield return PauseNotes.ContinueHelp;
         foreach (string paragraph in SetupNotice.Paragraphs) { yield return paragraph; }
         yield return SetupNotice.Heading;
+        foreach (string line in SetupNotice.Lines) { yield return line; }
+        yield return SetupNotice.ExactlyHeader;
+        foreach (ConfirmCopy copy in ConfirmCopies.All)
+        {
+            yield return copy.Question;
+            yield return copy.Line;
+            yield return copy.More;
+            yield return copy.Yes;
+            yield return copy.No;
+        }
         yield return AppUninstall.PressUninstall;
         yield return AppUninstall.Declined;
         yield return AppUninstall.CouldNotStart;
@@ -117,7 +127,7 @@ public sealed class PjVocabularyTests
     {
         Assert.Equal("Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.", SharingNotice.What);
         Assert.Equal(SharingNotice.What, SetupNotice.What);
-        Assert.Equal("Set up Puddle Jumper on this PC?", SetupNotice.Heading);
+        Assert.Equal("Set up Puddle Jumper?", SetupNotice.Heading);
     }
 
     [Fact]

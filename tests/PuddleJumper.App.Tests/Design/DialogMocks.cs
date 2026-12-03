@@ -15,6 +15,18 @@ public partial class SetupNoticeMock : UserControl
     {
         InitializeComponent();
         AHeader.Mark = Scenes.Mark();
+        // the words are the real window's (the mock only lays them out for the gallery), so the picture can never drift from the app
+        AHeading.Text = SetupNotice.Heading;
+        ALine1.Text = SetupNotice.Lines[0];
+        ALine2.Text = SetupNotice.Lines[1];
+        ALine3.Text = SetupNotice.Lines[2];
+        AExact.Header = SetupNotice.ExactlyHeader;
+        StackPanel account = (StackPanel)AExact.Content;
+        account.Children.Clear();
+        foreach (string paragraph in SetupNotice.Paragraphs)
+        {
+            _ = account.Children.Add(new TextBlock { Style = (Style)FindResource("Brand.Style.Text.Secondary"), Text = paragraph, Margin = new Thickness(0, 8, 0, 0) });
+        }
         AExact.IsExpanded = exactOpen;
     }
 }
@@ -93,11 +105,12 @@ public partial class ConfirmMock : UserControl
     public ConfirmMock()
     {
         InitializeComponent();
-        AQuestion.Text = "Remove sharing from this PC?";
-        AText.Text = "Anyone using it is disconnected, and its files and totals are deleted.";
-        AMoreText.Text = "If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
-        AYes.Content = "Remove sharing";
-        ANo.Content = "Keep it";
+        ConfirmCopy copy = ConfirmCopy.RemoveSharing;   // the real dialog's words, so the picture can never drift from the app
+        AQuestion.Text = copy.Question;
+        AText.Text = copy.Line;
+        AMoreText.Text = copy.More;
+        AYes.Content = copy.Yes;
+        ANo.Content = copy.No;
     }
 }
 

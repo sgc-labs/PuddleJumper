@@ -94,7 +94,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The app's own mark for the band: the picture of the logo, still (the one in About is the one that moves), named for a screen reader.</summary>
-    private static MarkView NewMark()
+    internal static MarkView NewMark()
     {
         MarkView mark = new()
         {

@@ -153,9 +153,26 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(about, where + "About", scale, theme, workWidth, workHeight);
             about.Close();
 
-            PuddleJumper.App.ConfirmWindow question = new(PjSettings.RemoveQuestion, "Remove sharing", "Keep it");
-            CheckNothingClipped(question, where + "Question", scale, theme, workWidth, workHeight);
-            question.Close();
+            foreach (ConfirmCopy copy in ConfirmCopies.All)
+            {
+                PuddleJumper.App.ConfirmWindow question = new(copy);
+                question.AMore.IsExpanded = true;   // the longest it ever is: everything is open
+                CheckNothingClipped(question, where + "Question " + copy.Question + " open", scale, theme, workWidth, workHeight);
+                question.Close();
+            }
+
+            PuddleJumper.App.ConfirmWindow closed = new(PjSettings.RemoveQuestion, "Remove sharing", "Keep it");
+            CheckNothingClipped(closed, where + "Question", scale, theme, workWidth, workHeight);
+            closed.Close();
+
+            PuddleJumper.App.SetupNoticeWindow setup = new();
+            CheckNothingClipped(setup, where + "Setup notice", scale, theme, workWidth, workHeight);
+            setup.Close();
+
+            PuddleJumper.App.SetupNoticeWindow setupOpen = new();
+            setupOpen.AExact.IsExpanded = true;
+            CheckNothingClipped(setupOpen, where + "Setup notice, exactly what is shared open", scale, theme, workWidth, workHeight);
+            setupOpen.Close();
 
             PuddleJumper.App.ConfirmWindow notice = PuddleJumper.App.ConfirmWindow.Notice(PuddleJumper.App.RefusalFixes.CouldNotOpen);
             CheckNothingClipped(notice, where + "Notice", scale, theme, workWidth, workHeight);
