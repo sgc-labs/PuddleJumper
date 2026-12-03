@@ -96,10 +96,14 @@ public sealed class TextScaleTests
 
     // ---- windows grow ----
 
-    [Fact]
-    public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack() => Sta.Run(() =>
+    [Theory]
+    [InlineData(1920, 1032)]   // a big screen: the window grows as asked
+    [InlineData(1024, 728)]    // a small one: it is held to 92% of the usable area, and still comes back to 580 (#257)
+    public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack(double screenWidth, double screenHeight) => Sta.Run(() =>
     {
-        double most = SystemParameters.WorkArea.Width * 0.92;
+        using IDisposable screen = ScrollAccess.ForceWorkArea(new Rect(-10000, -10000, screenWidth, screenHeight));   // the answer does not depend on the PC the test runs on
+        double most = screenWidth * 0.92;
+        double tall = screenHeight * 0.92;
         PjMain plain = ShownMain();
         Assert.Equal(480, plain.Width);
         Assert.Equal(580, plain.Height);
@@ -110,7 +114,7 @@ public sealed class TextScaleTests
         {
             PjMain big = ShownMain();
             Assert.Equal(Math.Min(480 * 1.625, most), big.Width, 0.5);
-            Assert.Equal(Math.Min(580 * 1.625, SystemParameters.WorkArea.Height * 0.92), big.Height, 0.5);
+            Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);
             Assert.Equal(380, big.MinWidth);   // the narrowest it can be made is the same: the footer wraps there
             Assert.True(big.MinHeight > 360);
             // and it follows a change while open
@@ -118,7 +122,9 @@ public sealed class TextScaleTests
             {
                 Assert.Equal(480, big.Width, 0.5);
                 Assert.Equal(580, big.Height, 0.5);
+                Assert.Equal(360, big.MinHeight, 0.5);
             }
+            Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);   // and bigger again
             big.Close();
         }
     });
