@@ -260,8 +260,8 @@ The questions each have a budget of their own, counted in the real window (the q
 | Remove sharing | 23 | 32 |
 | Remove Puddle Jumper, the app's own package | 32 | 42 |
 | Remove Puddle Jumper, Windows' list of installed apps | 42 | 40 |
-| Delete the logs (the button) | 41 | 21 |
-| Delete the logs (while turning logs off) | 43 | 21 |
+| Delete the logs (the button) | 31 | 21 |
+| Delete the logs (while turning logs off) | 33 | 21 |
 | Update the list of countries, or add it | 30 | 17 |
 | Changed number of people at once | 32 | none (the warning is shown whole) |
 | Tor is set up here as a bridge (the warning is shown whole) | 70 | none |
@@ -505,7 +505,7 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 |---|---|---|---|---|
 | Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
 | Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
-| Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. Any other changes you made in Settings are saved too. | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
+| Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it.) | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
 | Update the country lists | Update the list of countries? | If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected. | It adds or updates the list of countries used for counts. Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The other three keep the facts of the existing confirmations (what happens, that Windows asks) and are shorter; the application phase checks each against the existing wording before it replaces it.

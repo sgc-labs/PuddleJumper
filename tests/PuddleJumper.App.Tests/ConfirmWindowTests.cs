@@ -262,7 +262,9 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Keep what is there", logs.No);                // saying no while turning logs off still saves, and the button says so
         Assert.Contains("deleted for good", logs.Line, StringComparison.Ordinal);       // what the question does, on show
         Assert.Contains("The totals are not", logs.Line, StringComparison.Ordinal);
-        Assert.Contains("Any other changes you made in Settings are saved too", logs.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
+        Assert.DoesNotContain("other changes", logs.Line, StringComparison.Ordinal);       // nothing else is waiting to be saved: nothing to say
+        ConfirmCopy logsAndSave = ConfirmCopy.Known(SettingsWindow.DeleteLogsAndSaveQuestion, "Keep what is there") ?? throw new InvalidOperationException();
+        Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
         Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
 
         ConfirmCopy update = ConfirmCopy.UpdateCountries("Update the list of countries");

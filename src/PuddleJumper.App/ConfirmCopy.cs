@@ -55,7 +55,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// <param name="savesOthers">True when other changes made in the window are saved with it (the button that deletes the logs saves them too): said on the line, not behind Learn more.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false) => new(
         "Delete the logs?",
-        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved too." : ""),
+        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : ""),
         "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
         keep,

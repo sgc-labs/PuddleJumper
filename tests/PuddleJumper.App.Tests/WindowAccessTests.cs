@@ -504,6 +504,8 @@ public sealed class WindowAccessTests
     {
         Sta.UseDispatcherContext();
         PjMain w = new();
+        Looks.ShowOutOfSight(w);   // a hero that is not on screen says nothing
+        Settle();                  // what showing the window itself said is over before the watching starts
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHero));
         AutomationPeer peer = Peer(w.AHero);   // a screen reader has asked about it
         List<UIElement> said = [];
