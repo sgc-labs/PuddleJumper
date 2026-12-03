@@ -229,9 +229,9 @@ A hard limit on the words a person can read in a window as it opens: text that i
 | Main, warning | 34 | 32 | Learn more (25 words) |
 | Main, problem | 30 | 29 | Learn more (21 words) |
 | Settings | 60 | 52 | an info glyph beside each setting (79 words) |
-| Setup notice | 60 | 55 | "Exactly what is shared" (the full account, 164 words) |
+| Setup notice | 60 | 59 | "Exactly what is shared" (the full account, 187 words) |
 | About | 34 | 32 | "Legal, and what is shared" (120 words) |
-| Remove question | 28 | 23 | Learn more (26 words) |
+| Remove question | 28 | 23 | Learn more (31 words) |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
 | Progress: failed | 20 | 16 | none |
@@ -365,7 +365,8 @@ The same sentences as help text (for a screen reader) stay on the controls; the 
 |  People whose internet is censored will connect      |
 |  through this PC.                                   |
 |  They can see this PC's network address. What they  |
-|  send passes through, and you never see it.         |
+|  send passes through, and Puddle Jumper does not    |
+|  show it to you.                                    |
 |  Up to 10 at once. It starts with Windows. Pause or |
 |  remove it any time.                                |
 |  Exactly what is shared v                           |  <- closed
@@ -374,14 +375,14 @@ The same sentences as help text (for a screen reader) stay on the controls; the 
 +----------------------------------------------------+
 ```
 
-On show (three lines, 55 words including buttons):
+On show (three lines, 59 words including the band and the buttons):
 
 1. Set up Puddle Jumper?
 2. People whose internet is censored will connect through this PC.
-3. They can see this PC's network address. What they send passes through, and you never see it.
+3. They can see this PC's network address. What they send passes through, and Puddle Jumper does not show it to you.
 4. Up to 10 at once. It starts with Windows. Pause or remove it any time.
 
-Behind "Exactly what is shared" (closed; the whole of today's notice, in the same words, so nothing is lost):
+Behind "Exactly what is shared" (closed; the whole of today's notice, in the same words, so nothing is lost). As applied (#230), the six paragraphs are the strings of `SetupNotice.Paragraphs` in `Wording.cs`, unchanged and read from there by the window and by the mock-up, and a test holds every fact in them (the list below was an earlier shortening; where it differs, the code's words are the verified ones, for example that Puddle Jumper is not made by the Tor Project, and that Remove is "Remove Puddle Jumper"):
 
 1. Puddle Jumper uses Snowflake, a small program from the Tor Project. Someone whose internet is censored connects through your internet connection for a little while, then moves on.
 2. People you help can see this PC's network address. So can the Tor Project's servers Snowflake talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.
@@ -452,6 +453,8 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 | Update the country lists | Update the country lists? | It adds or updates the list of countries used for counts. | Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The other three keep the facts of the existing confirmations (what happens, that Windows asks) and are shorter; the application phase checks each against the existing wording before it replaces it.
+
+As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says); Delete logs also says that the totals are not deleted and that Windows asks with the save, and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead); the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a changed number of people at once, and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole.
 
 ### 11.7 Tray menu, tooltip and notifications
 
