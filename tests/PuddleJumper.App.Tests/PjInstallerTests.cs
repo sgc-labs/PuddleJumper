@@ -99,6 +99,43 @@ public sealed partial class PjInstallHookTests
     }
 
     [Theory]
+    [InlineData("--veloapp-install", "1.0.0")]
+    [InlineData("--veloapp-updated", "1.0.0")]
+    [InlineData("--veloapp-obsolete", "1.0.0")]
+    [InlineData("--veloapp-uninstall", "1.0.0")]
+    [InlineData("--VELOAPP-INSTALL", "1.0.0")]
+    [InlineData("--squirrel-install", "1.0.0")]
+    [InlineData("--squirrel-uninstall", "1.0.0")]
+    public void EveryArgumentTheLibraryEndsTheProgramOnIsLetThroughToIt(string hook, string version)
+    {
+        Assert.True(InstallHooks.IsInstallerHook([hook, version]));
+        Assert.True(InstallHooks.IsInstallerHook([version, hook]));   // wider than the library's own look, so none is ever skipped
+    }
+
+    [Theory]
+    [InlineData]
+    [InlineData("--tray")]
+    [InlineData("--tray", "1.0.0")]
+    [InlineData("veloapp-install")]
+    [InlineData("C:\\x\\--veloapp-install")]
+    public void AnyOtherStartDoesNotRunTheLibrarysStartupCodeSoItLeavesNoUpdateExeCopyOrLogInTheAccount(params string[] args)
+    {
+        // Velopack 1.2.161's startup code, on a start that is not a hook, copies Update.exe into %LocalAppData%\PuddleJumper and opens
+        // %LocalAppData%\velopack\velopack_PuddleJumper.log (#226): its WindowsVelopackLocator does both when the install folder is not writable.
+        Assert.False(InstallHooks.IsInstallerHook(args));
+        InstallHooks.Run(args);   // returns at once, having named nothing of the library: a hook would end this test host
+    }
+
+    [Fact]
+    public void RunReachesTheLibraryOnlyBehindTheHookCheck()
+    {
+        string source = File.ReadAllText(Repo.File("src/PuddleJumper.App/InstallHooks.cs"));
+        int guard = source.IndexOf("if (!IsInstallerHook(args)) { return; }", StringComparison.Ordinal);
+        int run = source.IndexOf("Configure(VelopackApp.Build())", StringComparison.Ordinal);
+        Assert.True(guard > 0 && run > guard, "the library's startup code runs before (or without) the hook check");
+    }
+
+    [Theory]
     [InlineData("--veloapp-install")]
     [InlineData("--veloapp-updated")]
     [InlineData("--veloapp-obsolete")]

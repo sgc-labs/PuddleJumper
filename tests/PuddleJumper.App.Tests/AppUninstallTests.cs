@@ -100,7 +100,7 @@ public sealed class AppUninstallTests
     {
         ProcessStartInfo info = AppUninstall.PackageRemoval(Code, System32);
         Assert.Equal(@"C:\Windows\System32\msiexec.exe", info.FileName);
-        Assert.Equal("/x " + Code, info.Arguments);   // no quiet switch: Windows Installer shows its own window
+        Assert.Equal("/x " + Code + " /passive /norestart", info.Arguments);   // progress only: the person has answered twice already, and no restart by itself
         Assert.True(info.UseShellExecute);
         Assert.Equal("runas", info.Verb);
         Assert.Throws<ArgumentException>(() => AppUninstall.PackageRemoval(Code + " /qn", System32));
@@ -124,7 +124,7 @@ public sealed class AppUninstallTests
     {
         Starter s = new();
         Assert.Equal(UninstallStart.Started, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Code), System32, s.Start));
-        Assert.Equal("/x " + Code, Assert.Single(s.Started).Arguments);
+        Assert.Equal("/x " + Code + " /passive /norestart", Assert.Single(s.Started).Arguments);
     }
 
     [Fact]
@@ -203,10 +203,10 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheAppStartsAnInstallerOnlyThroughTheOneFileThatKnowsHowAndNeverQuietly()
+    public void TheAppStartsAnInstallerOnlyThroughTheOneFileThatKnowsHowAndNeverWithoutAWindow()
     {
         string source = File.ReadAllText(Repo.File("src/PuddleJumper.App/AppUninstall.cs"));
-        foreach (string quiet in new[] { "/qn", "/quiet", "/passive", "/norestart", "/q " })
+        foreach (string quiet in new[] { "/qn", "/quiet", "/qb", "/q " })
         {
             Assert.DoesNotContain(quiet, source, StringComparison.Ordinal);
         }
