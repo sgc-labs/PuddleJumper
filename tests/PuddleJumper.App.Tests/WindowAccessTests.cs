@@ -208,9 +208,11 @@ public sealed class WindowAccessTests
     public void TabReachesTheButtonThatRemovesTheAppTooOnlyWhenItIsThereAndAfterTheOtherRemoval() => Sta.Run(() =>
     {
         PjSettings w = Settings();
-        w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove Puddle Jumper…", "Remove sharing but keep the app…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).Skip(5));
+        Assert.Equal(["Remove sharing but keep the app…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
+        w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
+        w.UpdateLayout();
+        Assert.Equal(["Remove sharing but keep the app…", "Remove Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
         w.Close();
     });
 
@@ -221,21 +223,20 @@ public sealed class WindowAccessTests
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Limit how fast it can send", "Pause while this PC is running on battery", "Keep logs to help fix problems", "Remove sharing but keep the app…", "Cancel", "Save"],
+            ["Most people at once", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
+             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app…", "Cancel", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
-        Click(w.AKeepLogs);
         w.ALimitPeople.Focus();
-        Assert.Equal(["Keep logs to help fix problems", "Delete the logs kept so far…", "Remove sharing but keep the app…"], TabOrder(w).Skip(4).Take(3));   // unticked: the button that deletes them is next
+        Assert.Equal(["Keep logs", "About logs", "Delete logs…", "About country counts"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
         w.AKeepLogs.IsChecked = true;
-        Click(w.AKeepLogs);
         w.ALimitMonth.IsChecked = true;
-        Click(w.ALimitMonth);
         _ = Looks.Focused(w);
         w.ALimitPeople.Focus();
         Assert.Equal(
-            ["Most people at once", "Limit how much it uses each month", "Most data each month, in gigabytes, sent and received together", "Day of the month the allowance starts again", "Spread it across the month"],
-            TabOrder(w).Take(5));
+            ["Most people at once", "About limiting people at once", "Limit data each month", "Most data each month, in gigabytes, sent and received together", "About the monthly limit",
+             "Day of the month the allowance starts again", "Spread it across the month"],
+            TabOrder(w).Where(NotTheScrollArea).Take(7));
         w.Close();
     });
 
@@ -381,7 +382,6 @@ public sealed class WindowAccessTests
         Assert.Equal(2, said.Count);
         w.APeople.Text = "5";
         w.ALimitMonth.IsChecked = true;
-        Click(w.ALimitMonth);
         w.AGB.Text = "0";
         Click(w.ASave);
         Assert.Same(w.AGB, Looks.Focused(w));
@@ -400,7 +400,6 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
         w.ALimitSpeed.IsChecked = true;
-        Click(w.ALimitSpeed);
         w.ASpeed.Text = "fast";
         Click(w.ASave);
         Assert.Same(w.ASpeed, Looks.Focused(w));
@@ -415,10 +414,8 @@ public sealed class WindowAccessTests
         PjSettings w = Settings();
         w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         w.ALimitMonth.IsChecked = true;
-        Click(w.ALimitMonth);
         w.ADay.Text = "oops";
         w.ALimitMonth.IsChecked = false;   // the month limit was never wanted after all: its boxes are greyed out
-        Click(w.ALimitMonth);
         w.APause.IsChecked = false;
         Click(w.ASave);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // no sentence about a box that cannot be reached

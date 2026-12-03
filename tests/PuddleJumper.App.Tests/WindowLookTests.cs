@@ -294,6 +294,7 @@ public sealed partial class WindowLookTests
             PjSettings settings = Settings();
             PjMain main = Shown();
             main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
+            settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
             foreach (Window w in new Window[] { about, settings, main })
             {
                 UseHighContrastColours(w);
@@ -307,7 +308,7 @@ public sealed partial class WindowLookTests
             ];
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
-                if (!high && w == main) { continue; }   // outside high contrast the main window wears the family's own colours (BrandTokenTests holds their contrast), not the theme's
+                if (!high && w != about) { continue; }   // outside high contrast the main and settings windows wear the family's own colours (BrandTokenTests holds their contrast), not the theme's
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);
@@ -378,7 +379,7 @@ public sealed partial class WindowLookTests
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");   // the installed copy's extra button, which wraps beside the other
-            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel, settings.ARemove, settings.ARemoveAll], settings.AScroll);
+            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
             settings.Close();
 
             PjMain main = Shown();
