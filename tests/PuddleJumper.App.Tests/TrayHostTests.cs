@@ -105,6 +105,7 @@ public sealed class TrayHostTests
         public Exception? StartThrows;
         public Exception? ActionThrows;
         public bool WindowOpen;
+        public DateTimeOffset Clock = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);   // what the tray believes the time is: a test moves it to be minutes after the start
         public TrayHost Host = null!;
 
         public Rig Build(Func<CancellationToken, Task<SnowflakeReading?>>? read = null)
@@ -126,7 +127,8 @@ public sealed class TrayHostTests
                 () => { StartReads++; return StartOn; },
                 on => { if (StartThrows is not null) { throw StartThrows; } StartOn = on; StartSet.Add(on); },
                 TimeSpan.Zero,
-                () => PathKnown);
+                () => PathKnown,
+                () => Clock);
             Host = new TrayHost(Status, parts, new TrayActions(
                 () => WindowOpen,
                 () => Do("open"),
@@ -134,9 +136,13 @@ public sealed class TrayHostTests
                 () => Do("about"),
                 () => Do("exit"),
                 () => Do("switch on")));
-            // A proxy that does not answer is "not running" only after a second reading with no answer (the first may be sharing still starting): the tests that are
-            // about what a missing proxy offers begin there. (A test that gives its own read, or the one below about the first miss, does not.)
-            if (read is null) { _ = Status.Observe(null, DateTimeOffset.Now); }
+            // A proxy that does not answer is "not running" only once the tray has been up for a while (sharing may still be starting after sign-in): the tests that are
+            // about what a missing proxy offers begin there. (A test that gives its own read, or the ones below about the first minutes, does not.)
+            if (read is null)
+            {
+                Clock += ProxyStatus.SignInGrace + TimeSpan.FromSeconds(1);
+                _ = Status.Observe(null, Clock);
+            }
             return this;
         }
 
@@ -176,22 +182,43 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task IfTheFirstAskGetsNoAnswerTheTrayStaysCheckingForOneMoreReadingAndThenSaysItIsNotRunning()
+    public async Task ASlowStartingServiceKeepsTheTrayCheckingAtItsOwnPaceForThreeMinutesAndOnlyThenItIsNotRunning()
     {
-        // sharing starts a short while after Windows does, and the tray can start at sign-in: one failed first read is not "not running" (#228)
+        // Sharing is set to start a short while after Windows does, and the tray can start at sign-in: for the first minutes no answer is "checking", however many times
+        // the tray (every 30 seconds) has asked. It is the time since the tray started that counts, not the number of misses (#228).
+        DateTimeOffset start = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);
         int drawn = rig.Icon.ToolTips.Count;
         first.SetResult(null);
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // asked once, no answer: still checking
-        Assert.Equal(drawn, rig.Icon.ToolTips.Count);                        // and nothing was redrawn
-        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
-        Assert.DoesNotContain("Settings", rig.Icon.MenuText);                // nothing is known about it yet (#237)
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(null);
-        await rig.Host.AskAsync();                                           // the next poll, still nothing
+        for (int seconds = 30; seconds <= 150; seconds += 30)
+        {
+            rig.Clock = start.AddSeconds(seconds);
+            await rig.Host.AskAsync();
+            Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // five polls with no answer, and still checking
+        }
+        Assert.Equal(drawn, rig.Icon.ToolTips.Count);                           // and nothing was redrawn
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.DoesNotContain("Settings", rig.Icon.MenuText);                   // nothing is known about it yet (#237)
+        rig.Clock = start + ProxyStatus.SignInGrace + TimeSpan.FromSeconds(1);
+        await rig.Host.AskAsync();                                              // three minutes on, still nothing
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         Assert.Contains("Settings", rig.Icon.MenuText);
+    }
+
+    [Fact]
+    public async Task ASlowServiceThatAnswersInTheSecondMinuteIsNeverCalledNotRunning()
+    {
+        using Rig rig = new Rig().Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        rig.Clock = rig.Clock.AddSeconds(90);
+        await rig.Host.AskAsync();
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
+        rig.Clock = rig.Clock.AddSeconds(30);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
 
     [Fact]

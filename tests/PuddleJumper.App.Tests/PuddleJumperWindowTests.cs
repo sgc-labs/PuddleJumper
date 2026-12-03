@@ -49,7 +49,9 @@ public sealed class PuddleJumperWindowTests
         try
         {
             var w = new PjWindow();
-            DateTimeOffset local = new(2026, 12, 2, 10, 42, 37, DateTimeOffset.Now.Offset);   // a reading taken at 10:42 and 37 seconds, local time
+            // a reading taken at 10:42 and 37 seconds, local time: this PC's offset on that day, not today's (a zone with summer time has another one in June)
+            DateTime day = new(2026, 12, 2, 10, 42, 37, DateTimeKind.Unspecified);
+            DateTimeOffset local = new(day, TimeZoneInfo.Local.GetUtcOffset(day));
             w.Apply(Reading(), local);
             Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
             Assert.Matches(@"(10|22):42", w.AUpdated.Text);          // the minute, in a 12-hour or a 24-hour clock
@@ -206,7 +208,7 @@ public sealed class PuddleJumperWindowTests
     private static PjWindow ButtonWindow(Func<ControlAction, CancellationToken, Task<ControlResult>> run)
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { RunAction = run, Settle = TimeSpan.Zero };
+        var w = new PjWindow { RunAction = run, Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done) };   // Windows is not asked whether a service exists: a press is about what the test says
         w.Apply(Reading(), Taken);   // Running: the button says Pause
         return w;
     }
@@ -616,7 +618,7 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    private const string ShortReason = "Use the Windows account that set it up.";   // eight words: a line
+    private const string ShortReason = "Use the Windows account that set up sharing.";   // eight words: a line
     private const string LongReason = "Windows did not let the setup finish. Nothing was changed.";   // ten: more than a line
 
     private static ElevatedOutcome Failed(string? reason, bool undone = true) => new(new ElevatedResult(false, reason, undone), Declined: false);
@@ -649,7 +651,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData("check")]     // reading the registry and tor's settings
     [InlineData("confirm")]   // the window that says what is shared
     [InlineData("helper")]    // the run itself
-    public void WhenSomethingInSetUpThrowsTheWindowSaysItDidNotFinishAndTheButtonWorksAgain(string where) => Sta.Run(() =>
+    public void WhenSomethingInSetUpThrowsTheWindowSaysItDidNotFinishAndOnlySaysNothingWasChangedIfTheHelperWasNeverAsked(string where) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         var w = new PjWindow
@@ -664,7 +666,8 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);   // an exception here would reach the dispatcher and end the test host
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        // before the helper was asked, nothing can have been changed; once it was asked and then threw (the pipe broke), what it did is not known
+        Assert.Equal(where == "helper" ? PjWindow.DidNotFinishTryAgain : PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Set up", w.AAction.Content);
         w.Close();
@@ -685,7 +688,7 @@ public sealed class PuddleJumperWindowTests
         t.Apply(Reading(ProxyState.Off), Taken);
         Click(t);
         Assert.True(Sta.Until(() => !t.IsActing));
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, t.AHero.Line);
+        Assert.Equal(PjWindow.DidNotFinishTryAgain, t.AHero.Line);   // the helper was asked: nothing is said about what it changed
         Assert.True(t.AAction.IsEnabled);
         t.Close();
     });

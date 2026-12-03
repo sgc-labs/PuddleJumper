@@ -56,7 +56,7 @@ public sealed class SnowflakeServiceControlTests
     public void AnAccountThatMayNotGetsAWayForwardNotAMystery()
     {
         // only the account that ran Set up is given the right (SnowflakeSetup's GrantUser), so a second Windows account on the PC sees this
-        Assert.Equal("Use the Windows account that set it up.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
+        Assert.Equal("Use the Windows account that set up sharing.", SnowflakeServiceControl.Sentence(ControlResult.NotAllowed));
     }
 
     [Fact]

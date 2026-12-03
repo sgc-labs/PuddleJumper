@@ -19,18 +19,30 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void NoReadingTwiceAtFirstIsNotRunningWithStartButTheFirstMissIsStillChecking()
+    public void NoAnswerIsStillCheckingForThreeMinutesWhateverTheNumberOfPollsAndThenNotRunningWithStart()
     {
+        // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses (#228).
         ProxyStatus s = new();
-        Assert.Null(s.Observe(null, T));   // sharing may still be starting: whatever is shown (checking) stays, for one more reading (#228)
+        Assert.Null(s.Observe(null, T));   // whatever is shown (checking) stays
         Assert.Null(s.Current);            // nothing was shown in its place
-        ProxyView v = s.Observe(null, T.AddSeconds(30))!;
+        for (int seconds = 5; seconds <= 175; seconds += 5) { Assert.Null(s.Observe(null, T.AddSeconds(seconds))); }   // the window's pace for most of three minutes
+        Assert.Null(s.Current);
+        ProxyView v = s.Observe(null, T + ProxyStatus.SignInGrace)!;
         Assert.Equal("Not running", v.Summary.Headline);
         Assert.Equal(ControlAction.Start, v.Action);
+        Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.SignInGrace);
     }
 
     [Fact]
-    public void AFirstMissIsNotTolerantWhenStartWasJustPressedOrNothingIsSetUp()
+    public void TheCountOfMissesDoesNotMatterOnlyTheClockDoes()
+    {
+        ProxyStatus s = new();
+        Assert.Null(s.Observe(null, T));
+        Assert.Equal("Not running", s.Observe(null, T.AddMinutes(10))!.Summary.Headline);   // one more poll, ten minutes on (the PC was asleep): the first miss ever seen after the grace says so
+    }
+
+    [Fact]
+    public void ThereIsNoGraceWhenStartWasJustPressedOrNothingIsSetUp()
     {
         ProxyStatus pressed = new();
         pressed.NoteStartAccepted(T);
@@ -38,6 +50,16 @@ public sealed class ProxyStatusTests
         ProxyStatus notSetUp = new();
         notSetUp.NoteNotInstalled();
         Assert.Equal("Not set up yet", notSetUp.Observe(null, T)!.Summary.Headline);
+    }
+
+    [Fact]
+    public void ALateAnswerAfterThreeMinutesOfSilenceIsShownAndOnceThereWasAnAnswerThereIsNoGraceAgain()
+    {
+        ProxyStatus s = new();
+        Assert.Null(s.Observe(null, T));
+        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(100))!.Summary.Headline);
+        Assert.Null(s.Observe(null, T.AddSeconds(105)));                                       // the one tolerated miss
+        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(110))!.Summary.Headline);   // and the grace is not given back: it ran, and it stopped
     }
 
     [Fact]
@@ -51,7 +73,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrTheSecondMissReplacesIt()
+    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrTheEndOfTheGraceReplacesIt()
     {
         ProxyStatus s = new();
         List<ProxyView> seen = [];
@@ -63,12 +85,12 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
         Assert.Null(looking.Reading);
         Assert.Single(seen);                                    // the tray is told, so it draws it
-        Assert.Null(s.Observe(null, T.AddSeconds(1)));                                     // asked once, and no answer: sharing may still be starting, so still checking
+        Assert.Null(s.Observe(null, T.AddSeconds(1)));                                     // asked, and no answer: sharing may still be starting, so still checking
         Assert.Same(looking, s.Current);
-        Assert.Equal("Not running", s.Observe(null, T.AddSeconds(2))!.Summary.Headline);   // asked twice, and no answer: now it can say so
+        Assert.Equal("Not running", s.Observe(null, T.AddMinutes(3))!.Summary.Headline);   // three minutes on, and no answer: now it can say so
         Assert.Equal(ControlAction.Start, s.Current!.Action);
-        s.ShowLooking(T.AddSeconds(2));
-        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddSeconds(3))!.Summary.Headline);
+        s.ShowLooking(T.AddMinutes(3));
+        Assert.Equal("Helping 1 person", s.Observe(Running(), T.AddMinutes(3).AddSeconds(1))!.Summary.Headline);
     }
 
     [Fact]

@@ -51,7 +51,9 @@ public sealed class TextScaleLayoutTests
     private static PjMain ShownBusiestMain()
     {
         PjMain w = new();
-        w.Apply(Running with { ClientsNow = 0, BrokerOk = false, NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        // the bridge (not the broker) not answering, with the time it tries again: that is the longest explanation there is (61 words, the retry time being its last sentence)
+        w.Apply(Running with { ClientsNow = 0, BridgeOk = false, BridgeRetryAt = DateTimeOffset.Now.AddMinutes(20), NatType = "moderate", PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero) }, DateTimeOffset.Now);
+        Assert.Contains("It tries again at about", w.ADetails.Text, StringComparison.Ordinal);   // the busiest one is the one laid out, not a shorter one
         w.Note(SnowflakeServiceControl.Sentence(ControlResult.Refused));
         w.ALearn.IsExpanded = true;
         return w;
