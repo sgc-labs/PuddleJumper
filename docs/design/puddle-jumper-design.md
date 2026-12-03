@@ -9,7 +9,7 @@ The words and numbers here are not a second copy of anything. The colours and pa
 The windows were stock Fluent with no brand colour, a plain header, and a paragraph of explanation under every control. They read as generic and wordy. The design language below fixes both with one idea each:
 
 - **Brand.** A calm, dark brand band at the top of every window, the logo's own blue and orange used once (a thin line under the band, a ring on the "working" emblem) and nowhere else, one large statement per window, and everything else quiet.
-- **Words.** Every window has a hard budget of words on show. Anything that explains goes behind a closed "Learn more" or an info glyph. The setup notice keeps its consent and its honesty: three short lines on show, the full account one click away.
+- **Words.** Every window has a hard budget of words on show. Anything that explains goes behind a closed "Learn more" or an info glyph. The setup notice keeps its consent and its honesty: four short lines on show (every fact a person might refuse over), the full account one click away.
 
 The built-in Fluent theme is only the base the controls are drawn on. Every control that matters is restyled, so nothing here depends on it.
 
@@ -229,24 +229,39 @@ A hard limit on the words a person can read in a window as it opens: text that i
 | Main, warning | 34 | 32 | Learn more (25 words) |
 | Main, problem | 30 | 29 | Learn more (21 words) |
 | Settings | 60 | 52 | an info glyph beside each setting (79 words) |
-| Setup notice | 60 | 59 | "Exactly what is shared" (the full account, 187 words) |
+| Setup notice | 86 | 86 | "Exactly what is shared" (the full account, 187 words) |
 | About | 34 | 32 | "Legal, and what is shared" (120 words) |
-| Remove question | 28 | 23 | Learn more (31 words) |
+| Remove sharing question | 28 | 23 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
 | Progress: failed | 20 | 16 | none |
 | Tray menu and note | 48 | 44 | none (a menu) |
 | Installer readme page | 90 | 78 | none (a plain text page) |
 
+The questions each have a budget of their own, counted in the real window (the question, its line, "Learn more" and the two buttons), because a question that must say what it does cannot all be as short as the removal question. The number is the true one, held by `WordBudgetTests` (`EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow`), and no question meets its budget by leaving a consequence out: who is disconnected, what is deleted, what else is saved and a warning about Tor are on the line, not behind "Learn more".
+
+| Question | On show | Behind Learn more |
+|---|---|---|
+| Remove sharing | 23 | 32 |
+| Remove Puddle Jumper, the app's own package | 32 | 42 |
+| Remove Puddle Jumper, Windows' list of installed apps | 42 | 40 |
+| Delete the logs (the button) | 41 | 21 |
+| Delete the logs (while turning logs off) | 43 | 21 |
+| Update the list of countries, or add it | 30 | 17 |
+| Changed number of people at once | 32 | none (the warning is shown whole) |
+| Tor is set up here as a bridge (the warning is shown whole) | 70 | none |
+| Tor is set up here and could not be read (shown whole) | 82 | none |
+
 For comparison, the windows today carry a sentence under almost every control and a paragraph or two of explanation on the setup notice, the main window and Settings.
 
 Rules that make the budget hold:
 
-1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why.
+1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why. The two exceptions are the setup notice and the questions: what a person must know before agreeing is never shortened away, so their lines are as long as the facts need, and their budgets above are the true numbers.
 2. No sentence under a control. A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
 3. Never explain a button that is named after what it does.
 4. The reason, the history and the detail go behind "Learn more", which is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
-5. The setup notice is the one place that may not hide its substance. It keeps the consent (who connects, what they can see, that you never see what they send, how many at once, that it starts with Windows, that it can be paused or removed) in three short lines that are always on show, and puts the exact wording one click away.
+5. The setup notice is the one place that may not hide its substance. It keeps everything a person might refuse over (who connects, what they can see and that the Tor Project's servers and servers run by Google and BlackBerry learn the address too, that you do not see what they send, how many at once and that there is no data or speed limit, that it starts with Windows, that it can be paused or removed, and that Windows asks for permission next) in four short lines that are always on show, and puts the exact wording one click away. Its budget is not met by leaving a consequence out.
+6. A person who uses a screen reader hears the consent before a button can be pressed: the window and the button that has the keyboard both carry the question and every line on show as their description (`SetupNotice.Spoken`, `ConfirmCopy.Spoken`), and `PjSetupNoticeTests` and `ConfirmWindowTests` read them from the automation tree.
 
 ## 11. The windows
 
@@ -364,34 +379,30 @@ The same sentences as help text (for a screen reader) stay on the controls; the 
 |  Set up Puddle Jumper?                              |  <- Title
 |  People whose internet is censored will connect      |
 |  through this PC.                                   |
-|  They can see this PC's network address. What they  |
-|  send passes through, and Puddle Jumper does not    |
-|  show it to you.                                    |
-|  Up to 10 at once. It starts with Windows. Pause or |
-|  remove it any time.                                |
+|  They can see this PC's network address, and so can |
+|  the Tor Project's servers and servers run by       |
+|  Google and BlackBerry. What they send passes       |
+|  through, and Puddle Jumper does not show it to you.|
+|  Up to 10 at once, with no data or speed limit. It  |
+|  starts with Windows. Pause or remove it any time.  |
+|  Windows will ask for your permission next.         |
 |  Exactly what is shared v                           |  <- closed
 +----------------------------------------------------+
 |                           [ Cancel ]  [ Set up ]    |
 +----------------------------------------------------+
 ```
 
-On show (three lines, 59 words including the band and the buttons):
+On show (four lines, 86 words including the band and the buttons; the words are `SetupNotice.Lines` in `Wording.cs`, read by the window and by the mock-up):
 
 1. Set up Puddle Jumper?
 2. People whose internet is censored will connect through this PC.
-3. They can see this PC's network address. What they send passes through, and Puddle Jumper does not show it to you.
-4. Up to 10 at once. It starts with Windows. Pause or remove it any time.
+3. They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.
+4. Up to 10 at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.
+5. Windows will ask for your permission next.
 
-Behind "Exactly what is shared" (closed; the whole of today's notice, in the same words, so nothing is lost). As applied (#230), the six paragraphs are the strings of `SetupNotice.Paragraphs` in `Wording.cs`, unchanged and read from there by the window and by the mock-up, and a test holds every fact in them (the list below was an earlier shortening; where it differs, the code's words are the verified ones, for example that Puddle Jumper is not made by the Tor Project, and that Remove is "Remove Puddle Jumper"):
+Behind "Exactly what is shared" (closed; the whole of the earlier notice, in the same words, so nothing is lost): the six paragraphs are the strings of `SetupNotice.Paragraphs` in `Wording.cs`, read from there by the window and by the mock-up, and a test holds every fact in them. The words in `Wording.cs` are the verified ones (for example that Puddle Jumper is not made by the Tor Project, and that removing it is "Remove Puddle Jumper"); this document does not repeat them.
 
-1. Puddle Jumper uses Snowflake, a small program from the Tor Project. Someone whose internet is censored connects through your internet connection for a little while, then moves on.
-2. People you help can see this PC's network address. So can the Tor Project's servers Snowflake talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.
-3. What people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you.
-4. It starts with 10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings.
-5. Sharing starts by itself a short while after Windows starts, whether or not Puddle Jumper is open. To stop it for now, press Pause sharing. To take it off this PC, open Settings and choose Remove.
-6. Windows will ask for your permission next.
-
-Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.") and Set up (the main button; "Sets up Puddle Jumper as described above. Windows asks your permission next."). The consent is not reduced: line 3 says the address is visible and the data is not seen, line 4 says the number, the start with Windows and how to stop it, and the disclosure carries the Tor Project, Google and BlackBerry detail. The "10" in line 4 is the default people limit and is read from it, not typed.
+Buttons: Cancel (help text "Does not set up Puddle Jumper. Nothing is changed.") and Set up (the main button; its help text is the question and every line above, so a screen reader reads them with it; the window's description is the same). The consent is not reduced: line 3 says the address is visible, to whom, and that the data is not seen; line 4 says the number, that nothing caps data or speed, the start with Windows and that it can be paused or removed; line 5 says Windows asks next; and the disclosure carries the whole account. The "10" in line 4 is the default people limit and is read from it, not typed, and a test holds "no data limit" and "no speed limit" against what the setup really sends (no monthly cap, no speed value). The band's mark is for the eye only (it has no automation peer), so a screen reader does not read its long description at the top of a question about consent.
 
 ### 11.4 Setup progress
 
@@ -448,13 +459,13 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 | Dialog | Question | Line | Learn more | Buttons |
 |---|---|---|---|---|
 | Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
-| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected. | Its files and totals are deleted. If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
-| Delete logs | Delete the logs? | They are the short notes kept for working out what went wrong. | This cannot be undone. Windows asks for your permission first. | Delete logs, Keep them |
-| Update the country lists | Update the country lists? | It adds or updates the list of countries used for counts. | Windows asks for your permission first. | Update, Not now |
+| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
+| Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. Any other changes you made in Settings are saved too. | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
+| Update the country lists | Update the list of countries? | If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected. | It adds or updates the list of countries used for counts. Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The other three keep the facts of the existing confirmations (what happens, that Windows asks) and are shorter; the application phase checks each against the existing wording before it replaces it.
 
-As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says); Delete logs also says that the totals are not deleted and that Windows asks with the save, and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead); the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a changed number of people at once, and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole.
+As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says), and both say on the line that anyone using it is disconnected and that its files and totals are deleted; Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing); the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a changed number of people at once, and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
 
 ### 11.7 Tray menu, tooltip and notifications
 
@@ -535,7 +546,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 
 - **MainWindow.** Band with the app's mark, name, Settings and About; `StatusHero` fed by `SnowflakeSummary` (headline, one line, level); two `StatTile`s replacing the totals text; the footer bar holds "Updated" and the one action; everything else (`NextStep` beyond one line, the explanation) into one `Brand.Style.Disclosure` named Learn more. Shorten the summary's headlines to the table in 11.1 (they are shared with the tray tooltip, so the tray follows).
 - **SettingsWindow.** Cards per group; switches for the ticks; number boxes in one column with fixed-width units; an info glyph beside each setting holding the sentence now under it; the two removal buttons quiet danger in a Remove section; footer with Cancel and Save always in view; errors stay in the read-only live box.
-- **SetupNoticeWindow.** Band, the three lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the three short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
+- **SetupNoticeWindow.** Band, the four lines, "Exactly what is shared" holding the existing paragraphs, footer with Cancel and Set up. `Wording.cs` keeps the long strings; add the short ones and test that the disclosure still holds every fact the old notice did (address visible, data not seen, who sees the address, the defaults, starts with Windows, how to stop and remove).
 - **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").
 - **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a support report secondary; the legal text behind a disclosure.
 - **ConfirmWindow.** Question, one line, Learn more, two buttons with the safe one primary and holding Enter and Escape.
