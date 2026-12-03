@@ -61,9 +61,9 @@ public sealed class DesignGalleryTests
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new SetupNoticeMock(exactOpen: true), hideTitle: true)));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "About Puddle Jumper", new AboutMock(), hideTitle: true)));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new ConfirmMock())));
-        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper: setting up", new ProgressMock(ProgressStage.Working))));
-        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper: done", new ProgressMock(ProgressStage.Done))));
-        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper: it did not finish", new ProgressMock(ProgressStage.Failed))));
+        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new ProgressMock(ProgressStage.Working))));
+        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper: Done", new ProgressMock(ProgressStage.Done))));
+        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper: It did not finish", new ProgressMock(ProgressStage.Failed))));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "About Puddle Jumper", new AboutMock(smallPrintOpen: true), hideTitle: true)));
         return Scenes.Host(mode, grid);
     }

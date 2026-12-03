@@ -186,6 +186,27 @@ public sealed class TextScaleLayoutTests
             progress.End(new ElevatedResult(false, "It could not finish, so nothing was changed. Try again in a minute.", Undone: true));
             CheckNothingClipped(progress, where + "Progress", scale, theme, workWidth, workHeight);
             progress.Close();
+
+            // the family's look (issue #230): About with its small print open, and the progress window in its other stages
+            PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
+            openAbout.ASmallPrint.IsExpanded = true;
+            CheckNothingClipped(openAbout, where + "About, small print open", scale, theme, workWidth, workHeight);
+            openAbout.Close();
+
+            ProgressWindow working = new("Puddle Jumper");
+            working.Step(new ElevatedProgress(3, 6, "Setting the speed limit and the rest of what it needs"));
+            CheckNothingClipped(working, where + "Progress, working", scale, theme, workWidth, workHeight);
+            working.Close();
+
+            ProgressWindow done = new("Puddle Jumper");
+            done.End(new ElevatedResult(true, null, Undone: false));
+            CheckNothingClipped(done, where + "Progress, done", scale, theme, workWidth, workHeight);
+            done.Close();
+
+            ProgressWindow fixable = new("Puddle Jumper");
+            fixable.End(new ElevatedResult(false, ElevatedLauncher.NotProtected, Undone: true), new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, "C:\\x\\y.exe"), _ => { });
+            CheckNothingClipped(fixable, where + "Progress, with a fix", scale, theme, workWidth, workHeight);
+            fixable.Close();
         }
     });
 

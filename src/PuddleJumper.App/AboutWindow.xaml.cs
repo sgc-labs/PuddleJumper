@@ -11,14 +11,18 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The About window (issue #172): the version, a plain line on what sharing means, the notice GPL-3.0 asks for (copyright, no
-/// warranty, the right to pass it on) with the licence, the source and the notices for the software it carries.
+/// The About window (issues #172 and #230): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
+/// source and the notices for the software it carries, and the support report. The small print is behind a closed disclosure: the notice GPL-3.0 asks for
+/// (copyright, no warranty, the right to pass it on), what sharing means for the person who installs it, and that it is not the Tor Project's.
 /// </summary>
 public partial class AboutWindow : Window
 {
     /// <summary>The notice GPL-3.0 section 0 asks for: copyright, no warranty, the right to pass it on.</summary>
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
+
+    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 34 words; the longer account of what it is stays in the setup notice).</summary>
+    internal const string Sentence = "Shares a little of this PC's internet with people whose own is censored.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
     internal const string ShareText = SharingNotice.Both;
@@ -49,7 +53,9 @@ public partial class AboutWindow : Window
     /// <summary>Builds the window, asking <paramref name="prefersStill"/> whether the mark should be still (<see cref="PuddleJumperMark.PrefersStill"/> outside the tests).</summary>
     internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir, Func<bool> prefersStill)
     {
+        BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
+        BrandWindow.ColourTitleBar(this, hideTitle: true);   // the banner says the name, so the title bar's text is drawn in its own colour (the window keeps its Title)
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
@@ -57,7 +63,7 @@ public partial class AboutWindow : Window
         _tierChanged = (_, _) => RefreshMotion();
         IsVisibleChanged += (_, _) => UpdateMotion();
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
-        AWhat.Text = SharingNotice.What;
+        AWhat.Text = Sentence;
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ScrollAccess.FitToScreen(this);
@@ -123,10 +129,12 @@ public partial class AboutWindow : Window
         UpdateMotion();
     }
 
-    /// <summary>High contrast went on or off while the window is open: the mark is drawn again, with or without the outline on its tile.</summary>
+    /// <summary>High contrast went on or off while the window is open: the title bar and the mark are drawn again, with or without the outline on its tile.</summary>
     private void RedrawMark()
     {
-        if (_watching && Contrast.IsHigh != _markHigh) { SetMark(); }   // not when nothing changed: a moving mark does not start its cycle again
+        if (!_watching || Contrast.IsHigh == _markHigh) { return; }   // not when nothing changed: a moving mark does not start its cycle again
+        BrandWindow.ColourTitleBar(this, hideTitle: true);            // high contrast gets Windows' own title bar, and the brand's comes back with it
+        SetMark();
     }
 
     private void UpdateMotion() => Mark?.SetShown(IsVisible && WindowState != WindowState.Minimized);
