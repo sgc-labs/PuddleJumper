@@ -24,6 +24,7 @@ public partial class MainWindow : Window
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan FailureNoteFor = TimeSpan.FromMinutes(1);   // the reason something did not work stays long enough to be read, and read again
     private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
 
@@ -274,6 +275,7 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
+        bool ran = false;
         try
         {
             if (await StopIfReplacedAsync()) { return; }   // nothing is started that the helper of this copy could not finish
@@ -286,14 +288,19 @@ public partial class MainWindow : Window
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
             ElevatedOutcome outcome = await RunSetUp(_closed);
+            ran = true;
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
-            Note(outcome.Declined ? NothingChanged : string.Empty);
+            NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
         {
             // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            if (!ran) { NoteCouldNotGoAhead(); }   // never an unhandled exception from a button (#259); after the run, what failed was only the look at the result, which the next reading shows
         }
         finally
         {
@@ -315,18 +322,24 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
+        bool ran = false;
         try
         {
             if (await StopIfReplacedAsync()) { return; }
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
+            ran = true;
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
-            Note(outcome.Declined ? NothingChanged : string.Empty);
+            NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
         {
             // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            if (!ran) { NoteCouldNotGoAhead(); }
         }
         finally
         {
@@ -557,7 +570,7 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
 
     internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
 
@@ -570,10 +583,40 @@ public partial class MainWindow : Window
 
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
 
-    internal void Note(string text)
+    /// <summary>
+    /// Says in the status line how a run of the helper ended, so that something is still there after the progress window is closed (#259): nothing when it
+    /// worked, that nothing was changed when the person said no, and, when it did not finish, the helper's reason if that is a line (eight words or fewer),
+    /// else "It did not finish" with what is true of the PC. The whole reason, whatever its length, is on the progress window, where it can be read at leisure.
+    /// </summary>
+    private void NoteHowItEnded(ElevatedOutcome outcome)
+    {
+        if (outcome.Result.Done) { Note(string.Empty); }
+        else if (outcome.Declined) { Note(NothingChanged); }
+        else { Note(FailureLine(outcome.Result), FailureNoteFor); }
+    }
+
+    /// <summary>What a run that did not finish says in the hero's line.</summary>
+    /// <param name="result">What the run came to.</param>
+    internal static string FailureLine(ElevatedResult result)
+    {
+        ArgumentNullException.ThrowIfNull(result);
+        string? reason = result.Reason?.Trim();
+        if (!string.IsNullOrEmpty(reason) && reason.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8) { return reason; }
+        return result.Undone ? DidNotFinishNothingChanged : DidNotFinishTryAgain;
+    }
+
+    /// <summary>What a run that failed and put everything back says when its reason is too long for a line.</summary>
+    internal const string DidNotFinishNothingChanged = "It did not finish. Nothing was changed.";
+
+    /// <summary>What a run that failed and could not put everything back says when its reason is too long for a line.</summary>
+    internal const string DidNotFinishTryAgain = "It did not finish. Try again.";
+
+    private void NoteCouldNotGoAhead() => NoteHowItEnded(new ElevatedOutcome(new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true), Declined: false));
+
+    internal void Note(string text, TimeSpan? keep = null)
     {
         _note = text;
-        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + NoteFor;
+        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + (keep ?? NoteFor);
         if (text.Length > 0) { AHero.Line = text; }   // shown at once, not at the next reading, and the hero tells a screen reader
     }
 

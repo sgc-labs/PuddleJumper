@@ -101,7 +101,7 @@ public sealed class TextScaleTests
     [InlineData(1024, 728)]    // a small one: it is held to 92% of the usable area, and still comes back to 580 (#257)
     public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack(double screenWidth, double screenHeight) => Sta.Run(() =>
     {
-        using IDisposable screen = ScrollAccess.ForceWorkArea(new Rect(-10000, -10000, screenWidth, screenHeight));   // the answer does not depend on the PC the test runs on
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, screenWidth, screenHeight));   // the answer does not depend on the PC the test runs on
         double most = screenWidth * 0.92;
         double tall = screenHeight * 0.92;
         PjMain plain = ShownMain();

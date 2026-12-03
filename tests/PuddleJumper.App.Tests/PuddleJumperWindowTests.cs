@@ -616,36 +616,32 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    private const string WhyNot = "Windows did not let the setup finish. Nothing was changed.";
+    private const string ShortReason = "Use the Windows account that set it up.";   // eight words: a line
+    private const string LongReason = "Windows did not let the setup finish. Nothing was changed.";   // ten: more than a line
 
-    [Fact]
-    public void WhenSetUpFailsTheReasonStaysInTheStatusLineAfterTheProgressWindowIsGone() => Sta.Run(() =>
+    private static ElevatedOutcome Failed(string? reason, bool undone = true) => new(new ElevatedResult(false, reason, undone), Declined: false);
+
+    [Theory]
+    [InlineData(ShortReason, true, ShortReason)]   // a reason that is a line is said as it is
+    [InlineData(LongReason, true, PjWindow.DidNotFinishNothingChanged)]   // a longer one is on the progress window; the line says what is true of the PC
+    [InlineData(LongReason, false, PjWindow.DidNotFinishTryAgain)]
+    [InlineData(null, true, PjWindow.DidNotFinishNothingChanged)]
+    [InlineData("  ", false, PjWindow.DidNotFinishTryAgain)]
+    public void WhenSetUpFailsTheMainWindowSaysSoInALineAfterTheProgressWindowIsGone(string? reason, bool undone, string line) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, WhyNot, Undone: true), Declined: false)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Failed(reason, undone)) };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Not set up yet", w.AHero.Headline);
-        Assert.Equal(WhyNot, w.AHero.Line);   // the helper's sentence, not a bare "Not set up yet"
-        w.Apply(null, DateTimeOffset.Now.AddSeconds(30));   // the next readings do not wipe it within a minute or two
-        Assert.Equal(WhyNot, w.AHero.Line);
+        Assert.Equal(line, w.AHero.Line);   // not a bare "Not set up yet"
+        Assert.InRange(w.AHero.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 8);   // a line: the design's eight words
+        w.Apply(null, DateTimeOffset.Now.AddSeconds(30));   // the next readings do not wipe it for a minute
+        Assert.Equal(line, w.AHero.Line);
         w.Apply(null, DateTimeOffset.Now.AddMinutes(5));    // but it does not stay for ever
-        Assert.NotEqual(WhyNot, w.AHero.Line);
-        w.Close();
-    });
-
-    [Fact]
-    public void ASetUpThatFailsWithNoReasonStillSaysSomethingATeachableOneCanActOn() => Sta.Run(() =>
-    {
-        Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, Undone: true), Declined: false)) };
-        w.NoteNotInstalled();
-        w.Apply(null, DateTimeOffset.Now);
-        Click(w);
-        Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, w.AHero.Line);
+        Assert.NotEqual(line, w.AHero.Line);
         w.Close();
     });
 
@@ -653,7 +649,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData("check")]     // reading the registry and tor's settings
     [InlineData("confirm")]   // the window that says what is shared
     [InlineData("helper")]    // the run itself
-    public void WhenSomethingInSetUpThrowsTheWindowSaysItCouldNotGoAheadAndTheButtonWorksAgain(string where) => Sta.Run(() =>
+    public void WhenSomethingInSetUpThrowsTheWindowSaysItDidNotFinishAndTheButtonWorksAgain(string where) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         var w = new PjWindow
@@ -668,28 +664,28 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);   // an exception here would reach the dispatcher and end the test host
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, w.AHero.Line);
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Set up", w.AAction.Content);
         w.Close();
     });
 
     [Fact]
-    public void WhenSwitchingOnFailsTheReasonIsSaidAndWhenItThrowsTheWindowSaysItCouldNotGoAhead() => Sta.Run(() =>
+    public void WhenSwitchingOnFailsTheWindowSaysSoAndWhenItThrowsItDoesToo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, WhyNot, Undone: true), Declined: false)) };
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Failed(ShortReason)) };
         w.Apply(Reading(ProxyState.Off), Taken);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(WhyNot, w.AHero.Line);
+        Assert.Equal(ShortReason, w.AHero.Line);
         w.Close();
 
         var t = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => throw new System.IO.IOException("pipe") };
         t.Apply(Reading(ProxyState.Off), Taken);
         Click(t);
         Assert.True(Sta.Until(() => !t.IsActing));
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, t.AHero.Line);
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, t.AHero.Line);
         Assert.True(t.AAction.IsEnabled);
         t.Close();
     });
