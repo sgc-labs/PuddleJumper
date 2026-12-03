@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -90,26 +91,59 @@ public sealed class RealSettingsPicturesTests
     });
 
     [Theory]
-    [InlineData(BrandMode.Light)]
-    [InlineData(BrandMode.Dark)]
-    public void TheTextOfTheRealSettingsWindowIsReadableAsDrawnInLightAndDark(BrandMode mode) => Sta.Run(() =>
+    [MemberData(nameof(Modes))]
+    public void TheTextOfTheRealSettingsWindowIsReadableAsDrawnInEveryColourSetAgainstWhatItSitsOn(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: true, problem: true);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         Looks.Pixels pixels = new(picture);
-        Color back = pixels.At(2, 2);
-        // the strongest pixel of each text, against the window's own colour: what a person reads, not what the resources say (4.5 is the WCAG minimum for text)
-        foreach ((string name, FrameworkElement element) in new (string, FrameworkElement)[] { ("a label", w.ALimitPeople), ("a note behind an i", w.ASpeedNote), ("the problem", w.AProblem), ("the logs note", w.ALogsNote) })
+        // the strongest pixel of each text against the colour it sits on (the commonest in its own box: the card, not the window behind it): what a person reads, not what the resources say.
+        // 4.5 is the WCAG minimum for text, and the label is measured on the words alone, not the switch beside them
+        foreach ((string name, FrameworkElement element) in new (string, FrameworkElement)[]
         {
-            System.Windows.Rect box = Inside(element, w);
-            double best = 1;
-            for (int y = Math.Max(0, (int)box.Top); y < Math.Min(pixels.Height, (int)box.Bottom); y++)
-            {
-                for (int x = Math.Max(0, (int)box.Left); x < Math.Min(pixels.Width, (int)box.Right); x++) { best = Math.Max(best, Looks.Ratio(back, pixels.At(x, y))); }
-            }
+            ("a label", TextOf(w.ALimitPeople)), ("another label", TextOf(w.APause)), ("a note behind an i", w.ASpeedNote), ("the problem", w.AProblem), ("the logs note", w.ALogsNote),
+        })
+        {
+            (double best, int marks) = Measure(pixels, Inside(element, w));
+            Assert.True(marks >= 20, $"{mode}: {name} is not drawn ({marks} marks)");
             Assert.True(best >= 4.5, $"{mode}: {name} is drawn with a contrast of only {best:0.0} to 1");
         }
         w.Close();
+    });
+
+    [Fact]
+    public void TheMeasureOfReadabilityCanFailATextThatIsFadedIsBelowTheMinimum() => Sta.Run(() =>
+    {
+        // the test above is worth something only if a faded text fails it: here one does
+        SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
+        FrameworkElement label = TextOf(w.ALimitPeople);
+        label.Opacity = 0.3;
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
+        (double best, int marks) = Measure(new Looks.Pixels(picture), Inside(label, w));
+        Assert.True(marks >= 20, "the faded label should still be drawn");
+        Assert.True(best < 4.5, $"a label at 30% opacity scored {best:0.0}: the measure cannot tell");
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheOpenInfoGlyphIsADifferentShapeFromTheClosedOneInEveryColourSet(BrandMode mode) => Sta.Run(() =>
+    {
+        // not by colour alone (issue #230, first review): the closed glyph is the "i", the open one a cross, in the glyph's own template, and each is really drawn
+        foreach (bool open in OpenOrNot)
+        {
+            SettingsWindow w = Shown(mode, open, problem: false);
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+            Looks.Pixels pixels = new(picture);
+            foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph))
+            {
+                TextBlock icon = (TextBlock)glyph.Template.FindName("AIcon", glyph);
+                Assert.Equal(open ? "" : "", icon.Text);
+                (_, int marks) = Measure(pixels, Inside(icon, w));
+                Assert.True(marks >= 10, $"{mode}: the {(open ? "open" : "closed")} glyph is not drawn");
+            }
+            w.Close();
+        }
     });
 
     [Fact]
@@ -141,7 +175,47 @@ public sealed class RealSettingsPicturesTests
     private static System.Windows.Rect Inside(FrameworkElement element, SettingsWindow w) =>
         element.TransformToAncestor((Visual)w.Content).TransformBounds(new System.Windows.Rect(element.RenderSize));
 
-    /// <summary>The picture is of a window that was really drawn: its colour is its own, and there is writing on it (not one flat colour).</summary>
+    /// <summary>The words of a control: itself if it is a text, otherwise the first text drawn inside it (a switch's label, not its track).</summary>
+    private static FrameworkElement TextOf(FrameworkElement element) =>
+        element as TextBlock ?? Descendants(element).OfType<TextBlock>().First(t => t.Text.Length > 0);
+
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            DependencyObject child = VisualTreeHelper.GetChild(root, i);
+            yield return child;
+            foreach (DependencyObject inner in Descendants(child)) { yield return inner; }
+        }
+    }
+
+    /// <summary>
+    /// How strongly a box is drawn: the best contrast of any pixel in it against the colour it sits on (the commonest in the box), and how many pixels are not that colour.
+    /// </summary>
+    private static (double Best, int Marks) Measure(Looks.Pixels pixels, System.Windows.Rect box)
+    {
+        Dictionary<Color, int> seen = [];
+        int x0 = Math.Max(0, (int)box.Left), x1 = Math.Min(pixels.Width, (int)Math.Ceiling(box.Right));
+        int y0 = Math.Max(0, (int)box.Top), y1 = Math.Min(pixels.Height, (int)Math.Ceiling(box.Bottom));
+        for (int y = y0; y < y1; y++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                Color c = pixels.At(x, y);
+                seen[c] = seen.GetValueOrDefault(c) + 1;
+            }
+        }
+        if (seen.Count == 0) { return (1, 0); }
+        Color ground = seen.MaxBy(p => p.Value).Key;
+        double best = 1;
+        foreach (Color c in seen.Keys) { best = Math.Max(best, Looks.Ratio(ground, c)); }
+        return (best, seen.Where(p => p.Key != ground).Sum(p => p.Value));
+    }
+
+    /// <summary>
+    /// The picture is of a window that was really drawn: its colour is its own, and the words are on it. It is not enough that something is not the window's colour (a card's own colour
+    /// and its border alone would be): the label of the first switch and the note under the logs are each measured, in their own box.
+    /// </summary>
     private static void AssertDrawn(BitmapSource picture, SettingsWindow w)
     {
         Assert.True(picture.PixelWidth > 300 && picture.PixelHeight > 300);
@@ -149,5 +223,9 @@ public sealed class RealSettingsPicturesTests
         Color back = pixels.At(2, 2);
         int marks = pixels.NotBackground(back, 0, 0, pixels.Width, pixels.Height);
         Assert.True(marks > pixels.Width * pixels.Height / 40, $"the picture of {w.Title} is nearly blank ({marks} marks)");
+        foreach (FrameworkElement text in new[] { TextOf(w.ALimitPeople), TextOf(w.APause), TextOf(w.AKeepLogs) })
+        {
+            Assert.True(Measure(pixels, Inside(text, w)).Marks >= 20, $"the words of {text.Name} or its switch are not drawn in the picture of {w.Title}");
+        }
     }
 }

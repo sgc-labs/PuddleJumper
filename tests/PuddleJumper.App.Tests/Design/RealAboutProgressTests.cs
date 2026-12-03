@@ -40,8 +40,8 @@ public sealed class RealAboutProgressTests
     {
         AboutWindow w = About();
         int shown = Shown(w);
-        Assert.True(shown <= 34, $"{shown} words on show in the real About window, budget 34");
-        Assert.True(shown >= 18, $"{shown} words is too few to be the window");
+        Assert.True(shown <= 54, $"{shown} words on show in the real About window, budget 54");
+        Assert.True(shown >= 53, $"{shown} words is more than one under the budget of 54: set the budget to the true number");
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;
@@ -80,7 +80,7 @@ public sealed class RealAboutProgressTests
     public void TheSentenceOnShowIsTheDesignsAndItIsNotTheLongerAccountTheSetupNoticeKeeps() => Sta.Run(() =>
     {
         AboutWindow w = About();
-        Assert.Equal("Shares a little of this PC's internet with people whose own is censored.", w.AWhat.Text);
+        Assert.Equal("Lets people whose internet is censored connect through this PC.", w.AWhat.Text);
         Assert.Equal(AboutWindow.Sentence, w.AWhat.Text);
         Assert.True(w.AWhat.Text.Split(' ').Length <= 14);
         Assert.DoesNotContain("proxy", w.AWhat.Text, StringComparison.OrdinalIgnoreCase);

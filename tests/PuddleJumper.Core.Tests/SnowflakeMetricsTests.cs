@@ -419,7 +419,17 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("error");
         Assert.Equal("It tries again every 5 minutes.", s.Line);
-        Assert.Equal("If this keeps happening, open About and press Save a support report, then send the file to whoever is helping you.", s.More);
+        Assert.Equal("If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you.", s.More);
         Assert.DoesNotContain("please report", s.More, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ADataLimitPauseSaysWhenItEndsForADaysShareAndForTheMonthBecauseTheHostDoesNotSayWhich()
+    {
+        // the host reports paused_cap for the month's limit and for a day's share of it ("Spread it across the month"), so the sentence is true of both
+        SnowflakeSummary s = Summary("paused_cap");
+        Assert.Equal("The data limit is used up.", s.Line);
+        Assert.Contains("at midnight", s.More, StringComparison.Ordinal);
+        Assert.Contains("new period", s.More, StringComparison.Ordinal);
     }
 }

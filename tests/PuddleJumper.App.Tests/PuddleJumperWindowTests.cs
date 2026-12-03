@@ -428,12 +428,12 @@ public sealed class PuddleJumperWindowTests
         var notice = new PuddleJumper.App.SetupNoticeWindow();
         Assert.Equal("Puddle Jumper", notice.Title);
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
-        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level1, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
+        Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
         Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, notice.AParagraphs.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));   // the whole account, behind "Exactly what is shared"
         Assert.Equal("Set up", notice.ASetUp.Content);
         Assert.Equal("Cancel", notice.ACancel.Content);
-        Assert.True(notice.ASetUp.IsDefault);   // Enter sets up
+        Assert.False(notice.ASetUp.IsDefault);   // no first Enter agrees: the keyboard starts on the question (PjSetupNoticeTests holds the keyboard)
         Assert.True(notice.ACancel.IsCancel);   // Esc does not
         Assert.False(notice.Chosen);
         notice.ASetUp.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

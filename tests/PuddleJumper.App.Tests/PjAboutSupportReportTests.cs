@@ -8,7 +8,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's "Save a support report" button (issue #180): a report of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
+/// <summary>Puddle Jumper's "Save a record for troubleshooting" button (issues #180, #252): a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
 public sealed class PjAboutSupportReportTests
 {
     private const string Log = "run 2026-12-02T10:15Z SnowflakeSetup\nbegin 1/2 CheckPc\nstep 1/2 CheckPc ok 12\nbegin 2/2 StartProxy\nstep 2/2 StartProxy TimedOut 30000\nundo 1/2 CheckPc ok 1\nend PutBack exit=1 30100\n";
@@ -62,9 +62,9 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void TheSupportReportTheHelpersSentencesPointToIsAButtonInAbout()
     {
-        // the shared helper runner says "save a support report from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
+        // the shared helper runner says "save a record for troubleshooting from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
         string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
-        Assert.Contains("Content=\"Save a support report\"", about, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Save a record for troubleshooting\"", about, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public sealed class PjAboutSupportReportTests
             List<string> offered = [];
             PjAbout w = Window(dir, name => { offered.Add(name); return target; });
             Finish(w.SaveReportAsync());
-            Assert.Equal(["Puddle Jumper support report.txt"], offered);
+            Assert.Equal(["Puddle Jumper record for troubleshooting.txt"], offered);
             string text = File.ReadAllText(target);
-            Assert.StartsWith("Support report for Puddle Jumper, version ", text, StringComparison.Ordinal);
+            Assert.StartsWith("Record for troubleshooting from Puddle Jumper, version ", text, StringComparison.Ordinal);
             Assert.Contains("Entry 1: Setting up sharing, 2 Dec 2026 10:15 UTC", text, StringComparison.Ordinal);
             Assert.Contains("Step 2 of 2 (Starting sharing): did not work, it took too long, 30.0 s", text, StringComparison.Ordinal);
             Assert.Contains("Made 3 Dec 2026 08:30 UTC", text, StringComparison.Ordinal);
@@ -122,7 +122,7 @@ public sealed class PjAboutSupportReportTests
             PjAbout w = Window(dir, _ => { asked = true; return null; });
             Finish(w.SaveReportAsync());
             Assert.False(asked);
-            Assert.Equal("Puddle Jumper has not recorded anything to report yet.", w.AReportState.Text);
+            Assert.Equal("Puddle Jumper has not recorded anything yet.", w.AReportState.Text);
             Assert.True(w.AReport.IsEnabled);
             w.Close();
         }
@@ -140,7 +140,7 @@ public sealed class PjAboutSupportReportTests
             PjAbout w = Window(dir, _ => { asked = true; return null; }, logsOff: true);
             Finish(w.SaveReportAsync());
             Assert.False(asked);
-            Assert.Equal("Logs are turned off in Settings, so Puddle Jumper has recorded nothing to report. Turn them on there if you want a report next time.", w.AReportState.Text);
+            Assert.Equal("Logs are turned off in Settings, so Puddle Jumper has recorded nothing. Turn them on there to have a record next time.", w.AReportState.Text);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -176,7 +176,7 @@ public sealed class PjAboutSupportReportTests
             w.LogCheck = null;   // the real one
             Finish(w.SaveReportAsync());
             Assert.False(asked);
-            Assert.Equal("Puddle Jumper has not recorded anything to report yet.", w.AReportState.Text);
+            Assert.Equal("Puddle Jumper has not recorded anything yet.", w.AReportState.Text);
             w.Close();
         }
         finally { Directory.Delete(dir, recursive: true); }
@@ -212,7 +212,7 @@ public sealed class PjAboutSupportReportTests
             PlaceLog(dir, Log);
             PjAbout w = Window(dir, _ => Path.Combine(dir, "no-such-folder", "mine.txt"));
             Finish(w.SaveReportAsync());
-            Assert.Equal("The report could not be saved there. Try another folder.", w.AReportState.Text);
+            Assert.Equal("The record could not be saved there. Try another folder.", w.AReportState.Text);
             Assert.True(w.AReport.IsEnabled);
             w.Close();
         }
@@ -266,10 +266,14 @@ public sealed class PjAboutSupportReportTests
             PlaceLog(dir, Log);
             string target = Path.Combine(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
-            Assert.Equal("Save a support report", w.AReport.Content);
-            string name = AutomationProperties.GetName(w.AReport);
-            Assert.StartsWith("Save a support report:", name, StringComparison.Ordinal);
-            Assert.Contains("no folders, account or computer names or addresses", name, StringComparison.Ordinal);
+            // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent (issue #252)
+            Assert.Equal("Save a record for troubleshooting", w.AReport.Content);
+            Assert.Equal("Save a record for troubleshooting", AutomationProperties.GetName(w.AReport));
+            string help = AutomationProperties.GetHelpText(w.AReport);
+            Assert.Contains("no folders, account or computer names or addresses", help, StringComparison.Ordinal);
+            Assert.Contains("Nothing is sent", help, StringComparison.Ordinal);
+            Assert.Equal(SupportReportFile.WhatItIs, w.AReportAbout.Text);
+            Assert.DoesNotContain("support report", w.AReport.Content + help + w.AReportAbout.Text, StringComparison.OrdinalIgnoreCase);
             w.AReport.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             Assert.True(Sta.Until(() => File.Exists(target) && w.AReport.IsEnabled));
             Assert.StartsWith("Saved.", w.AReportState.Text, StringComparison.Ordinal);
@@ -279,10 +283,25 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
+    public void EveryButtonInAboutIsNamedByItsLabelAndTheDetailIsInItsHelpText() => Sta.Run(() =>
+    {
+        // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice (second review of the About window)
+        PjAbout w = Window(Path.GetTempPath(), _ => null);
+        foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport, w.AClose })
+        {
+            string name = AutomationProperties.GetName(b);
+            Assert.True(name.Length == 0 || name == (string)b.Content, $"{b.Name} is named '{name}', not by its label '{b.Content}'");
+            Assert.False(string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(b)), $"{b.Name} has no help text");
+        }
+        w.Close();
+    });
+
+    [Fact]
     public void TheSentencesSayOnlyWhatTheReportReallyHolds()
     {
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
+        Assert.Contains("Nothing was sent", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("no folders, account or computer names or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
