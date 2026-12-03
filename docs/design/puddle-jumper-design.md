@@ -202,7 +202,7 @@ All in `src/Sgc.Shell/Design/`, shown in the `components-*.png` pictures.
 | Brand band | `BrandHeader`, `Brand.Style.Header` | mark, name, links; 3 px hairline |
 | Banner | `Brand.Style.Banner` | the band, large, with stars (About) |
 | Status hero | `StatusHero`, `Brand.Style.Hero` | emblem, headline, one line; polite live region; the name a screen reader hears is "headline. line", the item status is the level in words |
-| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections, Today, 350 KB" |
+| Stat tile | `StatTile`, `Brand.Style.Stat` | label, number, one small detail; read as "5 connections, Today, 350 KB". A figure too wide for its tile is drawn smaller (`FigureFit`), down to half its size; beyond that it is cut short with an ellipsis on one line, never wrapped, and the whole figure stays in the name a screen reader says |
 | Card | `Brand.Style.Card` | elevation 1 |
 | Primary button | `Brand.Style.Button.Primary` | one per window, the safe choice; accent fill |
 | Secondary button | `Brand.Style.Button.Secondary` | an outline |
