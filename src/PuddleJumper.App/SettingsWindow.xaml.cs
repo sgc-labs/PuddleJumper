@@ -288,15 +288,16 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says a sentence in the strip above the footer (never inside the scrolling part, so it is always in view) and tells a screen reader, again if it is the same
-    /// sentence again. A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
+    /// Says a sentence in the strip above the footer (never inside the scrolling choices) and tells a screen reader, again if it is the same sentence again. It is the first thing in
+    /// the strip and the strip is scrolled back to its top, so a sighted person sees it even when the strip scrolls at the biggest text (measured before: it sat 150 pixels below the visible part). A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
     /// </summary>
-    private void Say(string sentence, bool isProblem)
+    internal void Say(string sentence, bool isProblem)
     {
         AProblemShape.Visibility = isProblem ? Visibility.Visible : Visibility.Collapsed;
         ANoteShape.Visibility = isProblem ? Visibility.Collapsed : Visibility.Visible;
         AProblem.SetResourceReference(Control.ForegroundProperty, isProblem ? "Brand.DangerText" : "Brand.Text");
         AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+        AStrips.ScrollToTop();   // the newest message is first in the strip: a person who had scrolled it down sees it
         LiveRegion.Say(AProblem, sentence, always: true);
     }
 

@@ -289,6 +289,45 @@ public sealed class TextScaleLayoutTests
         w.Close();
     });
 
+    /// <summary>
+    /// An error or a note must never be out of sight: with the update cards on show and the strip scrolled down, the sentence said last is inside the strip's visible part, at the
+    /// text sizes where the strip scrolls, on a small screen and a large one. Before, it was last in the strip and sat 100 to 150 pixels below the visible part.
+    /// </summary>
+    [Theory]
+    [InlineData(150, 1.0, 1366, 720)]
+    [InlineData(150, 1.5, 1920 / 1.5, 1032 / 1.5)]
+    [InlineData(150, 2.0, 2560 / 2.0, 1392 / 2.0)]
+    [InlineData(225, 1.0, 1366, 720)]
+    [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
+    [InlineData(225, 2.0, 2560 / 2.0, 1392 / 2.0)]
+    public void TheNewestMessageInSettingsIsInsideTheVisiblePartOfTheStripNeverBelowIt(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
+        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = workHeight;
+        w.AStale.Visibility = Visibility.Visible;
+        w.AStaleText.Text = PuddleJumper.App.UpdatedWhileOpen.Sentence;
+        w.AUpdate.Visibility = Visibility.Visible;
+        w.AUpdateText.Text = PjSettings.SharingUpdateText;
+        Looks.ShowOutOfSight(w);
+        string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
+        Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
+        foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Choose between 1 and 200 people at once, or turn the limit off.", true) })
+        {
+            w.AStrips.ScrollToEnd();   // the person had scrolled the strip down to the update cards
+            w.UpdateLayout();
+            w.Say(sentence, problem);
+            w.UpdateLayout();
+            Rect strip = Box(w.AStrips, w);
+            Rect said = Box(w.AProblem, w);
+            Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5,
+                where + "the message (" + said + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
+        }
+        w.Close();
+    });
+
     [Fact]
     public void AtTheBiggestTextOnASmallScreenTheFiguresStartInViewNotOnlyBehindAScroll() => Sta.Run(() =>
     {
