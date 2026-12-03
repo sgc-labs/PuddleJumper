@@ -19,7 +19,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"gitlab.torproject.org/tpo/anti-censorship/geoip"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/covertdtls"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
@@ -584,11 +583,16 @@ func (h *Host) geoIP() sf.GeoIP {
 		return nil
 	}
 	dir := filepath.Dir(h.confPath)
-	g, err := geoip.New(filepath.Join(dir, h.cfg.GeoIP), filepath.Join(dir, h.cfg.GeoIPv6))
+	g, err := loadCountryLists(filepath.Join(dir, h.cfg.GeoIP), filepath.Join(dir, h.cfg.GeoIPv6))
 	if err != nil {
 		log.Printf("host: the GeoIP files could not be read, countries show as ??: %v", err)
 		return nil
 	}
+	// The load leaves about 90 MB of garbage (the lines read and the arrays that grew) that
+	// Go would keep for itself for minutes; give it back to Windows once, now (issue #227).
+	// Nothing else is changed about the collector: its default suits a relay that is busy,
+	// and the lists are about 14 MB, so a collection is cheap either way.
+	debug.FreeOSMemory()
 	h.geo = g
 	return g
 }
