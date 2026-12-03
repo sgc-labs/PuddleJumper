@@ -33,6 +33,8 @@ public sealed class AppShellTests
 
         public void OpenSettings() => Calls.Add("settings");
 
+        public void SwitchOn() => Calls.Add("switch on");
+
         public bool Close()
         {
             CancelEventArgs e = new();
@@ -193,7 +195,8 @@ public sealed class AppShellTests
         Assert.False(rig.Window.Close());            // not closed: cancelled
         Assert.False(rig.Window.IsVisible);          // hidden
         Assert.Equal([AppShell.ClosedToTrayNote], rig.Tray.Said);
-        Assert.Equal("Still here in the tray. Sharing carries on by itself.", AppShell.ClosedToTrayNote);   // one line, as the design gives it (11.7)
+        Assert.Equal("Still here in the tray. Sharing carries on. Close it from the tray menu.", AppShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
+        Assert.Contains("Close it from the tray menu", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // a beginner is told once how to quit, and never again
         Assert.DoesNotContain("proxy", AppShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);
         rig.ShowRequested!();
         Assert.False(rig.Window.Close());
@@ -240,6 +243,9 @@ public sealed class AppShellTests
         rig.Window.Calls.Clear();
         rig.Actions.Settings();
         Assert.Equal(["show", "activate", "settings"], rig.Window.Calls);
+        rig.Window.Calls.Clear();
+        rig.Actions.SwitchOn!();
+        Assert.Equal(["show", "activate", "switch on"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it (#236)
         Assert.True(rig.Actions.WindowOpen());
         rig.Window.Hide();
         Assert.False(rig.Actions.WindowOpen());   // closed to the tray: the tray asks the proxy

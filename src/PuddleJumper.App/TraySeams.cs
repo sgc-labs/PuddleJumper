@@ -58,7 +58,8 @@ internal interface ITrayTimer : IDisposable
 /// <param name="Settings">Shows the main window and then the settings.</param>
 /// <param name="About">Shows the main window and then the About window.</param>
 /// <param name="Exit">Closes Puddle Jumper.</param>
-internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit);
+/// <param name="SwitchOn">Shows the main window and switches sharing on through it (Windows asks for permission there, with its progress window).</param>
+internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? SwitchOn = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
 /// <param name="Icon">The icon in the tray.</param>
@@ -141,6 +142,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         TrayCommand.Start => "Turns sharing on.",
         TrayCommand.Pause => PauseNotes.PauseHelp,
         TrayCommand.Continue => PauseNotes.ContinueHelp,
+        TrayCommand.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
         TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
         TrayCommand.StartWithWindows => "When ticked, Puddle Jumper starts in the tray when you sign in to Windows.",

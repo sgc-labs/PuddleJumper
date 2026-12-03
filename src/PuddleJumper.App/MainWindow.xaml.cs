@@ -124,7 +124,7 @@ public partial class MainWindow : Window
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Updated " + taken.ToLocalTime().ToString("T", CultureInfo.CurrentCulture);
+        AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Updated " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = _action switch
@@ -279,13 +279,13 @@ public partial class MainWindow : Window
             _torAccepted = false;
             if (warning is not null)
             {
-                if (!AskYesNo(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?")) { Note("Nothing was changed."); return; }
+                if (!AskYesNo(warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?")) { Note(NothingChanged); return; }
                 _torAccepted = true;
             }
-            if (!ConfirmSetUp()) { Note("Nothing was changed."); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
+            if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
             ElevatedOutcome outcome = await RunSetUp(_closed);
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
-            Note(outcome.Declined ? "Nothing was changed." : string.Empty);
+            Note(outcome.Declined ? NothingChanged : string.Empty);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }
@@ -317,7 +317,7 @@ public partial class MainWindow : Window
         {
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
             if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
-            Note(outcome.Declined ? "Nothing was changed." : string.Empty);
+            Note(outcome.Declined ? NothingChanged : string.Empty);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
         }
@@ -419,7 +419,7 @@ public partial class MainWindow : Window
             SnowflakeSettings? current = ReadSettings();
             if (current is null)
             {
-                Note("Puddle Jumper's settings could not be read.");
+                Note(SettingsUnreadable);
                 return;
             }
             _acting = true;
@@ -437,7 +437,7 @@ public partial class MainWindow : Window
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Note("The settings could not be opened. Try again in a moment.");   // never an unhandled exception from a button
+            Note(SettingsNotOpened);   // never an unhandled exception from a button
         }
     }
 
@@ -506,11 +506,34 @@ public partial class MainWindow : Window
         return window.Removed;
     }
 
-        internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
+    /// <summary>What a button press came to when nothing was done (the person said no, or Windows' question was declined).</summary>
+    internal const string NothingChanged = "Nothing was changed.";
+
+    /// <summary>What Settings says when its file could not be read.</summary>
+    internal const string SettingsUnreadable = "Settings could not be read.";
+
+    /// <summary>What Settings says when something went wrong opening it.</summary>
+    internal const string SettingsNotOpened = "Settings did not open. Try again.";
+
+    /// <summary>
+    /// Every note a button press can leave in the hero's line (it takes the line's place for a few seconds, so each is held to the line's eight words): what the
+    /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
+    /// </summary>
+    internal static IEnumerable<string> AllNotes =>
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened]);
+
+    internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
+
+    /// <summary>Switches sharing on (the tray's Switch sharing on, which showed this window first); does nothing while a button press is still working.</summary>
+    internal async Task SwitchOnFromTrayAsync()
+    {
+        if (_acting) { return; }
+        await SwitchOnAsync();
+    }
 
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
 
-    private void Note(string text)
+    internal void Note(string text)
     {
         _note = text;
         _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + NoteFor;

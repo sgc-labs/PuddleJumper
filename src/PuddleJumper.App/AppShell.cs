@@ -38,6 +38,9 @@ internal interface IMainWindowHost
 
     /// <summary>Shows the settings over it (when a proxy is set up).</summary>
     void OpenSettings();
+
+    /// <summary>Switches sharing on again (when its settings say it is off): Windows asks for permission, with the progress window over it.</summary>
+    void SwitchOn();
 }
 
 /// <summary>What <see cref="AppShell"/> reaches the outside through. The app passes the real ones; a test swaps each.</summary>
@@ -63,7 +66,7 @@ internal sealed record ShellParts(
 internal sealed class AppShell : IDisposable
 {
     /// <summary>What the person is told the first time the window is closed to the tray.</summary>
-    internal const string ClosedToTrayNote = "Still here in the tray. Sharing carries on by itself.";
+    internal const string ClosedToTrayNote = "Still here in the tray. Sharing carries on. Close it from the tray menu.";
 
     private readonly ShellParts _parts;
     private IDisposable? _single;
@@ -96,7 +99,7 @@ internal sealed class AppShell : IDisposable
         try { _parts.RefreshStartup(); }   // if they chose it, keep it pointing at this program
         catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException) { /* not now: the choice still works as it was */ }
         IMainWindowHost window = _window;
-        _tray = _parts.CreateTray(new TrayActions(() => IsOpen(window), ShowWindow, ShowSettings, ShowAbout, CloseApp));
+        _tray = _parts.CreateTray(new TrayActions(() => IsOpen(window), ShowWindow, ShowSettings, ShowAbout, CloseApp, ShowSwitchOn));
         _watch = _parts.WatchLook(() => _tray?.RefreshLook());
         if (!StartsInTray(args)) { _window.Show(); }   // started at sign-in: only the tray icon
         return true;
@@ -157,6 +160,12 @@ internal sealed class AppShell : IDisposable
     {
         ShowWindow();
         _window?.ShowAbout();
+    }
+
+    private void ShowSwitchOn()
+    {
+        ShowWindow();   // Windows' permission question and the progress window belong over the window, not over nothing
+        _window?.SwitchOn();
     }
 
     /// <summary>
@@ -224,6 +233,9 @@ internal sealed class MainWindowHost : IMainWindowHost
 
     /// <inheritdoc />
     public void OpenSettings() => _ = _window.OpenSettingsAsync();
+
+    /// <inheritdoc />
+    public void SwitchOn() => _ = _window.SwitchOnFromTrayAsync();
 }
 
 /// <summary>

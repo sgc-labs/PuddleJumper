@@ -93,6 +93,10 @@ internal sealed class TrayHost : ITrayHost
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
             case TrayCommand.StartWithWindows: ToggleStartWithWindows(); return;
+            case TrayCommand.SwitchOn:
+                // the window does it (it has the progress window and asks Windows); a menu that was open while sharing changed offers it no more: nothing then
+                if (_status.Current?.Action == ControlAction.SwitchOn && _actions.SwitchOn is { } switchOn) { Do(switchOn); }
+                return;
         }
         // A menu that was open while the proxy changed may offer what no longer fits: do nothing rather than the wrong thing.
         ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };

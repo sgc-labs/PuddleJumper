@@ -37,6 +37,30 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("en-AU")]
+    [InlineData("de-DE")]
+    public void TheUpdatedTimeIsTheMinuteInThePersonsOwnClockWithNoSeconds(string culture) => Sta.Run(() =>
+    {
+        System.Globalization.CultureInfo before = System.Globalization.CultureInfo.CurrentCulture;
+        System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);
+        try
+        {
+            var w = new PjWindow();
+            DateTimeOffset local = new(2026, 12, 2, 10, 42, 37, DateTimeOffset.Now.Offset);   // a reading taken at 10:42 and 37 seconds, local time
+            w.Apply(Reading(), local);
+            Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
+            Assert.Matches(@"(10|22):42", w.AUpdated.Text);          // the minute, in a 12-hour or a 24-hour clock
+            Assert.DoesNotMatch(@":\d\d:\d\d", w.AUpdated.Text);   // never "10:42:37"
+            w.Close();
+        }
+        finally
+        {
+            System.Globalization.CultureInfo.CurrentCulture = before;
+        }
+    });
+
     [Fact]
     public void ARunningProxyShowsTheStatementTheTwoFiguresAndWhatIsBehindLearnMore() => Sta.Run(() =>
     {
@@ -453,7 +477,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData("moderate", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
     [InlineData("strict", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
     [InlineData("restricted", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
-    [InlineData("unknown", "It has not finished checking what your network allows.")]
+    [InlineData("unknown", "Puddle Jumper does not know yet what your network allows.")]
     public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -538,7 +562,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         w.ASettings.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.False(opened);
-        Assert.Equal("Puddle Jumper's settings could not be read.", w.AHero.Line);
+        Assert.Equal("Settings could not be read.", w.AHero.Line);
         w.Close();
     });
 
@@ -616,7 +640,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(Reading(), Taken);
         Task first = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted));
-        Assert.Equal("The settings could not be opened. Try again in a moment.", w.AHero.Line);
+        Assert.Equal("Settings did not open. Try again.", w.AHero.Line);
         fail = false;
         Task second = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => second.IsCompleted));
@@ -669,7 +693,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("It has not finished checking what your network allows.", w.ADetails.Text);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows.", w.ADetails.Text);
         w.Close();
     });
     [Theory]

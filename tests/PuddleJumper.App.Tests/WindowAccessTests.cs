@@ -477,19 +477,35 @@ public sealed class WindowAccessTests
     // ---- live regions in the main and progress windows ----
 
     [Fact]
-    public void TheHeroOfTheMainWindowIsAPoliteLiveRegionThatSaysWhatChanged() => Sta.Run(() =>
+    public void TheHeroOfTheMainWindowIsAPoliteLiveRegionThatSaysWhatChangedOnceAndNothingWhenItDidNot() => Sta.Run(() =>
     {
+        Sta.UseDispatcherContext();
         PjMain w = new();
         Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHero));
-        List<string> heard = [];
-        AutomationPeer peer = Peer(w.AHero);
+        AutomationPeer peer = Peer(w.AHero);   // a screen reader has asked about it
+        List<UIElement> said = [];
+        using IDisposable watch = LiveRegion.Watch(said);
         w.Apply(Running, DateTimeOffset.Now);
-        heard.Add(peer.GetName());
-        w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words
-        Assert.Equal(heard[0], peer.GetName());
+        Assert.True(Sta.Until(() => said.Count == 1));   // the level, the line and the headline are set one after the other: one announcement, not three
+        Assert.Same(w.AHero, said[0]);
+        string first = peer.GetName();
+        w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words, and nothing said
+        Assert.Equal(first, peer.GetName());
+        Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(400)));
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.NotEqual(heard[0], peer.GetName());
+        Assert.True(Sta.Until(() => said.Count == 2));
+        Assert.NotEqual(first, peer.GetName());
         Assert.Contains("Continue when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
+        w.Close();
+    });
+
+    [Fact]
+    public void WhileCheckingTheHeroIsNamedWithoutADoubledStopAndSaysItIsNotHelpingYet() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        AutomationPeer peer = Peer(w.AHero);
+        Assert.Equal("Checking… It will be a moment.", peer.GetName());
+        Assert.Equal("Not helping right now", peer.GetItemStatus());
         w.Close();
     });
 
