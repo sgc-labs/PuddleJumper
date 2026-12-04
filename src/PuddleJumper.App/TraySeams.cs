@@ -147,10 +147,20 @@ internal sealed class ShellTrayIcon : ITrayIcon
         };
         // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
         _following = BrandTheme.FollowWhile(null, RefreshLook);
+        _lookedAt = LookNow(BrandTheme.Current);
+        _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
     }
 
-    private BrandMode _lookedAt = BrandTheme.Current;
-    private WindowsColours _coloursLookedAt = BrandTheme.Sample();
+    /// <summary>What the menu's colours come from: the set Windows asks for, the colours of Windows it takes in high contrast, and the token dictionary the application holds (a new one each time it reloads the set).</summary>
+    private readonly record struct Look(BrandMode Mode, WindowsColours Colours, ResourceDictionary? Tokens);
+
+    private static Look LookNow(BrandMode mode) => new(mode, BrandTheme.Sample(), BrandTheme.TokenSetIn(Application.Current?.Resources));
+
+    /// <summary>How long after a report the look is checked once more: a little after the application's own follower looks again (one second, to let the system's colours settle), which is when it may reload its set.</summary>
+    internal static readonly TimeSpan SettleAfter = TimeSpan.FromMilliseconds(1500);
+
+    private Look _lookedAt;
+    private readonly DispatcherTimer _settle;
 
     /// <summary>How many times the menu's styles were put on again (a test counts them).</summary>
     internal int Restyles { get; private set; }
@@ -160,15 +170,24 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// tells each open window) never reaches it, and it kept the colours of the set it was first opened in. Neither a change to its resources nor an invalidation reaches the
     /// brushes its template names, so its styles are put on again: that makes each template, and the brushes in it, anew from the set that is in. The menu stays the same
     /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (#325): Windows reports many settings
-    /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. A colour that arrives late is still caught, as the follower
-    /// tells this again when the colours it holds moved.
+    /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. "Moved" includes the application's token dictionary being replaced: the
+    /// application reloads it on its own schedule (a late colour update included), and what the menu was last drawn from is then not what the application holds. So after each report it
+    /// is looked at once more when the application has settled, whether or not the follower tells it again.
     /// </summary>
     /// <param name="mode">The set Windows asks for now.</param>
     internal void RefreshLook(BrandMode mode)
     {
-        WindowsColours colours = BrandTheme.Sample();
-        if (mode == _lookedAt && colours == _coloursLookedAt) { return; }
-        (_lookedAt, _coloursLookedAt) = (mode, colours);
+        RestyleIfMoved(mode);
+        _settle.Stop();
+        _settle.Start();
+    }
+
+    private void RestyleIfMoved(BrandMode mode)
+    {
+        _settle.Stop();
+        Look now = LookNow(mode);
+        if (now == _lookedAt) { return; }
+        _lookedAt = now;
         if (_icon.ContextMenu is not { } menu) { return; }
         Restyles++;
         Restyle(menu, MenuStyle);
@@ -333,6 +352,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void Dispose()
     {
         _following.Dispose();
+        _settle.Stop();
         _icon.Dispose();
     }
 }

@@ -198,7 +198,7 @@ internal static class AppLookHost
     /// </summary>
     private static void CheckOpenedMenuFollows()
     {
-        Start(out IDisposable forced);
+        PjApp app = Start(out IDisposable forced);
         PjMain w = new();   // the open main window, as in the installed app, so that Windows' message has a window to reach
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
@@ -256,8 +256,49 @@ internal static class AppLookHost
         }
         finally { menu.IsOpen = false; }
         Step("a report that moves nothing leaves the open menu alone, and a change restyles it once");
+
+        // The application replacing its token dictionary (it reloads on its own schedule, a late colour update included) with the same set and the same colours still restyles the menu, once;
+        // and nothing having moved restyles it no times. The menu is also looked at once more after the application has settled, whether or not it is told again.
+        int count = icon.Restyles;
+        icon.RefreshLook(BrandMode.Dark);
+        icon.RefreshLook(BrandMode.Dark);
+        Assert.True(icon.Restyles == count, "reports that changed nothing restyled the menu");
+        Reload(app.Resources, BrandMode.Dark);
+        icon.RefreshLook(BrandMode.Dark);
+        Assert.True(icon.Restyles == count + 1, $"a replaced token dictionary restyled the menu {icon.Restyles - count} times, not once");
+        icon.RefreshLook(BrandMode.Dark);
+        Assert.True(icon.Restyles == count + 1, "a second report after it restyled the menu again");
+        icon.RefreshLook(BrandMode.Dark);   // a report, with nothing moved yet ...
+        Reload(app.Resources, BrandMode.Dark);   // ... then the application reloads (late), and tells the menu nothing
+        WaitFor(w.Dispatcher, ShellTrayIcon.SettleAfter + TimeSpan.FromSeconds(1.5));
+        Assert.True(icon.Restyles == count + 2, $"a reload after the last report was not caught when the menu looked once more ({icon.Restyles - count} restyles, not 2)");
+        Step("a replaced token dictionary restyles the menu once, a late one is caught at the next look, and nothing moved restyles it no times");
         forced.Dispose();
         w.Close();
+    }
+
+    /// <summary>What the application's follower does when it reloads a set: the token dictionary it holds is replaced by a new one of the same set.</summary>
+    private static void Reload(ResourceDictionary resources, BrandMode mode)
+    {
+        ResourceDictionary current = BrandTheme.TokenSetIn(resources) ?? throw new InvalidOperationException("the application holds no token set");
+        Assert.True(Replace(resources, current, BrandTheme.Tokens(mode)), "the token set was not found to replace");
+    }
+
+    private static bool Replace(ResourceDictionary inside, ResourceDictionary current, ResourceDictionary with)
+    {
+        int at = inside.MergedDictionaries.IndexOf(current);
+        if (at >= 0) { inside.MergedDictionaries[at] = with; return true; }
+        return inside.MergedDictionaries.Any(inner => Replace(inner, current, with));
+    }
+
+    /// <summary>Lets the dispatcher run (its timers too) for <paramref name="time"/>.</summary>
+    private static void WaitFor(Dispatcher dispatcher, TimeSpan time)
+    {
+        DispatcherFrame frame = new();
+        DispatcherTimer end = new(time, DispatcherPriority.Normal, (_, _) => frame.Continue = false, dispatcher);
+        end.Start();
+        Dispatcher.PushFrame(frame);
+        end.Stop();
     }
 
     /// <summary>The card the menu's template draws, with the template applied (the menu is never opened).</summary>
