@@ -32,6 +32,17 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
+    public void TheReadmeSaysWhatTheTorProjectAsksOfPeopleWhoUseAVpnAndThatTheAppDoesNotCheck()
+    {
+        // #295: the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
+        string readme = Flat(Readme);
+        Assert.Contains("The Tor Project asks people not to run Snowflake sharing while connected to a VPN, because some countries block the addresses of VPN services", readme, StringComparison.Ordinal);
+        Assert.Contains("pause sharing while the VPN is connected", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
+        // not a block and no detection (#295): what a VPN does differs, and the app cannot tell reliably
+        Assert.Contains("Puddle Jumper does not check for a VPN and does not stop you", readme, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheReadmeNamesAsManyHelperJobsAsTheAllowlistHas()
     {
         Assert.DoesNotContain("only those three things", Flat(Readme), StringComparison.Ordinal);
