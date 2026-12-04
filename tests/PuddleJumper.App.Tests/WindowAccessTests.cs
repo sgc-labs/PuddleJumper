@@ -577,18 +577,21 @@ public sealed class WindowAccessTests
         List<UIElement> said = [];
         using IDisposable watch = LiveRegion.Watch(said);
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.True(Sta.Until(() => said.Count == 1));   // the level, the line and the headline are set one after the other: one announcement, not three
+        Assert.True(Sta.Until(() => said.Count == 1), Said(said));   // the level, the line and the headline are set one after the other: one announcement, not three
         Assert.Same(w.AHero, said[0]);
+        Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(200)), Said(said));   // and nothing else in the window spoke
         string first = peer.GetName();
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(5));          // the same statement, a new poll: the same words, and nothing said
         Assert.Equal(first, peer.GetName());
-        Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(400)));
+        Assert.False(Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(400)), Said(said));
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
-        Assert.True(Sta.Until(() => said.Count == 2));
+        Assert.True(Sta.Until(() => said.Count == 2), Said(said));
         Assert.NotEqual(first, peer.GetName());
         Assert.Contains("Continue when you are ready.", peer.GetName(), StringComparison.Ordinal);   // paused has a line to say
         w.Close();
     });
+
+    private static string Said(List<UIElement> said) => "announced so far: " + (said.Count == 0 ? "nothing" : string.Join(", ", said.Select(e => (e as FrameworkElement)?.Name is { Length: > 0 } n ? n : e.GetType().Name)));
 
     private static void Settle() => _ = Sta.Until(() => false, TimeSpan.FromMilliseconds(250));   // lets the dispatcher run what was queued at background priority
 
