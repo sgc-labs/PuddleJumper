@@ -43,13 +43,26 @@ public sealed class TorOnPcTests
     {
         // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#181, item 14)
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
-        Assert.StartsWith("A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC.", bridge, StringComparison.Ordinal);
+        Assert.StartsWith("Tor on this PC is set up as a bridge: it gives people whose internet is censored a private way into Tor,", bridge, StringComparison.Ordinal);
         Assert.DoesNotContain("runs on this PC", bridge, StringComparison.Ordinal);
         string unknown = TorOnPc.Warning([new("O", "c", null)])!;
         Assert.StartsWith("Tor is set up on this PC", unknown, StringComparison.Ordinal);
         // the app itself asks "Do you want to set it up anyway?" after the warning, so the warning does not offer going ahead as well
         Assert.All([bridge, unknown], s => Assert.DoesNotContain("go ahead", s, StringComparison.Ordinal));
         Assert.All([bridge, unknown], s => Assert.Contains("We recommend you do not set Puddle Jumper up here", s, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheWarningsSayInPlainWordsWhatABridgeIsAndOnlyTheOneForABridgeSaysTheWord()
+    {
+        // #250: a person who has Tor may not know "bridge" or "relay". Only the person who set up a bridge is told the word, with what it is in plain words;
+        // the warning for Tor whose settings could not be read says what matters without it.
+        string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
+        string unknown = TorOnPc.Warning([new("O", "c", null)])!;
+        Assert.All([bridge, unknown], s => Assert.DoesNotContain("relay", s, StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain("bridge", unknown, StringComparison.OrdinalIgnoreCase);
+        Assert.All([bridge, unknown], s => Assert.Contains("a private way into Tor", s, StringComparison.Ordinal));
+        Assert.All([bridge, unknown], s => Assert.Contains("Puddle Jumper shows that address to everyone it helps", s, StringComparison.Ordinal));
     }
 
     [Fact]

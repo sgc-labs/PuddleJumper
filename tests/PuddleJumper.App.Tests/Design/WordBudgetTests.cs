@@ -424,7 +424,7 @@ public sealed class WordBudgetTests
         ["Update the list of countries"] = (30, 17),
         ["Add the list of countries"] = (30, 17),
         ["Changed number of people"] = (32, 0),
-        ["Tor bridge warning"] = (70, 0),
+        ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (82, 0),
     };
 
@@ -459,7 +459,7 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData(ProgressStage.Working, 8)]
     [InlineData(ProgressStage.Done, 4)]
-    [InlineData(ProgressStage.Failed, 20)]
+    [InlineData(ProgressStage.Failed, 24)]
     public void TheProgressWindowSaysLittle(ProgressStage stage, int budget) => Sta.Run(() =>
     {
         int words = Shown(BrandMode.Light, new ProgressMock(stage));

@@ -34,7 +34,10 @@ internal static class RefusalFixes
     /// needs the helper goes about it).
     /// </summary>
     internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel) =>
-        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find), cancel, MainWindow.AppName, Apply);
+        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
+
+    /// <summary>The button that goes with a refusal only installing Puddle Jumper again fixes (a file that comes with it is missing or changed): the page the installer is downloaded from (#250).</summary>
+    internal static ElevatedFix InstallAgain { get; } = new(ElevatedFixKind.GetInstaller, DownloadPage);
 
     /// <summary>
     /// Whether the helper may write its support log for a run (issue #202): not when the person keeps no logs, which is what the proxy's settings

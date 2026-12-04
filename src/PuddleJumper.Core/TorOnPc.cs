@@ -43,18 +43,23 @@ public static partial class TorOnPc
         return (exe, torrc);
     }
 
-    /// <summary>The plain warning to show before setting up beside these tor services (one is a bridge, or none can be told not to be one), saying why it is better not to; null when there is no reason to warn. It is a warning, not a stop: the app asks "Do you want to set it up anyway?" after it, and the person may go ahead. "Bridge" is kept because only a person who has one is shown this, and the first use says what it is.</summary>
+    /// <summary>
+    /// The plain warning to show before setting up beside these tor services (one is a bridge, or none can be told not to be one), saying why it is better not to; null when there is no
+    /// reason to warn. It is a warning, not a stop: the app asks "Do you want to set it up anyway?" after it, and the person may go ahead. "Bridge" is said only to a person who has one
+    /// (who set it up and knows the word), and is said in plain words where it is used; the warning for Tor whose settings could not be read does not use the word at all, since that
+    /// person may not know it (#250). Neither says "relay".
+    /// </summary>
     public static string? Warning(IEnumerable<TorService> services)
     {
         ArgumentNullException.ThrowIfNull(services);
         List<TorService> all = [.. services];
         if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
         {
-            return "A Tor bridge (a Tor relay whose address is kept private, so it is hard to block) is set up on this PC. A bridge works best when this PC's address stays hidden, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
+            return "Tor on this PC is set up as a bridge: it gives people whose internet is censored a private way into Tor, and works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
         }
         if (all.Exists(t => BridgeKind(t.Text) == "unknown"))
         {
-            return "Tor is set up on this PC, and its settings could not be read to check whether it is a bridge (a Tor relay whose address is kept private). If it is one, Puddle Jumper would show this PC's address, which a bridge needs to keep hidden. We recommend you do not set Puddle Jumper up here unless you know it is not a bridge.";
+            return "Tor is set up on this PC, and its settings could not be read. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
         }
         return null;
     }

@@ -114,7 +114,7 @@ public sealed class RealAboutProgressTests
     [Fact]
     public void TheRealProgressWindowStaysWithinTheBudgetInEveryStage() => Sta.Run(() =>
     {
-        foreach ((string stage, Func<ProgressWindow> make, int budget) in new (string, Func<ProgressWindow>, int)[] { ("working", Working, 8), ("done", Done, 4), ("failed", () => Failed(), 20) })
+        foreach ((string stage, Func<ProgressWindow> make, int budget) in new (string, Func<ProgressWindow>, int)[] { ("working", Working, 8), ("done", Done, 4), ("failed", () => Failed(), FailedBudget) })
         {
             ProgressWindow w = make();
             int words = Shown(w);
@@ -124,10 +124,17 @@ public sealed class RealAboutProgressTests
         }
     });
 
-    /// <summary>Every sentence the app can give a person as the reason a run did not finish: the helper's refusals, what the runner says of a run that went wrong, and what the launcher says when it could not even start.</summary>
+    /// <summary>
+    /// The words a failed run may show (design, section 10): the headline (4), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13), Learn more (2), Close and a fix
+    /// of up to four words; or the one reason shown whole however long, that another program answered Windows' permission step (19), with the headline and Close. Raised from 20 on purpose
+    /// when the line on show was given the next step (#276).
+    /// </summary>
+    private const int FailedBudget = 24;
+
+    /// <summary>Every sentence the app can give a person as the reason a run did not finish: the helper's refusals, what the runner says of a run that went wrong, what the launcher says when it could not even start, and what the progress flow says of a run that threw.</summary>
     private static List<string> EveryReason()
     {
-        List<string> all = [.. ElevatedReasons.All.Select(ElevatedReasons.Say)];
+        List<string> all = [.. ElevatedReasons.All.Select(ElevatedReasons.Say), ElevatedFlow.DidNotFinish];
         foreach (Type holder in (Type[])[typeof(ElevatedRunner), typeof(ElevatedLauncher)])
         {
             all.AddRange(holder.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static)
@@ -145,7 +152,15 @@ public sealed class RealAboutProgressTests
 
     /// <summary>Whether a run that ends with this reason has put everything back (false: it may be part done).</summary>
     private static bool AllPutBack(string reason) =>
-        reason != ElevatedRunner.NotAllPutBack && reason != ElevatedRunner.StoppedNotAllPutBack && reason != ElevatedRunner.CouldNotFinish && reason != ElevatedLauncher.LostTouch;
+        reason != ElevatedRunner.NotAllPutBack && reason != ElevatedRunner.StoppedNotAllPutBack && reason != ElevatedRunner.CouldNotFinish && reason != ElevatedLauncher.LostTouch && reason != ElevatedFlow.DidNotFinish;
+
+    /// <summary>The refusal on the list a sentence is, as the helper's result carries it (None for the runner's, the launcher's and the flow's own).</summary>
+    private static ElevatedWhy WhyOf(string reason) => ElevatedReasons.All.FirstOrDefault(w => ElevatedReasons.Say(w) == reason);
+
+    /// <summary>The words that tell a person what to do.</summary>
+    private static readonly string[] NextSteps = ["try again", "press ", "install", "open ", "ask ", "sign in", "remove sharing", "check ", "wait", "look at"];
+
+    private static bool SaysWhatToDo(string text) => NextSteps.Any(s => text.Contains(s, StringComparison.OrdinalIgnoreCase));
 
     [Fact]
     public void EveryRealReasonFitsTheFailedBudgetOrSitsBehindAClosedLearnMoreAndNothingIsLeftOut() => Sta.Run(() =>
@@ -158,19 +173,23 @@ public sealed class RealAboutProgressTests
         {
             foreach (ElevatedFix? fix in fixes)
             {
+                if (fix is not null && reason == ElevatedLauncher.NotTheHelper) { continue; }   // the launcher gives it with no button (a fix goes only with a folder that is not safe or a refusal on the list)
                 ProgressWindow w = new("Puddle Jumper");
                 w.Step(new ElevatedProgress(2, 4, "Setting the speed limit"));
-                w.End(new ElevatedResult(false, reason, AllPutBack(reason)), fix, fix is null ? null : _ => { });
+                w.End(new ElevatedResult(false, reason, AllPutBack(reason), WhyOf(reason)), fix, fix is null ? null : _ => { });
                 int words = Shown(w);
-                Assert.True(words <= 20, $"{words} words on show for: {reason}");
+                Assert.True(words <= FailedBudget, $"{words} words on show for: {reason}");
                 Assert.False(w.AMore.IsExpanded);                                              // closed until a person opens it
-                // nothing is lost: the whole reason is on show or behind Learn more, and what is on show is the truth about the PC
+                // nothing is lost: the whole reason is on show or behind Learn more, and what is on show is the truth about the PC and what to do next (#276)
                 if (w.AMore.IsVisible)
                 {
                     Assert.Equal(reason, w.AWhy.Text);
                     Assert.False(w.AWhy.IsVisible);
-                    Assert.Equal(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, w.ASay.Text);
+                    Assert.StartsWith(AllPutBack(reason) ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine, w.ASay.Text, StringComparison.Ordinal);
+                    Assert.True(ElevatedProgressModel.Words(w.ASay.Text) <= ElevatedProgressModel.MostWordsOnShow, w.ASay.Text);
+                    if (SaysWhatToDo(reason)) { Assert.True(SaysWhatToDo(w.ASay.Text), $"the line on show, \"{w.ASay.Text}\", does not say what to do, which \"{reason}\" does"); }
                     Assert.True(ElevatedProgressModel.Words(reason) > ElevatedProgressModel.MostWordsOnShow);
+                    Assert.NotEqual(ElevatedLauncher.NotTheHelper, reason);                    // never shortened
                     w.AMore.IsExpanded = true;
                     w.UpdateLayout();
                     Assert.True(w.AWhy.IsVisible);
@@ -179,7 +198,7 @@ public sealed class RealAboutProgressTests
                 else
                 {
                     Assert.Equal(reason, w.ASay.Text);
-                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow);
+                    Assert.True(ElevatedProgressModel.Words(reason) <= ElevatedProgressModel.MostWordsOnShow || reason == ElevatedLauncher.NotTheHelper);
                 }
                 w.Close();
             }
