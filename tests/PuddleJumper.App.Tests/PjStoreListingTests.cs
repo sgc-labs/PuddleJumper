@@ -58,4 +58,21 @@ public sealed class PjStoreListingTests
         Assert.Equal(["Snowflake proxy"], Tags.Where(t => proxy.IsMatch(t)));
         Assert.Contains("the one exception is the tag \"Snowflake proxy\"", Text, StringComparison.Ordinal);   // and the rules at the top of the file say so
     }
+
+    /// <summary>
+    /// The part of #234 left for the redesign: About and the setup notice say Snowflake too, in the places a person reads more (About's small print, and the notice's "Exactly what is shared"),
+    /// while the lines on show keep plain words, and About keeps the sentence that the Tor Project does not make or endorse it.
+    /// </summary>
+    [Fact]
+    public void AboutsSmallPrintAndTheNoticesWholeAccountSaySnowflakeAndTheLinesOnShowKeepPlainWords()
+    {
+        Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
+        Assert.Contains("not made by or endorsed by the Tor Project", AboutWindow.SnowflakeText, StringComparison.Ordinal);
+        foreach (bool battery in new[] { true, false })
+        {
+            Assert.Contains(SetupNotice.ParagraphsFor(battery), p => p.Contains("Snowflake", StringComparison.Ordinal) && p.Contains("not made by the Tor Project", StringComparison.Ordinal));
+        }
+        Assert.All(SetupNotice.Lines, line => Assert.DoesNotContain("Snowflake", line, StringComparison.Ordinal));
+        Assert.DoesNotMatch(new Regex(@"\bofficial", RegexOptions.IgnoreCase), AboutWindow.SnowflakeText + string.Join(" ", SetupNotice.ParagraphsFor(true)));
+    }
 }
