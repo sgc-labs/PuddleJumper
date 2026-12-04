@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The word "Stargate" is never used (`docs\decisions.md` line 6). "Tor" and "Snowflake" are kept out of the app's name and title and no Tor or Snowflake logo is used; "Snowflake" may be said wherever it helps in the description and the tags (#234, `docs\decisions.md`). Never "official".
-- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
+- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing's sentences (the one line, the descriptions); the one exception is the tag "Snowflake proxy" (#234), since tags are words to search by, not text a person reads as a description of the app. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
 ---
@@ -109,7 +109,7 @@ The long description repeats the release notes, so the sources are in the table 
 |---|---|
 | "Fixed jobs ... add or update the list of countries" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
 | Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
-| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:69-71` (behind Legal, and what is shared); `docs\decisions.md` |
+| Not made by the Tor Project; Tor and Snowflake are their names | About, behind Legal, and what is shared: `ANotAffiliated` in `AboutWindow.xaml` ("not affiliated with the Tor Project", "Tor is a trademark of The Tor Project, Inc.") and `AboutWindow.SnowflakeText` ("technology from the Tor Project", "not made by or endorsed by the Tor Project"); `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
@@ -117,4 +117,4 @@ The long description repeats the release notes, so the sources are in the table 
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |
 | Names Puddle Jumper, Midway stay; no "Stargate" | `docs\decisions.md` line 6 (#176) |
-| "Not made by the Tor Project" is the only sentence about the Tor Project's endorsement | No agreement with the Tor Project is recorded anywhere in the repository |
+| The only sentences about the Tor Project's endorsement say there is none: "Not made by the Tor Project" (short and long descriptions) and "not made, endorsed or supported by the Tor Project" (the end of the long description); nothing claims more | No agreement with the Tor Project is recorded anywhere in the repository |

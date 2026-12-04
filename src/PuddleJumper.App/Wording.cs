@@ -3,8 +3,9 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What Puddle Jumper is and what sharing means, said the same way wherever the app says it (the About window, the confirmation before Set up
-/// and the README). <see cref="What"/> is the one sentence that names Snowflake; no other window says "proxy".
+/// What Puddle Jumper is and what sharing means, said the same way wherever the app says it: <see cref="What"/> opens the account behind the setup notice's "Exactly what is shared" and the
+/// README, and About shows <see cref="Both"/> in its small print (About's own line on show is <c>AboutWindow.Sentence</c>). Snowflake may be named wherever it helps a person (issue #234: here, in
+/// <see cref="Data"/>, About's small print, the README and the store listing); the windows' own controls keep plain words ("sharing"), and no window says "proxy".
 /// Each fact is from the code or the proxy library (the table in <c>docs\release-notes-puddle-jumper-0.9.0.md</c> names the source of each):
 /// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
 /// and checks the network, and its Snowflake server, and two STUN servers (Google's and BlackBerry's) all learn it; and the visitors' data
