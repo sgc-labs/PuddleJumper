@@ -70,7 +70,7 @@ Three things to know:
 
 The app itself contacts only the status page on the same PC. It opens `github.com` (and `www.gnu.org` if the licence file is missing) in the browser, only when a person presses a button. The installer needs no network, and set-up finishes without one (both tested).
 
-**Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
+**Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295, and the main window says it in short under Learn more while sharing works. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
 
 ## People who connect
 

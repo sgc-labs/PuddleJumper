@@ -298,6 +298,13 @@ public sealed class PjQuotedSentencesTests
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 
+    /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (#295) follows it.</summary>
+    private static string Network(SnowflakeSummary s)
+    {
+        Assert.EndsWith(" " + SnowflakeSummary.VpnMore, s.More, StringComparison.Ordinal);
+        return s.More[..^(SnowflakeSummary.VpnMore.Length + 1)];
+    }
+
     [Fact]
     public void TheLiveRunInThePlanNamesTheHeadlinesAPersonWillSee()
     {
@@ -307,9 +314,9 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains(SnowflakeSummary.StartingUp.Headline, quoted);
         Assert.Contains(SnowflakeSummary.Of(running).Headline, quoted);
         Assert.Contains(AnyNumberAsN(SnowflakeSummary.Of(running with { ClientsNow = AnyNumber }).Headline), quoted);
-        Assert.Contains(SnowflakeSummary.Of(running with { NatType = "open" }).More, quoted);
+        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "open" })), quoted);
         Assert.Contains(SnowflakeSummary.Of(running with { NatType = "strict" }).Line, quoted);
-        Assert.Contains(SnowflakeSummary.Of(running).More, quoted);   // what is said while the network is not known
+        Assert.Contains(Network(SnowflakeSummary.Of(running)), quoted);   // what is said while the network is not known
     }
 
     [Fact]
@@ -317,10 +324,10 @@ public sealed class PjQuotedSentencesTests
     {
         string[] quoted = [.. All().Where(q => q.File == "docs/proxy-host-facts.md").Select(q => q.Text)];
         SnowflakeReading running = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true };
-        Assert.Contains(SnowflakeSummary.Of(running with { NatType = "open" }).More, quoted);
-        Assert.Contains(SnowflakeSummary.Of(running with { NatType = "moderate" }).More, quoted);
+        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "open" })), quoted);
+        Assert.Contains(Network(SnowflakeSummary.Of(running with { NatType = "moderate" })), quoted);
         Assert.Contains(SnowflakeSummary.Of(running with { NatType = "moderate" }).Line, quoted);
-        Assert.Contains(SnowflakeSummary.Of(running).More, quoted);
+        Assert.Contains(Network(SnowflakeSummary.Of(running)), quoted);
     }
 
     // ---- the check can fail ----
