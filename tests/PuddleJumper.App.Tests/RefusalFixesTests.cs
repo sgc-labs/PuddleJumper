@@ -168,7 +168,7 @@ public sealed class RefusalFixesTests : IDisposable
         bool closed = false;
         w.Closed += (_, _) => closed = true;
         w.End(new ElevatedResult(false, ElevatedLauncher.NotProtected, Undone: true), fix, f => acted = f);
-        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.ASay.Text);   // 33 words: the short line is on show, and the whole of it behind Learn more
+        Assert.Equal("Nothing was changed. Install the app with its installer first.", w.ASay.Text);   // 33 words: the short line, with what to do, is on show, and the whole of it behind Learn more (#276)
         Assert.Equal(ElevatedLauncher.NotProtected, w.AWhy.Text);
         Assert.Equal(Visibility.Visible, w.AMore.Visibility);
         Assert.Equal(Visibility.Visible, w.AFix.Visibility);
@@ -208,6 +208,16 @@ public sealed class RefusalFixesTests : IDisposable
         Assert.True(RefusalFixes.KeepsSupportLog(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(true) }));
         string code = File.ReadAllText(Repo.File("src/PuddleJumper.App/RefusalFixes.cs"));
         Assert.Contains("new RunAsHelperStarter(KeepsSupportLog(args))", code, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ARefusalOnlyInstallingAgainFixesIsOfferedTheDownloadPage()
+    {
+        // #250: "Open the download page and install Puddle Jumper again" comes with that button; the one way every button runs the helper passes it on
+        Assert.Equal(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), RefusalFixes.InstallAgain);
+        string code = File.ReadAllText(Repo.File("src/PuddleJumper.App/RefusalFixes.cs"));
+        Assert.Contains("installAgain: InstallAgain", code, StringComparison.Ordinal);
+        Assert.Contains(RefusalFixes.InstallAgain.ButtonText, ElevatedReasons.Say(ElevatedWhy.ProgramNotAsBuilt), StringComparison.Ordinal);
     }
 
     [Fact]

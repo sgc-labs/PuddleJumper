@@ -26,7 +26,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// <summary>Remove sharing but keep the app (Settings, Remove sharing but keep the app).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
-        "Anyone using it is disconnected, and its files and totals are deleted.",
+        "Anyone using it is disconnected, and its own files and totals are deleted, not yours.",
         "Puddle Jumper stays on this PC. If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it");
@@ -36,13 +36,13 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
         ? new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its files and totals are deleted.",
+            "Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its own files and totals are deleted, not yours.",
             "If the Midway app set sharing up, it is removed for Midway too. Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel)
         : new(
             "Remove Puddle Jumper from this PC?",
-            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is disconnected, and its files and totals are deleted.",
+            "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is disconnected, and its own files and totals are deleted, not yours.",
             "If the Midway app set sharing up, it is removed for Midway too. In the list, you press Uninstall beside Puddle Jumper. Windows asks for your permission for each step. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel);

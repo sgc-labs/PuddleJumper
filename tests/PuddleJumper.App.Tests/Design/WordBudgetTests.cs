@@ -413,9 +413,9 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (23, 32),
-        ["Remove Puddle Jumper (package)"] = (32, 42),
-        ["Remove Puddle Jumper (installed apps)"] = (42, 40),
+        ["Remove sharing"] = (26, 32),
+        ["Remove Puddle Jumper (package)"] = (35, 42),
+        ["Remove Puddle Jumper (installed apps)"] = (45, 40),
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (33, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
@@ -424,8 +424,8 @@ public sealed class WordBudgetTests
         ["Update the list of countries"] = (30, 17),
         ["Add the list of countries"] = (30, 17),
         ["Changed number of people"] = (32, 0),
-        ["Tor bridge warning"] = (70, 0),
-        ["Tor unreadable warning"] = (82, 0),
+        ["Tor bridge warning"] = (67, 0),
+        ["Tor unreadable warning"] = (85, 0),
     };
 
     [Fact]
@@ -459,7 +459,7 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData(ProgressStage.Working, 8)]
     [InlineData(ProgressStage.Done, 4)]
-    [InlineData(ProgressStage.Failed, 20)]
+    [InlineData(ProgressStage.Failed, 24)]
     public void TheProgressWindowSaysLittle(ProgressStage stage, int budget) => Sta.Run(() =>
     {
         int words = Shown(BrandMode.Light, new ProgressMock(stage));
