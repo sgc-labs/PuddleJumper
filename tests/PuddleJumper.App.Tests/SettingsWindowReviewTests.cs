@@ -648,4 +648,77 @@ public sealed partial class SettingsWindowTests
         }
         w.Close();
     });
-}
+
+    // ---- issue 260: the sentence about a permission that was not given goes when something else is edited
+
+    private static readonly (string Name, Action<SettingsWindow> Edit)[] Edits =
+    [
+        ("people box", w => w.APeople.Text = "31"),
+        ("month box", w => w.AGB.Text = "777"),
+        ("day box", w => w.ADay.Text = "9"),
+        ("speed box", w => w.ASpeed.Text = "40"),
+        ("people switch", w => w.ALimitPeople.IsChecked = w.ALimitPeople.IsChecked != true),
+        ("month switch", w => w.ALimitMonth.IsChecked = w.ALimitMonth.IsChecked != true),
+        ("spread switch", w => w.ASpread.IsChecked = w.ASpread.IsChecked != true),
+        ("speed switch", w => w.ALimitSpeed.IsChecked = w.ALimitSpeed.IsChecked != true),
+        ("battery switch", w => w.APause.IsChecked = w.APause.IsChecked != true),
+        ("logs switch", w => w.AKeepLogs.IsChecked = w.AKeepLogs.IsChecked != true),
+    ];
+
+    public static TheoryData<string> EditNames() => [.. Edits.Select(e => e.Name)];
+
+    private static SettingsWindow DeclinedSave(Probe p, DateTimeOffset[] now)
+    {
+        SettingsWindow w = Make(p);
+        w.Clock = () => now[0];
+        Looks.ShowOutOfSight(w);
+        Settle(Looked(w));
+        w.APause.IsChecked = false;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text);
+        return w;
+    }
+
+    [Theory]
+    [MemberData(nameof(EditNames))]
+    public void ThePermissionSentenceGoesWhenAnythingElseInTheWindowIsEditedOnceItHasBeenAnnounced(string name) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
+        SettingsWindow w = DeclinedSave(new Probe { Declined = true }, now);
+        now[0] += SettingsWindow.PermissionSentenceHold + TimeSpan.FromMilliseconds(1);   // a screen reader has had its time
+        Edits.Single(e => e.Name == name).Edit(w);
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+        Assert.Equal(string.Empty, w.AProblem.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void ThePermissionSentenceIsNotTakenAwayBeforeAScreenReaderHasHadTimeToReadItButTheNextEditAfterThatDoes() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
+        SettingsWindow w = DeclinedSave(new Probe { Declined = true }, now);
+        w.APeople.Text = "31";   // straight away: it was only just said
+        Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text);
+        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+        now[0] += SettingsWindow.PermissionSentenceHold;
+        w.APeople.Text = "32";   // the first edit after it was announced
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void AnEditLeavesAnotherLineAloneAndTheWordsOfAPermissionThatWasNotGivenOnlyGoWhenTheyAreWhatIsShown() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
+        SettingsWindow w = DeclinedSave(new Probe { Declined = true }, now);
+        w.Say("Something else is wrong.", isProblem: true);   // a newer line replaces it
+        now[0] += TimeSpan.FromMinutes(1);
+        w.APeople.Text = "31";
+        Assert.Equal("Something else is wrong.", w.AProblem.Text);   // an edit does not clear what it was not said about
+        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+        w.Close();
+    });}
