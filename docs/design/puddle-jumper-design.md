@@ -94,6 +94,8 @@ In a Windows high contrast theme the brand colours disappear. Every token in `Br
 - the four states are all `WindowText` and differ only by shape and word, which is why the shapes exist;
 - borders are `WindowText`, one pixel, so every card and control has an edge. The quiet buttons (the ones with no fill: Licence, Delete logs, the removal buttons, and Settings and About on the band) take their edge from `Brand.Ring`, which is clear in the light and dark sets and `WindowText` here, so they too look like buttons.
 
+Windows changing from one high contrast theme to another while Puddle Jumper is open (high contrast black to white, say) is followed too: the answer to "which set" stays high contrast, so a swap would do nothing, and the colours are Windows' own as they were when the set was loaded. `BrandTheme.Follow` therefore loads the high contrast set again at each change while Windows is in high contrast, and once more when nothing more urgent is waiting. A test holds that the open windows' tokens take the new colours (the stand-in for the application's resources is told no more than the application's is). The logo's edge in high contrast is a reference to Windows' text colour, so it follows without being drawn again.
+
 The gallery draws high contrast with a stand-in for Windows' "High contrast black" colours (the real theme cannot be switched on from a test); it is the `-high-contrast` set of pictures.
 
 ## 4. Contrast
