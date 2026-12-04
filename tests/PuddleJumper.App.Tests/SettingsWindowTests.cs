@@ -1269,4 +1269,14 @@ public sealed partial class SettingsWindowTests
         Assert.All(glyphs, g => Assert.True(g.Left > boxes[0].Right));
         w.Close();
     });
+
+    [Fact]
+    public void TheRemoveButtonsOutlinesStartOnTheColumnOfTheRemoveHeading() => Sta.Run(() =>
+    {
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        TextBlock heading = Looks.Walk(w).OfType<TextBlock>().First(t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);
+        Assert.Equal(InClient(heading, w).Left, InClient(w.ARemove, w).Left, 0.5);   // the box's edge, not its words, is on the column
+        w.Close();
+    });
 }
