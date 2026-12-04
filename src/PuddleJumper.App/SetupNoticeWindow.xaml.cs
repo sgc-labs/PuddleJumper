@@ -13,7 +13,8 @@ namespace PuddleJumper.App;
 /// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
 /// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
 /// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the heading and every line as the
-/// window's description, and each line is announced as the window opens, so the consent is heard before Set up can be pressed.
+/// window's description, and the heading that has the keyboard is named with all of them, so the consent should be heard as the keyboard lands, before Set up can be pressed (nothing else is
+/// announced as the window opens; what a reader says has not been run).
 /// </summary>
 public partial class SetupNoticeWindow : Window
 {

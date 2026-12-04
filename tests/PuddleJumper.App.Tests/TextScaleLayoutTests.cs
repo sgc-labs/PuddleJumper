@@ -291,7 +291,7 @@ public sealed class TextScaleLayoutTests
 
     /// <summary>
     /// An error or a note must never be out of sight: with the update cards on show and the strip scrolled down, the sentence said last is inside the strip's visible part, at the
-    /// text sizes where the strip scrolls, on a small screen and a large one. Before, it was last in the strip and sat 100 to 150 pixels below the visible part.
+    /// text sizes where the strip scrolls, on a small screen and a large one. Before, it was last in the strip and sat about 64 pixels below the visible part at 150% text and 154 to 167 at 225%.
     /// </summary>
     [Theory]
     [InlineData(150, 1.0, 1366, 720)]
@@ -325,6 +325,63 @@ public sealed class TextScaleLayoutTests
             Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5,
                 where + "the message (" + said + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
         }
+        w.Close();
+    });
+
+    private sealed class Replaced : PuddleJumper.App.IProgramReplaced
+    {
+        public Task<bool> HasBeenReplacedAsync() => Task.FromResult(true);
+    }
+
+    /// <summary>
+    /// The "updated while it was open" notice sits below a message that is showing (the message is first in the strip so it is never out of sight), so when it arrives while a person is typing in a box
+    /// (the keyboard is not taken from them) it must still be in the visible part of the strip, not only announced; and after a message is said while the keyboard is on a button lower in the strip,
+    /// the keyboard is somewhere that can be seen.
+    /// </summary>
+    [Theory]
+    [InlineData(150, 1.0, 1366, 720)]
+    [InlineData(225, 1.0, 1366, 720)]
+    [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
+    public void TheUpdatedWhileOpenNoticeIsInSightWhenItComesBelowAMessageAndTheKeyboardIsNeverLeftOutOfSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20) { ProgramCheck = new Replaced() };
+        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = workHeight;
+        w.AUpdate.Visibility = Visibility.Visible;
+        w.AUpdateText.Text = PjSettings.SharingUpdateText;
+        Looks.ShowOutOfSight(w);
+        _ = Sta.Until(() => w.AStale.Visibility == Visibility.Visible, TimeSpan.FromMilliseconds(500));   // the look that runs as it opens finds the copy replaced
+        w.AStale.Visibility = Visibility.Collapsed;
+        string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
+        Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
+        // (1) a message is showing and the person is typing in a box when the notice arrives
+        w.Say("Choose between 1 and 200 people at once, or turn the limit off.", isProblem: true);
+        _ = w.APeople.Focus();
+        w.UpdateLayout();
+        Task look = w.CheckProgramAsync();
+        Assert.True(Sta.Until(() => look.IsCompleted));
+        w.UpdateLayout();
+        Assert.Equal(Visibility.Visible, w.AStale.Visibility);
+        Assert.Same(w.APeople, System.Windows.Input.Keyboard.FocusedElement);   // not pulled out of the box
+        Rect strip = Box(w.AStrips, w);
+        Rect notice = Box(w.AStale, w);
+        Assert.True(notice.Top >= strip.Top - 0.5 && notice.Bottom <= strip.Bottom + 0.5,
+            where + "the notice (" + notice + ") is outside the visible part of the strip (" + strip + "; scrollable " + w.AStrips.ScrollableHeight + ")");
+        // (2) the keyboard is on the update button below, and a message is said: the keyboard is in sight afterwards
+        _ = w.AOpenNew.Focus();
+        w.AStrips.ScrollToEnd();
+        w.UpdateLayout();
+        w.Say("It could not go ahead, so nothing was changed. Try again; if it happens again, save a record for troubleshooting from About.", isProblem: true);
+        w.UpdateLayout();
+        FrameworkElement focused = Assert.IsAssignableFrom<FrameworkElement>(System.Windows.Input.Keyboard.FocusedElement);
+        Rect where2 = Box(focused, w);
+        strip = Box(w.AStrips, w);
+        Assert.True(where2.Top >= strip.Top - 0.5 && where2.Bottom <= strip.Bottom + 0.5, where + "the keyboard is on " + focused.GetType().Name + " at " + where2 + ", outside the visible part of the strip (" + strip + ")");
+        Rect said = Box(w.AProblem, w);
+        Assert.True(said.Top >= strip.Top - 0.5 && said.Bottom <= strip.Bottom + 0.5, where + "and the message is not in sight (" + said + ")");
         w.Close();
     });
 

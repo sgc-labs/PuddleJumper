@@ -289,7 +289,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// Says a sentence in the strip above the footer (never inside the scrolling choices) and tells a screen reader, again if it is the same sentence again. It is the first thing in
-    /// the strip and the strip is scrolled back to its top, so a sighted person sees it even when the strip scrolls at the biggest text (measured before: it sat 150 pixels below the visible part). A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
+    /// the strip and the strip is scrolled back to its top, so a sighted person sees it even when the strip scrolls at the biggest text (measured before: it sat about 64 pixels below the visible part at 150% text and 154 to 167 at 225%). A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
     /// </summary>
     internal void Say(string sentence, bool isProblem)
     {
@@ -299,6 +299,22 @@ public partial class SettingsWindow : Window
         AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
         AStrips.ScrollToTop();   // the newest message is first in the strip: a person who had scrolled it down sees it
         LiveRegion.Say(AProblem, sentence, always: true);
+        KeepTheKeyboardInView();
+    }
+
+    /// <summary>
+    /// The strip is scrolled to its top for a new message. When the keyboard is on a button lower in the strip (Update sharing, Open the new version) and that button is now scrolled out of sight,
+    /// the keyboard goes to the message instead (it is a box a person can reach, and it is in sight), so it is never somewhere that cannot be seen; Tab then goes on to the buttons, which
+    /// scroll into view as they get it. When both fit, nothing moves.
+    /// </summary>
+    private void KeepTheKeyboardInView()
+    {
+        if (Keyboard.FocusedElement is not FrameworkElement focused || !focused.IsDescendantOf(AStrips) || ReferenceEquals(focused, AProblem)) { return; }
+        UpdateLayout();
+        Rect viewport = new(0, 0, AStrips.ViewportWidth, AStrips.ViewportHeight);
+        Rect box = focused.TransformToAncestor(AStrips).TransformBounds(new Rect(focused.RenderSize));
+        // measured inside the strip's content, which is scrolled: the strip's own coordinates are the viewport's
+        if (box.Top < viewport.Top - 0.5 || box.Bottom > viewport.Bottom + 0.5) { _ = AProblem.Focus(); }
     }
 
     private void ClearStatus()
@@ -335,6 +351,10 @@ public partial class SettingsWindow : Window
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
+        // The notice sits below a message that is showing (a message is first in the strip, so it is never left below the fold), so it is scrolled into view: a person who is told only by a screen
+        // reader, and sees a message and nothing of the update, is not told the same as one who looks.
+        UpdateLayout();
+        AStale.BringIntoView();
         // a person typing in a box is not pulled out of it (the look can be slow): the notice is announced, and Tab reaches the button; anywhere else, the one thing to do gets the keyboard
         if (pressed || Keyboard.FocusedElement is not TextBox) { _ = AOpenNew.Focus(); }
     }

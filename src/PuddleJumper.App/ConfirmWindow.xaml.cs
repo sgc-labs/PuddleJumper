@@ -62,8 +62,10 @@ public partial class ConfirmWindow : Window
         AutomationProperties.SetHelpText(ANo, copy.NoHelp ?? ChangesNothingHelp);
         AutomationProperties.SetName(this, Title);
         AutomationProperties.SetHelpText(this, copy.Spoken);
-        // One announcement, not two: the question and its line said together (two at once, with the keyboard's own announcement of the button, were each cut short by the next). The question carries both
-        // as its name (a reader that then walks the window reads the line once more, which is the price of one announcement); a notice has no question, so its sentence is the one said.
+        // One live announcement, not two: the question and its line said together (two at once were each cut short by the next). The question carries both as its name, because a live region is read by
+        // its name (a reader that then walks the window reads the line once more, and a heading list reads the whole paragraph: the price of one announcement); a notice has no question, so its sentence
+        // is the one said. The keyboard starts on a button here, so its own announcement of that button still comes with this one: only the setup notice, where the keyboard starts on the heading, is
+        // arranged so that nothing competes with the consent.
         TextBlock spoken = AQuestion.Visibility == Visibility.Visible ? AQuestion : ALine;
         AutomationProperties.SetLiveSetting(spoken, AutomationLiveSetting.Polite);
         if (ReferenceEquals(spoken, AQuestion))
