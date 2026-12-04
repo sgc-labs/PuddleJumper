@@ -1,0 +1,316 @@
+/* Midway and MALP layout mock-ups (#162): the family's design language (docs/design/puddle-jumper-design.md, src/Sgc.Shell/Design) as CSS.
+   Every colour is a custom property per theme; every text size, line height and width that holds text is multiplied by --ts (1 or 2.25),
+   and window widths by --grow (1 + (ts - 1) / 2, TextScale.GrowthFor), so the windows grow at 225% as WPF's do. Never shipped. */
+
+/* ===== themes: the Brand.* tokens ===== */
+.theme-light {
+  --window: #F3F5F8; --card: #FFFFFF; --well: #E9EDF2; --header: #1E2227; --header-rim: #2B3037; --header-hover: #2B3037;
+  --text: #14181D; --text2: #4A5461; --text-dis: #7C8591; --header-text: #F2F4F6; --header-muted: #A3A9AF;
+  --accent-text: #165CB8; --danger-text: #B42828; --accent: #1B66C9; --on-accent: #FFFFFF; --focus: #1B66C9;
+  --ring: transparent; --ring-w: 0px; --border: #D9DFE6; --border-ctl: #7A8594; --knob-on: #FFFFFF; --knob-off: #5A6472;
+  --good: #1C7C45; --paused: #5B6675; --warning: #9A5B00; --problem: #C23030;
+  --good-tint: rgba(28, 124, 69, .22); --paused-tint: rgba(91, 102, 117, .22); --warning-tint: rgba(154, 91, 0, .22); --problem-tint: rgba(194, 48, 48, .22);
+  --blue: #338CED; --orange: #E76624; --hairline: linear-gradient(90deg, #338CED, #E76624); --gate-a: #338CED; --gate-b: #E76624;
+  --shadow: 0 3px 18px rgba(0, 0, 0, .10); --shadow2: 0 4px 20px rgba(0, 0, 0, .14);
+  --line-in: #338CED; --line-out: #E76624; --out-dash: 5 3; --grid: #D9DFE6; --grid-dash: none; --zero: #7A8594;
+  /* the sheet and what Windows draws */
+  --backdrop: #C8CFD9; --caption: #2F3742; --frame: #8C95A1;
+  --tb: #F3F3F3; --tb-text: #1A1A1A; --tb-rim: #D5D9DE; --tip-bg: #F9F9F9; --tip-text: #1A1A1A; --tip-rim: #8C95A1;
+}
+.theme-dark {
+  --window: #14171B; --card: #1D2127; --well: #0F1215; --header: #1E2227; --header-rim: #2B3037; --header-hover: #2B3037;
+  --text: #F2F4F6; --text2: #A9B1BB; --text-dis: #6B737C; --header-text: #F2F4F6; --header-muted: #A3A9AF;
+  --accent-text: #6AADF5; --danger-text: #FF8D8D; --accent: #4C9AF2; --on-accent: #0A1220; --focus: #79B6FF;
+  --ring: transparent; --ring-w: 0px; --border: #2D333B; --border-ctl: #7C8591; --knob-on: #0A1220; --knob-off: #C5CCD5;
+  --good: #3DBB78; --paused: #9AA5B4; --warning: #E8A93A; --problem: #FF7B7B;
+  --good-tint: rgba(61, 187, 120, .25); --paused-tint: rgba(154, 165, 180, .25); --warning-tint: rgba(232, 169, 58, .25); --problem-tint: rgba(255, 123, 123, .25);
+  --blue: #338CED; --orange: #E76624; --hairline: linear-gradient(90deg, #338CED, #E76624); --gate-a: #338CED; --gate-b: #E76624;
+  --shadow: 0 3px 18px rgba(0, 0, 0, .35); --shadow2: 0 4px 20px rgba(0, 0, 0, .45);
+  --line-in: #338CED; --line-out: #E76624; --out-dash: 5 3; --grid: #2D333B; --grid-dash: none; --zero: #7C8591;
+  --backdrop: #0B0D10; --caption: #A9B1BB; --frame: #3A4048;
+  --tb: #1C1C1C; --tb-text: #FFFFFF; --tb-rim: #2B2B2B; --tip-bg: #2B2B2B; --tip-text: #FFFFFF; --tip-rim: #4A4F55;
+}
+/* Windows' "High contrast black" stand-in: Window #000, WindowText #FFF, Highlight #1AEBFF, HighlightText #000, HotTrack #FFFF00, GrayText #3FF23F */
+.theme-hc {
+  --window: #000000; --card: #000000; --well: #000000; --header: #000000; --header-rim: #FFFFFF; --header-hover: #000000;
+  --text: #FFFFFF; --text2: #FFFFFF; --text-dis: #3FF23F; --header-text: #FFFFFF; --header-muted: #FFFFFF;
+  --accent-text: #FFFF00; --danger-text: #FFFFFF; --accent: #1AEBFF; --on-accent: #000000; --focus: #1AEBFF;
+  --ring: #FFFFFF; --ring-w: 1px; --border: #FFFFFF; --border-ctl: #FFFFFF; --knob-on: #000000; --knob-off: #FFFFFF;
+  --good: #FFFFFF; --paused: #FFFFFF; --warning: #FFFFFF; --problem: #FFFFFF;
+  --good-tint: transparent; --paused-tint: transparent; --warning-tint: transparent; --problem-tint: transparent;
+  --blue: #1AEBFF; --orange: #1AEBFF; --hairline: #FFFFFF; --gate-a: #FFFFFF; --gate-b: #FFFFFF;
+  --shadow: none; --shadow2: none;
+  --line-in: #1AEBFF; --line-out: #FFFF00; --out-dash: 5 3; --grid: #FFFFFF; --grid-dash: 1 4; --zero: #FFFFFF;
+  --backdrop: #000000; --caption: #FFFFFF; --frame: #FFFFFF;
+  --tb: #000000; --tb-text: #FFFFFF; --tb-rim: #FFFFFF; --tip-bg: #000000; --tip-text: #FFFFFF; --tip-rim: #FFFFFF;
+}
+
+/* ===== type (Brand.Size.* / Brand.Line.*), times the text scale ===== */
+.sheet {
+  --grow: calc(1 + (var(--ts) - 1) / 2);
+  --zl: min(var(--ts), 1.5);
+  --font-text: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
+  --font-display: 'Segoe UI Variable Display', 'Segoe UI', sans-serif;
+  --font-icon: 'Segoe Fluent Icons', 'Segoe MDL2 Assets';
+  --fs-hero: calc(28px * var(--ts)); --lh-hero: calc(34px * var(--ts));
+  --fs-num: calc(32px * var(--ts)); --lh-num: calc(36px * var(--ts));
+  --fs-title: calc(20px * var(--ts)); --lh-title: calc(26px * var(--ts));
+  --fs-sub: calc(16px * var(--ts)); --lh-sub: calc(22px * var(--ts));
+  --fs-body: calc(14px * var(--ts)); --lh-body: calc(20px * var(--ts));
+  --fs-sec: calc(13px * var(--ts)); --lh-sec: calc(18px * var(--ts));
+  --fs-cap: calc(12px * var(--ts)); --lh-cap: calc(16px * var(--ts));
+  --fs-line: calc(15px * var(--ts)); --lh-line: calc(22px * var(--ts));
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: #000; }
+body { -webkit-font-smoothing: antialiased; }
+.sheet {
+  display: inline-block; vertical-align: top; width: max-content; /* never squeezed to the viewport: every screen at its own width */ padding: 28px 28px 32px; background: var(--backdrop);
+  font-family: var(--font-text); color: var(--text); font-size: var(--fs-body); line-height: var(--lh-body);
+}
+.sheet-title { font: 600 14px/20px var(--font-text); color: var(--caption); margin: 0 0 18px; }
+.sheet-grid { display: grid; gap: 28px 28px; align-items: start; justify-items: start; }
+.cell { display: flex; flex-direction: column; gap: 8px; }
+.cap { font: 400 12px/16px var(--font-text); color: var(--caption); max-width: 100%; }
+.cap b { font-weight: 600; }
+.stack { display: flex; flex-direction: column; gap: 28px; align-items: flex-start; }
+.row { display: flex; gap: 28px; align-items: flex-start; }
+
+.t-hero { font: 600 var(--fs-hero)/var(--lh-hero) var(--font-display); color: var(--text); }
+.t-num { font: 600 var(--fs-num)/var(--lh-num) var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.t-title { font: 600 var(--fs-title)/var(--lh-title) var(--font-display); color: var(--text); }
+.t-sub { font: 600 var(--fs-sub)/var(--lh-sub) var(--font-text); color: var(--text); }
+.t-body { font: 400 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); }
+.t-sec { font: 400 var(--fs-sec)/var(--lh-sec) var(--font-text); color: var(--text2); }
+.t-cap { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+.t-sect { font: 600 var(--fs-sec)/var(--lh-sec) var(--font-text); color: var(--text2); }
+.t-line { font: 400 var(--fs-line)/var(--lh-line) var(--font-text); color: var(--text2); }
+.strong { font-weight: 600; }
+.tab { font-variant-numeric: tabular-nums; }
+.c-text { color: var(--text); }
+.c-text2 { color: var(--text2); }
+
+/* ===== window frames (Windows draws these; drawn here as Windows 11 does) ===== */
+.win {
+  position: relative; background: var(--window); border: 1px solid var(--frame); border-radius: 8px; overflow: hidden;
+  display: flex; flex-direction: column; flex: none;
+}
+.win.borderless { border-radius: 8px; }
+.titlebar { height: 32px; display: flex; align-items: stretch; background: var(--header); color: var(--header-text); flex: none; }
+.titlebar .ttl { flex: 1; font: 400 12px/32px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; padding-left: 14px; white-space: nowrap; overflow: hidden; }
+.titlebar .cbtn { width: 46px; display: flex; align-items: center; justify-content: center; font: 10px/1 var(--font-icon); color: var(--header-text); }
+.theme-hc .titlebar { border-bottom: 0; }
+
+/* ===== band: the brand surface, mark and name, links at the end, the 3 px hairline ===== */
+.band { background: var(--header); flex: none; }
+.band-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 16px 16px 16px 28px; }
+.band-id { display: flex; align-items: center; min-width: 0; }
+.band-mark { width: calc(36px * var(--ts)); height: calc(36px * var(--ts)); margin-right: 14px; flex: none; color: var(--header-text); display: block; }
+.band-mark svg { width: 100%; height: 100%; display: block; }
+.band-name { font: 600 calc(19px * var(--ts))/1.25 var(--font-display); color: var(--header-text); white-space: nowrap; }
+.band-links { display: flex; flex-wrap: wrap; gap: 0 2px; margin-left: auto; justify-content: flex-end; }
+.hairline { height: 3px; background: var(--hairline); flex: none; }
+
+/* the band strip of the desk widget: 36 px, the mark, the name, and the state at the end */
+.strip-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 8px; min-height: 36px; padding: 6px 12px 6px 12px; }
+.strip-id { display: flex; align-items: center; gap: 8px; }
+.strip-mark { width: calc(20px * var(--ts)); height: calc(20px * var(--ts)); flex: none; color: var(--header-text); }
+.strip-mark svg { width: 100%; height: 100%; display: block; }
+.strip-name { font: 600 var(--fs-body)/var(--lh-body) var(--font-display); color: var(--header-text); }
+.strip-state { display: flex; align-items: center; gap: calc(6px * var(--ts)); margin-left: auto; font: 400 var(--fs-sec)/var(--lh-sec) var(--font-text); color: var(--header-text); text-align: right; }
+.strip-state .shape { flex: none; }
+
+/* ===== state shapes (vector, never a font glyph) ===== */
+.shape { display: inline-block; vertical-align: middle; flex: none; }
+.s-good { color: var(--good); } .s-paused { color: var(--paused); } .s-warning { color: var(--warning); } .s-problem { color: var(--problem); }
+.on-band .s-good, .on-band .s-paused, .on-band .s-warning, .on-band .s-problem { filter: none; }
+/* on the dark band the light set's state colours are too dark: the band takes the dark set's */
+.theme-light .band .s-good, .theme-light .strip .s-good { color: #3DBB78; }
+.theme-light .band .s-paused, .theme-light .strip .s-paused { color: #9AA5B4; }
+.theme-light .band .s-warning, .theme-light .strip .s-warning { color: #E8A93A; }
+.theme-light .band .s-problem, .theme-light .strip .s-problem { color: #FF7B7B; }
+
+/* ===== emblem ===== */
+.emblem { display: block; flex: none; }
+.emblem svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+/* ===== hero ===== */
+.hero { display: flex; flex-direction: column; align-items: center; text-align: center; }
+.hero .t-hero { margin-top: 20px; }
+.hero .t-line { margin-top: 8px; }
+.hero-row { display: flex; align-items: center; gap: 14px; }
+.hero-row .words { display: flex; flex-direction: column; min-width: 0; }
+
+/* ===== cards, tiles ===== */
+.card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); padding: 20px; }
+.tile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 18px 16px; min-width: 0; }
+.tile .hd { font: 600 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+.tile .fig { margin-top: 2px; }
+.tile .dt { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); margin-top: 2px; }
+.mtile { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 10px 14px 11px; min-width: 0; }
+.mtile .hd { font: 600 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+.mtile .val { font: 600 var(--fs-sub)/var(--lh-sub) var(--font-display); color: var(--text); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.mtile .dt { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); margin-top: 2px; }
+.fit { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+
+/* ===== figures with key bars ===== */
+.keybar { display: inline-block; flex: none; vertical-align: middle; }
+.keybar svg { display: block; overflow: visible; }
+.fg { display: flex; flex-direction: column; min-width: 0; }
+.fg .lab { display: flex; align-items: center; gap: calc(6px * var(--ts)); font: 600 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+.fg .v { font: 600 var(--fs-title)/var(--lh-title) var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fg .u { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); margin-left: calc(4px * var(--ts)); }
+.fi { display: flex; align-items: baseline; gap: calc(6px * var(--ts)); white-space: nowrap; min-width: 0; }
+.fi .lab { display: flex; align-items: center; gap: calc(6px * var(--ts)); font: 600 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); min-width: calc(30px * var(--ts)); align-self: center; }
+.fi .v { font: 600 var(--fs-title)/var(--lh-title) var(--font-display); color: var(--text); font-variant-numeric: tabular-nums; }
+.fi .u { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+
+/* ===== graph: lines from fixed sample points; the scale in a right gutter the lines never enter ===== */
+.graph { display: flex; align-items: stretch; min-width: 0; }
+.graph .plot { position: relative; flex: 1; min-width: 0; }
+.graph .plot svg { position: absolute; left: 0; right: 0; width: 100%; overflow: visible; }
+.graph .gut { position: relative; flex: none; width: calc(var(--gw, 44px) * var(--ts)); margin-left: 8px; }
+.graph .gut span { position: absolute; left: 0; right: 0; font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ln-in { stroke: var(--line-in); }
+.ln-out { stroke: var(--line-out); stroke-dasharray: var(--out-dash); }
+.gl { stroke: var(--grid); stroke-width: 1; stroke-dasharray: var(--grid-dash); vector-effect: non-scaling-stroke; fill: none; }
+.zl { stroke: var(--zero); stroke-width: 1; vector-effect: non-scaling-stroke; }
+
+/* ===== quality segments and allowance meter (MALP) ===== */
+.qseg { display: flex; gap: calc(3px * var(--ts)); align-items: center; }
+.qseg i { display: block; width: calc(var(--qw, 14px) * var(--ts)); height: calc(var(--qh, 6px) * var(--ts)); border-radius: 3px; background: var(--well); border: 1px solid var(--border-ctl); }
+.qseg i.on { background: var(--qc, var(--good)); border-color: var(--qc, var(--good)); }
+.meter { height: 6px; border-radius: 3px; background: var(--well); border: 1px solid var(--border-ctl); position: relative; overflow: hidden; }
+/* the fill is one colour with no traffic meaning (Accent; WindowText in high contrast, since Highlight and HotTrack are the in and out
+   lines there), never the blue-to-orange hairline, which would read as a down and up split; at 80% or more it takes the Warning colour
+   (the shape and the headline still say "nearly used" or "over").
+   Accent on Well is 4.7:1 light and 6.5:1 dark, Warning on Well 4.6:1 light and 9.1:1 dark (WCAG 1.4.11) */
+.meter b { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent); border-radius: 2px; }
+.meter.warn b { background: var(--warning); }
+.theme-hc .meter { height: 6px; }
+.theme-hc .meter b { background: var(--text); } /* WindowText on the black well, inside the BorderControl edge: no traffic colour */
+.theme-hc .meter.warn b { background: var(--warning); }
+
+/* ===== buttons ===== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: calc(8px * var(--ts)); min-height: 36px; min-width: 96px; padding: 8px 20px;
+  border-radius: 8px; border: 1px solid transparent; font: 600 var(--fs-body)/var(--lh-body) var(--font-text); text-align: center; white-space: normal; flex: none;
+}
+.btn-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.btn-secondary { background: var(--card); color: var(--text); border-color: var(--border-ctl); }
+.btn-quiet { background: transparent; color: var(--accent-text); border-color: var(--ring); padding: 8px 14px; min-width: 0; }
+.btn-danger { background: transparent; color: var(--danger-text); border-color: var(--ring); padding: 8px 14px; min-width: 0; }
+.btn-header { background: transparent; color: var(--header-muted); border-color: var(--ring); font-weight: 400; padding: 6px 12px; min-height: 32px; min-width: 0; }
+.btn-disabled { background: var(--well); color: var(--text-dis); border-color: var(--border); }
+.btn .gl-shield { width: calc(16px * var(--ts)); height: calc(16px * var(--ts)); flex: none; display: block; }
+/* the footer keeps a button's height in a state without one, so the window does not change height with the state */
+.footer { min-height: calc(max(36px, var(--lh-body) + 18px) + 33px); background: var(--card); border-top: 1px solid var(--border); padding: 16px 28px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; flex: none; }
+.footer .when { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+.footer .btns { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; justify-content: flex-end; }
+.footer .btns .btn { min-width: calc(96px * var(--ts)); }
+
+/* ===== menu (Brand.Style.ContextMenu) ===== */
+.menu { background: var(--card); border: 1px solid var(--border-ctl); border-radius: 12px; padding: 6px 0; box-shadow: var(--shadow2); display: inline-block; }
+.mi { display: grid; grid-template-columns: calc(24px * var(--ts)) minmax(160px, auto) auto; align-items: center; margin: 1px 4px; padding: 7px 10px; border-radius: 6px; font: 400 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); white-space: nowrap; }
+.mi .tick { font: calc(13px * var(--ts))/1 var(--font-icon); color: var(--accent-text); display: flex; align-items: center; }
+/* the icon column holds the tick, the shield or the status row's shape, so every item's words start at one x, as in Windows' menus */
+.mi .lbl { display: flex; align-items: center; gap: calc(8px * var(--ts)); }
+.mi.bold .lbl { font-weight: 600; }
+.mi.status { color: var(--text2); font-size: var(--fs-sec); line-height: var(--lh-sec); margin-bottom: 4px; }
+.mi.status .tick { display: flex; align-items: center; }
+/* in high contrast the header row is GrayText, as Windows draws a row that cannot be pressed; its shape keeps the state's meaning */
+.theme-hc .mi.status { color: var(--text-dis); }
+.mi.hi { background: var(--well); box-shadow: inset 0 0 0 2px var(--ring); }
+.mi .gl-shield { width: calc(16px * var(--ts)); height: calc(16px * var(--ts)); display: block; color: var(--text); }
+.msep { height: 1px; background: var(--border); margin: 4px 12px; }
+
+/* ===== hover card ===== */
+.hcard { background: var(--card); border: 1px solid var(--border-ctl); border-radius: 12px; box-shadow: var(--shadow2); padding: 14px 16px 12px; }
+.hcard .head { display: flex; align-items: center; gap: calc(8px * var(--ts)); font: 600 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); }
+.hcard .grp { margin-top: 10px; }
+.hcard .grp .t-sect { margin-bottom: 2px; }
+.hcard .kv { display: flex; justify-content: space-between; gap: 2px 12px; flex-wrap: wrap; font: 400 var(--fs-sec)/var(--lh-sec) var(--font-text); }
+.hcard .kv .k { color: var(--text2); }
+.hcard .kv .vv { color: var(--text); text-align: right; margin-left: auto; font-variant-numeric: tabular-nums; }
+.hcard .foot { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); }
+
+/* ===== Windows' own: tooltip and taskbar ===== */
+.wtip { display: inline-block; background: var(--tip-bg); color: var(--tip-text); border: 1px solid var(--tip-rim); border-radius: 6px; padding: 5px 9px 6px; font: 400 calc(12px * var(--ts))/calc(16px * var(--ts)) 'Segoe UI Variable Text', 'Segoe UI', sans-serif; box-shadow: var(--shadow2); white-space: nowrap; }
+.taskbar { display: flex; align-items: center; height: 48px; background: var(--tb); border-top: 1px solid var(--tb-rim); color: var(--tb-text); padding: 0 10px 0 12px; gap: 2px; }
+.taskbar .ti { width: 32px; height: 40px; display: flex; align-items: center; justify-content: center; font: 14px/1 var(--font-icon); color: var(--tb-text); border-radius: 4px; }
+.taskbar .ti.sel { background: rgba(127, 127, 127, .18); }
+.theme-hc .taskbar .ti.sel { background: transparent; box-shadow: inset 0 0 0 1px #FFFFFF; }
+.taskbar .ti svg { display: block; width: 20px; height: 20px; }
+.taskbar .clock { margin-left: 8px; text-align: right; font: 400 12px/16px 'Segoe UI Variable Text', 'Segoe UI', sans-serif; color: var(--tb-text); }
+.tray-scene { position: relative; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.wlabel { font: 400 12px/16px var(--font-text); color: var(--caption); }
+
+/* ===== settings ===== */
+.page { padding: 24px 28px 28px; display: flex; flex-direction: column; }
+.page .t-title { margin-bottom: 8px; }
+.sect { margin: 16px 0 8px; }
+.scard { background: var(--card); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow); }
+.srow { display: flex; align-items: center; gap: 8px; padding: 12px 16px 12px 20px; min-height: 60px; }
+.srow + .srow.split { border-top: 1px solid var(--border); }
+.srow.sub { padding-top: 0; min-height: 0; }
+.srow .lab { flex: 1; min-width: min-content; font: 400 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); }
+.srow .lab.dis { color: var(--text-dis); }
+.srow .indent { width: calc(44px * var(--ts)); margin-right: 6px; flex: none; }
+.srow .unit { width: calc(44px * var(--ts)); flex: none; font: 400 var(--fs-sec)/var(--lh-sec) var(--font-text); color: var(--text2); }
+.srow .unit.dis { color: var(--text-dis); }
+.srow .glyph-slot { width: calc(32px * var(--ts)); flex: none; display: flex; justify-content: center; }
+.srow .val { font: 600 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); }
+.sw { display: flex; align-items: center; flex: 1; min-width: 0; }
+.sw .track { position: relative; width: calc(44px * var(--ts)); height: calc(24px * var(--ts)); border-radius: calc(12px * var(--ts)); border: calc(1.5px * var(--ts)) solid var(--border-ctl); flex: none; margin-right: 14px; }
+.sw .knob { position: absolute; top: 50%; width: calc(12px * var(--ts)); height: calc(12px * var(--ts)); border-radius: 50%; background: var(--knob-off); left: calc(4.5px * var(--ts)); transform: translateY(-50%); }
+.sw.on .track { background: var(--accent); border-color: var(--accent); }
+.sw.on .knob { width: calc(14px * var(--ts)); height: calc(14px * var(--ts)); background: var(--knob-on); left: auto; right: calc(3.5px * var(--ts)); }
+.sw .lab { flex: 1; }
+.nbox { width: calc(64px * var(--ts)); min-height: 36px; border: 1px solid var(--border-ctl); border-radius: 8px; background: var(--card); display: flex; align-items: center; justify-content: center; padding: 6px 10px; font: 400 var(--fs-body)/var(--lh-body) var(--font-text); color: var(--text); flex: none; font-variant-numeric: tabular-nums; }
+.nbox.dis { background: var(--well); border-color: var(--border); color: var(--text-dis); }
+.tbox { justify-content: flex-start; flex-shrink: 1; min-width: calc(96px * var(--ts)); }
+.dd { flex-shrink: 1; min-width: calc(96px * var(--ts)); }
+.dd { justify-content: space-between; gap: 8px; }
+.dd .chev { font: calc(10px * var(--ts))/1 var(--font-icon); color: var(--text2); }
+.info { width: calc(32px * var(--ts)); height: calc(32px * var(--ts)); display: flex; align-items: center; justify-content: center; border-radius: 50%; font: calc(16px * var(--ts))/1 var(--font-icon); color: var(--text2); flex: none; }
+.qbtns { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 4px 6px 12px; }
+/* every quiet button in a Settings card starts at one x: the card's padding (the button's own padding brings its words to the labels' x) */
+.disc { padding: 4px 6px 12px; }
+.disc .chev { font: calc(10px * var(--ts))/1 var(--font-icon); }
+.qbtns.ind { padding-left: calc(20px + 44px * var(--ts) + 14px - 14px); }
+
+/* ===== graph extras: the time it covers, flat lines at zero, the first-run words ===== */
+.gwrap { display: flex; flex-direction: column; min-width: 0; }
+.gtime { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); margin-top: -2px; }
+.graph .plot .flat { position: absolute; left: 0; right: 0; width: 100%; height: 2px; overflow: visible; }
+.graph .plot .flatbox { position: absolute; left: 0; right: 0; }
+.gtime.room { visibility: hidden; }
+.graph .plot .gnote { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 8px; font: 400 var(--fs-sec)/var(--lh-sec) var(--font-text); color: var(--text2); }
+.graph .plot .gnote span { background: var(--gnote-bg, var(--window)); padding: 0 6px; }
+
+/* ===== a status window on screen: never taller than the work area; the body scrolls, band and footer stay ===== */
+.win.capped { max-height: 1032px; }
+/* one height in every state: the work area's; the body is laid out from the top and the room to spare falls under the last tile */
+.win.fixed { height: 1032px; }
+.scroller { flex: 1 1 auto; min-height: 0; overflow: hidden; position: relative; display: flex; flex-direction: column; }
+.scroller > * { flex: none; }
+.scroller .sbar { position: absolute; right: 3px; top: 4px; width: 4px; border-radius: 2px; background: var(--text2); opacity: .55; display: none; }
+.theme-hc .scroller .sbar { background: #FFFFFF; opacity: 1; }
+
+/* ===== settings: one control column of fixed width (grows with the text) at the end of every row with a control, before the info
+   glyph's column, so every box and drop-down on the page starts at the same x whether its label is a switch or plain words ===== */
+.srow > .lab, .srow > .sw { flex: 1 1 0; min-width: 0; }
+.srow .ctl { flex: 0 0 calc(var(--ctlw, 150px) * var(--ts)); display: flex; align-items: center; gap: 8px; min-width: 0; }
+.srow .ctl .tbox, .srow .ctl .dd { flex: 1 1 auto; width: auto !important; min-width: 0; }
+.srow .ctl .unit { flex: none; }
+.sfact + .srow.split { border-top: 1px solid var(--border); }
+.sfact { font: 400 var(--fs-cap)/var(--lh-cap) var(--font-text); color: var(--text2); padding: 0 16px 12px 20px; margin-top: -6px; }
+.nbox .ph { color: var(--text2); }
+/* in high contrast a placeholder is GrayText, as in Windows' own boxes, so it is never read as a value */
+.theme-hc .nbox .ph { color: var(--text-dis); }
+.sheet-note { font: 400 12px/16px var(--font-text); color: var(--caption); margin: -10px 0 18px; max-width: 1100px; }
+/* a drop-down's value is one line, as Windows' own (never wrapped inside the box) */
+.dd > span:first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
