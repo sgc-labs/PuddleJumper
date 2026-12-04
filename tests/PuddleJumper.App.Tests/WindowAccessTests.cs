@@ -208,19 +208,15 @@ public sealed class WindowAccessTests
     [Fact]
     public void TabVisitsTheAboutWindowTopToBottomAndEndsOnClose() => Sta.Run(() =>
     {
-        PjAbout w = About();
-        Looks.ShowOutOfSight(w);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, 4000));   // a screen with room for all of About, whatever screen this PC has
+        PjAbout w = AboutOn(4000);
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
-        // Tab goes round from Close: first to the scrolling area when About scrolls (it is a stop exactly then, by design: so the keyboard can scroll it, and
-        // whether it scrolls depends on the screen the tests run on), then down the page, and the small print's disclosure comes last, before Close again
-        string[] page = ["Licence", "Source code", "Other software",
-            "Save a record for troubleshooting",
-            "Legal, and what is shared"];
-        bool scrolls = ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight);   // the rule the window uses: a pixel of rounding is not something to scroll to (#256)
-        Assert.Equal(scrolls, w.AScroll.IsTabStop);
-        Assert.Equal(scrolls, w.AScroll.Focusable);
-        string[] expected = scrolls ? ["About Puddle Jumper, scrolling text", .. page] : page;
-        Assert.Equal(expected, TabOrder(w));
+        // Tab goes round from Close down the page, and the small print's disclosure comes last, before Close again. All of About is in view, so the scrolling
+        // area is not a stop (it is one exactly when there is something to scroll to: OnAScreenTooSmallForAbout... below, and the pixel test after it)
+        Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
+        Assert.False(w.AScroll.IsTabStop);
+        Assert.False(w.AScroll.Focusable);
+        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
