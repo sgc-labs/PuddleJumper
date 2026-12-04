@@ -239,8 +239,13 @@ public partial class AboutWindow : Window
     private string? ChooseWithSaveBox(string suggested)
     {
         Microsoft.Win32.SaveFileDialog box = SaveBox(suggested, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
-        return box.ShowDialog(this) == true ? box.FileName : null;
+        bool? chosen;
+        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too (issue #325)
+        return chosen == true ? box.FileName : null;
     }
+
+    /// <summary>Shows Windows' save box and says whether a file was chosen; Windows' own box unless a test swaps it for one that does not open.</summary>
+    internal Func<Microsoft.Win32.SaveFileDialog, bool?>? ShowSaveBox { get; set; }
 
     /// <summary>
     /// The save box for the record, as it is shown (not shown here, so a test reads what it says): titled with the button's own words (issue #252), offering the record's name as a text file, asking

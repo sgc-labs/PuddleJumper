@@ -243,6 +243,43 @@ public sealed class PjAboutSupportReportTests
         finally { Directory.Delete(dir, recursive: true); }
     });
 
+    // Issue #325: Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
+    [Fact]
+    public void AboutIsSwitchedOffForAScreenReaderTooWhileTheSaveBoxIsUpAndGivenBackAfterHoweverItEnds() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            PlaceLog(dir, Log);
+            PjAbout w = Window(dir, null);
+            List<string> seen = [];
+            bool throwing = false;
+            w.ShowSaveBox = box =>
+            {
+                seen.Add($"Close for a screen reader {new System.Windows.Automation.Peers.ButtonAutomationPeer(w.AClose).IsEnabled()}, held {ModalOwner.IsHeld(w)}");
+                try { ((System.Windows.Automation.Provider.IInvokeProvider)new System.Windows.Automation.Peers.ButtonAutomationPeer(w.AClose).GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke)!).Invoke(); seen.Add("Close was pressed"); }
+                catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
+                if (throwing) { throw new InvalidOperationException("the save box failed"); }
+                return false;
+            };
+            Finish(w.SaveReportAsync());
+            Assert.Equal(["Close for a screen reader False, held True", "Close cannot be pressed"], seen);
+            Assert.False(ModalOwner.IsHeld(w));
+            Assert.True(w.AClose.IsEnabled && w.ALicence.IsEnabled && w.AReport.IsEnabled);   // back as it was
+            // and when the box itself fails, nothing is left switched off
+            throwing = true;
+            Task failing = w.SaveReportAsync();
+            Assert.True(Sta.Until(() => failing.IsCompleted));
+            Assert.True(failing.IsFaulted);
+            Assert.False(ModalOwner.IsHeld(w));
+            Assert.True(w.AReport.IsEnabled);
+            Assert.True(w.AClose.IsEnabled);
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
     [Fact]
     public void ALogSomeoneAddedTextToGivesAReportWithNoneOfIt() => Sta.Run(() =>
     {
