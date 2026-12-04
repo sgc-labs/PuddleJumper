@@ -28,16 +28,15 @@ public partial class SetupNoticeWindow : Window
         foreach (string line in SetupNotice.Lines)
         {
             TextBlock text = DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 10);
-            AutomationProperties.SetLiveSetting(text, AutomationLiveSetting.Polite);   // read out as the window opens (Loaded below), since the keyboard is on the question and a reader may not read on
             _ = ALines.Children.Add(text);
         }
+        // The consent is said as ONE announcement: the keyboard starts on the heading, and the heading's name is the heading and the four lines, so the announcement of where the keyboard is
+        // says all of it, once (before, four lines announced at once as the window opened were each cut short by the next, and by the heading's own announcement). Its own words are
+        // the start of its name; the window's description holds the same words, and the eye sees a heading and four lines.
+        AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
         AutomationProperties.SetHelpText(this, SetupNotice.Spoken);   // the whole of what is on show, as the window's description
         AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is read from the window, once, not again at every button
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
-        Loaded += (_, _) =>
-        {
-            foreach (TextBlock text in ALines.Children.OfType<TextBlock>()) { LiveRegion.Announce(text); }
-        };
         AExact.Header = SetupNotice.ExactlyHeader;
         AutomationProperties.SetName(AExact, SetupNotice.ExactlyHeader);
         foreach (string paragraph in SetupNotice.Paragraphs)

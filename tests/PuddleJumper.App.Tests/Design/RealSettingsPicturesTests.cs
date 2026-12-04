@@ -160,9 +160,9 @@ public sealed class RealSettingsPicturesTests
         Assert.Equal(w.AScroll.ScrollableHeight > 0, w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not nothing is a stop
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
         AssertDrawn(picture, w);
-        // what the strips say is drawn above the footer: the three strips are all inside the window, and none is over another
+        // what the strips say is drawn above the footer: the three strips are all inside the window, the problem first, and none is over another
         System.Windows.Rect stale = Inside(w.AStale, w), update = Inside(w.AUpdate, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
-        Assert.True(stale.Bottom <= update.Top + 0.5 && update.Bottom <= problem.Top + 0.5 && problem.Bottom <= save.Top + 0.5, $"the strips overlap: {stale} {update} {problem} {save}");
+        Assert.True(problem.Bottom <= stale.Top + 0.5 && stale.Bottom <= update.Top + 0.5 && update.Bottom <= save.Top + 0.5, $"the strips overlap: {stale} {update} {problem} {save}");
         Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
         Assert.All(new FrameworkElement[] { w.AStale, w.AUpdate, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
         if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, "real-settings-225-light.png")); }

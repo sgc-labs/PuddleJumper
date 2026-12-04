@@ -21,7 +21,7 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 34 words; the longer account of what it is stays in the setup notice).</summary>
+    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 54 words, section 10; the longer account of what it is stays in the setup notice).</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>

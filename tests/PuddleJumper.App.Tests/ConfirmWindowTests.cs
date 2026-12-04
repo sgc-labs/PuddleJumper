@@ -182,14 +182,17 @@ public sealed class ConfirmWindowTests
             using (LiveRegion.Watch(said))
             {
                 Looks.ShowOutOfSight(w);
-                Assert.True(Sta.Until(() => said.Count >= (string.IsNullOrWhiteSpace(q.Copy.Line) ? 1 : 2)), q.Name + ": the question was not announced as the window opened");
+                Assert.True(Sta.Until(() => said.Count >= 1), q.Name + ": the question was not announced as the window opened");
+                _ = Sta.Until(() => said.Count > 1, TimeSpan.FromMilliseconds(400));   // and nothing follows it
             }
             string spoken = q.Copy.Question + " " + q.Copy.Line;
             Assert.Equal(spoken, q.Copy.Spoken);
-            // what a screen reader gets from the automation tree: the question and its line as the window's description, and announced as it opens (the question first, then its line)
+            // what a screen reader gets from the automation tree: the question and its line as the window's description, and announced as it opens, ONCE (the question's name holds its line, which is
+            // not read out again: two announcements at once, with the keyboard's own, were each cut short by the next)
             Assert.Equal(spoken, HelpOf(w));
-            Assert.Equal([(UIElement)w.AQuestion, w.ALine], said);
-            Assert.All(said, e => Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(e)));
+            Assert.Equal([(UIElement)w.AQuestion], said);
+            Assert.Equal(spoken, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AQuestion).GetName());
+            Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AQuestion));
             // and each button says only what it does: the Tor warnings are 60 to 80 words, which were read again at every Tab between the two buttons
             Assert.Equal(PjConfirm.GoesAheadHelp, HelpOf(w.AYes));
             Assert.True(HelpOf(w.ANo).Split(' ').Length <= 12, q.Name + ": " + HelpOf(w.ANo));

@@ -214,6 +214,23 @@
              few pixels (measured: 17), and nothing could be read or reached. A button in them takes the keyboard to itself and scrolls into view. -->
         <ScrollViewer x:Name="AStrips" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0,28,12">
+            <!-- First, so it is in view whenever the strip is at the top (Say() scrolls there): an error or a note is never left below the fold of this strip. What is wrong, or what was not done, said in a sentence: a shape as well as the words (a diamond for a problem, a ring for "nothing was changed"). A box a person
+                 can select and copy from, announced to a screen reader when it appears. -->
+            <Grid Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=AProblem}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid Width="18" Height="18" Margin="0,3,10,0" VerticalAlignment="Top" shell:TextScale.Zoom="True">
+                    <Polygon x:Name="AProblemShape" Points="9,1 17,9 9,17 1,9" Fill="{DynamicResource Brand.Problem}" Stroke="{DynamicResource Brand.Problem}" StrokeThickness="1" />
+                    <Ellipse x:Name="ANoteShape" Width="16" Height="16" Stroke="{DynamicResource Brand.Paused}" StrokeThickness="3" Visibility="Collapsed" />
+                </Grid>
+                <TextBox x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
+                         Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
+                         AutomationProperties.LiveSetting="Assertive"
+                         AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                         Visibility="Collapsed" />
+            </Grid>
             <Border x:Name="AStale" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
                     Padding="14,10" Margin="0,12,0,0" Visibility="Collapsed">
                 <shell:EdgeRow Gap="10">
@@ -233,23 +250,6 @@
                             AutomationProperties.HelpText="Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission." />
                 </shell:EdgeRow>
             </Border>
-            <!-- What is wrong, or what was not done, said in a sentence: a shape as well as the words (a diamond for a problem, a ring for "nothing was changed"). A box a person
-                 can select and copy from, announced to a screen reader when it appears. -->
-            <Grid Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=AProblem}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Grid Width="18" Height="18" Margin="0,3,10,0" VerticalAlignment="Top" shell:TextScale.Zoom="True">
-                    <Polygon x:Name="AProblemShape" Points="9,1 17,9 9,17 1,9" Fill="{DynamicResource Brand.Problem}" Stroke="{DynamicResource Brand.Problem}" StrokeThickness="1" />
-                    <Ellipse x:Name="ANoteShape" Width="16" Height="16" Stroke="{DynamicResource Brand.Paused}" StrokeThickness="3" Visibility="Collapsed" />
-                </Grid>
-                <TextBox x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
-                         Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
-                         AutomationProperties.LiveSetting="Assertive"
-                         AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
-                         Visibility="Collapsed" />
-            </Grid>
         </StackPanel>
         </ScrollViewer>
 

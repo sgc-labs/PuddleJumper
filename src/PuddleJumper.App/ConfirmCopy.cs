@@ -17,7 +17,7 @@ namespace PuddleJumper.App;
 /// <param name="NoHelp">What a screen reader says the "no" button does, when that is not "Changes nothing." (the button that keeps the logs while the rest is still saved).</param>
 internal sealed record ConfirmCopy(string Question, string Line, string More, string Yes, string No, string? NoHelp = null)
 {
-    /// <summary>What a screen reader says for the window and for the button that has the keyboard: the question and its line, so that what is being agreed to is heard before a button is pressed.</summary>
+    /// <summary>What a screen reader is given as the window's description, and the question's name: the question and its line, so that what is being agreed to is heard before a button is pressed.</summary>
     internal string Spoken => string.Join(" ", new[] { Question, Line }.Where(part => !string.IsNullOrWhiteSpace(part)));
 
     /// <summary>The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.</summary>

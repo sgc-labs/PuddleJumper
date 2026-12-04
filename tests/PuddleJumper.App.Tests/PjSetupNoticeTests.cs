@@ -219,8 +219,8 @@ public sealed class PjSetupNoticeTests
     private static string HelpOf(UIElement element) => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(element).GetHelpText();
 
     /// <summary>
-    /// The consent is heard before Set up can be pressed: the keyboard starts on the question (so a reader says it first), the window's description holds the question and every line, every line is
-    /// announced as the window opens, and the buttons say only what they do, short, instead of repeating the consent at each.
+    /// The consent is heard before Set up can be pressed, once: the keyboard starts on the heading and the heading's name holds the question and every line (so the announcement of where the keyboard is
+    /// says all of it), nothing else is announced as the window opens to compete with it, the window's description holds the same words, and the buttons say only what they do, short, instead of repeating the consent at each.
     /// </summary>
     [Fact]
     public void TheConsentIsHeardFromTheWindowAsItOpensAndTheButtonsSayOnlyWhatTheyDo() => Sta.Run(() =>
@@ -230,11 +230,17 @@ public sealed class PjSetupNoticeTests
         using (LiveRegion.Watch(said))
         {
             Looks.ShowOutOfSight(w);
-            Assert.True(Sta.Until(() => said.Count >= 4), "the lines were not announced as the window opened");
+            _ = Sta.Until(() => said.Count > 0, TimeSpan.FromMilliseconds(500));   // give any announcement queued as the window opens the time to come
         }
         Assert.Same(w.AHeading, Looks.Focused(w));
-        Assert.Equal(w.ALines.Children.OfType<TextBlock>().ToList(), said.OfType<TextBlock>().ToList());   // every line, once, in the order a person reads them
-        Assert.All(w.ALines.Children.OfType<TextBlock>(), line => Assert.Equal(AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(line)));
+        // ONE announcement, which is the keyboard's own: four lines announced as well (they were: four at once, each cut short by the next and by the heading's) would drown it
+        Assert.Empty(said);
+        List<TextBlock> lines = w.ALines.Children.OfType<TextBlock>().ToList();
+        Assert.All(lines, line => Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(line)));
+        string focusName = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading).GetName();
+        Assert.Equal(SetupNotice.Spoken, focusName);   // what is said when the keyboard lands: the question, then every line, whole
+        Assert.StartsWith(w.AHeading.Text, focusName, StringComparison.Ordinal);
+        foreach (string line in lines.Select(l => l.Text)) { Assert.Contains(line, focusName, StringComparison.Ordinal); }
         Assert.Equal("Puddle Jumper", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w).GetName());
         string heard = HelpOf(w);
         Assert.StartsWith(SetupNotice.Heading, heard, StringComparison.Ordinal);       // the question first
