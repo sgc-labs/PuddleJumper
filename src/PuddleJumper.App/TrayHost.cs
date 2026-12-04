@@ -31,6 +31,7 @@ internal sealed class TrayHost : ITrayHost
     private bool _asking;
     private bool _acting;
     private DateTimeOffset _probedAt = DateTimeOffset.MinValue;
+    private bool _knownThere;
     private bool _disposed;
 
     /// <summary>Puts the icon in the tray and starts asking the proxy.</summary>
@@ -146,7 +147,8 @@ internal sealed class TrayHost : ITrayHost
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
             if (_disposed) { return; }
-            if (reading is null && !_status.IsNotInstalled && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeEvery)
+            if (reading is not null) { _knownThere = false; }   // it answered: if it stops answering, whether it is still there is a new question
+            if (reading is null && !_status.IsNotInstalled && !_knownThere && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeEvery)
             {
                 _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all? (#282)
                 ControlResult probed = ControlResult.Failed;
@@ -157,6 +159,10 @@ internal sealed class TrayHost : ITrayHost
                 // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (#228): the tray,
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
+                // Windows gave an answer (there and stopped, there and not stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until a
+                // reading has come and gone. A service that stays stopped would otherwise cost an sc.exe every 30 seconds for as long as the tray runs. Removing sharing through
+                // Puddle Jumper says "not set up" itself. Only a probe that failed (sc.exe did not answer in time) is asked again, at the usual pace.
+                _knownThere = probed != ControlResult.Failed;
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }
