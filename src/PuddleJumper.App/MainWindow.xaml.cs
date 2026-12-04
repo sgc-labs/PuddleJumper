@@ -24,7 +24,7 @@ public partial class MainWindow : Window
 {
     private static readonly TimeSpan Every = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
-    private static readonly TimeSpan FailureNoteFor = TimeSpan.FromMinutes(1);   // the reason something did not work stays long enough to be read, and read again
+    private static readonly TimeSpan FailureNoteFor = TimeSpan.FromMinutes(1);   // the reason something did not work stays long enough to be read, and read again, once the progress window is closed
     private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);   // every poll in the first minutes: "Not running" must not outlast a service that has begun to start; after them the usual pace
     private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
         AHeader.Mark = NewMark();
+        AutomationProperties.SetHelpText(AUpdateNow, SharingUpdateHelp);   // until a look says which of the two it is
         AskYesNo = AskInWindow;
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
@@ -62,6 +63,9 @@ public partial class MainWindow : Window
         OfferNewVersion = () => ConfirmWindow.Ask(this, UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now");
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
+        ProgressClosed = WhenProgressClosed;
+        ConfirmUpdate = () => ConfirmWindow.Ask(this, SettingsWindow.UpdateSharingQuestion, UpdateButton, "Not now");
+        RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
@@ -81,6 +85,7 @@ public partial class MainWindow : Window
 
     private readonly System.ComponentModel.PropertyChangedEventHandler _look;
     private bool _focused;
+    private ProxyView? _shown;
 
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
@@ -115,6 +120,7 @@ public partial class MainWindow : Window
 
     internal void ApplyView(ProxyView view)
     {
+        _shown = view;
         SnowflakeReading? reading = view.Reading;
         SnowflakeSummary summary = view.Summary;
         DateTimeOffset taken = view.Taken;
@@ -123,10 +129,10 @@ public partial class MainWindow : Window
         // the level or the button has changed (sharing came back while the person was fixing what the note says), it is no longer true and goes at once, not at its time.
         bool noted = _note.Length > 0 && taken < _noteUntil && summary.Level == _noteLevel && view.Action == _noteAction;
         bool noteEnded = _note.Length > 0 && !noted;
-        if (noteEnded) { _note = string.Empty; _noteUntil = DateTimeOffset.MinValue; }
+        if (noteEnded) { _note = string.Empty; _noteMore = string.Empty; _noteUntil = DateTimeOffset.MinValue; }
         // The line going back to the state's own, with the state itself unchanged, is not news: the screen reader was told the note, and the state before it.
         bool quiet = noteEnded && AHero.Level == summary.Level && AHero.Headline == summary.Headline;
-        ShowSummary(summary, noted ? _note : summary.Line, quiet);
+        ShowSummary(summary, noted ? _note : summary.Line, quiet, noted ? _noteMore : string.Empty);
         ShowFigures(reading);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
@@ -160,6 +166,7 @@ public partial class MainWindow : Window
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
+        AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
         ASettings.Visibility = _action == ControlAction.SetUp ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up
     }
@@ -190,7 +197,8 @@ public partial class MainWindow : Window
     /// <param name="summary">What it is doing.</param>
     /// <param name="line">The line under the headline: the summary's own, or what a button press just came to.</param>
     /// <param name="quiet">True when only the line goes back to what the state says: a screen reader is not told again.</param>
-    private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false)
+    /// <param name="why">What a note says behind Learn more, before the state's own: the whole reason a run of the helper did not finish (#259), or nothing.</param>
+    private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false, string why = "")
     {
         AHero.Level = summary.Level;
         // Nothing is known yet while it checks: a screen reader hears "Checking", not the words for a ring ("Not helping right now"), which would be a claim
@@ -198,7 +206,13 @@ public partial class MainWindow : Window
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
         AHero.Headline = summary.Headline;   // last: the hero tells a screen reader about each change, and the headline is what it should end on
-        string more = summary.More;   // the reason and what to do about it, closed until the person opens it
+        ShowMore(summary, why);
+    }
+
+    /// <summary>What is behind Learn more: the state's reason and what to do about it, after what a note adds (<paramref name="why"/>), closed until the person opens it.</summary>
+    private void ShowMore(SnowflakeSummary summary, string why)
+    {
+        string more = why.Length == 0 ? summary.More : summary.More.Length == 0 ? why : why + Environment.NewLine + Environment.NewLine + summary.More;
         ADetails.Text = more;
         ALearn.Visibility = more.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (more.Length == 0) { ALearn.IsExpanded = false; }
@@ -247,11 +261,17 @@ public partial class MainWindow : Window
         if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
+        ProxyView? before = _shown;
+        bool pressing = action == ControlAction.Start;
+        // Starting up from the press itself (#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
+        if (pressing) { ApplyView(_status.NoteStartPressed(Clock())); }
         try
         {
             ControlResult result = await RunAction(action, _closed);
-            if (action == ControlAction.Start && result == ControlResult.Done) { StartAccepted(DateTimeOffset.Now); }
+            if (pressing && result == ControlResult.Done) { StartAccepted(Clock()); }   // the clock the press was noted by
+            else if (pressing) { NotStarted(before); }
+            pressing = false;
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
@@ -263,14 +283,16 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
+            if (pressing) { NotStarted(before); pressing = false; }
             Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));   // never an unhandled exception from a button
         }
         finally
         {
+            if (pressing) { _status.NoteStartNotAccepted(); }   // closed while it worked: the tray is not left saying "Starting up" for a press nobody saw end
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // a disabled button loses the keyboard focus; keep it somewhere
             }
         }
@@ -284,7 +306,7 @@ public partial class MainWindow : Window
     {
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         Helper helper = Helper.NotAsked;
         try
         {
@@ -318,7 +340,7 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // as after Start: a disabled button loses the keyboard focus; keep it somewhere
             }
         }
@@ -332,7 +354,7 @@ public partial class MainWindow : Window
     {
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         Helper helper = Helper.NotAsked;
         try
         {
@@ -358,7 +380,7 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }
             }
         }
@@ -496,6 +518,7 @@ public partial class MainWindow : Window
             finally { _settingsOpen = false; }
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
+            _ = CheckSharingAsync();   // Settings may have updated sharing, or removed it
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -582,9 +605,21 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain, SharingUpToDate]);
 
-    internal void NoteStartPressed(DateTimeOffset at) => StartAccepted(at);
+    /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when sc.exe says so (a test calls it without a press).</summary>
+    internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
+
+    /// <summary>
+    /// A Start press that Windows did not accept: "Starting up" goes, and what was shown before the press is shown again, before what the press came to is said. While another
+    /// press (the tray's) is still waiting for Windows, it stays "Starting up", as the tray says.
+    /// </summary>
+    private void NotStarted(ProxyView? before)
+    {
+        _status.NoteStartNotAccepted();
+        if (_status.IsStartWaiting && _status.Current is { } waiting) { ApplyView(waiting); }
+        else if (before is not null) { ApplyView(before); }
+    }
 
     /// <summary>Starting was accepted: "starting up" until it answers, and Windows is asked at the next poll whether the service is up, so a slow start is not taken for one that did not stay on.</summary>
     private void StartAccepted(DateTimeOffset at)
@@ -614,7 +649,44 @@ public partial class MainWindow : Window
     {
         if (outcome.Result.Done) { Note(string.Empty); }
         else if (outcome.Declined) { Note(NothingChanged); }
-        else { Note(FailureLine(outcome.Result), FailureNoteFor); }
+        else
+        {
+            string line = FailureLine(outcome.Result);
+            string reason = outcome.Result.Reason?.Trim() ?? string.Empty;
+            // The line is a short true sentence; the whole reason (every one the helper gives is longer than a line) is kept behind Learn more, where it can be read
+            // after the progress window is closed. The minute it stays for starts when that window is closed, not when the run ended under it.
+            Note(line, Timeout.InfiniteTimeSpan, reason == line ? string.Empty : reason);
+            int kept = _noteNumber;
+            Task closed;
+            try { closed = ProgressClosed(); }
+            catch (InvalidOperationException) { closed = Task.CompletedTask; }
+            if (closed.IsCompleted) { KeepFailureFor(kept); }
+            else { _ = closed.ContinueWith(_ => Dispatcher.InvokeAsync(() => KeepFailureFor(kept)), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default); }
+        }
+    }
+
+    /// <summary>Until when the note on the line stays (<see cref="DateTimeOffset.MaxValue"/> while it waits for the progress window to close); a test waits on it.</summary>
+    internal DateTimeOffset NoteUntil => _noteUntil;
+
+    /// <summary>The failure note said as number <paramref name="kept"/> stays for <see cref="FailureNoteFor"/> from now, unless another note has taken its place.</summary>
+    private void KeepFailureFor(int kept)
+    {
+        if (kept == _noteNumber && _note.Length > 0) { _noteUntil = DateTimeOffset.Now + FailureNoteFor; }
+    }
+
+    /// <summary>
+    /// Ends when the progress window a run of the helper left on screen (it shows how the run ended until the person closes it) is closed, or at once when there is none; a
+    /// test swaps it. The progress window belongs to this window when this window is on screen, which it is for Set up and Switch sharing on.
+    /// </summary>
+    internal Func<Task> ProgressClosed { get; set; } = null!;
+
+    private Task WhenProgressClosed()
+    {
+        ProgressWindow? open = OwnedWindows.OfType<ProgressWindow>().LastOrDefault(p => p.IsVisible);
+        if (open is null) { return Task.CompletedTask; }
+        TaskCompletionSource closed = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        open.Closed += (_, _) => closed.TrySetResult();
+        return closed.Task;
     }
 
     /// <summary>What a run that did not finish says in the hero's line.</summary>
@@ -662,12 +734,18 @@ public partial class MainWindow : Window
     /// <summary>What a screen reader hears as the hero's status while nothing is known yet.</summary>
     internal const string CheckingStatus = "Checking";
 
-    internal void Note(string text, TimeSpan? keep = null)
+    /// <param name="text">The note, in the place of the state's line; empty for none.</param>
+    /// <param name="keep">How long it stays (ten seconds when null; <see cref="Timeout.InfiniteTimeSpan"/> until it is given a time).</param>
+    /// <param name="why">What it adds behind Learn more, for as long as it stays.</param>
+    internal void Note(string text, TimeSpan? keep = null, string why = "")
     {
+        _noteNumber++;
         _note = text;
-        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : DateTimeOffset.Now + (keep ?? NoteFor);
+        _noteMore = text.Length == 0 ? string.Empty : why;
+        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : keep == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : DateTimeOffset.Now + (keep ?? NoteFor);
         _noteLevel = AHero.Level;   // what it was said about: it goes when this changes
         _noteAction = _action;
+        ShowMore(_shown?.Summary ?? SnowflakeSummary.Looking, _noteMore);   // the reason behind Learn more at once too (or gone with the note), with the state that is on show
         if (text.Length == 0) { return; }
         AHero.Line = text;   // shown at once, not at the next reading, and the hero tells a screen reader
         AHero.AnnounceAgain();   // ...even if it is the very same words as before: a second try that fails for the same reason is still news
@@ -675,6 +753,8 @@ public partial class MainWindow : Window
 
     private SummaryLevel _noteLevel;
     private ControlAction _noteAction;
+    private string _noteMore = string.Empty;
+    private int _noteNumber;
 
     /// <summary>What a button press does to the service; the real one asks Windows. A test swaps it for one that touches nothing.</summary>
     internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) => action switch
@@ -700,6 +780,133 @@ public partial class MainWindow : Window
         if (_timer.IsEnabled) { return; }
         _timer.Start();
         _ = AskAsync();
+        _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
+    }
+
+    // ---- a newer sharing program waits (#289): said on the main window, with its one button, not only inside Settings ----
+
+    /// <summary>The button's words, and the question's yes.</summary>
+    internal const string UpdateButton = "Update sharing";
+
+    /// <summary>What the main window says while the sharing program in use can be replaced by the one that comes with this version: a line; the cost is in the question.</summary>
+    internal const string SharingUpdateLine = "A newer version of sharing is ready.";
+
+    /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
+    internal const string SharingRepairLine = "Sharing cannot start: its update was cut short.";
+
+    /// <summary>What the Update sharing button does while a newer sharing program is ready (a screen reader's help text).</summary>
+    internal const string SharingUpdateHelp = "Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission.";
+
+    /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
+    internal const string SharingRepairHelp = "Finishes the update of the sharing program that was cut short. Sharing cannot start until it is finished. Asks you to confirm, and Windows asks your permission.";
+
+    /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
+    internal const string SharingUpToDate = "Sharing is up to date.";
+
+    private SharingProgramState _sharing = SharingProgramState.Unknown;
+    private Task? _sharingCheck;
+
+    /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
+    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = cancel =>
+    {
+        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
+    };
+
+    /// <summary>Asks the person whether to update sharing (the question Settings asks), true for yes; a test swaps it.</summary>
+    internal Func<bool> ConfirmUpdate { get; set; } = null!;
+
+    /// <summary>What the Update sharing button does once the person said yes; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunUpdate { get; set; } = null!;
+
+    private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
+    {
+        string? sid = WindowsIdentity.GetCurrent().User?.Value;
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(sid ?? string.Empty), cancel);
+    }
+
+    /// <summary>Looks at the sharing program in use, and shows the line and the button while an update is ready or one was cut short, and nothing otherwise. A look already under way is the one waited for.</summary>
+    internal Task CheckSharingAsync() => _sharingCheck is { IsCompleted: false } running ? running : _sharingCheck = LookAtSharingAsync();
+
+    /// <summary>
+    /// A fresh look, after any look already under way: that one may have read the program before a change (an update that just finished), so its answer is not the last word.
+    /// </summary>
+    private async Task LookAgainAtSharingAsync()
+    {
+        if (_sharingCheck is { IsCompleted: false } running) { await running; }
+        await CheckSharingAsync();
+    }
+
+    private async Task LookAtSharingAsync()
+    {
+        SharingProgramState state;
+        try { state = await ReadSharingProgram(_closed); }
+        catch (OperationCanceledException) { return; }   // the window was closed while it looked
+        catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
+        if (_closed.IsCancellationRequested) { return; }
+        ShowSharingUpdate(state);
+    }
+
+    private void ShowSharingUpdate(SharingProgramState state)
+    {
+        bool appears = AUpdate.Visibility != Visibility.Visible;
+        _sharing = state;
+        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
+        bool focused = AUpdateNow.IsKeyboardFocused;
+        AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
+        if (offer)
+        {
+            bool repair = state == SharingProgramState.NeedsRepair;
+            AutomationProperties.SetHelpText(AUpdateNow, repair ? SharingRepairHelp : SharingUpdateHelp);
+            // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
+            LiveRegion.Say(AUpdateText, repair ? SharingRepairLine : SharingUpdateLine, always: appears);
+        }
+        else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+    }
+
+    private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();
+
+    /// <summary>
+    /// The Update sharing button: the question Settings asks, then the helper's update with the progress window up, then a second look, so the line and the button go only once the
+    /// program in use is the new one. One thing at a time: nothing else can be pressed meanwhile, and it does nothing while something else is working.
+    /// </summary>
+    internal async Task UpdateSharingAsync()
+    {
+        if (_acting || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair)) { return; }
+        _acting = true;
+        bool hadFocus = AUpdateNow.IsKeyboardFocused;
+        AUpdateNow.IsEnabled = AAction.IsEnabled = false;
+        Helper helper = Helper.NotAsked;
+        try
+        {
+            if (await StopIfReplacedAsync()) { return; }
+            if (!ConfirmUpdate()) { Note(NothingChanged); return; }
+            helper = Helper.Asked;
+            ElevatedOutcome outcome = await RunUpdate(_closed);
+            helper = Helper.Answered;
+            NoteHowItEnded(outcome);
+            await LookAgainAtSharingAsync();   // looked at again, not assumed: a look begun before the update finished is not the answer
+            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            NoteFailedBefore(helper);   // never an unhandled exception from a button
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested)
+            {
+                AUpdateNow.IsEnabled = AAction.IsEnabled = true;
+                if (hadFocus) { _ = AUpdateNow.IsVisible ? AUpdateNow.Focus() : AAction.IsVisible ? AAction.Focus() : Focus(); }
+            }
+        }
     }
 
     /// <summary>

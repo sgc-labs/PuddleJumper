@@ -240,9 +240,19 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
+    public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerWhilePeopleAreConnected()
+    {
+        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (#220).
+        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
+        Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void NoLineSaysWhichProgramVersionIsRunning()
     {
         // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name (#220). Puddle Jumper's version is in About.
+        // That line was built by the window (removed in 096c589), never by the summary, so this guards only the summary's own words; the window's guard is in PuddleJumperWindowTests.
         foreach (string state in new[] { "starting", "running", "paused_user", "off", "error" })
         {
             SnowflakeSummary s = Summary(state);
