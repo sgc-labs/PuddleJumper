@@ -113,6 +113,7 @@ public sealed class AccessibleNamesTests
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return ("remove the app, " + kind, ConfirmCopy.RemoveApp(kind)); }
         yield return ("delete logs, keep", ConfirmCopy.DeleteLogs("Keep them"));
         yield return ("delete logs, turning logs off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, savesOthers: true));
+        yield return ("delete logs, save with logs turned off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));
         yield return ("update sharing", ConfirmCopy.UpdateSharing);
         yield return ("open the new version", ConfirmCopy.OpenNewVersion);
         yield return ("update the list of countries", ConfirmCopy.UpdateCountries("Update the list of countries"));

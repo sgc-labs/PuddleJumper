@@ -417,7 +417,7 @@ public sealed class WordBudgetTests
         ["Remove Puddle Jumper (package)"] = (35, 42),
         ["Remove Puddle Jumper (installed apps)"] = (45, 40),
         ["Delete the logs (button)"] = (31, 21),
-        ["Delete the logs (turning logs off)"] = (33, 21),
+        ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
         ["Update sharing"] = (36, 27),
         ["Open the new version"] = (26, 0),

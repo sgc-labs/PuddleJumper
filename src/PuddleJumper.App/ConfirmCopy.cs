@@ -53,9 +53,10 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// </summary>
     /// <param name="keep">What the button that keeps them says.</param>
     /// <param name="savesOthers">True when other changes made in the window are saved with it (the button that deletes the logs saves them too): said on the line, not behind Learn more.</param>
-    internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false) => new(
+    /// <param name="turnsOff">True when Save was pressed with logs turned off: whichever button is pressed, turning logs off is saved (#286), which the line says.</param>
+    internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
-        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : ""),
+        "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
         "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
         keep,
@@ -112,6 +113,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         if (text == SettingsWindow.RemoveQuestion) { return RemoveSharing with { No = no }; }
         if (text == SettingsWindow.DeleteLogsQuestion) { return DeleteLogs(no); }
         if (text == SettingsWindow.DeleteLogsAndSaveQuestion) { return DeleteLogs(no, savesOthers: true); }
+        if (text == SettingsWindow.DeleteLogsWhenSavingQuestion) { return DeleteLogs(no, turnsOff: true); }
         if (text == SettingsWindow.UpdateSharingQuestion) { return UpdateSharing with { No = no }; }
         if (text == UpdatedWhileOpen.Sentence) { return OpenNewVersion with { No = no }; }
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())

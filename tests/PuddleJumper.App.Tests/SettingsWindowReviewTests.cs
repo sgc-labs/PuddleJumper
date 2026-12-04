@@ -550,7 +550,30 @@ public sealed partial class SettingsWindowTests
         w.APause.IsChecked = false;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());
+        Assert.Equal(SettingsWindow.DeleteLogsWhenSavingQuestion, p.Asked.Single());
+    });
+
+    [Fact]
+    public void OnlyTheQuestionAskedByTheSaveButtonSaysThatTurningLogsOffIsSavedEitherWayBecauseTheDeleteButtonSavesNothingWhenItIsAnsweredNo() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe viaSave = new() { Yes = false };   // "Keep what is there": the logs are kept and the save still goes ahead
+        SettingsWindow a = Make(viaSave);
+        a.AKeepLogs.IsChecked = false;
+        Click(a.ASave);
+        Assert.True(Sta.Until(() => viaSave.Closed));
+        Assert.Contains("Turning logs off is saved either way.", viaSave.Asked.Single(), StringComparison.Ordinal);
+        Assert.False(viaSave.Saved.Single()["keepLogs"].GetBoolean());       // and it was: the keepLogs setting went in, though the logs were kept
+        Assert.False(viaSave.Saved.Single().ContainsKey("deleteLogs"));
+
+        Probe viaButton = new() { Yes = false };   // "Keep them": nothing is saved at all, so the sentence would be false here
+        SettingsWindow b = Make(viaButton);
+        b.AKeepLogs.IsChecked = false;
+        Click(b.ADeleteLogs);
+        Assert.True(Sta.Until(() => viaButton.Asked.Count == 1));
+        Assert.DoesNotContain("either way", viaButton.Asked.Single(), StringComparison.Ordinal);
+        Assert.Empty(viaButton.Saved);
+        b.Close();
     });
 
     // ---- facts a person needs are on show, not only behind an "i"

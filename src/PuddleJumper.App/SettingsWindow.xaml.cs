@@ -550,7 +550,7 @@ public partial class SettingsWindow : Window
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save still goes ahead
+            _form.DeleteKept = Confirm(DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
@@ -715,6 +715,12 @@ public partial class SettingsWindow : Window
 
     /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
     internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
+
+    /// <summary>
+    /// The same, asked when Save is pressed with logs turned off: both answers go on to save, so it says that turning logs off is saved either way (#286; before, only the "Keep what is there" button said
+    /// that the other changes are saved, and turning logs off is not an other one).
+    /// </summary>
+    internal const string DeleteLogsWhenSavingQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Turning logs off is saved either way. Windows asks for your permission with the save.";
 
     /// <summary>The same, asked by the button that deletes the logs while other things in the window were changed: they are saved with it, and the person is told so before agreeing.</summary>
     internal const string DeleteLogsAndSaveQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Your other changes in this window are saved with it. Windows asks for your permission with the save.";
