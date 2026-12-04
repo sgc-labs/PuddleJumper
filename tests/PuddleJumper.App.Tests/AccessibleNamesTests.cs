@@ -12,9 +12,11 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// A name is a label, not a sentence (issue #230): a screen reader says a control's name and then stops, and a name that ends in a full stop (or an ellipsis, which is a dot
-/// to a speech engine) is read with an odd pause or "dot dot dot". The VM pass of 0.9.8 heard "Remove sharing but keep the app." and "Delete logs.". This walks every window the app
-/// builds, in each state it has, through the automation peers a screen reader is given, and fails for any name that ends in one.
+/// A name is a label, not a sentence (issue #230): a name is the words alone, with no sentence ending (a full stop, a question mark, an exclamation mark) and no ellipsis. What the VM
+/// pass of 0.9.8 recorded is that a UI Automation listing of the Settings window (a dump and a tab walk) gave "Remove sharing but keep the app.", "Remove Puddle Jumper." and "Delete logs."
+/// with a trailing "."; nothing was heard with a screen reader. The buttons' labels end in "…", so the "." in the listing may well be that character, which was not checked by its
+/// code; so this keeps to the safe rule and does not claim how any speech engine says either. This walks every window the app builds, in each state it has, through the automation
+/// peers a screen reader is given, and fails for any name that ends in one of them. A pass with Narrator or NVDA is still to be made.
 /// </summary>
 public sealed class AccessibleNamesTests
 {
