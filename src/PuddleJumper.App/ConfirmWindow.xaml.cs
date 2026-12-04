@@ -62,14 +62,15 @@ public partial class ConfirmWindow : Window
         AutomationProperties.SetHelpText(ANo, copy.NoHelp ?? ChangesNothingHelp);
         AutomationProperties.SetName(this, Title);
         AutomationProperties.SetHelpText(this, copy.Spoken);
-        foreach (TextBlock said in new[] { AQuestion, ALine })
+        // One announcement, not two: the question and its line said together (two at once, with the keyboard's own announcement of the button, were each cut short by the next). The question carries both
+        // as its name (a reader that then walks the window reads the line once more, which is the price of one announcement); a notice has no question, so its sentence is the one said.
+        TextBlock spoken = AQuestion.Visibility == Visibility.Visible ? AQuestion : ALine;
+        AutomationProperties.SetLiveSetting(spoken, AutomationLiveSetting.Polite);
+        if (ReferenceEquals(spoken, AQuestion))
         {
-            AutomationProperties.SetLiveSetting(said, AutomationLiveSetting.Polite);
+            AutomationProperties.SetName(AQuestion, copy.Spoken);
         }
-        Loaded += (_, _) =>
-        {
-            foreach (TextBlock said in new[] { AQuestion, ALine }.Where(b => b.Visibility == Visibility.Visible)) { LiveRegion.Announce(said); }
-        };
+        Loaded += (_, _) => LiveRegion.Announce(spoken);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "The question, scrolling text");
         AYes.Click += (_, _) => Choose();

@@ -27,7 +27,7 @@ A heading and a sentence, from `GeoIpReport`, and a button only when it helps:
 
 Pressing the button first says: "If the proxy is running, it stops for a moment and starts again, so anyone using it at that moment is disconnected." (`docs/elevated-helper.md`, "Country lists": a running proxy is stopped and started again; a stopped or paused one is not started.) Windows then asks for permission, as for every change.
 
-Puddle Jumper does not show the counts by country anywhere yet: the proxy keeps them on its own status page on this PC. "Country counts are on" says only that the proxy has the lists it needs to keep them.
+The main window shows which countries people connected from, once there are some (the `ACountries` line in `MainWindow.xaml.cs`); Settings says so while counts are on. "Country counts are on" says that the proxy has the lists it needs to keep them.
 
 ## Record of the pair now in the repository (2 Dec 2026)
 | | |

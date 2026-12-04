@@ -78,8 +78,8 @@ internal static class SetupNotice
     internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
 
     /// <summary>
-    /// What a screen reader is given as the window's description: the question and every line that is on show. The lines are also announced as the window opens, and the keyboard starts on the question
-    /// (not on a button), so the consent is heard before anything can be agreed to; the buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
+    /// What a screen reader is given as the window's description: the question and every line that is on show. The keyboard starts on the heading, whose name is this same text, so it is said once as the keyboard lands
+    /// (not on a button, and with no other announcement to compete), so the consent is heard before anything can be agreed to; the buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
