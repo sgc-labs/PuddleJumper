@@ -43,12 +43,13 @@ The fixes are on main, findings 1, 9, 12, 19 and 20 among them (the comments on 
 The owner approved Velopack and `vpk`, both at 1.2.161 (MIT; notices in `THIRD-PARTY-NOTICES.md`, including the Rust crates inside Velopack's programs, #199). The app project references `Velopack` for its startup hooks only; `vpk` is a local tool pinned in `.config\dotnet-tools.json`. The app and the helper are published self-contained into one folder with the proxy program and the licences. From the repository root:
 
 ```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File src\Sgc.Launcher\build.ps1 -Check
 dotnet tool restore
 dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArtifactsOutput=true "-p:ArtifactsPath=$PWD\dist\PuddleJumper\artifacts" -o dist\PuddleJumper\publish
 dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-(On this PC `dotnet` is the user-level SDK, `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`.) The release file is `dist\PuddleJumper\releases\PuddleJumper-win.msi`. Both programs carry Company "SGC Labs", Product "Puddle Jumper" and the version in `Directory.Build.props` (#188). Windows' approval prompt for the unsigned helper shows its file name, `PuddleJumper.Elevated.exe`, and "Publisher: Unknown" (seen in the virtual machine); a better name comes with signing (#98). What `PjPack` checks, what the MSI does, why there is no Setup.exe or Portable.zip, and the options it gives `vpk` are in `docs\packaging-puddle-jumper.md`.
+The first line builds the elevated launcher (#183) with the pinned Go, twice, and compares it with `src\Sgc.Launcher\SHA256SUMS`; the publish refuses any other. (On this PC `dotnet` is the user-level SDK, `%LOCALAPPDATA%\Microsoft\dotnet\dotnet.exe`.) The release file is `dist\PuddleJumper\releases\PuddleJumper-win.msi`. Both programs carry Company "SGC Labs", Product "Puddle Jumper" and the version in `Directory.Build.props` (#188). Windows' approval prompt for the unsigned helper shows its file name, `PuddleJumper.Elevated.exe`, and "Publisher: Unknown" (seen in the virtual machine); a better name comes with signing (#98). What `PjPack` checks, what the MSI does, why there is no Setup.exe or Portable.zip, and the options it gives `vpk` are in `docs\packaging-puddle-jumper.md`.
 
 Still to do from this step, by the owner: put the signed release build on a clean Windows Sandbox or VM and run what the first run did not cover (step 7 in `docs\packaging-puddle-jumper.md` is the list). Signing is step 14 and #98.
 

@@ -21,8 +21,11 @@ public static class PackFacts
     /// <summary>The app's program, inside <c>current\</c> of the install folder.</summary>
     public const string MainExe = "PuddleJumper.App.exe";
 
-    /// <summary>The elevated helper, beside the app: the app starts it from its own folder by this name.</summary>
+    /// <summary>The elevated launcher, beside the app: the app starts it from its own folder by this name, and it starts the helper (issue #183).</summary>
     public const string HelperExe = "PuddleJumper.Elevated.exe";
+
+    /// <summary>The managed helper the launcher (<see cref="HelperExe"/>) starts, beside it.</summary>
+    public const string HelperProgram = "PuddleJumper.Elevated.Helper.exe";
 
     /// <summary>
     /// The MSI's upgrade code, the same in every version of the package (read from the 0.9.0 MSI). The app asks Windows Installer for its own
@@ -65,6 +68,7 @@ public static class PackFacts
     [
         MainExe,
         HelperExe,
+        HelperProgram,
         @"snowflake\midway-snowflake.exe",
         @"snowflake\THIRD-PARTY-NOTICES.txt",
         @"snowflake\LICENSE-snowflake.txt",
