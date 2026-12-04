@@ -309,6 +309,36 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
+    public void TheLogosEdgeInHighContrastFollowsWindowsFromOneContrastThemeToAnotherWhileTheWindowIsOpen() => Sta.Run(() =>
+    {
+        // Windows' text colour changes (high contrast black to white), the answer to "is high contrast on" stays yes, and the logo is not drawn again:
+        // its edge has to be a reference to the colour, not the one brush that was Windows' text colour when it was drawn
+        static System.Windows.Media.SolidColorBrush Frozen(System.Windows.Media.Color c)
+        {
+            System.Windows.Media.SolidColorBrush b = new(c);
+            b.Freeze();
+            return b;
+        }
+        // a one pixel edge is blended with what is beside it, so a pixel counts as the colour when its strongest channel is much the strongest (the logo's own colours are blue and orange, never this red or this pure blue)
+        static bool IsRed(System.Windows.Media.Color c) => c.R >= 150 && c.G <= 70 && c.B <= 70;
+        static bool IsBlue(System.Windows.Media.Color c) => c.B >= 150 && c.R <= 70 && c.G <= 70;
+        using (Sgc.Shell.Contrast.Force(true))
+        {
+            PjAbout w = Moving(() => true);
+            w.Resources[SystemColors.WindowTextBrushKey] = Frozen(System.Windows.Media.Colors.Red);
+            w.UpdateLayout();
+            List<System.Windows.Media.Color> start = EdgePixels(w);
+            Assert.True(start.Any(IsRed), "the edge is not the first theme's text colour: " + string.Join(" ", start));
+            w.Resources[SystemColors.WindowTextBrushKey] = Frozen(System.Windows.Media.Colors.Blue);
+            w.UpdateLayout();
+            List<System.Windows.Media.Color> edge = EdgePixels(w);
+            Assert.True(edge.Any(IsBlue), "the edge did not change to the second theme's text colour: " + string.Join(" ", edge));
+            Assert.DoesNotContain(edge, IsRed);
+            w.Close();
+        }
+    });
+
+    [Fact]
     public void TheLogoIsDrawnAgainWhenHighContrastIsSwitchedWhileTheWindowIsOpen() => Sta.Run(() =>
     {
         using (Sgc.Shell.Contrast.Force(false))

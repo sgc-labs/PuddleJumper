@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+        xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="480" SizeToContent="Height" MinWidth="380" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:TextScale.Grows="True"
@@ -158,7 +159,7 @@
                         <!-- the button's own padding is fixed (14), so its box starts that much before the switch's words, at any text size -->
                         <DockPanel Margin="6,-2,20,10" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
-                            <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…"
+                            <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Only while Keep logs is off. Asks you to confirm, then saves your other changes in this window as well, and deletes the logs kept so far. Windows asks your permission first." />
                         </DockPanel>
                     </StackPanel>
@@ -200,10 +201,10 @@
                 <!-- quiet danger buttons: text only, so they cannot be mistaken for the way to leave. The gap between them is the same side by side and stacked. -->
                 <WrapPanel Margin="-14,0,0,0">
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,12,12"
-                            AutomationProperties.Name="Remove sharing but keep the app…"
+                            AutomationProperties.Name="Remove sharing but keep the app"
                             AutomationProperties.HelpText="Asks you to confirm, then stops sharing and removes Puddle Jumper's files and settings from this PC. The app stays. Windows asks your permission first." />
                     <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" Margin="0,0,12,12" Visibility="Collapsed"
-                            AutomationProperties.Name="Remove Puddle Jumper…"
+                            AutomationProperties.Name="Remove Puddle Jumper"
                             AutomationProperties.HelpText="Asks you to confirm, then stops sharing, removes Puddle Jumper's files and settings from this PC, and then removes the app. Windows asks your permission for each step." />
                 </WrapPanel>
             </StackPanel>
@@ -225,7 +226,7 @@
                     <Polygon x:Name="AProblemShape" Points="9,1 17,9 9,17 1,9" Fill="{DynamicResource Brand.Problem}" Stroke="{DynamicResource Brand.Problem}" StrokeThickness="1" />
                     <Ellipse x:Name="ANoteShape" Width="16" Height="16" Stroke="{DynamicResource Brand.Paused}" StrokeThickness="3" Visibility="Collapsed" />
                 </Grid>
-                <TextBox x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
+                <app:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
                          Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
                          AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"

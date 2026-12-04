@@ -246,10 +246,10 @@ public sealed class WindowAccessTests
     {
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove sharing but keep the app…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
+        Assert.Equal(["Remove sharing but keep the app", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         w.UpdateLayout();
-        Assert.Equal(["Remove sharing but keep the app…", "Remove Puddle Jumper…", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
+        Assert.Equal(["Remove sharing but keep the app", "Remove Puddle Jumper", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
         w.Close();
     });
 
@@ -261,11 +261,11 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app…", "Cancel", "Save"],
+             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app", "Cancel", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
-        Assert.Equal(["Keep logs", "About logs", "Delete logs…", "About country counts"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
+        Assert.Equal(["Keep logs", "About logs", "Delete logs", "About country counts"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
         w.AKeepLogs.IsChecked = true;
         w.ALimitMonth.IsChecked = true;
         _ = Looks.Focused(w);
@@ -399,6 +399,19 @@ public sealed class WindowAccessTests
 
     // ---- errors ----
 
+    /// <summary>
+    /// A message is text to a screen reader, not a field to type in: an Edit is announced as something to type into and is listed among the fields (the VM pass of 0.9.8 found About's
+    /// message still was one). The box stays read-only and selectable for the eye and the keyboard, and has neither the value nor the text pattern that make an Edit.
+    /// </summary>
+    private static void AssertIsALineOfTextNotAField(TextBox box)
+    {
+        AutomationPeer peer = Peer(box);
+        Assert.Equal(AutomationControlType.Text, peer.GetAutomationControlType());
+        Assert.Null(peer.GetPattern(PatternInterface.Value));
+        Assert.Null(peer.GetPattern(PatternInterface.Text));
+        Assert.True(peer.IsContentElement());
+    }
+
     [Fact]
     public void AnErrorInSettingsIsAnnouncedAndTheKeyboardGoesToTheNumberToFix() => Sta.Run(() =>
     {
@@ -415,6 +428,7 @@ public sealed class WindowAccessTests
         Assert.Equal("many", w.APeople.SelectedText);        // selected, to be typed over
         Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());   // what a screen reader reads out is the sentence
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
+        AssertIsALineOfTextNotAField(w.AProblem);
         // the same error again is said again; a different box takes the keyboard
         Click(w.ASave);
         Assert.Equal(2, said.Count);
@@ -488,6 +502,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.AProblem, Assert.Single(said));
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
         Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());
+        AssertIsALineOfTextNotAField(w.AProblem);
         Assert.True(w.AProblem.IsReadOnly);
         Assert.True(w.AProblem.Focusable && w.AProblem.IsTabStop);   // the keyboard can reach it to select
         w.AProblem.SelectAll();

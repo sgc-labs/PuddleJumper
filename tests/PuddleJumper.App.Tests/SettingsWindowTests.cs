@@ -530,7 +530,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
         w.UninstallPlan = Package;
         Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
-        Assert.Equal("Remove Puddle Jumper…", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));
+        Assert.Equal("Remove Puddle Jumper", System.Windows.Automation.AutomationProperties.GetName(w.ARemoveAll));   // a name is a label: the "…" on the button says a question follows, and a reader would say it as a stop
         Assert.NotEqual(w.ARemove, w.ARemoveAll);
         w.UninstallPlan = null;
         Assert.Equal(Visibility.Collapsed, w.ARemoveAll.Visibility);
