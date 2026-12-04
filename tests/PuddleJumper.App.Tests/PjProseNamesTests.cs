@@ -21,7 +21,7 @@ public sealed class PjProseNamesTests
     private sealed record Document(string Path, bool Shared, bool Optional, bool Midways = false);
 
     /// <summary>Whether this checkout holds Midway as well (the one repository before the split).</summary>
-    private static bool MidwayIsHere => File.Exists(Repo.File("Chappaai.ps1"));
+    private static bool ChappaaiIsHere => File.Exists(Repo.File("Chappaai.ps1"));
 
     /// <summary>The documents a person or a reviewer reads about Puddle Jumper.</summary>
     private static IEnumerable<Document> Documents()
@@ -65,7 +65,7 @@ public sealed class PjProseNamesTests
         [.. documents.Where(d => !d.Optional && (midwayIsHere || !d.Midways) && !exists(d.Path)).Select(d => d.Path)];
 
     /// <summary>The listed documents this checkout has to look at: Midway's only where Midway is.</summary>
-    private static IEnumerable<Document> Here() => Documents().Where(d => MidwayIsHere || !d.Midways);
+    private static IEnumerable<Document> Here() => Documents().Where(d => ChappaaiIsHere || !d.Midways);
 
     [Fact]
     public void AListedDocumentThatIsMissingIsReportedAndOnlyAFileUnderToolsMayBeAbsent()
@@ -81,7 +81,7 @@ public sealed class PjProseNamesTests
 
     private static List<UiNameScan.Hit> HitsInTheDocuments()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), MidwayIsHere);
+        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), ChappaaiIsHere);
         Assert.True(missing.Length == 0, "These documents are not there (a renamed or removed document is to be taken out of Documents() here, on purpose):\n" + string.Join("\n", missing));
         List<UiNameScan.Hit> hits = [];
         foreach (Document d in Here().Where(d => File.Exists(Repo.File(d.Path))))
@@ -94,7 +94,7 @@ public sealed class PjProseNamesTests
     [Fact]
     public void EveryDocumentThatIsListedIsThereAndSoIsAtLeastOneReleaseNotes()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), MidwayIsHere);
+        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), ChappaaiIsHere);
         Assert.True(missing.Length == 0, "These documents are not there:\n" + string.Join("\n", missing));
         Assert.True(ReleaseNotes().Count > 0, "docs has no release-notes-puddle-jumper-*.md: the notes of the version are the document a person reads first");
         Assert.True(Directory.Exists(Repo.File("docs")), "docs is not there");

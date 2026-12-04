@@ -304,7 +304,7 @@ public sealed class GeoIpVerifyTests
         // the copy of the key is in tools\ (the one repository that holds everything, which also installs it for the PowerShell app) or in the shared library's tools\ (the library holds it)
         string own = Path.Combine(repo, "tools", "tor-browser-developers.asc"), library = Path.Combine(repo, "lib", "sgc-shared", "tools", "tor-browser-developers.asc");
         string copy = File.ReadAllText(File.Exists(own) ? own : library);
-        Assert.Matches("[0-9A-F]{40}", MidwayPgp.SigningKeyFingerprints(copy, TorBundleVerifier.PinnedFingerprint));
+        Assert.Matches("[0-9A-F]{40}", SgcPgp.SigningKeyFingerprints(copy, TorBundleVerifier.PinnedFingerprint));
         // the pin in the tool is the one the PowerShell download tool names (a script of Midway's, which is not in this repository once the apps are split)
         string scriptFile = Path.Combine(repo, "tools", "ChappaaiTorDownload.ps1");
         if (File.Exists(scriptFile))

@@ -14,10 +14,10 @@ package main
 //
 // They take several minutes, so they run only when asked:
 //
-//	set MIDWAY_SNOWFLAKE_VERIFY=1
+//	set CHAPPAAI_SNOWFLAKE_VERIFY=1
 //	go test -run Verify -v -timeout 60m .
 //
-// MIDWAY_SNOWFLAKE_CYCLES sets the number of measured stop/start cycles (default 100).
+// CHAPPAAI_SNOWFLAKE_CYCLES sets the number of measured stop/start cycles (default 100).
 
 import (
 	"context"
@@ -49,7 +49,7 @@ import (
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
 
-const verifyEnv = "MIDWAY_SNOWFLAKE_VERIFY"
+const verifyEnv = "CHAPPAAI_SNOWFLAKE_VERIFY"
 
 func needVerify(t *testing.T) {
 	t.Helper()
@@ -573,7 +573,7 @@ func TestVerifyRestartCycles(t *testing.T) {
 	// warm-up: the first ten or so runs raise the handle count by about 6 (the HTTP
 	// client's and the runtime's first uses), then it stays flat; measure after that
 	const warm = 15
-	cycles := envInt("MIDWAY_SNOWFLAKE_CYCLES", 100)
+	cycles := envInt("CHAPPAAI_SNOWFLAKE_CYCLES", 100)
 	var samples []sample
 	var maxStop, sumStop time.Duration
 	start := time.Now()
@@ -774,7 +774,7 @@ func TestVerifyTokenAcrossRuns(t *testing.T) {
 	needVerify(t)
 	for _, mode := range []string{"at-once", "after-window"} {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestVerifyTokenHelper$", "-test.v", "-test.timeout=5m")
-		cmd.Env = append(os.Environ(), "MIDWAY_TOKEN_HELPER="+mode)
+		cmd.Env = append(os.Environ(), "CHAPPAAI_TOKEN_HELPER="+mode)
 		out, err := cmd.CombinedOutput()
 		text := string(out)
 		panicked := strings.Contains(text, "duplicate calls to tokens.ret()")
@@ -799,7 +799,7 @@ func TestVerifyTokenAcrossRuns(t *testing.T) {
 }
 
 func TestVerifyTokenHelper(t *testing.T) {
-	mode := os.Getenv("MIDWAY_TOKEN_HELPER")
+	mode := os.Getenv("CHAPPAAI_TOKEN_HELPER")
 	if mode == "" {
 		t.Skip("run by TestVerifyTokenAcrossRuns")
 	}

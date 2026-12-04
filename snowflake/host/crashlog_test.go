@@ -26,7 +26,7 @@ func TestCrashLog(t *testing.T) {
 	}
 	for run := 1; run <= 2; run++ {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestCrashLogHelper$")
-		cmd.Env = append(os.Environ(), "MIDWAY_CRASH_HELPER="+path)
+		cmd.Env = append(os.Environ(), "CHAPPAAI_CRASH_HELPER="+path)
 		out, err := cmd.CombinedOutput()
 		if err == nil {
 			t.Fatalf("run %d: the helper did not crash:\n%s", run, out)
@@ -62,7 +62,7 @@ func TestCrashLog(t *testing.T) {
 }
 
 func TestCrashLogHelper(t *testing.T) {
-	path := os.Getenv("MIDWAY_CRASH_HELPER")
+	path := os.Getenv("CHAPPAAI_CRASH_HELPER")
 	if path == "" {
 		t.Skip("run by TestCrashLog")
 	}
@@ -78,7 +78,7 @@ func TestCrashLogHelper(t *testing.T) {
 func TestCrashLogOff(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "crash.log")
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCrashLogOffHelper$")
-	cmd.Env = append(os.Environ(), "MIDWAY_CRASH_OFF_HELPER="+path)
+	cmd.Env = append(os.Environ(), "CHAPPAAI_CRASH_OFF_HELPER="+path)
 	out, err := cmd.CombinedOutput()
 	if err == nil || !strings.Contains(string(out), "panic: midway crash test") {
 		t.Fatalf("the helper did not crash as meant (%v):\n%s", err, out)
@@ -93,7 +93,7 @@ func TestCrashLogOff(t *testing.T) {
 }
 
 func TestCrashLogOffHelper(t *testing.T) {
-	path := os.Getenv("MIDWAY_CRASH_OFF_HELPER")
+	path := os.Getenv("CHAPPAAI_CRASH_OFF_HELPER")
 	if path == "" {
 		t.Skip("run by TestCrashLogOff")
 	}

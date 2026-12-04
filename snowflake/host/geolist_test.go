@@ -250,13 +250,13 @@ func TestHostGeoIPUsesTheCompactListsAndKeepsItsRules(t *testing.T) {
 	}
 }
 
-// Measurement for issue #227, not a check: MIDWAY_GEO_MEASURE=old|new|tuned go test -run
+// Measurement for issue #227, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run
 // TestMeasureGeoMemory -v. It reads the two real lists the way each reader does and prints the
 // live heap (after a collection) and what the program holds from the system.
 func TestMeasureGeoMemory(t *testing.T) {
-	mode := os.Getenv("MIDWAY_GEO_MEASURE")
+	mode := os.Getenv("CHAPPAAI_GEO_MEASURE")
 	if mode == "" {
-		t.Skip("a measurement, run with MIDWAY_GEO_MEASURE=old|new|tuned")
+		t.Skip("a measurement, run with CHAPPAAI_GEO_MEASURE=old|new|tuned")
 	}
 	p4, p6 := realLists(t)
 	var keep any
@@ -290,7 +290,7 @@ func TestMeasureGeoMemory(t *testing.T) {
 	runtime.ReadMemStats(&settled)
 	t.Logf("%s: load %v; right after the load HeapAlloc %d MB HeapSys %d MB Sys %d MB; after one collection HeapAlloc %d MB HeapInuse %d MB HeapReleased %d MB Sys %d MB",
 		mode, took, (after.HeapAlloc-before.HeapAlloc)>>20, after.HeapSys>>20, after.Sys>>20, settled.HeapAlloc>>20, settled.HeapInuse>>20, settled.HeapReleased>>20, settled.Sys>>20)
-	if s := os.Getenv("MIDWAY_GEO_HOLD"); s != "" {
+	if s := os.Getenv("CHAPPAAI_GEO_HOLD"); s != "" {
 		n, _ := strconv.Atoi(s)
 		time.Sleep(time.Duration(n) * time.Second)
 	}

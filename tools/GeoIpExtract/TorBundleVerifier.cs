@@ -67,23 +67,23 @@ public static partial class TorBundleVerifier
             return Fail(e.Message);
         }
 
-        try { _ = MidwayPgp.SigningKeyFingerprints(key, pinnedFingerprint); }
+        try { _ = SgcPgp.SigningKeyFingerprints(key, pinnedFingerprint); }
         catch (Exception e) when (e is InvalidDataException or FormatException or ArgumentException or IndexOutOfRangeException or InvalidOperationException)
         {
             return Fail($"The key file is not the Tor Browser Developers key ({pinnedFingerprint}) as a readable public key: {e.Message}");
         }
 
         long nowUnix = now.ToUnixTimeSeconds();
-        if (MidwayPgp.VerifyDetached(key, pinnedFingerprint, sumsSig, sums, nowUnix) is { Length: > 0 } badSums) { return Fail($"The checksum list's signature is not good, so nothing in it can be trusted: {badSums}."); }
-        if (MidwayPgp.VerifyDetached(key, pinnedFingerprint, bundleSig, bundle, nowUnix) is { Length: > 0 } badBundle) { return Fail($"The bundle's signature is not good: {badBundle}."); }
+        if (SgcPgp.VerifyDetached(key, pinnedFingerprint, sumsSig, sums, nowUnix) is { Length: > 0 } badSums) { return Fail($"The checksum list's signature is not good, so nothing in it can be trusted: {badSums}."); }
+        if (SgcPgp.VerifyDetached(key, pinnedFingerprint, bundleSig, bundle, nowUnix) is { Length: > 0 } badBundle) { return Fail($"The bundle's signature is not good: {badBundle}."); }
 
         if (SumsProblem(Encoding.ASCII.GetString(sums), name, Convert.ToHexStringLower(SHA256.HashData(bundle)), out string signed) is { } badList) { return Fail(badList); }
 
         long bundleSigned, sumsSigned;
         try
         {
-            bundleSigned = MidwayPgp.SignatureTime(bundleSig);
-            sumsSigned = MidwayPgp.SignatureTime(sumsSig);
+            bundleSigned = SgcPgp.SignatureTime(bundleSig);
+            sumsSigned = SgcPgp.SignatureTime(sumsSig);
         }
         catch (Exception e) when (e is InvalidDataException or FormatException)
         {
