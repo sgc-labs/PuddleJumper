@@ -194,6 +194,31 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    public void IfAnOpenMenusClosingWasNeverToldTheNextRightClickPutsTheNewestEntriesInBeforeItOpens() => Sta.Run(() =>
+    {
+        // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good (#312)
+        using ShellTrayIcon icon = new();
+        List<TrayCommand> chosen = [];
+        icon.SetMenu([new TrayMenuItem("One", TrayCommand.Open)], _ => { });
+        ContextMenu first = icon.Menu!;
+        first.IsOpen = true;
+        try
+        {
+            Assert.True(first.IsOpen, "the menu did not open: this test cannot tell a swap from a menu that was never open");
+            icon.SetMenu([new TrayMenuItem("Open", TrayCommand.Open), new TrayMenuItem("Pause", TrayCommand.Pause)], chosen.Add);
+            Assert.Same(first, icon.Menu);   // kept while it says it is open
+            icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.PreviewTrayContextMenuOpenEvent));   // the person right-clicks again, with IsOpen still true
+            Assert.NotSame(first, icon.Menu);
+            Assert.Equal(["Open", "Pause"], icon.Menu!.Items.OfType<MenuItem>().Select(i => (string)i.Header).ToArray());
+            Entry(icon, TrayCommand.Pause).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            Assert.Equal([TrayCommand.Pause], chosen);
+        }
+        finally { first.IsOpen = false; }
+        ContextMenu second = icon.Menu!;
+        Assert.False(Sta.Until(() => !ReferenceEquals(second, icon.Menu), TimeSpan.FromMilliseconds(300)));   // the old menu closing later does not swap the new one again
+    });
+
+    [Fact]
     public void ANewMenuReplacesTheOldOne() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();

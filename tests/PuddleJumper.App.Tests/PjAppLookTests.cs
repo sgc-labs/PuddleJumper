@@ -70,6 +70,8 @@ public sealed class PjAppLookTests
     {
         string said = await RunAsync(AppLookHost.OpenedMenuSwitch);
         foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the menu opened before the change wears the set", said, StringComparison.Ordinal); }
+        // and a menu that is open at the moment Windows changes is neither closed nor swapped, and wears the new set (#309)
+        foreach (string mode in new[] { "Dark", "HighContrast", "Light" }) { Assert.Contains(mode + ": a menu that was open when Windows changed is still open and wears the set", said, StringComparison.Ordinal); }
     }
 
     [Fact]

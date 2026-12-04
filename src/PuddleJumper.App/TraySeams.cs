@@ -137,7 +137,13 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal ShellTrayIcon()
     {
         _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
-        _icon.PreviewTrayContextMenuOpen += (_, _) => MenuOpening?.Invoke();
+        _icon.PreviewTrayContextMenuOpen += (_, _) =>
+        {
+            // A right-click again means the menu that was open is gone. If its "closed" was never told to us (IsOpen left true), the entries that waited for it go in now, before this
+            // menu opens, so a stale "open" can never keep the first entries for good.
+            if (_waiting is { } entries) { Apply(entries, force: true); }
+            MenuOpening?.Invoke();
+        };
         // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
         _following = BrandTheme.FollowWhile(null, _ => RefreshLook());
     }
@@ -239,6 +245,12 @@ internal sealed class ShellTrayIcon : ITrayIcon
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(choose);
         _choose = choose;
+        Apply(items, force: false);
+    }
+
+    /// <summary>Puts <paramref name="items"/> in the menu: in place when only a tick changed, as a new menu when the entries did, and, unless <paramref name="force"/>, not at all while the held menu is open.</summary>
+    private void Apply(IReadOnlyList<TrayMenuItem> items, bool force)
+    {
         if (_icon.ContextMenu is { } shown)
         {
             if (SameEntries(shown, items))
@@ -249,7 +261,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
                 for (int i = 0; i < items.Count; i++) { entries[i].IsChecked = items[i].Checked; }
                 return;
             }
-            if (shown.IsOpen)
+            if (shown.IsOpen && !force)
             {
                 // The entries changed while the person has the menu open (the first reading, a second or so after the app starts, changes them from "checking" to what the state offers).
                 // Swapping the menu then took it from under them: it is kept as it is, and the newest entries are put in when it closes (#312).
@@ -259,6 +271,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
                 return;
             }
         }
+        if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
         _waiting = null;
         ContextMenu menu = new();
         BrandWindow.Prepare(menu);   // a menu with no application look (a test) wears the family's styles and colours of its own
@@ -285,7 +298,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private void OnShownClosed(object? sender, RoutedEventArgs e)
     {
         if (sender is ContextMenu closed) { closed.Closed -= OnShownClosed; }
-        if (_waiting is { } entries) { SetMenu(entries, _choose); }   // clears _waiting
+        if (_waiting is { } entries) { Apply(entries, force: false); }   // clears _waiting
     }
 
     private static Separator NewSeparator()

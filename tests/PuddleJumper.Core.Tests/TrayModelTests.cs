@@ -124,7 +124,7 @@ public sealed class TrayModelTests
     [Fact]
     public void EveryStatesNameStartsWithTheAppAndADashAndEndsInNoStopOrEllipsis()
     {
-        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (#312)
+        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
         SnowflakeSummary[] all = [.. EveryState()];
         Assert.True(all.Length >= 15, "the states were not all collected");
         foreach (SnowflakeSummary s in all)
