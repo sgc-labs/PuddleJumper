@@ -23,7 +23,7 @@ public sealed class GeoIpShippingTests
     }
 
     /// <summary>A checkout with only what the checks read: the real git settings and projects, and notices of its own.</summary>
-    private static string MiniRoot(TestFolder folder, string notices = "# Third-party notices\n\n| Part | Licence | Midway | MALP | Puddle Jumper |\n|---|---|---|---|---|\n")
+    private static string MiniRoot(TestFolder folder, string notices = "# Third-party notices\n\n| Part | Licence | Chappa'ai | MALP | Puddle Jumper |\n|---|---|---|---|---|\n")
     {
         string root = folder.MakeDirectory("repo");
         _ = folder.MakeDirectory("repo", "assets");   // the tool makes assets\geoip, not the folder above it
@@ -213,8 +213,8 @@ public sealed class GeoIpShippingTests
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
-        string midway = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
-        File.WriteAllText(midway, File.ReadAllText(midway).Replace("</Project>", "<ItemGroup><None Include=\"..\\..\\assets\\geoip\\geoip\" /></ItemGroup></Project>", StringComparison.Ordinal));
+        string chappaai = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
+        File.WriteAllText(chappaai, File.ReadAllText(chappaai).Replace("</Project>", "<ItemGroup><None Include=\"..\\..\\assets\\geoip\\geoip\" /></ItemGroup></Project>", StringComparison.Ordinal));
         Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("Chappaai.App.csproj names assets\\geoip", StringComparison.Ordinal));
     }
 

@@ -157,9 +157,9 @@ public sealed class ProxyListenersTests
     {
         using Page page = new();
         FakePc own = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId };
-        Assert.Equal(string.Empty, await new WindowsProxyRuntime(own, (_, _) => Task.CompletedTask).WaitUpAsync("Midway", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
+        Assert.Equal(string.Empty, await new WindowsProxyRuntime(own, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
         FakePc other = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId + 1 };   // the page answers, but not from the service's process
-        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(other, (_, _) => Task.CompletedTask).WaitUpAsync("Midway", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(other, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
     }
 
     [Fact]

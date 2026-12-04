@@ -11,7 +11,7 @@ namespace GeoIpExtract;
 /// Takes the two country lists out of a Tor Expert Bundle and writes assets\geoip: geoip, geoip6, SHA256SUMS and NOTICE.txt.
 /// With <c>--verify</c> (issue #185) it first checks the bundle itself, offline, from the three small files downloaded beside it
 /// (<c>&lt;bundle&gt;.asc</c>, <c>sha256sums-signed-build.txt</c> and <c>sha256sums-signed-build.txt.asc</c>): both signatures are by the Tor
-/// Browser Developers key (pinned by fingerprint; <c>--key</c> names a copy fetched live, else Midway's own copy in tools\ is used), the
+/// Browser Developers key (pinned by fingerprint; <c>--key</c> names a copy fetched live, else Chappa'ai's own copy in tools\ is used), the
 /// signed list names exactly this file with this hash, the release is under 90 days old and not older than the one already in the folder
 /// (<see cref="TorBundleVerifier"/>). With <c>--sha256</c> it takes the hash from someone who verified the bundle by other means.
 /// Either way it refuses, and writes nothing, when the file is not the one checked or the lists or their headers are not what is

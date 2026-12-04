@@ -145,7 +145,7 @@ public sealed class ConfirmWindowTests
     private static readonly string[] OnTheLine = ["disconnected", "deleted", "for good", "stops for a moment"];
 
     /// <summary>The facts that may be behind Learn more but must not be lost.</summary>
-    private static readonly string[] Kept = ["Midway", "Windows asks for your permission", "set it up again", "The totals are not", "Then Puddle Jumper closes", "Uninstall"];
+    private static readonly string[] Kept = ["Chappa'ai", "Windows asks for your permission", "set it up again", "The totals are not", "Then Puddle Jumper closes", "Uninstall"];
 
     [Fact]
     public void EveryRealQuestionIsRecognisedHasButtonsThatSayWhatTheyDoAndLosesNoConsequenceTheCallSiteNames()

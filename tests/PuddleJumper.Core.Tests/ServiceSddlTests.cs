@@ -104,7 +104,7 @@ public sealed class ServiceSddlTests
     }
 
     [Fact]
-    public void RightsOtherThanTheTwoMidwayGrantsAreRefused()
+    public void RightsOtherThanTheTwoChappaaiGrantsAreRefused()
     {
         Assert.Throws<ArgumentException>(() => ServiceSddl.WithUser(Typical, User, true, "GA"));
         Assert.Throws<ArgumentException>(() => ServiceSddl.WithUser(Typical, User, true, "CCDCLCSWRPWPDTLOCRSDRCWDWO"));   // full control

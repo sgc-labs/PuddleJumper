@@ -169,7 +169,7 @@ public sealed class ProxyListsWindowsTests
     public async Task AnAdminOnlyFileIsReadAndAPathThroughALinkIsNot()
     {
         // under the real ProgramData, as the real folder is: the whole chain above the file must be admin-only, and the profile's folders are not
-        string folder = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8]);
+        string folder = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8]);
         AdminOnly.CreateFolder(folder);
         try
         {

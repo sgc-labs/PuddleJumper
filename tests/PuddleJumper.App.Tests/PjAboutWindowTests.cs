@@ -76,7 +76,7 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
-    // ---- the mark in motion (issue #172): as Midway's About window does it ----
+    // ---- the mark in motion (issue #172): as Chappa'ai's About window does it ----
 
     /// <summary>Off screen and shown without taking the focus, so the tests never disturb the desktop.</summary>
     private static PjAbout OffScreen(PjAbout w)
@@ -251,7 +251,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void ItsIdleCostIsTheMidwayMarksOrLess() => Sta.Run(() =>
+    public void ItsIdleCostIsTheChappaaiMarksOrLess() => Sta.Run(() =>
     {
         // nothing runs for a window that is not shown, and nothing is left running after it closes
         PjAbout w = Moving(() => false);
@@ -268,7 +268,7 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void TheMarkIsNotChangedByHighContrastOrTheTheme() => Sta.Run(() =>
     {
-        // the logo keeps its own colours on any theme, as Midway's: it is a picture, not a control
+        // the logo keeps its own colours on any theme, as Chappa'ai's: it is a picture, not a control
         PjAbout w = Moving(() => true);
         System.Windows.Media.Color tile = ((System.Windows.Media.SolidColorBrush)((System.Windows.Shapes.Rectangle)w.Mark!.Root.Children[0]).Fill).Color;
         Assert.Equal(System.Windows.Media.Color.FromRgb(0x1E, 0x22, 0x27), tile);

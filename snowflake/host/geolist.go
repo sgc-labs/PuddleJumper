@@ -49,8 +49,8 @@ import (
 //
 // What differs, and why it is safe: a blank line made the old package panic (it indexed the
 // first character of an empty line); this one fails the load like any other bad line, so the
-// host logs "could not be read" and carries on. Midway checks every line before it writes a
-// list (GeoIpLists.Problem), so neither can happen on a list Midway wrote. More than 65,535
+// host logs "could not be read" and carries on. Chappa'ai checks every line before it writes a
+// list (GeoIpLists.Problem), so neither can happen on a list Chappa'ai wrote. More than 65,535
 // different country texts fail the load (the lists have about 250). The old package's lock is
 // gone: the arrays never change after the load, so readers need none.
 type countryList struct {

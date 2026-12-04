@@ -41,7 +41,7 @@ public static partial class TorBundleVerifier
     /// <param name="bundleSignaturePath">Its <c>.asc</c>.</param>
     /// <param name="sumsPath">The release's <c>sha256sums-signed-build.txt</c>.</param>
     /// <param name="sumsSignaturePath">Its <c>.asc</c>.</param>
-    /// <param name="keyPath">The Tor Browser Developers key (armoured public key; <c>tools\tor-browser-developers.asc</c> is Midway's copy).</param>
+    /// <param name="keyPath">The Tor Browser Developers key (armoured public key; <c>tools\tor-browser-developers.asc</c> is Chappa'ai's copy).</param>
     /// <param name="outFolder">Where the lists will go: the release is refused when the notice there names a newer one. Null skips that check.</param>
     /// <param name="now">The current time (a test passes a fixed one).</param>
     /// <param name="pinnedFingerprint">The fingerprint the key must have: always <see cref="PinnedFingerprint"/> except in a test, which signs with a made-up key.</param>

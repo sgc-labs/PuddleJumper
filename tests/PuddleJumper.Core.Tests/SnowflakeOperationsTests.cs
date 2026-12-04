@@ -37,7 +37,7 @@ public sealed class SnowflakeOperationsTests
     {
         System.Reflection.PropertyInfo only = typeof(SnowflakeRemove).GetProperty("OnlyPuddleJumpers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         Assert.Equal(true, only.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
-        Assert.Equal(false, only.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it removes Midway's too when told to
+        Assert.Equal(false, only.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it removes Chappa'ai's too when told to
     }
 
     private static IElevatedOperation Make(ElevatedUninstallJob job)
@@ -79,14 +79,14 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void ThePinnedHashIsTheOneMidwaysScriptsPin()
+    public void ThePinnedHashIsTheOneChappaaiScriptsPin()
     {
         // the pin the build checks the proxy program against (snowflake\SHA256SUMS, which is this repository's)
         string sums = File.ReadAllText(Path.Combine(RepoRoot.Path, "snowflake", "SHA256SUMS"));
         Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?sgc-snowflake\.exe\s*$");
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);
-        // and the PowerShell setup's (Midway's script: only where it is in the checkout, which it is not once the apps are split)
+        // and the PowerShell setup's (Chappa'ai's script: only where it is in the checkout, which it is not once the apps are split)
         string scriptFile = Path.Combine(RepoRoot.Path, "tools", "ChappaaiSnowflake.ps1");
         if (File.Exists(scriptFile))
         {

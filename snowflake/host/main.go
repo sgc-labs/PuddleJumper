@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 
 // sgc-snowflake runs the Tor Project's Snowflake proxy library (proxy/lib, BSD-3-Clause,
-// used unchanged as a module) as a Windows service for Midway. It replaces only upstream's
+// used unchanged as a module) as a Windows service for Chappa'ai. It replaces only upstream's
 // proxy/main.go (see UPSTREAM.txt): a service or console program, a strict config file in
 // place of flags, a metrics page on 127.0.0.1 only, a capped log, the data cap and pause on
 // battery.

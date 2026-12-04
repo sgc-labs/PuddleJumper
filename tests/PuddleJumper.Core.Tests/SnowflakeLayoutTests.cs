@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>How a Snowflake proxy is laid out, and how Midway recognises its own and the one exe it will install (issue #125).</summary>
+/// <summary>How a Snowflake proxy is laid out, and how Chappa'ai recognises its own and the one exe it will install (issue #125).</summary>
 public sealed class SnowflakeLayoutTests
 {
     private const string Sha = "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883";
@@ -62,8 +62,8 @@ public sealed class SnowflakeLayoutTests
     public void ALineNamingPuddleJumperInAMarkerThatIsNotThisServicesProvesNothing(string? text) =>
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
 
-    [WithMidwaysScriptFact]
-    public void TheMarkerMidwaysScriptWritesIsThisServicesButNeverProvesPuddleJumper()
+    [WithChappaaiScriptFact]
+    public void TheMarkerChappaaiScriptWritesIsThisServicesButNeverProvesPuddleJumper()
     {
         string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'sgc-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
@@ -125,12 +125,12 @@ public sealed class SnowflakeLayoutTests
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.MarkerIsFor("x", service));
     }
 
-    // Midway's script is not in the checkout once the apps are split: the test then shows as skipped, never as a pass that checked nothing.
-    private sealed class WithMidwaysScriptFactAttribute : FactAttribute
+    // Chappa'ai's script is not in the checkout once the apps are split: the test then shows as skipped, never as a pass that checked nothing.
+    private sealed class WithChappaaiScriptFactAttribute : FactAttribute
     {
-        public WithMidwaysScriptFactAttribute()
+        public WithChappaaiScriptFactAttribute()
         {
-            if (!File.Exists(Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1"))) { Skip = @"Midway's tools\Snowflake-Setup.ps1 is not in this checkout (the apps are split)"; }
+            if (!File.Exists(Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1"))) { Skip = @"Chappa'ai's tools\Snowflake-Setup.ps1 is not in this checkout (the apps are split)"; }
         }
     }
 }

@@ -45,7 +45,7 @@ public sealed class SnowflakeWindowsTests
     public async Task ASetupWaitThatFindsNoServiceSaysSoInAPlainSentence()
     {
         WindowsProxyRuntime runtime = new(new ScExe(), (_, _) => Task.CompletedTask);
-        string why = await runtime.WaitUpAsync("MidwayNoSuchService", 12345, TimeSpan.FromMilliseconds(200), CancellationToken.None);
+        string why = await runtime.WaitUpAsync("ChappaaiNoSuchService", 12345, TimeSpan.FromMilliseconds(200), CancellationToken.None);
         Assert.Equal("the service is gone", why);
     }
 
@@ -54,15 +54,15 @@ public sealed class SnowflakeWindowsTests
     {
         RegistryEventSources sources = new();
         _ = Assert.Throws<ArgumentException>(() => sources.KindOf(@"a\b"));
-        _ = Assert.Throws<ArgumentException>(() => sources.KindOf("Midway\n"));
-        Assert.Equal(EventSourceKind.None, sources.KindOf("MidwayNoSuchSource" + Guid.NewGuid().ToString("N")[..8]));
+        _ = Assert.Throws<ArgumentException>(() => sources.KindOf("Chappa'ai\n"));
+        Assert.Equal(EventSourceKind.None, sources.KindOf("ChappaaiNoSuchSource" + Guid.NewGuid().ToString("N")[..8]));
     }
 
     [ElevatedFact]
     public void AnEventSourceIsMadeMarkedAndRemovedOnlyWhenItIsOurs()
     {
         RegistryEventSources sources = new();
-        string name = "MidwayTest" + Guid.NewGuid().ToString("N")[..12];
+        string name = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..12];
         try
         {
             Assert.Equal(EventSourceKind.None, sources.KindOf(name));
@@ -244,7 +244,7 @@ public sealed class SnowflakeWindowsTests
     public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
     {
         // At the root of a drive every account may add folders (ProgramData is the same), so one can take the name the proxy's folder above needs.
-        string squatted = @"C:\MidwayTest-" + Guid.NewGuid().ToString("N")[..12];
+        string squatted = @"C:\ChappaaiTest-" + Guid.NewGuid().ToString("N")[..12];
         string root = Path.Combine(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try

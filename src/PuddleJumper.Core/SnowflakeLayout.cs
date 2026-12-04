@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Sgc.Core;
 
 /// <summary>
-/// How a Snowflake proxy is laid out on disk and how Midway recognises its own (port of Get-SnowflakeImagePath, the sgc-setup.txt marker
+/// How a Snowflake proxy is laid out on disk and how Chappa'ai recognises its own (port of Get-SnowflakeImagePath, the sgc-setup.txt marker
 /// and Read-PinnedExe's hash check from tools\ChappaaiSnowflake.ps1 and Snowflake-Setup.ps1). Removal acts only on a folder whose marker says
 /// it is this service's Snowflake proxy, and setup uses only an exe whose SHA-256 is the pinned one.
 /// </summary>
@@ -22,7 +22,7 @@ public static partial class SnowflakeLayout
     public const string NewExeName = "sgc-snowflake.exe.new", OldExeName = "sgc-snowflake.exe.old";
 
     /// <summary>
-    /// The marker's line that says Puddle Jumper set the proxy up (issue #229). Midway's script writes <c>app=Midway</c>, and a marker written by either before
+    /// The marker's line that says Puddle Jumper set the proxy up (issue #229). Chappa'ai's script writes <c>app=Chappaai</c> (<c>app=Midway</c> before the rename of #318), and a marker written by either before
     /// this line was has no such line, so it cannot be told whose it is.
     /// </summary>
     public const string SetUpByPuddleJumperLine = "app=PuddleJumper";

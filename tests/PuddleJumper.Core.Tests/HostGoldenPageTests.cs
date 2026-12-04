@@ -143,7 +143,7 @@ public sealed class HostGoldenPageTests
     }
 
     [Fact]
-    public void EveryMidwaySeriesTheParserReadsIsOnTheRealPage()
+    public void EveryChappaaiSeriesTheParserReadsIsOnTheRealPage()
     {
         string page = Page("running");
         foreach (string series in new[]

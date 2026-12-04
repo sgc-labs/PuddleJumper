@@ -123,7 +123,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         }
         GeoIpPin pin = new(SnowflakeLayout.Sha256(lists.V4), SnowflakeLayout.Sha256(lists.V6));
 
-        string service = "MidwayTest" + Guid.NewGuid().ToString("N")[..6];
+        string service = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..6];
         string root = Path.Combine(admin, "proxy");
         ScExe sc = new();
         RegistryEventSources events = new();

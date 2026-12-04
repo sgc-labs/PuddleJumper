@@ -51,7 +51,7 @@ public enum ControlAction
 }
 
 /// <summary>
-/// Start, Pause and Continue for the proxy's service, with the rights Midway's setup gives the person: start, stop, pause and
+/// Start, Pause and Continue for the proxy's service, with the rights Chappa'ai's setup gives the person: start, stop, pause and
 /// continue, and nothing that changes how the service is set up. It runs System32's sc.exe by its full path (never a
 /// name looked up through PATH, which an account can change) with the service name checked first.
 /// </summary>

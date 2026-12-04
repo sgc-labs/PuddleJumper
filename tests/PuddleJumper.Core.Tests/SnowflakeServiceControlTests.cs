@@ -5,7 +5,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Pause and Continue for the proxy's service (issue #169). The real service is never touched: tests use a name that does not exist.</summary>
 public sealed class SnowflakeServiceControlTests
 {
-    private const string NoSuchService = "MidwayNoSuchServiceForTests";
+    private const string NoSuchService = "ChappaaiNoSuchServiceForTests";
 
     [Theory]
     [InlineData(0, ControlResult.Done)]

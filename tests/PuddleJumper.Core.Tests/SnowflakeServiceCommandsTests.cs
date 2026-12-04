@@ -35,10 +35,10 @@ public sealed class SnowflakeServiceCommandsTests
 
     [Theory]
     [InlineData("")]
-    [InlineData("1Midway")]
+    [InlineData("1Chappaai")]
     [InlineData("Sgc Snowflake")]
-    [InlineData("Midway&calc")]
-    [InlineData("Midway\"x")]
+    [InlineData("Chappaai&calc")]
+    [InlineData("Chappaai\"x")]
     [InlineData("..\\x")]
     [InlineData("SgcSnowflake\n")]
     public void ANameThatIsNotAPlainServiceNameNeverReachesACommandLine(string name)

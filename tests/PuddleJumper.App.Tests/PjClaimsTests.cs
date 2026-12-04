@@ -137,12 +137,12 @@ public sealed class PjClaimsTests
         string runner = Read("tests/Run-ElevatedTests.ps1");
         Assert.DoesNotContain("no service, no tor and no proxy touched", runner, StringComparison.Ordinal);
         Assert.Contains("SnowflakeLifecycleWindowsTests", runner, StringComparison.Ordinal);
-        Assert.Contains("MidwayTest<random>", runner, StringComparison.Ordinal);
+        Assert.Contains("ChappaaiTest<random>", runner, StringComparison.Ordinal);
         Assert.Contains("talks to the Tor Project's servers", Flat(runner.Replace("#", string.Empty, StringComparison.Ordinal)), StringComparison.Ordinal);
         Assert.Contains("skipped", runner, StringComparison.Ordinal);
         // the test the comment describes really is the one that makes the throwaway service (a different name would make the comment false)
         string lifecycle = Read("tests/PuddleJumper.Core.Tests/SnowflakeLifecycleWindowsTests.cs");
-        Assert.Contains("\"MidwayTest\" + Guid.NewGuid()", lifecycle, StringComparison.Ordinal);
+        Assert.Contains("\"ChappaaiTest\" + Guid.NewGuid()", lifecycle, StringComparison.Ordinal);
         Assert.DoesNotContain("TestRun", lifecycle, StringComparison.Ordinal);   // the real proxy program, with its real servers, not the test-run mode
         Assert.DoesNotContain("{ return; }", lifecycle, StringComparison.Ordinal);   // no pass that is really a skip
     }

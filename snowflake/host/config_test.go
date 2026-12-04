@@ -11,7 +11,7 @@ import (
 )
 
 func TestConfigValid(t *testing.T) {
-	c, err := ParseConfig([]byte("# Midway\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\nPauseOnBattery=1\r\nGeoIP=geoip\r\nGeoIPv6=geoip6\r\nEnabled=0\r\n\r\n"))
+	c, err := ParseConfig([]byte("# Chappa'ai\r\nCapacity=20\r\nMetricsPort=9981\r\nCapGB=100\r\nCapDay=15\r\nPauseOnBattery=1\r\nGeoIP=geoip\r\nGeoIPv6=geoip6\r\nEnabled=0\r\n\r\n"))
 	if err != nil {
 		t.Fatal(err)
 	}

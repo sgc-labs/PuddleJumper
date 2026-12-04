@@ -8,7 +8,7 @@ namespace Sgc.Core;
 
 /// <summary>
 /// Finds the local Snowflake proxy and asks it how it is. The proxy's settings are in a folder only administrators
-/// can change (Midway's setup makes it so); this reads them without following a link, takes the metrics port from
+/// can change (Chappa'ai's setup makes it so); this reads them without following a link, takes the metrics port from
 /// them, and reads the proxy's page on 127.0.0.1 only. Every failure is "no reading", never an exception.
 /// </summary>
 public static class SnowflakeProxy

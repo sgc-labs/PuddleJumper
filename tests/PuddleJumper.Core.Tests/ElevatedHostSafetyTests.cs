@@ -148,7 +148,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task ARemovalWhoseAppClosesMidwayIsFinishedAndLeavesNothingBehind()
+    public async Task ARemovalWhoseAppClosesChappaaiIsFinishedAndLeavesNothingBehind()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Source = EventSourceKind.Own, Answer = string.Empty };
         string root = @"C:\ProgramData\SGC Labs\Snowflake";

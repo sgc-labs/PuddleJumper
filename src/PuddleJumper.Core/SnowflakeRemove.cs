@@ -5,7 +5,7 @@ using System.Text.Json;
 namespace Sgc.Core;
 
 /// <summary>
-/// Takes away a Snowflake proxy Midway set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its
+/// Takes away a Snowflake proxy Chappa'ai set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its
 /// folder, each only if it is this proxy's. Everything is checked before anything is removed; when the folder is gone already (a
 /// removal cut short) what is left is still taken away, each part by the same rule.
 /// </summary>
@@ -70,7 +70,7 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
                 string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
-            // Midway sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
+            // Chappa'ai sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
             // proxy of anyone's, and what is left of one (a record, a speed limit) is taken away as before.
             if (remove.OnlyPuddleJumpers && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)) is { } limit)

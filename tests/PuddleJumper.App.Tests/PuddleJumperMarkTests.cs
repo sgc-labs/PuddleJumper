@@ -223,10 +223,10 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void StoryboardRunsAtTheFrameRateOfMidwaysMarkAndNeverAnimatesMoreThanItDoes() => Sta.Run(() =>
+    public void StoryboardRunsAtTheFrameRateOfChappaaiMarkAndNeverAnimatesMoreThanItDoes() => Sta.Run(() =>
     {
-        // as cheap to draw as Midway's: the same 20 frames a second, and fewer things moving each frame. Midway's mark is another app's code, so what it
-        // does is written here as numbers (Midway's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
+        // as cheap to draw as Chappa'ai's: the same 20 frames a second, and fewer things moving each frame. Chappa'ai's mark is another app's code, so what it
+        // does is written here as numbers (Chappa'ai's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
         const int ChappaaiFrameRate = 20, ChappaaiThingsMoving = 35;
         PjMark m = PjMark.Create(still: false);
         Assert.Equal(ChappaaiFrameRate, PjMark.FrameRate);

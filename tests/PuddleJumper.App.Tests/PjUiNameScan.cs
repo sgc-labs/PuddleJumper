@@ -105,7 +105,7 @@ internal static class UiNameScan
     /// <param name="file">The document's name, for the report.</param>
     /// <param name="text">The document.</param>
     /// <param name="names">The real names, each in the form <see cref="Key"/> gives: buttons, headings, titles.</param>
-    /// <param name="onlySentencesNamingTheApp">True for a document about something else as well (the repository's front page is Midway's): only the sentences that say "Puddle Jumper" are looked at.</param>
+    /// <param name="onlySentencesNamingTheApp">True for a document about something else as well (the repository's front page is Chappa'ai's): only the sentences that say "Puddle Jumper" are looked at.</param>
     /// <param name="buttonNames">The names of what is pressed or ticked, a part of <paramref name="names"/>. A name the document marks as pressed (after "press", "choose", "tick", before "button" or
     /// "switch", in a column of buttons, as "The buttons are", in a sketch) is held to these, so a heading is not taken for a button. Without them, every name is held to <paramref name="names"/>.</param>
     internal static Result Scan(string file, string text, IReadOnlySet<string> names, bool onlySentencesNamingTheApp = false, IReadOnlySet<string>? buttonNames = null)

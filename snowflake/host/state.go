@@ -19,7 +19,7 @@ import (
 // The data cap and the day and month totals. The library reports traffic only as
 // EventOnProxyStats every SummaryInterval (KB in and out, rounded down, and the connections
 // that ended in that window); the host adds those up here and keeps them in state.json, so
-// they survive restarts and hold while Midway is closed.
+// they survive restarts and hold while Chappa'ai is closed.
 //
 // Periods are in local time: a month starts at local midnight on CapDay, a day at local
 // midnight. The period and the day only ever move forward: totals are reset when the clock
@@ -31,7 +31,7 @@ import (
 //
 // The cost of that choice: if the clock was ahead and is then put back, the saved period is
 // in the future and its totals are not reset until the clock reaches its end. The metrics
-// page shows the period's start (sgc_snowflake_period_start_seconds), so Midway can say
+// page shows the period's start (sgc_snowflake_period_start_seconds), so Chappa'ai can say
 // so; raising the cap, or CapGB=0, releases it at once. An overrun of the person's data
 // allowance costs money; a proxy paused for too long does not.
 //

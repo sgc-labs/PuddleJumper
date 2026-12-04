@@ -3,9 +3,9 @@
 # Writes the vector marks from one geometry: mark.svg (256 app icon), mark-48.svg (heavier strokes for 48 px)
 # and mark-mono.svg (currentColor).
 #
-# Geometry (256 units), on the same tile as Midway and MALP (16..240, rx 52, 2 unit #2B3037 rim), with faint stars
+# Geometry (256 units), on the same tile as Chappa'ai and MALP (16..240, rx 52, 2 unit #2B3037 rim), with faint stars
 # that are not mirrored and not where the others' are. The mark runs on the family diagonal, bottom-left to top-right,
-# and the bottom-right corner stays clear, as Midway's and MALP's do.
+# and the bottom-right corner stays clear, as Chappa'ai's and MALP's do.
 #   gate   a ring seen at an angle: an ellipse (rx 50, ry 20, stroke 11) centred at (80,154) and turned 45 degrees, so its
 #          long axis runs top-left to bottom-right, across the path, and its short axis along it. The ring is a gradient
 #          from blue #338CED to orange #E76624; it is set in the ring's own turned frame, from (40,194) to (120,114), so on

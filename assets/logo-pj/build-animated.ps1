@@ -12,7 +12,7 @@
 # animation moves, reveals or recolours anything. The first frame of a running animation is the
 # still too: each flake starts where the still has its star and the craft's cycle starts at rest.
 # Every class, keyframe and id is prefixed pj- so that the lockup can be inlined in one page with
-# Midway's and MALP's.
+# Chappa'ai's and MALP's.
 $ErrorActionPreference = 'Stop'
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
 $inv = [Globalization.CultureInfo]::InvariantCulture

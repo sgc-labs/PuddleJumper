@@ -8,7 +8,7 @@ public enum EventSourceKind
     /// <summary>There is none.</summary>
     None,
 
-    /// <summary>One a Snowflake setup made: it carries Midway's own mark.</summary>
+    /// <summary>One a Snowflake setup made: it carries Chappa'ai's own mark.</summary>
     Own,
 
     /// <summary>Another program's, or one Windows' own eventcreate.exe made: never touched.</summary>

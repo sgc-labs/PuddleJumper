@@ -17,7 +17,7 @@ logcap.go take its place (GPL-3.0-or-later). They set the library up as upstream
 with its defaults, except where noted:
 
   upstream flag                     the host
-  -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (Midway's default 10)
+  -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (Chappa'ai's default 10)
   -broker, -relay, -stun,           upstream's defaults, always; snowflake.conf can change them
   -nat-probe-server                 only with TestRun=1, and only to 127.0.0.1
   -summary-interval 1h              10 s, so traffic counts move every 10 s; the summary line
@@ -77,19 +77,19 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     EventOnProxyConnectionOver from its OnClose. The [verify] measurements of both are in
     verify_test.go.
 
-What Midway (step 4) must do with the host's files:
+What Chappa'ai (step 4) must do with the host's files:
   - data\crash.log and crash.log.1 hold the Go runtime's crash output. The runtime writes a
     panic's own text as it is, and that text can hold an address. The host scrubs both
     files with its log's scrubber (safelog.Scrub) each time it starts, before any run,
     and keeps only the last 1 MB of each, all of it scrubbed. The newest crash therefore
-    stays raw until the host starts again. Midway shows or sends
+    stays raw until the host starts again. Chappa'ai shows or sends
     crash.log only while the host is running, never while it is stopped or has failed.
   - state.json (version 2) keeps the CapDay its month was counted with. A CapDay changed in
     snowflake.conf while the host is stopped is applied at the next start the same way as
     a change made while it runs: the month's totals are kept, and the cap still holds.
   - sgc_snowflake_period_start_seconds can be later than now, after a clock that was
     ahead is put back; the cap then holds until that period ends, and a new CapDay does
-    not move it back to the clock. Midway shows the period's start when it is later than
+    not move it back to the clock. Chappa'ai shows the period's start when it is later than
     now; raising the cap, or CapGB=0, releases the cap at once.
   - CapSpread=1 (issue #204) adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
     at it the host pauses (state paused_cap) until local midnight. It uses the day totals the

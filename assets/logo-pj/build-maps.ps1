@@ -96,7 +96,7 @@ $tray = @{
 # ---- .ico drawings (on the tile) ----
 # 16 is the tray drawing on a full-bleed tile with the corner pixels cut (no room for a margin). 20 and 24 keep a 1 px
 # margin with rounded corners: the drawing moves one pixel right, and nothing reaches the margin. Stars are single
-# faint pixels where the large mark has its stars, as many as Midway's and MALP's (none, one, three), and none of them
+# faint pixels where the large mark has its stars, as many as Chappa'ai's and MALP's (none, one, three), and none of them
 # near the gate or the craft.
 $tileArt = @{
   16 = @{ dx = 0; dy = 0; lo = 0; hi = 15; cut = @(1);    stars = @() }

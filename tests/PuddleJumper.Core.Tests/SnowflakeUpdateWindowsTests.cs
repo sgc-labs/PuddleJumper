@@ -95,7 +95,7 @@ public sealed class SnowflakeUpdateWindowsTests
 
     // ---- as an administrator, in an administrators-only place
 
-    private static string NewRoot() => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");
+    private static string NewRoot() => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "ChappaaiTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");
 
     private static async Task RemoveAsync(string root)
     {

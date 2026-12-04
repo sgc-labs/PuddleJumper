@@ -25,7 +25,7 @@ import (
 // is ending. So the host scrubs crash.log and crash.log.1 when it starts, with the same
 // scrubber as its log (safelog.Scrub), before it sends crash output there and before
 // any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
-// disk: Midway reads crash.log only while the host is running (UPSTREAM.txt).
+// disk: Chappa'ai reads crash.log only while the host is running (UPSTREAM.txt).
 //
 // The runtime writes only the crashing goroutine by default (GOTRACEBACK=single), a few KB.
 // The file is capped when the host starts: past maxCrashLogSize it becomes crash.log.1,

@@ -203,7 +203,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ASettingsFileMidwayDidNotWriteIsNeverRewritten()
+    public async Task ASettingsFileChappaaiDidNotWriteIsNeverRewritten()
     {
         FakePc pc = await WithProxyAsync();
         pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Capacity=10\r\nSomethingElse=1\r\n");

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 200" width="640" height="200">
   <title>Puddle Jumper</title>
-  <!-- Puddle Jumper lockup, for light backgrounds. Tile left edge 48.38 as Midway's, right margin 61.42; wordmark ink from y 11.43 to 188.57. -->
+  <!-- Puddle Jumper lockup, for light backgrounds. Tile left edge 48.38 as Chappa'ai's, right margin 61.42; wordmark ink from y 11.43 to 188.57. -->
   <g transform="translate(35.38 -4) scale(0.8125)">
   <!-- Out of the gate: a gate seen at an angle, its ring warming from blue to orange, its surface flat and still; a light craft with a slate underside, well out of it and heading for the top-right. Bottom-right stays clear. -->
   <rect x="16" y="16" width="224" height="224" rx="52" fill="#1E2227"/>

@@ -351,7 +351,7 @@ func (h *Host) reload() {
 		h.setKeepLogs(false)
 	}
 	// the file was taken: the page shows its hash even when MetricsPort, TestRun or the test
-	// endpoints in it wait for the next start (Midway's settings tool never changes those)
+	// endpoints in it wait for the next start (Chappa'ai's settings tool never changes those)
 	h.status.setSettings(sum)
 	if n.MetricsPort != o.MetricsPort || n.TestRun != o.TestRun || n.Broker != o.Broker || n.Relay != o.Relay ||
 		n.Stun != o.Stun || n.NatProbe != o.NatProbe {

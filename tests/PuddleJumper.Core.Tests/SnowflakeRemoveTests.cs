@@ -154,7 +154,7 @@ public sealed class SnowflakeRemoveTests
 
     // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (#229)
 
-    /// <summary>What Midway's script and Puddle Jumper both wrote before the marker named the app.</summary>
+    /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
     private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Midway\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
 
     private static Task<ElevatedResult> RunInstallersAsync(FakePc pc) =>
@@ -185,7 +185,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Theory]
-    [InlineData(OldMarker, "RUNNING")]   // made before markers named the app: it may be Midway's
+    [InlineData(OldMarker, "RUNNING")]   // made before markers named the app: it may be Chappa'ai's
     [InlineData(OldMarker, "PAUSED")]
     [InlineData(OldMarker, "STOPPED")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\nset up=2026-12-04 00:00 UTC by Midway\r\n", "RUNNING")]
@@ -204,7 +204,7 @@ public sealed class SnowflakeRemoveTests
         Assert.Equal(Root, pc.FolderRoot);
         Assert.Equal(before, pc.Folder);
 
-        Assert.True((await RunAsync(pc)).Done);   // the person's own button, which asks and says it is removed for Midway too
+        Assert.True((await RunAsync(pc)).Done);   // the person's own button, which asks and says it is removed for Chappa'ai too
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
     }

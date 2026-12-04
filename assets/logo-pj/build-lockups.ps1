@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
 # Builds the lockups from mark.svg: outlined wordmark (lockup*.svg, for distribution) and a live-text source
-# (lockup*-text.svg). The tile's left edge is Midway's (48.38 in 640 x 200, translate 35.38), so the family's lockups
+# (lockup*-text.svg). The tile's left edge is Chappa'ai's (48.38 in 640 x 200, translate 35.38), so the family's lockups
 # share a left edge when stacked.
-#   wordmark  'Puddle Jumper' in Segoe UI Semibold 96 px, letter-spacing -1.5 (Midway's and MALP's settings), set on two
+#   wordmark  'Puddle Jumper' in Segoe UI Semibold 96 px, letter-spacing -1.5 (Chappa'ai's and MALP's settings), set on two
 #             lines, 'Puddle' over 'Jumper', left edges on the same ink. On one line the name is 627 px wide at 96 px,
 #             and would have to shrink to 50 px to keep the family's margins; on two lines each word is narrower
-#             than 'Midway' (285 and 314 against 327), so the letters keep the family's size and the right margin stays
-#             at least Midway's 48.38. The two lines are 84 px apart (baseline to baseline) and the ink block is centred
+#             than the first lockup's wordmark (285 and 314 against 327), so the letters keep the family's size and the right margin stays
+#             at least Chappa'ai's 48.38. The two lines are 84 px apart (baseline to baseline) and the ink block is centred
 #             on the tile, so it runs the tile's height.
-#   colour    #F2F4F6 on dark, #1E2227 on light, as Midway's and MALP's. No tagline: the name says what it is.
-#   -Lines 1  sets the name on one line instead, at the largest size that keeps the left edge and Midway's margins (for
+#   colour    #F2F4F6 on dark, #1E2227 on light, as Chappa'ai's and MALP's. No tagline: the name says what it is.
+#   -Lines 1  sets the name on one line instead, at the largest size that keeps the left edge and Chappa'ai's margins (for
 #             comparison only; the shipped lockups are two lines).
 param([string]$Dir = $PSScriptRoot, [string]$OutDir = $PSScriptRoot, [int]$Lines = 2)
 Add-Type -AssemblyName System.Drawing
@@ -44,9 +44,9 @@ function To-D($o, [double]$tx, [double]$ty) {
 }
 
 $tileW = 182; $gap = 34
-$left = 48.38   # Midway's tile left edge (its translate 35.38 + 16 x 0.8125), so the family's lockups share a left edge
+$left = 48.38   # Chappa'ai's tile left edge (its translate 35.38 + 16 x 0.8125), so the family's lockups share a left edge
 $inkLeft = $left + $tileW + $gap
-$room = 640 - 2 * $left - $tileW - $gap   # text width that keeps Midway's right margin (327.24)
+$room = 640 - 2 * $left - $tileW - $gap   # text width that keeps Chappa'ai's right margin (327.24)
 if ($Lines -eq 2) {
     $em = 96.0; $lead = 84
     $words = @('Puddle', 'Jumper') | ForEach-Object { Get-Outline 'Segoe UI Semibold' $em $_ -1.5 }
@@ -79,7 +79,7 @@ foreach ($v in @(@('lockup', '#F2F4F6', 'dark', 'd'), @('lockup-light', '#1E2227
     # ids made unique per file, in case two lockups are inlined in one page
     $b = $body -replace 'id="(bo|ring|pj-far|pj-near)"', "id=`"$($v[3])-`$1`"" -replace 'url\(#(bo|pj-far|pj-near)\)', "url(#$($v[3])-`$1)" -replace 'href="#ring"', "href=`"#$($v[3])-ring`""
     $head = "<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 640 200`" width=`"640`" height=`"200`">`n  <title>Puddle Jumper</title>`n" +
-            "  <!-- Puddle Jumper lockup, for $($v[2]) backgrounds. Tile left edge $(F $left) as Midway's, right margin $(F (640 - $left - $groupW)); wordmark ink from y $(F $top) to $(F $bottom). -->`n" +
+            "  <!-- Puddle Jumper lockup, for $($v[2]) backgrounds. Tile left edge $(F $left) as Chappa'ai's, right margin $(F (640 - $left - $groupW)); wordmark ink from y $(F $top) to $(F $bottom). -->`n" +
             "  <g transform=`"translate($(F $tileX) $(F $tileY)) scale(0.8125)`">$b</g>`n"
     $outlined = $head +
         "  <!-- wordmark 'Puddle Jumper' as outlines (Segoe UI Semibold $(F $em) px, letter-spacing $(F (-1.5 * $em / 96))$(if ($Lines -eq 2) { ', two lines 84 apart' })); live-text source: $($v[0])-text.svg -->`n  <path fill=`"$($v[1])`" d=`"$d`"/>`n</svg>`n"
