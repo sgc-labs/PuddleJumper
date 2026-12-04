@@ -282,8 +282,10 @@ func checkFolder(folder string, o checkOptions, w io.Writer) (int, error) {
 	code := report(&b, s, rows, o)
 	var faults []string
 	var in insideResult
-	if err := readJSON(filepath.Join(folder, "inside.json"), &in); err != nil {
+	if err := readJSON(filepath.Join(folder, "inside.json"), &in); os.IsNotExist(err) {
 		faults = append(faults, "the run has not ended, or was cut off: inside.json is not there")
+	} else if err != nil {
+		faults = append(faults, "inside.json cannot be read: "+err.Error())
 	} else {
 		fmt.Fprintf(&b, "\nContainer: %s.\nProgram: %d starts, %d recycles (code 3, as designed), %d unexpected ends, stopped when asked: %v.\n",
 			in.Contained, in.Starts, in.Recycles, in.Unexpected, in.StoppedWhenAsked)
@@ -296,8 +298,10 @@ func checkFolder(folder string, o checkOptions, w io.Writer) (int, error) {
 		}
 	}
 	var net networkResult
-	if err := readJSON(filepath.Join(folder, "network.json"), &net); err != nil {
+	if err := readJSON(filepath.Join(folder, "network.json"), &net); os.IsNotExist(err) {
 		faults = append(faults, "network.json is not there: the connections were not watched to the end")
+	} else if err != nil {
+		faults = append(faults, "network.json cannot be read: "+err.Error())
 	} else {
 		fmt.Fprintf(&b, "Network: %d looks at Windows' tables (%d failed), %d TCP rows, %d not on loopback; at most %d TCP and %d UDP sockets at once.\n",
 			net.Looks, net.LooksFailed, net.TCPRows, net.Outside, net.MaxTCP, net.MaxUDP)
@@ -389,7 +393,7 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 		order = append(order, k)
 	}
 	slices.Sort(order)
-	judged, climbing := false, false
+	judged, climbing, longest := false, false, 0.0
 	for _, k := range order {
 		seg := starts[k]
 		fmt.Fprintf(b, "\nProcess %d of %d: %d readings over %s. All readings, then the floors of the blocks of %v after the first %v:\n",
@@ -408,6 +412,9 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 			}
 			hours, low := floors(seg, l.column, o.Settle, o.Block)
 			t := judge(hours, low, l)
+			if len(hours) > 0 {
+				longest = max(longest, hours[len(hours)-1]-hours[0]+o.Block.Hours())
+			}
 			verdict := "too short to say"
 			if t.blocks >= minBlocks {
 				judged, verdict = true, "steady"
@@ -423,13 +430,21 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 		}
 	}
 	switch {
-	case climbing:
-		return exitClimbing
 	case !judged:
 		return exitTooShort
+	case o.Settle < time.Hour || longest < trialHours:
+		// a trial of the harness: the rows say what the method finds, but minutes are not days
+		fmt.Fprintf(b, "\nJudged on %.1f hours after the first %v: a trial, not a soak (a verdict needs the first hour left out and %v hours judged). A climb above is a lead to follow in a long run; \"steady\" above means nothing yet.\n",
+			longest, o.Settle, trialHours)
+		return exitTooShort
+	case climbing:
+		return exitClimbing
 	}
 	return exitSteady
 }
+
+// trialHours is the least time judged, after the first hour, for a verdict.
+const trialHours = 6
 
 func span(rows []reading) string {
 	if len(rows) == 0 {

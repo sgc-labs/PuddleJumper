@@ -100,6 +100,26 @@ func TestCheckerFloorsSkipSettleAndPartBlocks(t *testing.T) {
 	}
 }
 
+// Minutes of readings judged with short blocks are a trial: never "steady", whatever the rows say.
+func TestReportTrialIsNotAVerdict(t *testing.T) {
+	s := settings{People: 10, Profile: "busy", Cycle: 150 * time.Second, Every: 15 * time.Second}
+	rows := series(1.33, func(m int, _ *rand.Rand) float64 { return 300 })
+	for i := range rows {
+		rows[i].seconds /= 4 // a reading every 15 s, for 20 minutes
+	}
+	var b strings.Builder
+	if code := report(&b, s, rows, checkOptions{Settle: 150 * time.Second, Block: 150 * time.Second}); code != exitTooShort {
+		t.Fatalf("a 20-minute trial gave %d:\n%s", code, b.String())
+	}
+	if !strings.Contains(b.String(), "a trial, not a soak") {
+		t.Errorf("the report does not say it is a trial:\n%s", b.String())
+	}
+	rows = series(10, func(m int, _ *rand.Rand) float64 { return 300 })
+	if code := report(&b, s, rows, checkOptions{Settle: time.Hour, Block: time.Hour}); code != exitSteady {
+		t.Fatalf("ten flat hours gave %d", code)
+	}
+}
+
 func TestMannKendallAndTheilSen(t *testing.T) {
 	x := []float64{1, 2, 3, 4, 5, 6}
 	if z := mannKendallZ([]float64{1, 2, 3, 4, 5, 6}); math.Abs(z-2.63) > 0.01 {
