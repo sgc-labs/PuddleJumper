@@ -5,6 +5,8 @@
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
+    <!-- the test program's entry point is AppLookHost.Main, which runs the installed app's look path in a process of its own (#248); with no argument it does nothing -->
+    <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
   <ItemGroup>

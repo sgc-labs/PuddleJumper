@@ -25,7 +25,8 @@ public sealed class PjBrandStartTests
     [Fact]
     public void TheApplicationsResourcesHaveTheShapeTheLiveTestUsesAFileMergedIntoTheTopLevelDictionaryAndNothingElse()
     {
-        // BrandLiveTests follows a window's resources, because a test cannot make an Application; it is a fair stand-in only while the application's are the same shape
+        // BrandLiveTests follows a window's resources, because a test beside the others cannot make an Application; it is a fair stand-in only while the application's are the same
+        // shape. PjAppLookTests runs the real Application, in a process of its own (#248)
         System.Xml.Linq.XDocument app = System.Xml.Linq.XDocument.Parse(Read("src/PuddleJumper.App/App.xaml"));
         System.Xml.Linq.XNamespace p = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         System.Xml.Linq.XElement resources = Assert.Single(app.Root!.Elements(p + "Application.Resources")).Elements().Single();
