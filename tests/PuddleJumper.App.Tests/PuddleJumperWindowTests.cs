@@ -1116,7 +1116,10 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);   // and shows no scroll bar
         w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
         w.UpdateLayout();
-        Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);
+        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0" (#256)
+        Assert.Equal(scrolls, scroll.IsTabStop);
+        Assert.Equal(scrolls, scroll.Focusable);
+        Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
         w.Height = w.MinHeight;   // the smallest the window can be: the rest is reached by scrolling, never lost
         w.UpdateLayout();
         Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);   // there is something out of view now, so the bar is allowed
