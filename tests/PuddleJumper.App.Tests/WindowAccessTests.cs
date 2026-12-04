@@ -208,18 +208,15 @@ public sealed class WindowAccessTests
     [Fact]
     public void TabVisitsTheAboutWindowTopToBottomAndEndsOnClose() => Sta.Run(() =>
     {
-        PjAbout w = About();
-        Looks.ShowOutOfSight(w);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, 4000));   // a screen with room for all of About, whatever screen this PC has
+        PjAbout w = AboutOn(4000);
         Assert.Same(w.AClose, Looks.Focused(w));   // it starts on Close: Enter or Esc leaves
-        // Tab goes round from Close: first to the scrolling area when About scrolls (it is a stop exactly then, by design: so the keyboard can scroll it, and
-        // whether it scrolls depends on the screen the tests run on), then down the page, and the small print's disclosure comes last, before Close again
-        string[] page = ["Licence", "Source code", "Other software",
-            "Save a record for troubleshooting",
-            "Legal, and what is shared"];
-        bool scrolls = w.AScroll.ScrollableHeight > 0;
-        Assert.Equal(scrolls, w.AScroll.IsTabStop);
-        string[] expected = scrolls ? ["About Puddle Jumper, scrolling text", .. page] : page;
-        Assert.Equal(expected, TabOrder(w));
+        // Tab goes round from Close down the page, and the small print's disclosure comes last, before Close again. All of About is in view, so the scrolling
+        // area is not a stop (it is one exactly when there is something to scroll to: OnAScreenTooSmallForAbout... below, and the pixel test after it)
+        Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
+        Assert.False(w.AScroll.IsTabStop);
+        Assert.False(w.AScroll.Focusable);
+        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -230,7 +227,7 @@ public sealed class WindowAccessTests
         PjAbout w = About();
         w.MaxHeight = 300;   // the work area of a small screen at high scaling: About is taller than that, so it scrolls
         Looks.ShowOutOfSight(w);
-        Assert.True(w.AScroll.ScrollableHeight > 0);
+        Assert.True(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view: the test is only worth something if About scrolls");
         Assert.True(w.AScroll.IsTabStop && w.AScroll.Focusable);
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
@@ -238,6 +235,58 @@ public sealed class WindowAccessTests
         Assert.Equal(6, order.Length);
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
+        w.Close();
+    });
+
+    /// <summary>About shown on a test screen (<see cref="ScrollAccess.UseWorkArea"/>) of the given height, held to it as the app holds it.</summary>
+    private static PjAbout AboutOn(double screenHeight)
+    {
+        PjAbout w = About();
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        (w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (-10000, -10000, false, false);
+        w.Show();
+        Looks.Settle(w);
+        Assert.True(w.ActualHeight <= screenHeight + 0.5, $"{w.ActualHeight} tall on a screen {screenHeight} tall");
+        return w;
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void AboutOnAScreenAPixelTooShortHasNoScrollStopAndOnOneAFewUnitsTooShortItHasOne(int percent) => Sta.Run(() =>
+    {
+        // Layout rounds to whole pixels, so About held to a screen just short of it hides a pixel of its foot: not something to scroll to, so Tab
+        // must not stop on an area that does not move and no bar is drawn for it (#256). The tab-order test above runs on whatever screen the machine
+        // has; this one makes the case happen.
+        using IDisposable text = TextScale.Force(percent);
+        double height = 4000;
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, 1920, height));
+        PjAbout tall = AboutOn(height);
+        double natural = tall.ActualHeight;
+        double pixel = 1 / System.Windows.Media.VisualTreeHelper.GetDpi(tall).DpiScaleY;   // one pixel of the screen, in the window's units: layout rounds to these
+        Assert.True(tall.AScroll.ScrollableHeight < 0.01, $"{tall.AScroll.ScrollableHeight} out of view on a screen {height} tall");
+        tall.Close();
+
+        height = natural - pixel;   // a screen one pixel too short for About
+        PjAbout w = AboutOn(height);
+        ScrollViewer scroll = w.AScroll;
+        double hidden = scroll.ExtentHeight - scroll.ViewportHeight;   // worked out from what is laid out, not from the property the rule reads
+        Assert.True(hidden > pixel / 2 && hidden <= ScrollAccess.ScrollTolerance + ScrollAccess.ScrollEpsilon, $"{hidden} units out of view: the test is only worth something if a pixel is");
+        Assert.False(scroll.IsTabStop);
+        Assert.False(scroll.Focusable);
+        Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
+        Assert.Equal("Licence", TabOrder(w)[0]);   // Tab goes from Close straight to the page
+        w.Close();
+
+        height = natural - 6;   // a few units too short: a line's foot is out of view, and the keyboard must reach it
+        w = AboutOn(height);
+        scroll = w.AScroll;
+        hidden = scroll.ExtentHeight - scroll.ViewportHeight;
+        Assert.True(hidden > 3, $"{hidden} units out of view");
+        Assert.True(scroll.IsTabStop && scroll.Focusable);
+        Assert.Equal(Visibility.Visible, scroll.ComputedVerticalScrollBarVisibility);
+        Assert.Equal("About Puddle Jumper, scrolling text", TabOrder(w)[0]);
         w.Close();
     });
 

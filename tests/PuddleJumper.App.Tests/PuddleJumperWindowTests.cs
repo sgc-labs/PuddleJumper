@@ -1116,11 +1116,56 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);   // and shows no scroll bar
         w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
         w.UpdateLayout();
-        Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);
+        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0" (#256)
+        Assert.Equal(scrolls, scroll.IsTabStop);
+        Assert.Equal(scrolls, scroll.Focusable);
+        Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
         w.Height = w.MinHeight;   // the smallest the window can be: the rest is reached by scrolling, never lost
         w.UpdateLayout();
         Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Auto, scroll.VerticalScrollBarVisibility);   // there is something out of view now, so the bar is allowed
         Assert.True(scroll.ScrollableHeight > ScrollAccess.ScrollTolerance);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void TheMainWindowAPixelTooShortForWhatItShowsHasNoScrollStopAndAFewUnitsTooShortItHasOne(int percent) => Sta.Run(() =>
+    {
+        // The main window is where a scroll bar and a tab stop were seen for about a pixel of rounding (#256). Its height is made to the pixel here, from what it
+        // holds, so the case happens on any PC: one pixel short is not something to scroll to, a few units short is.
+        using IDisposable text = TextScale.Force(percent);
+        Rect area = new(-20000, -20000, 1920, 4000);   // a screen with room for the window at any of these heights, so only the height set here decides
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
+        var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
+        w.Apply(Reading() with { BrokerOk = false, ClientsNow = 0 }, Taken);   // the longest state, its explanation open: taller than the window at most text sizes
+        w.ALearn.IsExpanded = true;
+        w.Show();
+        Looks.Settle(w);
+        System.Windows.Controls.ScrollViewer scroll = w.AScroll;
+        double pixel = 1 / VisualTreeHelper.GetDpi(w).DpiScaleY;   // one pixel of the screen in the window's units: layout rounds to these
+
+        w.Height = w.ActualHeight + scroll.ScrollableHeight + 100;   // room for all of it (with no bar the text is wider, so it needs no more than this)
+        Looks.Settle(w);
+        Assert.True(scroll.ScrollableHeight < 0.01, $"{scroll.ScrollableHeight} out of view in a window {w.ActualHeight} tall");
+        double fits = w.ActualHeight - (scroll.ViewportHeight - scroll.ExtentHeight);   // the window's height when what it shows just fits
+
+        w.Height = fits - pixel;   // one pixel too short
+        Looks.Settle(w);
+        double hidden = scroll.ExtentHeight - scroll.ViewportHeight;   // worked out from what is laid out, not from the property the rule reads
+        Assert.True(hidden > pixel / 2 && hidden <= ScrollAccess.ScrollTolerance + ScrollAccess.ScrollEpsilon, $"{hidden} units out of view: the test is only worth something if a pixel is");
+        Assert.False(scroll.IsTabStop);
+        Assert.False(scroll.Focusable);
+        Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
+
+        w.Height = fits - 6;   // a few units too short: the foot of a line is out of view, and the keyboard must reach it
+        Looks.Settle(w);
+        hidden = scroll.ExtentHeight - scroll.ViewportHeight;
+        Assert.True(hidden > 3, $"{hidden} units out of view");
+        Assert.True(scroll.IsTabStop);
+        Assert.True(scroll.Focusable);
+        Assert.Equal(Visibility.Visible, scroll.ComputedVerticalScrollBarVisibility);
         w.Close();
     });
 }

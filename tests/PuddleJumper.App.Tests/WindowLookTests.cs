@@ -357,7 +357,7 @@ public sealed partial class WindowLookTests
             Rect box = t.TransformToAncestor(w).TransformBounds(new Rect(t.RenderSize));
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": '" + t.Text + "' runs off the side (" + box + " in " + client + ")");
         }
-        Assert.Equal(scroll.ScrollableHeight > 0, scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not Tab skips it
+        Assert.Equal(ScrollAccess.NeedsScrolling(scroll.ScrollableHeight), scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not (a pixel of rounding is not scrolling, #256) Tab skips it
     }
 
     /// <summary>Buttons in the scrolling part: after scrolling to the end each is inside what the person sees, and drawn.</summary>

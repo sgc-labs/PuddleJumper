@@ -157,7 +157,7 @@ public sealed class RealSettingsPicturesTests
         w.AUpdate.Visibility = Visibility.Visible;
         w.AUpdateText.Text = SettingsWindow.SharingUpdateText;
         w.UpdateLayout();
-        Assert.Equal(w.AScroll.ScrollableHeight > 0, w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not nothing is a stop
+        Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling, #256) nothing is a stop
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
         AssertDrawn(picture, w);
         // what the strips say is drawn above the footer, the problem first, and sharing to update first in the choices, under the title (issue 289): all inside the window, and none is over another
