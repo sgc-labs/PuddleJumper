@@ -840,6 +840,51 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Checking country counts…", CountryHeadline(w));   // never shown once the window is closed
     });
 
+    // ---- issue #245: what the window finds as it opens is read with it, not announced as if it had changed
+
+    [Fact]
+    public void TheFirstLookAtTheCountryListsIsSilentAndALaterChangeIsAnnounced() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        // counts off or may be old, with each reason on show; and a look that could not be made: none is a change, so a screen reader is told nothing as the window opens
+        foreach (Probe quiet in new[]
+        {
+            new Probe { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: true) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: true) },
+            new Probe { Report = null },
+            new Probe { ReadThrows = new InvalidOperationException("boom") },
+        })
+        {
+            SettingsWindow q = Make(quiet);
+            List<UIElement> heard = [];
+            using (LiveRegion.Watch(heard)) { Settle(Looked(q)); }
+            Assert.Empty(heard);
+            Assert.Equal(Visibility.Visible, q.ACountryReason.Visibility);   // still on show, and the row's name still says it
+            Assert.NotEqual("Checking country counts…", CountryHeadline(q));
+            q.Close();
+        }
+
+        // a list can be added: opening is silent, adding it changes the row, and the change is announced, then why it may be old when that is new too
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            Settle(Looked(w));
+            Assert.Empty(said);
+            Assert.Equal("Off", w.ACountryState.Text);
+            p.Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false);   // what the look after the update finds
+            Click(w.ACountryButton);
+            Assert.True(Sta.Until(() => p.Looked.Count == 2 && w.ACountryState.Text == "On"));
+        }
+        Assert.Contains(w.ACountryState, said);    // "Checking…" and then "On" are changes the person made happen
+        Assert.Contains(w.ACountryReason, said);   // and the reason it may be old appears with them
+        w.Close();
+    });
+
     // ---- the row of country counts shows one word and keeps the rest behind its "i"
 
     [Fact]

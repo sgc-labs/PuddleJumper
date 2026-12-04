@@ -23,11 +23,12 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Window opens | Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up Puddle Jumper?": not known | design 11.3 and section 10, rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
+| Window opens | The window is named "Before setting up Puddle Jumper". Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up Puddle Jumper?": not known. Reading on through the window (scan mode, or Caps Lock+Down) should not meet the four lines a second time (#279): record whether it does | design 11.3 and section 10, rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
 | Press Enter at once | Nothing happens (neither button is the default) | design 11.3; `PjSetupNoticeTests.TheKeyboardStartsOnTheQuestion...` | |
 | Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not set up Puddle Jumper. Nothing is changed."), then Set up ("Sets up Puddle Jumper. Windows asks for your permission next."). On a screen so small that the text scrolls, the scrolling text is also a stop ("What setting up Puddle Jumper means, scrolling text"); where it falls in the order here is not tested: record | design 11.3; `PjSetupNoticeTests` (Tab reaches Set up); `SetupNoticeWindow.xaml.cs` line 48 | |
 | Enter or Space on "Exactly what is shared" | It opens; it does not press Set up | `PjSetupNoticeTests.EnterAndSpaceOnTheDisclosure...` | |
 | Count what Narrator says on open | One announcement, not several cutting each other off: tested as one event; what is heard: not known | design section 10, rule 7 | |
+| Point at one of the four lines with the mouse (Narrator's mouse reading on), and touch it on a touch screen | Narrator reads the heading's name, the question and the four lines, not nothing or "group" (#279): pointing at the lines finds the heading, tested on the automation peers only; what is heard: not known, record it | design 11.3; `PjSetupNoticeTests.PointingAtTheLinesFindsTheHeadingWhoseNameSaysThem`; `SetupNoticeWindow.xaml.cs` `SaidByHeading` | |
 
 ## 3. Narrator: About
 

@@ -57,8 +57,8 @@ public sealed class DesignGalleryTests
     internal static FrameworkElement Dialogs(BrandMode mode)
     {
         WrapPanel grid = Sheet(1590);
-        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new SetupNoticeMock(), hideTitle: true)));
-        _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new SetupNoticeMock(exactOpen: true), hideTitle: true)));
+        _ = grid.Children.Add(Cell(Scenes.Framed(mode, SetupNotice.WindowTitle, new SetupNoticeMock(), hideTitle: true)));
+        _ = grid.Children.Add(Cell(Scenes.Framed(mode, SetupNotice.WindowTitle, new SetupNoticeMock(exactOpen: true), hideTitle: true)));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "About Puddle Jumper", new AboutMock(), hideTitle: true)));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new ConfirmMock())));
         _ = grid.Children.Add(Cell(Scenes.Framed(mode, "Puddle Jumper", new ProgressMock(ProgressStage.Working))));

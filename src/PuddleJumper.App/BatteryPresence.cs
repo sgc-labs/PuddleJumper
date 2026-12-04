@@ -31,18 +31,32 @@ internal static class BatteryPresence
     internal static Func<bool>? Reader { get; set; }
 
     /// <summary>Whether Windows reports a battery, or could not say (true then); read each time, since a PC can gain or lose one.</summary>
-    internal static bool Reported()
+    internal static bool Reported() => Reader is { } fake ? fake() : Read(AskWindows);
+
+    /// <summary>
+    /// Whether the choice is shown, by what <paramref name="ask"/> answers: Windows' own call in the running app (<see cref="AskWindows"/>); a test gives an answer, or a failure, in its place.
+    /// A call that throws one of the errors of a native call counts as "could not say", so the choice is shown.
+    /// </summary>
+    /// <param name="ask">What asks Windows: whether the call worked, and the <c>BatteryFlag</c> it gave.</param>
+    internal static bool Read(Func<(bool Worked, byte BatteryFlag)> ask)
     {
-        if (Reader is { } fake) { return fake(); }
+        ArgumentNullException.ThrowIfNull(ask);
         try
         {
-            bool worked = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status);
-            return IsShown(worked, status.BatteryFlag);
+            (bool worked, byte flag) = ask();
+            return IsShown(worked, flag);
         }
         catch (Exception e) when (e is Win32Exception or DllNotFoundException or EntryPointNotFoundException or MarshalDirectiveException)
         {
             return true;   // not sure is not "no battery"
         }
+    }
+
+    /// <summary>Windows' answer: whether <c>GetSystemPowerStatus</c> worked, and the <c>BatteryFlag</c> it filled in.</summary>
+    internal static (bool Worked, byte BatteryFlag) AskWindows()
+    {
+        bool worked = NativeMethods.GetSystemPowerStatus(out SystemPowerStatus status);
+        return (worked, status.BatteryFlag);
     }
 
     /// <summary>For the tests: answers as if Windows said there is (or is not) a battery, until the result is disposed.</summary>

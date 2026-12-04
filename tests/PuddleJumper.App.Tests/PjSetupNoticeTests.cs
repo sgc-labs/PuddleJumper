@@ -223,10 +223,10 @@ public sealed class PjSetupNoticeTests
 
     /// <summary>
     /// The consent is heard before Set up can be pressed, once: the keyboard starts on the heading and the heading's name holds the question and every line (so the announcement of where the keyboard is
-    /// says all of it), nothing else is announced as the window opens to compete with it, the window's description holds the same words, and the buttons say only what they do, short, instead of repeating the consent at each.
+    /// says all of it), nothing else is announced as the window opens to compete with it, and the buttons say only what they do, short, instead of repeating the consent at each.
     /// </summary>
     [Fact]
-    public void TheConsentIsHeardFromTheWindowAsItOpensAndTheButtonsSayOnlyWhatTheyDo() => Sta.Run(() =>
+    public void TheConsentIsHeardFromTheHeadingAsItOpensAndTheButtonsSayOnlyWhatTheyDo() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         List<UIElement> said = [];
@@ -242,22 +242,93 @@ public sealed class PjSetupNoticeTests
         Assert.All(lines, line => Assert.Equal(AutomationLiveSetting.Off, AutomationProperties.GetLiveSetting(line)));
         string focusName = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading).GetName();
         Assert.Equal(SetupNotice.Spoken, focusName);   // what is said when the keyboard lands: the question, then every line, whole
-        Assert.StartsWith(w.AHeading.Text, focusName, StringComparison.Ordinal);
-        foreach (string line in lines.Select(l => l.Text)) { Assert.Contains(line, focusName, StringComparison.Ordinal); }
-        Assert.Equal("Puddle Jumper", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w).GetName());
-        string heard = HelpOf(w);
-        Assert.StartsWith(SetupNotice.Heading, heard, StringComparison.Ordinal);       // the question first
-        foreach (string line in OnShow(w).Split('\n')) { Assert.Contains(line, heard, StringComparison.Ordinal); }   // then every line a person sees
-        Assert.Contains("no data or speed limit", heard, StringComparison.Ordinal);
-        Assert.Contains("Google and BlackBerry", heard, StringComparison.Ordinal);
-        Assert.Contains("Windows will ask for your permission next.", heard, StringComparison.Ordinal);
-        Assert.DoesNotContain("described above", heard, StringComparison.Ordinal);   // a reader cannot find "above"
-        Assert.Equal(SetupNotice.Spoken, heard);
+        Assert.StartsWith(SetupNotice.Heading, focusName, StringComparison.Ordinal);       // the question first
+        foreach (string line in OnShow(w).Split('\n')) { Assert.Contains(line, focusName, StringComparison.Ordinal); }   // then every line a person sees
+        Assert.Contains("no data or speed limit", focusName, StringComparison.Ordinal);
+        Assert.Contains("Google and BlackBerry", focusName, StringComparison.Ordinal);
+        Assert.Contains("Windows will ask for your permission next.", focusName, StringComparison.Ordinal);
+        Assert.DoesNotContain("described above", focusName, StringComparison.Ordinal);   // a reader cannot find "above"
         // the buttons are short: 86 words said at each one was read again every time the keyboard moved between them
         Assert.Equal(SetupNotice.SetUpHelp, HelpOf(w.ASetUp));
         Assert.Equal(SetupNotice.CancelHelp, HelpOf(w.ACancel));
         Assert.True(HelpOf(w.ASetUp).Split(' ').Length <= 12 && HelpOf(w.ACancel).Split(' ').Length <= 12);
         Assert.Contains("Windows asks for your permission", HelpOf(w.ASetUp), StringComparison.Ordinal);   // what pressing it leads to
+        w.Close();
+    });
+
+    /// <summary>Every name and help text a screen reader can reach from the window, walking the tree it is given (the window's own included).</summary>
+    private static List<string> TreeWords(System.Windows.Automation.Peers.AutomationPeer peer)
+    {
+        List<string> words = [peer.GetName(), peer.GetHelpText()];
+        foreach (System.Windows.Automation.Peers.AutomationPeer child in peer.GetChildren() ?? []) { words.AddRange(TreeWords(child)); }
+        return words;
+    }
+
+    /// <summary>
+    /// Issue #279: the 0.9.8 build's tree held the consent three times (the window's description, an announcement and the text itself), and the window was called only "Puddle Jumper". A screen reader
+    /// is given it once, as the name of the heading where the keyboard starts: the window has no description repeating it, and the lines on show are not in the tree a second time. The title says
+    /// what the window is: that it comes before anything is set up. Checked in a laid-out window at 100%, 150% and 225% text and in high contrast, where the tree is built the same way.
+    /// </summary>
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(150, false)]
+    [InlineData(225, false)]
+    [InlineData(100, true)]
+    public void TheConsentIsInTheScreenReadersTreeOnceAndTheTitleSaysWhatTheWindowIs(int textScale, bool highContrast) => Sta.Run(() =>
+    {
+        using IDisposable scale = TextScale.Force(textScale);
+        using IDisposable? contrast = highContrast ? Sgc.Shell.Design.BrandTheme.Force(Sgc.Shell.Design.BrandMode.HighContrast) : null;
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        System.Windows.Automation.Peers.AutomationPeer window = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w);
+        Assert.Equal(SetupNotice.WindowTitle, window.GetName());                   // what a reader says as the window opens
+        Assert.Equal("Before setting up Puddle Jumper", w.Title);
+        Assert.Contains("Puddle Jumper", w.Title, StringComparison.Ordinal);      // still whose window it is
+        Assert.Equal(string.Empty, window.GetHelpText());                           // no description repeating the consent
+        Assert.Equal("Puddle Jumper", w.AHeader.Title);                            // the band, which the eye sees, keeps the name
+        List<string> words = TreeWords(window);
+        foreach (string line in SetupNotice.Lines)
+        {
+            Assert.Equal(1, words.Count(text => text.Contains(line, StringComparison.Ordinal)));   // once: in the heading's name
+        }
+        Assert.Equal(1, words.Count(text => text.Contains(SetupNotice.Heading, StringComparison.Ordinal)));
+        Assert.Contains(SetupNotice.Spoken, words);
+        Assert.Equal(4, w.ALines.Children.Count);                                   // and the eye still sees the four lines
+        Assert.All(w.ALines.Children.OfType<TextBlock>(), line => Assert.True(line.ActualHeight > 0));
+        w.Close();
+    });
+
+    /// <summary>
+    /// Issue #279, the other half: the lines on show are left out of the tree a reader walks, but a reader's mouse or touch reading asks what is under a point, and an unnamed group there
+    /// would say nothing. Asking the window what is at the middle of each line finds the heading, whose name is the question and every line. Laid out at 100%, 150% and 225% text and in high contrast.
+    /// </summary>
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(150, false)]
+    [InlineData(225, false)]
+    [InlineData(100, true)]
+    public void PointingAtTheLinesFindsTheHeadingWhoseNameSaysThem(int textScale, bool highContrast) => Sta.Run(() =>
+    {
+        using IDisposable scale = TextScale.Force(textScale);
+        using IDisposable? contrast = highContrast ? Sgc.Shell.Design.BrandTheme.Force(Sgc.Shell.Design.BrandMode.HighContrast) : null;
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        System.Windows.Automation.Peers.AutomationPeer window = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w);
+        System.Windows.Automation.Peers.AutomationPeer heading = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading);
+        Rect view = new(w.AScroll.PointToScreen(new Point(0, 0)), w.AScroll.PointToScreen(new Point(w.AScroll.ViewportWidth, w.AScroll.ViewportHeight)));
+        int pointed = 0;
+        foreach (TextBlock line in w.ALines.Children.OfType<TextBlock>())
+        {
+            Point middle = line.PointToScreen(new Point(line.ActualWidth / 2, line.ActualHeight / 2));
+            if (!view.Contains(middle)) { continue; }   // scrolled out of view at large text: nothing is under that point
+            Assert.Same(heading, window.GetPeerFromPoint(middle));
+            pointed++;
+        }
+        Assert.True(pointed > 0, "no line was in view to point at");
+        Assert.Same(heading, window.GetPeerFromPoint(w.AHeading.PointToScreen(new Point(w.AHeading.ActualWidth / 2, w.AHeading.ActualHeight / 2))));   // and the heading itself
+        Assert.Equal(SetupNotice.Spoken, heading.GetName());
         w.Close();
     });
 
@@ -280,7 +351,7 @@ public sealed class PjSetupNoticeTests
             Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
             Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six paragraphs, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
-            Assert.DoesNotContain("battery", HelpOf(without), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();
         }
         // the three choices it names are the three that Settings shows on a PC with no battery: people, data and speed

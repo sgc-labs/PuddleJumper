@@ -28,6 +28,12 @@ public partial class SettingsWindow : Window
     private readonly bool _speedKnown;
     private SnowflakeSettings _settings;
     private GeoIpReport? _report;
+
+    /// <summary>
+    /// Whether the first look at the country lists has been shown (issue #245). Until then the row is filled in silently: what a screen reader finds as the window opens is
+    /// not a change, so it is read with the window rather than announced over it. Every later look (after the list is added or updated) is a change and is announced.
+    /// </summary>
+    private bool _countriesShown;
     private readonly int _originalDay;
     private AppUninstallPlan? _uninstallPlan;
     private SharingProgramState _sharing = SharingProgramState.Unknown;
@@ -595,13 +601,14 @@ public partial class SettingsWindow : Window
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"
-        if (reason.Length == 0) { ACountryReason.Text = string.Empty; }
-        else { LiveRegion.Say(ACountryReason, reason); }   // shown before it is said, and said to a screen reader as it appears
+        if (reason.Length == 0 || !_countriesShown) { ACountryReason.Text = reason; }   // the first reading is read with the window, not announced over it
+        else { LiveRegion.Say(ACountryReason, reason); }   // shown before it is said, and said to a screen reader as it appears after a later look
         // the one control in the row that the keyboard reaches says why too, so tabbing to it is enough to hear it
         AutomationProperties.SetHelpText(ACountryInfo, reason.Length == 0 ? CountryInfoHelp : CountryInfoHelp + " " + reason);
         ACountryNote.Text = CountsNotShown;
         ACountryNote.Visibility = report is { CountsOn: true } ? Visibility.Visible : Visibility.Collapsed;   // nothing to say about counts that are off
         ACountryButton.IsEnabled = !_busy;
+        _countriesShown = true;
     }
 
     /// <summary>
@@ -619,14 +626,15 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// What the row of country counts shows ("On", "Off", "Checking…" or "Could not check") and, for a screen reader, the whole sentence ("Country counts are on"), which is
-    /// told again whenever it changes.
+    /// told again whenever it changes after the window has opened (the first look is read with the window, not announced: issue #245).
     /// </summary>
     internal string CountryHeadline => AutomationProperties.GetName(ACountryState);
 
     private void SayCountryState(string shown, string sentence)
     {
         AutomationProperties.SetName(ACountryState, sentence);
-        LiveRegion.Say(ACountryState, shown);
+        if (_countriesShown) { LiveRegion.Say(ACountryState, shown); }
+        else { ACountryState.Text = shown; }
     }
 
     /// <summary>What the "i" of the country counts does, before anything is said about why counts are off or old (the reason is added to it while there is one).</summary>

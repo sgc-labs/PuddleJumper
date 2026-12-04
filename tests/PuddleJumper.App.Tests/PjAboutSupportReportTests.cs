@@ -310,4 +310,46 @@ public sealed class PjAboutSupportReportTests
         Assert.Contains("no folders, account or computer names or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
+
+    // ---- issue #252: one name for the record everywhere a person meets it
+
+    [Fact]
+    public void TheSaveBoxIsTitledWithTheButtonsWordsAndOffersTheRecordAsATextFileInDocuments() => Sta.Run(() =>
+    {
+        Microsoft.Win32.SaveFileDialog box = PjAbout.SaveBox(SupportReportFile.SuggestedName, @"D:\My documents");
+        Assert.Equal("Save a record for troubleshooting", box.Title);   // the words on the button that opened it, not the old "support report"
+        Assert.Equal("Puddle Jumper record for troubleshooting.txt", box.FileName);
+        Assert.Equal("txt", box.DefaultExt);   // the box keeps it without its dot
+        Assert.Equal("Text file (*.txt)|*.txt", box.Filter);
+        Assert.True(box.AddExtension && box.OverwritePrompt);   // asks before it replaces a file
+        Assert.Equal(@"D:\My documents", box.InitialDirectory);
+        Assert.DoesNotContain("support report", box.Title + box.FileName, StringComparison.OrdinalIgnoreCase);
+    });
+
+    [Fact]
+    public void TheLineUnderTheButtonIsTheDesignsWordsAndTheMockUpsToo() => Sta.Run(() =>
+    {
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (24 words: rule 1 of the design's section 10 counts them in About's budget of 54)
+        const string Line = "A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent.";
+        Assert.Equal(Line, SupportReportFile.WhatItIs);
+        Assert.Equal(24, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
+    });
+
+    [Fact]
+    public void WhereTheMainWindowSendsAPersonForTheRecordItNamesTheButtonThatAboutHas()
+    {
+        // "Did not stay on", "Not running" and "Something went wrong" each say, behind Learn more, which button to press; it must be the one About has
+        string press = "open About and press " + SupportReportFile.ButtonLabel;
+        foreach (Sgc.Core.SnowflakeSummary summary in new[]
+        {
+            Sgc.Core.SnowflakeSummary.NotStaying,
+            Sgc.Core.SnowflakeSummary.Of(null),
+            Sgc.Core.SnowflakeSummary.Of(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Error }),
+        })
+        {
+            Assert.Contains(press, summary.More, StringComparison.Ordinal);
+            Assert.DoesNotContain("support report", summary.More, StringComparison.OrdinalIgnoreCase);
+        }
+    }
 }
