@@ -21,7 +21,7 @@ public sealed class ProxyStatus
     /// <summary>
     /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
     /// starting (Windows started it itself, or the press found it so: sc.exe's 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
-    /// A service that Windows says is stopped ends it at the grace, as before. The tray does not ask Windows, so for the tray it is the grace alone.
+    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray does not ask Windows itself, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
 
@@ -161,4 +161,10 @@ public sealed class ProxyStatus
 
     /// <summary>True while Windows has said the service is stopped and nothing has answered or been pressed since: the window asks again sooner then, so "Not running" does not outlast the stop.</summary>
     public bool IsStopped => _stopped;
+
+    /// <summary>
+    /// True while the window should ask Windows at every poll: it shows a stopped service, and Puddle Jumper started less than <see cref="SignInGrace"/> ago, when a service set to start
+    /// after Windows may begin at any moment. After that a service that is still stopped is stopped for good, and the usual slower asking is enough (no process every few seconds for ever).
+    /// </summary>
+    public bool WatchesForStart(DateTimeOffset now) => _stopped && _began is { } began && now - began < SignInGrace;
 }

@@ -200,7 +200,7 @@ public sealed class ProxyStatusTests
         ProxyStatus asked = new();
         asked.NoteStopped(false);                                        // what Windows said BEFORE the press is not an answer to it
         asked.NoteStartAccepted(T);
-        Assert.Equal("Did not stay on", asked.Observe(null, T.AddSeconds(31))!.Summary.Headline);   // (the tray never asks Windows: thirty seconds)
+        Assert.Equal("Did not stay on", asked.Observe(null, T.AddSeconds(31))!.Summary.Headline);   // (nothing Windows said after the press: thirty seconds)
     }
 
     [Fact]
@@ -289,5 +289,19 @@ public sealed class ProxyStatusTests
         s.Show(null, T.AddSeconds(10));
         Assert.Equal(2, seen.Count);
         Assert.Same(s.Current, seen[^1]);
+    }
+
+    [Fact]
+    public void TheWindowAsksWindowsAtEveryPollOnlyInTheFirstMinutesOfAStoppedService()
+    {
+        ProxyStatus s = new();
+        Assert.False(s.WatchesForStart(T));            // nothing is known yet
+        s.Observe(null, T);
+        s.NoteStopped(true);
+        Assert.True(s.WatchesForStart(T.AddSeconds(5)));
+        Assert.True(s.WatchesForStart(T + ProxyStatus.SignInGrace - TimeSpan.FromSeconds(1)));
+        Assert.False(s.WatchesForStart(T + ProxyStatus.SignInGrace));   // stopped for good: the usual pace, not a process every few seconds for ever
+        s.NoteStopped(false);
+        Assert.False(s.WatchesForStart(T.AddSeconds(5)));
     }
 }

@@ -26,7 +26,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan FailureNoteFor = TimeSpan.FromMinutes(1);   // the reason something did not work stays long enough to be read, and read again
     private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
-    private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);   // every poll: "Not running" must not outlast a service that has begun to start
+    private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);   // every poll in the first minutes: "Not running" must not outlast a service that has begun to start; after them the usual pace
     private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
@@ -738,7 +738,7 @@ public partial class MainWindow : Window
             try { reading = await Read(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            if (reading is null && Clock() - _probedAt > (_status.IsStopped ? ProbeWhileStopped : ProbeEvery))
+            if (reading is null && Clock() - _probedAt > (_status.WatchesForStart(Clock()) ? ProbeWhileStopped : ProbeEvery))
             {
                 _probedAt = Clock();   // no answer: is it that there is no proxy here at all?
                 try { NoteWhatWindowsSays(await Probe(_closed)); }
