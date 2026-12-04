@@ -42,7 +42,11 @@ public static class SnowflakeOperations
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
-        appEnder: new InstalledAppEnder(new WindowsProcessTable()));
+        appEnder: new InstalledAppEnder(new WindowsProcessTable()),
+        startEntry: StartEntryName);
+
+    /// <summary>The name of Puddle Jumper's value in the person's Run key (start when they sign in to Windows): the app writes it, a removal by the installer takes it away (#310).</summary>
+    public const string StartEntryName = "PuddleJumper";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
     private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
