@@ -47,8 +47,15 @@ public sealed class DisclosureRevealTests
             _ = Looks.FocusWithoutActivating(w, header);
             Assert.Same(header, Looks.Focused(w));
         }
+        // The cause of the half-hidden text was a second request, for the focused header, to bring it into view; it undoes the first. Whether the keyboard really is on the header depends on the desktop,
+        // so this counts the requests themselves: opening must make none, with or without the keyboard.
+        int asked = 0;
+        RequestBringIntoViewEventHandler count = (_, _) => asked++;
+        expander.AddHandler(FrameworkElement.RequestBringIntoViewEvent, count, handledEventsToo: true);
         expander.IsExpanded = true;
         Looks.Settle(w);
+        expander.RemoveHandler(FrameworkElement.RequestBringIntoViewEvent, count);
+        Assert.True(asked == 0, $"opening asked {asked} times for something to be brought into view (the reveal scrolls by itself)");
     }
 
     private static void Check(string where, Window w, ScrollViewer scroll, Expander expander, FrameworkElement opened, bool keyboardOnHeader)
