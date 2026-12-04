@@ -40,6 +40,11 @@ public sealed class PjClaimsTests
         Assert.Contains("pause sharing while the VPN is connected", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
         // not a block and no detection (#295): what a VPN does differs, and the app cannot tell reliably
         Assert.Contains("Puddle Jumper does not check for a VPN and does not stop you", readme, StringComparison.Ordinal);
+        // a pause ends when Windows restarts, so a VPN that connects at sign-in would have sharing back on: the advice says so
+        Assert.Contains("A pause does not last through a restart of Windows (below), so if the VPN connects again when you sign in, pause sharing again.", readme, StringComparison.Ordinal);
+        Assert.Contains("A pause does not last through a restart of Windows: sharing starts again.", readme, StringComparison.Ordinal);   // the "below" it points at
+        // why the people helped may not reach it is our reading, not the Tor Project's words, and is marked as ours
+        Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
     }
 
     [Fact]
