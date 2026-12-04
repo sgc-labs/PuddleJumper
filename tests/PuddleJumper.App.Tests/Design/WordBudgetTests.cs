@@ -425,7 +425,7 @@ public sealed class WordBudgetTests
         ["Add the list of countries"] = (30, 17),
         ["Changed number of people"] = (32, 0),
         ["Tor bridge warning"] = (67, 0),
-        ["Tor unreadable warning"] = (82, 0),
+        ["Tor unreadable warning"] = (85, 0),
     };
 
     [Fact]

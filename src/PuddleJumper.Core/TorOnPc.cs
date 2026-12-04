@@ -46,7 +46,7 @@ public static partial class TorOnPc
     /// <summary>
     /// The plain warning to show before setting up beside these tor services (one is a bridge, or none can be told not to be one), saying why it is better not to; null when there is no
     /// reason to warn. It is a warning, not a stop: the app asks "Do you want to set it up anyway?" after it, and the person may go ahead. "Bridge" is said only to a person who has one
-    /// (who set it up and knows the word), and is said in plain words where it is used; the warning for Tor whose settings could not be read does not use the word at all, since that
+    /// (who set it up and knows the word), and is said in plain words where it is used; the warning for Tor whose settings could not be read or fully checked (no torrc that could be read, or one that includes others) does not use the word at all, since that
     /// person may not know it (#250). Neither says "relay".
     /// </summary>
     public static string? Warning(IEnumerable<TorService> services)
@@ -59,7 +59,8 @@ public static partial class TorOnPc
         }
         if (all.Exists(t => BridgeKind(t.Text) == "unknown"))
         {
-            return "Tor is set up on this PC, and its settings could not be read. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
+            // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
+            return "Tor is set up on this PC, and its settings could not be read or fully checked. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
         }
         return null;
     }

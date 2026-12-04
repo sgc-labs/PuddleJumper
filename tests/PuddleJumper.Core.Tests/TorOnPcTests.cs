@@ -66,6 +66,16 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void TheWarningForATorrcThatIncludesOthersDoesNotClaimItCouldNotBeRead()
+    {
+        // BridgeKind is "unknown" for a torrc that was read but includes others (not followed), as well as for one that could not be read: the warning is true of both
+        string included = TorOnPc.Warning([new("O", "c", @"%include C:\other.torrc")])!;
+        Assert.Equal("unknown", TorOnPc.BridgeKind(@"%include C:\other.torrc"));
+        Assert.StartsWith("Tor is set up on this PC, and its settings could not be read or fully checked.", included, StringComparison.Ordinal);
+        Assert.Equal(included, TorOnPc.Warning([new("O", "c", null)]));
+    }
+
+    [Fact]
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]
