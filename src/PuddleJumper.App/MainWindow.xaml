@@ -51,10 +51,10 @@
                 <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,14,0,0" Visibility="Collapsed" />
 
                 <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. -->
-                <Expander x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0" Visibility="Collapsed"
+                <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0" Visibility="Collapsed"
                           AutomationProperties.Name="Learn more">
                     <TextBlock x:Name="ADetails" Style="{DynamicResource Brand.Style.Text.Secondary}" />
-                </Expander>
+                </d:Disclosure>
             </StackPanel>
         </ScrollViewer>
 
