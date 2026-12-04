@@ -53,6 +53,12 @@ internal static class SetupNotice
     /// <summary>Whether it pauses on battery.</summary>
     internal const bool PauseOnBattery = true;
 
+    /// <summary>
+    /// The window's title (issue #279): what the window is, so a screen reader announcing a new window, and Alt+Tab, say that it comes before anything is set up rather than only the app's name.
+    /// The band already shows "Puddle Jumper", so the title bar's text is hidden; the title is for the ear and for the list of windows.
+    /// </summary>
+    internal const string WindowTitle = "Before setting up Puddle Jumper";
+
     /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
     internal const string Heading = "Set up Puddle Jumper?";
 
@@ -78,8 +84,9 @@ internal static class SetupNotice
     internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
 
     /// <summary>
-    /// What a screen reader is given as the window's description: the question and every line that is on show. The keyboard starts on the heading, whose name is this same text, so it is said once as the keyboard lands
-    /// (not on a button, and with no other announcement to compete), so the consent is heard before anything can be agreed to; the buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
+    /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #279): the window has no
+    /// description repeating it and the lines on show are left out of the tree, since their words are this name; so it is said as the keyboard lands (not on a button, and with no other announcement to
+    /// compete), before anything can be agreed to. The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 

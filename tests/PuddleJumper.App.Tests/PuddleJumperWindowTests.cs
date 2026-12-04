@@ -634,7 +634,7 @@ public sealed class PuddleJumperWindowTests
     public void TheNoticeWindowShowsItsWordsAndHasTwoButtonsWithEnterAndEscDoingTheRightThing() => Sta.Run(() =>
     {
         var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Puddle Jumper", notice.Title);
+        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose (issue #279)
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));

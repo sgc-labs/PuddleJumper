@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using Sgc.Shell;
 
@@ -12,9 +13,10 @@ namespace PuddleJumper.App;
 /// they can see and who else learns it, that the person does not see what passes through, how many at once and that there is no data or speed limit, that it starts with
 /// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
 /// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
-/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the heading and every line as the
-/// window's description, and the heading that has the keyboard is named with all of them, so the consent should be heard as the keyboard lands, before Set up can be pressed (nothing else is
-/// announced as the window opens; what a reader says has not been run).
+/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the consent once (issue #279):
+/// the heading that has the keyboard is named with the question and every line, the window has no description repeating it, and the lines on show are left out of the tree, so the consent should be
+/// heard as the keyboard lands, before Set up can be pressed (nothing else is announced as the window opens; what a reader says has not been run). The window's title,
+/// <see cref="SetupNotice.WindowTitle"/>, says what the window is, for the announcement of a new window and for Alt+Tab.
 /// </summary>
 public partial class SetupNoticeWindow : Window
 {
@@ -23,6 +25,7 @@ public partial class SetupNoticeWindow : Window
     {
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
+        Title = SetupNotice.WindowTitle;
         DialogLook.Follow(this, hideTitle: true, () => AHeader.Mark = NewBandMark());   // the band says the name, so the title bar's text is drawn in the bar's own colour
         AHeader.Mark = NewBandMark();
         AHeading.Text = SetupNotice.Heading;
@@ -33,9 +36,9 @@ public partial class SetupNoticeWindow : Window
         }
         // The consent is said as ONE announcement: the keyboard starts on the heading, and the heading's name is the heading and the four lines, so the announcement of where the keyboard is
         // says all of it, once (before, four lines announced at once as the window opened were each cut short by the next, and by the heading's own announcement). Its own words are
-        // the start of its name; the window's description holds the same words, and the eye sees a heading and four lines.
+        // the start of its name, and the eye sees a heading and four lines. It is in the screen reader's tree only there (issue #279): the window carries no description repeating it,
+        // and the panel of lines shows them to the eye but gives a reader no children, so reading the window through says the consent once, not three times.
         AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
-        AutomationProperties.SetHelpText(this, SetupNotice.Spoken);   // the whole of what is on show, as the window's description
         AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is read from the window, once, not again at every button
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
         AExact.Header = SetupNotice.ExactlyHeader;
@@ -73,5 +76,28 @@ public partial class SetupNoticeWindow : Window
     {
         base.OnSourceInitialized(e);
         if (Owner is null) { WindowStartupLocation = WindowStartupLocation.CenterScreen; }   // no window to centre over (it is in the tray)
+    }
+}
+
+/// <summary>
+/// A panel of lines whose words a screen reader is given elsewhere (issue #279): the setup notice names its heading with the question and every line, so the lines themselves are shown to the eye
+/// and left out of the tree a reader walks. Without this, reading the window through said each line twice: in the heading's name and as text of its own.
+/// </summary>
+public sealed class SaidByHeading : StackPanel
+{
+    /// <inheritdoc />
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    private sealed class Peer(SaidByHeading owner) : FrameworkElementAutomationPeer(owner)
+    {
+        protected override List<AutomationPeer>? GetChildrenCore() => null;   // the words are the heading's name
+
+        protected override bool IsControlElementCore() => false;
+
+        protected override bool IsContentElementCore() => false;
+
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
+
+        protected override string GetClassNameCore() => nameof(SaidByHeading);
     }
 }
