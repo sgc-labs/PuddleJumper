@@ -3,6 +3,7 @@
 using System.Runtime.CompilerServices;
 using Sgc.Shell;
 using Sgc.Shell.Design;
+using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
@@ -17,6 +18,8 @@ internal static class TestInit
     internal static void Init()
     {
         TextScale.Reader = () => 100;
+        ScrollAccess.TestScreenOf = ScreenLimits.ScreenOf;   // the screen a window out of sight is on, and, with SGC_EMULATE_SMALL_SCREEN=1, the runner's (Sgc.TestSupport's ScreenLimits)
+        ScreenLimits.MadeUpScreenInUse = () => ScrollAccess.MadeUpWorkAreaInUse;   // a window on a made-up screen can be as big as it
         BrandTheme.Reader = () => BrandMode.Light;   // and never on its theme: a window is drawn in the light set unless the test says otherwise
         BatteryPresence.Reader = () => true;   // nor on whether it has a battery: "Pause on battery" is there unless the test says the PC has none
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
