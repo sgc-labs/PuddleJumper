@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Runtime.CompilerServices;
+using System.Runtime.ExceptionServices;
 using System.Windows;
 using System.Windows.Input;
 
@@ -21,6 +22,7 @@ internal static class ModalOwner
         internal bool WasEnabled;
         internal object? Local = DependencyProperty.UnsetValue;   // what the content's own IsEnabled was set to before it was switched off (nothing, usually)
         internal IInputElement? Focus;
+        internal bool RestoreFocus;   // a hold was taken from this window itself, not only because it is open under another
     }
 
     private static readonly ConditionalWeakTable<Window, State> Held = [];
@@ -31,19 +33,29 @@ internal static class ModalOwner
 
     /// <summary>
     /// Switches the content of <paramref name="owner"/>, and of every other window of the app that is open under the same question, off until the returned object is disposed, which puts all of it back as it
-    /// was (and the keyboard where it was, when that is still somewhere it can be). Windows disables every window of a program under a dialog, not only its owner, and a screen reader reaches all of them:
+    /// was (and the keyboard where it was in the owner, when that is still somewhere it can be). Windows disables every window of a program under a dialog, not only its owner, and a screen reader reaches all of them:
     /// with Settings open and About shown over the main window, Settings' Cancel would otherwise close Settings under About. So the windows held are the owner's whole family (the window at the top of its
     /// owners, every window shown under that one, and any other visible window of the application), not only the owner. The window about to be shown is not visible yet, so it is never held.
-    /// Nothing happens for no owner. Holds nest, each window counting its own: a window comes back when the last hold on it is disposed, in whatever order they are.
+    /// Nothing happens for no owner. Holds nest, each window counting its own: a window comes back when the last hold on it is disposed, in whatever order they are. If putting one window back fails (a handler
+    /// of its own throws), every other is still put back before the first failure is passed on; if a hold fails part-way, the ones already taken are undone.
     /// </summary>
     /// <param name="owner">The window under the question, or null.</param>
     internal static IDisposable Hold(Window? owner)
     {
         if (owner is null) { return Nothing.Instance; }
+        owner.VerifyAccess();   // the application's windows are only read from their own thread
         List<Release> holds = [];
-        foreach (Window window in Family(owner))
+        try
         {
-            if (HoldOne(window) is { } release) { holds.Add(release); }
+            foreach (Window window in Family(owner))
+            {
+                if (HoldOne(window, isOwner: window == owner) is { } release) { holds.Add(release); }
+            }
+        }
+        catch
+        {
+            Everything.DisposeAll(holds, quietly: true);   // what was taken is given back; it is the failure to take that is told
+            throw;
         }
         return new Everything(holds);
     }
@@ -71,21 +83,30 @@ internal static class ModalOwner
         return family;
     }
 
-    private static Release? HoldOne(Window window)
+    private static Release? HoldOne(Window window, bool isOwner)
     {
         if (window.Content is not UIElement content) { return null; }
         State state = Held.GetOrCreateValue(window);
-        if (state.Holds++ == 0)
+        bool first = state.Holds++ == 0;
+        if (first)
         {
             state.WasEnabled = content.IsEnabled;
             state.Local = content.ReadLocalValue(UIElement.IsEnabledProperty);
             state.Focus = FocusManager.GetFocusedElement(window);   // a disabled control loses the keyboard; it is given back after
-            content.IsEnabled = false;
         }
-        return new Release(window, content, state);
+        state.RestoreFocus |= isOwner;
+        Release release = new(window, content, state);
+        if (!first) { return release; }
+        try { content.IsEnabled = false; }
+        catch
+        {
+            Everything.DisposeAll([release], quietly: true);   // a handler of the window's own threw: what was done is undone, and the count with it
+            throw;
+        }
+        return release;
     }
 
-    private sealed class Release(Window owner, UIElement content, State state) : IDisposable
+    private sealed class Release(Window window, UIElement content, State state) : IDisposable
     {
         private bool _done;
 
@@ -93,21 +114,47 @@ internal static class ModalOwner
         {
             if (_done) { return; }
             _done = true;
-            if (--state.Holds > 0) { return; }
-            // exactly what it was: no value of its own again when it had none (it may have been off only because the window above it was), else the one it had
-            if (ReferenceEquals(state.Local, DependencyProperty.UnsetValue)) { content.ClearValue(UIElement.IsEnabledProperty); } else { content.SetValue(UIElement.IsEnabledProperty, state.Local); }
-            if (state.WasEnabled && state.Focus is UIElement { IsVisible: true, IsEnabled: true } element && owner.IsVisible) { _ = element.Focus(); }
+            if (--state.Holds > 0) { return; }   // counted down first: whatever happens next, the window is no longer held
+            IInputElement? focus = state.Focus;
+            bool restore = state.RestoreFocus && state.WasEnabled;
+            object? local = state.Local;
             state.Focus = null;
             state.Local = DependencyProperty.UnsetValue;
+            state.RestoreFocus = false;
+            try
+            {
+                // exactly what it was: no value of its own again when it had none (it may have been off only because the window above it was), else the one it had
+                if (ReferenceEquals(local, DependencyProperty.UnsetValue)) { content.ClearValue(UIElement.IsEnabledProperty); } else { content.SetValue(UIElement.IsEnabledProperty, local); }
+            }
+            finally
+            {
+                // The keyboard goes back only in the window the question was asked from: a control's Focus() brings its window forward, so doing it for the others would make the main window (and a
+                // screen reader) take the front for a moment on every close. Another window keeps its own focus in itself, and gets the keyboard when it is next brought forward.
+                if (restore && focus is UIElement { IsVisible: true, IsEnabled: true } element && window.IsVisible)
+                {
+                    if (window.IsActive) { _ = element.Focus(); } else { FocusManager.SetFocusedElement(window, element); }
+                }
+            }
         }
     }
 
     /// <summary>Everything one <see cref="Hold"/> switched off, put back together (the last held is the first given back).</summary>
     private sealed class Everything(List<Release> releases) : IDisposable
     {
-        public void Dispose()
+        public void Dispose() => DisposeAll(releases, quietly: false);
+
+        /// <summary>Gives every hold back, each one tried whatever became of the others; then the first failure is passed on (or dropped, when <paramref name="quietly"/>).</summary>
+        internal static void DisposeAll(List<Release> releases, bool quietly)
         {
-            for (int i = releases.Count - 1; i >= 0; i--) { releases[i].Dispose(); }
+            ExceptionDispatchInfo? first = null;
+            for (int i = releases.Count - 1; i >= 0; i--)
+            {
+#pragma warning disable CA1031 // every release is attempted, and the first failure is passed on after the last
+                try { releases[i].Dispose(); }
+                catch (Exception e) { first ??= ExceptionDispatchInfo.Capture(e); }
+#pragma warning restore CA1031
+            }
+            if (!quietly) { first?.Throw(); }
         }
     }
 
