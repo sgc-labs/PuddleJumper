@@ -532,6 +532,53 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    /// <summary>The ways a read of this PC's services can be refused or fail, which the check of Tor answers with the warning for settings that could not be read.</summary>
+    public static TheoryData<Type> UnreadableTor() => new() { typeof(System.Security.SecurityException), typeof(UnauthorizedAccessException), typeof(System.IO.IOException) };
+
+    [Theory]
+    [MemberData(nameof(UnreadableTor))]
+    public void ATorCheckThatCannotReadThisPcGivesTheUnreadableWarningNotNone(Type failure)
+    {
+        Func<IReadOnlyList<TorService>> refused = () => throw (Exception)Activator.CreateInstance(failure)!;
+        string? warning = PjWindow.CheckTorOn(refused);
+        Assert.Equal(TorOnPc.UnreadableWarning, warning);
+        Assert.Equal(TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", null, "C:\\tor\\tor.exe")]), warning);   // the very warning the code gives for a torrc it could not read
+        Assert.Throws<InvalidOperationException>(() => PjWindow.CheckTorOn(() => throw new InvalidOperationException("a bug is not a refusal")));   // nothing else is taken for one
+        Assert.Null(PjWindow.CheckTorOn(() => []));                                                       // and a PC with no Tor still gets no warning
+        Assert.NotNull(PjWindow.CheckTorOn(() => [new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]));   // a bridge still gets its own
+    }
+
+    [Theory]
+    [MemberData(nameof(UnreadableTor))]
+    public void SetUpOnAPcWhoseServicesCannotBeReadAsksFirstAndGoesAheadOnYesInsteadOfSendingThePersonRoundAgain(Type failure) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        string? asked = null;
+        bool yes = false;
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            CheckTor = () => PjWindow.CheckTorOn(() => throw (Exception)Activator.CreateInstance(failure)!),
+            AskYesNo = t => { asked = t; return yes; },
+            ConfirmSetUp = () => true,
+            RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); },
+        };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(PjWindow.TorQuestion(TorOnPc.UnreadableWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
+        Assert.Equal(0, runs);                                                  // and a no sets nothing up
+        yes = true;
+        asked = null;
+        Click(w);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));                 // a yes goes ahead
+        Assert.NotNull(asked);
+        w.Close();
+    });
+
     [Fact]
     public void TheHelperIsToldOnlyWhenTheWarningWasAccepted()
     {

@@ -450,12 +450,20 @@ public partial class MainWindow : Window
     private bool _torAccepted;
 
     /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
-    internal Func<string?> CheckTor { get; set; } = () =>
+    internal Func<string?> CheckTor { get; set; } = () => CheckTorOn(() => new WindowsPcInventory().TorServices());
+
+    /// <summary>
+    /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning for Tor whose
+    /// settings could not be read (<see cref="TorOnPc.UnreadableWarning"/>), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
+    /// a null here sent the person round again and again ("Press Set up again").
+    /// </summary>
+    /// <param name="services">Reads the Tor services on this PC.</param>
+    internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
         try { return TorOnPc.Warning(new WindowsPcInventory().TorServices()); }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
         {
-            return null;   // the helper checks again, with administrator rights
+            return TorOnPc.UnreadableWarning;
         }
     };
 
