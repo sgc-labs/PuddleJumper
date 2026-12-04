@@ -74,7 +74,7 @@ Sharing is set up. `sc qc SgcSnowflake` should say `AUTO_START (DELAYED)` (set a
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
-| First seconds | Tooltip "Puddle Jumper - Checking…", ring, menu has no Start and no Settings | "Checking…", "It will be a moment.", no button | design 11.7, 11.1; `TrayModel` | |
+| First seconds | Tooltip "Puddle Jumper - Checking" (no full stop or ellipsis, as for every state), ring, menu has no Start and no Settings | "Checking…", "It will be a moment.", no button | design 11.7, 11.1; `TrayModel` | |
 | Until 3 min, no answer yet | Still "Checking…" (it asks every 30 s) | Service stopped: "Not running" with Start sharing at once, and Learn more says it may start by itself in a minute or two. Service starting: "Checking…", then "Sharing is not ready yet" with Start sharing once 15 s have passed since Puddle Jumper started (at its first look if it has run that long) | design 11.1 rows, 11.7; `ProxyStatus` | |
 | The service answers | Tooltip becomes the state's headline at the next ask (up to 30 s) | Within 5 s | design 11.1 | |
 | 3 min, still no answer | "Not running" and Start sharing in the menu at the next ask (up to about 3:30) | "Not running" | design 11.7; `SignInGrace` | |
@@ -134,6 +134,7 @@ The app reads `sc` output in English words: `STATE`, `START_TYPE`, `BINARY_PATH_
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text and tick grow with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", "Start when I sign in to Windows" with a tick, "Close Puddle Jumper" | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| With the tray menu already opened once, switch Windows from light to dark (Settings, Personalization, Colors, Choose your mode) and back, then right-click the tray icon | The menu is dark in dark and light in light, as the main window is, with no restart; in high contrast it wears Windows' colours | `ShellTrayIcon.RefreshLook`; #309 | |
 | Menu on a small or second screen | Fits and stays usable: not known, record | none | |
 | Hover the icon | "Puddle Jumper - " and the headline, at most 127 characters; drawn by Windows, so whether it grows: not known | `TrayModel.Fit`; design 11.7 | |
 | Narrator on the icon | Named by the current tooltip only, not two joined: seen in a VM's accessibility tree, Narrator not run | design 11.7 | |

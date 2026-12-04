@@ -208,12 +208,18 @@ internal static class AppLookHost
         FirstOpening(menu);
         Assert.True(CardColour(menu) == TokenColour(BrandMode.Light, "Brand.Card"), $"Light: the opened menu's card is {CardColour(menu)}");
         Step("Light: the menu is opened once and wears the light set");
-        Change(ref forced, BrandMode.Dark, w);
-        icon.SetMenu(Entries(), _ => { });
-        Assert.Same(menu, icon.Menu);   // the menu TrayHost shows next is this one
-        Color dark = TokenColour(BrandMode.Dark, "Brand.Card");
-        Assert.True(CardColour(menu) == dark, $"Dark: the tray menu opened before the change has the card {CardColour(menu)}, not the dark set's {dark}");
-        Step("Dark: the menu opened before the change wears the dark set");
+        // every change after it, both ways and through high contrast: the held menu (the one TrayHost shows next) wears each set as Windows enters it
+        foreach (BrandMode mode in new[] { BrandMode.Dark, BrandMode.Light, BrandMode.HighContrast, BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light })
+        {
+            Change(ref forced, mode, w);
+            icon.SetMenu(Entries(), _ => { });
+            Assert.Same(menu, icon.Menu);   // the menu TrayHost shows next is this one
+            Color want = TokenColour(mode, "Brand.Card");
+            Assert.True(CardColour(menu) == want, $"{mode}: the tray menu opened before the change has the card {CardColour(menu)}, not the set's {want}");
+            Color text = TokenColour(mode, "Brand.Text");
+            Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == text, $"{mode}: the tray menu's text did not follow the set");
+            Step($"{mode}: the menu opened before the change wears the set");
+        }
         forced.Dispose();
         w.Close();
     }
