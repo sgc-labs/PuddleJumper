@@ -9,6 +9,7 @@ using H.NotifyIcon.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
+using WindowsColours = (System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color);
 
 namespace PuddleJumper.App;
 
@@ -145,18 +146,31 @@ internal sealed class ShellTrayIcon : ITrayIcon
             MenuOpening?.Invoke();
         };
         // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
-        _following = BrandTheme.FollowWhile(null, _ => RefreshLook());
+        _following = BrandTheme.FollowWhile(null, RefreshLook);
     }
+
+    private BrandMode _lookedAt = BrandTheme.Current;
+    private WindowsColours _coloursLookedAt = BrandTheme.Sample();
+
+    /// <summary>How many times the menu's styles were put on again (a test counts them).</summary>
+    internal int Restyles { get; private set; }
 
     /// <summary>
     /// Makes the menu we hold look its colours up again (#309). A menu lives in a popup of its own, outside every window, so the application's swap of the colour set (which
     /// tells each open window) never reaches it, and it kept the colours of the set it was first opened in. Neither a change to its resources nor an invalidation reaches the
     /// brushes its template names, so its styles are put on again: that makes each template, and the brushes in it, anew from the set that is in. The menu stays the same
-    /// one, so it is never swapped under the person.
+    /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (#325): Windows reports many settings
+    /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. A colour that arrives late is still caught, as the follower
+    /// tells this again when the colours it holds moved.
     /// </summary>
-    internal void RefreshLook()
+    /// <param name="mode">The set Windows asks for now.</param>
+    internal void RefreshLook(BrandMode mode)
     {
+        WindowsColours colours = BrandTheme.Sample();
+        if (mode == _lookedAt && colours == _coloursLookedAt) { return; }
+        (_lookedAt, _coloursLookedAt) = (mode, colours);
         if (_icon.ContextMenu is not { } menu) { return; }
+        Restyles++;
         Restyle(menu, MenuStyle);
         foreach (FrameworkElement entry in menu.Items.OfType<FrameworkElement>())
         {

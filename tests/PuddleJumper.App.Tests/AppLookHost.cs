@@ -238,6 +238,24 @@ internal static class AppLookHost
             finally { menu.IsOpen = false; }
             Step($"{mode}: a menu that was open when Windows changed is still open and wears the set");
         }
+        // Windows reports many settings that move neither the set nor its colours, and again after each change: the menu's templates are made anew only when something moved (#325), so an open menu does not flicker.
+        menu.IsOpen = true;
+        try
+        {
+            int restyles = icon.Restyles;
+            Border card = Card(menu);
+            Change(ref forced, BrandMode.Light, w);   // the set it is in already (the last of the loop above): a report, nothing moved
+            BrandTheme.WindowsChanged();
+            Settle(w);
+            Assert.True(icon.Restyles == restyles, $"the menu was restyled {icon.Restyles - restyles} times by reports that changed nothing");
+            Assert.Same(card, Card(menu));
+            Change(ref forced, BrandMode.Dark, w);    // a real change: restyled once, and wears the set
+            Assert.True(icon.Restyles == restyles + 1, $"a change of set restyled the menu {icon.Restyles - restyles} times, not once");
+            Assert.True(CardColour(menu) == TokenColour(BrandMode.Dark, "Brand.Card"), "the menu did not wear the new set");
+            Assert.True(menu.IsOpen, "the open menu was closed");
+        }
+        finally { menu.IsOpen = false; }
+        Step("a report that moves nothing leaves the open menu alone, and a change restyles it once");
         forced.Dispose();
         w.Close();
     }
