@@ -9,6 +9,11 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # the shared library, a git submodule (docs/repo-split-plan.md): a new commit of it arrives as a pull request
+  - package-ecosystem: "gitsubmodule"
+    directory: "/"
+    schedule:
+      interval: "weekly"
   # the .NET projects' packages (issue #40), grouped so related updates arrive together
   - package-ecosystem: "nuget"
     directory: "/"

@@ -1,7 +1,7 @@
 # Third-party notices
 
-Chappa'ai, MALP and Puddle Jumper are free software under the GNU General Public License, version 3
-or later: see [LICENSE](LICENSE). Each also contains other people's work, under that work's own
+Puddle Jumper is free software under the GNU General Public License, version 3
+or later: see [LICENSE](LICENSE). It also contains other people's work, under that work's own
 licence. This file gives each part's name, version, copyright and licence, and the full licence
 text wherever the licence asks for it to be passed on.
 
@@ -21,17 +21,16 @@ shipped.
 
 ## Which app ships what
 
-| Part | Licence | Chappa'ai | MALP | Puddle Jumper |
-|---|---|---|---|---|
-| [.NET runtime and WPF](#net-runtime-and-wpf) | MIT | yes | yes | yes |
-| [System.Management, System.CodeDom](#systemmanagement-and-systemcodedom) (speed limits) | MIT | yes | yes | yes |
-| [H.NotifyIcon.Wpf](#hnotifyiconwpf) (tray icon) | MIT | yes | yes | yes |
-| [Velopack](#velopack) (installer and updates) | MIT | yes | yes | yes |
-| [Rust crates inside Velopack's programs](#rust-crates-inside-velopacks-programs) (installer) | MIT, ISC, BSD-3-Clause, Zlib, Unicode-3.0, Apache-2.0 and others | no | no | yes |
-| [TraceEvent](#traceevent) (traffic per app) | MIT | no | only if traffic per app is built | no |
-| [Snowflake proxy, Go and 39 Go modules](#snowflake-proxy-and-its-go-modules) | BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, 0BSD | yes | no | yes |
-| [Elevated launcher: Go](#elevated-launcher) | BSD-3-Clause | no | no | yes |
-| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | no | no | yes |
+| Part | Licence | Puddle Jumper |
+|---|---|---|
+| [.NET runtime and WPF](#net-runtime-and-wpf) | MIT | yes |
+| [System.Management, System.CodeDom](#systemmanagement-and-systemcodedom) (speed limits) | MIT | yes |
+| [H.NotifyIcon.Wpf](#hnotifyiconwpf) (tray icon) | MIT | yes |
+| [Velopack](#velopack) (installer and updates) | MIT | yes |
+| [Rust crates inside Velopack's programs](#rust-crates-inside-velopacks-programs) (installer) | MIT, ISC, BSD-3-Clause, Zlib, Unicode-3.0, Apache-2.0 and others | yes |
+| [Snowflake proxy, Go and 39 Go modules](#snowflake-proxy-and-its-go-modules) | BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, 0BSD | yes |
+| [Elevated launcher: Go](#elevated-launcher) | BSD-3-Clause | yes |
+| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |
 
 ## In all three apps
 
@@ -1301,41 +1300,6 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 </pre>
 
-## In MALP only
-
-### TraceEvent
-
-- **Version:** 4.0.2 (Microsoft.Diagnostics.Tracing.TraceEvent, from the PerfView repository)
-- **Copyright:** Copyright (c) .NET Foundation and Contributors
-- **Licence:** MIT
-- Shipped only if MALP's traffic per app is built. It needs a feasibility test first.
-
-<pre>
-The MIT License (MIT)
-
-Copyright (c) .NET Foundation and Contributors
-
-All rights reserved.
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-</pre>
-
 ## In Chappa'ai and Puddle Jumper
 
 ### Tor's country lists
@@ -2350,7 +2314,5 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   runtime packs: confirm they are under MIT (the .NET SDK's own folder carries Microsoft's ".NET
   Library" terms, not MIT), and pass on the runtime's THIRD-PARTY-NOTICES.TXT.
 - Velopack's Update.exe, its stub and the library the MSI uses are written in Rust: their crates are listed above (#199). The list is for Velopack 1.2.161 only: with any other version of Velopack, make it again (the steps are given with the list) and the test `PjVelopackNoticesTests` will fail until it matches.
-- TraceEvent's package may bring native support files from Microsoft under other terms: take only
-  what traffic per app needs, and check their terms.
 - A plain-text copy of this file beside each .exe, in the release zip. The Go part can already be
   made as plain text with `tools\Get-GoLicences.ps1 -Format Text`.

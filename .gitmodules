@@ -1,0 +1,3 @@
+[submodule "lib/sgc-shared"]
+	path = lib/sgc-shared
+	url = ../sgc-shared

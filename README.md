@@ -1,0 +1,61 @@
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-pj/lockup-animated.svg">
+    <img src="assets/logo-pj/lockup-light-animated.svg" alt="Puddle Jumper" width="320">
+  </picture>
+</h1>
+
+**Lend a little of your PC's internet to people whose own is censored.** Puddle Jumper is a Windows app for Snowflake, the
+Tor Project's volunteer network: while it is running, people in countries that block the open internet can connect to the Tor
+network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
+
+> Status: early development. Not released, and there is no download yet.
+
+Puddle Jumper is not made, endorsed or supported by the Tor Project.
+
+## What it does
+
+- **One button to set it up.** Press **Set up**; Windows asks for your permission. The app itself never runs as an administrator.
+- **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
+- **Pauses and limits.** How many people at once, data each month, speed, and pausing on battery.
+- **Keeps going in the background.** Sharing runs as its own Windows service under a low-privilege account, and carries on when
+  you close the window.
+- **One button to remove it**, with everything it set up.
+
+## What it shares, and with whom
+
+- The people you help can see your PC's network address. So can the Tor Project's servers it talks to, and two servers, one
+  run by Google and one by BlackBerry, that help it find that address. The websites the people visit see the address of a Tor
+  server, not yours.
+- What passes through is other people's data, on its way to the Tor Project's Snowflake server. Puddle Jumper does not show it
+  to you. Check your internet provider's terms, and whose connection it is, before you start.
+- No accounts and no analytics.
+
+Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).
+
+## Build and test
+
+Needs Windows, and the .NET SDK named in `global.json`. The shared library is a git submodule, so clone with it:
+
+```powershell
+git clone --recurse-submodules https://github.com/sgc-labs/PuddleJumper.git
+```
+```powershell
+dotnet build PuddleJumper.sln -c Release -warnaserror
+```
+
+In a clone you already have, run `git submodule update --init` first. The sharing program is in `snowflake` and is built
+separately with Go: see [docs/release-puddle-jumper.md](docs/release-puddle-jumper.md).
+
+## Taking part
+
+[CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (private, please).
+
+## Licence
+
+Free software under the GNU General Public License, version 3 or later (GPL-3.0-or-later): see [LICENSE](LICENSE). It comes
+with no warranty. The software it uses, and under which licences, is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+The licence covers the code. The name Puddle Jumper and its logo say who made this app: if you pass on a changed version,
+please give it a name and logo of its own. Tor and Snowflake are names the Tor Project uses for its own software; no Tor or
+Snowflake logo is used here.

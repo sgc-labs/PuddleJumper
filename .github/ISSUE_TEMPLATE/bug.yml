@@ -1,0 +1,29 @@
+name: Something is wrong
+description: A problem you met using Puddle Jumper
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: "Please do not put anything private here. For a security problem use the Security tab instead (see SECURITY.md)."
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown in the app's About window.
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version
+      description: For example Windows 11 24H2.
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: textarea
+    id: record
+    attributes:
+      label: Record for troubleshooting
+      description: "About can save a text file of what Puddle Jumper changed on this PC, with no folder, account or computer names or addresses in it. Paste its text here if you have it."
