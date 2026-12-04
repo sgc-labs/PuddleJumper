@@ -13,9 +13,9 @@ Start Narrator (Win+Ctrl+Enter), open Puddle Jumper, press Settings.
 | Open Settings | Keyboard is on the "Limit people at once" switch | design 11.2; `WindowAccessTests` (first choice) | |
 | Press Space on it, then Tab | It toggles; the number box beside it is on or off to match; Tab skips boxes whose switch is off | `SettingsWindow.xaml` (the switches are check boxes with the Toggle pattern); `WindowAccessTests.TabVisitsTheSettings...` | |
 | Listen to the switch's role and state | Name "Limit people at once", help "When on, you can set the most people at once." Role and on/off words Narrator uses: not known, record them | `SettingsWindow.xaml` line 41 | |
-| Tab to a number box, then to its (i) | Box: "Limit people at once, how many", help "A whole number from 1 to 200." (i): "About limiting people at once", help "Shows or hides a note about this setting."; Enter or Space opens the note and the state changes to expanded; what Narrator says for that: not known | `SettingsWindow.xaml` lines 44-47, `.cs` line 54; design 11.2 | |
-| Switch on "Limit data each month" and "Spread it across the month" | "That is ..." line appears under it and is said when it appears; whether it is said once: not known | design 11.2 table, `LiveRegion.Say` | |
-| With "Limit people at once" on, type 0 in people and press Save | The problem is said, the keyboard is on the people box; the message is the first line of the strip and in view | design 11.2; `WindowAccessTests.AnErrorInSettingsIsAnnounced...` | |
+| Tab to a number box, then to its (i) | Box: "Limit people at once, how many", help "A whole number from 1 to 200." (i): "About limiting people at once", help "Shows or hides a note about this setting."; Space opens the note and the state changes to expanded (it is a toggle button, and the tests press it with Space only; the code does not make Enter press it, as it does for the setup notice's two buttons, so whether Enter opens it: not known, record what you see); what Narrator says for that: not known | `SettingsWindow.xaml` lines 43-47, `.cs` line 54; design 11.2; `SettingsWindowTests` (the glyph's keys) | |
+| Switch on "Limit data each month" and "Spread it across the month" | A line appears under "Spread it across the month": "That is {the share}. When that much is used, it stops until midnight.", or with no amount typed yet "After a thirtieth of the monthly amount is used, it stops until midnight."; it is announced when the switch is ticked (`LiveRegion.Announce`); whether it is said once: not known | design 11.2 table; `SettingsWindow.xaml.cs` line 84 | |
+| With "Limit people at once" on, type 0 in people and press Save | The problem "Choose between 1 and 200 people at once, or turn the limit off." is said, the keyboard is on the people box with the 0 selected; the message is the first line of the strip and in view | design 11.2; `WindowAccessTests.AnErrorInSettingsIsAnnounced...` | |
 
 ## 2. Narrator: the setup notice
 
@@ -23,19 +23,19 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Window opens | Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up Puddle Jumper?": not known | design 11.3 and rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
+| Window opens | Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up Puddle Jumper?": not known | design 11.3 and section 10, rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
 | Press Enter at once | Nothing happens (neither button is the default) | design 11.3; `PjSetupNoticeTests.TheKeyboardStartsOnTheQuestion...` | |
-| Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not set up Puddle Jumper. Nothing is changed."), then Set up ("Sets up Puddle Jumper. Windows asks for your permission next.") | design 11.3 | |
+| Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not set up Puddle Jumper. Nothing is changed."), then Set up ("Sets up Puddle Jumper. Windows asks for your permission next."). On a screen so small that the text scrolls, the scrolling text is also a stop ("What setting up Puddle Jumper means, scrolling text"); where it falls in the order here is not tested: record | design 11.3; `PjSetupNoticeTests` (Tab reaches Set up); `SetupNoticeWindow.xaml.cs` line 48 | |
 | Enter or Space on "Exactly what is shared" | It opens; it does not press Set up | `PjSetupNoticeTests.EnterAndSpaceOnTheDisclosure...` | |
-| Count what Narrator says on open | One announcement, not several cutting each other off: tested as one event; what is heard: not known | design rule 7 | |
+| Count what Narrator says on open | One announcement, not several cutting each other off: tested as one event; what is heard: not known | design section 10, rule 7 | |
 
 ## 3. Narrator: About
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Open About | Keyboard is on Close; Enter or Esc closes | `WindowAccessTests.TabVisitsTheAboutWindowTopToBottomAndEndsOnClose`, `EnterAndEscBothCloseTheAboutWindow` | |
-| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Legal and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
-| Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (Design 11.5 still says Licence keeps a longer name: the code, commit `842fc2b`, does not.) | `AboutWindow.xaml` lines 38-50 | |
+| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
+| Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (commit `842fc2b` made the names the labels; design 11.5 says the same.) | `AboutWindow.xaml` lines 39-50 | |
 | Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
 | Logo | Named "Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it", heard once | `AboutWindow.xaml` line 27 | |
 
@@ -49,10 +49,10 @@ Windows Settings > Accessibility > Text size (the slider goes 100 to 225). Colou
 | Main window | Emblem no bigger than 156 px; the figures start in view; the window scrolls only for what is below them; the scroller is a Tab stop only when it scrolls; the one footer button is reachable | design 11.1, 11.9; `ScrollAccess` | |
 | Settings, all six (i) notes open, then cause a message | Newest message first in the strip and in view; the choices keep at least 200 units; nothing cut off; sub-rows start under their switch's words | design 11.2 | |
 | About with the small print open; setup notice with "Exactly what is shared" open; a question (Remove sharing but keep the app..., then Keep it) | Close or the buttons stay in view; opening never pushes them off the screen | design 11.5, 11.6, 11.9 | |
-| A long figure (a big total) | Shrinks to half its size, then is cut with an ellipsis; the tooltip shows the whole figure, by pointer and by keyboard | commits `c493f1c`, `51b8599` (not in the design text) | |
+| A long figure (a big total) | Shrinks to half its size, then is cut with an ellipsis; the tooltip shows the whole figure, by pointer and by keyboard | design 9 (Stat tile row); commits `c493f1c`, `51b8599` | |
 | Dark: switch Windows to dark with a window open | The window follows without a restart; the band is the same dark in both | design 3, 15; commit `97b988d` | |
 | High contrast: switch on and off with windows open | Colours are Windows'; the four states differ by shape and word only; quiet buttons (Licence, Delete logs, the removals, Settings, About) have an edge; text not dimmed; the title bar follows | design 3 (High contrast), 12 | |
-| Windows' own boxes (the permission prompt, the tray notification) | Not ours: whether Windows grows them: not known, record | README and release notes 0.9.0 (text size: not covered) | |
+| Windows' own boxes (the permission question, the box for saving a record, the tray notification) | Not ours: whether Windows grows them: not known, record | README text-size bullet and release notes 0.9.0 (they say Windows' own permission question, save box and tray notification are not covered) | |
 
 ## 5. A second monitor and mixed DPI
 
@@ -61,7 +61,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Open each window on the first screen, drag it to the second | Drawn at the second screen's scale, not stretched | README (per-monitor aware, manifest) | |
-| A window taller than the second screen's usable area | Held to that screen (92% of its area at big text), moved up so its footer is in view; raised again when dragged back to the bigger one | design 11.9; `ScreenFollowerTests` (area injected: the real lookup is untested) | |
+| A window taller than the second screen's usable area | Held to that screen (92% of its area at big text), moved up so its footer is in view; raised again when dragged back to the bigger one | design 11.9; `ScreenFollowerTests` (the area is injected; the real lookup is tested on the main screen only, `TheWindowsUsableAreaComesFromTheScreenItsHandleIsOnNotFromAMadeUpOne`, so a second screen and mixed DPI are untested) | |
 | Drag, then let go | Nothing resizes under the hand while dragging; the size you chose is not taken back on letting go | design 11.9 | |
 | Minimise, move the taskbar or change the display scale, restore | Fits the screen it is on when shown again | design 11.9 | |
 | Open About with the small print open on the second screen | Close stays in view | design 11.5; `ScrollAccess.KeepInView` | |
@@ -94,7 +94,7 @@ Do it during the boot of check 6: when the window offers Start sharing and `Get-
 
 ## 8. Upgrade with the app open
 
-Install one build, open Puddle Jumper and Settings, then install a newer build over it without closing them (a test build; `docs\packaging-puddle-jumper.md` has how the VM did it).
+Install one build, open Puddle Jumper and Settings, then install a newer build over it without closing them (a test build; `docs\packaging-puddle-jumper.md`, "What the virtual machine run showed", says only that an upgrade to a test 0.9.1 was done silently and by hand with the app open, and gives no steps).
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
@@ -131,7 +131,7 @@ The app reads `sc` output in English words: `STATE`, `START_TYPE`, `BINARY_PATH_
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text and tick grow with the size; entries: Open, the state's one action, Settings (not while Checking), About, Start when I sign in, Close | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text and tick grow with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", "Start when I sign in to Windows" with a tick, "Close Puddle Jumper" | design 11.7; `TrayModel`; commit `2d9f56a` | |
 | Menu on a small or second screen | Fits and stays usable: not known, record | none | |
 | Hover the icon | "Puddle Jumper - " and the headline, at most 127 characters; drawn by Windows, so whether it grows: not known | `TrayModel.Fit`; design 11.7 | |
 | Narrator on the icon | Named by the current tooltip only, not two joined: seen in a VM's accessibility tree, Narrator not run | design 11.7 | |
