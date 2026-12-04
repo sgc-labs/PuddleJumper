@@ -273,7 +273,11 @@ public sealed class ConfirmWindowTests
             Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
             string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said
             Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
+            Assert.Contains("its own files and totals are deleted, not yours", app.Line, StringComparison.Ordinal);
         }
+        // #293: "its files" could be read as the person's own files; the line says whose (the removal deletes the service, its record of what happens, its speed limit
+        // and its own folder, SnowflakeRemove, and the app's own install folder: nothing of the person's)
+        Assert.Contains("its own files and totals are deleted, not yours", remove.Line, StringComparison.Ordinal);
 
         ConfirmCopy logs = ConfirmCopy.Known(SettingsWindow.DeleteLogsQuestion, "Keep what is there") ?? throw new InvalidOperationException();
         Assert.Equal("Delete the logs?", logs.Question);

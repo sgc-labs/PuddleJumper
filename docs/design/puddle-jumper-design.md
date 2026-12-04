@@ -252,7 +252,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 90 | 88 | the same |
 | Setup notice | 90 | 90 | "Exactly what is shared" (the full account, 187 words) |
 | About | 54 | 54 | "Legal, and what is shared" (153 words, including what Snowflake is) |
-| Remove sharing question | 28 | 23 | Learn more (32 words); the other questions have their own budgets, below |
+| Remove sharing question | 28 | 26 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
 | Progress: failed | 24 | 8 to 24 | a reason of more than 13 words is shown as a short line of at most 13 words that says whether anything was changed and what to do next, and the whole of it is behind Learn more (up to about 35 words); one reason is shown whole however long (below) |
@@ -264,9 +264,9 @@ The questions each have a budget of their own, counted in the real window (the q
 
 | Question | On show | Behind Learn more |
 |---|---|---|
-| Remove sharing | 23 | 32 |
-| Remove Puddle Jumper, the app's own package | 32 | 42 |
-| Remove Puddle Jumper, Windows' list of installed apps | 42 | 40 |
+| Remove sharing | 26 | 32 |
+| Remove Puddle Jumper, the app's own package | 35 | 42 |
+| Remove Puddle Jumper, Windows' list of installed apps | 45 | 40 |
 | Delete the logs (the button) | 31 | 21 |
 | Delete the logs (while turning logs off) | 33 | 21 |
 | Update the list of countries, or add it | 30 | 17 |
@@ -513,8 +513,8 @@ Behind "Legal, and what is shared": the copyright and no-warranty line, the "Peo
 | Puddle Jumper                              - [] x   |
 +----------------------------------------------------+
 |  Remove sharing from this PC?                       |  <- Title
-|  Anyone using it is disconnected, and its files and |
-|  totals are deleted.                                |
+|  Anyone using it is disconnected, and its own files |
+|  and totals are deleted, not yours.                 |
 |  Learn more v                                       |  <- closed
 +----------------------------------------------------+
 |                    [ Remove sharing ] [ Keep it ]   |  <- the safe one is the main button
@@ -525,14 +525,14 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 
 | Dialog | Question | Line | Learn more | Buttons |
 |---|---|---|---|---|
-| Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
-| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its files and totals are deleted. | If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
+| Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its own files and totals are deleted, not yours. | If the Midway app set this up, it is removed for Midway too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
+| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its own files and totals are deleted, not yours. | If the Midway app set sharing up, it is removed for Midway too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
 | Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it.) | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
 | Update the country lists | Update the list of countries? | If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected. | It adds or updates the list of countries used for counts. Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The others keep the facts of the existing confirmations (what happens, that Windows asks) and say more than before where a person needs it (Delete logs went from about 10 words on show to about 30), so each has a word budget of its own in section 10; the application phase checked each against the existing wording.
 
-As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says), and both say on the line that anyone using it is disconnected and that its files and totals are deleted; Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing); the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a changed number of people at once, and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
+As applied (#230), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says), and both say on the line that anyone using it is disconnected and that its own files and totals are deleted, not the person's (#293); Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing); the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a changed number of people at once, and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
 
 ### 11.7 Tray menu, tooltip and notifications
 
