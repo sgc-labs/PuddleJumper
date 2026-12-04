@@ -89,7 +89,9 @@ public sealed class SnowflakeServiceCommandsTests
     [Theory]
     [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n\r\n", 1060, true)]
     [InlineData(1060, "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\r\n\r\n", 1060, true)]
-    [InlineData(1060, "[SC] OpenService ÉCHEC 1060 :\r\n\r\n", 1060, true)]   // the words in another language, and a space before the colon
+    [InlineData(1060, "[SC] OpenService \u00C9CHEC 1060 :\r\n\r\n", 1060, true)]   // the words in another language, and a space before the colon
+    [InlineData(1060, "[SC] OpenService FAILED 1060\u00A0:\r\n", 1060, true)]
+    [InlineData(1060, "[SC] OpenService FAILED 1060\uFF1A\r\n", 1060, true)]
     [InlineData(1072, "[SC] DeleteService FAILED 1072:\r\n\r\nThe specified service has been marked for deletion.\r\n", 1072, true)]
     [InlineData(1060, "", 1060, false)]   // ended early: nothing printed
     [InlineData(1072, "", 1072, false)]
