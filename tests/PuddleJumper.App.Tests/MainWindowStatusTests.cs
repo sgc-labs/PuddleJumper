@@ -331,6 +331,70 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void ALookBegunBeforeTheUpdateFinishedIsNotTheLastWordTheUpdateLooksAgain() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpdateReady;
+        TaskCompletionSource<SharingProgramState> slow = new();   // a look begun as the window came back on screen, before the update: it read the old program
+        int reads = 0, runs = 0;
+        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
+        w.ReadSharingProgram = _ => ++reads == 2 ? slow.Task : Task.FromResult(state);
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Task stale = w.CheckSharingAsync();                       // still looking
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => runs == 1));
+        slow.SetResult(SharingProgramState.UpdateReady);          // what it read before the update
+        Wait(stale);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(3, reads);                                   // looked again after it
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.Equal(PjWindow.SharingUpToDate, w.AHero.Line);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheUpdateLineIsSaidWhenItAppearsOrChangesNotAgainAtEachLook() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpdateReady;
+        PjWindow w = Updating(() => state);
+        w.Apply(Reading(), Taken);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            Wait(w.CheckSharingAsync());
+            Assert.Single(said, e => e == w.AUpdateText);         // it appeared: said
+            for (int i = 0; i < 3; i++) { Wait(w.CheckSharingAsync()); }   // the window minimised and restored three times
+            Assert.Single(said, e => e == w.AUpdateText);         // the same line: not said again
+            state = SharingProgramState.NeedsRepair;
+            Wait(w.CheckSharingAsync());
+            Assert.Equal(2, said.Count(e => e == w.AUpdateText)); // it changed: said
+            state = SharingProgramState.Unknown;
+            Wait(w.CheckSharingAsync());
+            state = SharingProgramState.NeedsRepair;
+            Wait(w.CheckSharingAsync());
+            Assert.Equal(3, said.Count(e => e == w.AUpdateText)); // gone and back, with the same words: said again, since it appeared again
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUpdateCutShortSaysSharingCannotStartUntilItIsFinished() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.NeedsRepair;
+        PjWindow w = Updating(() => state);
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.StartsWith("Sharing cannot start", w.AUpdateText.Text, StringComparison.Ordinal);   // what it means for the person, on the line itself
+        string help = System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow);
+        Assert.Contains("Sharing cannot start until it is finished.", help, StringComparison.Ordinal);
+        Assert.DoesNotContain("newer sharing program", help, StringComparison.Ordinal);            // not the help of an update that is merely ready
+        state = SharingProgramState.UpdateReady;
+        Wait(w.CheckSharingAsync());
+        Assert.Equal(PjWindow.SharingUpdateHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
+        w.Close();
+    });
+
+    [Fact]
     public void NotNowChangesNothingAndAFailedUpdateKeepsTheButtonAndSaysSo() => Sta.Run(() =>
     {
         int runs = 0;

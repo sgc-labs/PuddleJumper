@@ -55,6 +55,7 @@ public partial class MainWindow : Window
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
         AHeader.Mark = NewMark();
+        AutomationProperties.SetHelpText(AUpdateNow, SharingUpdateHelp);   // until a look says which of the two it is
         AskYesNo = AskInWindow;
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
@@ -664,10 +665,10 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>The failure note said as number <paramref name="kept"/> stays for <see cref="FailureNoteFor"/> from now, unless another note has taken its place.</summary>
     /// <summary>Until when the note on the line stays (<see cref="DateTimeOffset.MaxValue"/> while it waits for the progress window to close); a test waits on it.</summary>
     internal DateTimeOffset NoteUntil => _noteUntil;
 
+    /// <summary>The failure note said as number <paramref name="kept"/> stays for <see cref="FailureNoteFor"/> from now, unless another note has taken its place.</summary>
     private void KeepFailureFor(int kept)
     {
         if (kept == _noteNumber && _note.Length > 0) { _noteUntil = DateTimeOffset.Now + FailureNoteFor; }
@@ -790,14 +791,20 @@ public partial class MainWindow : Window
     /// <summary>What the main window says while the sharing program in use can be replaced by the one that comes with this version: a line; the cost is in the question.</summary>
     internal const string SharingUpdateLine = "A newer version of sharing is ready.";
 
-    /// <summary>What it says while an update of the sharing program was cut short (sharing cannot start until it is finished).</summary>
-    internal const string SharingRepairLine = "An update of sharing was cut short.";
+    /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
+    internal const string SharingRepairLine = "Sharing cannot start: its update was cut short.";
+
+    /// <summary>What the Update sharing button does while a newer sharing program is ready (a screen reader's help text).</summary>
+    internal const string SharingUpdateHelp = "Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission.";
+
+    /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
+    internal const string SharingRepairHelp = "Finishes the update of the sharing program that was cut short. Sharing cannot start until it is finished. Asks you to confirm, and Windows asks your permission.";
 
     /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
     internal const string SharingUpToDate = "Sharing is up to date.";
 
     private SharingProgramState _sharing = SharingProgramState.Unknown;
-    private bool _checkingSharing;
+    private Task? _sharingCheck;
 
     /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = cancel =>
@@ -819,27 +826,42 @@ public partial class MainWindow : Window
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(sid ?? string.Empty), cancel);
     }
 
-    /// <summary>Looks at the sharing program in use, and shows the line and the button while an update is ready or one was cut short, and nothing otherwise.</summary>
-    internal async Task CheckSharingAsync()
+    /// <summary>Looks at the sharing program in use, and shows the line and the button while an update is ready or one was cut short, and nothing otherwise. A look already under way is the one waited for.</summary>
+    internal Task CheckSharingAsync() => _sharingCheck is { IsCompleted: false } running ? running : _sharingCheck = LookAtSharingAsync();
+
+    /// <summary>
+    /// A fresh look, after any look already under way: that one may have read the program before a change (an update that just finished), so its answer is not the last word.
+    /// </summary>
+    private async Task LookAgainAtSharingAsync()
     {
-        if (_checkingSharing) { return; }
-        _checkingSharing = true;
+        if (_sharingCheck is { IsCompleted: false } running) { await running; }
+        await CheckSharingAsync();
+    }
+
+    private async Task LookAtSharingAsync()
+    {
         SharingProgramState state;
         try { state = await ReadSharingProgram(_closed); }
         catch (OperationCanceledException) { return; }   // the window was closed while it looked
         catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
-        finally { _checkingSharing = false; }
         if (_closed.IsCancellationRequested) { return; }
         ShowSharingUpdate(state);
     }
 
     private void ShowSharingUpdate(SharingProgramState state)
     {
+        bool appears = AUpdate.Visibility != Visibility.Visible;
         _sharing = state;
         bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
         bool focused = AUpdateNow.IsKeyboardFocused;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
-        if (offer) { LiveRegion.Say(AUpdateText, state == SharingProgramState.NeedsRepair ? SharingRepairLine : SharingUpdateLine); }
+        if (offer)
+        {
+            bool repair = state == SharingProgramState.NeedsRepair;
+            AutomationProperties.SetHelpText(AUpdateNow, repair ? SharingRepairHelp : SharingUpdateHelp);
+            // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
+            LiveRegion.Say(AUpdateText, repair ? SharingRepairLine : SharingUpdateLine, always: appears);
+        }
         else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
     }
 
@@ -864,7 +886,7 @@ public partial class MainWindow : Window
             ElevatedOutcome outcome = await RunUpdate(_closed);
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
-            await CheckSharingAsync();   // looked at again, not assumed
+            await LookAgainAtSharingAsync();   // looked at again, not assumed: a look begun before the update finished is not the answer
             if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
             await AskAsync(waitIfBusy: true);
         }
