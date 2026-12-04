@@ -36,7 +36,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AServiceWindowsSaysIsStoppedEndsTheGraceAtOnceAndOneThatIsNotStoppedKeepsIt()
     {
-        // The person opened Puddle Jumper by hand while sharing is installed but stopped: no answer is coming by itself, so "Checking" would be false (#274).
+        // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false (#274).
         ProxyStatus stopped = new();
         stopped.NoteStopped(true);
         ProxyView v = stopped.Observe(null, T.AddSeconds(1))!;
@@ -65,7 +65,7 @@ public sealed class ProxyStatusTests
         Assert.Null(s.Observe(null, T, forWindow: true));                              // the first look: checking
         Assert.Null(s.Observe(null, T.AddSeconds(14), forWindow: true));
         ProxyView v = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
-        Assert.Equal("Sharing is not answering yet", v.Summary.Headline);
+        Assert.Equal("Sharing is not ready yet", v.Summary.Headline);
         Assert.Equal(ControlAction.Start, v.Action);                                    // the button the person was missing
         Assert.Null(v.Reading);
         Assert.Equal(TimeSpan.FromSeconds(15), ProxyStatus.WindowPatience);
@@ -171,6 +171,90 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.Start, gone.Action);
         s.Show(Running(), T.AddSeconds(40));
         Assert.Equal("Not running", s.Show(null, T.AddSeconds(50)).Summary.Headline);   // an answer ended that start's story
+    }
+
+    [Fact]
+    public void AStartPressedWhileTheServiceIsStillStartingStaysStartingUpPastThirtySecondsForAsLongAsWindowsSaysItIsUp()
+    {
+        // sc start on a service that is already starting returns 1056, which counts as done: the press is accepted and the service can take longer than 30 seconds to answer.
+        ProxyStatus s = new();
+        s.NoteStartAccepted(T);
+        s.NoteStopped(false);                                            // Windows, after the press: START_PENDING (or RUNNING)
+        Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(31))!.Summary.Headline);
+        Assert.Equal(ControlAction.None, s.Current!.Action);
+        Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
+        ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
+        Assert.Equal("Did not stay on", gone.Summary.Headline);         // up for three minutes and still silent: it did not come up
+        Assert.Equal(ControlAction.Start, gone.Action);
+        Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.StartPatience);
+    }
+
+    [Fact]
+    public void AStartPressedThatWindowsSaysIsStoppedAgainOrNeverAnsweredAboutIsDidNotStayOnAtThirtySeconds()
+    {
+        ProxyStatus stopped = new();
+        stopped.NoteStartAccepted(T);
+        stopped.NoteStopped(false);
+        stopped.NoteStopped(true);                                       // it started and stopped again
+        Assert.Equal("Did not stay on", stopped.Observe(null, T.AddSeconds(31))!.Summary.Headline);
+        ProxyStatus asked = new();
+        asked.NoteStopped(false);                                        // what Windows said BEFORE the press is not an answer to it
+        asked.NoteStartAccepted(T);
+        Assert.Equal("Did not stay on", asked.Observe(null, T.AddSeconds(31))!.Summary.Headline);   // (the tray never asks Windows: thirty seconds)
+    }
+
+    [Fact]
+    public void ANotRunningShownForAStoppedServiceIsReplacedAtTheNextAnswerOnceWindowsSaysItIsNotStoppedAndNotLeftUp()
+    {
+        // A service set to start after Windows does reads as stopped until its delay is over: "Not running" must not stay up while it starts.
+        foreach (bool forWindow in new[] { true, false })
+        {
+            ProxyStatus s = new();
+            s.NoteStopped(true);
+            Assert.Equal("Not running", s.Observe(null, T.AddSeconds(2), forWindow)!.Summary.Headline);
+            s.NoteStopped(false);                                          // the next query: starting
+            ProxyView v = s.Observe(null, T.AddSeconds(7), forWindow)!;
+            Assert.Equal("Checking…", v.Summary.Headline);
+            Assert.Equal(ControlAction.None, v.Action);
+            Assert.Null(s.Observe(null, T.AddSeconds(12), forWindow));    // and then what is shown stays
+        }
+        ProxyStatus patient = new();
+        patient.NoteStopped(true);
+        _ = patient.Observe(null, T.AddSeconds(2), forWindow: true);
+        patient.NoteStopped(false);
+        Assert.Equal("Sharing is not ready yet", patient.Observe(null, T.AddSeconds(20), forWindow: true)!.Summary.Headline);
+    }
+
+    [Fact]
+    public void TheTraysNotRunningForAStoppedServiceIsReplacedInTheSharedCurrentToo()
+    {
+        ProxyStatus s = new();
+        s.NoteStopped(true);
+        _ = s.Observe(null, T.AddSeconds(2));                              // the tray's poll
+        s.NoteStopped(false);                                              // the window's probe, later
+        _ = s.Observe(null, T.AddSeconds(7));
+        Assert.Equal("Checking…", s.Current!.Summary.Headline);
+    }
+
+    [Fact]
+    public void AStoppedServiceInTheFirstMinutesSaysSharingMayStillStartByItselfAndAfterThemItDoesNot()
+    {
+        ProxyStatus early = new();
+        early.NoteStopped(true);
+        SnowflakeSummary a = early.Observe(null, T.AddSeconds(1))!.Summary;
+        Assert.Equal("Not running", a.Headline);
+        Assert.Contains("may start by itself", a.More, StringComparison.Ordinal);   // a delayed-start service reads as stopped until its delay is over
+        Assert.Contains("Start sharing starts it now", a.More, StringComparison.Ordinal);
+        ProxyStatus late = new();
+        late.NoteStopped(true);
+        _ = late.Observe(null, T.AddSeconds(-1));                          // the clock starts here
+        SnowflakeSummary b = late.Observe(null, T + ProxyStatus.SignInGrace)!.Summary;
+        Assert.Equal("Not running", b.Headline);
+        Assert.DoesNotContain("by itself", b.More, StringComparison.Ordinal);       // Puddle Jumper has been up for the whole delay: nothing is coming
+        ProxyStatus pressed = new();
+        pressed.NoteStartAccepted(T);
+        pressed.NoteStopped(true);
+        Assert.DoesNotContain("by itself", pressed.Show(null, T.AddSeconds(40)).Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]

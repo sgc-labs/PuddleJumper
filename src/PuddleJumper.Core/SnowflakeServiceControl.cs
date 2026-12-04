@@ -73,9 +73,12 @@ public static partial class SnowflakeServiceControl
     /// exist, anything else when that could not be told. A stopped service answers the query with success, so the state is read from what it prints
     /// (the same reading the setup uses). If it cannot be read, the service counts as not stopped, which leaves the first minutes of grace as they were.
     /// </summary>
-    public static async Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default)
+    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(RunAsync, service, cancel);
+
+    /// <summary>The probe with what runs sc.exe swapped (a test gives it the output a stopped, a starting and a missing service print, so the mapping itself is tested).</summary>
+    internal static async Task<ControlResult> ProbeAsync(Func<string, string, CancellationToken, Task<(ControlResult Result, string Output)>> run, string service, CancellationToken cancel)
     {
-        (ControlResult result, string output) = await RunAsync("query", service, cancel).ConfigureAwait(false);
+        (ControlResult result, string output) = await run("query", service, cancel).ConfigureAwait(false);
         return result == ControlResult.Done && IsStopped(output) ? ControlResult.NotRunning : result;
     }
 

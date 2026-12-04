@@ -86,9 +86,10 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Checking…", w.AHero.Headline);
         pass(TimeSpan.FromSeconds(10));                                            // twenty seconds on
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
-        Assert.Equal("After Windows starts it can take minutes.", w.AHero.Line);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
+        Assert.Equal("Wait a minute, or press Start sharing.", w.AHero.Line);
         Assert.Equal("Start sharing", w.AAction.Content);                          // the button the person was missing
+        Assert.Contains((string)w.AAction.Content, w.AHero.Line, StringComparison.Ordinal);   // and the line names it by the name it has
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
@@ -100,6 +101,79 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void StartSharingPressedWhileTheServiceIsStillStartingIsNotFollowedByDidNotStayOnThirtySecondsLaterAndIsAfterThreeMinutesOrWhenWindowsSaysItStopped() => Sta.Run(() =>
+    {
+        (PjWindow w, Func<DateTimeOffset> now, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: START_PENDING or RUNNING, yet nothing answers
+        Poll(w);
+        pass(TimeSpan.FromSeconds(20));
+        Poll(w);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
+        int asked = 0;
+        w.Probe = _ => { asked++; return Task.FromResult(ControlResult.Done); };
+        w.NoteStartPressed(now());                                      // sc start said 1056 (already starting): accepted
+        pass(TimeSpan.FromSeconds(5));
+        Poll(w);                                                        // Windows is asked at once after a press, not thirty seconds on
+        Assert.Equal(1, asked);
+        Assert.Equal("Starting up", w.AHero.Headline);
+        pass(TimeSpan.FromSeconds(40));                                 // past the thirty seconds that used to end it
+        Poll(w);
+        Assert.Equal("Starting up", w.AHero.Headline);
+        Assert.NotEqual("Did not stay on", w.AHero.Headline);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);
+        pass(TimeSpan.FromMinutes(3));
+        Poll(w);
+        Assert.Equal("Did not stay on", w.AHero.Headline);              // up for three minutes and silent: it did not come up
+        Assert.Equal("Start sharing", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void StartSharingPressedAndThenStoppedAgainSaysDidNotStayOnAtThirtySecondsWithoutWaitingForTheLongerPatience() => Sta.Run(() =>
+    {
+        (PjWindow w, Func<DateTimeOffset> now, Action<TimeSpan> pass) = Polling(ControlResult.Done);
+        Poll(w);
+        w.NoteStartPressed(now());
+        w.Probe = _ => Task.FromResult(ControlResult.NotRunning);       // it started and stopped again
+        pass(TimeSpan.FromSeconds(31));
+        Poll(w);
+        Assert.Equal("Did not stay on", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void ANotRunningForAStoppedServiceGoesAtTheNextPollOnceWindowsSaysItIsStartingAndAGoodAnswerReplacesItAtOnce() => Sta.Run(() =>
+    {
+        SnowflakeReading? answer = null;
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.NotRunning, answer: () => answer);   // a delayed-start service: stopped until its delay is over
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        w.Probe = _ => Task.FromResult(ControlResult.Done);             // Windows has begun to start it
+        pass(TimeSpan.FromSeconds(5));                                  // one poll on, not thirty seconds
+        Poll(w);
+        Assert.Equal("Checking…", w.AHero.Headline);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);
+        w.Probe = _ => Task.FromResult(ControlResult.NotRunning);
+        pass(TimeSpan.FromSeconds(31));
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);
+        answer = Reading();
+        pass(TimeSpan.FromSeconds(5));
+        Poll(w);
+        Assert.Equal("Helping 3 people", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStoppedServiceInTheFirstMinutesHasLearnMoreSayingSharingMayStillStartByItself() => Sta.Run(() =>
+    {
+        (PjWindow w, _, _) = Polling(ControlResult.NotRunning);
+        Poll(w);
+        Assert.Contains("may start by itself", w.ADetails.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
     public void TheNotAnsweringYetLineIsReadByAScreenReaderAsWhatItSaysAndNotAsAClaimAboutHelping() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);
@@ -107,8 +181,8 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
         System.Windows.Automation.Peers.AutomationPeer peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHero)!;
-        Assert.Contains("Sharing is not answering yet", peer.GetName(), StringComparison.Ordinal);
-        Assert.Contains("After Windows starts it can take minutes.", peer.GetName(), StringComparison.Ordinal);
+        Assert.Contains("Sharing is not ready yet", peer.GetName(), StringComparison.Ordinal);
+        Assert.Contains("Wait a minute, or press Start sharing.", peer.GetName(), StringComparison.Ordinal);
         Assert.Equal("Not helping right now", peer.GetItemStatus());   // no longer only "Checking", and true: nobody is being helped
         w.Close();
     });
@@ -125,7 +199,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         Assert.Equal(before, trayHeard.Count);          // the tray was told nothing
         Assert.Equal("Checking…", shared.Current!.Summary.Headline);
         Assert.Equal(ControlAction.None, shared.Current.Action);   // so the tray still offers nothing to press
@@ -145,7 +219,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         answer = Reading();
         Poll(w);
         Assert.Equal("Helping 3 people", w.AHero.Headline);   // what the proxy says replaces it

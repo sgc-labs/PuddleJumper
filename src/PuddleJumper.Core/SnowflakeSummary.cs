@@ -47,7 +47,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (#274): true whether sharing is still starting or stuck,
     /// with the Start sharing button beside it.
     /// </summary>
-    public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not answering yet", "After Windows starts it can take minutes.");
+    public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not ready yet", "Wait a minute, or press Start sharing.");
+
+    /// <summary>
+    /// "Not running" for a service Windows says is stopped in the first minutes after Puddle Jumper started: the same words, but Learn more says sharing may still start by itself, because
+    /// a service set to start after Windows does reads as stopped until its delay is over, and says what the button does.
+    /// </summary>
+    public static SnowflakeSummary NotRunningYet { get; } = new(SummaryLevel.Problem, "Not running", "Start it to share again.")
+    {
+        More = "If Windows has only just started, sharing may start by itself in a minute or two. Start sharing starts it now.",
+    };
 
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
