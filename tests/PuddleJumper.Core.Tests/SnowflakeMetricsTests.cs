@@ -212,17 +212,65 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(SummaryLevel.Good, s.Level);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
-        Assert.Equal(StricterRouter, s.More);
+        Assert.Equal(StricterRouter + " " + SnowflakeSummary.VpnMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
         foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
         Assert.Contains("not a fault", s.More, StringComparison.Ordinal);   // what is limited, and that it is normal
     }
 
+    // #295: the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
+    [Theory]
+    [InlineData("open", 0)]
+    [InlineData("moderate", 0)]
+    [InlineData("unknown", 0)]
+    [InlineData("open", 3)]
+    [InlineData("strict", 3)]
+    public void WhileSharingWorksLearnMoreSaysWhatToDoOnAPcThatUsesAVpn(string type, int people)
+    {
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
+        Assert.Equal(SummaryLevel.Good, s.Level);
+        Assert.EndsWith(SnowflakeSummary.VpnMore, s.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("VPN", s.Headline + " " + s.Line, StringComparison.Ordinal);   // it is a thing to open Learn more for, not on show (the word budget)
+    }
+
+    [Fact]
+    public void TheVpnAdviceSaysWhatTheReadmeSaysAndNoMoreThanTheCodeBacks()
+    {
+        string vpn = SnowflakeSummary.VpnMore;
+        Assert.Contains("pause sharing while it is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
+        Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
+        Assert.Contains("Our guess is", vpn, StringComparison.Ordinal);   // why people may not reach it is our reading: marked as ours
+        Assert.Contains("A pause ends when Windows restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
+        foreach (string claim in new[] { "detect", "found", "blocked", "stop", "turn off", "turn the VPN off", "service", "relay" })
+        {
+            Assert.DoesNotContain(claim, vpn, StringComparison.OrdinalIgnoreCase);   // the app does not look for a VPN, does not stop anyone, and a beginner is told no jargon
+        }
+        Assert.InRange(vpn.Split(' ').Length, 20, 40);   // kept short: it is behind Learn more
+    }
+
+    // The advice is for the states where sharing works. A warning's Learn more is about the server that did not answer (nothing in the code ties that to a VPN), a pause's and a
+    // problem's are about their own states: none of them says a thing the app does not know.
+    [Fact]
+    public void TheVpnAdviceIsOnlyInTheStatesWhereSharingWorks()
+    {
+        SnowflakeReading running = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true };
+        foreach (SnowflakeSummary s in new[]
+        {
+            SnowflakeSummary.Of(running with { BrokerOk = false }), SnowflakeSummary.Of(running with { BridgeOk = false }), SnowflakeSummary.Of(running with { BrokerOk = false, ClientsNow = 2 }),
+            SnowflakeSummary.Of(running with { State = ProxyState.PausedByUser }), SnowflakeSummary.Of(running with { State = ProxyState.Error }), SnowflakeSummary.Of(null), SnowflakeSummary.StartingUp,
+        })
+        {
+            Assert.DoesNotContain("VPN", s.More, StringComparison.Ordinal);
+        }
+        Assert.Contains(SnowflakeSummary.VpnMore, SnowflakeSummary.Of(running).More, StringComparison.Ordinal);
+        Assert.Contains(SnowflakeSummary.VpnMore, SnowflakeSummary.Of(running with { ClientsNow = 2 }).More, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void ANetworkThatSuitsEveryoneAndOneNotTestedYetSayTheirOwnThingsInPlainWords()
     {
-        Assert.Equal("Your network does not limit who can connect.", Summary("running", "type=\"open\"", "type=\"open\"").More);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows.", Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
+        Assert.Equal("Your network does not limit who can connect. " + SnowflakeSummary.VpnMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows. " + SnowflakeSummary.VpnMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
         foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
         {
             string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;

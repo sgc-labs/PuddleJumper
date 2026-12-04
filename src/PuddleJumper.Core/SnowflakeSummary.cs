@@ -31,6 +31,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
 
+    /// <summary>
+    /// The advice for a PC that uses a VPN, said under Learn more while sharing works (#295), in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
+    /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
+    /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
+    /// </summary>
+    public const string VpnMore = "If this PC uses a VPN, pause sharing while it is connected, as the Tor Project asks. Our guess is that people it helps may not reach a VPN. A pause ends when Windows restarts.";
+
     /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
 
@@ -142,10 +149,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
                 ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) };
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + " " + VpnMore };
         }
         if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
-        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) };
+        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + " " + VpnMore };
     }
 
     /// <summary>The one line a stricter network gets (at most eight words): what is limited, in plain words, with nothing to fix.</summary>

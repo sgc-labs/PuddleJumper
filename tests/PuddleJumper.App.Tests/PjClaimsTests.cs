@@ -45,7 +45,24 @@ public sealed class PjClaimsTests
         Assert.Contains("A pause does not last through a restart of Windows: sharing starts again.", readme, StringComparison.Ordinal);   // the "below" it points at
         // why the people helped may not reach it is our reading, not the Tor Project's words, and is marked as ours
         Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
+        // the window says it too (#295), and the README says that it does: the same advice, in the same order of ideas, for a person who never reads the README
+        Assert.Contains("The main window says the same in short under Learn more while sharing is working.", readme, StringComparison.Ordinal);
+        Assert.Contains("pause sharing while it is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("Tor Project asks", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("Our guess", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // the README's "Our reading of why", also marked as ours
+        Assert.Contains("A pause ends when Windows restarts", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void TheRealMainWindowSaysTheVpnAdviceUnderLearnMoreWhileSharingWorksAndTheDesignPageListsIt() => Sta.Run(() =>
+    {
+        var w = new PuddleJumper.App.MainWindow();
+        w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open" }, DateTimeOffset.Now);
+        Assert.Contains(SnowflakeSummary.VpnMore, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("VPN", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);
+        w.Close();
+        Assert.Contains(SnowflakeSummary.VpnMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
+    });
 
     [Fact]
     public void TheReadmeNamesAsManyHelperJobsAsTheAllowlistHas()
