@@ -61,16 +61,17 @@ public sealed class PjAppLookTests
     }
 
     /// <summary>
-    /// A tray menu opened once and opened again after Windows changed theme should wear the new set. It does not: TrayHost keeps the menu while its entries are the
-    /// same (ShellTrayIcon.SetMenu), the menu keeps the popup its first opening made, and no window holds either, so the application's swap of the token set never
-    /// reaches its card, which stays the light set's white in dark. The fix belongs in TraySeams.cs or TrayHost.cs (a new menu, or the held one's resources looked up
-    /// again, when Windows' theme or contrast changes); this test is the proof of it and is turned on with that fix.
+    /// A tray menu opened once and opened again after Windows changed theme wears the new set (#309). TrayHost keeps the menu while its entries are the same
+    /// (ShellTrayIcon.SetMenu), the menu keeps the popup its first opening made, and no window holds either, so the application's swap of the token set did not reach its
+    /// card, which stayed the light set's white in dark. ShellTrayIcon now follows Windows itself and has the held menu look its colours up again; the menu stays the same one.
     /// </summary>
-    [Fact(Skip = "Known defect, not fixed yet: a tray menu opened before Windows changes theme keeps its first card colour (fix in TraySeams.cs or TrayHost.cs)")]
+    [Fact]
     public async Task ATrayMenuOpenedBeforeWindowsChangesThemeWearsTheNewSetWhenOpenedAgain()
     {
         string said = await RunAsync(AppLookHost.OpenedMenuSwitch);
-        Assert.Contains("Dark: the menu opened before the change wears the dark set", said, StringComparison.Ordinal);
+        foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the menu opened before the change wears the set", said, StringComparison.Ordinal); }
+        // and a menu that is open at the moment Windows changes is neither closed nor swapped, and wears the new set (#309)
+        foreach (string mode in new[] { "Dark", "HighContrast", "Light" }) { Assert.Contains(mode + ": a menu that was open when Windows changed is still open and wears the set", said, StringComparison.Ordinal); }
     }
 
     [Fact]
