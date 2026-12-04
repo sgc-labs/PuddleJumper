@@ -139,7 +139,11 @@ public sealed partial class SettingsWindowTests
         byte[] raw = new byte[12];
         bool worked = PowerStatusBytes(raw);
         bool expected = BatteryPresence.IsShown(worked, raw[1]);
-        Assert.Equal((worked, raw[1]), BatteryPresence.AskWindows());   // the call, and the byte read from what it filled in
+        // the call, and the byte read from what it filled in: only the parts that say whether there is a battery, since on a laptop the charge bits (high, low, critical, charging) can change
+        // between the two calls
+        static (bool Worked, bool NoBattery, bool Unknown) Settled((bool Worked, byte BatteryFlag) answer) =>
+            (answer.Worked, (answer.BatteryFlag & BatteryPresence.NoSystemBattery) != 0, answer.BatteryFlag == BatteryPresence.StatusUnknown);
+        Assert.Equal(Settled((worked, raw[1])), Settled(BatteryPresence.AskWindows()));
         Func<bool>? before = BatteryPresence.Reader;
         BatteryPresence.Reader = null;   // Windows itself, whichever PC this is
         try { Assert.Equal(expected, BatteryPresence.Reported()); }
