@@ -34,6 +34,7 @@ public sealed class PjProseNamesTests
         yield return new("docs/elevated-helper.md", false, false);
         yield return new("docs/packaging-puddle-jumper.md", false, false);
         yield return new("docs/geoip-lists.md", false, false);
+        yield return new("docs/for-it-departments.md", false, false);
         yield return new("docs/release-puddle-jumper.md", false, false);
         yield return new("tools/split-pages/PuddleJumper/README.md", false, true);   // becomes the front page of the app's own repository
         yield return new("tools/PjPack/InstallerReadme.txt", false, true);   // the installer's own page
@@ -128,6 +129,7 @@ public sealed class PjProseNamesTests
             ["docs/elevated-helper.md"] = 3,
             ["docs/packaging-puddle-jumper.md"] = 6,
             ["docs/geoip-lists.md"] = 3,
+            ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
             ["tools/PjPack/InstallerReadme.txt"] = 2,
             ["tools/split-pages/PuddleJumper/README.md"] = 1,

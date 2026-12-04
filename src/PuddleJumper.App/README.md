@@ -70,7 +70,7 @@ Not checked: Puddle Jumper set up by an earlier build does not know the switch a
 
 ## How it works underneath
 
-For people who want the details; the sentences above are the ones a user needs.
+For people who want the details; the sentences above are the ones a user needs. For a company's IT, security, network, privacy and legal people there is a page of its own: [Puddle Jumper for IT departments](../../docs/for-it-departments.md).
 
 The sharing program is the Tor Project's Snowflake library, run as a Windows service with its own low-privilege identity by the host program in `snowflake\host` (`docs\proxy-host-facts.md` has what is known about it). Puddle Jumper itself is never run as an administrator. It:
 

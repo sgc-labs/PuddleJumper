@@ -1,0 +1,150 @@
+# Puddle Jumper for IT departments
+
+For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
+
+Written 4 Dec 2026 for version 0.9.0. **Nothing has been released and nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
+
+## What it is, and is not
+
+Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer proxy in Snowflake, the Tor Project's volunteer network. While it is sharing, people in countries that block the open internet connect to the Tor network through that PC. It is not made or endorsed by the Tor Project.
+
+- It carries other people's internet traffic on the connection it is installed on. If your rules do not allow that, see "How to block it".
+- It is not a VPN, and does not send the PC's own traffic anywhere.
+- It is not a Tor relay or exit. The PC connects to the Tor Project's Snowflake servers, not to the websites people visit.
+- It is for 64-bit Windows. Only Windows 11 has been tried. .NET comes inside it.
+- It has no accounts, no analytics and no central management: no Group Policy template, no remote control, no reporting.
+
+## What is installed, and where
+
+The installer is one file, `PuddleJumper-win.msi`, for everyone who uses the PC. It makes:
+
+| What | Where |
+|---|---|
+| Programs | `C:\Program Files\PuddleJumper`: `Puddle Jumper.exe` (Velopack's launcher, which the Start menu runs; it starts `Update.exe`, which starts the app) and `Update.exe`. In `current`: `PuddleJumper.App.exe` (the app), `PuddleJumper.Elevated.exe` (the elevated helper) and `snowflake\midway-snowflake.exe` (the sharing program). Tested: only administrators can change these files |
+| Start menu | one entry for all users, no desktop icon |
+| Registry | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper` (the list of apps) and a marker under `HKLM\SOFTWARE\SGC Labs` |
+
+The MSI's upgrade code is `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`. Its product code is new for each build.
+
+Installing starts no sharing and makes no service, scheduled task, firewall rule or sign-in entry (tested). Those below are made only when a person presses **Set up** in the app and Windows' permission question is answered Yes:
+
+| What set-up makes | Detail |
+|---|---|
+| Service | `MidwaySnowflake`, shown as "Midway Snowflake proxy". Midway is a sister app that uses the same service name; a PC has one set-up, whichever app made it |
+| Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` (tested) |
+| Start | with Windows, delayed. Windows restarts it if it fails (after 1 minute, 1 minute, then 5 minutes) |
+| Program | `C:\ProgramData\Midway\Snowflake\midway-snowflake.exe`, a copy whose SHA-256 must be the one this version of the app was built with |
+| Who may start, stop and pause it | administrators, as for any service, and the one account that pressed Set up. That account may not change how the service is configured |
+| Event log source | `MidwaySnowflake`, in the Application log |
+| Speed limit | only if one is chosen: a Windows QoS policy, `Midway-MidwaySnowflake`, for that one program |
+| Firewall rules | none (tested after set-up) |
+| Scheduled tasks | none |
+
+If a person ticks **Start when I sign in to Windows** in the tray menu, the app writes one value, `PuddleJumper`, in that person's own `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+
+## The elevated helper
+
+The app always runs as the signed-in person. Setting up, changing settings, removing, updating the country lists and updating the sharing program need administrator rights, so for each of them the app starts `PuddleJumper.Elevated.exe`, and Windows asks for permission each time (unless UAC is set not to ask). The helper does one of those five jobs and ends. It refuses to run from a folder that others can change, talks only to the app that started it (a named pipe that is closed to the network), and takes only one of those five jobs and its settings from it, never a file name or a command line. Windows Installer also starts it once, as the system, when Puddle Jumper is removed.
+
+Three things to know:
+
+- **Set up refuses a standard account.** The app says so before Windows asks anything, so there is no prompt to type an administrator's password into (tested). Sign in as an administrator to set it up. A standard account can then open the app, but cannot start, pause or change anything.
+- **The helper accepts only accounts whose SID begins `S-1-5-21`** (local and Active Directory accounts), by the code. Accounts with another kind of SID are refused; sign-in with a Microsoft Entra account has not been tried.
+- **Two weaknesses are known and open.** The .NET runtime in the helper reads some settings from the person's environment, so another program running as the same person could have its own code loaded when that person approves the prompt (issue 183). Another program of the person's can also end the helper part-way through a change (issue 291).
+
+## Network
+
+**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall is left as it is.
+
+**Outbound.** These are all the hosts the code names:
+
+| Host | Port | Why |
+|---|---|---|
+| `snowflake-broker.torproject.net` | TCP 443 | asks, about every 5 seconds or as the server says, whether someone needs a connection. It sends a random number, its version and kind, the kind of network, the number of people connected (rounded down to a multiple of 8) and the server names it accepts, and then the details a person needs to connect to the PC |
+| `snowflake-broker.torproject.net` | TCP 8443 | checks the kind of network at start and once a day. This check sends the PC's network addresses, its private ones included |
+| `snowflake.torproject.net`, and names that end with it | TCP 443 (or the port the Tor Project's server names) | the Tor Project's Snowflake servers: checks that they answer, and carries people's traffic to them, encrypted with TLS. Each connection tells the server the address of the person it is for |
+| `stun.l.google.com` | UDP 19302 | Google's server: finds the PC's public address |
+| `stun.voip.blackberry.com` | UDP 3478 | BlackBerry's server: the same |
+| the Tor Project's probe server | UDP, any port | the same network check: a short test connection (WebRTC), at start and once a day, whose address comes back from the check on 8443 |
+| the people being helped | UDP, any port | the connection to each person (WebRTC) |
+
+The app itself contacts only the status page on the same PC. It opens `github.com` (and `www.gnu.org` if the licence file is missing) in the browser, only when a person presses a button. The installer needs no network, and set-up finishes without one (both tested).
+
+**Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
+
+## People who connect
+
+They can see the public network address of the PC, and so can the Tor Project's servers and the two address-finding servers above.
+
+They cannot choose where their traffic goes. By the code, the sharing program copies it to a Snowflake server and nowhere else. It refuses a server whose name does not end in `snowflake.torproject.net`, a connection without TLS, and a private address given as the server. Nothing in it opens the PC's files or runs a command for them. The PC's private addresses are taken out of what is sent to them.
+
+One limit of that: to set up a connection, the Snowflake library sends small UDP connection checks to the addresses the other side offers, and nothing on the PC takes private addresses out of that list. So a check could be sent to an address on your own network. This is from reading the code; it has not been tried. A network segment of its own is the cautious place for such a PC.
+
+The person at the PC sees counts (people now, connections finished, data, countries), not who is connected or what passes through.
+
+## What is written, and what the logs hold
+
+| File | Holds |
+|---|---|
+| `C:\ProgramData\Midway\Snowflake\snowflake.conf` | the settings |
+| `...\midway-setup.txt`, `midway-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
+| `...\data\state.json` | totals for the day and the month: data in and out, connections ended |
+| `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
+| `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then |
+| `C:\Program Files\PuddleJumper\current\support\support.log` | 32 KB at most: what the helper did, in fixed words and numbers, with no names, paths or addresses |
+| Application event log, source `MidwaySnowflake` | an error if the service could not start |
+
+Any signed-in user can read these; only administrators (and, for `data`, the service) can change them. No list of the people helped is kept. Their addresses are in memory while they are connected. Counts by country are in memory only. Logs are limited by size, not by age, and go only to these files: nothing is sent anywhere. **Keep logs** in Settings turns off the three logs. Whether any of this is personal data for your company is for your own privacy team to decide; nobody has made that assessment here.
+
+## Installing and removing without questions
+
+A silent install, and a silent removal by the system account, were run in the virtual machine and ended with exit code 0. The basic forms are:
+
+```
+msiexec /i PuddleJumper-win.msi /qn
+msiexec /x {product code} /qn
+```
+
+The product code is in the `QuietUninstallString` of `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper`, which holds the whole quiet removal command (in PowerShell, use `-LiteralPath`, since the name has a colon). Windows Installer can also find it from the upgrade code above.
+
+The removal was run with the app open and sharing set up: it ended the app, and the sharing, its files and the program folder were gone in about 3 seconds. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
+
+- There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
+- Removing Puddle Jumper also removes sharing that Midway set up on the same PC (issue 229).
+- If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
+- Removal leaves the sign-in value described above, where a person made one (by the code).
+- Not tested: Intune, Configuration Manager, Group Policy deployment, winget, and removal while people are being helped. Issue 294 is where company-style installing and removing is followed.
+- AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\Midway\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
+
+## Updates
+
+There is no update check and no automatic update. To update, install the newer MSI over the older one. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update sharing** in Settings (tested).
+
+## Limits, and who may change them
+
+Settings has: people at once (1 to 200, or no limit; 10 at first), data each month (none at first), spreading it across the month, speed (none at first), pausing on battery (on at first) and keeping logs (on at first). Each change needs an administrator's approval. The speed limit is a Windows rule, and whether it holds all that the program sends has not been measured. There is no way to set or lock these from outside the PC, and nothing stops an administrator of the PC from changing them.
+
+## How to block it
+
+- **Network:** block `snowflake-broker.torproject.net` and every name that ends in `snowflake.torproject.net`, including names such as `01-snowflake.torproject.net` that are not under it, so a rule on `*.snowflake.torproject.net` is not enough. A rule on `*.torproject.net` covers all of them. By the code, without the first nobody new is sent to the PC, and without the second nothing can be carried. With no network, the app said "New people cannot connect just now" (tested). Connections already open last until they end. The two STUN servers are used by other programs too.
+- **Programs:** `Puddle Jumper.exe` and `Update.exe` in `C:\Program Files\PuddleJumper`, then `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe` and `midway-snowflake.exe` (it is in two folders, above). An allow list needs all five: the first three for the Start menu entry to open the app, the other two for set-up and sharing. Other apps made with Velopack have an `Update.exe` too, so a rule for it goes by folder, not by name alone. There is no publisher to make a rule for, since nothing is signed; a rule by file hash holds for one version only. Such rules have not been tested.
+- **Service:** stop and disable `MidwaySnowflake`. An administrator of the PC can switch it on again.
+- **Removal:** as above, or `sc query MidwaySnowflake` to find PCs that have it set up.
+
+## Licences
+
+GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). The other software in it, including the Tor Project's Snowflake library (BSD-3-Clause), the .NET runtime (MIT) and Tor's country lists (CC BY-SA 4.0), is in [THIRD-PARTY-NOTICES.md](../THIRD-PARTY-NOTICES.md). Both files are installed beside the app. There is no SBOM file, and no export classification has been made.
+
+## Signing and hashes
+
+No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is issue 98, and waits for issue 292. A release is planned to carry `SHA256SUMS.txt`; there is none yet. The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
+
+## Security contact, support and end of life
+
+Report a security problem through GitHub's private reporting, as [SECURITY.md](../SECURITY.md) says. There is no other contact, no phone line and no bounty. The aim is to answer within a week; it is an aim, not an agreement. Until the repository is public (nothing is released yet), private reporting and the public issues below are not open.
+
+Support is the project's public issues, with no promised time. There is no contract and no long-term version. Until version 1.0 only the newest release is supported, and older ones are not patched. No end date is set and none is promised.
+
+## Accessibility
+
+Automated tests check names, tab order and key handling. Looked at in the virtual machine: light, dark, the black and white contrast themes, text size 225%, and 125% and 175% scaling. The faults found there were fixed or have issues; the fixes made after build 0.9.8 have not been looked at there. No screen reader (Narrator, NVDA or JAWS) has been listened to (issue 279). There is no VPAT or other conformance report.
