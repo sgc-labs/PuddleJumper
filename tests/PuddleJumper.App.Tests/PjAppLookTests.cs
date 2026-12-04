@@ -72,6 +72,9 @@ public sealed class PjAppLookTests
         foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the menu opened before the change wears the set", said, StringComparison.Ordinal); }
         // and a menu that is open at the moment Windows changes is neither closed nor swapped, and wears the new set (#309)
         foreach (string mode in new[] { "Dark", "HighContrast", "Light" }) { Assert.Contains(mode + ": a menu that was open when Windows changed is still open and wears the set", said, StringComparison.Ordinal); }
+        // and a report that moves nothing does not make its templates anew (#325), so an open menu does not flicker
+        Assert.Contains("a report that moves nothing leaves the open menu alone, and a change restyles it once", said, StringComparison.Ordinal);
+        Assert.Contains("a replaced token dictionary restyles the menu once, a late one is caught at the next look, and nothing moved restyles it no times", said, StringComparison.Ordinal);
     }
 
     [Fact]
