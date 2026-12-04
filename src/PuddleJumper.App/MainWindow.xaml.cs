@@ -460,12 +460,13 @@ public partial class MainWindow : Window
     /// <param name="services">Reads the Tor services on this PC.</param>
     internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
-        try { return TorOnPc.Warning(new WindowsPcInventory().TorServices()); }
+        ArgumentNullException.ThrowIfNull(services);
+        try { return TorOnPc.Warning(services()); }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
         {
             return TorOnPc.UnreadableWarning;
         }
-    };
+    }
 
     /// <summary>Shows what the proxy shares, with whom and how it starts, and says whether the person chose to set it up; a test swaps it.</summary>
     internal Func<bool> ConfirmSetUp { get; set; } = null!;
@@ -535,6 +536,10 @@ public partial class MainWindow : Window
     }
 
     private bool _settingsOpen;
+
+    /// <summary>Whether Settings is open now (it is not once it is closed, however it was closed); a test reads it.</summary>
+    internal bool SettingsIsOpen => _settingsOpen;
+
     private AboutWindow? _about;
 
     /// <summary>The settings the proxy uses, from its settings file (a few hundred bytes; the person may read it), or null.</summary>
@@ -544,10 +549,6 @@ public partial class MainWindow : Window
     {
         try
         {
-
-    /// <summary>Whether Settings is open now (it is not once it is closed, however it was closed); a test reads it.</summary>
-    internal bool SettingsIsOpen => _settingsOpen;
-
             System.IO.FileInfo file = new(SnowflakeProxy.ConfPath);
             if (!file.Exists || file.Length > SnowflakeConf.MostBytes) { return null; }
             return SnowflakeConf.TryParse(System.IO.File.ReadAllText(file.FullName), out SnowflakeSettings? s, out _) ? s : null;
@@ -625,7 +626,7 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain, SharingUpToDate]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when sc.exe says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
@@ -709,21 +710,15 @@ public partial class MainWindow : Window
         return closed.Task;
     }
 
-    /// <summary>What a run that did not finish says in the hero's line.</summary>
+    /// <summary>
+    /// What a run that did not finish says in the hero's line: the very line the progress window shows for it (<see cref="ElevatedProgressModel.FailureLine"/>), when that fits the
+    /// hero's eight words, else what is true of the PC alone ("Nothing was changed." or "It may be only part done."); the whole reason is behind Learn more.
+    /// </summary>
     /// <param name="result">What the run came to.</param>
-    internal static string FailureLine(ElevatedResult result)
-    {
-        ArgumentNullException.ThrowIfNull(result);
-        string? reason = result.Reason?.Trim();
-        if (!string.IsNullOrEmpty(reason) && reason.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8) { return reason; }
-        return result.Undone ? DidNotFinishNothingChanged : DidNotFinishTryAgain;
-    }
+    internal static string FailureLine(ElevatedResult result) => ElevatedProgressModel.FailureLine(result, HeroLineWords);
 
-    /// <summary>What a run that failed and put everything back says when its reason is too long for a line.</summary>
-    internal const string DidNotFinishNothingChanged = "It did not finish. Nothing was changed.";
-
-    /// <summary>What a run that failed and could not put everything back says when its reason is too long for a line.</summary>
-    internal const string DidNotFinishTryAgain = "It did not finish. Try again.";
+    /// <summary>The most words the hero's line holds (the design's rule, counted by <c>WordBudgetTests</c>).</summary>
+    internal const int HeroLineWords = 8;
 
     /// <summary>How far a press got with the helper, which is what decides what can truthfully be said when something throws.</summary>
     private enum Helper
@@ -740,7 +735,7 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Says what an unexpected failure in a press came to. "Nothing was changed" only when the helper was never asked; once it was, what it did is not known, so the
-    /// line is "It did not finish. Try again." Nothing about the failure itself (its text, a folder, an account) is said or kept.
+    /// line is "It may be only part done. Try again." (the progress window's own). Nothing about the failure itself (its text, a folder, an account) is said or kept.
     /// </summary>
     private void NoteFailedBefore(Helper helper)
     {

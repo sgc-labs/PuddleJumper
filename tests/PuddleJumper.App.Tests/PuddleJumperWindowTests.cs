@@ -881,10 +881,10 @@ public sealed class PuddleJumperWindowTests
 
     [Theory]
     [InlineData(ShortReason, true, ShortReason)]   // a reason that is a line is said as it is
-    [InlineData(LongReason, true, PjWindow.DidNotFinishNothingChanged)]   // a longer one is on the progress window; the line says what is true of the PC
-    [InlineData(LongReason, false, PjWindow.DidNotFinishTryAgain)]
-    [InlineData(null, true, PjWindow.DidNotFinishNothingChanged)]
-    [InlineData("  ", false, PjWindow.DidNotFinishTryAgain)]
+    [InlineData(LongReason, true, ElevatedProgressModel.NothingChangedLine)]   // a longer one is on the progress window; the line says what is true of the PC
+    [InlineData(LongReason, false, ElevatedProgressModel.PartDoneLine)]
+    [InlineData(null, true, ElevatedProgressModel.NothingChangedLine)]
+    [InlineData("  ", false, ElevatedProgressModel.PartDoneLine)]
     public void WhenSetUpFailsTheMainWindowSaysSoInALineAfterTheProgressWindowIsGone(string? reason, bool undone, string line) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -923,7 +923,7 @@ public sealed class PuddleJumperWindowTests
         Click(w);   // an exception here would reach the dispatcher and end the test host
         Assert.True(Sta.Until(() => !w.IsActing));
         // before the helper was asked, nothing can have been changed; once it was asked and then threw (the pipe broke), what it did is not known
-        Assert.Equal(where == "helper" ? PjWindow.DidNotFinishTryAgain : PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        Assert.Equal(where == "helper" ? ElevatedProgressModel.PartDoneLine + " Try again." : ElevatedProgressModel.NothingChangedLine + " Try again.", w.AHero.Line);   // the progress window's own lines
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Set up", w.AAction.Content);
         w.Close();
@@ -944,7 +944,7 @@ public sealed class PuddleJumperWindowTests
         t.Apply(Reading(ProxyState.Off), Taken);
         Click(t);
         Assert.True(Sta.Until(() => !t.IsActing));
-        Assert.Equal(PjWindow.DidNotFinishTryAgain, t.AHero.Line);   // the helper was asked: nothing is said about what it changed
+        Assert.Equal(ElevatedProgressModel.PartDoneLine + " Try again.", t.AHero.Line);   // the helper was asked: nothing is said about what it changed
         Assert.True(t.AAction.IsEnabled);
         t.Close();
     });
