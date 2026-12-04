@@ -59,12 +59,12 @@ public sealed class PjUpgradeSharingTests : IDisposable
 
     /// <summary>
     /// The files that may name the operation: what it is (its name, the operation, the allowlist) and Settings, where a person presses a button and is asked first
-    /// (<c>SettingsWindowReviewTests</c> holds that). The main window is added by #289 in the same change as its own window test.
+    /// (<c>SettingsWindowReviewTests</c> holds that) and the main window (#289), whose button asks first too and whose window test holds that.
     /// </summary>
     private static readonly string[] MayName =
     [
         @"src\Sgc.Core\SupportVocabulary.cs", @"src\PuddleJumper.Core\SnowflakeUpdate.cs", @"src\PuddleJumper.Core\SnowflakeOperations.cs",
-        @"src\PuddleJumper.App\SettingsWindow.xaml.cs",
+        @"src\PuddleJumper.App\SettingsWindow.xaml.cs", @"src\PuddleJumper.App\MainWindow.xaml.cs",
     ];
 
     /// <summary>The folders whose code ships or packs.</summary>
@@ -93,14 +93,14 @@ public sealed class PjUpgradeSharingTests : IDisposable
     }
 
     [Fact]
-    public void TheMainWindowAndTheTrayMayNotNameItSoNeitherCanStartItUnasked()
+    public void TheTrayAndTheStartupMayNotNameItSoNeitherCanStartItUnasked()
     {
-        // #289 lets the main window name it, together with a window test: opening the window runs no helper, its button asks first, and "Not now" runs nothing
+        // the main window names it since #289, together with a window test: opening the window runs no helper, its button asks first, and "Not now" runs nothing; the tray and the startup never may
         const string Unasked = "public partial class W\n{\n    private const string StartedUnaskedAtOpen = Sgc.Core.SnowflakeUpdate.OperationName;\n}\n";
         const string Explained = "// this window never names SnowflakeUpdate.OperationName\n";
         string[] files = [@"src\PuddleJumper.App\SettingsWindow.xaml.cs", @"src\PuddleJumper.App\MainWindow.xaml.cs", @"src\PuddleJumper.App\TrayHost.cs", @"src\PuddleJumper.App\App.xaml.cs"];
         string Read(string f) => f.EndsWith("App.xaml.cs", StringComparison.Ordinal) ? Explained : Unasked;
-        Assert.Equal([@"src\PuddleJumper.App\MainWindow.xaml.cs", @"src\PuddleJumper.App\TrayHost.cs"], NamingAndNotAllowed(files, Read));
+        Assert.Equal([@"src\PuddleJumper.App\TrayHost.cs"], NamingAndNotAllowed(files, Read));
     }
 
     [Fact]
