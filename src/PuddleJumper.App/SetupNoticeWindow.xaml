@@ -27,9 +27,9 @@
                            FocusVisualStyle="{DynamicResource Brand.Style.FocusVisual}" />
                 <StackPanel x:Name="ALines" Margin="0,4,0,0" />
                 <!-- The whole of the account, closed until the person opens it. -->
-                <Expander x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0">
+                <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0">
                     <StackPanel x:Name="AParagraphs" />
-                </Expander>
+                </d:Disclosure>
             </StackPanel>
         </ScrollViewer>
 
