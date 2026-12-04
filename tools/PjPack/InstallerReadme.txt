@@ -2,4 +2,4 @@ Puddle Jumper lets you help people in countries that block the open internet: wh
 
 This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.
 
-To remove Puddle Jumper, use Windows' list of apps, or open Puddle Jumper, press Settings, then press Remove Puddle Jumper. Either way, sharing stops and the settings Puddle Jumper made are removed. If the Midway app set up sharing, removing Puddle Jumper from Windows' list leaves that sharing as it is, and Remove Puddle Jumper removes it too.
+To remove Puddle Jumper, use Windows' list of apps, or open Puddle Jumper, press Settings, then press Remove Puddle Jumper. Either way, sharing stops and the settings Puddle Jumper made are removed. If the Chappa'ai app set up sharing, removing Puddle Jumper from Windows' list leaves that sharing as it is, and Remove Puddle Jumper removes it too.

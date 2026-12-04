@@ -16,7 +16,7 @@
   <ItemGroup>
     <None Include="TestData\*.txt" CopyToOutputDirectory="PreserveNewest" LinkBase="TestData" />
     <!-- the confs the Go host itself tests against: the C# writer must produce exactly these -->
-    <None Include="..\..\snowflake\host\testdata\midway-written*.conf" CopyToOutputDirectory="PreserveNewest" LinkBase="TestData\host" />
+    <None Include="..\..\snowflake\host\testdata\chappaai-written*.conf" CopyToOutputDirectory="PreserveNewest" LinkBase="TestData\host" />
     <!-- a manifest of the form assets\geoip\SHA256SUMS has, embedded under the name the app's own is, so GeoIpManifest.FromResource has something to read -->
     <EmbeddedResource Include="TestData\geoip-manifest-sample.txt" LogicalName="Sgc.geoip.SHA256SUMS" />
   </ItemGroup>

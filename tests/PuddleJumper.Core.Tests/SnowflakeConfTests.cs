@@ -13,16 +13,16 @@ public sealed class SnowflakeConfTests
     public void TheWriterMakesExactlyWhatTheHostsOwnTestFileHolds()
     {
         SnowflakeSettings s = new(20, 23456, 100, 15, PauseOnBattery: true, Enabled: true, GeoIP: true, GeoIPv6: true);
-        Assert.Equal(Host("midway-written.conf"), Crlf(SnowflakeConf.Write(s)));
+        Assert.Equal(Host("chappaai-written.conf"), Crlf(SnowflakeConf.Write(s)));
     }
 
     [Fact]
     public void LogsOffIsWrittenAsKeepLogsZeroOnlyAndTheHostsOwnTestFileAgrees()
     {
         SnowflakeSettings off = new(20, 23456, 100, 15, PauseOnBattery: true, Enabled: true, GeoIP: true, GeoIPv6: true, KeepLogs: false);
-        Assert.Equal(Host("midway-written-nologs.conf"), Crlf(SnowflakeConf.Write(off)));
+        Assert.Equal(Host("chappaai-written-nologs.conf"), Crlf(SnowflakeConf.Write(off)));
         Assert.DoesNotContain("KeepLogs", SnowflakeConf.Write(off with { KeepLogs = true }), StringComparison.Ordinal);   // logs on is the file it always was
-        Assert.True(SnowflakeConf.TryParse(Host("midway-written-nologs.conf"), out SnowflakeSettings? back, out _));
+        Assert.True(SnowflakeConf.TryParse(Host("chappaai-written-nologs.conf"), out SnowflakeSettings? back, out _));
         Assert.Equal(off, back);
         Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? none, out _));
         Assert.True(none!.KeepLogs);   // a conf from before the key keeps logs
@@ -41,7 +41,7 @@ public sealed class SnowflakeConfTests
     public void ATestProxyGetsTheFixedLoopbackEndpointsAndTheHostsOwnTestFileAgrees()
     {
         SnowflakeSettings s = new(0, 1024, 0, 28, PauseOnBattery: false, Enabled: false, TestRun: true);
-        Assert.Equal(Host("midway-written-testrun.conf"), Crlf(SnowflakeConf.Write(s)));
+        Assert.Equal(Host("chappaai-written-testrun.conf"), Crlf(SnowflakeConf.Write(s)));
     }
 
     [Fact]
@@ -50,9 +50,9 @@ public sealed class SnowflakeConfTests
         SnowflakeSettings s = new(5, 40000, 7, 3, true, false, true, false);
         Assert.True(SnowflakeConf.TryParse(SnowflakeConf.Write(s), out SnowflakeSettings? back, out _));
         Assert.Equal(s, back);
-        Assert.True(SnowflakeConf.TryParse(Host("midway-written.conf"), out SnowflakeSettings? a, out _));
+        Assert.True(SnowflakeConf.TryParse(Host("chappaai-written.conf"), out SnowflakeSettings? a, out _));
         Assert.Equal(20, a!.Capacity);
-        Assert.True(SnowflakeConf.TryParse(Host("midway-written-testrun.conf"), out SnowflakeSettings? b, out _));
+        Assert.True(SnowflakeConf.TryParse(Host("chappaai-written-testrun.conf"), out SnowflakeSettings? b, out _));
         Assert.True(b!.TestRun);
     }
 
@@ -60,9 +60,9 @@ public sealed class SnowflakeConfTests
     public void ASpreadCapIsWrittenOnlyWhenOnAndTheHostsOwnTestFileAgrees()
     {
         SnowflakeSettings s = new(10, 20000, 100, 1, PauseOnBattery: false, Enabled: true, CapSpread: true);
-        Assert.Equal(Host("midway-written-spread.conf"), Crlf(SnowflakeConf.Write(s)));
+        Assert.Equal(Host("chappaai-written-spread.conf"), Crlf(SnowflakeConf.Write(s)));
         Assert.DoesNotContain("CapSpread", SnowflakeConf.Write(s with { CapSpread = false }), StringComparison.Ordinal);   // an old file reads back the same
-        Assert.True(SnowflakeConf.TryParse(Host("midway-written-spread.conf"), out SnowflakeSettings? back, out _));
+        Assert.True(SnowflakeConf.TryParse(Host("chappaai-written-spread.conf"), out SnowflakeSettings? back, out _));
         Assert.Equal(s, back);
         Assert.True(SnowflakeConf.TryParse(SnowflakeConf.Write(s), out SnowflakeSettings? again, out _));
         Assert.True(again!.CapSpread);
@@ -111,7 +111,7 @@ public sealed class SnowflakeConfTests
 
     [Theory]
     [InlineData("MetricsPort=2000\nCapacity=10\nCapacity=11\n")]                 // a key twice
-    [InlineData("MetricsPort=2000\nUnknown=1\n")]                                // a key Midway does not write
+    [InlineData("MetricsPort=2000\nUnknown=1\n")]                                // a key Chappa'ai does not write
     [InlineData("Capacity=10\n")]                                                // no MetricsPort
     [InlineData("MetricsPort=02000\n")]                                          // a leading zero
     [InlineData("MetricsPort=+2000\n")]

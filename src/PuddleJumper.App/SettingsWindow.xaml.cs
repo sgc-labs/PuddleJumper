@@ -668,7 +668,7 @@ public partial class SettingsWindow : Window
     internal const string DeleteLogsAndSaveQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Your other changes in this window are saved with it. Windows asks for your permission with the save.";
 
     /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
-    internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Midway app set up the sharing, it is removed for Midway too. You can set it up again later. Windows asks for your permission next.";
+    internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.";
 
     /// <summary>What is asked before the list of countries is added or updated: that sharing stops for a moment and anyone it is helping is disconnected.</summary>
     /// <param name="button">What the button says, such as "Update the list of countries".</param>

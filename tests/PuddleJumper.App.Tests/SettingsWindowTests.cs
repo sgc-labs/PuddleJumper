@@ -513,7 +513,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(SettingsWindow.RemoveQuestion, said);
         Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
         Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
-        Assert.Contains("If the Midway app set up the sharing, it is removed for Midway too", said, StringComparison.Ordinal);   // one name, folder and marker
+        Assert.Contains("If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too", said, StringComparison.Ordinal);   // one name, folder and marker
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
     });

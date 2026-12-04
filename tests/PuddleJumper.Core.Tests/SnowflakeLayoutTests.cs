@@ -39,6 +39,8 @@ public sealed class SnowflakeLayoutTests
     [Theory]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (#229)
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // #318: the same app under its new name
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=puddlejumper\r\n")]
@@ -68,7 +70,7 @@ public sealed class SnowflakeLayoutTests
         Assert.True(m.Success);
         string written = m.Groups[1].Value.Replace("$Service", "SgcSnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
         Assert.True(SnowflakeLayout.MarkerIsFor(written, "SgcSnowflake"));
-        Assert.Contains("\r\napp=Midway\r\n", written, StringComparison.Ordinal);
+        Assert.Contains("\r\napp=Chappaai\r\n", written, StringComparison.Ordinal);   // #318: the name it writes now
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "SgcSnowflake"));
     }
 

@@ -35,7 +35,7 @@ public static partial class ServiceSddl
     public static string WithUser(string sddl, string userSid, bool grant, string rights = StartStopRights)
     {
         ArgumentNullException.ThrowIfNull(sddl);
-        if (rights is not (StartStopRights or StartStopPauseRights)) { throw new ArgumentException("Rights Midway does not grant.", nameof(rights)); }
+        if (rights is not (StartStopRights or StartStopPauseRights)) { throw new ArgumentException("Rights Chappa'ai does not grant.", nameof(rights)); }
         string who = Trustee(userSid);
         Match m = ServiceDacl().Match(sddl.Trim());
         if (!m.Success) { throw new ArgumentException("Unexpected service permissions: " + sddl, nameof(sddl)); }

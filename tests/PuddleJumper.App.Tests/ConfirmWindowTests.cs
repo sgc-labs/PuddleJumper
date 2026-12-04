@@ -254,7 +254,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Keep it", remove.No);
         Assert.Contains("disconnected", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
-        Assert.Contains("removed for Midway too", remove.More, StringComparison.Ordinal);
+        Assert.Contains("removed for Chappa'ai too", remove.More, StringComparison.Ordinal);
         Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
         Assert.Contains("Puddle Jumper stays", remove.More, StringComparison.Ordinal);
@@ -268,7 +268,7 @@ public sealed class ConfirmWindowTests
             Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
             Assert.Contains("disconnected", app.Line, StringComparison.Ordinal);
             Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
-            Assert.Contains("removed for Midway too", app.More, StringComparison.Ordinal);
+            Assert.Contains("removed for Chappa'ai too", app.More, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
             Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
             string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said

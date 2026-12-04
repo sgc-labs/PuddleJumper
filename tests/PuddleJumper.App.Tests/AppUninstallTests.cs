@@ -171,7 +171,7 @@ public sealed class AppUninstallTests
             Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
             Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);
             Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
-            Assert.Contains("If the Midway app set up the sharing, it is removed for Midway too", said, StringComparison.Ordinal);
+            Assert.Contains("If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too", said, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", said, StringComparison.Ordinal);
             Assert.Contains("You can install it and set it up again later", said, StringComparison.Ordinal);
             foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })

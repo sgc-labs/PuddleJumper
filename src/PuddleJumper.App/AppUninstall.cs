@@ -146,7 +146,7 @@ internal static partial class AppUninstall
     internal static string Question(AppUninstallPlan plan)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        const string what = "Puddle Jumper stops sharing, anyone it is helping is disconnected, and its files and its totals are deleted. If the Midway app set up the sharing, it is removed for Midway too.";
+        const string what = "Puddle Jumper stops sharing, anyone it is helping is disconnected, and its files and its totals are deleted. If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too.";
         return plan.Kind == UninstallKind.Package
             ? $"Remove Puddle Jumper from this PC? {what} Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later."
             : $"Remove Puddle Jumper from this PC? {what} Then Windows' list of installed apps opens, and you press Uninstall beside Puddle Jumper there. Windows asks for your permission for each step. You can install it and set it up again later.";

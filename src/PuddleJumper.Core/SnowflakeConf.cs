@@ -117,7 +117,7 @@ public static partial class SnowflakeConf
             if (test && (!has || e != value)) { why = $"a test proxy's {key} must be {value}"; return false; }
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
-        if (seen.Count > 0) { why = $"a key Midway does not write: {seen.Keys.First()}"; return false; }
+        if (seen.Count > 0) { why = $"a key Chappa'ai does not write: {seen.Keys.First()}"; return false; }
         settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread);
         return true;
     }

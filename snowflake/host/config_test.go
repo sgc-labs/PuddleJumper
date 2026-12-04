@@ -174,18 +174,18 @@ func TestConfigSizeLimit(t *testing.T) {
 	}
 }
 
-// The files Midway's setup and settings tools write (tools\MidwaySnowflake.ps1, New-SnowflakeConf):
-// tests\Test-Midway.ps1 checks that New-SnowflakeConf gives these bytes, and this test that the
+// The files Chappa'ai's setup and settings tools write (tools\ChappaaiSnowflake.ps1, New-SnowflakeConf):
+// tests\Test-Chappaai.ps1 checks that New-SnowflakeConf gives these bytes, and this test that the
 // host reads them as meant, so the two sides cannot drift apart.
-func TestConfigMidwayWritten(t *testing.T) {
+func TestConfigChappaaiWritten(t *testing.T) {
 	for _, tc := range []struct {
 		file string
 		want Config
 	}{
-		{"midway-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
-		{"midway-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
-		{"midway-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true, Enabled: true, KeepLogs: true}},
-		{"midway-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false, KeepLogs: true,
+		{"chappaai-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
+		{"chappaai-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
+		{"chappaai-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true, Enabled: true, KeepLogs: true}},
+		{"chappaai-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false, KeepLogs: true,
 			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
 	} {
 		data, err := os.ReadFile(filepath.Join("testdata", tc.file))

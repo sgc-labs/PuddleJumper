@@ -5,7 +5,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>
 /// The status page the real Go host writes (captured from snowflake\sgc-snowflake.exe in its test-run mode, nothing leaving the
 /// PC), read by the C# parser. If either side changes a name, a label or a number format, this fails (issue #177).
-/// To refresh: run the host with `-console -config <conf>` (conf as in snowflake\host\testdata\midway-written-testrun.conf with
+/// To refresh: run the host with `-console -config <conf>` (conf as in snowflake\host\testdata\chappaai-written-testrun.conf with
 /// Enabled=1, Capacity=2, CapGB=1, CapDay=5), fetch /metrics, keep the sgc_snowflake_ and tor_snowflake_proxy lines.
 /// </summary>
 public sealed class HostGoldenPageTests
