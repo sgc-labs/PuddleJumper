@@ -279,7 +279,7 @@ public sealed class PjSetupNoticeTests
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
         System.Windows.Automation.Peers.AutomationPeer window = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w);
-        Assert.Equal(SetupNotice.WindowTitle, window.GetName());                   // what a reader says as the window opens, and what Alt+Tab shows
+        Assert.Equal(SetupNotice.WindowTitle, window.GetName());                   // what a reader says as the window opens
         Assert.Equal("Before setting up Puddle Jumper", w.Title);
         Assert.Contains("Puddle Jumper", w.Title, StringComparison.Ordinal);      // still whose window it is
         Assert.Equal(string.Empty, window.GetHelpText());                           // no description repeating the consent
@@ -293,6 +293,39 @@ public sealed class PjSetupNoticeTests
         Assert.Contains(SetupNotice.Spoken, words);
         Assert.Equal(4, w.ALines.Children.Count);                                   // and the eye still sees the four lines
         Assert.All(w.ALines.Children.OfType<TextBlock>(), line => Assert.True(line.ActualHeight > 0));
+        w.Close();
+    });
+
+    /// <summary>
+    /// Issue #279, the other half: the lines on show are left out of the tree a reader walks, but a reader's mouse or touch reading asks what is under a point, and an unnamed group there
+    /// would say nothing. Asking the window what is at the middle of each line finds the heading, whose name is the question and every line. Laid out at 100%, 150% and 225% text and in high contrast.
+    /// </summary>
+    [Theory]
+    [InlineData(100, false)]
+    [InlineData(150, false)]
+    [InlineData(225, false)]
+    [InlineData(100, true)]
+    public void PointingAtTheLinesFindsTheHeadingWhoseNameSaysThem(int textScale, bool highContrast) => Sta.Run(() =>
+    {
+        using IDisposable scale = TextScale.Force(textScale);
+        using IDisposable? contrast = highContrast ? Sgc.Shell.Design.BrandTheme.Force(Sgc.Shell.Design.BrandMode.HighContrast) : null;
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Looks.Settle(w);
+        System.Windows.Automation.Peers.AutomationPeer window = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w);
+        System.Windows.Automation.Peers.AutomationPeer heading = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading);
+        Rect view = new(w.AScroll.PointToScreen(new Point(0, 0)), w.AScroll.PointToScreen(new Point(w.AScroll.ViewportWidth, w.AScroll.ViewportHeight)));
+        int pointed = 0;
+        foreach (TextBlock line in w.ALines.Children.OfType<TextBlock>())
+        {
+            Point middle = line.PointToScreen(new Point(line.ActualWidth / 2, line.ActualHeight / 2));
+            if (!view.Contains(middle)) { continue; }   // scrolled out of view at large text: nothing is under that point
+            Assert.Same(heading, window.GetPeerFromPoint(middle));
+            pointed++;
+        }
+        Assert.True(pointed > 0, "no line was in view to point at");
+        Assert.Same(heading, window.GetPeerFromPoint(w.AHeading.PointToScreen(new Point(w.AHeading.ActualWidth / 2, w.AHeading.ActualHeight / 2))));   // and the heading itself
+        Assert.Equal(SetupNotice.Spoken, heading.GetName());
         w.Close();
     });
 

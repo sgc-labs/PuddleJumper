@@ -55,8 +55,9 @@ internal static class SetupNotice
     internal const bool PauseOnBattery = true;
 
     /// <summary>
-    /// The window's title (issue #279): what the window is, so a screen reader announcing a new window, and Alt+Tab, say that it comes before anything is set up rather than only the app's name.
-    /// The band already shows "Puddle Jumper", so the title bar's text is hidden; the title is for the ear and for the list of windows.
+    /// The window's title (issue #279): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
+    /// The band already shows "Puddle Jumper", so the title bar's text is drawn in the bar's own colour, except in high contrast and on a Windows that cannot colour a title bar (before Windows 11),
+    /// where Windows draws the title bar and shows this title. The window is not in the taskbar.
     /// </summary>
     internal const string WindowTitle = "Before setting up Puddle Jumper";
 
@@ -86,12 +87,12 @@ internal static class SetupNotice
 
     /// <summary>
     /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #279): the window has no
-    /// description repeating it and the lines on show are left out of the tree, since their words are this name; so it is said as the keyboard lands (not on a button, and with no other announcement to
+    /// description repeating it and the lines on show are left out of the tree, since their words are this name (pointing at them finds the heading); so it is said as the keyboard lands (not on a button, and with no other announcement to
     /// compete), before anything can be agreed to. The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
-    /// <summary>What a screen reader says the Set up button does: short, since the consent is read from the window, not from the button.</summary>
+    /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
     internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
 
     /// <summary>What a screen reader says the Cancel button does.</summary>
