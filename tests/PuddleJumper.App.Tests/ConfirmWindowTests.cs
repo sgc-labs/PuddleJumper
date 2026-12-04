@@ -289,6 +289,16 @@ public sealed class ConfirmWindowTests
         ConfirmCopy logsAndSave = ConfirmCopy.Known(SettingsWindow.DeleteLogsAndSaveQuestion, "Keep what is there") ?? throw new InvalidOperationException();
         Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
         Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("either way", logs.Line, StringComparison.Ordinal);       // the button does not save when it is answered no: it must not say that logs are turned off either way
+        // #286: Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
+        ConfirmCopy turnsOff = ConfirmCopy.Known(SettingsWindow.DeleteLogsWhenSavingQuestion, ConfirmCopy.KeepWhatIsThere) ?? throw new InvalidOperationException();
+        Assert.Equal("Delete the logs?", turnsOff.Question);
+        Assert.Equal(ConfirmCopy.KeepWhatIsThere, turnsOff.No);
+        Assert.Contains("Turning logs off is saved either way.", turnsOff.Line, StringComparison.Ordinal);
+        Assert.DoesNotContain("either way", turnsOff.More, StringComparison.Ordinal);
+        Assert.Contains("deleted for good", turnsOff.Line, StringComparison.Ordinal);
+        Assert.Contains("The totals are not", turnsOff.Line, StringComparison.Ordinal);
+        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true), turnsOff);
 
         ConfirmCopy update = ConfirmCopy.UpdateCountries("Update the list of countries");
         Assert.Equal("Update the list of countries?", update.Question);
@@ -354,7 +364,7 @@ internal static class ConfirmCopies
         Ask("Remove Puddle Jumper (package)", AppUninstall.Question(new AppUninstallPlan(UninstallKind.Package, null)), AppUninstall.YesLabel, AppUninstall.NoLabel),
         Ask("Remove Puddle Jumper (installed apps)", AppUninstall.Question(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)), AppUninstall.YesLabel, AppUninstall.NoLabel),
         Ask("Delete the logs (button)", SettingsWindow.DeleteLogsQuestion, "Delete them", "Keep them"),
-        Ask("Delete the logs (turning logs off)", SettingsWindow.DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere),
+        Ask("Delete the logs (turning logs off)", SettingsWindow.DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere),
         Ask("Delete the logs (button, other changes saved with it)", SettingsWindow.DeleteLogsAndSaveQuestion, "Delete them", "Keep them"),
         Ask("Update sharing", SettingsWindow.UpdateSharingQuestion, "Update sharing", "Not now"),
         Ask("Open the new version", UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now"),

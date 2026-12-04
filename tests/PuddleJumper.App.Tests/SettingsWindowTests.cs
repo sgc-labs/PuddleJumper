@@ -289,7 +289,8 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.ADeleteLogs.IsEnabled);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());
+        Assert.Equal(SettingsWindow.DeleteLogsWhenSavingQuestion, p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (#286)
+        Assert.Contains("Turning logs off is saved either way.", p.Asked.Single(), StringComparison.Ordinal);
         Assert.Equal("Delete them|Keep what is there", p.Labels.Single());
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
         Assert.Equal(["deleteLogs", "keepLogs"], sent.Keys.Order().ToList());

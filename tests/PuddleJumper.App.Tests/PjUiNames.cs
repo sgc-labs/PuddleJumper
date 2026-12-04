@@ -115,6 +115,7 @@ internal static class PjUiNames
         ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage),
         ConfirmCopy.DeleteLogs("Keep them"),
         ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, savesOthers: true),
+        ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true),
         ConfirmCopy.UpdateSharing,
         ConfirmCopy.OpenNewVersion,
         ConfirmCopy.UpdateCountries("Update the list of countries"),

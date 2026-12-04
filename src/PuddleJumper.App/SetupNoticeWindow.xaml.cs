@@ -52,6 +52,27 @@ public partial class SetupNoticeWindow : Window
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "What setting up Puddle Jumper means, scrolling text");
         ASetUp.Click += (_, _) => Choose();
+        PreviewKeyDown += OnPreviewKeyDown;
+        System.Windows.Input.FocusManager.AddGotFocusHandler(this, OnFocusMoved);   // the focus the window holds, which a window that is not the active one has too (a test)
+    }
+
+    /// <summary>
+    /// An Enter pressed on the question agrees to nothing (neither button is the default), and a person who sees nothing happen is told why, under the heading, once (#286), whether the keyboard is on the question or on the scrolling text; the line goes when the keyboard moves on to a button. A key that repeats
+    /// does not count: the Enter that opened this window may still be held down, and the person has not pressed anything here. The key is not handled, so nothing else about Enter changes.
+    /// </summary>
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter || e.IsRepeat || !(ReferenceEquals(e.OriginalSource, AHeading) || ReferenceEquals(e.OriginalSource, AScroll)) || AHint.Visibility == Visibility.Visible) { return; }
+        AHint.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+        LiveRegion.Say(AHint, SetupNotice.EnterHint, always: true);
+    }
+
+    /// <summary>The keyboard went to a button or the disclosure: "Press Tab to reach Set up" is then out of date, so it goes (and is said again if the keyboard comes back and Enter is pressed there).</summary>
+    private void OnFocusMoved(object sender, RoutedEventArgs e)
+    {
+        if (AHint.Visibility != Visibility.Visible) { return; }
+        if (ReferenceEquals(e.OriginalSource, AHeading) || ReferenceEquals(e.OriginalSource, AScroll)) { return; }
+        AHint.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>The band's mark, for the eye only: the name beside it says "Puddle Jumper", so a screen reader skips the long description the mark has elsewhere.</summary>

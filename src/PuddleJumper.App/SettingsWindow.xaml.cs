@@ -87,6 +87,13 @@ public partial class SettingsWindow : Window
             choice.Checked += (_, _) => Sync();
             choice.Unchecked += (_, _) => Sync();
         }
+        // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (#260).
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs })
+        {
+            choice.Checked += (_, _) => PermissionSentenceIsOld();
+            choice.Unchecked += (_, _) => PermissionSentenceIsOld();
+        }
+        foreach (TextBox box in new[] { APeople, AGB, ADay, ASpeed }) { box.TextChanged += (_, _) => PermissionSentenceIsOld(); }
         ASpread.Checked += (_, _) => { if (ASpreadNote.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpreadNote); } };   // what ticking it does is said to a screen reader, which is not looking at it
         ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
@@ -113,6 +120,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= look;
+            StopPermissionTimer();
             cancel.Cancel();
             cancel.Dispose();
         };
@@ -332,6 +340,7 @@ public partial class SettingsWindow : Window
 
     private void ClearStatus()
     {
+        StopPermissionTimer();
         AProblem.Visibility = Visibility.Collapsed;
         AProblem.Text = string.Empty;
     }
@@ -340,13 +349,69 @@ public partial class SettingsWindow : Window
     internal const string PermissionNotGiven = "Windows did not get your permission, so nothing was changed.";
 
     /// <summary>
+    /// How long the sentence above stays up, whatever is edited, so a screen reader has been told it (it is announced when it is said, and a line that is gone before the reader fetches it
+    /// is heard as nothing). Edits made after that clear it: what it says is about the form as it was when Windows was asked (#260).
+    /// </summary>
+    internal static readonly TimeSpan PermissionSentenceHold = TimeSpan.FromSeconds(3);
+
+    /// <summary>The time the sentence about a permission is held by; a test swaps it to let seconds pass.</summary>
+    internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
+
+    private DateTimeOffset _permissionSaid = DateTimeOffset.MinValue;
+
+    /// <summary>
+    /// A box or a switch was edited: the sentence that Windows did not get permission goes, once it has been up for <see cref="PermissionSentenceHold"/>. An edit made inside the hold
+    /// does not leave it up for good: it goes when the hold is over (the person who ticks one switch and stops would otherwise see it for ever, #260). Any other line stays.
+    /// </summary>
+    private void PermissionSentenceIsOld()
+    {
+        if (_permissionSaid == DateTimeOffset.MinValue) { return; }
+        if (!string.Equals(AProblem.Text, PermissionNotGiven, StringComparison.Ordinal)) { _permissionSaid = DateTimeOffset.MinValue; StopPermissionTimer(); return; }   // something else is being said now: that is not ours to clear
+        TimeSpan left = PermissionSentenceHold - (Clock() - _permissionSaid);
+        if (left > TimeSpan.Zero) { ClearPermissionSentenceIn(left); return; }
+        _permissionSaid = DateTimeOffset.MinValue;
+        ClearStatus();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _permissionTimer;
+
+    /// <summary>Takes the sentence away when its hold is over, if nothing has replaced or cleared it by then.</summary>
+    private void ClearPermissionSentenceIn(TimeSpan left)
+    {
+        if (_permissionTimer is not null) { return; }   // already on its way
+        System.Windows.Threading.DispatcherTimer timer = new() { Interval = left };
+        _permissionTimer = timer;
+        timer.Tick += (_, _) =>
+        {
+            StopPermissionTimer();
+            if (_permissionSaid != DateTimeOffset.MinValue && string.Equals(AProblem.Text, PermissionNotGiven, StringComparison.Ordinal))
+            {
+                _permissionSaid = DateTimeOffset.MinValue;
+                ClearStatus();
+            }
+        };
+        timer.Start();
+    }
+
+    private void StopPermissionTimer()
+    {
+        _permissionTimer?.Stop();
+        _permissionTimer = null;
+    }
+
+    /// <summary>
     /// Says what a run of the helper that did not finish came to, in the strip above the footer: that permission was not given (the progress window just
     /// closes then), or the short line the progress window shows for how the run ended (<see cref="ElevatedProgressModel.FailureLine"/>), which is gone from the screen once that
     /// window is closed.
     /// </summary>
     private void SayNotDone(ElevatedOutcome outcome)
     {
-        if (outcome.Declined) { Say(PermissionNotGiven, isProblem: false); }
+        if (outcome.Declined)
+        {
+            StopPermissionTimer();   // one that was waiting was for the sentence said before
+            Say(PermissionNotGiven, isProblem: false);
+            _permissionSaid = Clock();
+        }
         else { Say(ElevatedProgressModel.FailureLine(outcome.Result), isProblem: true); }
     }
 
@@ -514,7 +579,7 @@ public partial class SettingsWindow : Window
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(DeleteLogsQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save still goes ahead
+            _form.DeleteKept = Confirm(DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
@@ -679,6 +744,12 @@ public partial class SettingsWindow : Window
 
     /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
     internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
+
+    /// <summary>
+    /// The same, asked when Save is pressed with logs turned off: both answers go on to save, so it says that turning logs off is saved either way (#286; before, only the "Keep what is there" button said
+    /// that the other changes are saved, and turning logs off is not an other one).
+    /// </summary>
+    internal const string DeleteLogsWhenSavingQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Turning logs off is saved either way. Windows asks for your permission with the save.";
 
     /// <summary>The same, asked by the button that deletes the logs while other things in the window were changed: they are saved with it, and the person is told so before agreeing.</summary>
     internal const string DeleteLogsAndSaveQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Your other changes in this window are saved with it. Windows asks for your permission with the save.";
