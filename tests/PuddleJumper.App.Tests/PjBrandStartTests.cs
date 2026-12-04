@@ -68,4 +68,29 @@ public sealed class PjBrandStartTests
         BrandWindow.ColourTitleBar(w, hideTitle: false);
         w.Close();
     });
+
+    [Fact]
+    public void AWindowMadeBeforeHighContrastIsSwitchedAndShownAfterItHasTheTitleBarOfTheSetWindowsAsksForWhenItIsShown() => Sta.Run(() =>
+    {
+        List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
+        using IDisposable watch = BrandTitleBar.Watch(set);
+        Shown(on: true);
+        Shown(on: false);
+
+        void Shown(bool on)
+        {
+            PjMain w;
+            using (Sgc.Shell.Contrast.Force(!on)) { w = new PjMain(); }   // made, and its title bar asked for, in one set
+            try
+            {
+                using IDisposable now = Sgc.Shell.Contrast.Force(on);     // high contrast switched before it is shown, with no report reaching it yet
+                Looks.ShowOutOfSight(w);
+                IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+                (IntPtr, int, int, int)[] its = set.Where(s => s.Window == handle && s.Attribute == BrandTitleBar.AttributeCaptionColor).ToArray();
+                Assert.NotEmpty(its);
+                Assert.All(its, s => Assert.Equal(on ? BrandTitleBar.Default : BrandTitleBar.Surface, s.Item3));   // never drawn in the set it was made in
+            }
+            finally { w.Close(); }
+        }
+    });
 }
