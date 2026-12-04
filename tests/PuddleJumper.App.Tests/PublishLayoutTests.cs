@@ -137,6 +137,7 @@ public sealed class PublishFixture : IDisposable
 /// issues #177 and #179): the app and its elevated helper each with .NET inside, the one proxy program the code pins, and every licence. These
 /// tests run the real publish on the real projects, so a change to a project that breaks the layout fails here and not in the installer.
 /// </summary>
+[Trait("Tier", "Slow")]   // real publishes, about 50 seconds: the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
 public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassFixture<PublishFixture>
 {
     private const string App = "PuddleJumper.App.exe", Helper = "PuddleJumper.Elevated.exe";
