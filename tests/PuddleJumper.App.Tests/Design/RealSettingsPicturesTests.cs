@@ -58,6 +58,32 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
+    public void TheTwoRemoveButtonsOfTheRealWindowHaveAnOutlineAsWellAsRedText(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false);
+        foreach (Button remove in new[] { w.ARemove, w.ARemoveAll })
+        {
+            SolidColorBrush edge = Assert.IsType<SolidColorBrush>(remove.BorderBrush);
+            Assert.True(remove.BorderThickness.Left >= 1);
+            Assert.NotEqual(Colors.Transparent, edge.Color);
+            Assert.Equal(Assert.IsType<SolidColorBrush>(remove.Foreground).Color, edge.Color);   // the outline is the label's colour: Windows' text colour in high contrast
+            if (mode == BrandMode.HighContrast) { Assert.Equal(Scenes.HighContrastBlack.Single(k => Equals(k.Key, SystemColors.WindowTextColorKey)).Colour, edge.Color); }
+        }
+        // and it is drawn: the window's picture is not the same with the outlines taken off
+        BitmapSource with = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        w.ARemove.BorderBrush = Brushes.Transparent;
+        w.ARemoveAll.BorderBrush = Brushes.Transparent;
+        w.UpdateLayout();
+        BitmapSource without = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        byte[] a = new byte[with.PixelWidth * with.PixelHeight * 4], b = new byte[a.Length];
+        with.CopyPixels(a, with.PixelWidth * 4, 0);
+        without.CopyPixels(b, without.PixelWidth * 4, 0);
+        Assert.False(a.AsSpan().SequenceEqual(b), "the Remove buttons are drawn the same without their outlines");
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
     public void TheRealSettingsWindowDrawsClosedAndWithItsNotesOpen(BrandMode mode) => Sta.Run(() =>
     {
         Dictionary<bool, int> heights = [];
