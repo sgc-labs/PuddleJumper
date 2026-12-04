@@ -23,7 +23,8 @@
        Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.
        Every check below stops the publish with the reason; none is skipped quietly. Properties a test (or a release script) may set:
          PjRequireSnowflake=false   publish a layout without the proxy program (a build machine that has not built it), with a warning
-         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below) -->
+         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below)
+         SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums   a test's own elevated launcher, from the command line only (Launcher.targets) -->
   <PropertyGroup>
     <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
     <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)midway-snowflake.exe</PjSnowflakeExe>

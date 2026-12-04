@@ -120,7 +120,7 @@ public sealed class PublishFixture : IDisposable
         string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
         File.Copy(Path.Combine(Environment.SystemDirectory, "hostname.exe"), exe);
         File.WriteAllText(sums, Sha256(exe) + "  sgc-launcher.exe\n");
-        return [$"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
+        return ["-p:SgcLauncherForTests=true", $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
     }
 
     private static ProxyInputs MakeInputs(string scratch)
@@ -415,7 +415,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         string folder = Path.Combine(fixture.Scratch, "wrong-launcher");
         Directory.CreateDirectory(folder);
         string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
-        string[] own = [.. fixture.Inputs.Args, $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
+        string[] own = [.. fixture.Inputs.Args, "-p:SgcLauncherForTests=true", $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}"];
         Assert.Contains("SL0001", fixture.PublishExpectingFailure("no-launcher", own).Result.Output, StringComparison.Ordinal);
         File.WriteAllText(exe, "another program");
         Assert.Contains("SL0002", fixture.PublishExpectingFailure("unnamed-launcher", own).Result.Output, StringComparison.Ordinal);
@@ -424,6 +424,38 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("SL0003", result.Output, StringComparison.Ordinal);
         Assert.False(File.Exists(Path.Combine(output, App)), "a launcher that failed its check was still published");
+    }
+
+    [Fact]
+    public void AnotherLauncherIsRefusedUnlessATestAsksForItOnTheCommandLine()
+    {
+        string folder = Path.Combine(fixture.Scratch, "another-launcher");
+        Directory.CreateDirectory(folder);
+        string exe = Path.Combine(folder, "sgc-launcher.exe"), sums = Path.Combine(folder, "SHA256SUMS");
+        File.Copy(Path.Combine(Environment.SystemDirectory, "hostname.exe"), exe);
+        File.WriteAllText(sums, PublishFixture.Sha256(exe) + "  sgc-launcher.exe\n");
+        foreach (string[] named in new[] { new[] { $"-p:SgcLauncherExe={exe}", $"-p:SgcLauncherSums={sums}" }, [$"-p:SgcLauncherExe={exe}"], [$"-p:SgcLauncherSums={sums}"] })
+        {
+            (DotnetResult result, string output) = fixture.PublishExpectingFailure("another-launcher-out", [.. named, "-p:SgcLauncherForTests=false"]);
+            Assert.NotEqual(0, result.ExitCode);
+            Assert.Contains("SL0005", result.Output, StringComparison.Ordinal);
+            Assert.False(File.Exists(Path.Combine(output, Helper)), "another launcher was published");
+        }
+        // a variable of the environment changes none of the three (the names are no one else's, so it does not matter that the whole test run has them meanwhile)
+        (string Name, string Value)[] variables = [("SgcLauncherForTests", "true"), ("SgcLauncherExe", exe), ("SgcLauncherSums", sums)];
+        Dictionary<string, string> p;
+        try
+        {
+            foreach ((string name, string value) in variables) { Environment.SetEnvironmentVariable(name, value); }
+            p = Dotnet.Evaluate("src/PuddleJumper.App/PuddleJumper.App.csproj", releasePublish: true, [.. variables.Select(v => v.Name)]);
+        }
+        finally
+        {
+            foreach ((string name, _) in variables) { Environment.SetEnvironmentVariable(name, null); }
+        }
+        Assert.Equal("false", p["SgcLauncherForTests"]);
+        Assert.Equal(Path.GetFullPath(Repo.LibraryFile("src/Sgc.Launcher/sgc-launcher.exe")), Path.GetFullPath(p["SgcLauncherExe"]), ignoreCase: true);
+        Assert.Equal(Path.GetFullPath(Repo.LibraryFile("src/Sgc.Launcher/SHA256SUMS")), Path.GetFullPath(p["SgcLauncherSums"]), ignoreCase: true);
     }
 
     // ---- the launcher in front of the helper (#183) ----
@@ -436,12 +468,30 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.True(Traces(HelperProgram), "the check can see nothing: the helper itself did not write the trace");
         Assert.False(Traces(Helper), "the helper's .NET wrote the file the launcher's environment named");
 
+        // what the launcher says when it starts no helper is not what a helper says when it refuses, so the 2 above is the helper's
+        string alone = Path.Combine(fixture.Scratch, "launcher-alone", Helper);
+        Directory.CreateDirectory(Path.GetDirectoryName(alone)!);
+        File.Copy(Path.Combine(fixture.Shipped, Helper), alone);
+        Assert.Equal(3, Run(alone, _ => { }));
+        File.WriteAllText(Path.Combine(Path.GetDirectoryName(alone)!, HelperProgram), "not a program");
+        Assert.Equal(3, Run(alone, _ => { }));
+
         bool Traces(string program)
         {
             string trace = Path.Combine(fixture.Scratch, program + ".trace.txt");
-            ProcessStartInfo start = new(Path.Combine(fixture.Shipped, program)) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = fixture.Scratch };
-            start.Environment["COREHOST_TRACE"] = start.Environment["DOTNET_HOST_TRACE"] = "1";
-            start.Environment["COREHOST_TRACEFILE"] = start.Environment["DOTNET_HOST_TRACEFILE"] = trace;
+            int code = Run(Path.Combine(fixture.Shipped, program), environment =>
+            {
+                environment["COREHOST_TRACE"] = environment["DOTNET_HOST_TRACE"] = "1";
+                environment["COREHOST_TRACEFILE"] = environment["DOTNET_HOST_TRACEFILE"] = trace;
+            });
+            Assert.Equal(2, code);   // the helper's own refusal, through the launcher too
+            return File.Exists(trace);
+        }
+
+        int Run(string program, Action<IDictionary<string, string?>> set)
+        {
+            ProcessStartInfo start = new(program) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = fixture.Scratch };
+            set(start.Environment);
             foreach (string a in new[] { "--pipe", Guid.NewGuid().ToString("N"), "--op", "snowflake-setup" }) { start.ArgumentList.Add(a); }
             using Process process = Process.Start(start)!;
             if (!process.WaitForExit(30000))
@@ -449,8 +499,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
                 process.Kill(entireProcessTree: true);
                 Assert.Fail(program + " did not end by itself");
             }
-            Assert.Equal(2, process.ExitCode);   // the helper's own refusal, through the launcher too
-            return File.Exists(trace);
+            return process.ExitCode;
         }
     }
 
