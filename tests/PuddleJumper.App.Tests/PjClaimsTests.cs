@@ -47,8 +47,12 @@ public sealed class PjClaimsTests
         Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
         // the window says it too (#295), and the README says that it does: the same advice, in the same order of ideas, for a person who never reads the README
         Assert.Contains("The main window says the same in short under Learn more while sharing is working.", readme, StringComparison.Ordinal);
-        Assert.Contains("pause sharing while it is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("pause sharing while the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("Tor Project asks", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        Assert.Contains("the main window says it in short under Learn more while sharing works", Flat(Read("docs/for-it-departments.md")), StringComparison.Ordinal);   // the IT page points at issue 295 and says the window says it too
+        Assert.Contains("sentence about a VPN (#295)", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
+        Assert.Contains("sentence about a VPN (#295, `SnowflakeSummary.VpnMore`)", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);
         Assert.Contains("Our guess", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // the README's "Our reading of why", also marked as ours
         Assert.Contains("A pause ends when Windows restarts", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }

@@ -237,7 +237,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void TheVpnAdviceSaysWhatTheReadmeSaysAndNoMoreThanTheCodeBacks()
     {
         string vpn = SnowflakeSummary.VpnMore;
-        Assert.Contains("pause sharing while it is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
+        Assert.Contains("pause sharing while the VPN is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
+        Assert.Contains("while the VPN is connected", vpn, StringComparison.Ordinal);   // not "it": a PC or a VPN, a beginner cannot tell which
+        Assert.Contains("people you help may then not reach this PC", vpn, StringComparison.Ordinal);   // the README's reading: those helped cannot reach this PC (not "reach a VPN")
+        Assert.DoesNotContain("reach a VPN", vpn, StringComparison.Ordinal);
         Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
         Assert.Contains("Our guess is", vpn, StringComparison.Ordinal);   // why people may not reach it is our reading: marked as ours
         Assert.Contains("A pause ends when Windows restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)

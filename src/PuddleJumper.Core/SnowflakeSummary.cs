@@ -36,7 +36,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
     /// </summary>
-    public const string VpnMore = "If this PC uses a VPN, pause sharing while it is connected, as the Tor Project asks. Our guess is that people it helps may not reach a VPN. A pause ends when Windows restarts.";
+    public const string VpnMore = "If this PC uses a VPN, pause sharing while the VPN is connected, as the Tor Project asks. Our guess is that people you help may then not reach this PC. A pause ends when Windows restarts.";
 
     /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
