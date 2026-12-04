@@ -1,0 +1,138 @@
+# Manual checks for Puddle Jumper
+
+What only a real PC can show. Every review round of the window redesign (#230) ended with these under "not verified": the tests read the UI Automation tree and draw pictures, but they cannot run a screen reader, a second monitor, a slow boot or another language of Windows. Run them on the installed copy (a VM is fine for every check but 5), and write what you saw in the last column. Where the code and the design do not say what should happen, the expected column says "not known" and the result is the finding.
+
+Sources are short: `design` is [`docs\design\puddle-jumper-design.md`](../design/puddle-jumper-design.md) (section number), `README` is `src\PuddleJumper.App\README.md`, and a file name is under `src\`. The release-time install checks (installer, uninstall, silent removal) are in `docs\packaging-puddle-jumper.md`, "Still not verified", and are not repeated here. Each check says what to record when it goes wrong: the exact words on screen or spoken, the time, and a picture.
+
+## 1. Narrator: the switches in Settings
+
+Start Narrator (Win+Ctrl+Enter), open Puddle Jumper, press Settings.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Open Settings | Keyboard is on the "Limit people at once" switch | design 11.2; `WindowAccessTests` (first choice) | |
+| Press Space on it, then Tab | It toggles; the number box beside it is on or off to match; Tab skips boxes whose switch is off | `SettingsWindow.xaml` (the switches are check boxes with the Toggle pattern); `WindowAccessTests.TabVisitsTheSettings...` | |
+| Listen to the switch's role and state | Name "Limit people at once", help "When on, you can set the most people at once." Role and on/off words Narrator uses: not known, record them | `SettingsWindow.xaml` line 41 | |
+| Tab to a number box, then to its (i) | Box: "Limit people at once, how many", help "A whole number from 1 to 200." (i): "About limiting people at once", help "Shows or hides a note about this setting."; Enter or Space opens the note and the state changes to expanded; what Narrator says for that: not known | `SettingsWindow.xaml` lines 44-47, `.cs` line 54; design 11.2 | |
+| Switch on "Limit data each month" and "Spread it across the month" | "That is ..." line appears under it and is said when it appears; whether it is said once: not known | design 11.2 table, `LiveRegion.Say` | |
+| With "Limit people at once" on, type 0 in people and press Save | The problem is said, the keyboard is on the people box; the message is the first line of the strip and in view | design 11.2; `WindowAccessTests.AnErrorInSettingsIsAnnounced...` | |
+
+## 2. Narrator: the setup notice
+
+On a PC or VM where sharing is not set up (main window says "Not set up yet"), press Set up with Narrator running.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Window opens | Keyboard is on the heading, not a button; the heading's name is the question and the four lines, so Narrator should read them as the keyboard lands. Whether it reads all of it, part, or only "Set up Puddle Jumper?": not known | design 11.3 and rule 7 ("has not been run in a reader"); `SetupNoticeWindow.xaml` `AHeading` | |
+| Press Enter at once | Nothing happens (neither button is the default) | design 11.3; `PjSetupNoticeTests.TheKeyboardStartsOnTheQuestion...` | |
+| Tab three times | "Exactly what is shared" (expand/collapse), then Cancel ("Does not set up Puddle Jumper. Nothing is changed."), then Set up ("Sets up Puddle Jumper. Windows asks for your permission next.") | design 11.3 | |
+| Enter or Space on "Exactly what is shared" | It opens; it does not press Set up | `PjSetupNoticeTests.EnterAndSpaceOnTheDisclosure...` | |
+| Count what Narrator says on open | One announcement, not several cutting each other off: tested as one event; what is heard: not known | design rule 7 | |
+
+## 3. Narrator: About
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Open About | Keyboard is on Close; Enter or Esc closes | `WindowAccessTests.TabVisitsTheAboutWindowTopToBottomAndEndsOnClose`, `EnterAndEscBothCloseTheAboutWindow` | |
+| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Legal and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
+| Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (Design 11.5 still says Licence keeps a longer name: the code, commit `842fc2b`, does not.) | `AboutWindow.xaml` lines 38-50 | |
+| Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
+| Logo | Named "Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it", heard once | `AboutWindow.xaml` line 27 | |
+
+## 4. Text size 100, 150 and 225%, in light, dark and high contrast
+
+Windows Settings > Accessibility > Text size (the slider goes 100 to 225). Colours: Personalization > Colors > Choose your mode; Accessibility > Contrast themes. Use a 1366x768 screen at 100% display scaling if you have one: it is the tightest. Do the steps at 225% first, then 150% and 100%, each in light, dark and one high contrast theme.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Change the size with a window open | Text and windows grow without a restart; the tray menu too | README text-size bullet; `TextScale` | |
+| Main window | Emblem no bigger than 156 px; the figures start in view; the window scrolls only for what is below them; the scroller is a Tab stop only when it scrolls; the one footer button is reachable | design 11.1, 11.9; `ScrollAccess` | |
+| Settings, all six (i) notes open, then cause a message | Newest message first in the strip and in view; the choices keep at least 200 units; nothing cut off; sub-rows start under their switch's words | design 11.2 | |
+| About with the small print open; setup notice with "Exactly what is shared" open; a question (Remove sharing but keep the app..., then Keep it) | Close or the buttons stay in view; opening never pushes them off the screen | design 11.5, 11.6, 11.9 | |
+| A long figure (a big total) | Shrinks to half its size, then is cut with an ellipsis; the tooltip shows the whole figure, by pointer and by keyboard | commits `c493f1c`, `51b8599` (not in the design text) | |
+| Dark: switch Windows to dark with a window open | The window follows without a restart; the band is the same dark in both | design 3, 15; commit `97b988d` | |
+| High contrast: switch on and off with windows open | Colours are Windows'; the four states differ by shape and word only; quiet buttons (Licence, Delete logs, the removals, Settings, About) have an edge; text not dimmed; the title bar follows | design 3 (High contrast), 12 | |
+| Windows' own boxes (the permission prompt, the tray notification) | Not ours: whether Windows grows them: not known, record | README and release notes 0.9.0 (text size: not covered) | |
+
+## 5. A second monitor and mixed DPI
+
+Two screens at different scaling (for example 100% and 150%), the second smaller in usable height if you can.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Open each window on the first screen, drag it to the second | Drawn at the second screen's scale, not stretched | README (per-monitor aware, manifest) | |
+| A window taller than the second screen's usable area | Held to that screen (92% of its area at big text), moved up so its footer is in view; raised again when dragged back to the bigger one | design 11.9; `ScreenFollowerTests` (area injected: the real lookup is untested) | |
+| Drag, then let go | Nothing resizes under the hand while dragging; the size you chose is not taken back on letting go | design 11.9 | |
+| Minimise, move the taskbar or change the display scale, restore | Fits the screen it is on when shown again | design 11.9 | |
+| Open About with the small print open on the second screen | Close stays in view | design 11.5; `ScrollAccess.KeepInView` | |
+| Look while dragging across the boundary | Not known (flicker, jumps): record | none | |
+
+## 6. A delayed-start boot
+
+Sharing is set up. `sc qc MidwaySnowflake` should say `AUTO_START (DELAYED)` (set at setup: `SnowflakeSetup.cs`). In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
+
+| Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
+|---|---|---|---|---|
+| First seconds | Tooltip "Puddle Jumper - Checking…", ring, menu has no Start and no Settings | "Checking…", "It will be a moment.", no button | design 11.7, 11.1; `TrayModel` | |
+| Until 3 min, no answer yet | Still "Checking…" (it asks every 30 s) | Service stopped: "Not running" with Start sharing at once, and Learn more says it may start by itself in a minute or two. Service starting: "Checking…", then "Sharing is not ready yet" with Start sharing once 15 s have passed since Puddle Jumper started (at its first look if it has run that long) | design 11.1 rows, 11.7; `ProxyStatus` | |
+| The service answers | Tooltip becomes the state's headline at the next ask (up to 30 s) | Within 5 s | design 11.1 | |
+| 3 min, still no answer | "Not running" and Start sharing in the menu at the next ask (up to about 3:30) | "Not running" | design 11.7; `SignInGrace` | |
+| After a window saw "stopped" in the first 3 min | Tray also says "Not running" at its next ask: the two share what is known | n/a | design 11.7 | |
+
+Record when `Get-Service MidwaySnowflake` first says Running. The VM run saw sharing start about two minutes after a restart (`docs\packaging-puddle-jumper.md`). Whether "Not running" appears in the tray before the service has finished starting on a slow PC is the finding.
+
+## 7. Start sharing while the service is still starting
+
+Do it during the boot of check 6: when the window offers Start sharing and `Get-Service MidwaySnowflake` says StartPending (or Stopped, still waiting for its delay), press it.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Press Start sharing | Accepted (a "service already running" answer counts as done); "Starting up", "This can take a few minutes.", no button, for 30 s | design 11.1 (Did not stay on row); `SnowflakeServiceControl.ResultOf` (1056) | |
+| Service still starting after 30 s | Still "Starting up" for up to 3 minutes while Windows says it is starting or running; never "Did not stay on" | `ProxyStatus.StartPatience` | |
+| Service stopped after the press | "Did not stay on", "Start it again.", Start sharing, once Windows is asked again (every 30 s) | same | |
+| What the window says if you then end the service yourself (`sc stop`, administrator prompt) and Windows restarts it by its own recovery setting | Not known: record | none | |
+
+## 8. Upgrade with the app open
+
+Install one build, open Puddle Jumper and Settings, then install a newer build over it without closing them (a test build; `docs\packaging-puddle-jumper.md` has how the VM did it).
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Look at the open Settings | Nothing yet: the look is made when the window opens and before each change | design 11.2; `SettingsWindow.xaml.cs` | |
+| Press Save, or a Remove button | Nothing is changed; "Puddle Jumper was updated while it was open. Open the new version to make changes." is said, with one button "Open the new version"; the keyboard is on it unless you were typing in a box | design 11.2 | |
+| Press it | The installed copy opens (from Program Files) and this one ends; if it cannot: "Puddle Jumper could not open the installed copy. Open it from the Start menu instead." | `ThisProgram.cs`, `RefusalFixes.cs` | |
+| In the open main window press Set up or Switch sharing on | "Nothing was changed." and an offer to open the new version | `MainWindow.xaml.cs` `StopIfReplacedAsync` | |
+| Press Start, Pause or Continue | Not stopped by the notice (they do not use this copy's helper) | design 11.2 | |
+
+## 9. Sharing update, old to new
+
+An old build with sharing set up, then a new build whose sharing program differs (a test build). Open the new Settings.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Open Settings | Strip: "A newer version of sharing is ready. Updating takes a few seconds, and anyone Puddle Jumper is helping reconnects." and one button "Update sharing" | `SettingsWindow.xaml.cs` `SharingUpdateText` | |
+| Main window | Nothing about it (only Settings reads the sharing program) | `MainWindow.xaml.cs` (no such check) | |
+| Press Update sharing | The question says it takes seconds, people reconnect, a paused sharing runs up to 30 s before it is paused again, settings and totals are kept, Windows asks next; buttons "Update sharing" and "Not now" | `UpdateSharingQuestion` | |
+| Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same | design 11.2 | |
+| If an update was cut short (hard to do by hand: only if the VM run left one) | Strip says "An update of sharing was cut short, so sharing cannot start until it is finished." with the same button | `SharingRepairText`; design 11.2 | |
+
+## 10. Windows in another language: `sc` output
+
+The app reads `sc` output in English words: `STATE`, `START_TYPE`, `BINARY_PATH_NAME`, `SERVICE SID`, `PID` (`SnowflakeServiceCommands.cs`).
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Set the display language to a non-English one; in a prompt run `sc query MidwaySnowflake`, `sc qc ...`, `sc showsid ...` | Compare the labels with the English ones above | none | |
+| Set up | If `SERVICE SID` is not read, setup throws "The service's own identity could not be read."; what the person sees: not known | `SnowflakeSetup.cs` | |
+| Stop the service, open the window in the first 3 minutes | If `STATE` is not read the service counts as not stopped, so no "Not running" shortcut: "Checking…", then after 15 s "Sharing is not ready yet" with Start sharing | `ProbeAsync` comment; `ProxyStatus` | |
+| Pause, Continue, Settings changes, Remove, Update sharing | Not known. The code also reads `START_TYPE` (a settings change throws "Puddle Jumper's start type could not be read." without it) and `BINARY_PATH_NAME` (removal, update, settings change): record what each does | `SnowflakeSettingsChange.cs`; none for the rest | |
+
+## 11. Tray menu and tooltip at 225%, dark
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text and tick grow with the size; entries: Open, the state's one action, Settings (not while Checking), About, Start when I sign in, Close | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Menu on a small or second screen | Fits and stays usable: not known, record | none | |
+| Hover the icon | "Puddle Jumper - " and the headline, at most 127 characters; drawn by Windows, so whether it grows: not known | `TrayModel.Fit`; design 11.7 | |
+| Narrator on the icon | Named by the current tooltip only, not two joined: seen in a VM's accessibility tree, Narrator not run | design 11.7 | |
+| Close the window | Windows notification "Still here in the tray. Sharing carries on. Close it from the tray menu."; how Windows draws it at 225%: not known | `AppShell.cs` | |
