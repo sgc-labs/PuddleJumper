@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+        xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="480" SizeToContent="Height" MinWidth="380" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:TextScale.Grows="True"
@@ -225,7 +226,7 @@
                     <Polygon x:Name="AProblemShape" Points="9,1 17,9 9,17 1,9" Fill="{DynamicResource Brand.Problem}" Stroke="{DynamicResource Brand.Problem}" StrokeThickness="1" />
                     <Ellipse x:Name="ANoteShape" Width="16" Height="16" Stroke="{DynamicResource Brand.Paused}" StrokeThickness="3" Visibility="Collapsed" />
                 </Grid>
-                <TextBox x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
+                <app:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
                          Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
                          AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"

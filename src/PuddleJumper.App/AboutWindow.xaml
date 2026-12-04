@@ -3,6 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
+        xmlns:app="clr-namespace:PuddleJumper.App"
         Title="About Puddle Jumper" Width="440" SizeToContent="Height" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
@@ -52,8 +53,9 @@
                     <TextBlock x:Name="AReportState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" Margin="0,12,0,0"
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                     <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen
-                         reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out. -->
-                    <TextBox x:Name="AProblem" IsReadOnly="True" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
+                         reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out, and it is announced as text, not as a field to type in
+                         (StatusText). -->
+                    <app:StatusText x:Name="AProblem" IsReadOnly="True" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
                              Foreground="{DynamicResource Brand.DangerText}"
                              BorderThickness="0" Background="Transparent" Padding="0"
                              AutomationProperties.LiveSetting="Assertive"

@@ -399,6 +399,19 @@ public sealed class WindowAccessTests
 
     // ---- errors ----
 
+    /// <summary>
+    /// A message is text to a screen reader, not a field to type in: an Edit is announced as something to type into and is listed among the fields (the VM pass of 0.9.8 found About's
+    /// message still was one). The box stays read-only and selectable for the eye and the keyboard, and has neither the value nor the text pattern that make an Edit.
+    /// </summary>
+    private static void AssertIsALineOfTextNotAField(TextBox box)
+    {
+        AutomationPeer peer = Peer(box);
+        Assert.Equal(AutomationControlType.Text, peer.GetAutomationControlType());
+        Assert.Null(peer.GetPattern(PatternInterface.Value));
+        Assert.Null(peer.GetPattern(PatternInterface.Text));
+        Assert.True(peer.IsContentElement());
+    }
+
     [Fact]
     public void AnErrorInSettingsIsAnnouncedAndTheKeyboardGoesToTheNumberToFix() => Sta.Run(() =>
     {
@@ -415,6 +428,7 @@ public sealed class WindowAccessTests
         Assert.Equal("many", w.APeople.SelectedText);        // selected, to be typed over
         Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());   // what a screen reader reads out is the sentence
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
+        AssertIsALineOfTextNotAField(w.AProblem);
         // the same error again is said again; a different box takes the keyboard
         Click(w.ASave);
         Assert.Equal(2, said.Count);
@@ -488,6 +502,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.AProblem, Assert.Single(said));
         Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
         Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());
+        AssertIsALineOfTextNotAField(w.AProblem);
         Assert.True(w.AProblem.IsReadOnly);
         Assert.True(w.AProblem.Focusable && w.AProblem.IsTabStop);   // the keyboard can reach it to select
         w.AProblem.SelectAll();
