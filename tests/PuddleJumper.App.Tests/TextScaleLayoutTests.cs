@@ -88,7 +88,9 @@ public sealed class TextScaleLayoutTests
     {
         VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, theme);
-        w.MaxHeight = workHeight;
+        // the screen is made up (a work area that holds the place the window is shown at), and the window is held to it by the rule that holds it in the app; a MaxHeight set here to the screen's
+        // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it (#314)
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, workWidth, workHeight));
         Looks.ShowOutOfSight(w);
         Size client = Frame(w).RenderSize;
         Assert.True(w.ActualHeight <= workHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + workHeight + " tall");
