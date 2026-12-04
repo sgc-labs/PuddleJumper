@@ -65,6 +65,11 @@ public sealed class PjAboutSupportReportTests
         // the shared helper runner says "save a record for troubleshooting from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
         string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
         Assert.Contains("Content=\"Save a record for troubleshooting\"", about, StringComparison.Ordinal);
+        // and the sentences name the button by the name the app gives it (SupportReportFile.ButtonLabel), the failed run's and the run that threw included
+        foreach (string sentence in new[] { Sgc.Core.ElevatedRunner.NotAllPutBack, Sgc.Core.ElevatedRunner.StoppedNotAllPutBack, Sgc.Core.ElevatedRunner.CouldNotGoAhead, Sgc.Shell.ElevatedFlow.DidNotFinish })
+        {
+            Assert.Contains(PuddleJumper.App.SupportReportFile.ButtonLabel + " from About", sentence, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]
