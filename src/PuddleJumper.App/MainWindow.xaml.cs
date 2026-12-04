@@ -112,7 +112,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a reading (or, when null, that the proxy did not answer). The time is when it was taken.</summary>
     internal void Apply(SnowflakeReading? reading, DateTimeOffset taken) => ApplyView(_status.Show(reading, taken));
 
-    private void ApplyView(ProxyView view)
+    internal void ApplyView(ProxyView view)
     {
         SnowflakeReading? reading = view.Reading;
         SnowflakeSummary summary = view.Summary;
@@ -694,6 +694,30 @@ public partial class MainWindow : Window
         _ = AskAsync();
     }
 
+    /// <summary>
+    /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (no answer is coming by itself: Start sharing now,
+    /// not after the minutes of grace), or it is there and not stopped (starting: the grace stays). Anything else is not told.
+    /// </summary>
+    private void NoteWhatWindowsSays(ControlResult probed)
+    {
+        switch (probed)
+        {
+            case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
+            case ControlResult.NotRunning: _status.NoteStopped(true); break;
+            case ControlResult.Done: _status.NoteStopped(false); break;
+            default: break;
+        }
+    }
+
+    /// <summary>Asks the proxy once now, as a poll does (a test calls it; the window's own timer does it every few seconds while it is on screen).</summary>
+    internal Task PollAsync() => AskAsync();
+
+    /// <summary>What a poll reads the proxy with; a test swaps it for an answer of its own.</summary>
+    internal Func<CancellationToken, Task<SnowflakeReading?>> Read { get; set; } = cancel => SnowflakeProxy.ReadAsync(cancel);
+
+    /// <summary>The time the polls count by; a test swaps it to let minutes pass.</summary>
+    internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;
+
     private async Task AskAsync(bool waitIfBusy = false)
     {
         for (int i = 0; waitIfBusy && _asking && i < 40; i++) { await Task.Delay(100, _closed); }   // a poll already under way is older than the change
@@ -702,13 +726,13 @@ public partial class MainWindow : Window
         try
         {
             SnowflakeReading? reading = null;
-            try { reading = await SnowflakeProxy.ReadAsync(_closed); }
+            try { reading = await Read(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            if (reading is null && DateTimeOffset.Now - _probedAt > ProbeEvery)
+            if (reading is null && Clock() - _probedAt > ProbeEvery)
             {
-                _probedAt = DateTimeOffset.Now;   // no answer: is it that there is no proxy here at all?
-                try { if (await Probe(_closed) == ControlResult.NotInstalled) { _status.NoteNotInstalled(); } }
+                _probedAt = Clock();   // no answer: is it that there is no proxy here at all?
+                try { NoteWhatWindowsSays(await Probe(_closed)); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: the usual Start button stays */ }
             }
@@ -719,7 +743,7 @@ public partial class MainWindow : Window
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { CountsOn = false; }
             }
-            ProxyView? view = _status.Observe(reading, DateTimeOffset.Now);   // null: one missed poll after a good one, keep what is shown
+            ProxyView? view = _status.Observe(reading, Clock(), forWindow: true);   // null: one missed poll after a good one, or still in the first minutes: keep what is shown
             if (view is not null) { ApplyView(view); }   // not inside the catch above: a bug here should show, not hide
         }
         finally

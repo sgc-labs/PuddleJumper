@@ -38,6 +38,140 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    // ---- a person who opens the window by hand while sharing is stopped or slow to answer (#274): the window path, polled as it polls ----
+
+    /// <summary>A window that polls with an answer of its own and a clock of its own: nothing real is asked.</summary>
+    private static (PjWindow Window, Func<DateTimeOffset> Now, Action<TimeSpan> Pass) Polling(ControlResult probed, ProxyStatus? status = null, Func<SnowflakeReading?>? answer = null)
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset now = Taken;
+        var w = new PjWindow(status ?? new ProxyStatus())
+        {
+            Read = _ => Task.FromResult(answer?.Invoke()),
+            Probe = _ => Task.FromResult(probed),
+            Clock = () => now,
+            Settle = TimeSpan.Zero,
+        };
+        return (w, () => now, by => now += by);
+    }
+
+    private static void Poll(PjWindow w)
+    {
+        Task poll = w.PollAsync();
+        Assert.True(Sta.Until(() => poll.IsCompleted));
+        poll.GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public void ASharingThatIsInstalledButStoppedOffersStartAtTheFirstLookNotAfterThreeMinutes() => Sta.Run(() =>
+    {
+        (PjWindow w, _, _) = Polling(ControlResult.NotRunning);   // Windows: the service is there and stopped
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);            // not "Checking…", whose "It will be a moment." would not be true
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(System.Windows.Visibility.Visible, w.ASettings.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASharingThatIsStillStartingStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesIsNotRunning() => Sta.Run(() =>
+    {
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
+        Poll(w);
+        Assert.Equal("Checking…", w.AHero.Headline);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);   // nothing to press while it is only a moment
+        pass(TimeSpan.FromSeconds(10));
+        Poll(w);
+        Assert.Equal("Checking…", w.AHero.Headline);
+        pass(TimeSpan.FromSeconds(10));                                            // twenty seconds on
+        Poll(w);
+        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("After Windows starts it can take minutes.", w.AHero.Line);
+        Assert.Equal("Start sharing", w.AAction.Content);                          // the button the person was missing
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.True(w.AAction.IsEnabled);
+        Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Equal(System.Windows.Visibility.Visible, w.ASettings.Visibility);
+        pass(TimeSpan.FromMinutes(3));
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);                              // the grace is over for the window too
+        w.Close();
+    });
+
+    [Fact]
+    public void TheNotAnsweringYetLineIsReadByAScreenReaderAsWhatItSaysAndNotAsAClaimAboutHelping() => Sta.Run(() =>
+    {
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);
+        Poll(w);
+        pass(TimeSpan.FromSeconds(20));
+        Poll(w);
+        System.Windows.Automation.Peers.AutomationPeer peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHero)!;
+        Assert.Contains("Sharing is not answering yet", peer.GetName(), StringComparison.Ordinal);
+        Assert.Contains("After Windows starts it can take minutes.", peer.GetName(), StringComparison.Ordinal);
+        Assert.Equal("Not helping right now", peer.GetItemStatus());   // no longer only "Checking", and true: nobody is being helped
+        w.Close();
+    });
+
+    [Fact]
+    public void ThePatientWindowsViewDoesNotReachTheTrayAndTheTrayKeepsItsOwnWording() => Sta.Run(() =>
+    {
+        ProxyStatus shared = new();
+        List<ProxyView> trayHeard = [];
+        shared.Changed += trayHeard.Add;
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done, shared);
+        _ = shared.ShowLooking(Taken);                 // what the tray does when the app starts
+        int before = trayHeard.Count;
+        Poll(w);
+        pass(TimeSpan.FromSeconds(20));
+        Poll(w);
+        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal(before, trayHeard.Count);          // the tray was told nothing
+        Assert.Equal("Checking…", shared.Current!.Summary.Headline);
+        Assert.Equal(ControlAction.None, shared.Current.Action);   // so the tray still offers nothing to press
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenWindowsSaysThereIsNoSharingTheWindowOffersSetUpAtOnceAndAnAnswerReplacesWhatWasSaid() => Sta.Run(() =>
+    {
+        (PjWindow none, _, _) = Polling(ControlResult.NotInstalled);
+        Poll(none);
+        Assert.Equal("Not set up yet", none.AHero.Headline);
+        Assert.Equal("Set up", none.AAction.Content);
+        none.Close();
+        SnowflakeReading? answer = null;
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done, answer: () => answer);
+        Poll(w);
+        pass(TimeSpan.FromSeconds(20));
+        Poll(w);
+        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        answer = Reading();
+        Poll(w);
+        Assert.Equal("Helping 3 people", w.AHero.Headline);   // what the proxy says replaces it
+        Assert.Equal("Pause sharing", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASwitchOnChosenInTheTrayWhileAPressIsStillWorkingSaysSoAndDoesNothingElse() => Sta.Run(() =>
+    {
+        TaskCompletionSource<ControlResult> held = new();
+        int switchedOn = 0;
+        var w = ButtonWindow((_, _) => held.Task);
+        w.RunSwitchOn = _ => { switchedOn++; return Task.FromResult(Outcome(done: true)); };
+        Click(w);                                        // Pause is working
+        Assert.True(w.IsActing);
+        Task chosen = w.SwitchOnFromTrayAsync();         // the tray's Switch sharing on, meanwhile
+        Assert.True(chosen.IsCompleted);
+        Assert.Equal(PjWindow.StillWorking, w.AHero.Line);   // said, not dropped in silence: the person is told to try again
+        Assert.Equal(0, switchedOn);                         // and nothing else was started
+        Assert.InRange(PjWindow.StillWorking.Split(' ').Length, 1, 8);
+        held.SetResult(ControlResult.Done);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        w.Close();
+    });
+
     [Theory]
     [InlineData("en-US")]
     [InlineData("en-AU")]

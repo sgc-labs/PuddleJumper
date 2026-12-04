@@ -96,6 +96,26 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ContinueAsync(NoSuchService));
     }
 
+    [Theory]
+    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n", true)]
+    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 4  RUNNING\r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n", false)]
+    [InlineData("        STATE              : 2  START_PENDING\r\n", false)]    // starting: not stopped, so the grace stays
+    [InlineData("        STATE              : 3  STOP_PENDING\r\n", false)]
+    [InlineData("        STATE              : 7  PAUSED\r\n", false)]
+    [InlineData("", false)]                                                       // nothing readable is not "stopped"
+    [InlineData("something else entirely", false)]
+    public void OnlyStateOneIsStopped(string output, bool stopped)
+    {
+        Assert.Equal(stopped, SnowflakeServiceControl.IsStopped(output));
+    }
+
+    [Fact]
+    public async Task AServiceThatIsUpIsDoneForAProbeAndOneThatIsNotThereIsNotInstalled()
+    {
+        Assert.Equal(ControlResult.Done, await SnowflakeServiceControl.ProbeAsync("EventLog"));   // Windows' own event log service is always up
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
+    }
+
     [Fact]
     public async Task ACancelTheCallerAskedForIsSeen()
     {

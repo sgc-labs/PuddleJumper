@@ -68,17 +68,28 @@ public static partial class SnowflakeServiceControl
         _ => ControlAction.None,
     };
 
-    /// <summary>Whether the service exists: Done when it does, NotInstalled when it does not, anything else when that could not be told.</summary>
-    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("query", service, cancel);
+    /// <summary>
+    /// Whether the service exists and is up: Done when it exists and is not stopped, NotRunning when it exists and is stopped, NotInstalled when it does not
+    /// exist, anything else when that could not be told. A stopped service answers the query with success, so the state is read from what it prints
+    /// (the same reading the setup uses). If it cannot be read, the service counts as not stopped, which leaves the first minutes of grace as they were.
+    /// </summary>
+    public static async Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default)
+    {
+        (ControlResult result, string output) = await RunAsync("query", service, cancel).ConfigureAwait(false);
+        return result == ControlResult.Done && IsStopped(output) ? ControlResult.NotRunning : result;
+    }
+
+    /// <summary>Whether what <c>sc query</c> printed says the service is stopped (STOPPED). Nothing else counts: an answer that cannot be read is not "stopped".</summary>
+    internal static bool IsStopped(string output) => SnowflakeServiceCommands.ParseState(output) == "STOPPED";
 
     /// <summary>Starts the service.</summary>
-    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("start", service, cancel);
+    public static async Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("start", service, cancel).ConfigureAwait(false)).Result;
 
     /// <summary>Pauses the service.</summary>
-    public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("pause", service, cancel);
+    public static async Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("pause", service, cancel).ConfigureAwait(false)).Result;
 
     /// <summary>Continues a paused service.</summary>
-    public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("continue", service, cancel);
+    public static async Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("continue", service, cancel).ConfigureAwait(false)).Result;
 
     /// <summary>One plain sentence on a result, for the window (where it takes the place of the hero's line, so at most eight words) and the tray's notification; empty for <see cref="ControlResult.Done"/>.</summary>
     public static string Sentence(ControlResult result) => result switch
@@ -102,7 +113,7 @@ public static partial class SnowflakeServiceControl
         _ => ControlResult.Failed,
     };
 
-    private static async Task<ControlResult> RunAsync(string verb, string service, CancellationToken cancel)
+    private static async Task<(ControlResult Result, string Output)> RunAsync(string verb, string service, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(service);
         if (!ServiceNamePattern().IsMatch(service)) { throw new ArgumentException($"Not a service name: '{service}'.", nameof(service)); }
@@ -125,20 +136,20 @@ public static partial class SnowflakeServiceControl
                 Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // both pipes drained, so a full one can never hold it
                 Task<string> errors = process.StandardError.ReadToEndAsync(limit.Token);
                 await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-                _ = await output.ConfigureAwait(false);
+                string text = await output.ConfigureAwait(false);
                 _ = await errors.ConfigureAwait(false);
-                return ResultOf(process.ExitCode);
+                return (ResultOf(process.ExitCode), text);
             }
             catch (OperationCanceledException)
             {
                 try { process.Kill(); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
                 cancel.ThrowIfCancellationRequested();   // the caller's cancel is theirs to see; the time limit is a failure
-                return ControlResult.Failed;
+                return (ControlResult.Failed, string.Empty);
             }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            return ControlResult.Failed;
+            return (ControlResult.Failed, string.Empty);
         }
     }
 

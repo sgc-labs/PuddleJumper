@@ -25,9 +25,16 @@ public sealed class ProxyStatus
     /// </summary>
     public static readonly TimeSpan SignInGrace = TimeSpan.FromMinutes(3);
 
+    /// <summary>
+    /// How long a window that is open waits, from when Puddle Jumper started, before it stops saying "Checking" and offers Start sharing (#274). The grace above is for the tray, which
+    /// the person is not looking at; a person who opened the window by hand and sees nothing to press for minutes is stuck, so the window says what is true and offers the button.
+    /// </summary>
+    public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
+
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private DateTimeOffset? _began;
     private bool _notInstalled;
+    private bool _stopped;
     private bool _shownReading;
     private bool _everRead;
     private int _misses;
@@ -40,9 +47,11 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// A poll's answer. Null when what is shown should stay: it is the first miss after a good reading, or nothing has answered yet and Puddle Jumper started less than
-    /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed or nothing is set up: those already know what they are waiting for).
+    /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed, nothing is set up, or Windows says the service is stopped: those already know what they are
+    /// waiting for). A window that is open (<paramref name="forWindow"/>) is also told, after <see cref="WindowPatience"/>, that sharing is not answering yet, with Start
+    /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over (#274).
     /// </summary>
-    public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now)
+    public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now, bool forWindow = false)
     {
         _began ??= now;   // the first thing the app does is the start of the clock
         if (reading is null && _shownReading && _misses < 1)
@@ -50,9 +59,9 @@ public sealed class ProxyStatus
             _misses++;
             return null;
         }
-        if (reading is null && !_everRead && _startPressed == DateTimeOffset.MinValue && !_notInstalled && now - _began.Value < SignInGrace)
+        if (reading is null && !_everRead && _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_stopped && now - _began.Value < SignInGrace)
         {
-            return null;
+            return forWindow && now - _began.Value >= WindowPatience ? new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now) : null;
         }
         _misses = 0;
         _shownReading = reading is not null;
@@ -70,6 +79,7 @@ public sealed class ProxyStatus
         {
             _startPressed = DateTimeOffset.MinValue;
             _notInstalled = false;
+            _stopped = false;
         }
         bool notSetUp = reading is null && _notInstalled;
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
@@ -101,8 +111,15 @@ public sealed class ProxyStatus
     {
         _startPressed = at;
         _notInstalled = false;
+        _stopped = false;
     }
 
     /// <summary>Windows says there is no proxy on this PC: until a reading arrives, nothing is offered to start.</summary>
     public void NoteNotInstalled() => _notInstalled = true;
+
+    /// <summary>
+    /// Windows says the service is there and stopped (<paramref name="stopped"/> true), or there and not stopped. Stopped means no answer is coming by itself, so the grace
+    /// ends at once and Start is offered; not stopped puts the grace back (sharing is starting, which can take a minute or two).
+    /// </summary>
+    public void NoteStopped(bool stopped) => _stopped = stopped;
 }

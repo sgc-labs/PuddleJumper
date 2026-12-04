@@ -122,7 +122,13 @@ public sealed class WordBudgetTests
         {
             MainWindow w = new();
             if (state == "not set up") { w.NoteNotInstalled(); }
-            if (state != "checking") { w.Apply(state == "not set up" ? null : RealStates[state], Taken); }
+            if (state == "not answering yet")
+            {
+                ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (#274)
+                _ = status.Observe(null, Taken, forWindow: true);
+                w.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
+            }
+            else if (state != "checking") { w.Apply(state == "not set up" ? null : RealStates[state], Taken); }
             if (note is not null) { w.Note(note); }
             Looks.ShowOutOfSight(w);
             FrameworkElement content = (FrameworkElement)w.Content;
@@ -146,6 +152,7 @@ public sealed class WordBudgetTests
     // for the period ("Since 1 Dec"), which is what a person normally sees.
     [Theory]
     [InlineData("checking", 10)]
+    [InlineData("not answering yet", 21)]
     [InlineData("not set up", 18)]
     [InlineData("ready", 31)]
     [InlineData("limited", 33)]

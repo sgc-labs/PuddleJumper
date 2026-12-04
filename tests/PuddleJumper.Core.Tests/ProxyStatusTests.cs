@@ -34,6 +34,59 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AServiceWindowsSaysIsStoppedEndsTheGraceAtOnceAndOneThatIsNotStoppedKeepsIt()
+    {
+        // The person opened Puddle Jumper by hand while sharing is installed but stopped: no answer is coming by itself, so "Checking" would be false (#274).
+        ProxyStatus stopped = new();
+        stopped.NoteStopped(true);
+        ProxyView v = stopped.Observe(null, T.AddSeconds(1))!;
+        Assert.Equal("Not running", v.Summary.Headline);
+        Assert.Equal(ControlAction.Start, v.Action);
+        ProxyStatus starting = new();
+        starting.NoteStopped(true);
+        starting.NoteStopped(false);   // a later query says it is starting
+        Assert.Null(starting.Observe(null, T.AddSeconds(1)));
+        ProxyStatus answered = new();
+        answered.NoteStopped(true);
+        Assert.NotNull(answered.Observe(Running(), T));
+        Assert.Null(answered.Observe(null, T.AddSeconds(1)));   // the one tolerated miss
+        ProxyStatus ran = new();
+        ran.NoteStopped(true);
+        _ = ran.Show(Running(), T);   // an answer forgets it was stopped: a later silence is judged on its own
+        Assert.Null(ran.Observe(null, T.AddSeconds(5)));
+    }
+
+    [Fact]
+    public void AnOpenWindowIsToldSharingIsNotAnsweringYetAfterFifteenSecondsWithStartAndTheTrayIsNot()
+    {
+        ProxyStatus s = new();
+        List<ProxyView> seen = [];
+        s.Changed += seen.Add;
+        Assert.Null(s.Observe(null, T, forWindow: true));                              // the first look: checking
+        Assert.Null(s.Observe(null, T.AddSeconds(14), forWindow: true));
+        ProxyView v = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
+        Assert.Equal("Sharing is not answering yet", v.Summary.Headline);
+        Assert.Equal(ControlAction.Start, v.Action);                                    // the button the person was missing
+        Assert.Null(v.Reading);
+        Assert.Equal(TimeSpan.FromSeconds(15), ProxyStatus.WindowPatience);
+        Assert.Empty(seen);                                                             // not the tray's: it keeps its own wording
+        Assert.Null(s.Current);
+        Assert.Null(s.Observe(null, T.AddSeconds(60)));                                 // the tray's own poll, a minute in: still checking
+        Assert.Equal("Not running", s.Observe(null, T + ProxyStatus.SignInGrace, forWindow: true)!.Summary.Headline);   // and the grace ends for the window too
+        Assert.Equal(ControlAction.Start, s.Current!.Action);
+    }
+
+    [Fact]
+    public void TheNotAnsweringYetLineIsTrueAndWithinTheWordsOfALine()
+    {
+        SnowflakeSummary n = SnowflakeSummary.NotAnsweringYet;
+        Assert.InRange(n.Headline.Split(' ').Length, 1, 5);
+        Assert.InRange(n.Line.Split(' ').Length, 1, 8);
+        Assert.DoesNotContain("proxy", n.Headline + n.Line, StringComparison.OrdinalIgnoreCase);
+        Assert.False(n.IsLooking);
+    }
+
+    [Fact]
     public void TheCountOfMissesDoesNotMatterOnlyTheClockDoes()
     {
         ProxyStatus s = new();

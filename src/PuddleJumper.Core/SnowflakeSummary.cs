@@ -43,6 +43,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>True for <see cref="Looking"/>: nothing is known yet, so nothing is offered (no Settings, no button) until it is.</summary>
     public bool IsLooking => Equals(Looking);
 
+    /// <summary>
+    /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (#274): true whether sharing is still starting or stuck,
+    /// with the Start sharing button beside it.
+    /// </summary>
+    public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not answering yet", "After Windows starts it can take minutes.");
+
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
 
