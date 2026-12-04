@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+
+//go:build windows
+
+package main
+
+import (
+	"encoding/binary"
+	"fmt"
+	"math"
+	"math/rand/v2"
+	"net/netip"
+	"strings"
+	"testing"
+	"time"
+
+	"golang.org/x/sys/windows"
+)
+
+// series makes readings every minute for hours, of one process, with a value per minute.
+func series(hours float64, value func(minute int, rng *rand.Rand) float64) []reading {
+	rng := rand.New(rand.NewPCG(1, 2))
+	var rows []reading
+	for m := 0; float64(m) <= hours*60; m++ {
+		rows = append(rows, reading{seconds: float64(m * 60), start: 1, v: map[string]float64{"handles": value(m, rng)}})
+	}
+	return rows
+}
+
+var handleLimit = limits[4]
+
+func judgeSeries(rows []reading) trend {
+	hours, low := floors(rows, "handles", time.Hour, time.Hour)
+	return judge(hours, low, handleLimit)
+}
+
+// The load makes the numbers swing within each hour; only what is left at the floor counts.
+func busy(m int, rng *rand.Rand) float64 {
+	load := 0.0
+	if m%60 < 48 { // busy for most of the hour, quiet for the rest
+		load = 60 + 40*rng.Float64()
+	}
+	return 300 + load + 4*rng.Float64()
+}
+
+func TestCheckerSteady(t *testing.T) {
+	tr := judgeSeries(series(72, busy))
+	if tr.climbs || tr.blocks != 71 {
+		t.Fatalf("a steady run: %+v", tr)
+	}
+}
+
+func TestCheckerLeak(t *testing.T) {
+	// one handle an hour, under the swing of the load: 24 a day, the limit
+	tr := judgeSeries(series(72, func(m int, rng *rand.Rand) float64 { return busy(m, rng) + float64(m)/60*1.1 }))
+	if !tr.climbs {
+		t.Fatalf("a leak of 1.1 an hour was not seen: %+v", tr)
+	}
+	// half of the limit is let through
+	tr = judgeSeries(series(72, func(m int, rng *rand.Rand) float64 { return busy(m, rng) + float64(m)/60*0.5 }))
+	if tr.climbs {
+		t.Fatalf("a rise of 12 a day was called a climb: %+v", tr)
+	}
+}
+
+func TestCheckerStepIsNotAClimb(t *testing.T) {
+	// a one-time step of 30 handles at hour 20, flat before and after
+	tr := judgeSeries(series(72, func(m int, rng *rand.Rand) float64 {
+		if m > 20*60 {
+			return busy(m, rng) + 30
+		}
+		return busy(m, rng)
+	}))
+	if tr.climbs {
+		t.Fatalf("a step was called a climb: %+v", tr)
+	}
+	// a staircase is a climb: 10 more every 8 hours
+	tr = judgeSeries(series(72, func(m int, rng *rand.Rand) float64 { return busy(m, rng) + 10*float64(m/480) }))
+	if !tr.climbs {
+		t.Fatalf("a staircase was not seen: %+v", tr)
+	}
+}
+
+func TestCheckerTooShort(t *testing.T) {
+	tr := judgeSeries(series(6.5, func(m int, rng *rand.Rand) float64 { return busy(m, rng) + float64(m) }))
+	if tr.blocks >= minBlocks || tr.climbs {
+		t.Fatalf("five hours after the first were judged: %+v", tr)
+	}
+}
+
+// A process started again is judged on its own: the restart's drop is not a fall, and its first
+// hour is left out.
+func TestCheckerFloorsSkipSettleAndPartBlocks(t *testing.T) {
+	rows := series(3.5, func(m int, _ *rand.Rand) float64 { return float64(m) })
+	hours, low := floors(rows, "handles", time.Hour, time.Hour)
+	// blocks 1 and 2 are whole and after the first hour; block 3 is half
+	if fmt.Sprint(hours, low) != "[1.5 2.5] [60 120]" {
+		t.Fatalf("hours %v, floors %v", hours, low)
+	}
+}
+
+func TestMannKendallAndTheilSen(t *testing.T) {
+	x := []float64{1, 2, 3, 4, 5, 6}
+	if z := mannKendallZ([]float64{1, 2, 3, 4, 5, 6}); math.Abs(z-2.63) > 0.01 {
+		t.Errorf("z of six rising values %.3f, want 2.63", z)
+	}
+	if z := mannKendallZ([]float64{5, 5, 5, 5, 5, 5}); z != 0 {
+		t.Errorf("z of equal values %.3f", z)
+	}
+	if s := theilSen(x, []float64{0, 2, 4, 6, 100, 10}); s != 2 {
+		t.Errorf("slope %.3f, want 2 (one odd point does not move it)", s)
+	}
+}
+
+func TestReadSamples(t *testing.T) {
+	csv := "utc,seconds,phase,pid,start,handles,error\r\n" +
+		"x,0,busy,7,1,300,\r\n" +
+		"x,60,down,7,1,,\"metrics page: refused\"\r\n" +
+		"x,120,busy,9,2,280,\r\n" +
+		"x,180,bu" // cut off
+	rows, err := readSamples(strings.NewReader(csv))
+	if err != nil || len(rows) != 3 {
+		t.Fatalf("%d rows, %v", len(rows), err)
+	}
+	if _, ok := rows[1].v["handles"]; ok || rows[1].phase != "down" || rows[2].start != 2 || rows[2].v["handles"] != 280 {
+		t.Fatalf("rows %+v", rows)
+	}
+}
+
+func TestPhases(t *testing.T) {
+	cycle := 12 * time.Minute
+	at := func(profile string, minute float64) string {
+		return phaseAt(profile, cycle, time.Duration(minute*float64(time.Minute)))
+	}
+	want := map[float64]string{0: phaseBusy, 4.5: phaseQuiet, 7.5: phaseSilent, 10.1: phaseDown, 10.3: phaseBusy, 10.6: phaseDown, 10.8: phaseBusy, 11.5: phaseBusy, 16.5: phaseQuiet}
+	for m, p := range want {
+		if got := at("mixed", m); got != p {
+			t.Errorf("mixed at %v min: %s, want %s", m, got, p)
+		}
+	}
+	if at("quiet", 0) != phaseQuiet || at("quiet", 30) != phaseQuiet || at("silent", 0) != phaseQuiet || at("silent", 30) != phaseSilent {
+		t.Error("quiet or silent")
+	}
+	if at("flapping", 0) != phaseBusy || at("flapping", 13) != phaseDown || at("flapping", 16) != phaseBusy {
+		t.Error("flapping")
+	}
+}
+
+func TestParseTCP(t *testing.T) {
+	b := make([]byte, 4+24+56)
+	binary.LittleEndian.PutUint32(b, 1)
+	r := b[4:]
+	binary.LittleEndian.PutUint32(r, 5) // established
+	copy(r[4:], []byte{127, 0, 0, 1})
+	copy(r[12:], []byte{192, 0, 2, 1})
+	binary.LittleEndian.PutUint32(r[20:], 42)
+	rows := parseTCP(b[:28], windows.AF_INET)
+	if len(rows) != 1 || rows[0].pid != 42 || rows[0].remote != netip.MustParseAddr("192.0.2.1") || !rows[0].outside() {
+		t.Fatalf("v4: %+v", rows)
+	}
+	b6 := make([]byte, 4+56)
+	binary.LittleEndian.PutUint32(b6, 1)
+	r = b6[4:]
+	r[15] = 1 // ::1
+	binary.LittleEndian.PutUint32(r[48:], 2)
+	binary.LittleEndian.PutUint32(r[52:], 43)
+	rows = parseTCP(b6, windows.AF_INET6)
+	if len(rows) != 1 || !rows[0].listening() || rows[0].outside() || rows[0].pid != 43 {
+		t.Fatalf("v6: %+v", rows)
+	}
+	listenAll := tcpRow{state: tcpListen, local: netip.MustParseAddr("0.0.0.0")}
+	if !listenAll.outside() {
+		t.Error("listening on every address passed as loopback")
+	}
+}
+
+func TestParseMetrics(t *testing.T) {
+	m := parseMetrics("# HELP go_goroutines x\ngo_goroutines 41\nmidway_snowflake_state{state=\"running\"} 1\nmidway_snowflake_month_kb{dir=\"in\"} 12\n")
+	if m["go_goroutines"] != "41" || m["state"] != "running" || m[`midway_snowflake_month_kb{dir="in"}`] != "12" {
+		t.Fatalf("%v", m)
+	}
+}

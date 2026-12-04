@@ -11,6 +11,8 @@
 # - Modules: pinned by snowflake\host\go.mod and go.sum (-mod=readonly), fetched through Go's
 #   module proxy and checked against Go's checksum database. Each build starts with empty
 #   module and build caches of its own under .build\snowflake (the repository ignores it).
+# - Builds the package in snowflake\host only; its subfolders (internal\testnet, soak) are test
+#   tools that the exe does not contain, so they cannot change its hash. They are vetted and tested.
 # - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
 #   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
 #   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
@@ -260,9 +262,11 @@ try {
 
     if (-not $NoTest) {
         Set-BuildEnv (Join-Path $work 'run1')
+        # ./... also takes in internal\testnet (the test network) and soak (the soak harness, issue
+        # #296), which are not part of the exe
         Write-Host 'go vet and the unit tests...'
-        Invoke-Go $go @('vet', '.')
-        Invoke-Go $go @('test', '-count=1', '.')
+        Invoke-Go $go @('vet', './...')
+        Invoke-Go $go @('test', '-count=1', './...')
     }
 
     Set-BuildEnv (Join-Path $work 'run1')
