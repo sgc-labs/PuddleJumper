@@ -145,6 +145,7 @@ public sealed class TextScaleLayoutTests
 
     [Theory]
     [MemberData(nameof(Combinations))]
+    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
     public void NoWindowClipsAnythingAtThatTextSizeOnThatScreen(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);

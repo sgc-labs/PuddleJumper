@@ -195,6 +195,7 @@ public sealed class WordBudgetTests
 
     /// <summary>What a button press says takes the place of the state's line for a few seconds: it is a line, so at most eight words, and it never takes the window past what it holds.</summary>
     [Fact]
+    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
     public void EveryNoteAButtonPressCanLeaveIsALineOfAtMostEightWordsAndKeepsEveryStateWithinItsBudget() => Sta.Run(() =>
     {
         Dictionary<string, int> budget = new()

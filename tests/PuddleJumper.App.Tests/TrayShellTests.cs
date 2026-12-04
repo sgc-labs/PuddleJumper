@@ -186,6 +186,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
     public void TheLookWatcherCallsBackAtOnceAndOnceMoreAfterTheColoursSettle() => Sta.Run(() =>
     {
         int calls = 0;
