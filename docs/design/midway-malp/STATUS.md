@@ -22,3 +22,4 @@ Paused until the Puddle Jumper 0.9.0 pre-release is out, to save the weekly limi
    - Midway: its plan.
    - MALP: its plan, plus the MALP sheets, or the whole folder copied.
 4. **Step 3 of the task:** the layout-independent Midway pieces (phase B readers, the #165 operations) on their own branches. Not started.
+5. **Puddle Jumper for version 1.0 (#315):** bring its window, tray menu, hover card and Settings in line with M-B and P-B. This is part of #268, not 0.9.0.
