@@ -120,7 +120,7 @@ The app has no update check, no `UpdateManager` and no update source (test `NoUp
 
 ### An upgrade and the sharing program (#233)
 
-**Decision (#233, 4 Dec 2026): an upgrade of the app never updates the sharing program already set up. The person does, with one button.** The MSI puts the new `sgc-snowflake.exe` in `current\snowflake\`; the program that is sharing, in `ProgramData\SGC Labs\Snowflake`, stays the one it was, and sharing keeps its process and settings (seen in the VM: the same process after the upgrades to the test builds 0.9.1, 0.9.2 and 0.9.3). The new version's Settings then shows **Update sharing** when the two differ, asks first, and Windows asks for permission (`docs\elevated-helper.md`, "Sharing program update"). The main window is to show the same waiting update with the same button (#289), because the installer does not do it for the person.
+**Decision (#233, 4 Dec 2026): an upgrade of the app never updates the sharing program already set up. The person does, with one button.** The MSI puts the new `sgc-snowflake.exe` in `current\snowflake\`; the program that is sharing, in `ProgramData\SGC Labs\Snowflake`, stays the one it was, and sharing keeps its process and settings (seen in the VM, with the names before #318: the same process after the upgrades to the test builds 0.9.1, 0.9.2 and 0.9.3). The new version's Settings then shows **Update sharing** when the two differ, asks first, and Windows asks for permission (`docs\elevated-helper.md`, "Sharing program update"). The main window is to show the same waiting update with the same button (#289), because the installer does not do it for the person.
 
 Why the MSI does not do it, although it already has the rights to:
 
