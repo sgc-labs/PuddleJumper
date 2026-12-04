@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // MALP's sheets (#162): options P-A, P-B and P-C, ten screens each, and the shared sheet (tray, menu, tooltip, hover card, Settings).
-// The copy is the brief's (docs/design/midway-malp/BRIEF.md), the same words in every option.
+// The copy is the brief's (docs/design/chappaai-malp/BRIEF.md), the same words in every option.
 import {
   esc, win, scroller, timeWrap, band, bandStrip, heroRow, button, footer, figure, card, shape,
   menu, hoverCard, winTooltip, taskbar, section, sw, numberBox, dropdown, srow, scard, quietButtons, cell, sheet, samples, qualitySegments, meter, QSTEPS,
@@ -121,7 +121,7 @@ function mirrored({ height, mode, gutter = 50 }) {
   const grid = '<line x1="0" y1="0" x2="600" y2="0" class="gl"/><line x1="0" y1="100" x2="600" y2="100" class="gl"/><line x1="0" y1="50" x2="600" y2="50" class="zl"/>';
   let lines;
   if (mode === 'flat') {
-    // as Midway's flat graph: the down line 3 px above the zero line and the up line 3 px below, so the zero line shows between them
+    // as Chappa'ai's flat graph: the down line 3 px above the zero line and the up line 3 px below, so the zero line shows between them
     // and the two 2 px strokes never touch (1.2 px each side ran them together into one striped line)
     const off = 3 * unit;
     lines = `<line x1="0" y1="${(50 - off).toFixed(2)}" x2="600" y2="${(50 - off).toFixed(2)}" class="ln ln-in"/><line x1="0" y1="${(50 + off).toFixed(2)}" x2="600" y2="${(50 + off).toFixed(2)}" class="ln ln-out"/>`;
@@ -382,7 +382,7 @@ function settingsWindow() {
     `<div>${button('Remove MALP…', 'danger')}</div>`,
   ];
   const body = `<div class="page settings-malp">${rows.join('')}</div>${footer({ buttons: [button('Cancel', 'secondary'), button('Save', 'primary')] })}`;
-  // 560 wide, as Midway's: the control column (190) holds "Busiest, chosen for you" on one line and leaves a switch's label one line at 100%
+  // 560 wide, as Chappa'ai's: the control column (190) holds "Busiest, chosen for you" on one line and leaves a switch's label one line at 100%
   return win({ title: 'MALP settings', showTitle: true, width: 560, body });
 }
 

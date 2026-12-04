@@ -2,7 +2,7 @@
 
 The tray mark is the app icon without its tile or stars: a slanted ring (the gate seen at an angle) in the bottom-left, blue on its left side, mauve where it turns and orange on its right, with its translucent surface inside; and, well out of it toward the top-right, the light craft, a stepped diagonal block about twice as long as it is wide, with a slate underside along its lower-right side, a square tail and a raked nose. The large icon's slate band across the hull is left out below 32 px, so the mark reads as gate, gap, craft. It is drawn with no tile. The `.ico` is not used for the tray: its 16, 20 and 24 entries are the same drawings on a dark tile (`mark-N-tile.svg`), for Explorer, title bars and Start, where the surface may be light.
 
-Beside Midway and MALP the three never read alike at 16 px: Midway is two hollow round rings joined by a thin span; MALP is a solid blue wedge, an orange zigzag and a square probe; Puddle Jumper is one slanted oval and a white block with no line joining them.
+Beside Chappa'ai and MALP the three never read alike at 16 px: Chappa'ai is two hollow round rings joined by a thin span; MALP is a solid blue wedge, an orange zigzag and a square probe; Puddle Jumper is one slanted oval and a white block with no line joining them.
 
 The bottom-right corner holds no mark pixel, so the health dot sits there without touching the gate or the craft. Nothing is clipped at any size: the drawings are made to stay clear of it.
 
@@ -16,14 +16,14 @@ The bottom-right corner holds no mark pixel, so the health dot sits there withou
 | Surface (`U`) | `#338CED` at 28% | same | 1.5:1 / 1.4:1 (a tint, not a shape) |
 | Craft (`W` / `D`) | `#F2F4F6` | `#2B3037` | 14.8:1 dark; 12.0:1 light |
 | Craft underside (`L`) | `#6B737C` | same | 3.4:1 / 4.3:1 |
-| Health dot, warn | `#F2B84B` | same | as Midway |
-| Health dot, problem | `#FF6B6B` | same | as Midway |
+| Health dot, warn | `#F2B84B` | same | as Chappa'ai |
+| Health dot, problem | `#FF6B6B` | same | as Chappa'ai |
 
-On a light taskbar the blue (3.1:1) sits at the 3:1 minimum for non-text graphics and the orange (2.99:1) just under it; both are inherited from Midway and MALP, which use the same two colours. There the dark craft (12.0:1) carries recognition. The surface is only a tint: the ring is the gate's outline, so the mark still reads if the tint is lost. The craft is the brightest thing on a dark taskbar and the darkest on a light one; its slate underside is 4.4:1 against the light body and 2.8:1 against the dark one, so the two faces stay apart on both. On a light taskbar the slate is lighter than the dark body, so the underside reads as a lit lower edge rather than a darker one. That is accepted: a slate darker than `#2B3037` (such as `#15181C`) would be only 1.3:1 against the body and the underside would vanish at 16 px.
+On a light taskbar the blue (3.1:1) sits at the 3:1 minimum for non-text graphics and the orange (2.99:1) just under it; both are inherited from Chappa'ai and MALP, which use the same two colours. There the dark craft (12.0:1) carries recognition. The surface is only a tint: the ring is the gate's outline, so the mark still reads if the tint is lost. The craft is the brightest thing on a dark taskbar and the darkest on a light one; its slate underside is 4.4:1 against the light body and 2.8:1 against the dark one, so the two faces stay apart on both. On a light taskbar the slate is lighter than the dark body, so the underside reads as a lit lower edge rather than a darker one. That is accepted: a slate darker than `#2B3037` (such as `#15181C`) would be only 1.3:1 against the body and the underside would vanish at 16 px.
 
 On the `.ico` tile (`#1E2227`) the dark-taskbar colours give 4.7:1 (blue), 4.0:1 (mauve), 4.8:1 (orange), 14.5:1 (craft) and 3.3:1 (underside). The surface is laid over the tile as the flat colour `#24405E` (`N`), the same as 28% blue on the tile. The light-taskbar craft must not be used on a dark taskbar: `#2B3037` is 1.2:1 on `#202020`, and `#F2F4F6` is 1.0:1 on `#F3F3F3`.
 
-To tell which taskbar you are on, read `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, value `SystemUsesLightTheme` (1 = light taskbar). If it is missing, use the dark version. Rebuild the cached icons when it changes (`WM_SETTINGCHANGE` with "ImmersiveColorSet"), as Midway does for high contrast.
+To tell which taskbar you are on, read `HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize`, value `SystemUsesLightTheme` (1 = light taskbar). If it is missing, use the dark version. Rebuild the cached icons when it changes (`WM_SETTINGCHANGE` with "ImmersiveColorSet"), as Chappa'ai does for high contrast.
 
 ## Drawing
 
@@ -199,4 +199,4 @@ BBUUUUOO................
 
 ## The .ico entries
 
-16 is the tray drawing on a full-bleed tile with its four corner pixels cut. 20 and 24 keep a 1 px margin with rounded corners (two pixels cut on the outer rows, one on the next): the drawing moves one pixel right, nothing reaches the margin, and it gets faint star pixels, as many as Midway's and MALP's (one at 20, three at 24), none of them near the gate or the craft. 32 is its own drawing (`src\map-32-tile.txt`): the large mark's proportions on a rounded tile with a `#2B3037` rim, the craft (square tail, raked nose) on the gate's path with three clear pixels between them, its slate band as a 1 px diagonal from its top edge to the underside, and four faint stars, each at least two pixels from the rim, the gate and the craft.
+16 is the tray drawing on a full-bleed tile with its four corner pixels cut. 20 and 24 keep a 1 px margin with rounded corners (two pixels cut on the outer rows, one on the next): the drawing moves one pixel right, nothing reaches the margin, and it gets faint star pixels, as many as Chappa'ai's and MALP's (one at 20, three at 24), none of them near the gate or the craft. 32 is its own drawing (`src\map-32-tile.txt`): the large mark's proportions on a rounded tile with a `#2B3037` rim, the craft (square tail, raked nose) on the gate's path with three clear pixels between them, its slate band as a 1 px diagonal from its top edge to the underside, and four faint stars, each at least two pixels from the rim, the gate and the craft.

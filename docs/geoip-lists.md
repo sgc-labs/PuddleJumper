@@ -3,7 +3,7 @@
 Decided with the owner: the two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Country counts are on" once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
 
 ## How it fits together
-- `assets\geoip\` holds exactly four files, written together by `tools\GeoIpExtract` (a small C# console project in `Midway.sln`, never shipped):
+- `assets\geoip\` holds exactly four files, written together by `tools\GeoIpExtract` (a small C# console project in `Chappaai.sln`, never shipped):
   - `geoip` and `geoip6`: `data/geoip` and `data/geoip6` out of a Tor Expert Bundle, byte for byte.
   - `SHA256SUMS`: the two lists' SHA-256 in `sha256sum` form (two lines, nothing else). It is the **pin**.
   - `NOTICE.txt`: what the files are, the entry for `THIRD-PARTY-NOTICES.md`, and where they came from (bundle name and hash).
@@ -74,12 +74,12 @@ Done only when a newer bundle is wanted (each app version brings the pair it was
    - `sha256sums-signed-build.txt`
    - `sha256sums-signed-build.txt.asc`
    - the Tor Browser Developers key, saved as `key.asc`, from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (step 2 says why)
-2. **Verify and extract, in one command** (issue #185; no GnuPG and nothing else to install: it uses the same OpenPGP check as `tools\MidwayTorDownload.ps1`, `tools\MidwayPgp.cs`). From the checkout, with the bundle and its three companions in one folder under their download names:
+2. **Verify and extract, in one command** (issue #185; no GnuPG and nothing else to install: it uses the same OpenPGP check as `tools\ChappaaiTorDownload.ps1`, `tools\SgcPgp.cs`). From the checkout, with the bundle and its three companions in one folder under their download names:
    ```
    dotnet run -c Release --project tools\GeoIpExtract -- C:\full\path\tor-expert-bundle-windows-x86_64-<version>.tar.gz --verify --key C:\full\path\key.asc
    ```
    It checks, in this order, and stops at the first that fails:
-   1. The key file is the Tor Browser Developers key, `EF6E286DDA85EA2A4BA7DE684E2C6E8793298290`, compared by fingerprint (a key with any other fingerprint is refused). `--key` is the copy fetched live from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (the PowerShell tool prefers it too, so a signing key the Tor Project has withdrawn is noticed). Without `--key` the tool uses Midway's own copy, `tools\tor-browser-developers.asc`, which was saved earlier and could still trust a signing key withdrawn since: say `--key` for a real refresh.
+   1. The key file is the Tor Browser Developers key, `EF6E286DDA85EA2A4BA7DE684E2C6E8793298290`, compared by fingerprint (a key with any other fingerprint is refused). `--key` is the copy fetched live from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (the PowerShell tool prefers it too, so a signing key the Tor Project has withdrawn is noticed). Without `--key` the tool uses Chappa'ai's own copy, `tools\tor-browser-developers.asc`, which was saved earlier and could still trust a signing key withdrawn since: say `--key` for a real refresh.
    2. The signature on `sha256sums-signed-build.txt` is good, made by that key (or one of its signing subkeys); then the same for the bundle's own `.asc`.
    3. `sha256sums-signed-build.txt` names exactly `tor-expert-bundle-windows-x86_64-<version>.tar.gz`, once, with the same SHA-256 as the file (so a validly signed bundle of another release or another architecture is refused).
    4. Both signatures are no more than 90 days old, and the release is not older than the one named in `assets\geoip\NOTICE.txt` (`--allow-older` goes back on purpose).
@@ -121,7 +121,7 @@ Two places hold it, and `GeoIpShippingTests` checks both against `assets\geoip\N
 | [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | no | no | yes |
 ```
 
-2. In **In Midway and Puddle Jumper**, before `### Snowflake proxy and its Go modules`, this section. The line after the heading is `NOTICE.txt`'s entry with its two blanks filled in; the template is:
+2. In **In Chappa'ai and Puddle Jumper**, before `### Snowflake proxy and its Go modules`, this section. The line after the heading is `NOTICE.txt`'s entry with its two blanks filled in; the template is:
 
 ```markdown
 ### Tor's country lists
@@ -139,10 +139,10 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 
 ## Not done, or not verified
 - `GeoIpExtract --verify` (#185) has been run only on made-up keys and bundles, never on a real Tor release (the tests do not download). The first real refresh should be run with it and the result compared with GnuPG once. It does not download, ask a second mirror or look for a newer release, so "newest stable" and "the mirrors agree" stay a person's check.
-- The 2 Dec 2026 record's signature check used GnuPG, not `tools\MidwayTorDownload.ps1` itself: that script holds the bundle in memory and cannot save it, so it was not run. It checks the same things (the same key by fingerprint, both signatures, the file named once in the signed list, age under 90 days); GnuPG does not apply the script's rule "not older than a release this PC already had", which has no record to compare with here, and the tool's own "not older than the pair already in the folder" had no pair to compare with.
+- The 2 Dec 2026 record's signature check used GnuPG, not `tools\ChappaaiTorDownload.ps1` itself: that script holds the bundle in memory and cannot save it, so it was not run. It checks the same things (the same key by fingerprint, both signatures, the file named once in the signed list, age under 90 days); GnuPG does not apply the script's rule "not older than a release this PC already had", which has no record to compare with here, and the tool's own "not older than the pair already in the folder" had no pair to compare with.
 - The licence reading is the headers' own words (CC BY-SA 4.0, IPFire Project) plus the share-alike reasoning above. Tor's source tree, which carries Tor's own statement, was not read. Not legal advice; the owner confirms.
 - The pair was taken from one mirror (`dist.torproject.org`), as the script would: the signature and the signed checksum list are what make it trustworthy, and both were checked.
-- Midway's own app (the PowerShell version) does not ship the lists: this change is Puddle Jumper's. A Midway .exe would copy them the same way and be listed in the table above.
+- Chappa'ai's own app (the PowerShell version) does not ship the lists: this change is Puddle Jumper's. A Chappa'ai .exe would copy them the same way and be listed in the table above.
 - That the real proxy loads the pair and counts a country was not measured (`docs/elevated-helper.md`, "Country lists", "Not verified"). The country-counts row in the Settings window (it shows On, and a screen reader is told "Country counts are on") was checked on the real shipped files by a test that builds the report from them (`GeoIpBuildOutputTests`), not by pressing the button on a real install.
 - The install is not packaged yet (#177), so nothing yet puts `PuddleJumper.Elevated.exe` and `snowflake\` beside the app: the lists follow the app's output folder, which is what the packaging will copy.
 - The build is about 26 MB larger in the output folder (the pair), and the download about 4.7 MB larger (the two files together compress from 26 MB to 4.7 MB with `gzip -9`, measured; the installer's own compression was not measured).

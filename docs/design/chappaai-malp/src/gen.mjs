@@ -12,7 +12,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, 'html');
 mkdirSync(out, { recursive: true });
 
-const modules = ['./midway.mjs', './malp.mjs', './pair.mjs'];
+const modules = ['./chappaai.mjs', './malp.mjs', './pair.mjs'];
 const filter = process.argv[2] || '';
 const THEMES = ['dark', 'light', 'hc'];
 const SCALES = [[1, '100'], [2.25, '225']];

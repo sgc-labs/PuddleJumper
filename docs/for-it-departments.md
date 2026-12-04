@@ -30,7 +30,7 @@ Installing starts no sharing and makes no service, scheduled task, firewall rule
 
 | What set-up makes | Detail |
 |---|---|
-| Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". Midway is a sister app from SGC Labs that uses the same service name; a PC has one set-up, whichever app made it |
+| Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". Chappa'ai is a sister app from SGC Labs that uses the same service name; a PC has one set-up, whichever app made it |
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` (tested) |
 | Start | with Windows, delayed. Windows restarts it if it fails (after 1 minute, 1 minute, then 5 minutes) |
 | Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, a copy whose SHA-256 must be the one this version of the app was built with |
@@ -112,7 +112,7 @@ The removal was run with the app open and sharing set up: it ended the app, and 
 **A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
 
 - There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
-- Removing Puddle Jumper also removes sharing that Midway set up on the same PC (issue 229).
+- Removing Puddle Jumper also removes sharing that Chappa'ai set up on the same PC (issue 229).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
 - Removal leaves the sign-in value described above, where a person made one (by the code).
 - Not tested: Intune, Configuration Manager, Group Policy deployment, winget, and removal while people are being helped. Issue 294 is where company-style installing and removing is followed.

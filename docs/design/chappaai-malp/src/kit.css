@@ -1,4 +1,4 @@
-/* Midway and MALP layout mock-ups (#162): the family's design language (docs/design/puddle-jumper-design.md, src/Sgc.Shell/Design) as CSS.
+/* Chappa'ai and MALP layout mock-ups (#162): the family's design language (docs/design/puddle-jumper-design.md, src/Sgc.Shell/Design) as CSS.
    Every colour is a custom property per theme; every text size, line height and width that holds text is multiplied by --ts (1 or 2.25),
    and window widths by --grow (1 + (ts - 1) / 2, TextScale.GrowthFor), so the windows grow at 225% as WPF's do. Never shipped. */
 

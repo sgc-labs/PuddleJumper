@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Midway's sheets (#162): options M-A, M-B and M-C, twelve screens each, and the shared sheet (tray, menus, tooltip, hover card, Settings).
-// The copy is the brief's (docs/design/midway-malp/BRIEF.md), the same words in every option.
+// Chappa'ai's sheets (#162): options M-A, M-B and M-C, twelve screens each, and the shared sheet (tray, menus, tooltip, hover card, Settings).
+// The copy is the brief's (docs/design/chappaai-malp/BRIEF.md), the same words in every option.
 import {
   esc, win, scroller, band, bandStrip, hero, heroRow, button, footer, figure, statTile, miniTile, card, graph, samples, meter,
   menu, hoverCard, winTooltip, taskbar, section, sw, numberBox, textBox, dropdown, srow, sfact, scard, quietButtons, disclosure, cell, sheet,
 } from './kit.mjs';
 
-const APP = 'midway';
-const NAME = 'Midway';
+const APP = 'chappaai';
+const NAME = 'Chappa\'ai';
 
 // ===== sample data: Wednesday 2 Dec 2026, 14:32 =====
 const clamp = (a) => a.map((v) => Math.max(0.25, Math.min(3.92, v)));
@@ -46,7 +46,7 @@ export const STATES = {
     button: { label: 'Update the relay…', kind: 'primary', shield: true }, maLine: '14 people connected. Right-click to update.',
     inV: '3.2', outV: '3.1', graph: 'live', top: '4 Mbps', health: 'Needs update', healthDetail: 'Running for 6 days', today: '15.7 GB', month: '41.2 GB',
   },
-  // Tor's own self-test could not reach the relay's port from outside (Midway.ps1, short text "not reachable"): nobody can use it.
+  // Tor's own self-test could not reach the relay's port from outside (Chappaai.ps1, short text "not reachable"): nobody can use it.
   // The line says what is happening in plain words; the button leads to the fix: Fix the connection… opens the relay check, which names
   // both ports to open (the relay port and the bridge port, TCP 9001 and 43123) with the router steps behind Learn more
   reach: {
@@ -92,7 +92,7 @@ STATES.nearly = {
   health: 'Near the cap', healthDetail: '14 people connected', today: '12.4 GB', month: '482 GB',
   cap: { used: '482 GB', row: '482 of 500 GB', fraction: 482 / 500, detail: 'of 500 GB' },
 };
-// the cap reached: Tor stops relaying until the month starts again (Midway.ps1's cap note); the cap is named in every place that names
+// the cap reached: Tor stops relaying until the month starts again (Chappaai.ps1's cap note); the cap is named in every place that names
 // this state (Health, the tray's status line, the tooltip, the hover card), so it has one name and says why; nothing to fix, no button.
 // One wording for the date wherever it fits: "Relaying again 1 Jan" (window, M-C's tile, status line, tooltip); Health's detail "Until 1 Jan".
 // Drawn late in the month (Mon 28 Dec), so 500 GB used and a few idle days are believable
@@ -155,7 +155,7 @@ const CSS = `
 .mtile .meter { margin-top: 6px; }
 .shared { display: flex; gap: 28px; align-items: flex-start; }
 .shared .col { display: flex; flex-direction: column; gap: 28px; align-items: flex-start; }
-.settings-midway { --ctlw: 190px; }
+.settings-chappaai { --ctlw: 190px; }
 `;
 
 const theGraph = (st, height, min = 52) => graph({
@@ -252,7 +252,7 @@ export function optionSheet(opt, theme, ts) {
   const o = OPTIONS[opt];
   const cells = ORDER.map(([s, small], i) =>
     cell({ id: `${opt}-${i}`, caption: capOf(STATES[s], small), html: o.draw(STATES[s], small === 'small') }));
-  return sheet({ title: `Midway ${o.title} · ${THEME_NAME[theme]} · ${ts === 1 ? '100' : '225'}% text`, theme, ts, cols: o.cols, cells, css: CSS, note: o.note || '' });
+  return sheet({ title: `Chappa\'ai ${o.title} · ${THEME_NAME[theme]} · ${ts === 1 ? '100' : '225'}% text`, theme, ts, cols: o.cols, cells, css: CSS, note: o.note || '' });
 }
 
 /** One screen of one option (for the pair sheet). */
@@ -260,11 +260,11 @@ export function drawScreen(opt, theme, ts, stateKey, small = false) {
   THEME = theme; TS = ts;
   return OPTIONS[opt].draw(STATES[stateKey], small);
 }
-export { CSS as MIDWAY_CSS };
+export { CSS as CHAPPAAI_CSS };
 
 // ===== shared: tray, menus, tooltip, hover card, Settings =====
 // The status line says what the tooltip says (no "Bridge": the kind is in the hover card and Settings). Repairs sit at the top while needed.
-const TAIL = (shown = true) => ['sep', { label: 'Settings…' }, { label: 'About Midway' }, 'sep', { label: shown ? 'Hide the window' : 'Show the window' }, { label: 'Quit Midway' }];
+const TAIL = (shown = true) => ['sep', { label: 'Settings…' }, { label: 'About Chappa\'ai' }, 'sep', { label: shown ? 'Hide the window' : 'Show the window' }, { label: 'Quit Chappa\'ai' }];
 function trayMenu(kind) {
   if (kind === 'working') {
     return menu([{ label: 'Relay running, 14 people', status: true, shape: 'good' }, 'sep', { label: 'History…', bold: true }, { label: 'Relay details…' },
@@ -342,7 +342,7 @@ function settingsWindow() {
     section('Privacy'),
     scard([srow({ left: sw(true, 'Keep history and logs'), glyph: true }), quietButtons([button('Delete what is kept…', 'quiet')])]),
     section('Relay software'),
-    // the info glyph says: Midway's relay runs Tor, free software from the Tor Project. Updates (#114) live here with the version.
+    // the info glyph says: Chappa'ai's relay runs Tor, free software from the Tor Project. Updates (#114) live here with the version.
     // More relay tools, closed, holds Update the relay… (shield), Back up the relay's keys… and Check this relay…; while the relay needs an
     // update, the window's button and the tray menu's repair item carry the same command; while it is not reachable they carry Fix the
     // connection…, which opens the same check at its fix (both ports to open, the router steps behind Learn more)
@@ -350,18 +350,18 @@ function settingsWindow() {
       srow({ left: sw(true, 'Update the relay by itself'), glyph: true, split: true }),
       disclosure('More relay tools')]),
     section('Remove'),
-    `<div>${button('Remove Midway…', 'danger')}</div>`,
+    `<div>${button('Remove Chappa\'ai…', 'danger')}</div>`,
   ];
-  const body = `<div class="page settings-midway">${rows.join('')}</div>${footer({ buttons: [button('Cancel', 'secondary'), button('Save', 'primary')] })}`;
+  const body = `<div class="page settings-chappaai">${rows.join('')}</div>${footer({ buttons: [button('Cancel', 'secondary'), button('Save', 'primary')] })}`;
   // 560 wide, as MALP's: one control column (190, growing with the text) for both apps, wide enough for a drop-down's longest value
   // on one line while a switch's label ("Monthly data cap") stays one line at 100%
-  return win({ title: 'Midway settings', showTitle: true, width: 560, body });
+  return win({ title: 'Chappa\'ai settings', showTitle: true, width: 560, body });
 }
 
 const STATUS_NOTE = 'Each menu’s first row is its status, a header that cannot be pressed: the state’s shape in front, smaller muted words (GrayText in high contrast) and room under it. It is not in the arrow-key order, and a screen reader reads it as text, not as a menu item.';
 export function sharedSheet(theme, ts) {
   THEME = theme;
-  const tip = `<div class="tray-scene"><div class="measure" style="display:inline-flex">${winTooltip('Midway - Relay running, 14 people')}</div>${taskbar({ app: APP, theme })}</div>`;
+  const tip = `<div class="tray-scene"><div class="measure" style="display:inline-flex">${winTooltip('Chappa\'ai - Relay running, 14 people')}</div>${taskbar({ app: APP, theme })}</div>`;
   // Reachability names the port it was checked on: Tor's self-test checks only the relay port (the ORPort), while people reach a bridge on
   // its bridge port (obfs4), which cannot be checked from this PC. While the relay is not reachable a row names both ports to open
   // (RelayHealth asks for both to be forwarded); nine rows at most
@@ -403,10 +403,10 @@ export function sharedSheet(theme, ts) {
     cell({ id: 'hover-reach', caption: 'Hover card, not reachable', html: hcReach })];
   const col5 = [cell({ id: 'settings', caption: 'Settings, the whole scrolling page', html: settingsWindow() })];
   const raw = `<div class="shared">${[col1, col2, col3, col3b, col4, col5].map((c) => `<div class="col">${c.join('')}</div>`).join('')}</div>`;
-  return sheet({ title: `Midway, shared by the options: tray, menus, hover card, Settings · ${THEME_NAME[theme]} · ${ts === 1 ? '100' : '225'}% text`, theme, ts, raw, css: CSS, note: STATUS_NOTE });
+  return sheet({ title: `Chappa\'ai, shared by the options: tray, menus, hover card, Settings · ${THEME_NAME[theme]} · ${ts === 1 ? '100' : '225'}% text`, theme, ts, raw, css: CSS, note: STATUS_NOTE });
 }
 
 export const SHEETS = [
-  ...['MA', 'MB', 'MC'].map((o) => ({ name: `midway-${o}`, make: (t, s) => optionSheet(o, t, s) })),
-  { name: 'midway-shared', make: sharedSheet },
+  ...['MA', 'MB', 'MC'].map((o) => ({ name: `chappaai-${o}`, make: (t, s) => optionSheet(o, t, s) })),
+  { name: 'chappaai-shared', make: sharedSheet },
 ];

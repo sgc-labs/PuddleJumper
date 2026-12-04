@@ -159,10 +159,10 @@ const pts = (vals, y) => vals.map((v, i) => `${((i / (vals.length - 1)) * 600).t
 
 /**
  * The traffic graph. One scale, unmirrored: series [{kind:'in'|'out', values}], max, labels top and bottom in the right gutter (no app uses it now).
- * Mirrored (Midway and MALP): {mirrored:true, down:{values,max,label}, up:{values,max,label}}: In or Down above a labelled zero line, Out or Up
- * below; Midway gives both halves one max (a relay forwards about what it receives), MALP each its own. With flat, both lines lie along the zero line.
+ * Mirrored (Chappa\'ai and MALP): {mirrored:true, down:{values,max,label}, up:{values,max,label}}: In or Down above a labelled zero line, Out or Up
+ * below; Chappa\'ai gives both halves one max (a relay forwards about what it receives), MALP each its own. With flat, both lines lie along the zero line.
  * flat: both lines at zero (stopped, paused): In drawn just above the zero line and Out just below, so both are seen (as MALP's flat graph).
- * note: words in the plot instead of lines (Midway's first run), never a bare box; no scale and no grid, so the words have the full width.
+ * note: words in the plot instead of lines (Chappa\'ai's first run), never a bare box; no scale and no grid, so the words have the full width.
  * Under the plot a caption says the time the graph covers (time; false for none).
  * height is px at 100% and grows with the window, never below min px at 100% times the text scale (so it matches MALP's three-label graph); gutter is px at 100% and grows with the text.
  */

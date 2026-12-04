@@ -51,7 +51,7 @@ Words a person reads, and every "checked", "tested", "once" or "nothing was chan
 ### 8. Work area, second monitor, mixed DPI
 - **Check:** size and place come from the screen the window is on, from the first draw, not `SystemParameters.WorkArea`; they follow a move, a DPI change and a taskbar change; nothing is resized or moved while the person drags or while minimised; a bigger screen raises the limits again.
 - **How:** `Get-ChildItem src -Recurse -Filter *.cs | Select-String -SimpleMatch 'SystemParameters.WorkArea'` (or the Grep tool). Three lines in two files are right: `src\Sgc.Shell\ScreenFollower.cs` line 231 (the check of the changed property's name) and `src\Sgc.Shell\ScrollAccess.cs` lines 74 and 75 (the fallback when no screen is found); any other hit is a finding. Then `ScreenFollowerTests` with `ScrollAccess.UseWorkArea`: that seam injects the area, and only `TheWindowsUsableAreaComesFromTheScreenItsHandleIsOnNotFromAMadeUpOne` calls the real lookup, on the main screen. A second screen and mixed DPI are checked only in manual check 5.
-- **Seen:** `MaxHeight` taken from the main screen only; a window resized under the hand that drags it; Midway's About left out (all `b540f30`, `0a51bc5`).
+- **Seen:** `MaxHeight` taken from the main screen only; a window resized under the hand that drags it; Chappa'ai's About left out (all `b540f30`, `0a51bc5`).
 
 ### 9. Words over budget
 - **Check:** words on show in every state that changes the screen, including a button-press note and the worst combination (not just the default state); headline 5, line 8, note 8; a budget raised to fit is said in the design, not hidden; a fact a person needs is never only behind a glyph.

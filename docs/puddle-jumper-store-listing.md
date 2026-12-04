@@ -59,7 +59,7 @@ A pre-release. It is not code-signed, so Windows may warn you when you run it (c
 
 **Free software**
 
-GNU General Public License, version 3 or later. The source is at https://github.com/sgc-labs/Midway. `[the repository is private today: do not publish this link until #97 is done]`
+GNU General Public License, version 3 or later. The source is at https://github.com/sgc-labs/Chappaai. `[the repository is private today: do not publish this link until #97 is done]`
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project. Tor and Snowflake are names the Tor Project uses for its own software.
 
@@ -116,5 +116,5 @@ The long description repeats the release notes, so the sources are in the table 
 | Free software, GPL-3.0-or-later | `LICENSE`; #96 |
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |
-| Names Puddle Jumper, Midway stay; no "Stargate" | `docs\decisions.md` line 6 (#176) |
+| Names Puddle Jumper, MALP and Chappa'ai (#318) stay; no "Stargate" | `docs\decisions.md` line 6 (#176) |
 | The sentences about the Tor Project's endorsement are "Not made by the Tor Project" (short description), "is not made by the Tor Project" and "is not made, endorsed or supported by the Tor Project" (long description); nothing says more | No agreement with the Tor Project is recorded anywhere in the repository; `PjQuotedSentencesTests` keeps all three and keeps "official" out |
