@@ -67,10 +67,55 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixty()
+    public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixtyAndPrintsIt()
     {
-        ScResult r = await new ScExe().RunAsync(SnowflakeServiceCommands.QueryWithProcess("MidwayNoSuchServiceForTests"), CancellationToken.None);
+        ScResult r = await new ScExe().RunAsync(SnowflakeServiceCommands.QueryWithProcess("PjNoSuch" + Guid.NewGuid().ToString("N")), CancellationToken.None);
         Assert.False(r.Ok);
         Assert.Equal(1060, r.ExitCode);
+        Assert.True(r.Said(SnowflakeService.NotFound), r.Output);
+        Assert.False(r.Said(SnowflakeService.MarkedForDeletion));
+    }
+
+    // ---- an sc.exe another program ended early (#291): it chose the exit code, and sc.exe printed nothing
+
+    [Fact]
+    public void ASuccessThatPrintedNothingIsNotASuccess()
+    {
+        Assert.False(new ScResult(0, "").Ok);
+        Assert.False(new ScResult(0, " \r\n").Ok);
+        Assert.True(new ScResult(0, "[SC] ChangeServiceConfig SUCCESS\r\n").Ok);
+    }
+
+    [Theory]
+    [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n\r\n", 1060, true)]
+    [InlineData(1060, "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\r\n\r\n", 1060, true)]
+    [InlineData(1060, "[SC] OpenService ÉCHEC 1060 :\r\n\r\n", 1060, true)]   // the words in another language, and a space before the colon
+    [InlineData(1072, "[SC] DeleteService FAILED 1072:\r\n\r\nThe specified service has been marked for deletion.\r\n", 1072, true)]
+    [InlineData(1060, "", 1060, false)]   // ended early: nothing printed
+    [InlineData(1072, "", 1072, false)]
+    [InlineData(1060, "[SC] OpenService FAILED 11060:\r\n", 1060, false)]
+    [InlineData(1060, "[SC] OpenService FAILED 10601:\r\n", 1060, false)]
+    [InlineData(1060, "        PID                : 1060\r\n", 1060, false)]   // the number, but not as sc.exe's failure
+    [InlineData(1072, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]   // printed one error, ended with another
+    [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]
+    [InlineData(0, "[SC] DeleteService SUCCESS\r\n", 0, false)]
+    public void AFailureCountsOnlyWhenScExeEndedWithItsNumberAndPrintedIt(int exitCode, string output, int asked, bool said) =>
+        Assert.Equal(said, new ScResult(exitCode, output).Said(asked));
+
+    [Fact]
+    public async Task AQueryThatEndedWithTwelveSixtyButPrintedNothingIsNotAServiceThatIsGone()
+    {
+        FakePc pc = new() { ServiceState = "RUNNING", QueryAnswer = new ScResult(SnowflakeService.NotFound, "") };
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).StateAsync("MidwaySnowflake", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(SnowflakeService.MarkedForDeletion)]
+    [InlineData(SnowflakeService.NotFound)]
+    [InlineData(0)]
+    public async Task ADeleteThatPrintedNothingIsNeverTakenAsDone(int exitCode)
+    {
+        FakePc pc = new() { ServiceState = "STOPPED", DeleteExitCode = exitCode, DeleteOutput = "" };
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).DeleteAsync("MidwaySnowflake", CancellationToken.None));
     }
 }

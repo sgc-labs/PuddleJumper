@@ -92,6 +92,17 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
 
     public bool ExeUnreadable { get; set; }
 
+    /// <summary>What real sc.exe prints for a service that is not there (its words; the number is what the checks read).</summary>
+    private const string NoSuchService = "The specified service does not exist as an installed service.\r\n\r\n";
+
+    private const string OpenFailed = "[SC] OpenService FAILED 1060:\r\n\r\n" + NoSuchService;
+
+    /// <summary>With <see cref="DeleteExitCode"/>: what sc.exe prints instead of its own failure text (an empty string for one that was ended early).</summary>
+    public string? DeleteOutput { get; set; }
+
+    /// <summary>When set, queryex ends with this code and prints this (an sc.exe ended early by another program).</summary>
+    public ScResult? QueryAnswer { get; set; }
+
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel)
     {
         string cmd = args[0];
@@ -100,9 +111,10 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
         switch (cmd)
         {
             case "queryex":
+                if (QueryAnswer is not null) { return Task.FromResult(QueryAnswer); }
                 if (_stopQueriesLeft != 0 && ServiceState == "STOP_PENDING" && --_stopQueriesLeft == 0) { ServiceState = "STOPPED"; }   // a stop that was sent finishes after the set number of questions
                 return Task.FromResult(ServiceState is null
-                    ? new ScResult(1060, "The specified service does not exist as an installed service.")
+                    ? new ScResult(1060, "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\r\n\r\n" + NoSuchService)
                     : new ScResult(0, $"SERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : {Code(ServiceState)}  {ServiceState} \r\n        PID                : {(ServiceState is "RUNNING" or "PAUSED" ? Pid : 0)}\r\n"));
             case "create":
                 if (ServiceState is not null) { return Task.FromResult(new ScResult(1073, "exists")); }
@@ -110,9 +122,9 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
                 ImagePath = args[3];
                 return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
             case "qc":
-                return Task.FromResult(ServiceState is null ? new ScResult(1060, "no") : new ScResult(0, $"[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : {StartCode()}\r\n        ERROR_CONTROL      : 1   NORMAL\r\n        BINARY_PATH_NAME   : {ImagePath}\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n"));
+                return Task.FromResult(ServiceState is null ? new ScResult(1060, OpenFailed) : new ScResult(0, $"[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : {StartCode()}\r\n        ERROR_CONTROL      : 1   NORMAL\r\n        BINARY_PATH_NAME   : {ImagePath}\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n"));
             case "showsid":
-                return Task.FromResult(ServiceState is null ? new ScResult(1060, "no") : new ScResult(0, $"\r\nSERVICE NAME: {args[1]}\r\nSERVICE SID: {ServiceSid}\r\nSTATUS: Active\r\n"));
+                return Task.FromResult(ServiceState is null ? new ScResult(1060, OpenFailed) : new ScResult(0, $"\r\nSERVICE NAME: {args[1]}\r\nSERVICE SID: {ServiceSid}\r\nSTATUS: Active\r\n"));
             case "sdshow":
                 return Task.FromResult(new ScResult(0, "\r\n" + Sddl + "\r\n"));
             case "sdset":
@@ -136,8 +148,8 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
                 _stopQueriesLeft = StopTakesQueries;
                 return Task.FromResult(new ScResult(0, "stopped"));
             case "delete":
-                if (ServiceState is null) { return Task.FromResult(new ScResult(1060, "no")); }
-                if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, "The specified service has been marked for deletion.")); }
+                if (ServiceState is null) { return Task.FromResult(new ScResult(1060, OpenFailed)); }
+                if (DeleteExitCode is { } code) { return Task.FromResult(new ScResult(code, DeleteOutput ?? $"[SC] DeleteService FAILED {code}:\r\n\r\n{(code == 1072 ? "The specified service has been marked for deletion." : "Access is denied.")}\r\n\r\n")); }
                 ServiceState = null;
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
