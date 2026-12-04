@@ -109,6 +109,8 @@ The product code is in the `QuietUninstallString` of `HKLM\SOFTWARE\Microsoft\Wi
 
 The removal was run with the app open and sharing set up: it ended the app, and the sharing, its files and the program folder were gone in about 3 seconds. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
 
+**A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
+
 - There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
 - Removing Puddle Jumper also removes sharing that Midway set up on the same PC (issue 229).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
