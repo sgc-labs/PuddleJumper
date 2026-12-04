@@ -24,6 +24,7 @@ namespace PuddleJumper.App.Tests;
 /// what they say, an error is announced and (in settings) takes the keyboard to what needs fixing, and the keyboard is never left
 /// on a button that went away.
 /// </summary>
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class WindowAccessTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);

@@ -15,6 +15,7 @@ namespace PuddleJumper.App.Tests;
 /// finish kept after the progress window is closed (#259), the tray's Switch sharing on reaching the helper (#236), and a newer sharing program said on the main
 /// window with its button, and in Settings away from the Remove buttons (#289).
 /// </summary>
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class MainWindowStatusTests
 {
     private static readonly DateTimeOffset Taken = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);

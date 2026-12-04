@@ -431,7 +431,12 @@ public partial class SettingsWindow : Window
         _sharing = state;
         bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
-        if (offer) { LiveRegion.Say(AUpdateText, state == SharingProgramState.NeedsRepair ? SharingRepairText : SharingUpdateText); }
+        if (offer)
+        {
+            bool repair = state == SharingProgramState.NeedsRepair;
+            LiveRegion.Say(AUpdateText, repair ? SharingRepairText : SharingUpdateText);
+            AutomationProperties.SetHelpText(AUpdateNow, repair ? MainWindow.SharingRepairHelp : MainWindow.SharingUpdateHelp);   // the same words as the main window's button, so a repair is not described as an update
+        }
     }
 
     private async Task UpdateSharingAsync()

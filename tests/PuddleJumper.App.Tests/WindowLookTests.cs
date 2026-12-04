@@ -421,7 +421,7 @@ public sealed partial class WindowLookTests
         w.Close();
     });
 
-    [Fact]
+    [RealScreenFact]
     public void AWindowIsNeverTallerThanTheScreensUsableAreaAndNeverShorterThanItsMinimum() => Sta.Run(() =>
     {
         Window w = new() { MinHeight = 200 };
