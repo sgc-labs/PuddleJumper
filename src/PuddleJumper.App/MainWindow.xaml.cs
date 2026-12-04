@@ -453,8 +453,7 @@ public partial class MainWindow : Window
     internal Func<string?> CheckTor { get; set; } = () => CheckTorOn(() => new WindowsPcInventory().TorServices());
 
     /// <summary>
-    /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning for Tor whose
-    /// settings could not be read (<see cref="TorOnPc.UnreadableWarning"/>), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
+    /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning that the services could not be looked at (<see cref="TorOnPc.CouldNotCheckWarning"/>, which does not say Tor is here), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
     /// a null here sent the person round again and again ("Press Set up again").
     /// </summary>
     /// <param name="services">Reads the Tor services on this PC.</param>
@@ -464,7 +463,7 @@ public partial class MainWindow : Window
         try { return TorOnPc.Warning(services()); }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
         {
-            return TorOnPc.UnreadableWarning;
+            return TorOnPc.CouldNotCheckWarning;
         }
     }
 

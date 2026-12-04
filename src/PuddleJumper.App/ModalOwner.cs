@@ -54,7 +54,7 @@ internal static class ModalOwner
             if (_done) { return; }
             _done = true;
             if (--state.Holds > 0) { return; }
-            content.IsEnabled = state.WasEnabled;
+            if (state.WasEnabled) { content.ClearValue(UIElement.IsEnabledProperty); } else { content.IsEnabled = false; }   // back to what it was: no local value of true left behind
             if (state.WasEnabled && state.Focus is UIElement { IsVisible: true, IsEnabled: true } element && owner.IsVisible) { _ = element.Focus(); }
             state.Focus = null;
         }

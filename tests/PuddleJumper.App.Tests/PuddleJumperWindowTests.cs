@@ -537,12 +537,13 @@ public sealed class PuddleJumperWindowTests
 
     [Theory]
     [MemberData(nameof(UnreadableTor))]
-    public void ATorCheckThatCannotReadThisPcGivesTheUnreadableWarningNotNone(Type failure)
+    public void ATorCheckThatCannotLookAtThisPcGivesTheCouldNotCheckWarningNotNoneAndDoesNotSayTorIsHere(Type failure)
     {
         Func<IReadOnlyList<TorService>> refused = () => throw (Exception)Activator.CreateInstance(failure)!;
         string? warning = PjWindow.CheckTorOn(refused);
-        Assert.Equal(TorOnPc.UnreadableWarning, warning);
-        Assert.Equal(TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", null, "C:\\tor\\tor.exe")]), warning);   // the very warning the code gives for a torrc it could not read
+        Assert.Equal(TorOnPc.CouldNotCheckWarning, warning);
+        Assert.DoesNotContain("Tor is set up", warning, StringComparison.Ordinal);                                  // it could not look: it does not say what it does not know
+        Assert.NotEqual(TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", null, "C:\\tor\\tor.exe")]), warning);   // the warning for a torrc that could not be read does say Tor is here
         Assert.Throws<InvalidOperationException>(() => PjWindow.CheckTorOn(() => throw new InvalidOperationException("a bug is not a refusal")));   // nothing else is taken for one
         Assert.Null(PjWindow.CheckTorOn(() => []));                                                       // and a PC with no Tor still gets no warning
         Assert.NotNull(PjWindow.CheckTorOn(() => [new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]));   // a bridge still gets its own
@@ -569,7 +570,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(PjWindow.TorQuestion(TorOnPc.UnreadableWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
+        Assert.Equal(PjWindow.TorQuestion(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
         Assert.Equal(0, runs);                                                  // and a no sets nothing up
         yes = true;
         asked = null;

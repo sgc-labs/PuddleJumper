@@ -289,6 +289,7 @@ The questions each have a budget of their own, counted in the real window (the q
 | Changed number of people at once | 32 | none (the warning is shown whole) |
 | Tor is set up here as a bridge (the warning is shown whole) | 67 | none |
 | Tor is set up here and its settings could not be read or fully checked (shown whole) | 85 | none |
+| This PC's services could not be looked at, so whether Tor is here is not known (shown whole; does not say Tor is here) | 92 | none |
 
 Three of the main window's budgets were moved to fit, not met: ready (30 to 31), ready with a stricter network (32 to 33) and problem (29 to 30) were raised by one word to the number measured, because "Updated 10:42 AM" is one word more than the time without its "AM" the budgets were first set with. Nothing was shortened to make them fit and no consequence was taken off the screen; the budgets are still the true numbers, with no headroom in a 12-hour clock, and a language whose AM and PM marker is written as two words would be one over (the four tested, en-US, en-AU, de-DE and ja-JP, are not). The "Learn more" of the two warning states with a stricter network (54 and 61 words, the second with the retry time) is held to 65 where the design first said about 25: it is closed, and it carries consequences (what the stricter router means, when it tries again, what to check), which are kept rather than cut.
 

@@ -61,11 +61,14 @@ public static partial class TorOnPc
         return all.Exists(t => BridgeKind(t.Text) == "unknown") ? UnreadableWarning : null;
     }
 
-    /// <summary>
-    /// The warning for Tor whose settings could not be read or fully checked. The app says it too when it cannot look at this PC's services at all (a refused or failed read), so that the person is asked
-    /// and can go ahead, instead of being sent round again by the helper's own check (it reads them with administrator rights and refuses until the person has seen the warning).
-    /// </summary>
+    /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
     public const string UnreadableWarning = "Tor is set up on this PC, and its settings could not be read or fully checked. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
+
+    /// <summary>
+    /// The warning for when the app cannot look at this PC's services at all (a refused or failed read), so that it cannot tell whether Tor is here: it does not say Tor is. The person is asked and can go ahead,
+    /// instead of being sent round again by the helper's own check (it reads them with administrator rights and refuses until the person has seen a warning).
+    /// </summary>
+    public const string CouldNotCheckWarning = "Puddle Jumper could not look at what is set up on this PC, so it cannot tell whether Tor is here. If it is, and it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
     /// <summary>"bridge" when the torrc makes tor a bridge; "unknown" when that cannot be told (no torrc that could be read, or one that includes others); otherwise empty.</summary>
     public static string BridgeKind(string? text)
