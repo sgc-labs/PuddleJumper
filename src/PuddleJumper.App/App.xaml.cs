@@ -30,7 +30,7 @@ public partial class App : Application, IDisposable
         BrandTheme.Follow(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
-        StartWithWindows startup = new("PuddleJumper");
+        StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (#310)
         _shell = new AppShell(new ShellParts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),

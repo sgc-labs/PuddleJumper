@@ -47,6 +47,16 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
+    public void TheRemovalByTheInstallerTakesAwayTheSameStartValueTheAppWrites()
+    {
+        Assert.Equal("PuddleJumper", SnowflakeOperations.StartEntryName);   // the name 0.9.x already wrote into people's Run keys: a new name would strand theirs
+        Assert.Equal(SnowflakeOperations.StartEntryName, SnowflakeOperations.UninstallRemoval.StartEntry);   // #310
+        string app = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "App.xaml.cs"));
+        Assert.Contains("StartWithWindows startup = new(SnowflakeOperations.StartEntryName);", app, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(app, @"new StartWithWindows\(|StartWithWindows \w+ = new\("));   // the one switch the app makes
+    }
+
+    [Fact]
     public void PuddleJumpersHelperIsGivenTheInstallersJobAndNothingElseIsAddedToItsMain()
     {
         string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
