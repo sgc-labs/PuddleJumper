@@ -203,10 +203,19 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Update sharing", AccessName(w.AUpdateNow));
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         string help = HelpOf(w.AUpdateNow);
-        Assert.Contains("a few seconds", help, StringComparison.Ordinal);
-        Assert.Contains("reconnects", help, StringComparison.Ordinal);
-        Assert.Contains("up to 30 seconds", help, StringComparison.Ordinal);
-        Assert.Contains("paused again", help, StringComparison.Ordinal);
+        if (state == SharingProgramState.NeedsRepair)
+        {
+            // a repair is described as one (the same words as the main window's button), not as the newer program being put in
+            Assert.Equal(PuddleJumper.App.MainWindow.SharingRepairHelp, help);
+        }
+        else
+        {
+            Assert.Equal(PuddleJumper.App.MainWindow.SharingUpdateHelp, help);
+            Assert.Contains("a few seconds", help, StringComparison.Ordinal);
+            Assert.Contains("reconnects", help, StringComparison.Ordinal);
+            Assert.Contains("up to 30 seconds", help, StringComparison.Ordinal);
+            Assert.Contains("paused again", help, StringComparison.Ordinal);
+        }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (#289); the main window says it outside its scrolling part
         Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update sharing");
