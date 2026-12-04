@@ -13,7 +13,7 @@ public sealed class KeptLogsTests
     {
         string root = folder.MakeDirectory("Snowflake");
         folder.MakeFile(@"Snowflake\snowflake.conf", "MetricsPort=2000\r\n");
-        folder.MakeFile(@"Snowflake\midway-setup.txt", "service=MidwaySnowflake\r\nkind=snowflake\r\n");
+        folder.MakeFile(@"Snowflake\sgc-setup.txt", "service=SgcSnowflake\r\nkind=snowflake\r\n");
         folder.MakeFile(@"Snowflake\data\state.json", "{\"totals\":1}");
         foreach (string name in new[] { "snowflake.log", "snowflake.log.1", "crash.log", "crash.log.1", ".crash-123456.tmp" }) { folder.MakeFile(@"Snowflake\data\" + name, "a log"); }
         return root;
@@ -29,7 +29,7 @@ public sealed class KeptLogsTests
         await new KeptLogFiles(folder.Path, NoWait).DeleteProxyLogsAsync(root, CancellationToken.None);
         Assert.Equal(["notes.txt", "snowflake.log.2", "state.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
         Assert.True(File.Exists(Path.Combine(root, "snowflake.conf")));
-        Assert.True(File.Exists(Path.Combine(root, "midway-setup.txt")));
+        Assert.True(File.Exists(Path.Combine(root, "sgc-setup.txt")));
         Assert.Equal("{\"totals\":1}", File.ReadAllText(Path.Combine(root, "data", "state.json")));
     }
 

@@ -11,8 +11,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>What the review of the elevated path (issue #165) closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
 public sealed class ElevatedHelperHardeningTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
 
     // ---- one helper at a time
 
@@ -114,7 +114,7 @@ public sealed class ElevatedHelperHardeningTests
     [Fact]
     public void AParentChainNeedsAFullPath()
     {
-        Assert.Contains("not a full path", AdminOnly.CheckParentChain(@"ProgramData\Midway"), StringComparison.Ordinal);
+        Assert.Contains("not a full path", AdminOnly.CheckParentChain(@"ProgramData\SGC Labs"), StringComparison.Ordinal);
         Assert.Throws<ArgumentException>(() => AdminOnly.CheckParentChain(string.Empty));
     }
 

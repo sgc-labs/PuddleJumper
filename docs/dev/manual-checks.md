@@ -70,7 +70,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up. `sc qc MidwaySnowflake` should say `AUTO_START (DELAYED)` (set at setup: `SnowflakeSetup.cs`). In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
+Sharing is set up. `sc qc SgcSnowflake` should say `AUTO_START (DELAYED)` (set at setup: `SnowflakeSetup.cs`). In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
@@ -80,11 +80,11 @@ Sharing is set up. `sc qc MidwaySnowflake` should say `AUTO_START (DELAYED)` (se
 | 3 min, still no answer | "Not running" and Start sharing in the menu at the next ask (up to about 3:30) | "Not running" | design 11.7; `SignInGrace` | |
 | After a window saw "stopped" in the first 3 min | Tray also says "Not running" at its next ask: the two share what is known | n/a | design 11.7 | |
 
-Record when `Get-Service MidwaySnowflake` first says Running. The VM run saw sharing start about two minutes after a restart (`docs\packaging-puddle-jumper.md`). Whether "Not running" appears in the tray before the service has finished starting on a slow PC is the finding.
+Record when `Get-Service SgcSnowflake` first says Running. The VM run saw sharing start about two minutes after a restart (`docs\packaging-puddle-jumper.md`). Whether "Not running" appears in the tray before the service has finished starting on a slow PC is the finding.
 
 ## 7. Start sharing while the service is still starting
 
-Do it during the boot of check 6: when the window offers Start sharing and `Get-Service MidwaySnowflake` says StartPending (or Stopped, still waiting for its delay), press it.
+Do it during the boot of check 6: when the window offers Start sharing and `Get-Service SgcSnowflake` says StartPending (or Stopped, still waiting for its delay), press it.
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
@@ -107,15 +107,15 @@ Install one build, open Puddle Jumper and Settings, then install a newer build o
 
 ## 9. Sharing update, old to new
 
-An old build with sharing set up, then a new build whose sharing program differs (a test build). Note the settings, the totals and the SHA-256 of `ProgramData\Midway\Snowflake\midway-snowflake.exe` before the upgrade. Open the new Settings.
+An old build with sharing set up, then a new build whose sharing program differs (a test build). The "old build" must be one made after #318 (the SGC Labs names): a build from before it set up the service `MidwaySnowflake` with `midway-snowflake.exe` in `ProgramData\Midway\Snowflake`, which newer builds do not see. If the VM has such a build, first remove sharing in it (Settings, "Remove sharing but keep the app...") or uninstall it, and check that `sc query MidwaySnowflake` answers 1060 (no such service); an in-place upgrade from it does not run the removal. Note the settings, the totals and the SHA-256 of `ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe` before the upgrade. Open the new Settings.
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Install the new build over the old one, by hand and once with `/qn`; look at the hash and the service's process before opening the app | Both unchanged: an upgrade never updates the sharing program (#233) | `docs\packaging-puddle-jumper.md`, "An upgrade and the sharing program" | |
 | Open Settings | Strip: "A newer version of sharing is ready. Updating takes a few seconds, and anyone Puddle Jumper is helping reconnects." and one button "Update sharing" | `SettingsWindow.xaml.cs` `SharingUpdateText` | |
-| Main window | Nothing about it (only Settings reads the sharing program), until #289 is done | `MainWindow.xaml.cs` (no such check) | |
+| Main window | A card above the footer: "A newer version of sharing is ready." and one button "Update sharing"; it is said as it appears, and the keyboard stays where it was (#289) | `MainWindow.xaml.cs` `ShowSharingUpdate`, `SharingUpdateLine` | |
 | Press Update sharing | The question says it takes seconds, people reconnect, a paused sharing runs up to 30 s before it is paused again, settings and totals are kept, Windows asks next; buttons "Update sharing" and "Not now" | `UpdateSharingQuestion` | |
-| Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same; the hash is the installed copy's (`C:\Program Files\PuddleJumper\current\snowflake\midway-snowflake.exe`) | design 11.2 | |
+| Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same; the hash is the installed copy's (`C:\Program Files\PuddleJumper\current\snowflake\sgc-snowflake.exe`) | design 11.2 | |
 | If an update was cut short (hard to do by hand: only if the VM run left one) | Strip says "An update of sharing was cut short, so sharing cannot start until it is finished." with the same button | `SharingRepairText`; design 11.2 | |
 
 ## 10. Windows in another language: `sc` output
@@ -124,7 +124,7 @@ The app reads `sc` output in English words: `STATE`, `START_TYPE`, `BINARY_PATH_
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Set the display language to a non-English one; in a prompt run `sc query MidwaySnowflake`, `sc qc ...`, `sc showsid ...` | Compare the labels with the English ones above | none | |
+| Set the display language to a non-English one; in a prompt run `sc query SgcSnowflake`, `sc qc ...`, `sc showsid ...` | Compare the labels with the English ones above | none | |
 | Set up | If `SERVICE SID` is not read, setup throws "The service's own identity could not be read."; what the person sees: not known | `SnowflakeSetup.cs` | |
 | Stop the service, open the window in the first 3 minutes | If `STATE` is not read the service counts as not stopped, so no "Not running" shortcut: "Checking…", then after 15 s "Sharing is not ready yet" with Start sharing | `ProbeAsync` comment; `ProxyStatus` | |
 | Pause, Continue, Settings changes, Remove, Update sharing | Not known. The code also reads `START_TYPE` (a settings change throws "Puddle Jumper's start type could not be read." without it) and `BINARY_PATH_NAME` (removal, update, settings change): record what each does | `SnowflakeSettingsChange.cs`; none for the rest | |

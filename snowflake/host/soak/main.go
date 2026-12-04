@@ -3,12 +3,12 @@
 
 //go:build windows
 
-// soak runs the built midway-snowflake.exe for hours or days against a broker, a relay, a STUN
+// soak runs the built sgc-snowflake.exe for hours or days against a broker, a relay, a STUN
 // server and people that are all on this PC, writes its memory, handles, threads and goroutines
 // to a CSV file every minute, and says whether anything climbs (issue #296). How to run it and
 // what its numbers mean: docs\dev\soak.md.
 //
-//	soak run   -out <new folder> -exe <midway-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]
+//	soak run   -out <new folder> -exe <sgc-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]
 //	soak check [-settle 1h] [-block 0] <folder>
 //	soak forget <folder>     (after a run that was killed)
 //
@@ -34,7 +34,7 @@ import (
 	"time"
 )
 
-const exeName = "midway-snowflake.exe"
+const exeName = "sgc-snowflake.exe"
 
 // settings is what a run was asked to do; run.json keeps it beside the results.
 type settings struct {
@@ -82,7 +82,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: soak run -out <folder> -exe <midway-snowflake.exe> -sums <SHA256SUMS> [options]\n"+
+	fmt.Fprintln(os.Stderr, "usage: soak run -out <folder> -exe <sgc-snowflake.exe> -sums <SHA256SUMS> [options]\n"+
 		"       soak check [-settle 1h] [-block 0] <folder>\n"+
 		"       soak forget <folder>     (after a run that was killed)")
 	os.Exit(exitInvalid)
@@ -91,7 +91,7 @@ func usage() {
 func run(args []string) (int, error) {
 	fs := flag.NewFlagSet("run", flag.ExitOnError)
 	out := fs.String("out", "", "the folder for the results: new, or empty")
-	exe := fs.String("exe", "", "the built midway-snowflake.exe")
+	exe := fs.String("exe", "", "the built sgc-snowflake.exe")
 	sums := fs.String("sums", "", "SHA256SUMS, which the program must match")
 	geoip := fs.String("geoip", "", "the folder with geoip and geoip6 (assets\\geoip); empty runs without country lists")
 	people := fs.Int("people", 10, "people at once, 1 to 200 (the program's Capacity)")
@@ -216,7 +216,7 @@ func run(args []string) (int, error) {
 	return checkFolder(folder, checkOptions{Settle: time.Hour}, os.Stdout)
 }
 
-// pinnedSum returns exe's SHA-256, which must be the one sums pins for midway-snowflake.exe.
+// pinnedSum returns exe's SHA-256, which must be the one sums pins for sgc-snowflake.exe.
 func pinnedSum(exe, sums string) (string, error) {
 	got, err := fileSum(exe)
 	if err != nil {

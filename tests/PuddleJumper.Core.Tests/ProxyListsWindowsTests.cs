@@ -74,8 +74,8 @@ public sealed class ProxyListsWindowsTests
 
     [Theory]
     [InlineData("snowflake.conf")]
-    [InlineData("midway-snowflake.exe")]
-    [InlineData("midway-setup.txt")]
+    [InlineData("sgc-snowflake.exe")]
+    [InlineData("sgc-setup.txt")]
     [InlineData(@"..\geoip")]
     [InlineData(@"data\geoip")]
     [InlineData("GEOIP")]

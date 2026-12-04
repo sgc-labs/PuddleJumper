@@ -9,7 +9,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1 (issue #169).</summary>
 public sealed class SnowflakeProxyTests
 {
-    private const string GoodPage = "midway_snowflake_state{state=\"running\"} 1\nmidway_snowflake_clients 2\n";
+    private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";
 
     [Theory]
     [InlineData("Capacity=20\nMetricsPort=23456\nCapGB=100\n", 23456)]
@@ -49,7 +49,7 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void TheSettingsFileIsUnderProgramDataFromWindowsRecords()
     {
-        Assert.Equal(Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "Midway", "Snowflake", "snowflake.conf"), SnowflakeProxy.ConfPath);
+        Assert.Equal(Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake", "snowflake.conf"), SnowflakeProxy.ConfPath);
     }
 
     [Fact]

@@ -17,9 +17,12 @@ namespace Sgc.Core;
 /// is first run the next time it is started). The country lists that come with the app are put in at the same stop when
 /// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure puts back, newest first, what was changed, and starts the old program again.
 /// A run cut short (power, a kill) is finished by the next one: a folder with the program missing and the old one beside it has it put
-/// back first (and, as that run had stopped a running service, the service is started again when sharing was on), and leftovers beside a program
-/// that is the right one are taken away once the service is seen running with it. The old program is never taken away before the new one has
-/// answered, so a service that is stopped keeps it. The button of the app is what starts a repair: nothing else runs this.
+/// back first (and, as that run had stopped a running service, the service is started again when sharing was on). The old program is never taken
+/// away before the new one has answered, so a service that is stopped keeps it, and a file that cannot be deleted at that moment is kept too. Such a
+/// leftover beside a program that is the right one (up to <see cref="SharingProgramUpdate.MostBytes"/>) stays until the next change of the program (a
+/// later update deletes it first) or the removal of sharing (which knows both names): the app reads that state as up to date and offers no button
+/// for it (issue #303), so the <see cref="Work.Tidy"/> run below is reached only when the app's look and the helper's run disagree (the program was
+/// put right in between). The button of the app is what starts a repair: nothing else runs this.
 /// A paused proxy is running, unpaused, from its start until its page answers (a few seconds, at most the 30 s start limit), because the host
 /// keeps a pause only in memory and the service manager has no way to start a service paused; writing Enabled=0 into the settings for that time
 /// was weighed and left out, as a crash would leave sharing switched off in a file the person reads as their own choice.
@@ -64,7 +67,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
         /// <summary>The program in use is the right one and nothing is beside it: nothing to do.</summary>
         Nothing,
 
-        /// <summary>The program in use is the right one and a run that was cut short left a file beside it: take it away.</summary>
+        /// <summary>The program in use is the right one and an earlier run left a file beside it: take it away (the app offers no run for this alone; see the class).</summary>
         Tidy,
 
         /// <summary>Replace the program.</summary>
@@ -280,8 +283,9 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
 
         /// <summary>
         /// The old program is taken away only once the new one has been seen answering: the service running (or paused, after it answered) with its status
-        /// page up. A service that is stopped, or a run that did not start it, leaves the old one for a later run (or for the removal, which takes it too). A
-        /// file that cannot be removed is left, and the next run takes it away.
+        /// page up. A service that is stopped, or a run that did not start it, leaves the old one, and a file that cannot be removed (held by an antivirus
+        /// scan or the indexer) is left too. The app does not offer a run for a leftover alone, so it stays until the next change of the program or the removal
+        /// of sharing, which take it away (issue #303).
         /// </summary>
         private async Task Remove(CancellationToken ct)
         {
@@ -309,7 +313,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
         private void TryDelete(string name)
         {
             try { op.Program.Delete(op.Root, name); }
-            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* left for the next run */ }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { /* left until the next change of the program or the removal of sharing */ }
         }
     }
 

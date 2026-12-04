@@ -13,10 +13,10 @@ public sealed class SnowflakeWindowsTests
     {
         [SnowflakeLayout.ExeName] = Encoding.ASCII.GetBytes("exe"),
         [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes("Capacity=10\r\n"),
-        [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64))),
+        [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker("SgcSnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64))),
     };
 
-    /// <summary>A folder only administrators can change, inside the test folder: what the real parent (ProgramDataMidway) is.</summary>
+    /// <summary>A folder only administrators can change, inside the test folder: what the real parent (ProgramData\SGC Labs, a name with a space) is.</summary>
     private static string AdminParent(TestFolder temp)
     {
         string parent = temp.Combine("admin");
@@ -105,7 +105,7 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         folder.Create(root, ServiceSid, Files);
         Assert.Null(AdminOnly.Check(root));
-        Assert.Equal(SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64)), folder.ReadMarker(root));
+        Assert.Equal(SnowflakeLayout.Marker("SgcSnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64)), folder.ReadMarker(root));
         Assert.True(Directory.Exists(Path.Combine(root, "data")));
         foreach ((string name, byte[] bytes) in Files) { Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(root, name))); }
         using (SafeNode node = SafeFs.OpenRoot(root, directory: true))
@@ -164,7 +164,7 @@ public sealed class SnowflakeWindowsTests
     public void AFolderAboveTheProxysThatOthersCanChangeIsNeverRemoved()
     {
         using TestFolder temp = new();
-        string parent = temp.MakeDirectory("Midway");   // the user's own folder: not admin-only, so not the helper's to take away
+        string parent = temp.MakeDirectory("SGC Labs");   // the user's own folder: not admin-only, so not the helper's to take away
         string root = Path.Combine(parent, "Snowflake");
         ProxyFolder folder = new();
         Assert.True(folder.ParentExists(root));
@@ -179,7 +179,7 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);
-        string parent = Path.Combine(above, "Midway");
+        string parent = Path.Combine(above, "SGC Labs");
         string root = Path.Combine(parent, "Snowflake");
         ProxyFolder folder = new();
         Assert.False(folder.ParentExists(root));
@@ -201,11 +201,11 @@ public sealed class SnowflakeWindowsTests
     public async Task AFolderAboveTheProxysWithAnythingElseInItIsNeverRemoved()
     {
         using TestFolder temp = new();
-        string parent = Path.Combine(AdminParent(temp), "Midway");
+        string parent = Path.Combine(AdminParent(temp), "SGC Labs");
         string root = Path.Combine(parent, "Snowflake");
         ProxyFolder folder = new();
         folder.Create(root, ServiceSid, Files);
-        AdminOnly.CreateFolder(Path.Combine(parent, "Other"));   // another part of Midway lives beside it
+        AdminOnly.CreateFolder(Path.Combine(parent, "Other"));   // something else of SGC Labs lives beside it
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(folder.RemoveEmptyParent(root));
         Assert.True(Directory.Exists(Path.Combine(parent, "Other")));
@@ -278,7 +278,7 @@ public sealed class SnowflakeWindowsTests
         string above = AdminParent(temp);
         string target = Path.Combine(above, "target");
         AdminOnly.CreateFolder(target);
-        string link = Path.Combine(above, "Midway");
+        string link = Path.Combine(above, "SGC Labs");
         _ = Directory.CreateSymbolicLink(link, target);
         ProxyFolder folder = new();
         Assert.False(folder.RemoveEmptyParent(Path.Combine(link, "Snowflake")));

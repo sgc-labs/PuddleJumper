@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>The sc.exe command lines a Snowflake proxy's service needs, and the readers for what sc.exe prints (issue #125).</summary>
@@ -8,14 +10,14 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void CreateMakesALocalServiceThatIsNotStartedYetAsItsOwnProcess()
     {
-        string[] a = SnowflakeServiceCommands.Create("MidwaySnowflake", "Midway Snowflake proxy", "\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"");
-        Assert.Equal(["create", "MidwaySnowflake", "binPath=", "\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"", "DisplayName=", "Midway Snowflake proxy", "type=", "own", "start=", "demand", "obj=", "NT AUTHORITY\\LocalService"], a);
+        string[] a = SnowflakeServiceCommands.Create("SgcSnowflake", "SGC Labs Snowflake proxy", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"");
+        Assert.Equal(["create", "SgcSnowflake", "binPath=", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"", "DisplayName=", "SGC Labs Snowflake proxy", "type=", "own", "start=", "demand", "obj=", "NT AUTHORITY\\LocalService"], a);
     }
 
     [Fact]
     public void EachCommandIsExactlyWhatTheSetupToolRuns()
     {
-        const string n = "MidwaySnowflake";
+        const string n = "SgcSnowflake";
         Assert.Equal(["sidtype", n, "unrestricted"], SnowflakeServiceCommands.SidType(n));
         Assert.Equal(["privs", n, "SeChangeNotifyPrivilege"], SnowflakeServiceCommands.Privs(n));
         Assert.Equal(["failure", n, "reset=", "86400", "actions=", "restart/60000/restart/60000/restart/300000"], SnowflakeServiceCommands.FailureActions(n));
@@ -34,11 +36,11 @@ public sealed class SnowflakeServiceCommandsTests
     [Theory]
     [InlineData("")]
     [InlineData("1Midway")]
-    [InlineData("Midway Snowflake")]
+    [InlineData("Sgc Snowflake")]
     [InlineData("Midway&calc")]
     [InlineData("Midway\"x")]
     [InlineData("..\\x")]
-    [InlineData("MidwaySnowflake\n")]
+    [InlineData("SgcSnowflake\n")]
     public void ANameThatIsNotAPlainServiceNameNeverReachesACommandLine(string name)
     {
         Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.Start(name));
@@ -49,7 +51,7 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void TheServiceSidIsReadFromShowsidOutput()
     {
-        const string output = "\r\nSERVICE NAME: MidwaySnowflake\r\nSERVICE SID: S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021\r\nSTATUS: Active\r\n";
+        const string output = "\r\nSERVICE NAME: SgcSnowflake\r\nSERVICE SID: S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021\r\nSTATUS: Active\r\n";
         Assert.Equal("S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021", SnowflakeServiceCommands.ParseServiceSid(output));
         Assert.Null(SnowflakeServiceCommands.ParseServiceSid("SERVICE SID: S-1-5-18"));
         Assert.Null(SnowflakeServiceCommands.ParseServiceSid(""));
@@ -58,7 +60,7 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void TheStateAndProcessAreReadFromQueryexOutput()
     {
-        const string output = "SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : 4  RUNNING \r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n        PID                : 1234\r\n";
+        const string output = "SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : 4  RUNNING \r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n        PID                : 1234\r\n";
         Assert.Equal("RUNNING", SnowflakeServiceCommands.ParseState(output));
         Assert.Equal(1234, SnowflakeServiceCommands.ParseProcessId(output));
         Assert.Equal("PAUSED", SnowflakeServiceCommands.ParseState("        STATE              : 7  PAUSED \r\n"));
@@ -67,10 +69,121 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixty()
+    public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixtyAndPrintsIt()
     {
-        ScResult r = await new ScExe().RunAsync(SnowflakeServiceCommands.QueryWithProcess("MidwayNoSuchServiceForTests"), CancellationToken.None);
+        ScResult r = await new ScExe().RunAsync(SnowflakeServiceCommands.QueryWithProcess("PjNoSuch" + Guid.NewGuid().ToString("N")), CancellationToken.None);
         Assert.False(r.Ok);
         Assert.Equal(1060, r.ExitCode);
+        Assert.True(r.Said(SnowflakeService.NotFound), r.Output);
+        Assert.False(r.Said(SnowflakeService.MarkedForDeletion));
+    }
+
+    // ---- an sc.exe another program ended early (#291): it chose the exit code, and sc.exe printed nothing
+
+    [Fact]
+    public void ASuccessThatPrintedNothingIsNotASuccess()
+    {
+        Assert.False(new ScResult(0, "").Ok);
+        Assert.False(new ScResult(0, " \r\n").Ok);
+        Assert.True(new ScResult(0, "[SC] ChangeServiceConfig SUCCESS\r\n").Ok);
+    }
+
+    [Theory]
+    [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n\r\n", 1060, true)]
+    [InlineData(1060, "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\r\n\r\n", 1060, true)]
+    [InlineData(1060, "[SC] OpenService \u00C9CHEC 1060 :\r\n\r\n", 1060, true)]   // the words in another language, and a space before the colon
+    [InlineData(1060, "[SC] OpenService FAILED 1060\u00A0:\r\n", 1060, true)]
+    [InlineData(1060, "[SC] OpenService FAILED 1060\uFF1A\r\n", 1060, true)]
+    [InlineData(1072, "[SC] DeleteService FAILED 1072:\r\n\r\nThe specified service has been marked for deletion.\r\n", 1072, true)]
+    [InlineData(1060, "", 1060, false)]   // ended early: nothing printed
+    [InlineData(1072, "", 1072, false)]
+    [InlineData(1060, "[SC] OpenService FAILED 11060:\r\n", 1060, false)]
+    [InlineData(1060, "[SC] OpenService FAILED 10601:\r\n", 1060, false)]
+    [InlineData(1060, "        PID                : 1060\r\n", 1060, false)]   // the number, but not as sc.exe's failure
+    [InlineData(1072, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]   // printed one error, ended with another
+    [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]
+    [InlineData(0, "[SC] DeleteService SUCCESS\r\n", 0, false)]
+    public void AFailureCountsOnlyWhenScExeEndedWithItsNumberAndPrintedIt(int exitCode, string output, int asked, bool said) =>
+        Assert.Equal(said, new ScResult(exitCode, output).Said(asked));
+
+    [Theory]
+    [InlineData("[SC] OpenService FAILEDx1060:\r\n", false)]   // an ASCII letter straight before the number: part of a word, not sc.exe's number
+    [InlineData("[SC] OpenService \u5931\u65571060:\r\n", true)]   // a translated word in ideographs straight before it (they count as letters in .NET)
+    [InlineData("[SC] OpenService FAILED \u00C91060:\r\n", true)]   // nor is any other letter outside ASCII refused
+    [InlineData("[SC] OpenService FAILED \uFFFD1060:\r\n", false)]   // a character that could not be read is not known to be a space
+    [InlineData("[SC] OpenService FAILED \uFF111060:\r\n", false)]   // a full-width digit straight before it is still a digit
+    [InlineData("[SC] OpenService FAILED \u06611060:\r\n", false)]   // and so is an Arabic-Indic one
+    [InlineData("1060:\r\n", true)]   // at the start of the text
+    [InlineData("[SC] OpenService FAILED\r\n1060:\r\n", true)]   // at the start of a line
+    [InlineData("[SC] OpenService FAILED (1060):\r\n", false)]
+    [InlineData("[SC] OpenService FAILED -1060:\r\n", true)]
+    public void TheNumberStandsAloneOnlyAfterTheStartOfALineOrACharacterThatIsNotAnAsciiLetterOrADigit(string output, bool said) =>
+        Assert.Equal(said, new ScResult(1060, output).Said(1060));
+
+    [Theory]
+    [InlineData("[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n", false)]   // ended with 0 after printing a failure
+    [InlineData("  [SC] DeleteService FAILED 5 :\r\n", false)]
+    [InlineData("[SC] ChangeServiceConfig2 SUCCESS\r\n", true)]   // a digit that is part of a word, and no colon after it
+    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        PID                : 1060\r\n        FLAGS              :\r\n", true)]   // numbers, but no [SC] failure line
+    [InlineData("DISPLAY_NAME : Proxy 2: the second\r\n[SC] QueryServiceConfig SUCCESS\r\n", true)]   // a number before a colon on a line that is not sc.exe's own
+    public void ASuccessIsNotBelievedWhenScExePrintedAFailureNumber(string output, bool ok) =>
+        Assert.Equal(ok, new ScResult(0, output).Ok);
+
+    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (#291)
+
+    private static readonly string[] Letters = ["\u00C4", "\u0416", "\u0391", "\u30A2"];   // A-umlaut, Zhe, Alpha, katakana A: none is ASCII
+
+    [Fact]
+    public void AFailureWrittenInCodePage850WithANoBreakSpaceBeforeTheColonIsRead()
+    {
+        byte[] bytes = [.. "[SC] OpenService FAILED 1060"u8, 0xFF, .. ":\r\n"u8];   // 0xFF is the no-break space in 850
+        string text = ScExe.Decode(bytes, 850);
+        Assert.Contains("1060\u00A0:", text, StringComparison.Ordinal);
+        Assert.True(new ScResult(1060, text).Said(1060), text);
+    }
+
+    [Fact]
+    public void AFailureWrittenInCodePage932WithAFullWidthColonIsRead()
+    {
+        byte[] bytes = [.. "[SC] OpenService "u8, 0x8E, 0xB8, 0x94, 0x73, .. " 1060"u8, 0x81, 0x46, .. "\r\n"u8];   // two kanji for "failed", then the full-width colon
+        string text = ScExe.Decode(bytes, 932);
+        Assert.Contains("\u5931\u6557 1060\uFF1A", text, StringComparison.Ordinal);
+        Assert.True(new ScResult(1060, text).Said(1060), text);
+    }
+
+    [Fact]
+    public async Task TheRealScExeIsReadInTheCodePageItWritesIn()
+    {
+        Encoding oem = ScExe.OutputEncoding(ScExe.OemCodePage);
+        string? letter = Letters.FirstOrDefault(c => oem.GetString(oem.GetBytes(c)) == c);
+        Assert.NotNull(letter);   // one of them is in every OEM code page these tests run on
+        string name = "Pj" + letter + "NoSuch291";
+        ScResult r = await new ScExe().RunAsync(["showsid", name], CancellationToken.None);
+        Assert.Contains("NAME: " + name, r.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheRealScExeSaysTwelveSixtyForAServiceThatDoesNotExistWhenAsked()
+    {
+        ScResult r = await new ScExe().RunAsync(["query", "NoSuchService_291"], CancellationToken.None);
+        Assert.True(r.Said(1060), r.Output);
+        Assert.False(r.Ok);
+    }
+
+    [Fact]
+    public async Task AQueryThatEndedWithTwelveSixtyButPrintedNothingIsNotAServiceThatIsGone()
+    {
+        FakePc pc = new() { ServiceState = "RUNNING", QueryAnswer = new ScResult(SnowflakeService.NotFound, "") };
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).StateAsync("SgcSnowflake", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(SnowflakeService.MarkedForDeletion)]
+    [InlineData(SnowflakeService.NotFound)]
+    [InlineData(0)]
+    public async Task ADeleteThatPrintedNothingIsNeverTakenAsDone(int exitCode)
+    {
+        FakePc pc = new() { ServiceState = "STOPPED", DeleteExitCode = exitCode, DeleteOutput = "" };
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).DeleteAsync("SgcSnowflake", CancellationToken.None));
     }
 }

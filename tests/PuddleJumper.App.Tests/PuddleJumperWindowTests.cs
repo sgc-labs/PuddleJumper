@@ -976,7 +976,7 @@ public sealed class PuddleJumperWindowTests
         Assert.True(args["pauseOnBattery"].GetBoolean());
         Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());
         // and they are ones the setup accepts
-        Assert.Equal(6, new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataMidwaySnowflake").Plan(args).Count);
+        Assert.Equal(6, new SnowflakeSetup(null!, null!, null!, null!, null!, new string('a', 64), @"C:ProgramDataSgcSnowflake").Plan(args).Count);
     }
 
     private static PjWindow OffScreen(PjWindow w)

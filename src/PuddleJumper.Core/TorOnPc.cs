@@ -17,7 +17,7 @@ public interface IPcInventory
     /// <summary>Every service that runs tor.exe, stopped ones too (a bridge's address stays its address while it is stopped).</summary>
     IReadOnlyList<TorService> TorServices();
 
-    /// <summary>The names of the services that run a midway-snowflake.exe.</summary>
+    /// <summary>The names of the services that run an sgc-snowflake.exe.</summary>
     IReadOnlyList<string> SnowflakeServices();
 
     /// <summary>The status-page ports of the Snowflake proxies on this PC, running or not.</summary>

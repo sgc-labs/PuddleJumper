@@ -56,7 +56,7 @@ public static partial class SnowflakeConf
         ArgumentNullException.ThrowIfNull(s);
         int[] values = [s.Capacity, s.MetricsPort, s.CapGB, s.CapDay, s.PauseOnBattery ? 1 : 0, s.Enabled ? 1 : 0];
         StringBuilder text = new();
-        text.Append("# Snowflake proxy settings, written by Midway. The proxy refuses the whole file if any key is unknown or any value is out of range.\r\n");
+        text.Append("# Snowflake proxy settings, written by SGC Labs' setup. The proxy refuses the whole file if any key is unknown or any value is out of range.\r\n");
         for (int i = 0; i < Ranges.Length; i++)
         {
             (string key, int low, int high) = Ranges[i];

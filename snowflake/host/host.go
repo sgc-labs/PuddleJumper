@@ -279,7 +279,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
 	}
 	// worded without the address: the scrubber would hide the port with it
-	log.Printf("host: Midway Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
+	log.Printf("host: SGC Labs Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
 		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
 	return h, nil
 }

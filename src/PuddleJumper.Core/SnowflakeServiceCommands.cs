@@ -12,7 +12,7 @@ namespace Sgc.Core;
 public static partial class SnowflakeServiceCommands
 {
     /// <summary>What a Snowflake proxy service says about itself in the services list.</summary>
-    public const string Description = "A Snowflake proxy set up by Midway: it helps people in countries that block Tor to connect to it.";
+    public const string Description = "A Snowflake proxy from SGC Labs: it helps people in countries that block Tor to connect to it.";
 
     /// <summary>The only privilege the proxy needs.</summary>
     public const string Privilege = "SeChangeNotifyPrivilege";

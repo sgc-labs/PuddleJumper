@@ -4,11 +4,11 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The folder above the proxy's (ProgramData\Midway): a setup that makes it and fails, or a removal, leaves the PC as it was found, and never touches one that holds anything else.</summary>
+/// <summary>The folder above the proxy's (ProgramData\SGC Labs): a setup that makes it and fails, or a removal, leaves the PC as it was found, and never touches one that holds anything else.</summary>
 public sealed class SnowflakeParentFolderTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
 
     private static Dictionary<string, JsonElement> SetupArgs() => new()
     {

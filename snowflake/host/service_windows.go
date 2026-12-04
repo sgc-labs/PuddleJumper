@@ -11,7 +11,7 @@ import (
 )
 
 // The service name is whatever the service manager started us as; the setup tool names it
-// (MidwaySnowflake, or MidwaySnowflakeTest for tests).
+// (SgcSnowflake, or SgcSnowflakeTest for tests).
 
 type service struct {
 	path string
@@ -36,7 +36,7 @@ func runAsService(path string) (ok bool, code int) {
 const accepted = svc.AcceptStop | svc.AcceptShutdown | svc.AcceptPauseAndContinue | svc.AcceptParamChange
 
 // defaultServiceName names the event log source when the service manager gave no name.
-const defaultServiceName = "MidwaySnowflake"
+const defaultServiceName = "SgcSnowflake"
 
 // Execute is the service's control loop. Stop and Shutdown stop the host; Pause and
 // Continue are the user's pause; ParamChange reads snowflake.conf again. args[0] is the
@@ -57,7 +57,7 @@ func (s *service) Execute(args []string, req <-chan svc.ChangeRequest, st chan<-
 			name = args[0]
 		}
 		if el, e := eventlog.Open(name); e == nil {
-			el.Error(1, "midway-snowflake could not start: "+err.Error())
+			el.Error(1, "sgc-snowflake could not start: "+err.Error())
 			el.Close()
 		}
 		return true, 1

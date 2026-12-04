@@ -12,7 +12,7 @@ namespace PuddleJumper.Core.Tests;
 /// </summary>
 public sealed class SnowflakeUpdateWindowsTests
 {
-    private const string Service = "MidwaySnowflake";
+    private const string Service = "SgcSnowflake";
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
@@ -43,10 +43,10 @@ public sealed class SnowflakeUpdateWindowsTests
 
     [Theory]
     [InlineData("snowflake.conf")]
-    [InlineData("midway-setup.txt")]
+    [InlineData("sgc-setup.txt")]
     [InlineData("geoip")]
-    [InlineData(@"..\midway-snowflake.exe")]
-    [InlineData(@"data\midway-snowflake.exe")]
+    [InlineData(@"..\sgc-snowflake.exe")]
+    [InlineData(@"data\sgc-snowflake.exe")]
     [InlineData("")]
     public void NoOtherNameIsEverReadRenamedOrDeleted(string name)
     {

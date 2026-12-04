@@ -47,6 +47,16 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
+    public void TheRemovalByTheInstallerTakesAwayTheSameStartValueTheAppWrites()
+    {
+        Assert.Equal("PuddleJumper", SnowflakeOperations.StartEntryName);   // the name 0.9.x already wrote into people's Run keys: a new name would strand theirs
+        Assert.Equal(SnowflakeOperations.StartEntryName, SnowflakeOperations.UninstallRemoval.StartEntry);   // #310
+        string app = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "App.xaml.cs"));
+        Assert.Contains("StartWithWindows startup = new(SnowflakeOperations.StartEntryName);", app, StringComparison.Ordinal);
+        Assert.Single(Regex.Matches(app, @"new StartWithWindows\(|StartWithWindows \w+ = new\("));   // the one switch the app makes
+    }
+
+    [Fact]
     public void PuddleJumpersHelperIsGivenTheInstallersJobAndNothingElseIsAddedToItsMain()
     {
         string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
@@ -57,13 +67,13 @@ public sealed class SnowflakeOperationsTests
     [Fact]
     public void TheProgramIsLookedForBesideTheAppInASnowflakeFolder()
     {
-        Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\midway-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));
+        Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\sgc-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));
     }
 
     [Fact]
     public void TheProxysFolderIsUnderProgramDataFromWindowsRecords()
     {
-        Assert.EndsWith(@"\Midway\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
+        Assert.EndsWith(@"\SGC Labs\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "snowflake.conf"), SnowflakeProxy.ConfPath);
         Assert.Equal(MachineFolders.Get(MachineFolder.ProgramData), Path.GetDirectoryName(Path.GetDirectoryName(SnowflakeProxy.RootPath)));
     }
@@ -73,7 +83,7 @@ public sealed class SnowflakeOperationsTests
     {
         // the pin the build checks the proxy program against (snowflake\SHA256SUMS, which is this repository's)
         string sums = File.ReadAllText(Path.Combine(RepoRoot.Path, "snowflake", "SHA256SUMS"));
-        Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?midway-snowflake\.exe\s*$");
+        Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?sgc-snowflake\.exe\s*$");
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);
         // and the PowerShell setup's (Midway's script: only where it is in the checkout, which it is not once the apps are split)

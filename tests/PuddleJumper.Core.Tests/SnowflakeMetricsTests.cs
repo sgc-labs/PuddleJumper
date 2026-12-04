@@ -16,26 +16,26 @@ public sealed class SnowflakeMetricsTests : IDisposable
     private const string Page = """
         # HELP tor_snowflake_proxy_connections_total upstream's counter
         tor_snowflake_proxy_connections_total{country="au"} 4
-        # HELP midway_snowflake_info Midway's Snowflake host
-        # TYPE midway_snowflake_info gauge
-        midway_snowflake_info{commit="abc",upstream="v2.11.0",version="0.9.0"} 1
-        midway_snowflake_clients 3
-        midway_snowflake_nat_type{type="open"} 1
-        midway_snowflake_broker_ok 1
-        midway_snowflake_broker_last_ok_seconds 1796000000
-        midway_snowflake_bridge_ok 1
-        midway_snowflake_bridge_retry_at_seconds 0
-        midway_snowflake_state{state="running"} 1
-        midway_snowflake_month_kb{dir="in"} 1200
-        midway_snowflake_month_kb{dir="out"} 3400
-        midway_snowflake_day_kb{dir="in"} 100
-        midway_snowflake_day_kb{dir="out"} 250
-        midway_snowflake_day_connections 5
-        midway_snowflake_month_connections 41
-        midway_snowflake_period_start_seconds 1795000000
-        midway_snowflake_cap_kb 100000000
-        midway_snowflake_proxy_starts 2
-        midway_snowflake_settings{sha256="00ff"} 1
+        # HELP sgc_snowflake_info SGC Labs' Snowflake host
+        # TYPE sgc_snowflake_info gauge
+        sgc_snowflake_info{commit="abc",upstream="v2.11.0",version="0.9.0"} 1
+        sgc_snowflake_clients 3
+        sgc_snowflake_nat_type{type="open"} 1
+        sgc_snowflake_broker_ok 1
+        sgc_snowflake_broker_last_ok_seconds 1796000000
+        sgc_snowflake_bridge_ok 1
+        sgc_snowflake_bridge_retry_at_seconds 0
+        sgc_snowflake_state{state="running"} 1
+        sgc_snowflake_month_kb{dir="in"} 1200
+        sgc_snowflake_month_kb{dir="out"} 3400
+        sgc_snowflake_day_kb{dir="in"} 100
+        sgc_snowflake_day_kb{dir="out"} 250
+        sgc_snowflake_day_connections 5
+        sgc_snowflake_month_connections 41
+        sgc_snowflake_period_start_seconds 1795000000
+        sgc_snowflake_cap_kb 100000000
+        sgc_snowflake_proxy_starts 2
+        sgc_snowflake_settings{sha256="00ff"} 1
         """;
 
     private static string With(string state, params string[] replace)
@@ -84,16 +84,16 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void BeforeTheFirstPollTheFlagsAreNullNotFalse()
     {
-        SnowflakeReading r = SnowflakeMetrics.Parse(With("starting", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok -1", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok -1"));
+        SnowflakeReading r = SnowflakeMetrics.Parse(With("starting", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok -1", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok -1"));
         Assert.Null(r.BrokerOk);
         Assert.Null(r.BridgeOk);
-        Assert.False(SnowflakeMetrics.Parse(With("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0")).BrokerOk);
+        Assert.False(SnowflakeMetrics.Parse(With("running", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0")).BrokerOk);
     }
 
     [Fact]
     public void AMissingSeriesIsZeroOrNullNeverAnError()
     {
-        SnowflakeReading r = SnowflakeMetrics.Parse("midway_snowflake_state{state=\"off\"} 1\n");
+        SnowflakeReading r = SnowflakeMetrics.Parse("sgc_snowflake_state{state=\"off\"} 1\n");
         Assert.Equal(ProxyState.Off, r.State);
         Assert.Equal(0, r.ClientsNow);
         Assert.Equal("unknown", r.NatType);
@@ -106,7 +106,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData(null)]
     [InlineData("")]
     [InlineData("tor_relay_traffic_bytes_total 5\n")]
-    [InlineData("midway_snowflake_clients 3\n")]
+    [InlineData("sgc_snowflake_clients 3\n")]
     [InlineData("<html>not a metrics page</html>")]
     public void APageThatIsNotTheHostsIsRefused(string? page)
     {
@@ -118,7 +118,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void LinesThatAreBrokenAreSkippedAndTheRestIsStillRead()
     {
-        string page = "midway_snowflake_clients NaN\nmidway_snowflake_day_connections {\nmidway_snowflake_month_connections 7\nmidway_snowflake_state{state=\"running\" 1\nmidway_snowflake_state{state=\"error\"} 1\n";
+        string page = "sgc_snowflake_clients NaN\nsgc_snowflake_day_connections {\nsgc_snowflake_month_connections 7\nsgc_snowflake_state{state=\"running\" 1\nsgc_snowflake_state{state=\"error\"} 1\n";
         SnowflakeReading r = SnowflakeMetrics.Parse(page);
         Assert.Equal(ProxyState.Error, r.State);
         Assert.Equal(0, r.ClientsNow);
@@ -128,7 +128,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NegativeAndHugeNumbersAreKeptInRange()
     {
-        SnowflakeReading r = SnowflakeMetrics.Parse(With("running", "midway_snowflake_clients 3", "midway_snowflake_clients -5", "midway_snowflake_period_start_seconds 1795000000", "midway_snowflake_period_start_seconds 1e30"));
+        SnowflakeReading r = SnowflakeMetrics.Parse(With("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients -5", "sgc_snowflake_period_start_seconds 1795000000", "sgc_snowflake_period_start_seconds 1e30"));
         Assert.Equal(0, r.ClientsNow);
         Assert.Null(r.PeriodStart);
     }
@@ -136,7 +136,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void ALabelWithEscapesAndAnInfinityDoNotBreakIt()
     {
-        string page = "midway_snowflake_info{version=\"a\\\"b\\\\c\",upstream=\"x\"} 1\nmidway_snowflake_clients +Inf\nmidway_snowflake_state{state=\"running\"} 1\n";
+        string page = "sgc_snowflake_info{version=\"a\\\"b\\\\c\",upstream=\"x\"} 1\nsgc_snowflake_clients +Inf\nsgc_snowflake_state{state=\"running\"} 1\n";
         SnowflakeReading r = SnowflakeMetrics.Parse(page);
         Assert.Equal("a\"b\\c", r.Version);
         Assert.Equal(0, r.ClientsNow);
@@ -145,7 +145,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void ATimestampAfterTheValueIsIgnored()
     {
-        Assert.Equal(3, SnowflakeMetrics.Parse("midway_snowflake_state{state=\"running\"} 1 1796000000000\nmidway_snowflake_clients 3 1796000000000\n").ClientsNow);
+        Assert.Equal(3, SnowflakeMetrics.Parse("sgc_snowflake_state{state=\"running\"} 1 1796000000000\nsgc_snowflake_clients 3 1796000000000\n").ClientsNow);
     }
 
     private static SnowflakeSummary Summary(string state, params string[] replace) => SnowflakeSummary.Of(SnowflakeMetrics.Parse(With(state, replace)));
@@ -185,13 +185,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running");
         Assert.Equal((SummaryLevel.Good, "Helping 3 people", string.Empty), (s.Level, s.Headline, s.Line));
-        Assert.Equal("Helping 1 person", Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 1").Headline);
+        Assert.Equal("Helping 1 person", Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 1").Headline);
     }
 
     [Fact]
     public void RunningWithNoOneIsReady()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0");
         Assert.Equal((SummaryLevel.Good, "Ready to share", "Waiting for someone to connect."), (s.Level, s.Headline, s.Line));
     }
 
@@ -208,7 +208,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("restricted", 3)]
     public void ANetworkThatLimitsWhoCanReachYouIsACalmNoteNotAWarningWhetherOrNotSomeoneIsConnected(string type, int people)
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
@@ -234,7 +234,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerEither()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", "type=\"strict\"", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "type=\"open\"", "type=\"strict\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);   // the server is the warning; the router stays a note
         Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
     }
@@ -243,7 +243,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerWhilePeopleAreConnected()
     {
         // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (#220).
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
         Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
     }
@@ -282,14 +282,14 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("unknown", SummaryLevel.Good, "Ready to share")]   // not found out yet is no reason to warn
     public void AnOpenOrUnknownNetworkIsNotWarnedAbout(string type, SummaryLevel level, string headline)
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal((level, headline), (s.Level, s.Headline));
     }
 
     [Fact]
     public void AFailedBrokerPollComesBeforeEverythingElse()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);   // the Tor Project may have answered with an error: nothing to blame this PC for
         Assert.Equal("Sharing, with a warning", s.Headline);
         Assert.Equal("New people cannot connect just now.", s.Line);
@@ -300,7 +300,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void AServerThatDidNotAnswerAlsoSaysWhatToCheckIfItDoesNotClear()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
         Assert.EndsWith("check this PC's internet connection.", s.More, StringComparison.Ordinal);
     }
@@ -309,7 +309,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void AFailedBridgeCheckSaysWhenItIsTriedAgain()
     {
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + 600;
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0", "sgc_snowflake_bridge_retry_at_seconds 0", "sgc_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.Equal(SummaryLevel.Warning, s.Level);
         Assert.Contains("did not answer", s.More, StringComparison.Ordinal);
         Assert.Contains("It tries again at about " + DateTimeOffset.FromUnixTimeSeconds(at).ToLocalTime().ToString("t", CultureInfo.CurrentCulture), s.More, StringComparison.Ordinal);
@@ -321,19 +321,19 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void ARetryTimeThatIsPastOrFarOffIsNotSaid(int secondsFromNow)
     {
         long at = DateTimeOffset.Now.ToUnixTimeSeconds() + secondsFromNow;
-        SnowflakeSummary s = Summary("running", "midway_snowflake_clients 3", "midway_snowflake_clients 0", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0", "midway_snowflake_bridge_retry_at_seconds 0", "midway_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0", "sgc_snowflake_bridge_retry_at_seconds 0", "sgc_snowflake_bridge_retry_at_seconds " + at.ToString(CultureInfo.InvariantCulture));
         Assert.DoesNotContain("tries again at", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
     public void PeopleStillConnectedAreSaidEvenWhenNewOnesCannotBeSentToYou()
     {
-        SnowflakeSummary s = Summary("running", "midway_snowflake_broker_ok 1", "midway_snowflake_broker_ok 0");
+        SnowflakeSummary s = Summary("running", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);
         Assert.Equal("Helping 3 people", s.Headline);
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.DoesNotContain("internet connection", s.More, StringComparison.Ordinal);   // people are connected, so this PC is online: no advice to check it
-        Assert.Equal(SummaryLevel.Warning, Summary("running", "midway_snowflake_bridge_ok 1", "midway_snowflake_bridge_ok 0").Level);
+        Assert.Equal(SummaryLevel.Warning, Summary("running", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0").Level);
     }
 
     [Fact]
@@ -341,7 +341,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
         {
-            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
+            foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
                 SnowflakeSummary s = replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|'));
                 string all = s.Headline + " " + s.Line + " " + s.More;
@@ -360,7 +360,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp];
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
         {
-            foreach (string replace in new[] { string.Empty, "midway_snowflake_broker_ok 1|midway_snowflake_broker_ok 0", "midway_snowflake_bridge_ok 1|midway_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "midway_snowflake_clients 3|midway_snowflake_clients 0" })
+            foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
             {
                 all.Add(replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|')));
             }

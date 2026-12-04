@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>The Snowflake setup, run through the elevated runner against an in-memory PC: what it makes, and that every failure leaves the PC as it was.</summary>
 public sealed class SnowflakeSetupTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
 
     private static SnowflakeSetup Make(FakePc pc) =>
         new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, now: () => new DateTime(2026, 12, 2, 10, 30, 0, DateTimeKind.Utc), delay: (_, _) => Task.CompletedTask, random: n => 5, inventory: pc);

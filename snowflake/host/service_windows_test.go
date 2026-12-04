@@ -50,7 +50,7 @@ func startSvc(t *testing.T, onHost func(*Host)) *svcHarness {
 			got <- h
 		}}
 	go func() {
-		specific, code := s.Execute([]string{"MidwaySnowflakeUnitTest"}, x.req, x.st)
+		specific, code := s.Execute([]string{"SgcSnowflakeUnitTest"}, x.req, x.st)
 		b := uint64(0)
 		if specific {
 			b = 1

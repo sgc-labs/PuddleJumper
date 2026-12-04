@@ -19,7 +19,7 @@ import (
 // DefaultServeMux (a second call panics) and binds whatever address it is given.
 //
 // Series: upstream's four (tor_snowflake_proxy_*), Go's and the process's, and
-// midway_snowflake_*. The page has no addresses: upstream's connection counter is by
+// sgc_snowflake_*. The page has no addresses: upstream's connection counter is by
 // country, and everything else is a count or a state.
 
 const metricsHost = "127.0.0.1"
@@ -29,7 +29,7 @@ func listenMetrics(port int) (net.Listener, error) {
 	return net.Listen("tcp4", net.JoinHostPort(metricsHost, strconv.Itoa(port)))
 }
 
-// hostCollector turns the host's status and totals into midway_snowflake_* series.
+// hostCollector turns the host's status and totals into sgc_snowflake_* series.
 type hostCollector struct {
 	status  *Status
 	ledger  *Ledger
@@ -40,22 +40,22 @@ type hostCollector struct {
 }
 
 var (
-	descInfo        = prometheus.NewDesc("midway_snowflake_info", "Midway's Snowflake host: its version and the upstream proxy library it runs.", []string{"version", "upstream", "commit"}, nil)
-	descClients     = prometheus.NewDesc("midway_snowflake_clients", "People connected through this proxy now (client data channels open).", nil, nil)
-	descNAT         = prometheus.NewDesc("midway_snowflake_nat_type", "The NAT type the proxy found (unknown until tested).", []string{"type"}, nil)
-	descBrokerOK    = prometheus.NewDesc("midway_snowflake_broker_ok", "1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.", nil, nil)
-	descBrokerLast  = prometheus.NewDesc("midway_snowflake_broker_last_ok_seconds", "When a broker poll last succeeded (unix seconds, 0 never).", nil, nil)
-	descBridgeOK    = prometheus.NewDesc("midway_snowflake_bridge_ok", "1 if the Snowflake bridge answered the last check, 0 if not, -1 before the first check.", nil, nil)
-	descBridgeRetry = prometheus.NewDesc("midway_snowflake_bridge_retry_at_seconds", "When the proxy checks the bridge again after a failure (unix seconds, 0 none due).", nil, nil)
-	descState       = prometheus.NewDesc("midway_snowflake_state", "The host's state.", []string{"state"}, nil)
-	descMonthKB     = prometheus.NewDesc("midway_snowflake_month_kb", "Traffic relayed in this cap period, in KB.", []string{"dir"}, nil)
-	descDayKB       = prometheus.NewDesc("midway_snowflake_day_kb", "Traffic relayed today (local time), in KB.", []string{"dir"}, nil)
-	descDayConn     = prometheus.NewDesc("midway_snowflake_day_connections", "Client connections that ended today (local time).", nil, nil)
-	descMonthConn   = prometheus.NewDesc("midway_snowflake_month_connections", "Client connections that ended in this cap period.", nil, nil)
-	descPeriod      = prometheus.NewDesc("midway_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
-	descCapKB       = prometheus.NewDesc("midway_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
-	descStarts      = prometheus.NewDesc("midway_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
-	descSettings    = prometheus.NewDesc("midway_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
+	descInfo        = prometheus.NewDesc("sgc_snowflake_info", "SGC Labs' Snowflake host: its version and the upstream proxy library it runs.", []string{"version", "upstream", "commit"}, nil)
+	descClients     = prometheus.NewDesc("sgc_snowflake_clients", "People connected through this proxy now (client data channels open).", nil, nil)
+	descNAT         = prometheus.NewDesc("sgc_snowflake_nat_type", "The NAT type the proxy found (unknown until tested).", []string{"type"}, nil)
+	descBrokerOK    = prometheus.NewDesc("sgc_snowflake_broker_ok", "1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.", nil, nil)
+	descBrokerLast  = prometheus.NewDesc("sgc_snowflake_broker_last_ok_seconds", "When a broker poll last succeeded (unix seconds, 0 never).", nil, nil)
+	descBridgeOK    = prometheus.NewDesc("sgc_snowflake_bridge_ok", "1 if the Snowflake bridge answered the last check, 0 if not, -1 before the first check.", nil, nil)
+	descBridgeRetry = prometheus.NewDesc("sgc_snowflake_bridge_retry_at_seconds", "When the proxy checks the bridge again after a failure (unix seconds, 0 none due).", nil, nil)
+	descState       = prometheus.NewDesc("sgc_snowflake_state", "The host's state.", []string{"state"}, nil)
+	descMonthKB     = prometheus.NewDesc("sgc_snowflake_month_kb", "Traffic relayed in this cap period, in KB.", []string{"dir"}, nil)
+	descDayKB       = prometheus.NewDesc("sgc_snowflake_day_kb", "Traffic relayed today (local time), in KB.", []string{"dir"}, nil)
+	descDayConn     = prometheus.NewDesc("sgc_snowflake_day_connections", "Client connections that ended today (local time).", nil, nil)
+	descMonthConn   = prometheus.NewDesc("sgc_snowflake_month_connections", "Client connections that ended in this cap period.", nil, nil)
+	descPeriod      = prometheus.NewDesc("sgc_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
+	descCapKB       = prometheus.NewDesc("sgc_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
+	descStarts      = prometheus.NewDesc("sgc_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
+	descSettings    = prometheus.NewDesc("sgc_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
 )
 
 func (c *hostCollector) Describe(ch chan<- *prometheus.Desc) {

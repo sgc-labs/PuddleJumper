@@ -459,9 +459,9 @@ internal sealed class FakeMsi : IMsiEditor
         foreach ((string file, string directory) in new[]
         {
             ("Update.exe", "INSTALLFOLDER"), ("qge3pox6.exe|Puddle Jumper.exe", "INSTALLFOLDER"), ("gdkopwef.msi|.msi-installed", "INSTALLFOLDER"),
-            ("vsoyq8me.exe|PuddleJumper.App.exe", "dCurrent"), ("chenzhld.exe|PuddleJumper.Elevated.exe", "dCurrent"), ("LICENSE", "dCurrent"),
+            ("vsoyq8me.exe|PuddleJumper.App.exe", "dCurrent"), ("chenzhld.exe|PuddleJumper.Elevated.exe", "dCurrent"), ("k2lqa0ph.exe|PuddleJumper.Elevated.Helper.exe", "dCurrent"), ("LICENSE", "dCurrent"),
             ("v4lzwf9z.md|THIRD-PARTY-NOTICES.md", "dCurrent"), ("xbnr7xaj.txt|THIRD-PARTY-NOTICES-dotnet.txt", "dCurrent"),
-            ("iejnesrr.exe|midway-snowflake.exe", "dSnow"), ("66nhwmki.txt|THIRD-PARTY-NOTICES.txt", "dSnow"), ("jt0mpvay.txt|LICENSE-snowflake.txt", "dSnow"),
+            ("iejnesrr.exe|sgc-snowflake.exe", "dSnow"), ("66nhwmki.txt|THIRD-PARTY-NOTICES.txt", "dSnow"), ("jt0mpvay.txt|LICENSE-snowflake.txt", "dSnow"),
         })
         {
             string id = "f" + file.GetHashCode(StringComparison.Ordinal);
@@ -567,7 +567,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Empty(result.Problems);
         Assert.Contains(result.Report, l => l.Contains("[ProgramFiles64Folder][ApplicationFolderName]", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
         Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
-        Assert.Contains(@"  current\snowflake\midway-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
+        Assert.Contains(@"  current\snowflake\sgc-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
         Assert.Contains(result.Report, l => l.Contains("so that hook runs on an upgrade too", StringComparison.Ordinal));   // why the hook may not remove the proxy
     }
 
@@ -657,7 +657,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void AnMsiWithoutTheHelperOrTheProxyProgramInCurrentIsAProblem()
     {
-        foreach (string name in new[] { "PuddleJumper.Elevated.exe", "midway-snowflake.exe" })
+        foreach (string name in new[] { "PuddleJumper.Elevated.exe", "PuddleJumper.Elevated.Helper.exe", "sgc-snowflake.exe" })
         {
             FakeMsi msi = FakeMsi.Real();
             string id = msi.Rows("File", "Component_", "FileName").Single(r => r[1].EndsWith(name, StringComparison.Ordinal))[0];
@@ -670,6 +670,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void APackageMissingTheHelperTheUpdateProgramOrCarryingSymbolsIsAProblem()
     {
         Assert.Contains(Problems(Release("pkg1", without: "PuddleJumper.Elevated.exe"), FakeMsi.Real()), p => p.Contains("PuddleJumper.Elevated.exe", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("pkg1b", without: "PuddleJumper.Elevated.Helper.exe"), FakeMsi.Real()), p => p.Contains("PuddleJumper.Elevated.Helper.exe", StringComparison.Ordinal));
         Assert.Contains(Problems(Release("pkg2", without: "Squirrel.exe"), FakeMsi.Real()), p => p.Contains("Update.exe", StringComparison.Ordinal));
         Assert.Contains(Problems(Release("pkg3", extra: "lib/app/PuddleJumper.App.pdb"), FakeMsi.Real()), p => p.Contains(".pdb", StringComparison.Ordinal));
     }

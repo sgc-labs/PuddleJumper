@@ -43,19 +43,45 @@ public sealed class SnowflakeLifecycleWindowsTests
     private static string? WhyNotHere()
     {
         if (!Host.IsElevated) { return "needs an elevated (administrator) process"; }
-        if (RepoProgram() is null) { return "this checkout has no built proxy program (snowflake\\midway-snowflake.exe: snowflake\\build.ps1 makes it)"; }
+        if (RepoProgram() is null) { return "this checkout has no built proxy program (snowflake\\sgc-snowflake.exe: snowflake\\build.ps1 makes it)"; }
         // in a container "sc start" of the real program fails with 1053 though "-console" runs (services.exe is in session 1 in a container and Go's IsWindowsService wants session 0, checked with a probe); run this on a Windows VM or PC
         if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
         try
         {
-            // a real proxy lives here: never touch this PC (a proxy of any name counts)
-            if (new WindowsPcInventory().SnowflakeServices().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
+            // a real proxy lives here: never touch this PC (a proxy of any name counts, and so does one set up before #318, whose program is midway-snowflake.exe)
+            if (new WindowsPcInventory().SnowflakeServices().Count > 0 || OldNamedProxies().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
         {
             return "the PC's services could not be listed, so it cannot be checked that no real proxy is here";
         }
         return null;
+    }
+
+    /// <summary>The program a proxy set up before #318 runs: the app no longer knows it, but a test must not run beside one (a test VM may still have it).</summary>
+    internal const string OldExeName = "midway-snowflake.exe";
+
+    /// <summary>
+    /// The services whose command line names the program of a proxy set up before #318, running or stopped. Test code only: the app has
+    /// no handling of the old names, since no build with them was released.
+    /// </summary>
+    internal static IReadOnlyList<string> OldNamedProxies()
+    {
+        List<string> found = [];
+        using Microsoft.Win32.RegistryKey? root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
+        if (root is null) { return found; }
+        foreach (string name in root.GetSubKeyNames())
+        {
+            using Microsoft.Win32.RegistryKey? key = root.OpenSubKey(name);
+            string image = key?.GetValue("ImagePath", string.Empty, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) switch
+            {
+                string one => one,
+                string[] many => string.Join(' ', many),
+                _ => string.Empty,
+            };
+            if (image.Contains(OldExeName, StringComparison.OrdinalIgnoreCase)) { found.Add(name); }
+        }
+        return found;
     }
 
     /// <summary>A fact that is skipped, with the reason shown in the test run, wherever <see cref="WhyNotHere"/> says it cannot run.</summary>
@@ -71,7 +97,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         string program = RepoProgram() ?? throw new InvalidOperationException("the proxy program is gone since the test was found");
         WindowsPcInventory pc = new();
 
-        string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only
+        string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs Test-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only; with a space, as ProgramData\SGC Labs has, so the service is made, read back and started from a path with a space
         AdminOnly.CreateFolder(admin);
         string appFolder = Path.Combine(admin, "app");
         AdminOnly.CreateFolder(appFolder);
@@ -113,6 +139,9 @@ public sealed class SnowflakeLifecycleWindowsTests
             ElevatedResult made = await RunAsync(setup, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), ("rateMbit", 5), ("torWarningAccepted", true));
             Assert.True(made.Done, made.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
+            Assert.Contains(" ", root, StringComparison.Ordinal);
+            ScResult config = await sc.RunAsync(SnowflakeServiceCommands.QueryConfig(service), CancellationToken.None);
+            Assert.Equal(SnowflakeLayout.ImagePath(root), SnowflakeServiceCommands.ParseImagePath(config.Output));   // Windows gives the command line back whole, the path with its space in quotes
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);

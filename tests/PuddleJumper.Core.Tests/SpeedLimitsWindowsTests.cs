@@ -6,19 +6,20 @@ namespace PuddleJumper.Core.Tests;
 public sealed class SpeedLimitsWindowsTests
 {
     [Theory]
-    [InlineData("Midway")]
+    [InlineData("SgcLabs")]
     [InlineData("Other-x")]
-    [InlineData("Midway-")]
-    [InlineData("Midway-a'b")]
-    [InlineData("Midway-a b")]
-    public void OnlyMidwayNamesAreEverLookedUp(string name) => Assert.Throws<ArgumentException>(() => new WindowsSpeedLimits().Find(name));
+    [InlineData("SgcLabs-")]
+    [InlineData("SgcLabs-a'b")]
+    [InlineData("SgcLabs-a b")]
+    [InlineData("Midway-SgcSnowflake")]
+    public void OnlySgcLabsNamesAreEverLookedUp(string name) => Assert.Throws<ArgumentException>(() => new WindowsSpeedLimits().Find(name));
 
     [ElevatedFact]
     public void ALimitIsMadeChangedFoundAndRemoved()
     {
         WindowsSpeedLimits limits = new();
-        string name = "Midway-Test" + Guid.NewGuid().ToString("N")[..8];
-        const string exe = @"C:\ProgramData\Midway\Test\midway-snowflake.exe";
+        string name = "SgcLabs-Test" + Guid.NewGuid().ToString("N")[..8];
+        const string exe = @"C:\ProgramData\SGC Labs\Test\sgc-snowflake.exe";
         Assert.Null(limits.Find(name));
         try
         {

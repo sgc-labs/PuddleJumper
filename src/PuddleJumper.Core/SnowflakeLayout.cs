@@ -6,20 +6,20 @@ using System.Text.RegularExpressions;
 namespace Sgc.Core;
 
 /// <summary>
-/// How a Snowflake proxy is laid out on disk and how Midway recognises its own (port of Get-SnowflakeImagePath, the midway-setup.txt marker
+/// How a Snowflake proxy is laid out on disk and how Midway recognises its own (port of Get-SnowflakeImagePath, the sgc-setup.txt marker
 /// and Read-PinnedExe's hash check from tools\MidwaySnowflake.ps1 and Snowflake-Setup.ps1). Removal acts only on a folder whose marker says
 /// it is this service's Snowflake proxy, and setup uses only an exe whose SHA-256 is the pinned one.
 /// </summary>
 public static partial class SnowflakeLayout
 {
     /// <summary>The proxy's program, and the settings file beside it.</summary>
-    public const string ExeName = "midway-snowflake.exe", ConfName = "snowflake.conf", MarkerName = "midway-setup.txt";
+    public const string ExeName = "sgc-snowflake.exe", ConfName = "snowflake.conf", MarkerName = "sgc-setup.txt";
 
     /// <summary>
     /// The names the program has beside itself while it is being replaced (an update): the new one as it is put in place, and the old one kept until the new one answers.
     /// Both are in the proxy's folder (the same volume, so a rename is one step), and neither is ever run.
     /// </summary>
-    public const string NewExeName = "midway-snowflake.exe.new", OldExeName = "midway-snowflake.exe.old";
+    public const string NewExeName = "sgc-snowflake.exe.new", OldExeName = "sgc-snowflake.exe.old";
 
     /// <summary>
     /// The marker's line that says Puddle Jumper set the proxy up (issue #229). Midway's script writes <c>app=Midway</c>, and a marker written by either before
@@ -30,7 +30,7 @@ public static partial class SnowflakeLayout
     /// <summary>The most bytes a marker may have.</summary>
     public const int MostMarkerBytes = 4096;
 
-    /// <summary>The one command line a Midway Snowflake service has: its exe and its conf, both in its folder.</summary>
+    /// <summary>The one command line a Snowflake proxy service has: its exe and its conf, both in its folder.</summary>
     public static string ImagePath(string root)
     {
         ArgumentException.ThrowIfNullOrEmpty(root);

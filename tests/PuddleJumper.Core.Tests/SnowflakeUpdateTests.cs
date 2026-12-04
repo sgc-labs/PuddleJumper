@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Replacing the sharing program of a proxy that is set up: only by the pinned one, only for this person's own proxy, the old one kept until the new one answers, every failure putting the old one back and started.</summary>
 public sealed class SnowflakeUpdateTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
     private static readonly byte[] OldProgram = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly DateTime When = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
@@ -53,8 +53,8 @@ public sealed class SnowflakeUpdateTests
         AssertNothingBesideTheProgram(pc);
         Assert.Equal("RUNNING", pc.ServiceState);
         Assert.Equal(
-            ["sc stop", "program write midway-snowflake.exe.new", "program rename midway-snowflake.exe midway-snowflake.exe.old", "program rename midway-snowflake.exe.new midway-snowflake.exe",
-                "sc start", "wait up", "program delete midway-snowflake.exe.old", "program delete midway-snowflake.exe.new"],
+            ["sc stop", "program write sgc-snowflake.exe.new", "program rename sgc-snowflake.exe sgc-snowflake.exe.old", "program rename sgc-snowflake.exe.new sgc-snowflake.exe",
+                "sc start", "wait up", "program delete sgc-snowflake.exe.old", "program delete sgc-snowflake.exe.new"],
             Moves(pc));
     }
 
@@ -109,7 +109,7 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(FakePc.ExeBytes, paused.ProgramInUse);
         List<string> moves = Moves(paused);
         Assert.True(moves.IndexOf("wait up") < moves.IndexOf("sc pause"));   // paused only once the new program has answered
-        Assert.True(moves.IndexOf("sc stop") < moves.IndexOf("program write midway-snowflake.exe.new"));   // never swapped while it runs
+        Assert.True(moves.IndexOf("sc stop") < moves.IndexOf("program write sgc-snowflake.exe.new"));   // never swapped while it runs
 
         FakePc stopped = await WithOldProgramAsync();
         stopped.ServiceState = "STOPPED";
@@ -261,7 +261,7 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);   // that run had stopped a running service and sharing was on: it is started, and has answered, so the old program goes
         Assert.Equal("RUNNING", pc.ServiceState);
-        Assert.Equal("program rename midway-snowflake.exe.old midway-snowflake.exe", Moves(pc).First(m => m.StartsWith("program rename", StringComparison.Ordinal)));
+        Assert.Equal("program rename sgc-snowflake.exe.old sgc-snowflake.exe", Moves(pc).First(m => m.StartsWith("program rename", StringComparison.Ordinal)));
     }
 
     [Fact]

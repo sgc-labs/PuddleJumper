@@ -18,7 +18,7 @@ public static partial class GeoIpManifest
     public const string FileName = "SHA256SUMS";
 
     /// <summary>The name the manifest is embedded under in this assembly.</summary>
-    public const string ResourceName = "Midway.geoip.SHA256SUMS";
+    public const string ResourceName = "Sgc.geoip.SHA256SUMS";
 
     private static readonly Lazy<GeoIpPin?> Built = new(() => FromResource(typeof(GeoIpManifest).Assembly));
 

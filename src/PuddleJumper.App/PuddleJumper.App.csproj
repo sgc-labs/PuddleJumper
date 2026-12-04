@@ -40,7 +40,7 @@
     <UseWPF>true</UseWPF>
     <!-- WPF's generated Main (App.xaml) is not the entry: Program.Main is, so Velopack's startup hook runs before anything else -->
     <StartupObject>PuddleJumper.App.Program</StartupObject>
-    <!-- what Explorer's Properties, Task Manager and the installer's list show for the program (Directory.Build.props says Midway for all three apps) -->
+    <!-- what Explorer's Properties, Task Manager and the installer's list show for the program (Directory.Build.props says SGC Labs, the name the shared libraries carry) -->
     <Product>Puddle Jumper</Product>
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->

@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// Host states, as midway_snowflake_state{state} shows them.
+// Host states, as sgc_snowflake_state{state} shows them.
 const (
 	StateStarting      = "starting"
 	StateRunning       = "running"

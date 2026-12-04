@@ -13,7 +13,7 @@ namespace Sgc.Core;
 public sealed partial class RegistryEventSources : IEventSources
 {
     /// <summary>The value that marks a source as a Snowflake setup's, beside the ones Windows uses (Windows' own eventcreate.exe makes sources that look alike otherwise).</summary>
-    public const string MarkName = "MidwayKind", MarkValue = "snowflake";
+    public const string MarkName = "SgcKind", MarkValue = "snowflake";
 
     private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\EventLog\Application\";
 

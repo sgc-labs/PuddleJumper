@@ -8,8 +8,10 @@
 
          <install folder>\
            PuddleJumper.App.exe          the app, with .NET inside (see Release.Publish.props); a few WPF native files sit beside it
-           PuddleJumper.Elevated.exe     the elevated helper, with .NET inside; the app starts it from here by this name
-           snowflake\midway-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
+           PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher, issue #183): the app starts it from here by this name, and it
+                                         starts the helper beside it with a clean environment
+           PuddleJumper.Elevated.Helper.exe           the elevated helper, with .NET inside
+           snowflake\sgc-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
                                                       and SnowflakeOperations.PinnedExeSha256)
            snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
            snowflake\LICENSE-snowflake.txt            the proxy library's licence
@@ -21,15 +23,17 @@
        Nothing is downloaded: the proxy program is the one snowflake\build.ps1 built and the hash check below proves it is that one.
        Every check below stops the publish with the reason; none is skipped quietly. Properties a test (or a release script) may set:
          PjRequireSnowflake=false   publish a layout without the proxy program (a build machine that has not built it), with a warning
-         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below) -->
+         PjSnowflakeExe, PjSnowflakeSums, PjSnowflakeNotices, PjSnowflakeLicence, PjGeoIpFolder   where those files are (defaults below)
+         SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums   a test's own elevated launcher, from the command line only (Launcher.targets) -->
   <PropertyGroup>
     <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
-    <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)midway-snowflake.exe</PjSnowflakeExe>
+    <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)sgc-snowflake.exe</PjSnowflakeExe>
     <PjSnowflakeNotices Condition="'$(PjSnowflakeNotices)' == ''">$(PjSnowflakeFolder)THIRD-PARTY-NOTICES.txt</PjSnowflakeNotices>
     <PjSnowflakeLicence Condition="'$(PjSnowflakeLicence)' == ''">$(PjSnowflakeFolder)LICENSE-snowflake.txt</PjSnowflakeLicence>
     <PjSnowflakeSums Condition="'$(PjSnowflakeSums)' == ''">$(PjSnowflakeFolder)SHA256SUMS</PjSnowflakeSums>
     <PjRequireSnowflake Condition="'$(PjRequireSnowflake)' == ''">true</PjRequireSnowflake>
     <PjGeoIpFolder Condition="'$(PjGeoIpFolder)' == ''">$(MSBuildThisFileDirectory)..\assets\geoip\</PjGeoIpFolder>
+    <PjHelperName>PuddleJumper.Elevated</PjHelperName>
     <PjHelperProject>$(MSBuildThisFileDirectory)PuddleJumper.Elevated\PuddleJumper.Elevated.csproj</PjHelperProject>
   </PropertyGroup>
 
@@ -48,13 +52,15 @@
     <None Include="$(PjGeoIpFolder)NOTICE.txt" Link="snowflake\geoip-NOTICE.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" Condition="Exists('$(PjGeoIpFolder)NOTICE.txt')" />
   </ItemGroup>
 
+  <Import Project="$(SgcRoot)src\Sgc.Launcher\Launcher.targets" />
+
   <!-- the helper is built in the same pass as the app (so its packages are restored with the app's), and its output is not an app reference -->
   <ItemGroup Condition="'$(ReleasePublish)' == 'true'">
     <ProjectReference Include="$(PjHelperProject)" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
 
   <!-- Before anything is built: is everything that goes in the layout there, and is it the exact files that were approved? -->
-  <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild" Condition="'$(ReleasePublish)' == 'true'">
+  <Target Name="PjCheckLayoutInputs" BeforeTargets="BeforeBuild" DependsOnTargets="SgcCheckLauncher" Condition="'$(ReleasePublish)' == 'true'">
     <PropertyGroup>
       <_PjHaveExe>false</_PjHaveExe>
       <_PjHaveExe Condition="Exists('$(PjSnowflakeExe)')">true</_PjHaveExe>
@@ -69,11 +75,11 @@
     </ReadLinesFromFile>
     <PropertyGroup Condition="'$(_PjHaveExe)' == 'true'">
       <_PjSums>@(_PjSumLine, '|')</_PjSums>
-      <_PjWantExe>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?midway-snowflake\.exe(\||$)').Groups[1].Value)</_PjWantExe>
+      <_PjWantExe>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?sgc-snowflake\.exe(\||$)').Groups[1].Value)</_PjWantExe>
       <_PjWantNotices>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?THIRD-PARTY-NOTICES\.txt(\||$)').Groups[1].Value)</_PjWantNotices>
     </PropertyGroup>
     <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantExe)' == ''" Code="PJ0003"
-           Text="$(PjSnowflakeSums) does not name midway-snowflake.exe with a SHA-256, so the proxy program cannot be checked." />
+           Text="$(PjSnowflakeSums) does not name sgc-snowflake.exe with a SHA-256, so the proxy program cannot be checked." />
     <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantNotices)' == ''" Code="PJ0004"
            Text="$(PjSnowflakeSums) does not name THIRD-PARTY-NOTICES.txt with a SHA-256, so the proxy's licences cannot be checked." />
     <GetFileHash Files="$(PjSnowflakeExe)" Algorithm="SHA256" Condition="'$(_PjHaveExe)' == 'true'">
@@ -122,14 +128,22 @@
            Text="The country lists in $(PjGeoIpFolder) are not the pair named in its SHA256SUMS." />
   </Target>
 
-  <!-- After the app is published: the helper beside it, the proxy program in snowflake\ (the lists arrive with the app's own files: see the item group above) -->
-  <Target Name="PjPublishLayout" AfterTargets="Publish" Condition="'$(ReleasePublish)' == 'true'">
+  <!-- The helper, published into a folder of its own, where SgcPlaceLauncher (Launcher.targets) then puts the launcher in front of it -->
+  <Target Name="PjPublishHelper">
     <PropertyGroup>
-      <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
       <_PjHelperStage>$([MSBuild]::EnsureTrailingSlash($([System.IO.Path]::Combine('$(MSBuildProjectDirectory)', '$(IntermediateOutputPath)helper-publish'))))</_PjHelperStage>
+      <SgcHelperStage>$(_PjHelperStage)</SgcHelperStage>
+      <SgcHelperName>$(PjHelperName)</SgcHelperName>
     </PropertyGroup>
     <RemoveDir Directories="$(_PjHelperStage)" />
     <MSBuild Projects="$(PjHelperProject)" Targets="Publish" Properties="PublishDir=$(_PjHelperStage)" />
+  </Target>
+
+  <!-- After the app is published: the helper and its launcher beside it, the proxy program in snowflake\ (the lists arrive with the app's own files: see the item group above) -->
+  <Target Name="PjPublishLayout" AfterTargets="Publish" DependsOnTargets="PjPublishHelper;SgcPlaceLauncher" Condition="'$(ReleasePublish)' == 'true'">
+    <PropertyGroup>
+      <_PjPublishDir>$([MSBuild]::EnsureTrailingSlash('$(PublishDir)'))</_PjPublishDir>
+    </PropertyGroup>
     <ItemGroup>
       <_PjHelperFile Include="$(_PjHelperStage)**" />
       <_PjHelperNew Include="@(_PjHelperFile)" Condition="!Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />

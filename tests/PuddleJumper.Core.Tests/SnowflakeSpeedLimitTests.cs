@@ -7,9 +7,9 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>The speed limit through setup, settings and removal: made with the proxy, changed on request, taken away with it, and always put back when a later step fails.</summary>
 public sealed class SnowflakeSpeedLimitTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
-    private const string Name = "Midway-MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
+    private const string Name = "SgcLabs-SgcSnowflake";
     private static readonly string Exe = Path.Combine(Root, SnowflakeLayout.ExeName);
 
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>

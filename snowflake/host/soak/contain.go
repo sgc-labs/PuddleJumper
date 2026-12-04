@@ -67,7 +67,7 @@ func newContainer() (*container, error) {
 	if err != nil {
 		return nil, err
 	}
-	about, _ := windows.UTF16PtrFromString("Soak run of midway-snowflake.exe (no network)")
+	about, _ := windows.UTF16PtrFromString("Soak run of sgc-snowflake.exe (no network)")
 	hr, _, _ := procCreateAppContainerProfile.Call(uintptr(unsafe.Pointer(name)), uintptr(unsafe.Pointer(about)),
 		uintptr(unsafe.Pointer(about)), 0, 0, uintptr(unsafe.Pointer(&c.sid)))
 	if hr != 0 {

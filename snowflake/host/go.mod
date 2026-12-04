@@ -1,4 +1,4 @@
-module midway-snowflake
+module sgc-snowflake
 
 go 1.27.4
 

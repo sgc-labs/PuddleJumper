@@ -226,7 +226,7 @@ public sealed class SnowflakeSettingsFormTests
     private static void FakePcPlan(IReadOnlyDictionary<string, JsonElement> changes)
     {
         FakePc pc = new();
-        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\Midway\Snowflake");
+        SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake");
         Assert.NotEmpty(op.Plan(changes));
     }
 }

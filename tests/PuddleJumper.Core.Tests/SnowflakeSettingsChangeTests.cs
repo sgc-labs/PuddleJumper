@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Changing a running proxy's settings: the file is rewritten, the proxy must show it took it, and any failure puts the old file back.</summary>
 public sealed class SnowflakeSettingsChangeTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
 
     private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc);
 

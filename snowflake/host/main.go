@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-// midway-snowflake runs the Tor Project's Snowflake proxy library (proxy/lib, BSD-3-Clause,
+// sgc-snowflake runs the Tor Project's Snowflake proxy library (proxy/lib, BSD-3-Clause,
 // used unchanged as a module) as a Windows service for Midway. It replaces only upstream's
 // proxy/main.go (see UPSTREAM.txt): a service or console program, a strict config file in
 // place of flags, a metrics page on 127.0.0.1 only, a capped log, the data cap and pause on
 // battery.
 //
-//	midway-snowflake.exe [-config <path>]            run by the service manager
-//	midway-snowflake.exe -console [-config <path>]   run in a terminal (tests, debugging)
+//	sgc-snowflake.exe [-config <path>]            run by the service manager
+//	sgc-snowflake.exe -console [-config <path>]   run in a terminal (tests, debugging)
 //
 // In console mode, typing pause, continue, reload or stop does what the service controls
 // do; Ctrl+C stops.
@@ -50,7 +50,7 @@ func main() {
 		if ok, code := runAsService(path); ok {
 			os.Exit(code)
 		}
-		fmt.Fprintln(os.Stderr, "midway-snowflake runs as a Windows service; use -console to run it in a terminal.")
+		fmt.Fprintln(os.Stderr, "sgc-snowflake runs as a Windows service; use -console to run it in a terminal.")
 		os.Exit(2)
 	}
 	os.Exit(runConsole(path))

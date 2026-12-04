@@ -14,13 +14,13 @@ namespace Sgc.Core;
 public static class SnowflakeProxy
 {
     /// <summary>The Windows service's name.</summary>
-    public const string ServiceName = "MidwaySnowflake";
+    public const string ServiceName = "SgcSnowflake";
 
     /// <summary>The most a speed limit may be set to, in megabits a second.</summary>
     public const int MostMbit = 10000;
 
     /// <summary>The name of the speed limit for a service: each service its own, so a test never touches the real one's.</summary>
-    public static string SpeedLimitName(string service) => "Midway-" + service;
+    public static string SpeedLimitName(string service) => "SgcLabs-" + service;
 
     /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
     internal const int MostConfBytes = 4096, MostPageBytes = 1 << 20;
@@ -36,11 +36,11 @@ public static class SnowflakeProxy
         Timeout = TimeSpan.FromSeconds(4),
     };
 
-    /// <summary>The settings file: %ProgramData%\Midway\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
+    /// <summary>The settings file: %ProgramData%\SGC Labs\Snowflake\snowflake.conf, with ProgramData from Windows' records.</summary>
     public static string ConfPath => Path.Combine(RootPath, "snowflake.conf");
 
-    /// <summary>The proxy's folder: %ProgramData%\Midway\Snowflake, with ProgramData from Windows' records.</summary>
-    public static string RootPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "Midway", "Snowflake");
+    /// <summary>The proxy's folder: %ProgramData%\SGC Labs\Snowflake, with ProgramData from Windows' records.</summary>
+    public static string RootPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake");
 
     /// <summary>
     /// The metrics port a settings file names (1024 to 65535), or null. Read as strictly as the host reads it: the key

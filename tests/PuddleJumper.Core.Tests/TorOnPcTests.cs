@@ -107,13 +107,13 @@ public sealed class TorOnPcTests
 
     // ---- inside the setup
 
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
 
     private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange, bool accepted = false)
     {
         FakePc pc = new();
         arrange(pc);
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, "MidwaySnowflake", delay: (_, _) => Task.CompletedTask, random: n => 5, inventory: pc);
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: n => 5, inventory: pc);
         Dictionary<string, JsonElement> args = new()
         {
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10),
