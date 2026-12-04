@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Text;
+
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>The sc.exe command lines a Snowflake proxy's service needs, and the readers for what sc.exe prints (issue #125).</summary>
@@ -103,6 +105,68 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData(0, "[SC] DeleteService SUCCESS\r\n", 0, false)]
     public void AFailureCountsOnlyWhenScExeEndedWithItsNumberAndPrintedIt(int exitCode, string output, int asked, bool said) =>
         Assert.Equal(said, new ScResult(exitCode, output).Said(asked));
+
+    [Theory]
+    [InlineData("[SC] OpenService FAILEDx1060:\r\n", false)]   // a letter straight before the number: part of a word, not sc.exe's number
+    [InlineData("[SC] OpenService FAILED \u00C91060:\r\n", false)]
+    [InlineData("[SC] OpenService FAILED \uFFFD1060:\r\n", false)]   // a character that could not be read is not known to be a space
+    [InlineData("[SC] OpenService FAILED \uFF111060:\r\n", false)]   // a full-width digit straight before it is still a digit
+    [InlineData("1060:\r\n", true)]   // at the start of the text
+    [InlineData("[SC] OpenService FAILED\r\n1060:\r\n", true)]   // at the start of a line
+    [InlineData("[SC] OpenService FAILED (1060):\r\n", false)]
+    [InlineData("[SC] OpenService FAILED -1060:\r\n", true)]
+    public void TheNumberStandsAloneOnlyAfterTheStartOfALineOrACharacterThatIsNotALetterOrDigit(string output, bool said) =>
+        Assert.Equal(said, new ScResult(1060, output).Said(1060));
+
+    [Theory]
+    [InlineData("[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n", false)]   // ended with 0 after printing a failure
+    [InlineData("  [SC] DeleteService FAILED 5 :\r\n", false)]
+    [InlineData("[SC] ChangeServiceConfig2 SUCCESS\r\n", true)]   // a digit that is part of a word, and no colon after it
+    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        PID                : 1060\r\n        FLAGS              :\r\n", true)]   // numbers, but no [SC] failure line
+    [InlineData("DISPLAY_NAME : Proxy 2: the second\r\n[SC] QueryServiceConfig SUCCESS\r\n", true)]   // a number before a colon on a line that is not sc.exe's own
+    public void ASuccessIsNotBelievedWhenScExePrintedAFailureNumber(string output, bool ok) =>
+        Assert.Equal(ok, new ScResult(0, output).Ok);
+
+    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (#291)
+
+    private static readonly string[] Letters = ["\u00C4", "\u0416", "\u0391", "\u30A2"];   // A-umlaut, Zhe, Alpha, katakana A: none is ASCII
+
+    [Fact]
+    public void AFailureWrittenInCodePage850WithANoBreakSpaceBeforeTheColonIsRead()
+    {
+        byte[] bytes = [.. "[SC] OpenService FAILED 1060"u8, 0xFF, .. ":\r\n"u8];   // 0xFF is the no-break space in 850
+        string text = ScExe.Decode(bytes, 850);
+        Assert.Contains("1060\u00A0:", text, StringComparison.Ordinal);
+        Assert.True(new ScResult(1060, text).Said(1060), text);
+    }
+
+    [Fact]
+    public void AFailureWrittenInCodePage932WithAFullWidthColonIsRead()
+    {
+        byte[] bytes = [.. "[SC] OpenService "u8, 0x8E, 0xB8, 0x94, 0x73, .. " 1060"u8, 0x81, 0x46, .. "\r\n"u8];   // two kanji for "failed", then the full-width colon
+        string text = ScExe.Decode(bytes, 932);
+        Assert.Contains("\u5931\u6557 1060\uFF1A", text, StringComparison.Ordinal);
+        Assert.True(new ScResult(1060, text).Said(1060), text);
+    }
+
+    [Fact]
+    public async Task TheRealScExeIsReadInTheCodePageItWritesIn()
+    {
+        Encoding oem = ScExe.OutputEncoding(ScExe.OemCodePage);
+        string? letter = Letters.FirstOrDefault(c => oem.GetString(oem.GetBytes(c)) == c);
+        Assert.NotNull(letter);   // one of them is in every OEM code page these tests run on
+        string name = "Pj" + letter + "NoSuch291";
+        ScResult r = await new ScExe().RunAsync(["showsid", name], CancellationToken.None);
+        Assert.Contains("NAME: " + name, r.Output, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheRealScExeSaysTwelveSixtyForAServiceThatDoesNotExistWhenAsked()
+    {
+        ScResult r = await new ScExe().RunAsync(["query", "NoSuchService_291"], CancellationToken.None);
+        Assert.True(r.Said(1060), r.Output);
+        Assert.False(r.Ok);
+    }
 
     [Fact]
     public async Task AQueryThatEndedWithTwelveSixtyButPrintedNothingIsNotAServiceThatIsGone()
