@@ -48,14 +48,40 @@ public sealed class SnowflakeLifecycleWindowsTests
         if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
         try
         {
-            // a real proxy lives here: never touch this PC (a proxy of any name counts)
-            if (new WindowsPcInventory().SnowflakeServices().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
+            // a real proxy lives here: never touch this PC (a proxy of any name counts, and so does one set up before #318, whose program is midway-snowflake.exe)
+            if (new WindowsPcInventory().SnowflakeServices().Count > 0 || OldNamedProxies().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
         {
             return "the PC's services could not be listed, so it cannot be checked that no real proxy is here";
         }
         return null;
+    }
+
+    /// <summary>The program a proxy set up before #318 runs: the app no longer knows it, but a test must not run beside one (a test VM may still have it).</summary>
+    internal const string OldExeName = "midway-snowflake.exe";
+
+    /// <summary>
+    /// The services whose command line names the program of a proxy set up before #318, running or stopped. Test code only: the app has
+    /// no handling of the old names, since no build with them was released.
+    /// </summary>
+    internal static IReadOnlyList<string> OldNamedProxies()
+    {
+        List<string> found = [];
+        using Microsoft.Win32.RegistryKey? root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
+        if (root is null) { return found; }
+        foreach (string name in root.GetSubKeyNames())
+        {
+            using Microsoft.Win32.RegistryKey? key = root.OpenSubKey(name);
+            string image = key?.GetValue("ImagePath", string.Empty, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames) switch
+            {
+                string one => one,
+                string[] many => string.Join(' ', many),
+                _ => string.Empty,
+            };
+            if (image.Contains(OldExeName, StringComparison.OrdinalIgnoreCase)) { found.Add(name); }
+        }
+        return found;
     }
 
     /// <summary>A fact that is skipped, with the reason shown in the test run, wherever <see cref="WhyNotHere"/> says it cannot run.</summary>

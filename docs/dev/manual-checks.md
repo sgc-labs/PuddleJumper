@@ -107,7 +107,7 @@ Install one build, open Puddle Jumper and Settings, then install a newer build o
 
 ## 9. Sharing update, old to new
 
-An old build with sharing set up, then a new build whose sharing program differs (a test build). Note the settings, the totals and the SHA-256 of `ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe` before the upgrade. Open the new Settings.
+An old build with sharing set up, then a new build whose sharing program differs (a test build). The "old build" must be one made after #318 (the SGC Labs names): a build from before it set up the service `MidwaySnowflake` with `midway-snowflake.exe` in `ProgramData\Midway\Snowflake`, which newer builds do not see. If the VM has such a build, first remove sharing in it (Settings, "Remove sharing but keep the app...") or uninstall it, and check that `sc query MidwaySnowflake` answers 1060 (no such service); an in-place upgrade from it does not run the removal. Note the settings, the totals and the SHA-256 of `ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe` before the upgrade. Open the new Settings.
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
