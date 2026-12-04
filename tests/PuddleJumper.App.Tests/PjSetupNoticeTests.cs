@@ -185,18 +185,21 @@ public sealed class PjSetupNoticeTests
     [Theory]
     [InlineData(System.Windows.Input.Key.Enter)]
     [InlineData(System.Windows.Input.Key.Space)]
-    public void EnterAndSpaceOnTheDisclosureOpenAndCloseItAndNeverSetUpWhichIsTheWindowsDefaultButton(System.Windows.Input.Key key) => Sta.Run(() =>
+    public void EnterAndSpaceOnTheDisclosureOpenAndCloseItAndNeverSetUpEvenIfSetUpWereTheDefaultButton(System.Windows.Input.Key key) => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
-        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button
+        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button (#252)
         ToggleButton header = Header(w.AExact);
         _ = header.Focus();
         Assert.Same(header, Looks.Focused(w));
         Assert.True(Looks.Press(w, key));                                          // the header took the key
         Assert.True(w.AExact.IsExpanded);
-        Assert.False(w.Chosen);                                                    // not Set up: that is agreeing, and Windows' permission prompt would be the only guard left
+        Assert.False(w.Chosen);
         Assert.True(w.IsVisible);
+        // With no default button an Enter the header left alone would do nothing, so the rest is asked with Set up made the default, as it once was:
+        // Enter on the header must still only close the disclosure, not agree (Windows' permission prompt would then be the only guard left).
+        w.ASetUp.IsDefault = true;
         Assert.True(Looks.Press(w, key));
         Assert.False(w.AExact.IsExpanded);
         Assert.False(w.Chosen);
