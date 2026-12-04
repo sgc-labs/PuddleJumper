@@ -40,6 +40,7 @@ public sealed class PjQuotedSentencesTests
     {
         ["docs/release-puddle-jumper.md"] = new(StringComparer.Ordinal)
         {
+            ["Gaps that remain"] = "a section of the helper page",
             ["What the virtual machine run showed"] = "a section of the packaging page",
             ["Still not verified"] = "a list in the packaging page",
             ["Uninstall and the proxy"] = "a section of the packaging page",
@@ -93,11 +94,11 @@ public sealed class PjQuotedSentencesTests
             ["Uninstall and the proxy"] = "a section of the packaging page",
             ["Removal by the installer"] = "a section of the helper page",
             ["Gaps that remain"] = "a section of the helper page",
+            ["The launcher"] = "a section of the helper page",
             ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["Country lists"] = "a section of the facts page",
             ["Tor's country lists"] = "a section of the notices file",
             ["off"] = "a state of the host",
-            ["Using specified additional deps.json"] = "a trace line of .NET",
             ["did not answer"] = "what a person saw before a fix",
             ["put back"] = "what the code could wrongly say before a fix",
             ["no program of the person's can pass itself off"] = "a claim that was corrected",
