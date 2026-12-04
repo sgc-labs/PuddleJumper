@@ -20,12 +20,12 @@ package main
 // MIDWAY_SNOWFLAKE_CYCLES sets the number of measured stop/start cycles (default 100).
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -34,18 +34,17 @@ import (
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 	"unsafe"
 
-	"github.com/gorilla/websocket"
 	"github.com/pion/ice/v4"
 	"github.com/pion/webrtc/v4"
 	"golang.org/x/sys/windows"
 
+	"midway-snowflake/internal/testnet"
+
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
-	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/messages"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/util"
 	sf "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/proxy/lib"
 )
@@ -59,110 +58,39 @@ func needVerify(t *testing.T) {
 	}
 }
 
-// ---- the fake broker (and NAT probe) on 127.0.0.1 ----
+// ---- the fake broker and relay (internal/testnet) ----
 
 type fakeBroker struct {
-	srv      *httptest.Server
-	offers   chan string
-	answers  chan string
-	polls    atomic.Int64
-	answered atomic.Int64
-
-	pollStatus atomic.Int64 // when not 0, every poll is answered with this HTTP status
-	probeErr   bool         // the NAT probe answers 503 instead of being a closed port
+	*testnet.Broker
+	probeErr bool // the NAT probe answers 503 instead of being a closed port
 }
 
 func newFakeBroker(t *testing.T) *fakeBroker {
-	b := &fakeBroker{offers: make(chan string, 16), answers: make(chan string, 16)}
-	mux := http.NewServeMux()
-	mux.HandleFunc("/proxy", func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(io.LimitReader(r.Body, 100000))
-		if _, err := messages.DecodeProxyPollRequest(body); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		b.polls.Add(1)
-		if s := b.pollStatus.Load(); s != 0 {
-			http.Error(w, "busy", int(s))
-			return
-		}
-		resp := messages.ProxyPollResponse{Status: messages.ProxyClientNoMatch, NextPoll: 1000}
-		select {
-		case o := <-b.offers:
-			resp = messages.ProxyPollResponse{Status: messages.ProxyClientMatch, Offer: o, NAT: "unknown", NextPoll: 1000}
-		default:
-		}
-		data, _ := resp.Encode()
-		w.Write(data)
-	})
-	mux.HandleFunc("/answer", func(w http.ResponseWriter, r *http.Request) {
-		body, _ := io.ReadAll(io.LimitReader(r.Body, 100000))
-		req, err := messages.DecodeProxyAnswerRequest(body)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		b.answered.Add(1)
-		select {
-		case b.answers <- req.Answer:
-		default:
-		}
-		data, _ := (&messages.ProxyAnswerResponse{Status: "success"}).Encode()
-		w.Write(data)
-	})
-	mux.HandleFunc("/probe", func(w http.ResponseWriter, r *http.Request) {
-		http.Error(w, "no NAT probe in this test", http.StatusServiceUnavailable)
-	})
-	b.srv = httptest.NewServer(mux) // 127.0.0.1
-	t.Cleanup(b.srv.Close)
-	return b
+	b, err := testnet.NewBroker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(b.Down)
+	return &fakeBroker{Broker: b}
 }
-
-func (b *fakeBroker) url() string { return b.srv.URL + "/" }
 
 // probe is the NAT probe URL: a closed port, as when the real probe cannot be reached.
 // With probeErr, a probe that answers 503 (see TestVerifyHTTPErrorConnections).
 func (b *fakeBroker) probe() string {
 	if b.probeErr {
-		return b.srv.URL + "/probe"
+		return b.URL() + "probe"
 	}
 	return "http://127.0.0.1:9/probe"
 }
 
-// ---- the fake relay: a WebSocket echo server on 127.0.0.1 ----
-
-type fakeRelay struct {
-	srv   *httptest.Server
-	conns atomic.Int64
-	bytes atomic.Int64
-}
-
-func newFakeRelay(t *testing.T) *fakeRelay {
-	r := &fakeRelay{}
-	up := websocket.Upgrader{CheckOrigin: func(*http.Request) bool { return true }}
-	r.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-		c, err := up.Upgrade(w, req, nil)
-		if err != nil {
-			return
-		}
-		r.conns.Add(1)
-		defer c.Close()
-		for {
-			mt, data, err := c.ReadMessage()
-			if err != nil {
-				return
-			}
-			r.bytes.Add(int64(len(data)))
-			if c.WriteMessage(mt, data) != nil {
-				return
-			}
-		}
-	}))
-	t.Cleanup(r.srv.Close)
+func newFakeRelay(t *testing.T) *testnet.Relay {
+	r, err := testnet.NewRelay()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(r.Down)
 	return r
 }
-
-func (r *fakeRelay) url() string { return "ws://" + strings.TrimPrefix(r.srv.URL, "http://") + "/" }
 
 // ---- a WebRTC client in this process ----
 
@@ -223,12 +151,11 @@ func connectClient(t *testing.T, b *fakeBroker) *testClient {
 	if err != nil {
 		t.Fatal(err)
 	}
-	b.offers <- s
-	var ans string
-	select {
-	case ans = <-b.answers:
-	case <-time.After(60 * time.Second):
-		t.Fatal("client: no answer from the proxy through the broker")
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	ans, err := b.Offer(ctx, s)
+	if err != nil {
+		t.Fatalf("client: %v", err)
 	}
 	desc, err := util.DeserializeSessionDescription(ans)
 	if err != nil {
@@ -334,12 +261,12 @@ type testHostRun struct {
 	code   int           // Run's exit code, once done is closed
 }
 
-func startTestHost(t *testing.T, b *fakeBroker, r *fakeRelay, capacity int, tune func(*Host)) *testHostRun {
+func startTestHost(t *testing.T, b *fakeBroker, r *testnet.Relay, capacity int, tune func(*Host)) *testHostRun {
 	t.Helper()
 	dir := t.TempDir()
 	port := freePort(t)
 	conf := fmt.Sprintf("Capacity=%d\nMetricsPort=%d\nTestRun=1\nBroker=%s\nRelay=%s\nStun=stun:127.0.0.1:9\nNatProbe=%s\n",
-		capacity, port, b.url(), r.url(), b.probe())
+		capacity, port, b.URL(), r.URL(), b.probe())
 	path := filepath.Join(dir, "snowflake.conf")
 	if err := os.WriteFile(path, []byte(conf), 0o600); err != nil {
 		t.Fatal(err)
@@ -507,7 +434,7 @@ func TestVerifyClientCounting(t *testing.T) {
 			}
 		}
 	}
-	t.Logf("relay: %d WebSocket connections (bridge checks and clients), %d bytes echoed", r.conns.Load(), r.bytes.Load())
+	t.Logf("relay: %d WebSocket connections (bridge checks and clients), %d bytes echoed", r.Conns.Load(), r.Bytes.Load())
 
 	// the host's own log from this run keeps no addresses
 	logText, err := os.ReadFile(filepath.Join(tr.dir, "data", "snowflake.log"))
@@ -593,7 +520,7 @@ func envInt(name string, def int) int {
 
 // oneRun starts the library with the test endpoints, waits until it has polled the broker,
 // stops it and returns how long Start took to return.
-func oneRun(t *testing.T, b *fakeBroker, r *fakeRelay, capacity uint, stopAfter func()) time.Duration {
+func oneRun(t *testing.T, b *fakeBroker, r *testnet.Relay, capacity uint, stopAfter func()) time.Duration {
 	t.Helper()
 	nat := make(chan struct{}, 1)
 	disp := event.NewSnowflakeEventDispatcher()
@@ -607,7 +534,7 @@ func oneRun(t *testing.T, b *fakeBroker, r *fakeRelay, capacity uint, stopAfter 
 	}))
 	p := &sf.SnowflakeProxy{
 		PollInterval: time.Second, Capacity: capacity,
-		BrokerURL: b.url(), RelayURL: r.url(), STUNURL: "stun:127.0.0.1:9", NATProbeURL: b.probe(),
+		BrokerURL: b.URL(), RelayURL: r.URL(), STUNURL: "stun:127.0.0.1:9", NATProbeURL: b.probe(),
 		NATTypeMeasurementInterval: 24 * time.Hour, EventDispatcher: disp,
 		RelayDomainNamePattern: "snowflake.torproject.net$", SummaryInterval: summaryInterval,
 	}
@@ -620,8 +547,8 @@ func oneRun(t *testing.T, b *fakeBroker, r *fakeRelay, capacity uint, stopAfter 
 	case <-time.After(60 * time.Second):
 		t.Fatal("no NAT type event")
 	}
-	polls := b.polls.Load()
-	waitFor(t, "a broker poll", 15*time.Second, func() bool { return b.polls.Load() > polls })
+	polls := b.Polls.Load()
+	waitFor(t, "a broker poll", 15*time.Second, func() bool { return b.Polls.Load() > polls })
 	if stopAfter != nil {
 		stopAfter()
 	}
@@ -786,11 +713,11 @@ func TestVerifyHTTPErrorConnections(t *testing.T) {
 	b2 := newFakeBroker(t)
 	before = openHTTPConns()
 	oneRun(t, b2, r, 10, func() {
-		p0 := b2.polls.Load()
-		b2.pollStatus.Store(http.StatusServiceUnavailable)
+		p0 := b2.Polls.Load()
+		b2.PollStatus.Store(http.StatusServiceUnavailable)
 		time.Sleep(10 * time.Second)
-		b2.pollStatus.Store(0)
-		t.Logf("broker answering 503: %d polls failed in 10 s", b2.polls.Load()-p0)
+		b2.PollStatus.Store(0)
+		t.Logf("broker answering 503: %d polls failed in 10 s", b2.Polls.Load()-p0)
 	})
 	time.Sleep(time.Second)
 	t.Logf("broker answering 503: %d HTTP connections left open", openHTTPConns()-before)
@@ -895,11 +822,11 @@ func TestVerifyTokenHelper(t *testing.T) {
 	pc.SetLocalDescription(offer)
 	<-webrtc.GatheringCompletePromise(pc)
 	s, _ := util.SerializeSessionDescription(pc.LocalDescription())
-	b.offers <- s
+	go b.Offer(context.Background(), s)
 
 	var answeredAt time.Time
 	oneRun(t, b, r, 2, func() {
-		waitFor(t, "the proxy's answer", 30*time.Second, func() bool { return b.answered.Load() == 1 })
+		waitFor(t, "the proxy's answer", 30*time.Second, func() bool { return b.Answered.Load() == 1 })
 		answeredAt = time.Now()
 	})
 	fmt.Printf("helper: run 1 stopped %v after it answered; its session waits until about %v after the answer\n",
