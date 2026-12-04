@@ -16,9 +16,12 @@ internal static class UiNameScan
     /// <param name="Line">Its line, from 1.</param>
     /// <param name="Name">The name as the document writes it.</param>
     /// <param name="Why">The convention that marked it as a name.</param>
-    internal sealed record Hit(string File, int Line, string Name, string Why)
+    /// <param name="Button">True when the convention says it is something a person presses or ticks, so only a button, switch or menu entry would do.</param>
+    internal sealed record Hit(string File, int Line, string Name, string Why, bool Button = false)
     {
-        public override string ToString() => $"{File}:{Line}: \"{Name}\" ({Why}) is not the name of any button, switch, menu entry, title or heading in the app";
+        public override string ToString() => Button
+            ? $"{File}:{Line}: \"{Name}\" ({Why}) is not the name of any button, switch or menu entry in the app"
+            : $"{File}:{Line}: \"{Name}\" ({Why}) is not the name of any button, switch, menu entry, title or heading in the app";
     }
 
     /// <summary>What a scan found.</summary>
@@ -30,6 +33,7 @@ internal static class UiNameScan
         internal int Checked => Looked.Count;
     }
 
+    /// <summary>The names the app has are short (a handful of words); a marked phrase of more words is a sentence, not a name, and is neither looked up nor reported.</summary>
     private const int MostWordsInAName = 10;
 
     private const RegexOptions Plain = RegexOptions.CultureInvariant;
@@ -46,15 +50,22 @@ internal static class UiNameScan
     /// <summary>The pages of Windows' own Settings, which a path such as "Settings > Apps" goes through: not this app's.</summary>
     private static readonly HashSet<string> WindowsSettingsPages = new(StringComparer.Ordinal) { "Apps", "Accessibility", "System", "Network & internet", "Time & language", "Personalisation", "Personalization" };
 
-    private static readonly Regex Token =new(@"\*\*(?<b>[^*]+)\*\*|""(?<q>[^""]+)""", Plain);
+    private static readonly Regex Token = new(@"\*\*(?<b>[^*]+)\*\*|""(?<q>[^""]+)""", Plain);
 
     /// <summary>What comes just before a name that marks it as one: "press", "choose", "tick", "one button,", "a switch", "the tray menu also has".</summary>
     private static readonly Regex Before = new(
         @"(?i:(?:press(?:ing|ed|es)?|choos(?:e|es|ing)|tick(?:s|ing|ed)?|click(?:s|ing|ed)?|buttons?|switch|entry|menu (?:also )?has|offers?)),?:?\s+(?:(?i:then|the|on|called|named|one|a)\s+)*$", Plain);
 
-    /// <summary>What comes just after a name that marks it as one: "button", "is also a button", "in Settings", "shows in the tray menu".</summary>
-    private static readonly Regex After = new(
-        @"^[,)]?\s*(?:(?:(?:is|are|also|a|an|one|and|action|its|own)\s+){0,4}?(?:buttons?|switch)\b|(?:(?:shows?|appears?|is|are|sits?|only|also|stays?|goes?)\s+){0,3}(?:in|on|from)\s+(?:the\s+)?(?:tray menu|tray|\*{0,2}Settings\*{0,2}|About|window|main window|footer)\b|(?:(?:shows?|appears?|is|are)\s+)(?:there|here)\b)", Plain);
+    /// <summary>What comes just after a name that says it is a thing a person presses: "button", "is also a button", "switch". Such a name is held to the buttons.</summary>
+    private static readonly Regex AfterControlWord = new(
+        @"^[,)]?\s*(?:(?:is|are|also|a|an|one|and|action|its|own)\s+){0,4}?(?:buttons?|switch)\b", Plain);
+
+    /// <summary>What comes just after a name that says where it is: "in Settings", "shows in the tray menu". The place may hold a heading or a label as well, so such a name is held to every name.</summary>
+    private static readonly Regex AfterPlace = new(
+        @"^[,)]?\s*(?:(?:(?:shows?|appears?|is|are|sits?|only|also|stays?|goes?)\s+){0,3}(?:in|on|from)\s+(?:the\s+)?(?:tray menu|tray|\*{0,2}Settings\*{0,2}|About|window|main window|footer)\b|(?:(?:shows?|appears?|is|are)\s+)(?:there|here)\b)", Plain);
+
+    /// <summary>One bold or quoted text in a sentence, and what marked it as a name (<see cref="Why"/> is null when nothing did).</summary>
+    private sealed record Marked(Match M, string Raw, string Key, bool Bold, string? Why, bool Button);
 
     /// <summary>What joins a second name to a first one that was marked: "press Settings, then Remove ...", "A or B", "A, B and C".</summary>
     private static readonly Regex Joins = new(@"^\s*(?:\([^)]*\))?\s*(?:,\s*(?:or|and|then)?|or|and|then)\s*(?:press\s+)?$", Plain | RegexOptions.IgnoreCase);
@@ -93,14 +104,18 @@ internal static class UiNameScan
     /// </summary>
     /// <param name="file">The document's name, for the report.</param>
     /// <param name="text">The document.</param>
-    /// <param name="names">The real names, each in the form <see cref="Key"/> gives.</param>
+    /// <param name="names">The real names, each in the form <see cref="Key"/> gives: buttons, headings, titles.</param>
     /// <param name="onlySentencesNamingTheApp">True for a document about something else as well (the repository's front page is Midway's): only the sentences that say "Puddle Jumper" are looked at.</param>
-    internal static Result Scan(string file, string text, IReadOnlySet<string> names, bool onlySentencesNamingTheApp = false)
+    /// <param name="buttonNames">The names of what is pressed or ticked, a part of <paramref name="names"/>. A name the document marks as pressed (after "press", "choose", "tick", before "button" or
+    /// "switch", in a column of buttons, as "The buttons are", in a sketch) is held to these, so a heading is not taken for a button. Without them, every name is held to <paramref name="names"/>.</param>
+    internal static Result Scan(string file, string text, IReadOnlySet<string> names, bool onlySentencesNamingTheApp = false, IReadOnlySet<string>? buttonNames = null)
     {
         List<Hit> hits = [];
         List<string> looked = [];
         string[] lines = text.Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+        IReadOnlySet<string> pressed = buttonNames ?? names;
         bool IsReal(string key) => names.Contains(key) || PjUiNames.WindowsOwned.Contains(key);
+        bool IsPressed(string key) => pressed.Contains(key) || PjUiNames.WindowsOwned.Contains(key);
 
         // the line a name is on: the first of the block's lines that has it (a paragraph is wrapped), else the block's first
         int LineOf(int first, int last, string name)
@@ -113,16 +128,17 @@ internal static class UiNameScan
             return first;
         }
 
-        void Check(int first, int last, string raw, string why)
+        void Check(int first, int last, string raw, string why, bool button)
         {
             string key = Key(raw);
             if (key.Length == 0 || !char.IsUpper(key[0]) || key.Split(' ').Length > MostWordsInAName) { return; }
             looked.Add(key);
-            if (IsReal(key)) { return; }
+            Func<string, bool> real = button ? IsPressed : IsReal;
+            if (real(key)) { return; }
             // "Start sharing, Pause sharing and Continue sharing" in one set of marks: each is a name
             string[] parts = Regex.Split(key, @",\s+(?:and\s+|or\s+)?|\s+and\s+|\s+or\s+", Plain);
-            if (parts.Length > 1 && parts.All(p => IsReal(Key(p)))) { return; }
-            hits.Add(new Hit(file, LineOf(first, last, key), key, why));
+            if (parts.Length > 1 && parts.All(p => real(Key(p)))) { return; }
+            hits.Add(new Hit(file, LineOf(first, last, key), key, why, button));
         }
 
         bool fenced = false;
@@ -137,7 +153,7 @@ internal static class UiNameScan
             if (trimmed.StartsWith("```", StringComparison.Ordinal)) { fenced = !fenced; i++; continue; }
             if (fenced)
             {
-                foreach (Match m in Sketch.Matches(line)) { Check(number, number, m.Groups["n"].Value, "a button drawn as [ ... ] in a sketch"); }
+                foreach (Match m in Sketch.Matches(line)) { Check(number, number, m.Groups["n"].Value, "a button drawn as [ ... ] in a sketch", true); }
                 i++;
                 continue;
             }
@@ -156,7 +172,7 @@ internal static class UiNameScan
                     {
                         string cell = Regex.Replace(cells[c].Replace("...", "\u2026", StringComparison.Ordinal), @"\([^)]*\)", string.Empty, Plain).Replace("**", string.Empty, StringComparison.Ordinal).Trim();
                         if (cell.Length == 0 || cell is "none" or "-" or "\u2013") { continue; }
-                        foreach (string part in Regex.Split(cell, @",\s+|\s+and\s+|\s+/\s+", Plain)) { Check(number, number, part, "a cell in a column of buttons"); }
+                        foreach (string part in Regex.Split(cell, @",\s+|\s+and\s+|\s+/\s+", Plain)) { Check(number, number, part, "a cell in a column of buttons", true); }
                     }
                 }
                 if (!TableRule.IsMatch(trimmed) && buttonColumns is null) { header = cells; }
@@ -186,16 +202,16 @@ internal static class UiNameScan
                 if (onlySentencesNamingTheApp && !segment.Contains("Puddle Jumper", StringComparison.Ordinal)) { continue; }
                 // the Midway app has names of its own
                 if (segment.Contains("Midway", StringComparison.Ordinal) && !segment.Contains("Puddle Jumper", StringComparison.Ordinal)) { continue; }
-                Segment(segment, (raw, why) => Check(first, last, raw, why), IsReal, names);
+                Segment(segment, (raw, why, button) => Check(first, last, raw, why, button), IsReal, IsPressed, names);
             }
         }
     }
 
-    private static void Segment(string seg, Action<string, string> check, Func<string, bool> real, IReadOnlySet<string> names)
+    private static void Segment(string seg, Action<string, string, bool> check, Func<string, bool> real, Func<string, bool> pressed, IReadOnlySet<string> names)
     {
         // marked text: bold, or in straight quotes (when they pair up)
         bool quotesPair = seg.Count(c => c == '"') % 2 == 0;
-        List<(Match M, string Raw, string Key, bool Bold, string? Why)> marked = [];
+        List<Marked> marked = [];
         foreach (Match m in Token.Matches(seg))
         {
             bool bold = m.Groups["b"].Success;
@@ -203,30 +219,32 @@ internal static class UiNameScan
             string key = Key(raw);
             if (!bold && !quotesPair || key.Length == 0 || !char.IsUpper(key[0]) || key.Contains(" > ", StringComparison.Ordinal) || key.Split(' ').Length > MostWordsInAName)
             {
-                marked.Add((m, raw, string.Empty, bold, null));
+                marked.Add(new Marked(m, raw, string.Empty, bold, null, false));
                 continue;
             }
             string? why = null;
-            if (Before.IsMatch(seg[..m.Index])) { why = "named after press, choose, tick or button"; }
-            else if (After.IsMatch(seg[(m.Index + m.Length)..])) { why = "named as a button, or as in Settings, About or the tray menu"; }
+            bool button = false;
+            if (Before.IsMatch(seg[..m.Index])) { why = "named after press, choose, tick or button"; button = true; }
+            else if (AfterControlWord.IsMatch(seg[(m.Index + m.Length)..])) { why = "named as a button or a switch"; button = true; }
+            else if (AfterPlace.IsMatch(seg[(m.Index + m.Length)..])) { why = "named as in Settings, About, the window or the tray menu"; }
             else if (bold && !real(key) && !EndsAsASentence(raw) && NearMiss(key, names) is { } near) { why = $"a real name with words added or taken away (the app says \"{near}\")"; }
-            marked.Add((m, raw, key, bold, why));
+            marked.Add(new Marked(m, raw, key, bold, why, button));
         }
-        // a list of controls: "A, B and C in the tray menu" marks A and B as well as C, and "press A or B" marks B
+        // a list of controls: "A, B and C in the tray menu" marks A and B as well as C, and "press A or B" marks B; a name in the list is held to what the one that marked it is held to
         for (int k = marked.Count - 1; k >= 1; k--)
         {
-            (Match M, string Raw, string Key, bool Bold, string? Why) earlier = marked[k - 1];
-            (Match M, string Raw, string Key, bool Bold, string? Why) later = marked[k];
+            Marked earlier = marked[k - 1];
+            Marked later = marked[k];
             if (earlier.Key.Length == 0 || later.Key.Length == 0 || !Joins.IsMatch(seg[(earlier.M.Index + earlier.M.Length)..later.M.Index])) { continue; }
-            if (earlier.Why is null && later.Why is not null) { marked[k - 1] = earlier with { Why = "named in a list of controls" }; }
+            if (earlier.Why is null && later.Why is not null) { marked[k - 1] = earlier with { Why = "named in a list of controls", Button = later.Button }; }
         }
         for (int k = 1; k < marked.Count; k++)
         {
-            (Match M, string Raw, string Key, bool Bold, string? Why) earlier = marked[k - 1];
-            (Match M, string Raw, string Key, bool Bold, string? Why) later = marked[k];
-            if (earlier.Why is not null && later.Why is null && later.Key.Length > 0 && Joins.IsMatch(seg[(earlier.M.Index + earlier.M.Length)..later.M.Index])) { marked[k] = later with { Why = "named in a list of controls" }; }
+            Marked earlier = marked[k - 1];
+            Marked later = marked[k];
+            if (earlier.Why is not null && later.Why is null && later.Key.Length > 0 && Joins.IsMatch(seg[(earlier.M.Index + earlier.M.Length)..later.M.Index])) { marked[k] = later with { Why = "named in a list of controls", Button = earlier.Button }; }
         }
-        foreach ((Match _, string raw, string _, bool _, string? why) in marked.Where(x => x.Why is not null)) { check(raw, why!); }
+        foreach (Marked x in marked.Where(x => x.Why is not null)) { check(x.Raw, x.Why!, x.Button); }
 
         // an unmarked name after "press", "choose" or "tick": the longest real name there is, and where the sentence then goes on is the test
         string plain = seg.Replace("**", string.Empty, StringComparison.Ordinal);
@@ -243,7 +261,7 @@ internal static class UiNameScan
                 {
                     string last = words[n - 1];
                     bool ends = n == words.Length || ",.;:)?!".Contains(last[^1], StringComparison.Ordinal) || words[n].StartsWith('(') || Connectors.Contains(words[n]);
-                    if (ends && (real(Key(string.Join(' ', words.Take(n)))))) { accepted = n; }
+                    if (ends && pressed(Key(string.Join(' ', words.Take(n))))) { accepted = n; }
                 }
                 if (accepted == 0)
                 {
@@ -254,11 +272,11 @@ internal static class UiNameScan
                         int carry = words.Length > 3 ? Array.FindIndex(words, 3, w => Connectors.Contains(w)) : -1;
                         int length = Math.Min(6, stop < 0 ? words.Length : stop + 1);
                         if (carry >= 0) { length = Math.Min(length, carry); }
-                        check(string.Join(' ', words.Take(length)), "named after press, choose or tick");
+                        check(string.Join(' ', words.Take(length)), "named after press, choose or tick", true);
                     }
                     break;
                 }
-                check(string.Join(' ', words.Take(accepted)), "named after press, choose or tick");
+                check(string.Join(' ', words.Take(accepted)), "named after press, choose or tick", true);
                 string remainder = string.Join(' ', words.Skip(accepted));
                 Match next = ChainedName.Match(remainder);
                 if (!next.Success) { break; }
@@ -271,14 +289,14 @@ internal static class UiNameScan
         foreach (Match m in Path.Matches(plain))
         {
             string[] steps = m.Groups["rest"].Value.Split(" > ", StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            if (m.Groups["windows"].Success || steps.Length > 0 && WindowsSettingsPages.Contains(steps[0])) { continue; }
-            foreach (string step in steps) { check(step, "a step of a path that starts at Settings"); }
+            if (m.Groups["windows"].Success || steps.Length > 0 && WindowsSettingsPages.Any(p => steps[0] == p || steps[0].StartsWith(p + " ", StringComparison.Ordinal))) { continue; }   // "Settings > Apps and features": the path runs on into the sentence
+            foreach (string step in steps) { check(step, "a step of a path that starts at Settings", false); }
         }
 
         // The buttons are A, B and C.
         foreach (Match m in ButtonsAre.Matches(seg))
         {
-            foreach (string item in Regex.Split(m.Groups["list"].Value, @",\s+(?:and\s+)?|\s+and\s+", Plain)) { check(item, "listed after \"The buttons are\""); }
+            foreach (string item in Regex.Split(m.Groups["list"].Value, @",\s+(?:and\s+)?|\s+and\s+", Plain)) { check(item, "listed after \"The buttons are\"", true); }
         }
     }
 
