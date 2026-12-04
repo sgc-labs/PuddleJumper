@@ -17,13 +17,17 @@ public sealed class PjProseNamesTests
     /// <param name="Path">The document, from the repository's root.</param>
     /// <param name="Shared">Whether the document is about something else as well: only its sentences that say Puddle Jumper are looked at.</param>
     /// <param name="Optional">Whether the repository of the one app may not have it (a file under <c>tools</c>).</param>
-    private sealed record Document(string Path, bool Shared, bool Optional);
+    /// <param name="Midways">Whether it is Midway's file (its front page or manual): looked at only where Midway is (<c>Midway.ps1</c>), since the app's own repository after the split has its own front page and no manual.</param>
+    private sealed record Document(string Path, bool Shared, bool Optional, bool Midways = false);
+
+    /// <summary>Whether this checkout holds Midway as well (the one repository before the split).</summary>
+    private static bool MidwayIsHere => File.Exists(Repo.File("Midway.ps1"));
 
     /// <summary>The documents a person or a reviewer reads about Puddle Jumper.</summary>
     private static IEnumerable<Document> Documents()
     {
-        yield return new("README.md", true, false);   // the repository's front page is Midway's: only its sentences about Puddle Jumper
-        yield return new("README.txt", true, false);   // Midway's manual, which has a part on Puddle Jumper
+        yield return new("README.md", true, false, Midways: true);   // the repository's front page is Midway's: only its sentences about Puddle Jumper
+        yield return new("README.txt", true, false, Midways: true);   // Midway's manual, which has a part on Puddle Jumper
         yield return new("src/PuddleJumper.App/README.md", false, false);
         yield return new("docs/design/puddle-jumper-design.md", false, false);
         yield return new("docs/puddle-jumper-store-listing.md", false, false);
@@ -56,24 +60,30 @@ public sealed class PjProseNamesTests
     ];
 
     /// <summary>The listed documents that are not there and are not optional.</summary>
-    private static string[] MissingRequired(IEnumerable<Document> documents, Func<string, bool> exists) => [.. documents.Where(d => !d.Optional && !exists(d.Path)).Select(d => d.Path)];
+    private static string[] MissingRequired(IEnumerable<Document> documents, Func<string, bool> exists, bool midwayIsHere) =>
+        [.. documents.Where(d => !d.Optional && (midwayIsHere || !d.Midways) && !exists(d.Path)).Select(d => d.Path)];
+
+    /// <summary>The listed documents this checkout has to look at: Midway's only where Midway is.</summary>
+    private static IEnumerable<Document> Here() => Documents().Where(d => MidwayIsHere || !d.Midways);
 
     [Fact]
     public void AListedDocumentThatIsMissingIsReportedAndOnlyAFileUnderToolsMayBeAbsent()
     {
-        Document[] listed = [new("a.md", false, false), new("tools/b.md", false, true), new("c.md", true, false)];
-        Assert.Equal(["a.md", "c.md"], MissingRequired(listed, _ => false));
-        Assert.Empty(MissingRequired(listed, _ => true));
+        Document[] listed = [new("a.md", false, false), new("tools/b.md", false, true), new("c.md", true, false), new("README.txt", true, false, Midways: true)];
+        Assert.Equal(["a.md", "c.md", "README.txt"], MissingRequired(listed, _ => false, midwayIsHere: true));
+        Assert.Equal(["a.md", "c.md"], MissingRequired(listed, _ => false, midwayIsHere: false));
+        Assert.Empty(MissingRequired(listed, _ => true, midwayIsHere: true));
+        Assert.All(Documents().Where(d => d.Midways), d => Assert.False(d.Optional));
         Assert.All(Documents().Where(d => d.Optional), d => Assert.StartsWith("tools/", d.Path, StringComparison.Ordinal));
         Assert.All(Documents().Where(d => d.Path.StartsWith("tools/", StringComparison.Ordinal)), d => Assert.True(d.Optional));
     }
 
     private static List<UiNameScan.Hit> HitsInTheDocuments()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)));
+        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), MidwayIsHere);
         Assert.True(missing.Length == 0, "These documents are not there (a renamed or removed document is to be taken out of Documents() here, on purpose):\n" + string.Join("\n", missing));
         List<UiNameScan.Hit> hits = [];
-        foreach (Document d in Documents().Where(d => File.Exists(Repo.File(d.Path))))
+        foreach (Document d in Here().Where(d => File.Exists(Repo.File(d.Path))))
         {
             hits.AddRange(UiNameScan.Scan(d.Path, File.ReadAllText(Repo.File(d.Path)), PjUiNames.Real, d.Shared, PjUiNames.Buttons).Hits);
         }
@@ -83,7 +93,7 @@ public sealed class PjProseNamesTests
     [Fact]
     public void EveryDocumentThatIsListedIsThereAndSoIsAtLeastOneReleaseNotes()
     {
-        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)));
+        string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), MidwayIsHere);
         Assert.True(missing.Length == 0, "These documents are not there:\n" + string.Join("\n", missing));
         Assert.True(ReleaseNotes().Count > 0, "docs has no release-notes-puddle-jumper-*.md: the notes of the version are the document a person reads first");
         Assert.True(Directory.Exists(Repo.File("docs")), "docs is not there");
@@ -125,7 +135,8 @@ public sealed class PjProseNamesTests
         string[] release = [.. ReleaseNotes()];
         string[] noFloor = [.. Documents().Select(d => d.Path).Where(p => !least.ContainsKey(p) && !release.Contains(p))];
         Assert.True(noFloor.Length == 0, "These documents have no floor in this test:\n" + string.Join("\n", noFloor));
-        foreach (Document d in Documents().Where(d => least.ContainsKey(d.Path) && File.Exists(Repo.File(d.Path))))
+        // after the split README.md is the app's own front page (tools/split-pages/PuddleJumper/README.md, which has its own floor), so Midway's floors apply only where Midway is
+        foreach (Document d in Here().Where(d => least.ContainsKey(d.Path) && File.Exists(Repo.File(d.Path))))
         {
             UiNameScan.Result result = UiNameScan.Scan(d.Path, File.ReadAllText(Repo.File(d.Path)), PjUiNames.Real, d.Shared, PjUiNames.Buttons);
             Assert.True(result.Checked >= least[d.Path], $"{d.Path}: only {result.Checked} names were looked up, expected at least {least[d.Path]}: the scan has stopped seeing the way the document quotes names");
