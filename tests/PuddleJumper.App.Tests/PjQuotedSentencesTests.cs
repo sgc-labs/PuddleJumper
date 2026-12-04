@@ -59,6 +59,9 @@ public sealed class PjQuotedSentencesTests
             ["Windows protected your PC"] = "SmartScreen",
             ["already released in the form to be signed"] = "SignPath's conditions",
             ["Pluggable transports"] = "a section of the awesome-tor list",
+            ["An upgrade and the sharing program"] = "a section of the packaging page",
+            ["The rule it sets for every later release"] = "a part of that section",
+            ["Nothing has been released"] = "words of the page for IT departments",
         },
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {
@@ -91,6 +94,7 @@ public sealed class PjQuotedSentencesTests
             ["Uninstall and the proxy"] = "a section of the packaging page",
             ["Removal by the installer"] = "a section of the helper page",
             ["Gaps that remain"] = "a section of the helper page",
+            ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["Country lists"] = "a section of the facts page",
             ["Tor's country lists"] = "a section of the notices file",
             ["off"] = "a state of the host",
