@@ -19,6 +19,13 @@ public sealed class ProxyStatus
     private static readonly TimeSpan StartGrace = TimeSpan.FromSeconds(30);
 
     /// <summary>
+    /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
+    /// starting (Windows started it itself, or the press found it so: sc.exe's 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
+    /// A service that Windows says is stopped ends it at the grace, as before. The tray does not ask Windows, so for the tray it is the grace alone.
+    /// </summary>
+    public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
+
+    /// <summary>
     /// How long after Puddle Jumper started that no answer is "still checking" and not "not running" (#228). Sharing is installed to start a short while after Windows does
     /// (Windows starts such a service a minute or two after the PC starts, sometimes longer on a slow PC), and Puddle Jumper can start when the person signs in, so for the first
     /// minutes no answer only means it is not up yet. Counted from the clock, not from the number of polls: the tray polls every 30 seconds and the window every 5.
@@ -35,6 +42,9 @@ public sealed class ProxyStatus
     private DateTimeOffset? _began;
     private bool _notInstalled;
     private bool _stopped;
+    private bool _serviceUp;
+    private bool _windowShowsStopped;
+    private bool _trayShowsStopped;
     private bool _shownReading;
     private bool _everRead;
     private int _misses;
@@ -50,6 +60,8 @@ public sealed class ProxyStatus
     /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed, nothing is set up, or Windows says the service is stopped: those already know what they are
     /// waiting for). A window that is open (<paramref name="forWindow"/>) is also told, after <see cref="WindowPatience"/>, that sharing is not answering yet, with Start
     /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over (#274).
+    /// A "Not running" that was shown because Windows said the service is stopped does not stay once Windows says otherwise (a service set to start after Windows does reads as stopped
+    /// until its delay is over): the grace's own view takes its place at the next answer.
     /// </summary>
     public ProxyView? Observe(SnowflakeReading? reading, DateTimeOffset now, bool forWindow = false)
     {
@@ -59,20 +71,33 @@ public sealed class ProxyStatus
             _misses++;
             return null;
         }
-        if (reading is null && !_everRead && _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_stopped && now - _began.Value < SignInGrace)
+        bool inGrace = now - _began.Value < SignInGrace;
+        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled;
+        if (reading is null && !_everRead && unpressed && !_stopped && inGrace)
         {
-            return forWindow && now - _began.Value >= WindowPatience ? new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now) : null;
+            bool wasStopped = forWindow ? _windowShowsStopped : _trayShowsStopped;
+            if (forWindow) { _windowShowsStopped = false; } else { _trayShowsStopped = false; }
+            if (wasStopped && !forWindow) { return ShowLooking(now); }   // the tray's "Not running" was for a service that is stopped no longer
+            if (forWindow && now - _began.Value >= WindowPatience) { return new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now); }
+            return wasStopped ? new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, now) : null;
         }
         _misses = 0;
         _shownReading = reading is not null;
         _everRead |= reading is not null;
-        return Show(reading, now);
+        // Windows said the service is stopped and nothing was pressed: that is "Not running" now, and in the first minutes the words add that sharing may still start by itself.
+        bool stoppedView = reading is null && _stopped && unpressed;
+        if (forWindow) { _windowShowsStopped = stoppedView; } else { _trayShowsStopped = stoppedView; }
+        return ShowCore(reading, now, mayStartByItself: stoppedView && inGrace);
     }
 
     /// <summary>The view for a reading, with no tolerance for a miss.</summary>
-    public ProxyView Show(SnowflakeReading? reading, DateTimeOffset now)
+    public ProxyView Show(SnowflakeReading? reading, DateTimeOffset now) => ShowCore(reading, now, mayStartByItself: false);
+
+    private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself)
     {
-        bool starting = reading is null && now - _startPressed < StartGrace;
+        // Starting up for the grace after Start was accepted, and for longer while Windows says the service is up (starting or running) and so is only slow to answer (StartPatience).
+        bool starting = reading is null
+            && (now - _startPressed < StartGrace || (_startPressed > DateTimeOffset.MinValue && _serviceUp && now - _startPressed < StartPatience));
         // Started, accepted, and still no answer once the grace is over: it did not stay on.
         bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
         if (reading is not null)
@@ -80,11 +105,15 @@ public sealed class ProxyStatus
             _startPressed = DateTimeOffset.MinValue;
             _notInstalled = false;
             _stopped = false;
+            _serviceUp = false;
+            _windowShowsStopped = false;
+            _trayShowsStopped = false;
         }
         bool notSetUp = reading is null && _notInstalled;
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
             : starting ? SnowflakeSummary.StartingUp
             : gone ? SnowflakeSummary.NotStaying
+            : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
         ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = new(reading, summary, action, now);
@@ -112,14 +141,24 @@ public sealed class ProxyStatus
         _startPressed = at;
         _notInstalled = false;
         _stopped = false;
+        _serviceUp = false;   // what Windows said before the press is no longer news: only an answer after it says whether the service is up
     }
 
     /// <summary>Windows says there is no proxy on this PC: until a reading arrives, nothing is offered to start.</summary>
     public void NoteNotInstalled() => _notInstalled = true;
 
     /// <summary>
-    /// Windows says the service is there and stopped (<paramref name="stopped"/> true), or there and not stopped. Stopped means no answer is coming by itself, so the grace
-    /// ends at once and Start is offered; not stopped puts the grace back (sharing is starting, which can take a minute or two).
+    /// Windows says the service is there and stopped (<paramref name="stopped"/> true), or there and not stopped (starting or running). Stopped means nothing is answering now, so the
+    /// grace ends and Start is offered at once; it does not mean nothing will come by itself, because a service set to start after Windows does reads as stopped until its delay is over,
+    /// so in the first minutes the words say sharing may still start by itself (<see cref="SnowflakeSummary.NotRunningYet"/>). Not stopped puts the grace back (sharing is starting, which
+    /// can take a minute or two), and after Start it keeps "starting up" for <see cref="StartPatience"/> instead of the shorter grace.
     /// </summary>
-    public void NoteStopped(bool stopped) => _stopped = stopped;
+    public void NoteStopped(bool stopped)
+    {
+        _stopped = stopped;
+        _serviceUp = !stopped;
+    }
+
+    /// <summary>True while Windows has said the service is stopped and nothing has answered or been pressed since: the window asks again sooner then, so "Not running" does not outlast the stop.</summary>
+    public bool IsStopped => _stopped;
 }

@@ -116,6 +116,30 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
     }
 
+    private const string StoppedOutput = "SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n";
+
+    private static Func<string, string, CancellationToken, Task<(ControlResult Result, string Output)>> Prints(int exitCode, string output, List<string>? asked = null) =>
+        (verb, service, _) =>
+        {
+            asked?.Add(verb + " " + service);
+            return Task.FromResult((SnowflakeServiceControl.ResultOf(exitCode), output));
+        };
+
+    [Theory]
+    [InlineData(0, StoppedOutput, ControlResult.NotRunning)]                                                    // sc query succeeds for a stopped service: only what it prints says so
+    [InlineData(0, "        STATE              : 4  RUNNING\r\n", ControlResult.Done)]
+    [InlineData(0, "        STATE              : 2  START_PENDING\r\n", ControlResult.Done)]                   // starting: not stopped
+    [InlineData(0, "", ControlResult.Done)]                                                                     // unreadable output is not "stopped"
+    [InlineData(1060, "", ControlResult.NotInstalled)]
+    [InlineData(1060, StoppedOutput, ControlResult.NotInstalled)]                                               // only a successful query can turn into NotRunning
+    [InlineData(5, "", ControlResult.NotAllowed)]
+    public async Task AProbeTurnsWhatScPrintsIntoWhatWindowsSaysAboutTheService(int exitCode, string output, ControlResult expected)
+    {
+        List<string> asked = [];
+        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(Prints(exitCode, output, asked), "MidwaySnowflake", CancellationToken.None));
+        Assert.Equal(["query MidwaySnowflake"], asked);
+    }
+
     [Fact]
     public async Task ACancelTheCallerAskedForIsSeen()
     {

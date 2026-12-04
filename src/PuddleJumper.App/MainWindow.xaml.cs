@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private static readonly TimeSpan NoteFor = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan FailureNoteFor = TimeSpan.FromMinutes(1);   // the reason something did not work stays long enough to be read, and read again
     private static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan ProbeWhileStopped = TimeSpan.FromSeconds(4);   // every poll: "Not running" must not outlast a service that has begun to start
     private static readonly TimeSpan CountsEvery = TimeSpan.FromSeconds(60);
 
     private readonly DispatcherTimer _timer = new() { Interval = Every };
@@ -250,7 +251,7 @@ public partial class MainWindow : Window
         try
         {
             ControlResult result = await RunAction(action, _closed);
-            if (action == ControlAction.Start && result == ControlResult.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }
+            if (action == ControlAction.Start && result == ControlResult.Done) { StartAccepted(DateTimeOffset.Now); }
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
@@ -299,7 +300,7 @@ public partial class MainWindow : Window
             helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSetUp(_closed);
             helper = Helper.Answered;
-            if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
+            if (outcome.Result.Done) { StartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
@@ -339,7 +340,7 @@ public partial class MainWindow : Window
             helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
             helper = Helper.Answered;
-            if (outcome.Result.Done) { _status.NoteStartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
+            if (outcome.Result.Done) { StartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
@@ -583,7 +584,14 @@ public partial class MainWindow : Window
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
 
-    internal void NoteStartPressed(DateTimeOffset at) => _status.NoteStartAccepted(at);
+    internal void NoteStartPressed(DateTimeOffset at) => StartAccepted(at);
+
+    /// <summary>Starting was accepted: "starting up" until it answers, and Windows is asked at the next poll whether the service is up, so a slow start is not taken for one that did not stay on.</summary>
+    private void StartAccepted(DateTimeOffset at)
+    {
+        _status.NoteStartAccepted(at);
+        _probedAt = DateTimeOffset.MinValue;
+    }
 
     /// <summary>What the window says when a choice from the tray's menu arrives while a button press is still working (one thing at a time).</summary>
     internal const string StillWorking = "Still working. Try again in a moment.";
@@ -695,8 +703,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (no answer is coming by itself: Start sharing now,
-    /// not after the minutes of grace), or it is there and not stopped (starting: the grace stays). Anything else is not told.
+    /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,
+    /// not after the minutes of grace; a service set to start after Windows does reads as stopped until its delay is over, so that view says it may still start by itself, and the window asks
+    /// again at every poll while it is up), or it is there and not stopped (starting: the grace stays). Anything else is not told.
     /// </summary>
     private void NoteWhatWindowsSays(ControlResult probed)
     {
@@ -729,7 +738,7 @@ public partial class MainWindow : Window
             try { reading = await Read(_closed); }
             catch (OperationCanceledException) { return; }   // the window was closed while it asked
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
-            if (reading is null && Clock() - _probedAt > ProbeEvery)
+            if (reading is null && Clock() - _probedAt > (_status.IsStopped ? ProbeWhileStopped : ProbeEvery))
             {
                 _probedAt = Clock();   // no answer: is it that there is no proxy here at all?
                 try { NoteWhatWindowsSays(await Probe(_closed)); }
