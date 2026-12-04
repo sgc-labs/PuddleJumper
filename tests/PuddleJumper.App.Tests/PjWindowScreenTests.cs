@@ -91,19 +91,19 @@ public sealed class PjWindowScreenTests
     [InlineData(1920, 1032, 100)]
     [InlineData(1024, 600, 225)]   // a small screen at the largest text: the button a stuck person needs is still in view
     [InlineData(1024, 400, 100)]
-    public void WhileSharingIsNotAnsweringYetTheStartButtonIsOnTheScreenAndItsWordsAreAllThere(int width, int height, int percent) => Sta.Run(() =>
+    public void WhileSharingIsNotReadyYetTheStartButtonIsOnTheScreenAndItsWordsAreAllThere(int width, int height, int percent) => Sta.Run(() =>
     {
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
         using IDisposable text = TextScale.Force(percent);
-        PjMain w = new() { Probe = _ => Task.FromResult(Sgc.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
+        PjMain w = new() { Read = _ => Task.FromResult<Sgc.Core.SnowflakeReading?>(null), Probe = _ => Task.FromResult(Sgc.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
         Sgc.Core.ProxyStatus status = new();
         DateTimeOffset t = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
         _ = status.Observe(null, t, forWindow: true);
         w.ApplyView(status.Observe(null, t + Sgc.Core.ProxyStatus.WindowPatience, forWindow: true)!);
         w.Show();
         w.UpdateLayout();
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);
         AssertOnScreen(w, area, w.AAction, $"{width}x{height} at {percent}%");
         w.Close();

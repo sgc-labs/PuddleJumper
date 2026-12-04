@@ -65,7 +65,7 @@ public sealed class ProxyStatusTests
         Assert.Null(s.Observe(null, T, forWindow: true));                              // the first look: checking
         Assert.Null(s.Observe(null, T.AddSeconds(14), forWindow: true));
         ProxyView v = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
-        Assert.Equal("Sharing is not answering yet", v.Summary.Headline);
+        Assert.Equal("Sharing is not ready yet", v.Summary.Headline);
         Assert.Equal(ControlAction.Start, v.Action);                                    // the button the person was missing
         Assert.Null(v.Reading);
         Assert.Equal(TimeSpan.FromSeconds(15), ProxyStatus.WindowPatience);
@@ -222,7 +222,7 @@ public sealed class ProxyStatusTests
         patient.NoteStopped(true);
         _ = patient.Observe(null, T.AddSeconds(2), forWindow: true);
         patient.NoteStopped(false);
-        Assert.Equal("Sharing is not answering yet", patient.Observe(null, T.AddSeconds(20), forWindow: true)!.Summary.Headline);
+        Assert.Equal("Sharing is not ready yet", patient.Observe(null, T.AddSeconds(20), forWindow: true)!.Summary.Headline);
     }
 
     [Fact]

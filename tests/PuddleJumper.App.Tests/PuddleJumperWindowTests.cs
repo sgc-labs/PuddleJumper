@@ -86,9 +86,10 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Checking…", w.AHero.Headline);
         pass(TimeSpan.FromSeconds(10));                                            // twenty seconds on
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
-        Assert.Equal("After Windows starts it can take minutes.", w.AHero.Line);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
+        Assert.Equal("Wait a minute, or press Start sharing.", w.AHero.Line);
         Assert.Equal("Start sharing", w.AAction.Content);                          // the button the person was missing
+        Assert.Contains((string)w.AAction.Content, w.AHero.Line, StringComparison.Ordinal);   // and the line names it by the name it has
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
@@ -106,7 +107,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         int asked = 0;
         w.Probe = _ => { asked++; return Task.FromResult(ControlResult.Done); };
         w.NoteStartPressed(now());                                      // sc start said 1056 (already starting): accepted
@@ -180,8 +181,8 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
         System.Windows.Automation.Peers.AutomationPeer peer = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHero)!;
-        Assert.Contains("Sharing is not answering yet", peer.GetName(), StringComparison.Ordinal);
-        Assert.Contains("After Windows starts it can take minutes.", peer.GetName(), StringComparison.Ordinal);
+        Assert.Contains("Sharing is not ready yet", peer.GetName(), StringComparison.Ordinal);
+        Assert.Contains("Wait a minute, or press Start sharing.", peer.GetName(), StringComparison.Ordinal);
         Assert.Equal("Not helping right now", peer.GetItemStatus());   // no longer only "Checking", and true: nobody is being helped
         w.Close();
     });
@@ -198,7 +199,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         Assert.Equal(before, trayHeard.Count);          // the tray was told nothing
         Assert.Equal("Checking…", shared.Current!.Summary.Headline);
         Assert.Equal(ControlAction.None, shared.Current.Action);   // so the tray still offers nothing to press
@@ -218,7 +219,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);
-        Assert.Equal("Sharing is not answering yet", w.AHero.Headline);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         answer = Reading();
         Poll(w);
         Assert.Equal("Helping 3 people", w.AHero.Headline);   // what the proxy says replaces it
