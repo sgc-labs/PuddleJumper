@@ -225,7 +225,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // and still here
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
         closed.SetResult();
-        _ = Sta.Until(() => false, TimeSpan.FromMilliseconds(200));                       // the window hears of it on its own thread
+        Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));            // the window hears of it on its own thread, and the minute starts
         w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
         Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // a minute from the close, so it can be read again
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);

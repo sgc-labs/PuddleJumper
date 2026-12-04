@@ -665,6 +665,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>The failure note said as number <paramref name="kept"/> stays for <see cref="FailureNoteFor"/> from now, unless another note has taken its place.</summary>
+    /// <summary>Until when the note on the line stays (<see cref="DateTimeOffset.MaxValue"/> while it waits for the progress window to close); a test waits on it.</summary>
+    internal DateTimeOffset NoteUntil => _noteUntil;
+
     private void KeepFailureFor(int kept)
     {
         if (kept == _noteNumber && _note.Length > 0) { _noteUntil = DateTimeOffset.Now + FailureNoteFor; }
