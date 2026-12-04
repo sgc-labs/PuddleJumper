@@ -34,7 +34,7 @@ public sealed class GeoIpShippingTests
             File.Copy(Path.Combine(RepoRoot.Path, relative), target);
         }
         // another app's project, made up: in this app's own repository there is none to copy (the check reads whatever other apps' projects there are)
-        string other = Path.Combine(root, "src", "Midway.App", "Midway.App.csproj");
+        string other = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
         _ = Directory.CreateDirectory(Path.GetDirectoryName(other)!);
         File.WriteAllText(other, "<Project Sdk=\"Microsoft.NET.Sdk\">\n</Project>\n");
         File.WriteAllText(Path.Combine(root, "THIRD-PARTY-NOTICES.md"), notices);
@@ -213,9 +213,9 @@ public sealed class GeoIpShippingTests
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
-        string midway = Path.Combine(root, "src", "Midway.App", "Midway.App.csproj");
+        string midway = Path.Combine(root, "src", "Chappaai.App", "Chappaai.App.csproj");
         File.WriteAllText(midway, File.ReadAllText(midway).Replace("</Project>", "<ItemGroup><None Include=\"..\\..\\assets\\geoip\\geoip\" /></ItemGroup></Project>", StringComparison.Ordinal));
-        Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("Midway.App.csproj names assets\\geoip", StringComparison.Ordinal));
+        Assert.Contains(GeoIpShipping.Problems(root), p => p.Contains("Chappaai.App.csproj names assets\\geoip", StringComparison.Ordinal));
     }
 
     // ---- the ready entry in docs

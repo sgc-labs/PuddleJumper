@@ -87,7 +87,7 @@ public sealed class SnowflakeOperationsTests
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);
         // and the PowerShell setup's (Midway's script: only where it is in the checkout, which it is not once the apps are split)
-        string scriptFile = Path.Combine(RepoRoot.Path, "tools", "MidwaySnowflake.ps1");
+        string scriptFile = Path.Combine(RepoRoot.Path, "tools", "ChappaaiSnowflake.ps1");
         if (File.Exists(scriptFile))
         {
             Match m = Regex.Match(File.ReadAllText(scriptFile), @"\$script:SnowflakeSha256 = '([0-9a-f]{64})'");

@@ -5,7 +5,7 @@ namespace Sgc.Core;
 /// <summary>The operations Puddle Jumper's elevated helper may do, on the real PC: the whole allowlist, and nothing else.</summary>
 public static class SnowflakeOperations
 {
-    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
+    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\ChappaaiSnowflake.ps1 holds the same value until that script goes).</summary>
     public const string PinnedExeSha256 = "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883";
 
     /// <summary>

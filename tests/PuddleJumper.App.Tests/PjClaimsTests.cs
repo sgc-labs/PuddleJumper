@@ -94,8 +94,8 @@ public sealed class PjClaimsTests
     {
         string[] files =
         [
-            "src/PuddleJumper.App/README.md", "assets/logo-pj/README.md", "assets/logo-malp/README.md", "assets/logo-midway/README.md",
-            "tests/Test-Midway.ps1", "tests/Run-ElevatedTests.ps1", "docs/proxy-host-facts.md",
+            "src/PuddleJumper.App/README.md", "assets/logo-pj/README.md", "assets/logo-malp/README.md", "assets/logo-chappaai/README.md",
+            "tests/Test-Chappaai.ps1", "tests/Run-ElevatedTests.ps1", "docs/proxy-host-facts.md",
         ];
         foreach (string file in files)
         {

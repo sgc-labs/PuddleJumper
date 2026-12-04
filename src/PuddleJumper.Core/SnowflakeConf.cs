@@ -31,7 +31,7 @@ public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB,
 
 /// <summary>
 /// Writes and reads snowflake.conf as strictly as the host does (port of New-SnowflakeConf and ConvertFrom-SnowflakeConf from
-/// tools\MidwaySnowflake.ps1): ASCII, at most 4 KB, one Key=Value per line, known keys only and each once, numbers in range with no
+/// tools\ChappaaiSnowflake.ps1): ASCII, at most 4 KB, one Key=Value per line, known keys only and each once, numbers in range with no
 /// sign or leading zero, and the test endpoints only for a test proxy. Nothing else can reach the file.
 /// </summary>
 public static partial class SnowflakeConf

@@ -7,7 +7,7 @@ namespace Sgc.Core;
 
 /// <summary>
 /// A service's permissions (SDDL) with the person's account given exactly what Midway's setup gives it (port of Get-RestartSddl and
-/// Get-SnowflakeUserSddl from tools\MidwayAdmin.ps1 and MidwaySnowflake.ps1): query, start, stop, read and, for a Snowflake proxy,
+/// Get-SnowflakeUserSddl from tools\ChappaaiAdmin.ps1 and ChappaaiSnowflake.ps1): query, start, stop, read and, for a Snowflake proxy,
 /// pause and continue; never a right to change how the service is configured. Every other rule, the DACL's flags, the owner and group
 /// and the SACL are kept as they were.
 /// </summary>

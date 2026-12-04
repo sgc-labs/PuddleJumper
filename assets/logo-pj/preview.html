@@ -68,8 +68,8 @@ figcaption{font-size:10px}
 
 <h2>The family: the three lockups stacked (tiles share a left edge)</h2>
 <div class="pair">
- <div class="tile light col"><img src="../logo-midway/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="../logo-malp/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="lockup-light.svg" width="560" style="outline:1px dashed #bbb"></div>
- <div class="tile dark col"><img src="../logo-midway/lockup.svg" width="560" style="outline:1px dashed #444"><img src="../logo-malp/lockup.svg" width="560" style="outline:1px dashed #444"><img src="lockup.svg" width="560" style="outline:1px dashed #444"></div>
+ <div class="tile light col"><img src="../logo-chappaai/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="../logo-malp/lockup-light.svg" width="560" style="outline:1px dashed #bbb"><img src="lockup-light.svg" width="560" style="outline:1px dashed #bbb"></div>
+ <div class="tile dark col"><img src="../logo-chappaai/lockup.svg" width="560" style="outline:1px dashed #444"><img src="../logo-malp/lockup.svg" width="560" style="outline:1px dashed #444"><img src="lockup.svg" width="560" style="outline:1px dashed #444"></div>
 </div>
 
 <script>
@@ -111,7 +111,7 @@ function fig(el,cap){const f=document.createElement('figure');f.appendChild(el);
     add(ref()); add(await tray(`mark-16${suf}.svg`,16,null,1)); add(ref()); add(await tray(`mark-16${suf}.svg`,16,'warn',1)); add(ref()); add(await tray(`mark-16${suf}.svg`,16,'problem',1)); add(ref());
   }
   // the family
-  const M='../logo-midway/', A='../logo-malp/';
+  const M='../logo-chappaai/', A='../logo-malp/';
   for (const [id,suf] of [['lp','-light'],['dp','']]){
     const t=document.getElementById(id);
     const row=document.createElement('div');row.style.cssText='display:flex;gap:16px;align-items:flex-end';t.appendChild(row);

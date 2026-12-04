@@ -17,11 +17,11 @@ public sealed class PjProseNamesTests
     /// <param name="Path">The document, from the repository's root.</param>
     /// <param name="Shared">Whether the document is about something else as well: only its sentences that say Puddle Jumper are looked at.</param>
     /// <param name="Optional">Whether the repository of the one app may not have it (a file under <c>tools</c>).</param>
-    /// <param name="Midways">Whether it is Midway's file (its front page or manual): looked at only where Midway is (<c>Midway.ps1</c>), since the app's own repository after the split has its own front page and no manual.</param>
+    /// <param name="Midways">Whether it is Midway's file (its front page or manual): looked at only where Midway is (<c>Chappaai.ps1</c>), since the app's own repository after the split has its own front page and no manual.</param>
     private sealed record Document(string Path, bool Shared, bool Optional, bool Midways = false);
 
     /// <summary>Whether this checkout holds Midway as well (the one repository before the split).</summary>
-    private static bool MidwayIsHere => File.Exists(Repo.File("Midway.ps1"));
+    private static bool MidwayIsHere => File.Exists(Repo.File("Chappaai.ps1"));
 
     /// <summary>The documents a person or a reviewer reads about Puddle Jumper.</summary>
     private static IEnumerable<Document> Documents()
