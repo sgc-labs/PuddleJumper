@@ -152,6 +152,122 @@ public sealed class SnowflakeRemoveTests
         Assert.Empty(pc.Log);
     }
 
+    // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (#229)
+
+    /// <summary>What Midway's script and Puddle Jumper both wrote before the marker named the app.</summary>
+    private const string OldMarker = "service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Midway\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
+
+    private static Task<ElevatedResult> RunInstallersAsync(FakePc pc) =>
+        ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, onlyPuddleJumpers: true), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+
+    private static void WithLimit(FakePc pc) => pc.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(Path.Combine(Root, SnowflakeLayout.ExeName), 1_000_000);
+
+    private static void AssertLeftWhole(FakePc pc, ElevatedResult r)
+    {
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.True(r.Undone);   // a check refused, so nothing was changed
+        Assert.Equal(EventSourceKind.Own, pc.Source);
+        _ = Assert.Single(pc.Limits);
+        Assert.DoesNotContain(pc.Log, l => l is "sc stop" or "sc delete" or "source remove" or "limit-remove" or "folder remove" or "parent remove");
+    }
+
+    [Fact]
+    public async Task TheInstallersRemovalTakesAwayAProxyPuddleJumperSetUpWhole()
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        Assert.True((await RunInstallersAsync(pc)).Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Equal(EventSourceKind.None, pc.Source);
+        Assert.Empty(pc.Limits);
+        Assert.Null(pc.FolderRoot);
+    }
+
+    [Theory]
+    [InlineData(OldMarker, "RUNNING")]   // made before markers named the app: it may be Midway's
+    [InlineData(OldMarker, "PAUSED")]
+    [InlineData(OldMarker, "STOPPED")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=Midway\r\nset up=2026-12-04 00:00 UTC by Midway\r\n", "RUNNING")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n", "RUNNING")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n", "RUNNING")]
+    public async Task TheInstallersRemovalLeavesAProxyThatIsNotProvedToBePuddleJumpersExactlyAsItIsAndTheButtonThatAsksStillRemovesIt(string marker, string state)
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(marker);
+        pc.ServiceState = state;
+        Dictionary<string, byte[]> before = new(pc.Folder, StringComparer.Ordinal);
+        AssertLeftWhole(pc, await RunInstallersAsync(pc));
+        Assert.Equal(state, pc.ServiceState);
+        Assert.Equal(Root, pc.FolderRoot);
+        Assert.Equal(before, pc.Folder);
+
+        Assert.True((await RunAsync(pc)).Done);   // the person's own button, which asks and says it is removed for Midway too
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TheInstallersRemovalLeavesAFolderWithNoMarkerWithOrWithoutItsService(bool service)
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);
+        pc.HoldsOnlyOurs = true;   // the button takes this one away
+        if (!service) { pc.ServiceState = null; }
+        AssertLeftWhole(pc, await RunInstallersAsync(pc));
+        Assert.Equal(Root, pc.FolderRoot);
+        Assert.True((await RunAsync(pc)).Done);
+    }
+
+    [Fact]
+    public async Task TheInstallersRemovalLeavesAServiceWhoseFolderIsGoneBecauseNothingSaysWhoseItWas()
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        pc.FolderRoot = null;
+        pc.Folder = null;
+        AssertLeftWhole(pc, await RunInstallersAsync(pc));
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task TheInstallersRemovalStillTakesAwayWhatIsLeftOnceThereIsNeitherAFolderNorAService()
+    {
+        FakePc pc = await WithProxyAsync();
+        WithLimit(pc);
+        pc.FolderRoot = null;
+        pc.Folder = null;
+        pc.ServiceState = null;
+        Assert.True((await RunInstallersAsync(pc)).Done);
+        Assert.Equal(EventSourceKind.None, pc.Source);
+        Assert.Empty(pc.Limits);
+    }
+
+    [Fact]
+    public async Task TheInstallersRemovalKeepsEveryCheckTheButtonsHasForAProxyPuddleJumperSetUp()
+    {
+        FakePc otherProgram = await WithProxyAsync();
+        otherProgram.ImagePath = "\"C:\\Windows\\System32\\other.exe\"";
+        FakePc openFolder = await WithProxyAsync();
+        openFolder.FolderUnsafe = "the folder can be changed by Users";
+        FakePc otherMarker = await WithProxyAsync();
+        otherMarker.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\napp=PuddleJumper\r\n");
+        FakePc otherLimit = await WithProxyAsync();
+        otherLimit.Limits[SnowflakeProxy.SpeedLimitName(Service)] = new SpeedLimit(@"C:\Other\other.exe", 1_000_000);
+        foreach ((FakePc pc, ElevatedWhy why) in new[] { (otherProgram, ElevatedWhy.NotThisProxy), (openFolder, ElevatedWhy.FolderNotSafe), (otherMarker, ElevatedWhy.NotThisProxy), (otherLimit, ElevatedWhy.NotThisProxy) })
+        {
+            ElevatedResult r = await RunInstallersAsync(pc);
+            Assert.Equal(why, r.Why);
+            Assert.Equal("RUNNING", pc.ServiceState);
+            Assert.NotNull(pc.FolderRoot);
+            Assert.DoesNotContain("sc delete", pc.Log);
+        }
+    }
+
     [Fact]
     public void TheCommandLineAndStartTypeAreReadFromScQc()
     {

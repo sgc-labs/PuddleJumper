@@ -16,7 +16,11 @@ namespace Sgc.Core;
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
-public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null) : IElevatedOperation
+/// <param name="onlyPuddleJumpers">
+/// True for a removal nobody was asked about (the installer's, issue #229): a proxy is removed only when its marker proves Puddle Jumper set it up
+/// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
+/// </param>
+public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.RemoveOperationName;
@@ -48,6 +52,7 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
 
         private async Task Check(CancellationToken ct)
         {
+            bool provenOurs = false;
             _hasRoot = remove.Files.Exists(remove.Root);
             if (_hasRoot)
             {
@@ -56,6 +61,7 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
                 // nobody else can change it (checked above), it has no marker at all (a marker for another proxy is refused), and nothing but what a setup puts in it is there.
                 string? marker = remove.Files.ReadMarker(remove.Root);
                 if (!SnowflakeLayout.MarkerIsFor(marker, remove.Service) && !(marker is null && remove.Files.HoldsOnlyOurFiles(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);
             }
             _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
             if (_hasService)
@@ -64,6 +70,9 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
                 string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
+            // Midway sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
+            // proxy of anyone's, and what is left of one (a record, a speed limit) is taken away as before.
+            if (remove.OnlyPuddleJumpers && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)) is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -106,4 +115,6 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
     private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
 
     private ISpeedLimits? Limits => limits;
+
+    private bool OnlyPuddleJumpers => onlyPuddleJumpers;
 }
