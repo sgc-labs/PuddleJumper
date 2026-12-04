@@ -1,7 +1,7 @@
 # Builds and tests Puddle Jumper on GitHub's Windows machines (issue #40). WPF builds only on Windows.
-# Every action is pinned to a full commit, not a tag, so a moved tag cannot change what runs; Dependabot proposes updates. No secrets are used, and the token
-# can only read. Later checks still run when an earlier one fails, so one run reports every problem; the test results are kept as an artifact for two weeks.
-# The shared library is the git submodule lib\sgc-shared, checked out with the rest (a private repository needs a token that can read it).
+# Every action is pinned to a full commit, not a tag, so a moved tag cannot change what runs; Dependabot proposes updates. The token can only read, and the one
+# secret is a deploy key that can only read the shared library. Later checks still run when an earlier one fails, so one run reports every problem; the test results are kept as an artifact for two weeks.
+# The shared library is the git submodule lib\sgc-shared, fetched by its own step with a read-only deploy key (it is a private repository).
 
 name: Build
 
@@ -45,7 +45,26 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          submodules: recursive
+
+      # The shared library, lib\sgc-shared, is the private repository sgc-labs/sgc-shared. It is fetched with a deploy key that can only read that one
+      # repository (the secret SGC_SHARED_DEPLOY_KEY), checked against GitHub's own SSH host key written here, never one learnt on the way; the key is
+      # deleted when the step ends. A pull request from a fork gets no secrets, so this step fails there by design.
+      - name: Fetch the shared library (lib\sgc-shared, read only)
+        shell: bash
+        env:
+          SGC_SHARED_DEPLOY_KEY: ${{ secrets.SGC_SHARED_DEPLOY_KEY }}
+          GITHUB_SSH_HOST_KEY: 'github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl'
+        run: |
+          set -euo pipefail
+          umask 077
+          key="$HOME/.sgc_shared_key"; hosts="$HOME/.sgc_shared_hosts"
+          printf '%s\n' "$SGC_SHARED_DEPLOY_KEY" > "$key"
+          printf '%s\n' "$GITHUB_SSH_HOST_KEY" > "$hosts"
+          trap 'rm -f "$key" "$hosts"' EXIT
+          git -c url."ssh://github.com/sgc-labs/sgc-shared".insteadOf=https://github.com/sgc-labs/sgc-shared \
+              -c core.sshCommand="ssh -l git -i \"$key\" -o IdentitiesOnly=yes -o UserKnownHostsFile=\"$hosts\" -o StrictHostKeyChecking=yes" \
+              submodule update --init --recursive
+          git submodule status
 
       - name: The shared files are the library's copies (tools\Sync-Shared.ps1)
         shell: powershell

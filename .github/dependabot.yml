@@ -1,6 +1,7 @@
 version: 2
 # monthly, grouped: each pull request is a Windows build, and the private repository has few minutes a month (#147); security updates still come at once
 updates:
+  # no gitsubmodule entry: the shared library (lib/sgc-shared) is a private repository that Dependabot cannot read with the build's read-only deploy key, so its pin moves by a deliberate commit that runs this repository's tests
   # the pinned actions in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -9,11 +10,6 @@ updates:
     groups:
       actions:
         patterns: ["*"]
-  # the shared library, a git submodule (docs/repo-split-plan.md): a new commit of it arrives as a pull request
-  - package-ecosystem: "gitsubmodule"
-    directory: "/"
-    schedule:
-      interval: "weekly"
   # the .NET projects' packages (issue #40), grouped so related updates arrive together
   - package-ecosystem: "nuget"
     directory: "/"
