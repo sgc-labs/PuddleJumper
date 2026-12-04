@@ -56,8 +56,11 @@ public sealed partial class SettingsWindowTests
     public void WhyCountsAreOffOrOldIsInTheHelpTextOfTheGlyphInTheRowAndIsSaidWhenItAppears(GeoIpState state, bool fixable) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        Probe p = new() { Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable) };
+        // the first look, as the window opens, is read with the window and not announced (issue #245, held in SettingsWindowTests); a reason that appears after a later look is said as it appears
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
+        Settle(Looked(w));
+        p.Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable);
         List<UIElement> said = [];
         using (LiveRegion.Watch(said))
         {
