@@ -536,6 +536,10 @@ public partial class MainWindow : Window
     {
         try
         {
+
+    /// <summary>Whether Settings is open now (it is not once it is closed, however it was closed); a test reads it.</summary>
+    internal bool SettingsIsOpen => _settingsOpen;
+
             System.IO.FileInfo file = new(SnowflakeProxy.ConfPath);
             if (!file.Exists || file.Length > SnowflakeConf.MostBytes) { return null; }
             return SnowflakeConf.TryParse(System.IO.File.ReadAllText(file.FullName), out SnowflakeSettings? s, out _) ? s : null;
@@ -582,12 +586,20 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Shows a window and waits until it is closed; a test swaps it for one that does not block.</summary>
-    internal Func<Window, bool?> ShowModal { get; set; } = window => window.ShowDialog();
+    internal Func<Window, bool?> ShowModal { get; set; } = window =>
+    {
+        using (ModalOwner.Hold(window.Owner)) { return window.ShowDialog(); }   // the window under it is off while it is up (issue #311)
+    };
+
+    /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
+    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed);
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {
-        SettingsWindow window = new(current, speed) { Owner = this };
-        _ = window.ShowDialog();
+        SettingsWindow window = NewSettingsWindow(current, speed);
+        window.Owner = this;
+        window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue #311)
+        using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;
     }
 

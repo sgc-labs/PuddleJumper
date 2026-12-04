@@ -127,6 +127,17 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
+    /// Settings does not close under its own question (issue #311): the question is a window that belongs to it, and a question left without the window it was asked in
+    /// is never answered, so the main window would wait for Settings for good. The question is answered first, and Settings can be closed after that.
+    /// </summary>
+    /// <param name="e">What the closing may be stopped with.</param>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (ModalOwner.IsHeld(this)) { e.Cancel = true; }
+    }
+
+    /// <summary>
     /// Whether "Pause on battery" is shown: only when Windows reports a battery (or cannot say). Hiding it changes nothing that is saved: the switch keeps what it was set to, and a save that
     /// changes other settings sends nothing about it unless the person changed it (they cannot while it is hidden).
     /// </summary>

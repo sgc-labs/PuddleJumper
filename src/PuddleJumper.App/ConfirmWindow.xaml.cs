@@ -113,7 +113,7 @@ public partial class ConfirmWindow : Window
     internal static bool Ask(Window? owner, string text, string yes, string no)
     {
         ConfirmWindow w = new(text, yes, no) { Owner = owner is { IsVisible: true } ? owner : null };
-        _ = w.ShowDialog();
+        using (ModalOwner.Hold(w.Owner)) { _ = w.ShowDialog(); }   // the window under the question is off while it is up (issue #311)
         return w.Chosen;
     }
 
@@ -124,7 +124,7 @@ public partial class ConfirmWindow : Window
     {
         ConfirmWindow w = Notice(text);
         w.Owner = owner is { IsVisible: true } ? owner : null;
-        _ = w.ShowDialog();
+        using (ModalOwner.Hold(w.Owner)) { _ = w.ShowDialog(); }
     }
 
     private void Choose()
