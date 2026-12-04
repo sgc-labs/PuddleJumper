@@ -194,11 +194,7 @@ public partial class SettingsWindow : Window
     internal Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunHelper { get; set; }
 
     /// <summary>Whether the sharing program in use is the one that comes with this app, read away from the window's thread (it hashes one file); a test swaps it.</summary>
-    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = cancel =>
-    {
-        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
-    };
+    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
     /// <summary>The account the app runs as, which is the one the helper is told it acts for (and the only account it accepts); a test swaps it.</summary>
     internal Func<string> UserSid { get; set; } = () =>

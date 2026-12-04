@@ -29,6 +29,20 @@ public sealed class MainWindowStatusTests
         BridgeOk = true,
     };
 
+    [Fact]
+    public void AWindowABuildsDoesNotReadTheSharingProgramInstalledOnThisPcSoItsWordsDoNotDependOnIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjWindow main = new();
+        PjSettings settings = new(new SnowflakeSettings(7, 1234, 0, 1, false, true), 0);
+        Looks.ShowOutOfSight(main);
+        Assert.True(Sta.Until(() => main.CheckSharingAsync().IsCompleted));
+        Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
+        Assert.Equal(SharingProgramState.UpToDate, settings.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
+        Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it (#327)
+        main.Close();
+    });
+
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 
     private static void Poll(PjWindow w)

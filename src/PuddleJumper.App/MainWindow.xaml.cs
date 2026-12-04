@@ -821,11 +821,7 @@ public partial class MainWindow : Window
     private Task? _sharingCheck;
 
     /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
-    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = cancel =>
-    {
-        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
-        catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
-    };
+    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
     /// <summary>Asks the person whether to update sharing (the question Settings asks), true for yes; a test swaps it.</summary>
     internal Func<bool> ConfirmUpdate { get; set; } = null!;

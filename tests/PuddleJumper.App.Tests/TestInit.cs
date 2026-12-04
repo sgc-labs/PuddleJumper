@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Runtime.CompilerServices;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 using Sgc.TestSupport;
@@ -22,6 +23,7 @@ internal static class TestInit
         ScreenLimits.MadeUpScreenInUse = () => ScrollAccess.MadeUpWorkAreaInUse;   // a window on a made-up screen can be as big as it
         BrandTheme.Reader = () => BrandMode.Light;   // and never on its theme: a window is drawn in the light set unless the test says otherwise
         BatteryPresence.Reader = () => true;   // nor on whether it has a battery: "Pause on battery" is there unless the test says the PC has none
+        SharingProgramReader.TestReader = _ => Task.FromResult(SharingProgramState.UpToDate);   // nor on the sharing program installed here: no update card, no line about it, unless the test sets ReadSharingProgram
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }
