@@ -120,6 +120,7 @@ public partial class SettingsWindow : Window
         Closed += (_, _) =>
         {
             SystemParameters.StaticPropertyChanged -= look;
+            StopPermissionTimer();
             cancel.Cancel();
             cancel.Dispose();
         };
@@ -343,6 +344,7 @@ public partial class SettingsWindow : Window
 
     private void ClearStatus()
     {
+        StopPermissionTimer();
         AProblem.Visibility = Visibility.Collapsed;
         AProblem.Text = string.Empty;
     }
@@ -361,14 +363,44 @@ public partial class SettingsWindow : Window
 
     private DateTimeOffset _permissionSaid = DateTimeOffset.MinValue;
 
-    /// <summary>A box or a switch was edited: the sentence that Windows did not get permission goes, once it has been up for <see cref="PermissionSentenceHold"/>. Any other line stays.</summary>
+    /// <summary>
+    /// A box or a switch was edited: the sentence that Windows did not get permission goes, once it has been up for <see cref="PermissionSentenceHold"/>. An edit made inside the hold
+    /// does not leave it up for good: it goes when the hold is over (the person who ticks one switch and stops would otherwise see it for ever, #260). Any other line stays.
+    /// </summary>
     private void PermissionSentenceIsOld()
     {
         if (_permissionSaid == DateTimeOffset.MinValue) { return; }
-        if (!string.Equals(AProblem.Text, PermissionNotGiven, StringComparison.Ordinal)) { _permissionSaid = DateTimeOffset.MinValue; return; }   // something else is being said now: that is not ours to clear
-        if (Clock() - _permissionSaid < PermissionSentenceHold) { return; }
+        if (!string.Equals(AProblem.Text, PermissionNotGiven, StringComparison.Ordinal)) { _permissionSaid = DateTimeOffset.MinValue; StopPermissionTimer(); return; }   // something else is being said now: that is not ours to clear
+        TimeSpan left = PermissionSentenceHold - (Clock() - _permissionSaid);
+        if (left > TimeSpan.Zero) { ClearPermissionSentenceIn(left); return; }
         _permissionSaid = DateTimeOffset.MinValue;
         ClearStatus();
+    }
+
+    private System.Windows.Threading.DispatcherTimer? _permissionTimer;
+
+    /// <summary>Takes the sentence away when its hold is over, if nothing has replaced or cleared it by then.</summary>
+    private void ClearPermissionSentenceIn(TimeSpan left)
+    {
+        if (_permissionTimer is not null) { return; }   // already on its way
+        System.Windows.Threading.DispatcherTimer timer = new() { Interval = left };
+        _permissionTimer = timer;
+        timer.Tick += (_, _) =>
+        {
+            StopPermissionTimer();
+            if (_permissionSaid != DateTimeOffset.MinValue && string.Equals(AProblem.Text, PermissionNotGiven, StringComparison.Ordinal))
+            {
+                _permissionSaid = DateTimeOffset.MinValue;
+                ClearStatus();
+            }
+        };
+        timer.Start();
+    }
+
+    private void StopPermissionTimer()
+    {
+        _permissionTimer?.Stop();
+        _permissionTimer = null;
     }
 
     /// <summary>
@@ -380,6 +412,7 @@ public partial class SettingsWindow : Window
     {
         if (outcome.Declined)
         {
+            StopPermissionTimer();   // one that was waiting was for the sentence said before
             Say(PermissionNotGiven, isProblem: false);
             _permissionSaid = Clock();
         }

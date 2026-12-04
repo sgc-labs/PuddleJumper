@@ -733,6 +733,34 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void AnEditMadeInsideTheHoldTakesTheSentenceAwayWhenTheHoldIsOverEvenIfNothingIsEditedAfterwards() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
+        SettingsWindow w = DeclinedSave(new Probe { Declined = true }, now);
+        now[0] += SettingsWindow.PermissionSentenceHold - TimeSpan.FromMilliseconds(100);   // a moment of the hold is left
+        w.APeople.Text = "31";                                                              // the one edit, and then the person stops
+        Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text);                   // not taken away while it is being read
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Collapsed), "it is not left up for good");
+        Assert.Equal(string.Empty, w.AProblem.Text);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASentenceThatReplacedThePermissionOneIsNotTakenAwayByTheWaitThatWasForTheOldOne() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
+        SettingsWindow w = DeclinedSave(new Probe { Declined = true }, now);
+        now[0] += SettingsWindow.PermissionSentenceHold - TimeSpan.FromMilliseconds(100);
+        w.APeople.Text = "31";                                   // the wait begins
+        w.Say("Something else is wrong.", isProblem: true);
+        Assert.False(Sta.Until(() => w.AProblem.Text != "Something else is wrong.", TimeSpan.FromMilliseconds(600)));
+        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
+        w.Close();
+    });
+
+    [Fact]
     public void AnEditLeavesAnotherLineAloneAndTheWordsOfAPermissionThatWasNotGivenOnlyGoWhenTheyAreWhatIsShown() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

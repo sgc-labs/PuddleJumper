@@ -205,6 +205,40 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
+    public void TheHintGoesWhenTheKeyboardMovesOnToAButtonAndIsSaidAgainOnAnEnterBackOnTheQuestion() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        _ = Looks.Press(w, System.Windows.Input.Key.Enter);
+        Assert.Equal(Visibility.Visible, w.AHint.Visibility);
+        for (int i = 0; i < 6 && !ReferenceEquals(Looks.Focused(w), w.ASetUp); i++) { _ = Looks.Tab(w); }
+        Assert.Same(w.ASetUp, Looks.Focused(w));
+        Assert.Equal(Visibility.Collapsed, w.AHint.Visibility);                   // "Press Tab to reach Set up" is out of date once the keyboard is on Set up
+        w.AHeading.Focus();
+        Assert.Same(w.AHeading, Looks.Focused(w));
+        _ = Looks.Press(w, System.Windows.Input.Key.Enter);
+        Assert.Equal(Visibility.Visible, w.AHint.Visibility);                     // a person who comes back to the question and presses Enter is told again
+        w.Close();
+    });
+
+    [Fact]
+    public void AnEnterOnTheScrollingTextHasTheSameHintAsOnTheQuestionAndTheHintStaysWhileTheKeyboardStaysOnIt() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        w.AScroll.Focusable = true;   // it is reachable only when the text is longer than the window: made so here, whatever the screen
+        _ = w.AScroll.Focus();
+        Assert.Same(w.AScroll, Looks.Focused(w));
+        Assert.Equal(Visibility.Collapsed, w.AHint.Visibility);
+        Assert.False(Looks.Press(w, System.Windows.Input.Key.Enter));
+        Assert.Equal(Visibility.Visible, w.AHint.Visibility);                     // before, nothing was said here: the same blank the hint is for
+        Assert.False(w.Chosen);
+        w.AHeading.Focus();
+        Assert.Equal(Visibility.Visible, w.AHint.Visibility);                     // the question is where it was said: it stays
+        w.Close();
+    });
+
+    [Fact]
     public void WhenTabHasPutTheKeyboardOnSetUpEnterSetsUpAsAPersonWhoHasReadItMeans() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
