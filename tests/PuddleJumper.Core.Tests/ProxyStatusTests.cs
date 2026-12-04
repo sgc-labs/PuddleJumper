@@ -357,9 +357,29 @@ public sealed class ProxyStatusTests
         _ = s.Show(null, T);
         _ = s.NoteStartPressed(T);
         ProxyView answered = s.Show(Running(), T.AddSeconds(1));   // it was already running
-        s.NoteStartNotAccepted();                                  // sc.exe: already running (refused)
+        s.NoteStartNotAccepted();                                  // and then sc.exe said it did not take the press (failed, or no right)
         Assert.Same(answered, s.Current);
         Assert.Equal("Not running", s.Show(null, T.AddSeconds(60)).Summary.Headline);   // no press is still under way
+    }
+
+    [Fact]
+    public void TwoStartPressesAtOnceKeepTheViewFromBeforeTheFirstAndStayStartingUpUntilBothAreAnswered()
+    {
+        // The tray's Start and the open window's Start are separate buttons: the second can be pressed while Windows has not answered the first.
+        ProxyStatus s = new();
+        s.NoteStopped(true);
+        ProxyView before = s.Show(null, T);
+        Assert.Equal("Not running", before.Summary.Headline);
+        _ = s.NoteStartPressed(T);
+        ProxyView second = s.NoteStartPressed(T.AddSeconds(1));
+        Assert.Equal("Starting up", second.Summary.Headline);
+        s.NoteStartNotAccepted();                                  // the second is turned away while the first still waits
+        Assert.True(s.IsStartWaiting);
+        Assert.Equal("Starting up", s.Current!.Summary.Headline);  // not "Not running" while Windows may still be starting it
+        Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(2))!.Summary.Headline);
+        s.NoteStartNotAccepted();                                  // and the first too
+        Assert.False(s.IsStartWaiting);
+        Assert.Same(before, s.Current);                            // what was shown before the presses, not the "Starting up" of the first
     }
 
     [Fact]

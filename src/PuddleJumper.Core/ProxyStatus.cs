@@ -40,6 +40,7 @@ public sealed class ProxyStatus
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _pressing;
+    private int _pressesWaiting;
     private ProxyView? _beforePress;
     private DateTimeOffset? _began;
     private bool _notInstalled;
@@ -107,6 +108,7 @@ public sealed class ProxyStatus
         {
             _startPressed = DateTimeOffset.MinValue;
             _pressing = false;   // it answered: what the press comes to no longer changes what is shown
+            _pressesWaiting = 0;
             _beforePress = null;
             _notInstalled = false;
             _stopped = false;
@@ -148,18 +150,23 @@ public sealed class ProxyStatus
     /// <returns>The view for now ("Starting up"), which is also <see cref="Current"/>.</returns>
     public ProxyView NoteStartPressed(DateTimeOffset at)
     {
+        // A second press while the first is unanswered (the tray's and the open window's Start are separate buttons): the view from before the first is the one to put back, and
+        // the second's "not taken" must not end the first's "Starting up" while the first is still waiting.
+        _pressesWaiting++;
+        if (_pressing) { return Current!; }
         _beforePress = Current;
         _pressing = true;
         return ShowCore(null, at, mayStartByItself: false);
     }
 
     /// <summary>
-    /// Windows did not accept a Start press (it refused, or the press failed): what was shown before the press is shown again, and <see cref="Changed"/> is raised with it. Does nothing when no
-    /// press is under way, or when the proxy answered while it was (that answer is what is shown).
+    /// Windows did not accept a Start press (it refused, or the press failed): once no other press is waiting for Windows' answer, what was shown before the presses is shown again, and
+    /// <see cref="Changed"/> is raised with it. Does nothing when no press is under way, or when the proxy answered while it was (that answer is what is shown).
     /// </summary>
     public void NoteStartNotAccepted()
     {
         if (!_pressing) { return; }
+        if (--_pressesWaiting > 0) { return; }   // another press is still waiting: it is still "Starting up" until that one is answered
         _pressing = false;
         ProxyView? before = _beforePress;
         _beforePress = null;
@@ -168,10 +175,14 @@ public sealed class ProxyStatus
         Changed?.Invoke(before);
     }
 
+    /// <summary>True while a Start press is waiting for Windows' answer (so it is "Starting up"), including another press when one was just turned away.</summary>
+    public bool IsStartWaiting => _pressing;
+
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
         _pressing = false;
+        _pressesWaiting = 0;
         _beforePress = null;
         _startPressed = at;
         _notInstalled = false;

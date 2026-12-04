@@ -80,6 +80,29 @@ public sealed class MainWindowStatusTests
         held.SetResult(ControlResult.Done);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Starting up", w.AHero.Headline);
+        pass(TimeSpan.FromSeconds(31));
+        Poll(w);                                                    // the grace, counted on the same clock as the press, is over and Windows still says stopped
+        Assert.Equal("Did not stay on", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStartPressedInTheWindowWhileTheTraysIsStillWaitingStaysStartingUpWhenOnlyItIsTurnedAway() => Sta.Run(() =>
+    {
+        TaskCompletionSource<ControlResult> held = new();
+        ProxyStatus status = new();
+        Sta.UseDispatcherContext();
+        // A long settle: what is shown straight after the refusal, before the poll that follows it, is what is checked.
+        var w = new PjWindow(status) { RunAction = (_, _) => held.Task, Settle = TimeSpan.FromHours(1), Probe = _ => Task.FromResult(ControlResult.NotRunning), Read = _ => Task.FromResult<SnowflakeReading?>(null) };
+        w.ApplyView(status.Show(null, Taken));
+        Assert.Equal("Start sharing", w.AAction.Content);
+        _ = status.NoteStartPressed(Taken);                           // the tray's Start: Windows has not answered it (the window does not follow the tray, so its Start is still there)
+        Click(w.AAction);
+        held.SetResult(ControlResult.Refused);                       // the window's own press is turned away
+        Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Refused)));
+        Assert.Equal("Starting up", w.AHero.Headline);               // the tray's press still waits: not "Not running" with a Start to press again
+        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal("Starting up", status.Current!.Summary.Headline);
         w.Close();
     });
 

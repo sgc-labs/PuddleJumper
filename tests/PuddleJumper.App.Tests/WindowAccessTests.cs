@@ -390,7 +390,7 @@ public sealed class WindowAccessTests
         Looks.ShowOutOfSight(w);
         _ = w.AAction.Focus();
         // Start was accepted: "starting up" offers nothing, so the button is hidden
-        w.NoteStartPressed(DateTimeOffset.Now);
+        w.NoteStartAccepted(DateTimeOffset.Now);
         w.Apply(null, DateTimeOffset.Now);
         Assert.False(w.AAction.IsVisible);
         Assert.Same(w.ASettings, Looks.Focused(w));

@@ -110,7 +110,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
         int asked = 0;
         w.Probe = _ => { asked++; return Task.FromResult(ControlResult.Done); };
-        w.NoteStartPressed(now());                                      // sc start said 1056 (already starting): accepted
+        w.NoteStartAccepted(now());                                      // sc start said 1056 (already starting): accepted
         pass(TimeSpan.FromSeconds(5));
         Poll(w);                                                        // Windows is asked at once after a press, not thirty seconds on
         Assert.Equal(1, asked);
@@ -132,7 +132,7 @@ public sealed class PuddleJumperWindowTests
     {
         (PjWindow w, Func<DateTimeOffset> now, Action<TimeSpan> pass) = Polling(ControlResult.Done);
         Poll(w);
-        w.NoteStartPressed(now());
+        w.NoteStartAccepted(now());
         w.Probe = _ => Task.FromResult(ControlResult.NotRunning);       // it started and stopped again
         pass(TimeSpan.FromSeconds(31));
         Poll(w);
@@ -368,7 +368,7 @@ public sealed class PuddleJumperWindowTests
     public void AfterStartIsAcceptedItSaysStartingUpThenDidNotStayOn() => Sta.Run(() =>
     {
         var w = new PjWindow();
-        w.NoteStartPressed(Taken);
+        w.NoteStartAccepted(Taken);
         w.Apply(null, Taken.AddSeconds(5));
         Assert.Equal("Starting up", w.AHero.Headline);
         Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);

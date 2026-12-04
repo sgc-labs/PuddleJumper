@@ -268,7 +268,7 @@ public partial class MainWindow : Window
         try
         {
             ControlResult result = await RunAction(action, _closed);
-            if (pressing && result == ControlResult.Done) { StartAccepted(DateTimeOffset.Now); }
+            if (pressing && result == ControlResult.Done) { StartAccepted(Clock()); }   // the clock the press was noted by
             else if (pressing) { NotStarted(before); }
             pressing = false;
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
@@ -606,13 +606,18 @@ public partial class MainWindow : Window
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain, SharingUpToDate]);
 
-    internal void NoteStartPressed(DateTimeOffset at) => StartAccepted(at);
+    /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when sc.exe says so (a test calls it without a press).</summary>
+    internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
 
-    /// <summary>A Start press that Windows did not accept: "Starting up" goes, and what was shown before the press is shown again, before what the press came to is said.</summary>
+    /// <summary>
+    /// A Start press that Windows did not accept: "Starting up" goes, and what was shown before the press is shown again, before what the press came to is said. While another
+    /// press (the tray's) is still waiting for Windows, it stays "Starting up", as the tray says.
+    /// </summary>
     private void NotStarted(ProxyView? before)
     {
         _status.NoteStartNotAccepted();
-        if (before is not null) { ApplyView(before); }
+        if (_status.IsStartWaiting && _status.Current is { } waiting) { ApplyView(waiting); }
+        else if (before is not null) { ApplyView(before); }
     }
 
     /// <summary>Starting was accepted: "starting up" until it answers, and Windows is asked at the next poll whether the service is up, so a slow start is not taken for one that did not stay on.</summary>
