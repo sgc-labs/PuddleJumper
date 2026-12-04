@@ -122,7 +122,7 @@
             </ContentControl>
 
             <TextBlock Text="Remove" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
-            <WrapPanel Margin="-14,0,0,0">
+            <WrapPanel>
                 <Button x:Name="ARemove" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…"
                         AutomationProperties.HelpText="Asks you to confirm, then removes sharing from this PC. Windows asks your permission first." />
                 <Button x:Name="ARemoveAll" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…"
