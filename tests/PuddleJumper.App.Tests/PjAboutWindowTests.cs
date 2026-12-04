@@ -11,6 +11,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>Puddle Jumper's About window (issue #172): the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PjAboutWindowTests
 {
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));

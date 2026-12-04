@@ -18,6 +18,7 @@ namespace PuddleJumper.App.Tests;
 /// Bigger text (150 and 225 percent), on screens at 100, 150 and 200 percent scaling (issue #191): no window clips anything, whatever the
 /// combination; the main window's footer wraps at its narrowest with labels far longer than ours; and the program says it is per-monitor DPI aware (one shared manifest, #195).
 /// </summary>
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class TextScaleLayoutTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);

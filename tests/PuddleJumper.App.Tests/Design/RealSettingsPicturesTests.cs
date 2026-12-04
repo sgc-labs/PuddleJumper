@@ -15,6 +15,7 @@ namespace PuddleJumper.App.Tests.Design;
 /// The real Settings window, drawn as WPF draws it in the three colour sets (issue #230), to compare with the design's picture of it (<c>settings-*.png</c>). With
 /// <c>PJ_DESIGN_OUT</c> set the pictures are written there; otherwise the tests only check that the real window draws, in every set, at a normal and the biggest text size.
 /// </summary>
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class RealSettingsPicturesTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);

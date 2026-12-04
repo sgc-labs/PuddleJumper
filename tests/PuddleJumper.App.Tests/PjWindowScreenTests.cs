@@ -14,6 +14,7 @@ namespace PuddleJumper.App.Tests;
 /// one, so the tests give the same answer on every PC, and a small one is tried as well as a big one.
 /// </summary>
 [Collection("TextScale")]
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PjWindowScreenTests
 {
     private static Rect Screen(double width, double height) => new(-10000, -10000, width, height);
