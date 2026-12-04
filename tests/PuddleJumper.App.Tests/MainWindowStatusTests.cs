@@ -132,4 +132,120 @@ public sealed class MainWindowStatusTests
         Assert.Equal(ControlAction.Start, status.Current!.Action);  // and given back when the press was not taken
         w.Close();
     });
+
+    // ---- #259: the reason a run of the helper did not finish is kept in the main window ----
+
+    private static ElevatedOutcome Failed(string reason, bool undone) => new(new ElevatedResult(false, reason, undone), Declined: false);
+
+    /// <summary>Every sentence a Set up or Switch on that did not finish can come back with: the helper's refusals, the runner's and the launcher's.</summary>
+    public static TheoryData<string, bool> RealReasons()
+    {
+        TheoryData<string, bool> data = [];
+        foreach (ElevatedWhy why in ElevatedReasons.All) { data.Add(ElevatedReasons.Say(why), true); }
+        data.Add(ElevatedRunner.NotUnderstood, true);
+        data.Add(ElevatedRunner.PutBack, true);
+        data.Add(ElevatedRunner.Stopped, true);
+        data.Add(ElevatedRunner.NotAllPutBack, false);
+        data.Add(ElevatedRunner.StoppedNotAllPutBack, false);
+        data.Add(ElevatedRunner.CouldNotGoAhead, true);
+        data.Add(ElevatedRunner.CouldNotFinish, false);
+        data.Add(ElevatedLauncher.NotProtected, true);
+        data.Add(ElevatedLauncher.NotProtectedButInstalled, true);
+        data.Add(ElevatedLauncher.NeedsAdministrator, true);
+        data.Add(ElevatedLauncher.NoAnswer, true);
+        data.Add(ElevatedLauncher.NotTheHelper, true);
+        data.Add(ElevatedLauncher.LostTouch, false);
+        data.Add(ElevatedFlow.DidNotFinish, false);
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(RealReasons))]
+    public void EveryRealReasonASetUpCanFailWithIsKeptBehindLearnMoreWithAShortTrueLine(string reason, bool undone) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(null), Probe = _ => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Failed(reason, undone)) };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal("Not set up yet", w.AHero.Headline);
+        Assert.InRange(Words(w.AHero.Line), 1, 8);                                     // a line
+        Assert.Equal(undone ? PjWindow.DidNotFinishNothingChanged : PjWindow.DidNotFinishTryAgain, w.AHero.Line);
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);          // the whole reason, first, where the person can read it again
+        Assert.Contains(SnowflakeSummary.NotSetUp.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
+        w.Close();
+    });
+
+    [Fact]
+    public void TheReasonOutlastsTheProgressWindowAndGoesAMinuteAfterItIsClosed() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource closed = new();   // the progress window, which shows how the run ended, is still open
+        string reason = ElevatedReasons.Say(ElevatedWhy.Busy);
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)),
+            Settle = TimeSpan.Zero,
+            RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: true)),
+            ProgressClosed = () => closed.Task,
+        };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(5));            // read for five minutes on the progress window
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // and still here
+        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        closed.SetResult();
+        _ = Sta.Until(() => false, TimeSpan.FromMilliseconds(200));                       // the window hears of it on its own thread
+        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // a minute from the close, so it can be read again
+        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(2));
+        Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.Off)).Line, w.AHero.Line);   // then the state's own line
+        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);        // and Learn more is the state's own again
+        w.Close();
+    });
+
+    [Fact]
+    public void TheReasonGoesAtOnceWhenTheStateItWasAboutChanges() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string reason = ElevatedReasons.Say(ElevatedWhy.ProxyBusy);
+        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)), Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: true)), ProgressClosed = () => new TaskCompletionSource().Task };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
+        w.Apply(Reading(), DateTimeOffset.Now);                                           // sharing came back on by itself
+        Assert.Equal("Helping 3 people", w.AHero.Headline);
+        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    // ---- #236: the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
+
+    [Fact]
+    public void TheTraysSwitchSharingOnReachesTheHelpersSwitchOnThroughTheRealWindowHost() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)), Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); } };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        new MainWindowHost(w).SwitchOn();                                                 // what AppShell calls for the tray's entry
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(1, runs);
+        w.Close();
+    });
+
+    [Fact]
+    public void EveryTrayEntryHasItsOwnHelpAndSwitchSharingOnSaysWindowsAsksFirst()
+    {
+        TrayCommand[] all = Enum.GetValues<TrayCommand>();
+        Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
+        Assert.Equal("Switches sharing on again. Windows asks your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
+    }
 }
