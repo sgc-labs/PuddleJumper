@@ -64,7 +64,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 | A window taller than the second screen's usable area | Held to that screen (92% of its area at big text), moved up so its footer is in view; raised again when dragged back to the bigger one | design 11.9; `ScreenFollowerTests` (the area is injected; the real lookup is tested on the main screen, `TheWindowsUsableAreaComesFromTheScreenItsHandleIsOnNotFromAMadeUpOne`, and on a second screen by `OnASecondScreenTheUsableAreaIsThatScreensNotTheMainOnes`, which is skipped on a PC with one screen; a real drag across screens at mixed DPI is untested) | |
 | Drag, then let go | Nothing resizes under the hand while dragging; the size you chose is not taken back on letting go | design 11.9 | |
 | Minimise, move the taskbar or change the display scale, restore | Fits the screen it is on when shown again | design 11.9 | |
-| Open About with the small print open on the second screen | Close stays in view | design 11.5; `ScrollAccess.KeepInView` | |
+| Open About with the small print open on the second screen | Close stays in view | design 11.5 and 11.9; `ScreenFollower` (the Place) | |
 | Look while dragging across the boundary | Not known (flicker, jumps): record | none | |
 
 ## 6. A delayed-start boot
