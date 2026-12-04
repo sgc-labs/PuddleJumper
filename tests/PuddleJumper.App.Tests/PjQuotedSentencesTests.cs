@@ -31,69 +31,93 @@ public sealed class PjQuotedSentencesTests
         .. Directory.EnumerateFiles(Repo.File("docs"), "release-notes-puddle-jumper-*.md").Select(f => "docs/" + Path.GetFileName(f)).Order(StringComparer.Ordinal),
     ];
 
-    /// <summary>Quoted texts that are not Puddle Jumper's words, with whose they are. One that no document quotes any more is to be taken out (a test says so).</summary>
-    private static readonly Dictionary<string, string> NotTheApps = new(StringComparer.Ordinal)
+    /// <summary>
+    /// Quoted texts that are not Puddle Jumper's words, with whose they are, for each document that quotes them: the same words quoted in another document must still be
+    /// the app's (a short entry such as "put back" or "proxy" would otherwise let any later stale quote of it pass anywhere). One that its document no longer quotes is to
+    /// be taken out (a test says so).
+    /// </summary>
+    private static readonly Dictionary<string, Dictionary<string, string>> NotTheApps = new(StringComparer.Ordinal)
     {
-        // sections and tables of the documents themselves
-        ["What the virtual machine run showed"] = "a section of the packaging page",
-        ["Still not verified"] = "a list in the packaging page",
-        ["Uninstall and the proxy"] = "a section of the packaging page",
-        ["What the owner still must do to publish"] = "a section of the packaging page",
-        ["Signing"] = "a section of the packaging page",
-        ["Updates: absent, on purpose"] = "a section of the packaging page",
-        ["What the MSI does"] = "a section of the packaging page",
-        ["What it shares"] = "a section of the release notes",
-        ["Removal by the installer"] = "a section of the helper page",
-        ["Gaps that remain"] = "a section of the helper page",
-        ["Country lists"] = "a section of the facts page",
-        ["Tor's country lists"] = "a section of the notices file",
-        ["Not verified"] = "a heading in issues",
-        ["Early development. Not released."] = "the README's status line (checked below)",
-        ["Fixed jobs ... add or update the list of countries ... update the sharing program"] = "a sentence of the listing, in its own table",
-        ["none in 0.9.0"] = "one of the plan's decisions",
-        ["updates"] = "one of the plan's decisions",
-        // words the rules of writing are about
-        ["the proxy program"] = "a word of the plan",
-        ["the proxy"] = "a word the app does not say",
-        ["proxy"] = "a word the listing does not say",
-        ["Snowflake proxy"] = "a tag of the listing",
-        ["Snowflake"] = "a name",
-        ["Tor"] = "a name",
-        ["Stargate"] = "a word that is never used",
-        ["official"] = "a word that is never used",
-        ["not made by the Tor Project"] = "words that must stay in release text",
-        ["Not made by the Tor Project"] = "the listing's own sentence",
-        ["is not made by the Tor Project"] = "the listing's own sentence",
-        ["is not made, endorsed or supported by the Tor Project"] = "the listing's own sentence",
-        // Windows, and other programs and pages
-        ["Midway"] = "a name Windows shows",
-        ["Midway Snowflake proxy"] = "a name Windows shows",
-        ["SGC Labs"] = "a file property",
-        ["Skipped"] = "what the test runner writes",
-        ["Publisher: Unknown"] = "Windows' permission prompt",
-        ["Windows protected your PC"] = "SmartScreen",
-        ["already released in the form to be signed"] = "SignPath's conditions",
-        ["Pluggable transports"] = "a section of the awesome-tor list",
-        ["standalone (not browser-based)"] = "the Tor Project's README",
-        ["Error polling broker"] = "a log line of the proxy library",
-        ["no GeoIP files set: countries show as ??"] = "a log line of the host",
-        ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
-        ["unknown key"] = "an error of the host",
-        ["off"] = "a state of the host",
-        ["Using specified additional deps.json"] = "a trace line of .NET",
-        // wording that is named because it is not used, or was what the code got wrong
-        ["N connections finished, X traffic"] = "wording that must not be used",
-        ["works with everyone"] = "wording that must not be used",
-        ["continues by itself when a new period starts"] = "the older sentence, named as untrue",
-        ["did not answer"] = "what a person saw before a fix",
-        ["put back"] = "what the code could wrongly say before a fix",
-        ["no program of the person's can pass itself off"] = "a claim that was corrected",
-        ["removing is resumable"] = "a claim that was corrected",
-        ["something else"] = "what the vocabulary writes for a value off its list",
-        ["not valid"] = "what the message reader says, in short",
-        ["continue whatever it returns"] = "a flag of Windows Installer's",
-        ["no log"] = "what a missing settings file counts as",
-        ["i"] = "the small button of a setting",
+        ["docs/release-puddle-jumper.md"] = new(StringComparer.Ordinal)
+        {
+            ["What the virtual machine run showed"] = "a section of the packaging page",
+            ["Still not verified"] = "a list in the packaging page",
+            ["Uninstall and the proxy"] = "a section of the packaging page",
+            ["What the owner still must do to publish"] = "a section of the packaging page",
+            ["Signing"] = "a section of the packaging page",
+            ["What it shares"] = "a section of the release notes",
+            ["Not verified"] = "a heading in issues",
+            ["Early development. Not released."] = "the README's status line (checked below)",
+            ["none in 0.9.0"] = "one of the plan's decisions",
+            ["updates"] = "one of the plan's decisions",
+            ["the proxy program"] = "a word of the plan",
+            ["Midway"] = "a name Windows shows",
+            ["Midway Snowflake proxy"] = "a name Windows shows",
+            ["SGC Labs"] = "a file property",
+            ["Skipped"] = "what the test runner writes",
+            ["Publisher: Unknown"] = "Windows' permission prompt",
+            ["Windows protected your PC"] = "SmartScreen",
+            ["already released in the form to be signed"] = "SignPath's conditions",
+            ["Pluggable transports"] = "a section of the awesome-tor list",
+        },
+        ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
+        {
+            ["Error polling broker"] = "a log line of the proxy library",
+            ["no GeoIP files set: countries show as ??"] = "a log line of the host",
+            ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
+            ["unknown key"] = "an error of the host",
+            ["N connections finished, X traffic"] = "wording that must not be used",
+            ["works with everyone"] = "wording that must not be used",
+            ["continues by itself when a new period starts"] = "the older sentence, named as untrue",
+        },
+        ["docs/puddle-jumper-store-listing.md"] = new(StringComparer.Ordinal)
+        {
+            ["Fixed jobs ... add or update the list of countries ... update the sharing program"] = "a sentence of the listing, in its own table",
+            ["the proxy"] = "a word the app does not say",
+            ["proxy"] = "a word the listing does not say",
+            ["Snowflake proxy"] = "a tag of the listing",
+            ["Snowflake"] = "a name",
+            ["Tor"] = "a name",
+            ["Stargate"] = "a word that is never used",
+            ["official"] = "a word that is never used",
+            ["Not made by the Tor Project"] = "the listing's own sentence",
+            ["is not made by the Tor Project"] = "the listing's own sentence",
+            ["is not made, endorsed or supported by the Tor Project"] = "the listing's own sentence",
+        },
+        ["docs/elevated-helper.md"] = new(StringComparer.Ordinal)
+        {
+            ["What the virtual machine run showed"] = "a section of the packaging page",
+            ["Still not verified"] = "a list in the packaging page",
+            ["Uninstall and the proxy"] = "a section of the packaging page",
+            ["Removal by the installer"] = "a section of the helper page",
+            ["Gaps that remain"] = "a section of the helper page",
+            ["Country lists"] = "a section of the facts page",
+            ["Tor's country lists"] = "a section of the notices file",
+            ["off"] = "a state of the host",
+            ["Using specified additional deps.json"] = "a trace line of .NET",
+            ["did not answer"] = "what a person saw before a fix",
+            ["put back"] = "what the code could wrongly say before a fix",
+            ["no program of the person's can pass itself off"] = "a claim that was corrected",
+            ["removing is resumable"] = "a claim that was corrected",
+            ["something else"] = "what the vocabulary writes for a value off its list",
+            ["not valid"] = "what the message reader says, in short",
+            ["continue whatever it returns"] = "a flag of Windows Installer's",
+            ["no log"] = "what a missing settings file counts as",
+            ["i"] = "the small button of a setting",
+        },
+        ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
+        {
+            ["Updates: absent, on purpose"] = "a section of the packaging page",
+            ["What the MSI does"] = "a section of the packaging page",
+            ["the proxy"] = "a word the app does not say",
+            ["Snowflake"] = "a name",
+            ["Stargate"] = "a word that is never used",
+            ["official"] = "a word that is never used",
+            ["not made by the Tor Project"] = "words that must stay in release text",
+            ["Windows protected your PC"] = "SmartScreen",
+            ["standalone (not browser-based)"] = "the Tor Project's README",
+            ["i"] = "the small button of a setting",
+        },
     };
 
     // ---- what the app says ----
@@ -232,6 +256,9 @@ public sealed class PjQuotedSentencesTests
         return quotes;
     }
 
+    /// <summary>Whether a quote is listed as someone else's words for the document it is in.</summary>
+    private static bool Listed(Quote q) => NotTheApps.TryGetValue(q.File, out Dictionary<string, string>? listed) && listed.ContainsKey(q.Text);
+
     private static bool IsTheApps(string quote) => Words.Value.Contains(Key(quote)) || PjUiNames.Real.Contains(UiNameScan.Key(quote));
 
     private static List<Quote> All() => [.. Documents().SelectMany(d => QuotesIn(d, File.ReadAllText(Repo.File(d))))];
@@ -239,17 +266,31 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void EverythingTheDocumentsQuoteIsWhatTheAppSaysNowOrIsListedAsSomeoneElses()
     {
-        string[] wrong = [.. All().Where(q => !IsTheApps(q.Text) && !NotTheApps.ContainsKey(q.Text)).Select(q => $"{q.File}:{q.Line}: \"{q.Text}\"")];
+        string[] wrong = [.. All().Where(q => !IsTheApps(q.Text) && !Listed(q)).Select(q => $"{q.File}:{q.Line}: \"{q.Text}\"")];
         Assert.True(wrong.Length == 0, "These quoted texts are not what Puddle Jumper says now. Quote the sentence in the code, or (when they are not the app's words) add them to NotTheApps:\n" + string.Join("\n", wrong));
     }
 
     [Fact]
-    public void EveryTextListedAsSomeoneElsesIsStillQuotedSomewhere()
+    public void EveryTextListedAsSomeoneElsesIsStillQuotedByItsDocument()
     {
-        HashSet<string> quoted = [.. All().Select(q => q.Text)];
-        string[] gone = [.. NotTheApps.Keys.Where(k => !quoted.Contains(k))];
-        Assert.True(gone.Length == 0, "No document quotes these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
-        Assert.Contains(NotTheApps.Keys.First(k => k.StartsWith("Early", StringComparison.Ordinal)), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
+        HashSet<(string, string)> quoted = [.. All().Select(q => (q.File, q.Text))];
+        string[] gone = [.. NotTheApps.SelectMany(d => d.Value.Keys.Select(k => (d.Key, k))).Where(e => !quoted.Contains(e)).Select(e => $"{e.Item1}: \"{e.Item2}\"")];
+        Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
+        Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
+        Assert.Contains(NotTheApps["docs/release-puddle-jumper.md"].Keys.Single(k => k.StartsWith("Early", StringComparison.Ordinal)), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnEntryIsSomeoneElsesOnlyInTheDocumentThatQuotesIt()
+    {
+        // short words such as "put back" or "proxy" are listed for the one place that quotes them; the same words quoted in another document must still be the app's
+        Assert.True(Listed(new("docs/elevated-helper.md", 1, "put back")));
+        Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "put back")));
+        Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
+        Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
+        Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "updates")));
+        Assert.False(Listed(new("docs/elevated-helper.md", 1, "updates")));
+        Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 
     [Fact]
@@ -296,7 +337,7 @@ public sealed class PjQuotedSentencesTests
         Quote found = Assert.Single(QuotesIn("made-up.md", "Text.\r\n\r\nThe window says \"" + quote + "\" then.\r\n"));
         Assert.Equal((3, quote), (found.Line, found.Text));
         Assert.False(IsTheApps(found.Text), quote);
-        Assert.False(NotTheApps.ContainsKey(found.Text), quote);
+        Assert.False(Documents().Any(d => Listed(found with { File = d })), quote);   // listed for no document
     }
 
     [Theory]
@@ -319,6 +360,71 @@ public sealed class PjQuotedSentencesTests
     {
         Assert.Empty(QuotesIn("made-up.md", "It is `\"Ready\"` here.\n```\nsay \"Ready\"\n```\n"));
         Assert.Equal(["Ready"], QuotesIn("made-up.md", "```\n\"code\"\n```\nand \"Ready\" here").Select(q => q.Text));
+    }
+
+    // ---- claims of these documents that no quote shows ----
+
+    private static string[] LinesOf(string document) => File.ReadAllText(Repo.File(document)).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
+
+    [Fact]
+    public void TheHelperPageNamesTheSentenceACheckThatRefusesGives()
+    {
+        // A check that refuses for a reason on the list gives that reason's own sentence (ElevatedRunner.RunAsync); "It could not go ahead" is only for a check
+        // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsIsACouldNotGoAheadAndNothingIsTouched).
+        string[] page = LinesOf("docs/elevated-helper.md");
+        string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
+        Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
+        Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
+        string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];
+        Assert.NotEmpty(mentions);
+        Assert.All(mentions, l => Assert.Contains("no reason on the list", l, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheListingAndTheNotesPromiseAButtonOnlyWhenThereIsOne()
+    {
+        // Something went wrong, Paused on battery, Paused for now and Needs an update offer no button
+        ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
+        Assert.Contains(ProxyState.Error, none);
+        Assert.Contains(ProxyState.Unknown, none);
+        string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
+        string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
+        Assert.Contains("a button when there is one thing to press", listing, StringComparison.Ordinal);
+        Assert.DoesNotContain("offers the button for it", listing, StringComparison.Ordinal);
+        Assert.Contains("and a button when one fits", notes, StringComparison.Ordinal);
+        Assert.DoesNotContain("one button that fits", notes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheListingsFirstScreenshotAsksOnlyForWhatTheHelpingWindowShows()
+    {
+        SnowflakeReading helping = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, ClientsNow = 3 };
+        Assert.Empty(SnowflakeSummary.Of(helping).Line);   // the line shows only on a stricter network
+        string shot = LinesOf("docs/puddle-jumper-store-listing.md").Single(l => l.StartsWith("1. The main window", StringComparison.Ordinal));
+        Assert.DoesNotContain("its line", shot, StringComparison.Ordinal);
+        Assert.Contains("the two figures", shot, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThePlansHighContrastCheckNamesTheQuestionWindowNotOnlySomeOfItsQuestions()
+    {
+        // the question window asks more than the removals: the Tor question, Save the change?, Update sharing?, Delete the logs?, the countries and Open the new version?
+        Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
+        string check = LinesOf("docs/release-puddle-jumper.md").Single(l => l.StartsWith("- **High contrast switched while running**", StringComparison.Ordinal));
+        Assert.Contains("the question window with any of its questions", check, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheHelperPageSaysOnlyPuddleJumperUsesTheProgressWindowSoFar()
+    {
+        string[] users = [.. Directory.EnumerateDirectories(Repo.File("src")).Where(d => !Path.GetFileName(d).StartsWith("Sgc.", StringComparison.Ordinal))
+            .Where(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories).Any(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                && File.ReadAllText(f).Contains(nameof(ElevatedFlow), StringComparison.Ordinal)))
+            .Select(d => Path.GetFileName(d)).Order(StringComparer.Ordinal)];
+        Assert.Equal(["PuddleJumper.App"], users);
+        string what = LinesOf("docs/elevated-helper.md").SkipWhile(l => l != "## What it is for").Skip(1).First();
+        Assert.DoesNotContain("the same for every app", what, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper is the only app with such runs so far", what, StringComparison.Ordinal);
     }
 
     // ---- words of these documents that no mark shows ----

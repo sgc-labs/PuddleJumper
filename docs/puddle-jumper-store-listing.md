@@ -35,7 +35,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 **What you get**
 
 - One button, **Set up**, gets it going. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
-- A few words, in the window and in the tray, say what Puddle Jumper is doing; when something is wrong, the window says what to do and offers the button for it.
+- A few words, in the window and in the tray, say what Puddle Jumper is doing; where it helps, the window adds a short line on what to do or what happens next, a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
 - Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and, on a PC that has a battery, pausing while it runs on battery. A button, **Update sharing**, shows only when the sharing program needs updating.
@@ -77,7 +77,7 @@ Utilities, or Networking, whichever the channel offers `[channel's own list not 
 
 ## Screenshots to take on the real PC (none exist yet)
 
-1. The main window, dark theme, helping people (the headline, its line and the two figures visible).
+1. The main window, dark theme, helping people (the headline and the two figures visible).
 2. The same, light theme.
 3. Settings, with its switches and boxes for people at once, the monthly limit and the speed limit.
 4. The tray icon and its menu at 100% and 150% scale.
