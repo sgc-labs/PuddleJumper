@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The word "Stargate" is never used (`docs\decisions.md` line 6). "Tor" and "Snowflake" are kept out of the app's name and title and no Tor or Snowflake logo is used; "Snowflake" may be said wherever it helps in the description and the tags (#234, `docs\decisions.md`). Never "official".
-- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text. The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
+- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for (#234 lets the tags say Snowflake). The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
 - Not the Microsoft Store: #143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (#98).
 
 ---
@@ -35,7 +35,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 **What you get**
 
 - One button, **Set up**, gets it going. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
-- One sentence, in the window and in the tray, says what Puddle Jumper is doing and what to press if something is wrong.
+- A few words, in the window and in the tray, say what Puddle Jumper is doing; where it helps, the window adds a short line on what to do or what happens next, a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
 - Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and, on a PC that has a battery, pausing while it runs on battery. A button, **Update sharing**, shows only when the sharing program needs updating.
@@ -51,7 +51,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **Safety**
 
-Sharing runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does a short list of fixed jobs (set up, change settings, remove, and add or update the list of countries) and nothing else, and puts things back if a job fails. The sharing program is built from the Tor Project's own library, unchanged, and Puddle Jumper installs only the program whose SHA-256 it was built with.
+Sharing runs as its own Windows service under a low-privilege account. The part of Puddle Jumper that needs administrator rights does five fixed jobs (set up, change settings, remove, add or update the list of countries, and update the sharing program) and nothing else, and puts things back if a job fails. The sharing program is built from the Tor Project's own library, unchanged, and Puddle Jumper installs only the program whose SHA-256 it was built with.
 
 **This version**
 
@@ -77,9 +77,9 @@ Utilities, or Networking, whichever the channel offers `[channel's own list not 
 
 ## Screenshots to take on the real PC (none exist yet)
 
-1. The main window, dark theme, ready and helping (the sentence and the totals visible).
+1. The main window, dark theme, helping people (the headline and the two figures visible).
 2. The same, light theme.
-3. Settings, with the four fields.
+3. Settings, with its switches and boxes for people at once, the monthly limit and the speed limit.
 4. The tray icon and its menu at 100% and 150% scale.
 5. The About window.
 
@@ -107,9 +107,9 @@ The long description repeats the release notes, so the sources are in the table 
 
 | Fact | Source |
 |---|---|
-| "Fixed jobs ... add or update the list of countries" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
-| Settings: 1 to 200, monthly limit, speed limit, battery | `SnowflakeSettingsForm.cs` |
-| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.xaml:69-71` (behind Legal, and what is shared); `docs\decisions.md` |
+| "Fixed jobs ... add or update the list of countries ... update the sharing program" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip, update; `PjQuotedSentencesTests` counts them); the country lists ship in the install (`docs\decisions.md`, #178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
+| Settings: 1 to 200, monthly limit, speed limit, battery; Update sharing only when needed | `SnowflakeSettingsForm.cs`; `SettingsWindow.ShowSharingUpdate` |
+| Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.SnowflakeText` and the `ANotAffiliated` line of `AboutWindow.xaml` (behind Legal, and what is shared); `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
@@ -117,4 +117,4 @@ The long description repeats the release notes, so the sources are in the table 
 | Repository private; Microsoft Store not planned; GitHub first | #97, #143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |
 | Names Puddle Jumper, Midway stay; no "Stargate" | `docs\decisions.md` line 6 (#176) |
-| "Not made by the Tor Project" is the only sentence about the Tor Project's endorsement | No agreement with the Tor Project is recorded anywhere in the repository |
+| The sentences about the Tor Project's endorsement are "Not made by the Tor Project" (short description), "is not made by the Tor Project" and "is not made, endorsed or supported by the Tor Project" (long description); nothing says more | No agreement with the Tor Project is recorded anywhere in the repository; `PjQuotedSentencesTests` keeps all three and keeps "official" out |
