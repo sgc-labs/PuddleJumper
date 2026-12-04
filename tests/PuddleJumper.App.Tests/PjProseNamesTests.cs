@@ -53,12 +53,6 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Fix)[] Known =
     [
-        ("README.txt", "Keep logs to help fix problems", 787, "Keep logs"),
-        ("docs/elevated-helper.md", "Keep logs to help fix problems", 119, "Keep logs"),
-        ("docs/packaging-puddle-jumper.md", "Remove both", 188, "Remove Puddle Jumper (AppUninstall.YesLabel)"),
-        ("docs/packaging-puddle-jumper.md", "Keep both", 188, "Keep it (AppUninstall.NoLabel)"),
-        ("docs/geoip-lists.md", "Add / Update the list of countries", 12, "Add the list of countries or Update the list of countries, whichever the button says"),
-        ("docs/geoip-lists.md", "Country counts are on", 146, "the row in Settings says On; the whole sentence is what a screen reader is told"),
     ];
 
     /// <summary>The listed documents that are not there and are not optional.</summary>
