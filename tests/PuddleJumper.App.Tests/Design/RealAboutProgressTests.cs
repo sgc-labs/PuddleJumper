@@ -298,6 +298,27 @@ public sealed class RealAboutProgressTests
         Emit(mode, "real-about", Cell(mode, "About Puddle Jumper", closed, hideTitle: true), Cell(mode, "About Puddle Jumper", open, hideTitle: true));
     });
 
+    /// <summary>
+    /// The kept pictures <c>docs\design\dialogs-*.png</c> (issues #239, #240): the same eight cells in the same order as the gallery's mock-up sheet, but each is the
+    /// real window, with made-up data only. Set <c>PJ_DESIGN_OUT</c> to write them.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealDialogsSheetDrawsEveryOtherWindow(BrandMode mode) => Sta.Run(() =>
+    {
+        Emit(
+            mode,
+            "dialogs",
+            Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow()), hideTitle: true),
+            Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true), hideTitle: true),
+            Cell(mode, "About Puddle Jumper", Shot(mode, About), hideTitle: true),
+            Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(ConfirmCopy.RemoveSharing)), hideTitle: false),
+            Cell(mode, "Puddle Jumper", Shot(mode, Working), hideTitle: false),
+            Cell(mode, "Puddle Jumper: Done", Shot(mode, Done), hideTitle: false),
+            Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed()), hideTitle: false),
+            Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true), hideTitle: true));
+    });
+
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheRealProgressWindowDrawsWorkingDoneAndNotFinished(BrandMode mode) => Sta.Run(() =>

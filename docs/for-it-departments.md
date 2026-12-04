@@ -70,7 +70,7 @@ Three things to know:
 
 The app itself contacts only the status page on the same PC. It opens `github.com` (and `www.gnu.org` if the licence file is missing) in the browser, only when a person presses a button. The installer needs no network, and set-up finishes without one (both tested).
 
-**Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
+**Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295, and the main window says it in short under Learn more while sharing works. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
 
 ## People who connect
 
@@ -108,6 +108,8 @@ msiexec /x {product code} /qn
 The product code is in the `QuietUninstallString` of `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper`, which holds the whole quiet removal command (in PowerShell, use `-LiteralPath`, since the name has a colon). Windows Installer can also find it from the upgrade code above.
 
 The removal was run with the app open and sharing set up: it ended the app, and the sharing, its files and the program folder were gone in about 3 seconds. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
+
+**A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
 
 - There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
 - Removing Puddle Jumper also removes sharing that Midway set up on the same PC (issue 229).

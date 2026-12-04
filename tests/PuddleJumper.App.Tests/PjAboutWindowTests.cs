@@ -533,6 +533,30 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
+    public void OnWindowsThatCannotColourATitleBarTheBannerDoesNotSayTheNameAgain() => Sta.Run(() =>
+    {
+        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10 (#249): the title bar shows "About Puddle Jumper"
+        PjAbout w = About();
+        Assert.Equal("About Puddle Jumper", w.Title);
+        Looks.ShowOutOfSight(w);
+        System.Windows.Controls.TextBlock name = Assert.IsType<System.Windows.Controls.TextBlock>(w.ABanner.Template.FindName("AName", w.ABanner));
+        Assert.Equal(Visibility.Collapsed, name.Visibility);
+        Assert.True(w.AMark.IsVisible);   // the mark stays
+        w.Close();
+    });
+
+    [Fact]
+    public void WhereWindowsColoursTheTitleBarTheBannerKeepsItsName() => Sta.Run(() =>
+    {
+        using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch([]);   // any Windows as one that can
+        PjAbout w = About();
+        Looks.ShowOutOfSight(w);
+        System.Windows.Controls.TextBlock name = Assert.IsType<System.Windows.Controls.TextBlock>(w.ABanner.Template.FindName("AName", w.ABanner));
+        Assert.Equal(Visibility.Visible, name.Visibility);
+        w.Close();
+    });
+
+    [Fact]
     public void WhereWindowsCanColourATitleBarItTookEveryColourAboutAskedFor() => Sta.Run(() =>
     {
         if (Environment.OSVersion.Version.Build < 22000) { return; }   // Windows 10: there is no title bar colour to set, and Windows answers that it does not know the attribute

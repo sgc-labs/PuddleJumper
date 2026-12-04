@@ -85,7 +85,7 @@ public sealed class DesignGalleryTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void EveryOtherWindowDraws(BrandMode mode) => Sta.Run(() => Emit(Dialogs(mode), mode, "dialogs"));
+    public void EveryOtherWindowDraws(BrandMode mode) => Sta.Run(() => Emit(Dialogs(mode), mode, "mock-dialogs"));   // the kept dialogs-*.png are drawn from the real windows (RealAboutProgressTests)
 
     [Theory]
     [MemberData(nameof(Modes))]

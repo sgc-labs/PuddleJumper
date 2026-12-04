@@ -8,6 +8,8 @@ using H.NotifyIcon;
 using H.NotifyIcon.Core;
 using Sgc.Core;
 using Sgc.Shell;
+using Sgc.Shell.Design;
+using WindowsColours = (System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color, System.Windows.Media.Color);
 
 namespace PuddleJumper.App;
 
@@ -129,13 +131,80 @@ internal interface ITrayHost : IDisposable
 internal sealed class ShellTrayIcon : ITrayIcon
 {
     private readonly TaskbarIcon _icon = new();
+    private readonly IDisposable _following;
     private Action<TrayCommand> _choose = _ => { };
 
-    /// <summary>Wires the icon's click and the menu about to open.</summary>
+    /// <summary>Wires the icon's click and the menu about to open, and has the menu follow Windows' light, dark and high contrast looks while the app runs (#309).</summary>
     internal ShellTrayIcon()
     {
         _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
-        _icon.PreviewTrayContextMenuOpen += (_, _) => MenuOpening?.Invoke();
+        _icon.PreviewTrayContextMenuOpen += (_, _) =>
+        {
+            // A right-click again means the menu that was open is gone. If its "closed" was never told to us (IsOpen left true), the entries that waited for it go in now, before this
+            // menu opens, so a stale "open" can never keep the first entries for good.
+            if (_waiting is { } entries) { Apply(entries, force: true); }
+            MenuOpening?.Invoke();
+        };
+        // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
+        _following = BrandTheme.FollowWhile(null, RefreshLook);
+        _lookedAt = LookNow(BrandTheme.Current);
+        _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
+    }
+
+    /// <summary>What the menu's colours come from: the set Windows asks for, the colours of Windows it takes in high contrast, and the token dictionary the application holds (a new one each time it reloads the set).</summary>
+    private readonly record struct Look(BrandMode Mode, WindowsColours Colours, ResourceDictionary? Tokens);
+
+    private static Look LookNow(BrandMode mode) => new(mode, BrandTheme.Sample(), BrandTheme.TokenSetIn(Application.Current?.Resources));
+
+    /// <summary>How long after a report the look is checked once more: a little after the application's own follower looks again (one second, to let the system's colours settle), which is when it may reload its set.</summary>
+    internal static readonly TimeSpan SettleAfter = TimeSpan.FromMilliseconds(1500);
+
+    private Look _lookedAt;
+    private readonly DispatcherTimer _settle;
+
+    /// <summary>How many times the menu's styles were put on again (a test counts them).</summary>
+    internal int Restyles { get; private set; }
+
+    /// <summary>
+    /// Makes the menu we hold look its colours up again (#309). A menu lives in a popup of its own, outside every window, so the application's swap of the colour set (which
+    /// tells each open window) never reaches it, and it kept the colours of the set it was first opened in. Neither a change to its resources nor an invalidation reaches the
+    /// brushes its template names, so its styles are put on again: that makes each template, and the brushes in it, anew from the set that is in. The menu stays the same
+    /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (#325): Windows reports many settings
+    /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. "Moved" includes the application's token dictionary being replaced: the
+    /// application reloads it on its own schedule (a late colour update included), and what the menu was last drawn from is then not what the application holds. So after each report it
+    /// is looked at once more when the application has settled, whether or not the follower tells it again.
+    /// </summary>
+    /// <param name="mode">The set Windows asks for now.</param>
+    internal void RefreshLook(BrandMode mode)
+    {
+        RestyleIfMoved(mode);
+        _settle.Stop();
+        _settle.Start();
+    }
+
+    private void RestyleIfMoved(BrandMode mode)
+    {
+        _settle.Stop();
+        Look now = LookNow(mode);
+        if (now == _lookedAt) { return; }
+        _lookedAt = now;
+        if (_icon.ContextMenu is not { } menu) { return; }
+        Restyles++;
+        Restyle(menu, MenuStyle);
+        foreach (FrameworkElement entry in menu.Items.OfType<FrameworkElement>())
+        {
+            Restyle(entry, entry is Separator ? SeparatorStyle : ItemStyle);
+        }
+    }
+
+    private const string MenuStyle = "Brand.Style.ContextMenu";
+    private const string ItemStyle = "Brand.Style.MenuItem";
+    private const string SeparatorStyle = "Brand.Style.MenuSeparator";
+
+    private static void Restyle(FrameworkElement element, string key)
+    {
+        element.ClearValue(FrameworkElement.StyleProperty);
+        element.SetResourceReference(FrameworkElement.StyleProperty, key);
     }
 
     /// <inheritdoc />
@@ -209,16 +278,37 @@ internal sealed class ShellTrayIcon : ITrayIcon
         ArgumentNullException.ThrowIfNull(items);
         ArgumentNullException.ThrowIfNull(choose);
         _choose = choose;
-        if (_icon.ContextMenu is { } shown && SameEntries(shown, items))
+        Apply(items, force: false);
+    }
+
+    /// <summary>Puts <paramref name="items"/> in the menu: in place when only a tick changed, as a new menu when the entries did, and, unless <paramref name="force"/>, not at all while the held menu is open.</summary>
+    private void Apply(IReadOnlyList<TrayMenuItem> items, bool force)
+    {
+        if (_icon.ContextMenu is { } shown)
         {
-            // Only a tick changed: it is updated where it stands, so a menu that is open (or about to open) is never swapped.
-            MenuItem[] entries = [.. shown.Items.OfType<MenuItem>()];
-            for (int i = 0; i < items.Count; i++) { entries[i].IsChecked = items[i].Checked; }
-            return;
+            if (SameEntries(shown, items))
+            {
+                // Only a tick changed: it is updated where it stands, so a menu that is open (or about to open) is never swapped.
+                _waiting = null;   // the entries are what is shown again: nothing is left to put in when it closes
+                MenuItem[] entries = [.. shown.Items.OfType<MenuItem>()];
+                for (int i = 0; i < items.Count; i++) { entries[i].IsChecked = items[i].Checked; }
+                return;
+            }
+            if (shown.IsOpen && !force)
+            {
+                // The entries changed while the person has the menu open (the first reading, a second or so after the app starts, changes them from "checking" to what the state offers).
+                // Swapping the menu then took it from under them: it is kept as it is, and the newest entries are put in when it closes (#312).
+                _waiting = items;
+                shown.Closed -= OnShownClosed;
+                shown.Closed += OnShownClosed;
+                return;
+            }
         }
+        if (_icon.ContextMenu is { } old) { old.Closed -= OnShownClosed; }
+        _waiting = null;
         ContextMenu menu = new();
         BrandWindow.Prepare(menu);   // a menu with no application look (a test) wears the family's styles and colours of its own
-        menu.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.ContextMenu");   // the card surface, the family's radius and type
+        menu.SetResourceReference(FrameworkElement.StyleProperty, MenuStyle);   // the card surface, the family's radius and type
         AutomationProperties.SetName(menu, "Puddle Jumper");
         TextScale.SetFontSize(menu, MenuTextSize);   // the menu is its own popup, so it does not take the window's size: it follows Windows' Text size itself
         foreach (TrayMenuItem item in items)
@@ -226,7 +316,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (item.Command == TrayCommand.StartWithWindows) { _ = menu.Items.Add(NewSeparator()); }   // the choices about the window and sharing, then the one about Windows, then Close
             // A tick box must be one for a screen reader too: IsCheckable is what makes WPF report it as a switch with a state.
             MenuItem entry = new() { Header = item.Text, IsCheckable = IsSwitch(item.Command), IsChecked = item.Checked, Tag = item.Command };
-            entry.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.MenuItem");
+            entry.SetResourceReference(FrameworkElement.StyleProperty, ItemStyle);
             AutomationProperties.SetHelpText(entry, HelpFor(item.Command));
             TrayCommand command = item.Command;
             entry.Click += (_, _) => _choose(command);
@@ -235,10 +325,19 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _icon.ContextMenu = menu;
     }
 
+    /// <summary>The newest entries set while the menu was open, to be put in when it closes; null when there are none.</summary>
+    private IReadOnlyList<TrayMenuItem>? _waiting;
+
+    private void OnShownClosed(object? sender, RoutedEventArgs e)
+    {
+        if (sender is ContextMenu closed) { closed.Closed -= OnShownClosed; }
+        if (_waiting is { } entries) { Apply(entries, force: false); }   // clears _waiting
+    }
+
     private static Separator NewSeparator()
     {
         Separator line = new();
-        line.SetResourceReference(FrameworkElement.StyleProperty, "Brand.Style.MenuSeparator");
+        line.SetResourceReference(FrameworkElement.StyleProperty, SeparatorStyle);
         return line;
     }
 
@@ -250,7 +349,12 @@ internal sealed class ShellTrayIcon : ITrayIcon
     public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.Info);
 
     /// <inheritdoc />
-    public void Dispose() => _icon.Dispose();
+    public void Dispose()
+    {
+        _following.Dispose();
+        _settle.Stop();
+        _icon.Dispose();
+    }
 }
 
 /// <summary>A <see cref="DispatcherTimer"/>, as <see cref="ITrayTimer"/>.</summary>

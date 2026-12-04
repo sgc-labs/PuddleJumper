@@ -176,7 +176,7 @@ public sealed class TrayHostTests
     {
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);   // the proxy has not answered yet
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (#228)
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (#228)
         Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either (#237)
         Assert.Equal(SummaryLevel.Paused, Assert.Single(rig.Made).Level);   // a ring, not the diamond of a problem
         first.SetResult(Running());
@@ -199,7 +199,7 @@ public sealed class TrayHostTests
         {
             rig.Clock = start.AddSeconds(seconds);
             await rig.Host.AskAsync();
-            Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);   // five polls with no answer, and still checking
+            Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);   // five polls with no answer, and still checking
         }
         Assert.Equal(drawn, rig.Icon.ToolTips.Count);                           // and nothing was redrawn
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
@@ -228,7 +228,7 @@ public sealed class TrayHostTests
     public async Task IfTheFirstAskIsAnsweredLateTheTrayNeverSaidNotRunning()
     {
         using Rig rig = new Rig().Build(_ => Task.FromResult<SnowflakeReading?>(null));
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
@@ -254,11 +254,11 @@ public sealed class TrayHostTests
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning) };     // a service set to start a little after Windows does is stopped until then
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal(1, rig.Probes);
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);
         rig.Clock = rig.Clock.AddSeconds(30);
         await rig.Host.AskAsync();
         Assert.Equal(1, rig.Probes);                                                     // Windows already said it is there: not asked again
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);                // the grace is the tray's: a stopped service does not end it (#228)
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);                // the grace is the tray's: a stopped service does not end it (#228)
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.False(rig.Status.IsStopped);                                              // and the shared status is not told, so the window's view is its own
     }
@@ -328,7 +328,7 @@ public sealed class TrayHostTests
     {
         Rig rig = new() { Probe = _ => throw new InvalidOperationException("sc.exe") };
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
-        Assert.Equal("Puddle Jumper - Checking…", rig.Icon.ToolTips[^1]);
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);
     }
 
     // ---- Start sharing from the tray says "Starting up" from the press (#288) ----

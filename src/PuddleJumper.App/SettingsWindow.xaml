@@ -211,8 +211,8 @@
                 </ContentControl>
 
                 <TextBlock Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
-                <!-- quiet danger buttons: text only, so they cannot be mistaken for the way to leave. The gap between them is the same side by side and stacked. -->
-                <WrapPanel Margin="-14,0,0,0">
+                <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. The gap between them is the same side by side and stacked. -->
+                <WrapPanel>
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,12,12"
                             AutomationProperties.Name="Remove sharing but keep the app"
                             AutomationProperties.HelpText="Asks you to confirm, then stops sharing and removes Puddle Jumper's files and settings from this PC. The app stays. Windows asks your permission first." />

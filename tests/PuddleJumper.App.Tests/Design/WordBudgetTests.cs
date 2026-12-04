@@ -176,10 +176,10 @@ public sealed class WordBudgetTests
 
     [Theory]
     [InlineData("not set up", 5, 40)]
-    [InlineData("ready", 5, 40)]
-    [InlineData("limited", 5, 40)]
-    [InlineData("helping", 5, 40)]
-    [InlineData("helping, limited", 5, 40)]
+    [InlineData("ready", 5, 47)]
+    [InlineData("limited", 5, 68)]
+    [InlineData("helping", 5, 47)]
+    [InlineData("helping, limited", 5, 68)]
     [InlineData("paused", 5, 40)]
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
@@ -426,6 +426,7 @@ public sealed class WordBudgetTests
         ["Changed number of people"] = (32, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
+        ["Tor could not be checked warning"] = (92, 0),
     };
 
     [Fact]

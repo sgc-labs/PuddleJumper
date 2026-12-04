@@ -186,7 +186,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(SharingProgramState.UpdateReady, SettingsWindow.SharingUpdateText)]
     [InlineData(SharingProgramState.NeedsRepair, SettingsWindow.SharingRepairText)]
-    public void AnUpdateThatIsReadyOrAnUpdateCutShortShowsOneButtonThatSaysWhatItCostsAndIsAnnounced(SharingProgramState state, string text) => Sta.Run(() =>
+    public void AnUpdateThatIsReadyOrAnUpdateCutShortShowsOneButtonThatSaysWhatItCostsAndIsReadWithTheWindowNotAnnouncedOverIt(SharingProgramState state, string text) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = state };
@@ -197,7 +197,7 @@ public sealed partial class SettingsWindowTests
             Looks.ShowOutOfSight(w);
             Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
             Assert.Equal(text, w.AUpdateText.Text);
-            Assert.Contains(w.AUpdateText, said);
+            Assert.DoesNotContain(w.AUpdateText, said);   // what the window opens with is read with it (issue #245's rule, as the country lists keep it), not announced over it
         }
         Assert.Equal("Update sharing", w.AUpdateNow.Content);
         Assert.Equal("Update sharing", AccessName(w.AUpdateNow));
@@ -307,6 +307,107 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.HelperRuns.Count == 1));
         Assert.Equal("snowflake-update", p.HelperRuns[0].Operation);
         Assert.Equal(["userSid"], p.HelperRuns[0].Args.Keys);
+        w.Close();
+    });
+
+    /// <summary>What a run that did not finish can come back with, and the line the progress window shows for it (the whole reason where it is thirteen words or fewer, or another program's answer).</summary>
+    public static TheoryData<string?, bool, ElevatedWhy, string> RunsThatDidNotFinish() => new()
+    {
+        { ElevatedRunner.NotAllPutBack, false, ElevatedWhy.None, "It may be only part done. Try again." },
+        { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Try again." },
+        { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try again." },
+        { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try again." },
+        { ElevatedReasons.Say(ElevatedWhy.Busy), true, ElevatedWhy.Busy, "Nothing was changed. Wait for the other change, then try again." },
+        { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the folder." },
+        { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // never shortened: another program answered
+        { "It did not work.", false, ElevatedWhy.None, "It did not work." },   // a reason that is a line is said as it is
+        { "  ", false, ElevatedWhy.None, "It may be only part done." },       // no reason: what is true of the PC
+        { null, true, ElevatedWhy.None, "Nothing was changed." },
+    };
+
+    [Theory]
+    [MemberData(nameof(RunsThatDidNotFinish))]
+    public void AnUpdateThatDidNotFinishSaysTheShortLineTheProgressWindowShowsForItNotTheWholeReason(string? reason, bool undone, ElevatedWhy why, string line) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ElevatedResult failure = new(false, reason, undone, why);
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady, HelperDone = false, Failure = failure };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal(line, w.AProblem.Text);
+        if (!string.IsNullOrWhiteSpace(reason))
+        {
+            ElevatedProgressModel progress = new();
+            progress.End(failure);
+            Assert.Equal(progress.OnShow, w.AProblem.Text);   // the very line the progress window showed
+        }
+        if (reason != ElevatedLauncher.NotTheHelper) { Assert.InRange(ElevatedProgressModel.Words(w.AProblem.Text), 1, ElevatedProgressModel.MostWordsOnShow); }   // a short line
+        Assert.Equal(Name(w.AProblem), w.AProblem.Text);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("Save")]
+    [InlineData("Remove")]
+    [InlineData("Remove Puddle Jumper")]
+    [InlineData("Countries")]
+    public void EveryButtonThatRunsTheHelperSaysTheShortLineWhenTheRunDidNotFinish(string which) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { SaveDone = false, RemoveDone = false, CountryDone = false, Failure = new ElevatedResult(false, ElevatedRunner.NotAllPutBack, Undone: false), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ACountryButton.Visibility == Visibility.Visible));
+        switch (which)
+        {
+            case "Save": w.APause.IsChecked = false; Click(w.ASave); break;
+            case "Remove": Click(w.ARemove); break;
+            case "Countries": Click(w.ACountryButton); break;
+            default: Click(w.ARemoveAll); break;
+        }
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal("It may be only part done. Try again.", w.AProblem.Text);
+        Assert.DoesNotContain("not every change could be put back", w.AProblem.Text, StringComparison.Ordinal);   // not the whole reason
+        w.Close();
+    });
+
+    [Fact]
+    public void AnUpdateThatAppearsOrChangesWhileTheWindowIsOpenIsAnnouncedEachTimeItComesBack() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpToDate };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads >= 1));
+        Looks.Settle(w);   // the look the window makes as it opens is finished and shown
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            void Look(SharingProgramState state)
+            {
+                p.Sharing = state;
+                Task look = w.CheckSharingAsync();
+                Assert.True(Sta.Until(() => look.IsCompleted));
+            }
+            Look(SharingProgramState.UpdateReady);          // newer sharing was found while the window was open: a change
+            Assert.Equal(SettingsWindow.SharingUpdateText, w.AUpdateText.Text);
+            Assert.Single(said);
+            Look(SharingProgramState.UpdateReady);          // the same again: nothing new to say
+            Assert.Single(said);
+            Look(SharingProgramState.NeedsRepair);          // another thing to say
+            Assert.Equal(SettingsWindow.SharingRepairText, w.AUpdateText.Text);
+            Assert.Equal(2, said.Count);
+            Look(SharingProgramState.UpToDate);             // gone
+            Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+            Look(SharingProgramState.NeedsRepair);          // and back, in the very same words: still news
+            Assert.Equal(3, said.Count);
+            Assert.All(said, s => Assert.Same(w.AUpdateText, s));
+        }
         w.Close();
     });
 

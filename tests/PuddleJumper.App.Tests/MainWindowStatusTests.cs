@@ -197,7 +197,10 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.InRange(Words(w.AHero.Line), 1, 8);                                     // a line
-        Assert.Equal(undone ? PjWindow.DidNotFinishNothingChanged : PjWindow.DidNotFinishTryAgain, w.AHero.Line);
+        ElevatedProgressModel progress = new();
+        progress.End(Failed(reason, undone).Result);   // what the progress window said of the same run
+        string consequence = undone ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine;
+        Assert.Equal(Words(progress.OnShow) <= 8 ? progress.OnShow : consequence, w.AHero.Line);   // the same line, or what is true of the PC when the line holds fewer words than that
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);          // the whole reason, first, where the person can read it again
         Assert.Contains(SnowflakeSummary.NotSetUp.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
@@ -221,14 +224,14 @@ public sealed class MainWindowStatusTests
         w.Apply(Reading(ProxyState.Off), Taken);
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);
         w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(5));            // read for five minutes on the progress window
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // and still here
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // and still here
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
         closed.SetResult();
         Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));            // the window hears of it on its own thread, and the minute starts
         w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);                 // a minute from the close, so it can be read again
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);                 // a minute from the close, so it can be read again
         Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);
         w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(2));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.Off)).Line, w.AHero.Line);   // then the state's own line
@@ -409,7 +412,7 @@ public sealed class MainWindowStatusTests
         w.ConfirmUpdate = () => true;
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);
         Assert.StartsWith(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.True(w.AUpdateNow.IsEnabled);
