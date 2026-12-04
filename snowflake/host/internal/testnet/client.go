@@ -92,16 +92,17 @@ func NewClient(g *Guard, publicIP string) (*Client, string, error) {
 		return nil, "", err
 	}
 	c := &Client{sock: sock, opened: make(chan struct{}), closed: make(chan struct{})}
-	c.mux = webrtc.NewICEUDPMux(nil, &guardedConn{sock, g})
+	// pion's own lines (a closed socket after a client vanishes, mostly) would fill a long run's
+	// log: the mux too, which falls back to pion's default logger when given none
+	quiet := logging.NewDefaultLoggerFactory()
+	quiet.DefaultLogLevel = logging.LogLevelDisabled
+	c.mux = webrtc.NewICEUDPMux(quiet.NewLogger("ice"), &guardedConn{sock, g})
 	se := webrtc.SettingEngine{}
 	se.SetICEMulticastDNSMode(ice.MulticastDNSModeDisabled)
 	se.SetNetworkTypes([]webrtc.NetworkType{webrtc.NetworkTypeUDP4})
 	se.SetIncludeLoopbackCandidate(true)
 	se.SetIPFilter(func(ip net.IP) bool { return ip.IsLoopback() })
 	se.SetICEUDPMux(c.mux)
-	// pion's own lines (a closed socket after a client vanishes, mostly) would fill a long run's log
-	quiet := logging.NewDefaultLoggerFactory()
-	quiet.DefaultLogLevel = logging.LogLevelDisabled
 	se.LoggerFactory = quiet
 	fail := func(err error) (*Client, string, error) {
 		c.Close()

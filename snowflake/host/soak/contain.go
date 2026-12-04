@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"math/rand/v2"
 	"net"
+	"net/netip"
 	"os"
 	"strings"
 	"time"
@@ -249,9 +250,48 @@ func provedContained() (string, error) {
 	}
 	// UDP is not tried: Windows drops a refused datagram without telling the sender, so a send
 	// would show nothing either way (docs\dev\soak.md)
-	if c, err := net.DialTimeout("tcp6", "[2001:db8::1]:443", 10*time.Second); err == nil {
+	proof := "in an AppContainer with 0 capabilities; Windows refused TCP to 192.0.2.1 itself (WSAEACCES, nothing sent)"
+	// IPv6: refused the same way, or, on a PC without an IPv6 route, failed before anything
+	// could be sent; then the container's IPv6 filter is not tried, and the proof says so
+	c, err := net.DialTimeout("tcp6", "[2001:db8::1]:443", 10*time.Second)
+	switch {
+	case err == nil:
 		c.Close()
 		return "", errors.New("TCP to 2001:db8::1 connected")
+	case errors.Is(err, windows.WSAEACCES):
+		return proof + " and TCP to 2001:db8::1 (WSAEACCES)", nil
+	case errors.Is(err, windows.WSAENETUNREACH) || errors.Is(err, windows.WSAEHOSTUNREACH):
+		route, rerr := routeTo(netip.MustParseAddr("2001:db8::1"))
+		if rerr != nil {
+			return "", fmt.Errorf("TCP to 2001:db8::1 failed (%w), and the route to it cannot be read: %v", err, rerr)
+		}
+		if route {
+			return "", fmt.Errorf("TCP to 2001:db8::1 was not refused by Windows, and this PC has a route to it: %w", err)
+		}
+		name := "WSAENETUNREACH"
+		if errors.Is(err, windows.WSAEHOSTUNREACH) {
+			name = "WSAEHOSTUNREACH"
+		}
+		return proof + "; this PC has no IPv6 route to 2001:db8::1 (GetBestRoute2 found none, and TCP to it failed with " + name +
+			"), so nothing could be sent to it, but the container's IPv6 filter was not tried", nil
 	}
-	return "in an AppContainer with 0 capabilities; Windows refused TCP to 192.0.2.1 itself (WSAEACCES, nothing sent) and TCP to 2001:db8::1", nil
+	return "", fmt.Errorf("TCP to 2001:db8::1 was not refused by Windows: %w", err)
+}
+
+var procGetBestRoute2 = iphlpapi.NewProc("GetBestRoute2") // iphlpapi: watch.go
+
+// routeTo reports whether Windows has a route to an IPv6 address. Without one a connection to
+// it fails on this PC, before any packet is sent.
+func routeTo(ip netip.Addr) (bool, error) {
+	dst := windows.RawSockaddrInet6{Family: windows.AF_INET6, Addr: ip.As16()}
+	var row windows.MibIpForwardRow2
+	var src windows.RawSockaddrInet
+	r, _, _ := procGetBestRoute2.Call(0, 0, 0, uintptr(unsafe.Pointer(&dst)), 0, uintptr(unsafe.Pointer(&row)), uintptr(unsafe.Pointer(&src)))
+	switch windows.Errno(r) {
+	case 0:
+		return true, nil
+	case windows.ERROR_NETWORK_UNREACHABLE, windows.ERROR_HOST_UNREACHABLE:
+		return false, nil
+	}
+	return false, fmt.Errorf("GetBestRoute2: %w", windows.Errno(r))
 }

@@ -18,11 +18,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// series makes readings every minute for hours, of one process, with a value per minute.
+// series makes readings every minute for hours, of one process, with a value per minute. As in a
+// run, the process starts at 0, the first reading is a minute later and the last at the end.
 func series(hours float64, value func(minute int, rng *rand.Rand) float64) []reading {
 	rng := rand.New(rand.NewPCG(1, 2))
 	var rows []reading
-	for m := 0; float64(m) <= hours*60; m++ {
+	for m := 1; float64(m) <= hours*60; m++ {
 		rows = append(rows, reading{seconds: float64(m * 60), start: 1, v: map[string]float64{"handles": value(m, rng)}})
 	}
 	return rows
@@ -31,7 +32,7 @@ func series(hours float64, value func(minute int, rng *rand.Rand) float64) []rea
 var handleLimit = limits[4]
 
 func judgeSeries(rows []reading) trend {
-	hours, low := floors(rows, "handles", time.Hour, time.Hour)
+	hours, low := floors(rows, "handles", 0, time.Hour, time.Hour)
 	return judge(hours, low, handleLimit)
 }
 
@@ -89,14 +90,58 @@ func TestCheckerTooShort(t *testing.T) {
 	}
 }
 
-// A process started again is judged on its own: the restart's drop is not a fall, and its first
-// hour is left out.
+// Seven hours is the shortest run with a verdict, as docs\dev\soak.md says: hours 1 to 7 are its
+// six blocks.
+func TestCheckerSevenHoursGiveAVerdict(t *testing.T) {
+	s := settings{People: 10, Profile: "busy", Cycle: time.Hour, Every: time.Minute}
+	flat := func(int, *rand.Rand) float64 { return 300 }
+	var b strings.Builder
+	if tr := judgeSeries(series(7, flat)); tr.blocks != minBlocks {
+		t.Fatalf("seven hours gave %d blocks, want %d", tr.blocks, minBlocks)
+	}
+	if code := report(&b, s, series(7, flat), checkOptions{Settle: time.Hour, Block: time.Hour}); code != exitSteady {
+		t.Fatalf("seven flat hours gave %d:\n%s", code, b.String())
+	}
+	b.Reset()
+	if code := report(&b, s, series(6.9, flat), checkOptions{Settle: time.Hour, Block: time.Hour}); code != exitTooShort {
+		t.Fatalf("6.9 flat hours gave %d:\n%s", code, b.String())
+	}
+}
+
+// The first hour is left out and part blocks are not counted.
 func TestCheckerFloorsSkipSettleAndPartBlocks(t *testing.T) {
 	rows := series(3.5, func(m int, _ *rand.Rand) float64 { return float64(m) })
-	hours, low := floors(rows, "handles", time.Hour, time.Hour)
+	hours, low := floors(rows, "handles", 0, time.Hour, time.Hour)
 	// blocks 1 and 2 are whole and after the first hour; block 3 is half
 	if fmt.Sprint(hours, low) != "[1.5 2.5] [60 120]" {
 		t.Fatalf("hours %v, floors %v", hours, low)
+	}
+}
+
+// A process started again is judged on its own: the restart's drop is not a fall, and its first
+// hour, from its first reading, is left out.
+func TestCheckerProcessStartedAgain(t *testing.T) {
+	rows := series(10, func(m int, _ *rand.Rand) float64 { return float64(m) })
+	for i := range rows {
+		if rows[i].seconds > 5000 {
+			rows[i].start = 2
+		}
+	}
+	rows[0].start = 0 // a first reading without the program does not move the run's start
+	rows = append([]reading{{seconds: 0}}, rows...)
+	starts, began := byProcess(rows)
+	if len(starts[1]) != 82 || len(starts[2]) != 517 || began[1] != 120 || began[2] != 5040 {
+		t.Fatalf("processes %d and %d readings, began %v", len(starts[1]), len(starts[2]), began)
+	}
+	rows = rows[1:]
+	rows[0].start = 1
+	starts, began = byProcess(rows)
+	if began[1] != 0 || began[2] != 5040 {
+		t.Fatalf("began %v", began)
+	}
+	// 5040 + 3600 = 8640: block 2 begins before it, block 3 (10800) is the first after
+	if hours, _ := floors(starts[2], "handles", began[2], time.Hour, time.Hour); len(hours) != 7 || hours[0] != 3.5 {
+		t.Fatalf("process 2: blocks at %v", hours)
 	}
 }
 
@@ -192,6 +237,28 @@ func TestParseTCP(t *testing.T) {
 	listenAll := tcpRow{state: tcpListen, local: netip.MustParseAddr("0.0.0.0")}
 	if !listenAll.outside() {
 		t.Error("listening on every address passed as loopback")
+	}
+}
+
+// The program is started again after the service's failure actions' delays.
+func TestRestartDelayFollowsFailureActions(t *testing.T) {
+	var p program
+	at := time.Date(2026, 12, 4, 0, 0, 0, 0, time.UTC)
+	var got []time.Duration
+	for _, after := range []time.Duration{0, time.Hour, time.Hour, 23 * time.Hour, 24*time.Hour + time.Second, time.Hour} {
+		at = at.Add(after)
+		got = append(got, p.restartDelay(at))
+	}
+	// the fourth failure is within a day of the third; the fifth comes after a day without one
+	if fmt.Sprint(got) != "[1m0s 1m0s 5m0s 5m0s 1m0s 1m0s]" {
+		t.Fatalf("delays %v", got)
+	}
+}
+
+// The container's proof asks Windows for a route before it says that nothing could be sent.
+func TestRouteToLoopback(t *testing.T) {
+	if route, err := routeTo(netip.MustParseAddr("::1")); err != nil || !route {
+		t.Fatalf("no route to ::1: %v", err)
 	}
 }
 

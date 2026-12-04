@@ -9,7 +9,7 @@
 // what its numbers mean: docs\dev\soak.md.
 //
 //	soak run   -out <new folder> -exe <midway-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]
-//	soak check <folder>
+//	soak check [-settle 1h] [-block 0] <folder>
 //	soak forget <folder>     (after a run that was killed)
 //
 // "run" copies the program and itself into the folder and starts itself there again as "inside",
@@ -82,7 +82,9 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: soak run -out <folder> -exe <midway-snowflake.exe> -sums <SHA256SUMS> [options]\n       soak check <folder>")
+	fmt.Fprintln(os.Stderr, "usage: soak run -out <folder> -exe <midway-snowflake.exe> -sums <SHA256SUMS> [options]\n"+
+		"       soak check [-settle 1h] [-block 0] <folder>\n"+
+		"       soak forget <folder>     (after a run that was killed)")
 	os.Exit(exitInvalid)
 }
 

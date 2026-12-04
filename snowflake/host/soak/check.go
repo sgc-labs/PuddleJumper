@@ -24,9 +24,12 @@ import (
 // program whose numbers go up and down all the time with the people connected and with Go's
 // garbage collector. The method, for each number and each process the program ran as:
 //
-//  1. The first hour of the process is left out (-settle).
-//  2. What is left is cut into whole cycles (one hour as shipped), so that every block holds the
-//     same mix of busy, quiet, silent and down. A block counts with at least three readings.
+//  1. The first hour of the process is left out (-settle), counted from the run's start for the
+//     process the run began with (the harness starts it before the first reading) and from its
+//     first reading for one started again.
+//  2. What is left is cut into whole cycles (one hour as shipped), counted from the run's start,
+//     so that every block holds the same mix of busy, quiet, silent and down. A block counts
+//     with at least three readings.
 //  3. A block's value is its floor: the lowest reading in it. People and uncollected garbage
 //     lift a reading; what has leaked is still there at the lowest one.
 //  4. The trend over the floors is the Theil-Sen slope (the median of the slopes between every
@@ -38,8 +41,10 @@ import (
 //     time measured is at least the number's smallest rise (so that a short run is not judged
 //     by noise made large by a day's worth).
 //
-// Six blocks are needed, so with the shipped settings a verdict takes seven hours; anything
-// shorter is "too short to say", never "steady".
+// Six blocks are needed, so with the shipped settings a verdict takes seven hours of one process
+// (hours 1 to 7 are the blocks; the last reading is taken at the end, -for after the start);
+// anything shorter is "too short to say", never "steady". A process started again during the
+// run is judged from the first whole cycle that begins an hour or more after its first reading.
 
 const (
 	exitSteady   = 0
@@ -133,14 +138,15 @@ func readSamples(r io.Reader) ([]reading, error) {
 	}
 }
 
-// floors returns the lowest reading of a column in each whole block after settle, with the
-// block's middle in hours since the run's start.
-func floors(rows []reading, column string, settle, block time.Duration) (hours, low []float64) {
+// floors returns the lowest reading of a column in each whole block that begins settle or more
+// after began (the process's start, in seconds since the run's start), with the block's middle
+// in hours since the run's start.
+func floors(rows []reading, column string, began float64, settle, block time.Duration) (hours, low []float64) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
 	b := block.Seconds()
-	from := rows[0].seconds + settle.Seconds()
+	from := began + settle.Seconds()
 	last := rows[len(rows)-1].seconds
 	type acc struct {
 		n   int
@@ -382,12 +388,7 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 			fmt.Fprintf(b, "People at once while %s: median %.0f, at most %.0f (%d readings).\n", p, median(v), slices.Max(v), len(v))
 		}
 	}
-	starts := map[int][]reading{}
-	for _, r := range rows {
-		if r.start > 0 {
-			starts[r.start] = append(starts[r.start], r)
-		}
-	}
+	starts, began := byProcess(rows)
 	var order []int
 	for k := range starts {
 		order = append(order, k)
@@ -410,7 +411,7 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 				fmt.Fprintf(b, "%-15s no readings\n", l.label)
 				continue
 			}
-			hours, low := floors(seg, l.column, o.Settle, o.Block)
+			hours, low := floors(seg, l.column, began[k], o.Settle, o.Block)
 			t := judge(hours, low, l)
 			if len(hours) > 0 {
 				longest = max(longest, hours[len(hours)-1]-hours[0]+o.Block.Hours())
@@ -441,6 +442,24 @@ func report(b *strings.Builder, s settings, rows []reading, o checkOptions) int 
 		return exitClimbing
 	}
 	return exitSteady
+}
+
+// byProcess splits the readings by the process they are from, and says when each process
+// started, in seconds since the run's start: the one of the run's first reading at the start
+// (0: the harness starts it before the first reading, which comes one -every later), one
+// started again at its first reading, which is no earlier than it started.
+func byProcess(rows []reading) (starts map[int][]reading, began map[int]float64) {
+	starts, began = map[int][]reading{}, map[int]float64{}
+	for i, r := range rows {
+		if r.start <= 0 {
+			continue
+		}
+		if _, seen := starts[r.start]; !seen && i > 0 {
+			began[r.start] = r.seconds
+		}
+		starts[r.start] = append(starts[r.start], r)
+	}
+	return starts, began
 }
 
 // trialHours is the least time judged, after the first hour, for a verdict.

@@ -84,8 +84,8 @@ func phaseAt(profile string, cycle, t time.Duration) string {
 
 // ---- the program under test ----
 
-// program is the running midway-snowflake.exe, which is started again as Windows' service
-// manager would when it asks for that (code 3) or ends on its own.
+// program is the running midway-snowflake.exe, which is started again when it ends without being
+// asked to, after the delays the service's failure actions give (restartDelay).
 type program struct {
 	exe, conf, dir string
 	events         *events
@@ -98,6 +98,8 @@ type program struct {
 	stopping bool
 
 	starts, recycles, unexpected int
+	failures                     int       // the service manager's count (restartDelay)
+	lastFailure                  time.Time // and when it last counted one
 }
 
 const recycleCode = 3 // host.go, exitRecycle
@@ -151,12 +153,18 @@ func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
 	p.mu.Unlock()
 	p.events.add("program ended, process %d, code %d, asked to stop: %v", cmd.Process.Pid, code, stopping)
 	close(done)
-	// as the service's failure actions would: at once after the designed recycle, else after a minute
-	wait := time.Minute
-	if code == recycleCode {
-		wait = 5 * time.Second
+	if stopping {
+		return
 	}
-	for ; !stopping; wait = time.Minute {
+	// started again after the delay the service's failure actions give. An end with code 0 is
+	// no failure to the service manager, which would leave the service stopped; it is started
+	// again after a minute all the same, so that the run goes on (it is not valid anyway). A
+	// start that fails is tried again each minute.
+	wait := time.Minute
+	if code != 0 {
+		wait = p.restartDelay(time.Now())
+	}
+	for ; ; wait = time.Minute {
 		time.Sleep(wait)
 		p.mu.Lock()
 		stopping = p.stopping
@@ -170,6 +178,29 @@ func (p *program) wait(cmd *exec.Cmd, h windows.Handle, done chan struct{}) {
 		}
 		p.events.add("program could not be started again: %v", err)
 	}
+}
+
+// The service's failure actions, as Puddle Jumper and Snowflake-Setup.ps1 set them
+// (SnowflakeServiceCommands.FailureActions): restart after a minute, after a minute again, then
+// after five minutes; the count of failures goes back to 0 after a day without one. With
+// failureflag 1 the service manager counts every end with a code other than 0 as a failure, the
+// designed recycle (code 3, service_windows.go) included.
+var (
+	restartDelays = []time.Duration{time.Minute, time.Minute, 5 * time.Minute}
+	failuresReset = 24 * time.Hour
+)
+
+// restartDelay counts a failure at now and returns how long the service manager would wait
+// before starting the program again.
+func (p *program) restartDelay(now time.Time) time.Duration {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if now.Sub(p.lastFailure) > failuresReset {
+		p.failures = 0
+	}
+	p.failures++
+	p.lastFailure = now
+	return restartDelays[min(p.failures, len(restartDelays))-1]
 }
 
 // stop asks the program to stop and reports whether it did.
@@ -262,7 +293,8 @@ func (d *driver) setPhase(p string) {
 	}
 }
 
-// raise brings the servers back; a port another program took meanwhile is tried again each second.
+// raise brings the servers back; a port another program took meanwhile is tried again at each
+// tick of the run's loop, every 250 ms.
 func (d *driver) raise() {
 	err := errors.Join(d.broker.Up(), d.relay.Up())
 	switch {

@@ -25,7 +25,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out D:\s
 | `-Out` | (needed) | A new or empty folder for the results. |
 | `-People` | 10 | The program's `Capacity`; the harness keeps two more people than that trying, so someone is always waiting. |
 | `-Hours` | 72 | How long. |
-| `-Profile` | `mixed` | `mixed`: each cycle is busy for 8 twelfths, then quiet, silent and down (below). `busy`, `quiet` (days with nobody), `silent` (a broker that takes every request and answers none) and `flapping` (the network goes and comes back all the time, a quarter of the cycle each way) hold one condition for the whole run. `quiet` and `silent` start with a twelfth of the cycle that is quiet, and `flapping` with one that is busy, so that the program has started first. |
+| `-Profile` | `mixed` | `mixed`: each cycle is busy for 9 twelfths, quiet for one, silent for one, and down and up by turns for one (below). `busy`, `quiet` (days with nobody), `silent` (a broker that takes every request and answers none) and `flapping` (the network goes and comes back all the time, a quarter of the cycle each way) hold one condition for the whole run. `quiet` and `silent` start with a twelfth of the cycle that is quiet, and `flapping` with one that is busy, so that the program has started first. |
 | `-Cycle` | `60m` | One round of the mixed profile; also the checker's block. |
 | `-Every` | `1m` | How often a row is written. |
 | `-Exe` | `snowflake\midway-snowflake.exe` | Another copy, for example one taken out of the installer. It must still match `snowflake\SHA256SUMS`. |
@@ -57,14 +57,14 @@ Each person's offer claims to come from a documentation address (198.51.100.x, R
 | `soak.log` | The harness's own output. |
 | `program\data` | The program's own `snowflake.log`, `crash.log` and `state.json`, as a person's PC would have them. |
 
-The program is started again when it ends, as the service manager would: at once (5 s) after code 3, its designed recycle, and after a minute for anything else, which also makes the run not valid. Each start is judged on its own.
+The program is started again when it ends without being asked to, after the delays of the service's failure actions as Puddle Jumper sets them (`SnowflakeServiceCommands.FailureActions`): a minute, a minute again, then five minutes, with the count going back to 0 after a day without a failure. The service manager counts every end with a code other than 0 as a failure, code 3 (the designed recycle) included. An end with code 0 is not a failure to the service manager, which would leave the service stopped; the harness starts it again after a minute so that the run goes on. Any end other than code 3 makes the run not valid. While the program is down no numbers are read. Each start is judged on its own.
 
 ## How the checker decides
 
 The question is whether anything climbs steadily after the first hour, when every number swings with the people connected and with Go's garbage collector. For each of private bytes, working set, Go heap, goroutines, handles and threads, and for each process the program ran as:
 
-1. The first hour of the process is left out.
-2. The rest is cut into whole cycles, so that every block has the same mix of busy, quiet, silent and down. A block counts with three readings or more.
+1. The first hour of the process is left out. For the process the run began with it is counted from the run's start (the harness starts the program before its first reading, which comes one `-Every` later); for one started again, from its first reading.
+2. The rest is cut into whole cycles, counted from the run's start, so that every block has the same mix of busy, quiet, silent and down. A block counts with three readings or more.
 3. A block's value is its floor, the lowest reading in it. People and garbage not yet collected lift a reading; what has leaked is still there at the lowest one.
 4. The trend over the floors is the Theil-Sen slope (the median of the slopes between every two blocks), which one odd block cannot move.
 5. A number climbs when all of these hold: the Mann-Kendall test finds the floors rising (z at least 2.33, about 1 chance in 100 if they were in random order); the slope is at least the number's limit a day; the slope over the later half of the blocks is at least half of that, so that a step that happened once and then stayed is not a climb; and the rise over the time measured is at least the number's smallest rise.
@@ -78,9 +78,9 @@ The question is whether anything climbs steadily after the first hour, when ever
 | Handles | 24 | 8 |
 | Threads | 6 | 3 |
 
-Six blocks are needed, so a verdict takes seven hours with the shipped settings; anything shorter is "too short to say", never "steady". The limits are a leak of one handle or goroutine an hour, and about 15 MB of memory over three days. `-Settle` and the run's `-Cycle` shorten everything for a trial of the harness (below). A trial is never a verdict: when less than the first hour is left out, or less than six hours are judged, the report shows what each row would say, then calls it a trial, and the exit code is 2 whatever the rows say.
+Six blocks are needed, so a verdict takes seven hours with the shipped settings: hours 1 to 7 of the run are the six blocks, and the last reading is taken at the end. Anything shorter is "too short to say", never "steady". A process started again during the run is judged from the first whole cycle that begins an hour or more after its first reading, so it needs seven to eight hours of its own for a verdict; a 72-hour run without a restart has 71 blocks. The limits are a leak of one handle or goroutine an hour, and about 15 MB of memory over three days. `-Settle` and the run's `-Cycle` shorten everything for a trial of the harness (below). A trial is never a verdict: when less than the first hour is left out, or less than six hours are judged, the report shows what each row would say, then calls it a trial, and the exit code is 2 whatever the rows say.
 
-The method's own tests are `soak_test.go`: steady swinging numbers, a leak of 1.1 handles an hour under the swing (found), half the limit (let through), a one-time step (not a climb), a staircase (a climb), and too short.
+The method's own tests are `soak_test.go`: steady swinging numbers over 72 hours (71 blocks), a leak of 1.1 handles an hour under the swing (found), half the limit (let through), a one-time step (not a climb), a staircase (a climb), too short (6.9 hours), seven hours (a verdict), and a process started again (its first hour left out from its first reading).
 
 ## Nothing reaches the internet
 
@@ -92,7 +92,7 @@ How each address is set:
 
 The checks:
 
-- **The container.** The harness starts itself, and so the program, in a Windows AppContainer with no capabilities. Windows' own filters then refuse that container every address but loopback, for TCP and UDP, whatever the program asks for. Before anything runs, the harness checks its token (an AppContainer, 0 capabilities) and that Windows refuses it a TCP connection to 192.0.2.1 with WSAEACCES (refused on this PC, nothing sent) and to 2001:db8::1; if not, it stops. Both are documentation addresses, nobody's.
+- **The container.** The harness starts itself, and so the program, in a Windows AppContainer with no capabilities. Windows' own filters then refuse that container every address but loopback, for TCP and UDP, whatever the program asks for. Before anything runs, the harness checks its token (an AppContainer, 0 capabilities) and that Windows refuses it a TCP connection to 192.0.2.1 with WSAEACCES (refused on this PC, nothing sent); if not, it stops. It then tries TCP to 2001:db8::1 and goes on only when Windows refuses that with WSAEACCES too, or when the connection fails with WSAENETUNREACH or WSAEHOSTUNREACH and Windows has no route to that address (`GetBestRoute2`): then nothing could be sent to it, but the container's IPv6 filter was not tried, and the proof in `events.csv` and `inside.json` says so. On a PC with no global IPv6 route, such as the one the trials below ran on, it is the second. Both are documentation addresses, nobody's.
 - **The watch.** Once a second, from outside the container, the harness reads Windows' TCP tables for every process in it and counts any connection or listening port that is not on loopback. `check.txt` and `network.json` say how many rows were seen and how many were not loopback; any is a fault.
 
 What these do not prove: Windows drops a refused UDP datagram without telling the sender, and the tables have no UDP destinations, so UDP to another address is stopped by the container but not observed. Seeing it would need a packet capture or kernel tracing, which need an administrator. A TCP connection shorter than a second can fall between two looks; the container still stops it. The program also binds UDP sockets on the PC's own addresses (WebRTC gathers every interface); the watch lists them as "one of this PC's" without the address.
@@ -106,14 +106,14 @@ What these do not prove: Windows drops a refused UDP datagram without telling th
 
 ## Runs so far
 
-None yet is a soak: the runs of days at 10 and 50 people, and the quiet, silent and flapping ones, are still to do. The first runs, of 20 minutes, were trials of the harness on 4 Dec 2026, on the program `943a34ad...` (the pinned build), with a cycle of 2m30s and a reading every 15 s so that each phase came round eight times. On those settings the checker can only give a trial's reading (`-Settle 2m30s`): the floors of six blocks of 2m30s, not hours.
+None yet is a soak: the runs of days at 10 and 50 people, and the quiet, silent and flapping ones, are still to do. The first runs, of 20 minutes, were trials of the harness on 4 Dec 2026, on the program `943a34ad...` (the pinned build), with a cycle of 2m30s and a reading every 15 s so that each phase came round eight times. On those settings the checker can only give a trial's reading (`-Settle 2m30s`): the floors of seven blocks of 2m30s, not hours. The floors below are from the checker as it is now. (The 10- and 50-person mixed runs' `inside.json` was written by an earlier build of the harness, which wrote `ran` as a number, so checking them again also reports that file as unreadable.)
 
-| Run | People at once while busy (median, most) | Connections | Private MB, floors of the 6 blocks, first and last | Handles, same | Goroutines, same | Threads, same | Off loopback | Program ended by itself |
+| Run | People at once while busy (median, most) | Connections | Private MB, floors of the 7 blocks, first and last | Handles, same | Goroutines, same | Threads, same | Off loopback | Program ended by itself |
 |---|---|---|---|---|---|---|---|---|
-| 10 people, mixed | 9, 10 | 319 | 114.5, 115.2 | 368, 422 (z 2.49: "climbs" on trial settings) | 13, 43 | 30, 34 | 0 of 22,450 TCP rows | no |
-| 50 people, mixed | 21, 42 | 820 | 141.6, 132.3 | 944, 1,034 (z 1.50) | 124, 127 | 70, 91 | 0 of 45,867 | no |
-| 50 people, busy | 47, 50 | 897 | 175.4, 174.3 | 1,221, 1,173 | 1,966, 1,877 | 31, 32 | 0 of 114,246 | no |
+| 10 people, mixed | 9, 10 | 319 | 113.5, 115.2 | 407, 422 (z 1.37) | 74, 43 | 31, 34 | 0 of 22,450 TCP rows | no |
+| 50 people, mixed | 21, 42 | 820 | 132.3, 132.3 | 721, 1,034 (z 2.10) | 133, 127 | 39, 91 (z 2.58: "climbs" on trial settings) | 0 of 45,867 | no |
+| 50 people, busy | 47, 50 | 897 | 176.2, 174.3 | 1,216, 1,173 | 1,944, 1,877 | 31, 32 | 0 of 114,246 | no |
 
 What they show: the harness runs the pinned program in the container, the program served 300 to 900 connections in 20 minutes without a crash, a recycle or a reading lost, and stopped cleanly when asked; Windows' tables never showed a TCP connection or listening port off loopback, and the people's sockets never had a packet to refuse. At 50 people the mixed cycle of 2m30s never filled up (a median of 21): the program takes at most one new person a second (the test broker asks for a poll every second, the library's shortest interval), and each quiet or down twelfth empties it. With the shipped cycle of an hour each busy stretch lasts 5 to 20 minutes, and the busy 50-person run had a median of 47 at once and at most 50.
 
-What they do not show: anything about days. The handle floor of the 10-person run rose from 368 to 422 in 15 minutes, which the checker's rule calls a climb; threads rose from 30 to 34 at the same time (Go keeps every thread it starts, each with a few handles), and the 50-person busy run's floor did not rise. It is a lead for the long runs, not a finding.
+What they do not show: anything about days. The thread floor of the 50-person mixed run rose from 39 to 91 in the 17.5 minutes judged, which the checker's rule calls a climb, and its handle floor rose from 721 to 1,034 at the same time (Go keeps every thread it starts, each with a few handles); the 10-person run's floors rose less, and the 50-person busy run's did not rise. Threads that Go starts while the program fills up for the first time and then keeps would look the same; it is a lead for the long runs, not a finding.

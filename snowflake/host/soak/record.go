@@ -166,9 +166,13 @@ func (r *recorder) sample() {
 				problems = append(problems, series+" is not on the page")
 			}
 		}
-		in, _ := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="in"}`], 64)
-		out, _ := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="out"}`], 64)
-		set("month_kb", int64(in+out))
+		in, errIn := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="in"}`], 64)
+		out, errOut := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="out"}`], 64)
+		if errIn == nil && errOut == nil {
+			set("month_kb", int64(in+out))
+		} else {
+			problems = append(problems, "midway_snowflake_month_kb is not on the page")
+		}
 	}
 	set("people_harness", d.n.now.Load())
 	set("connected_total", d.n.connected.Load())
