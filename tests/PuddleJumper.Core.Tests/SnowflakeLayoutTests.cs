@@ -49,11 +49,10 @@ public sealed class SnowflakeLayoutTests
     public void ALineNamingPuddleJumperInAMarkerThatIsNotThisServicesProvesNothing(string? text) =>
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "MidwaySnowflake"));
 
-    [Fact]
+    [WithMidwaysScriptFact]
     public void TheMarkerMidwaysScriptWritesIsThisServicesButNeverProvesPuddleJumper()
     {
         string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
-        if (!File.Exists(script)) { return; }   // Midway's script is not in the checkout once the apps are split
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'midway-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
         Assert.True(m.Success);
         string written = m.Groups[1].Value.Replace("$Service", "MidwaySnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
@@ -111,5 +110,14 @@ public sealed class SnowflakeLayoutTests
     {
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.Marker(service, DateTime.UtcNow, Sha));
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.MarkerIsFor("x", service));
+    }
+
+    // Midway's script is not in the checkout once the apps are split: the test then shows as skipped, never as a pass that checked nothing.
+    private sealed class WithMidwaysScriptFactAttribute : FactAttribute
+    {
+        public WithMidwaysScriptFactAttribute()
+        {
+            if (!File.Exists(Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1"))) { Skip = @"Midway's tools\Snowflake-Setup.ps1 is not in this checkout (the apps are split)"; }
+        }
     }
 }
