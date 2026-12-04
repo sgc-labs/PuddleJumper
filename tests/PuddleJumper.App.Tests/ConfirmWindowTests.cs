@@ -363,6 +363,7 @@ internal static class ConfirmCopies
         Ask("Changed number of people", CapacityWarning(), "Save the change", "Do not save"),
         Ask("Tor bridge warning", MainWindow.TorQuestion(TorWarning("BridgeRelay 1")), MainWindow.TorYes, MainWindow.TorNo),
         Ask("Tor unreadable warning", MainWindow.TorQuestion(TorWarning(null)), MainWindow.TorYes, MainWindow.TorNo),
+        Ask("Tor could not be checked warning", MainWindow.TorQuestion(TorOnPc.CouldNotCheckWarning), MainWindow.TorYes, MainWindow.TorNo),
     ];
 
     /// <summary>The words of each question.</summary>

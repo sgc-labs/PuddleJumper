@@ -76,6 +76,17 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void TheWarningForServicesThatCouldNotBeLookedAtDoesNotSayTorIsHereAndKeepsTheAdvice()
+    {
+        Assert.NotEqual(TorOnPc.UnreadableWarning, TorOnPc.CouldNotCheckWarning);
+        Assert.DoesNotContain("Tor is set up", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
+        Assert.Contains("cannot tell whether Tor is here", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
+        Assert.Contains("We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain("relay", TorOnPc.CouldNotCheckWarning, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("bridge", TorOnPc.CouldNotCheckWarning, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]

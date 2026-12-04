@@ -127,6 +127,17 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
+    /// Settings does not close under its own question (issue #311): the question is a window that belongs to it, and a question left without the window it was asked in
+    /// is never answered, so the main window would wait for Settings for good. The question is answered first, and Settings can be closed after that.
+    /// </summary>
+    /// <param name="e">What the closing may be stopped with.</param>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (ModalOwner.IsHeld(this)) { e.Cancel = true; }
+    }
+
+    /// <summary>
     /// Whether "Pause on battery" is shown: only when Windows reports a battery (or cannot say). Hiding it changes nothing that is saved: the switch keeps what it was set to, and a save that
     /// changes other settings sends nothing about it unless the person changed it (they cannot while it is hidden).
     /// </summary>
@@ -334,12 +345,13 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// Says what a run of the helper that did not finish came to, in the strip above the footer: that permission was not given (the progress window just
-    /// closes then), or the sentence the run ended with, which the progress window shows too but which is gone once it is closed.
+    /// closes then), or the short line the progress window shows for how the run ended (<see cref="ElevatedProgressModel.FailureLine"/>), which is gone from the screen once that
+    /// window is closed.
     /// </summary>
     private void SayNotDone(ElevatedOutcome outcome)
     {
         if (outcome.Declined) { Say(PermissionNotGiven, isProblem: false); }
-        else { Say(string.IsNullOrWhiteSpace(outcome.Result.Reason) ? ElevatedRunner.CouldNotGoAhead : outcome.Result.Reason, isProblem: true); }
+        else { Say(ElevatedProgressModel.FailureLine(outcome.Result), isProblem: true); }
     }
 
     /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue #225); a test swaps it for a fake.</summary>
@@ -434,10 +446,18 @@ public partial class SettingsWindow : Window
         if (offer)
         {
             bool repair = state == SharingProgramState.NeedsRepair;
-            LiveRegion.Say(AUpdateText, repair ? SharingRepairText : SharingUpdateText);
+            string text = repair ? SharingRepairText : SharingUpdateText;
+            // what the window opens with is read with it, not announced over it (as the country lists are, issue #245); a change after that is a change and is announced
+            if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
+            else { AUpdateText.Text = text; }
             AutomationProperties.SetHelpText(AUpdateNow, repair ? MainWindow.SharingRepairHelp : MainWindow.SharingUpdateHelp);   // the same words as the main window's button, so a repair is not described as an update
         }
+        else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
+        _sharingLooked = true;
     }
+
+    /// <summary>Whether the first look at the sharing program has been shown (as <see cref="_countriesShown"/> is for the country lists): what it found as the window opened is not announced, what it finds later is.</summary>
+    private bool _sharingLooked;
 
     private async Task UpdateSharingAsync()
     {

@@ -18,7 +18,8 @@ public sealed partial class SettingsWindowTests
 
     /// <summary>What a run of the helper came to: done, not done (the helper's sentence is "no"), or, when the probe says the person declined Windows' permission prompt, declined.</summary>
     private static ElevatedOutcome Result(Probe p, bool done) =>
-        p.Declined ? new ElevatedOutcome(new ElevatedResult(false, ElevatedLauncher.NothingChanged, Undone: true), Declined: true) : Outcome(done);
+        p.Declined ? new ElevatedOutcome(new ElevatedResult(false, ElevatedLauncher.NothingChanged, Undone: true), Declined: true)
+        : !done && p.Failure is { } failure ? new ElevatedOutcome(failure, Declined: false) : Outcome(done);
 
     /// <summary>A stand-in for the detector of issue #225: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
     private sealed class FakeProgram : IProgramReplaced
@@ -62,6 +63,9 @@ public sealed partial class SettingsWindowTests
         public bool Yes { get; set; } = true;
 
         public bool Closed { get; set; }
+
+        /// <summary>What a run of the helper that does not finish came to (null: the sentence "no", put back).</summary>
+        public ElevatedResult? Failure { get; set; }
 
         public bool SaveDone { get; set; } = true;
 

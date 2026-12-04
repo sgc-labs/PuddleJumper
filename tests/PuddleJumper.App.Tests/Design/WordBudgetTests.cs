@@ -426,6 +426,7 @@ public sealed class WordBudgetTests
         ["Changed number of people"] = (32, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
+        ["Tor could not be checked warning"] = (92, 0),
     };
 
     [Fact]
