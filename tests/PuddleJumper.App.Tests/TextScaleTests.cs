@@ -14,6 +14,7 @@ namespace PuddleJumper.App.Tests;
 /// once, while the app runs. The setting itself (what is read, how it is held, the watcher) is the library's, tested in Sgc.Shell.Tests.
 /// </summary>
 [Collection("TextScale")]
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class TextScaleTests
 {
     private static readonly Sgc.Core.SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
