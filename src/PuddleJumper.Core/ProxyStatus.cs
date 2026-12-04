@@ -21,7 +21,7 @@ public sealed class ProxyStatus
     /// <summary>
     /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
     /// starting (Windows started it itself, or the press found it so: sc.exe's 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
-    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray does not ask Windows itself, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
+    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows only whether the service is there (#282), not whether it is stopped, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
 
@@ -39,6 +39,8 @@ public sealed class ProxyStatus
     public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
+    private bool _pressing;
+    private ProxyView? _beforePress;
     private DateTimeOffset? _began;
     private bool _notInstalled;
     private bool _stopped;
@@ -72,7 +74,7 @@ public sealed class ProxyStatus
             return null;
         }
         bool inGrace = now - _began.Value < SignInGrace;
-        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled;
+        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_pressing;
         if (reading is null && !_everRead && unpressed && !_stopped && inGrace)
         {
             bool wasStopped = forWindow ? _windowShowsStopped : _trayShowsStopped;
@@ -96,13 +98,16 @@ public sealed class ProxyStatus
     private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself)
     {
         // Starting up for the grace after Start was accepted, and for longer while Windows says the service is up (starting or running) and so is only slow to answer (StartPatience).
+        // A press that Windows has not answered yet is starting up too (#288): what Windows said before it is about a service nobody had asked to start.
         bool starting = reading is null
-            && (now - _startPressed < StartGrace || (_startPressed > DateTimeOffset.MinValue && _serviceUp && now - _startPressed < StartPatience));
+            && (_pressing || now - _startPressed < StartGrace || (_startPressed > DateTimeOffset.MinValue && _serviceUp && now - _startPressed < StartPatience));
         // Started, accepted, and still no answer once the grace is over: it did not stay on.
         bool gone = reading is null && !starting && _startPressed > DateTimeOffset.MinValue;
         if (reading is not null)
         {
             _startPressed = DateTimeOffset.MinValue;
+            _pressing = false;   // it answered: what the press comes to no longer changes what is shown
+            _beforePress = null;
             _notInstalled = false;
             _stopped = false;
             _serviceUp = false;
@@ -135,9 +140,39 @@ public sealed class ProxyStatus
         return view;
     }
 
+    /// <summary>
+    /// Start was pressed and Windows has not answered the press yet (#288): "Starting up", with nothing offered, from the moment of the press, so neither the window nor
+    /// the tray says "Not running" while Windows is already starting the service. <see cref="NoteStartAccepted"/> or <see cref="NoteStartNotAccepted"/> ends it.
+    /// </summary>
+    /// <param name="at">When it was pressed.</param>
+    /// <returns>The view for now ("Starting up"), which is also <see cref="Current"/>.</returns>
+    public ProxyView NoteStartPressed(DateTimeOffset at)
+    {
+        _beforePress = Current;
+        _pressing = true;
+        return ShowCore(null, at, mayStartByItself: false);
+    }
+
+    /// <summary>
+    /// Windows did not accept a Start press (it refused, or the press failed): what was shown before the press is shown again, and <see cref="Changed"/> is raised with it. Does nothing when no
+    /// press is under way, or when the proxy answered while it was (that answer is what is shown).
+    /// </summary>
+    public void NoteStartNotAccepted()
+    {
+        if (!_pressing) { return; }
+        _pressing = false;
+        ProxyView? before = _beforePress;
+        _beforePress = null;
+        if (before is null) { return; }
+        Current = before;
+        Changed?.Invoke(before);
+    }
+
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
+        _pressing = false;
+        _beforePress = null;
         _startPressed = at;
         _notInstalled = false;
         _stopped = false;
@@ -146,6 +181,9 @@ public sealed class ProxyStatus
 
     /// <summary>Windows says there is no proxy on this PC: until a reading arrives, nothing is offered to start.</summary>
     public void NoteNotInstalled() => _notInstalled = true;
+
+    /// <summary>True once Windows has said there is no proxy on this PC, until a reading arrives or Start is accepted.</summary>
+    public bool IsNotInstalled => _notInstalled;
 
     /// <summary>
     /// Windows says the service is there and stopped (<paramref name="stopped"/> true), or there and not stopped (starting or running). Stopped means nothing is answering now, so the

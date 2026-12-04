@@ -81,6 +81,7 @@ public partial class MainWindow : Window
 
     private readonly System.ComponentModel.PropertyChangedEventHandler _look;
     private bool _focused;
+    private ProxyView? _shown;
 
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
@@ -115,6 +116,7 @@ public partial class MainWindow : Window
 
     internal void ApplyView(ProxyView view)
     {
+        _shown = view;
         SnowflakeReading? reading = view.Reading;
         SnowflakeSummary summary = view.Summary;
         DateTimeOffset taken = view.Taken;
@@ -248,10 +250,16 @@ public partial class MainWindow : Window
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = false;
+        ProxyView? before = _shown;
+        bool pressing = action == ControlAction.Start;
+        // Starting up from the press itself (#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
+        if (pressing) { ApplyView(_status.NoteStartPressed(Clock())); }
         try
         {
             ControlResult result = await RunAction(action, _closed);
-            if (action == ControlAction.Start && result == ControlResult.Done) { StartAccepted(DateTimeOffset.Now); }
+            if (pressing && result == ControlResult.Done) { StartAccepted(DateTimeOffset.Now); }
+            else if (pressing) { NotStarted(before); }
+            pressing = false;
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
@@ -263,10 +271,12 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
+            if (pressing) { NotStarted(before); pressing = false; }
             Note(SnowflakeServiceControl.Sentence(ControlResult.Failed));   // never an unhandled exception from a button
         }
         finally
         {
+            if (pressing) { _status.NoteStartNotAccepted(); }   // closed while it worked: the tray is not left saying "Starting up" for a press nobody saw end
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
@@ -585,6 +595,13 @@ public partial class MainWindow : Window
         Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
 
     internal void NoteStartPressed(DateTimeOffset at) => StartAccepted(at);
+
+    /// <summary>A Start press that Windows did not accept: "Starting up" goes, and what was shown before the press is shown again, before what the press came to is said.</summary>
+    private void NotStarted(ProxyView? before)
+    {
+        _status.NoteStartNotAccepted();
+        if (before is not null) { ApplyView(before); }
+    }
 
     /// <summary>Starting was accepted: "starting up" until it answers, and Windows is asked at the next poll whether the service is up, so a slow start is not taken for one that did not stay on.</summary>
     private void StartAccepted(DateTimeOffset at)

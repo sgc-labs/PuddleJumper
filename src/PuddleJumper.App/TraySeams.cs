@@ -73,6 +73,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="CanStartWithWindows">Whether Puddle Jumper knows where its own program is, so the choice can be offered at all (null: it can).</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
+/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>.</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -84,8 +85,12 @@ internal sealed record TrayParts(
     Action<bool> SetStartsWithWindows,
     TimeSpan Settle,
     Func<bool>? CanStartWithWindows = null,
-    Func<DateTimeOffset>? Now = null)
+    Func<DateTimeOffset>? Now = null,
+    Func<CancellationToken, Task<ControlResult>>? Probe = null)
 {
+    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers: the pace the window asks at (#282).</summary>
+    internal static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
+
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
 
@@ -105,7 +110,9 @@ internal sealed record TrayParts(
         startup.IsOn,
         on => startup.Set(on, exePath),
         TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
-        () => !string.IsNullOrWhiteSpace(exePath));   // no program path (it was started some odd way): nothing to point the sign-in entry at
+        () => !string.IsNullOrWhiteSpace(exePath),   // no program path (it was started some odd way): nothing to point the sign-in entry at
+        null,
+        cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel));
 }
 
 /// <summary>The tray as the app holds it: what it says, and its end.</summary>

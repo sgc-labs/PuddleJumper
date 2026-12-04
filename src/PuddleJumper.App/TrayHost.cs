@@ -30,6 +30,7 @@ internal sealed class TrayHost : ITrayHost
     private bool _startsWithWindows;
     private bool _asking;
     private bool _acting;
+    private DateTimeOffset _probedAt = DateTimeOffset.MinValue;
     private bool _disposed;
 
     /// <summary>Puts the icon in the tray and starts asking the proxy.</summary>
@@ -104,11 +105,15 @@ internal sealed class TrayHost : ITrayHost
         ControlAction offered = command switch { TrayCommand.Start => ControlAction.Start, TrayCommand.Pause => ControlAction.Pause, _ => ControlAction.Continue };
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
         _acting = true;
+        bool pressing = command == TrayCommand.Start;
+        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window (#288); raises Changed, which draws it
         try
         {
             CancellationToken stop = _stop.Token;
             ControlResult result = await _parts.Control(offered, stop);
-            if (command == TrayCommand.Start && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
+            if (pressing && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
+            else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
+            pressing = false;
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             Say(SnowflakeServiceControl.Sentence(result));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
@@ -124,6 +129,7 @@ internal sealed class TrayHost : ITrayHost
         }
         finally
         {
+            if (pressing) { _status.NoteStartNotAccepted(); }   // it failed or Puddle Jumper is closing: no "Starting up" for a press that was not accepted
             _acting = false;
         }
     }
@@ -140,6 +146,18 @@ internal sealed class TrayHost : ITrayHost
             catch (OperationCanceledException) { return; }
             catch (Exception) { /* a poll that fails in some unexpected way is no reading */ }
             if (_disposed) { return; }
+            if (reading is null && !_status.IsNotInstalled && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeEvery)
+            {
+                _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all? (#282)
+                ControlResult probed = ControlResult.Failed;
+                try { probed = await probe(_stop.Token); }
+                catch (OperationCanceledException) { return; }
+                catch (Exception) { /* not told: it stays as it was */ }
+                if (_disposed) { return; }
+                // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (#228): the tray,
+                // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
+                if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
+            }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }
         finally
