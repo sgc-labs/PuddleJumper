@@ -37,7 +37,7 @@ internal static class PjPublish
 /// <param name="ExeSha256">The SHA-256 the sums file names for the program.</param>
 /// <param name="NoticesSha256">The SHA-256 the sums file names for the licence file.</param>
 /// <param name="RealLauncher">True when the elevated launcher is the one src\Sgc.Launcher\build.ps1 made.</param>
-/// <param name="Real">True when these are snowflake\midway-snowflake.exe and its notices as snowflake\build.ps1 made them.</param>
+/// <param name="Real">True when these are snowflake\sgc-snowflake.exe and its notices as snowflake\build.ps1 made them.</param>
 internal sealed record ProxyInputs(string[] Args, string ExeSha256, string NoticesSha256, bool Real, bool RealLauncher, string[] LauncherArgs);
 
 /// <summary>
@@ -127,18 +127,18 @@ public sealed class PublishFixture : IDisposable
     {
         string[] launcher = MakeLauncher(scratch);
         bool real = launcher.Length == 0;
-        string exe = Repo.File("snowflake/midway-snowflake.exe"), notices = Repo.File("snowflake/THIRD-PARTY-NOTICES.txt"), sums = Repo.File("snowflake/SHA256SUMS");
+        string exe = Repo.File("snowflake/sgc-snowflake.exe"), notices = Repo.File("snowflake/THIRD-PARTY-NOTICES.txt"), sums = Repo.File("snowflake/SHA256SUMS");
         if (File.Exists(exe) && File.Exists(notices) && File.Exists(sums))
         {
-            return new ProxyInputs(launcher, Named(File.ReadAllLines(sums), "midway-snowflake.exe"), Named(File.ReadAllLines(sums), "THIRD-PARTY-NOTICES.txt"), Real: true, real, launcher);
+            return new ProxyInputs(launcher, Named(File.ReadAllLines(sums), "sgc-snowflake.exe"), Named(File.ReadAllLines(sums), "THIRD-PARTY-NOTICES.txt"), Real: true, real, launcher);
         }
         string folder = Path.Combine(scratch, "stand-in");
         Directory.CreateDirectory(folder);
-        string fakeExe = Path.Combine(folder, "midway-snowflake.exe"), fakeNotices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), fakeSums = Path.Combine(folder, "SHA256SUMS");
+        string fakeExe = Path.Combine(folder, "sgc-snowflake.exe"), fakeNotices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), fakeSums = Path.Combine(folder, "SHA256SUMS");
         File.WriteAllText(fakeExe, "not a program: a stand-in the publish test names in its own sums file");
         File.WriteAllText(fakeNotices, "not the notices: a stand-in");
         string exeSha = Sha256(fakeExe), noticesSha = Sha256(fakeNotices);
-        File.WriteAllText(fakeSums, $"{exeSha}  midway-snowflake.exe\n{noticesSha}  THIRD-PARTY-NOTICES.txt\n");
+        File.WriteAllText(fakeSums, $"{exeSha}  sgc-snowflake.exe\n{noticesSha}  THIRD-PARTY-NOTICES.txt\n");
         return new ProxyInputs([.. launcher, $"-p:PjSnowflakeExe={fakeExe}", $"-p:PjSnowflakeNotices={fakeNotices}", $"-p:PjSnowflakeSums={fakeSums}"], exeSha, noticesSha, Real: false, real, launcher);
     }
 
@@ -163,7 +163,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void TheInstallFolderHoldsTheAppItsHelperTheProxyProgramAndEveryLicence()
     {
         string layout = fixture.Shipped;
-        foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\midway-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
+        foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\sgc-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
         {
             Assert.True(File.Exists(Path.Combine(layout, file)), $"{file} is not in the publish folder; it holds: {string.Join(", ", Listing(layout))}");
         }
@@ -186,7 +186,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void TheProxyProgramShippedIsTheOneTheSumsFileNames()
     {
-        string shipped = PublishFixture.Sha256(Path.Combine(fixture.Shipped, "snowflake", "midway-snowflake.exe"));
+        string shipped = PublishFixture.Sha256(Path.Combine(fixture.Shipped, "snowflake", "sgc-snowflake.exe"));
         Assert.Equal(fixture.Inputs.ExeSha256, shipped);
         // where this checkout has built the real program, it is also the one setup will install
         if (fixture.Inputs.Real) { Assert.Equal(SnowflakeOperations.PinnedExeSha256, shipped); }
@@ -509,10 +509,10 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string folder = Path.Combine(fixture.Scratch, "wrong-program");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "midway-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
+        string exe = Path.Combine(folder, "sgc-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
         File.WriteAllText(exe, "a different program");
         File.WriteAllText(notices, "notices");
-        File.WriteAllText(sums, new string('a', 64) + "  midway-snowflake.exe\n" + PublishFixture.Sha256(notices) + "  THIRD-PARTY-NOTICES.txt\n");
+        File.WriteAllText(sums, new string('a', 64) + "  sgc-snowflake.exe\n" + PublishFixture.Sha256(notices) + "  THIRD-PARTY-NOTICES.txt\n");
         (DotnetResult result, string output) = fixture.PublishExpectingFailure("wrong-program-out", $"-p:PjSnowflakeExe={exe}", $"-p:PjSnowflakeNotices={notices}", $"-p:PjSnowflakeSums={sums}");
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("PJ0005", result.Output, StringComparison.Ordinal);
@@ -524,10 +524,10 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string folder = Path.Combine(fixture.Scratch, "wrong-notices");
         Directory.CreateDirectory(folder);
-        string exe = Path.Combine(folder, "midway-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
+        string exe = Path.Combine(folder, "sgc-snowflake.exe"), notices = Path.Combine(folder, "THIRD-PARTY-NOTICES.txt"), sums = Path.Combine(folder, "SHA256SUMS");
         File.WriteAllText(exe, "program");
         File.WriteAllText(notices, "other notices");
-        File.WriteAllText(sums, PublishFixture.Sha256(exe) + "  midway-snowflake.exe\n" + new string('b', 64) + "  THIRD-PARTY-NOTICES.txt\n");
+        File.WriteAllText(sums, PublishFixture.Sha256(exe) + "  sgc-snowflake.exe\n" + new string('b', 64) + "  THIRD-PARTY-NOTICES.txt\n");
         (DotnetResult result, _) = fixture.PublishExpectingFailure("wrong-notices-out", $"-p:PjSnowflakeExe={exe}", $"-p:PjSnowflakeNotices={notices}", $"-p:PjSnowflakeSums={sums}");
         Assert.NotEqual(0, result.ExitCode);
         Assert.Contains("PJ0007", result.Output, StringComparison.Ordinal);
@@ -536,7 +536,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void NoProxyProgramStopsAPublishUnlessItIsAskedToLeaveItOut()
     {
-        string missing = Path.Combine(fixture.Scratch, "missing", "midway-snowflake.exe");
+        string missing = Path.Combine(fixture.Scratch, "missing", "sgc-snowflake.exe");
         (DotnetResult stopped, _) = fixture.PublishExpectingFailure("missing-out", $"-p:PjSnowflakeExe={missing}");
         Assert.NotEqual(0, stopped.ExitCode);
         Assert.Contains("PJ0001", stopped.Output, StringComparison.Ordinal);
@@ -583,7 +583,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void TheSumsFilePinsTheProgramSetupWillInstall()
     {
         string[] sums = File.ReadAllLines(Repo.File("snowflake/SHA256SUMS"));
-        Assert.Equal(SnowflakeOperations.PinnedExeSha256, PublishFixture.Named(sums, "midway-snowflake.exe"));
+        Assert.Equal(SnowflakeOperations.PinnedExeSha256, PublishFixture.Named(sums, "sgc-snowflake.exe"));
         Assert.NotEqual(string.Empty, PublishFixture.Named(sums, "THIRD-PARTY-NOTICES.txt"));
     }
 

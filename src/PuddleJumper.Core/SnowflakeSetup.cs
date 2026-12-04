@@ -34,7 +34,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
     /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
 
-    private const string DisplayName = "Midway Snowflake proxy";
+    private const string DisplayName = "SGC Labs Snowflake proxy";
 
     /// <inheritdoc />
     public string Name => OperationName;

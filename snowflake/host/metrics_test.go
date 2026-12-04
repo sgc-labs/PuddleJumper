@@ -74,22 +74,22 @@ func TestMetricsPage(t *testing.T) {
 		t.Fatalf("status %d", code)
 	}
 	want := []string{
-		fmt.Sprintf(`midway_snowflake_info{commit="%s",upstream="2.15.4",version="%s"} 1`, upstreamCommit, hostVersion),
-		"midway_snowflake_clients 2",
-		`midway_snowflake_nat_type{type="restricted"} 1`,
-		"midway_snowflake_broker_ok 1",
-		"midway_snowflake_bridge_ok 1",
-		"midway_snowflake_bridge_retry_at_seconds 0",
-		`midway_snowflake_state{state="running"} 1`,
-		`midway_snowflake_month_kb{dir="in"} 30`,
-		`midway_snowflake_month_kb{dir="out"} 70`,
-		`midway_snowflake_day_kb{dir="in"} 30`,
-		`midway_snowflake_day_kb{dir="out"} 70`,
-		"midway_snowflake_day_connections 1",
-		"midway_snowflake_month_connections 1",
-		"midway_snowflake_cap_kb 1e+08",
-		"midway_snowflake_proxy_starts 1",
-		`midway_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1`,
+		fmt.Sprintf(`sgc_snowflake_info{commit="%s",upstream="2.15.4",version="%s"} 1`, upstreamCommit, hostVersion),
+		"sgc_snowflake_clients 2",
+		`sgc_snowflake_nat_type{type="restricted"} 1`,
+		"sgc_snowflake_broker_ok 1",
+		"sgc_snowflake_bridge_ok 1",
+		"sgc_snowflake_bridge_retry_at_seconds 0",
+		`sgc_snowflake_state{state="running"} 1`,
+		`sgc_snowflake_month_kb{dir="in"} 30`,
+		`sgc_snowflake_month_kb{dir="out"} 70`,
+		`sgc_snowflake_day_kb{dir="in"} 30`,
+		`sgc_snowflake_day_kb{dir="out"} 70`,
+		"sgc_snowflake_day_connections 1",
+		"sgc_snowflake_month_connections 1",
+		"sgc_snowflake_cap_kb 1e+08",
+		"sgc_snowflake_proxy_starts 1",
+		`sgc_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1`,
 		// upstream's four
 		`tor_snowflake_proxy_connections_total{country="??"} 1`,
 		"tor_snowflake_proxy_connection_timeouts_total 1",
@@ -105,26 +105,26 @@ func TestMetricsPage(t *testing.T) {
 		}
 	}
 	times := map[string]time.Time{
-		"midway_snowflake_broker_last_ok_seconds": now.Add(-5 * time.Second),
-		"midway_snowflake_period_start_seconds":   time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local),
+		"sgc_snowflake_broker_last_ok_seconds": now.Add(-5 * time.Second),
+		"sgc_snowflake_period_start_seconds":   time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local),
 	}
 	for name, w := range times {
 		if v, ok := seriesValue(page, name); !ok || int64(v) != w.Unix() {
 			t.Errorf("%s = %v, want %d", name, v, w.Unix())
 		}
 	}
-	if strings.Count(page, "midway_snowflake_state{") != 1 || strings.Count(page, "midway_snowflake_nat_type{") != 1 {
+	if strings.Count(page, "sgc_snowflake_state{") != 1 || strings.Count(page, "sgc_snowflake_nat_type{") != 1 {
 		t.Error("more than one state or NAT type series")
 	}
 	for _, line := range strings.Split(page, "\n") {
-		if strings.HasPrefix(line, "midway_") || strings.HasPrefix(line, "tor_") {
+		if strings.HasPrefix(line, "sgc_") || strings.HasPrefix(line, "tor_") {
 			if m := addressLike.FindString(line); m != "" {
 				t.Errorf("an address on the page (%q): %s", m, line)
 			}
 		}
 	}
 	// upstream's path gives the same page
-	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 || !strings.Contains(page2, "midway_snowflake_info") {
+	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 || !strings.Contains(page2, "sgc_snowflake_info") {
 		t.Errorf("/internal/metrics: %d", code)
 	}
 }
@@ -134,8 +134,8 @@ func TestMetricsStates(t *testing.T) {
 	hc, up := testCollector(now)
 	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
 	_, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
-	for _, w := range []string{`midway_snowflake_state{state="starting"} 1`, `midway_snowflake_nat_type{type="unknown"} 1`,
-		"midway_snowflake_broker_ok -1", "midway_snowflake_bridge_ok -1", "midway_snowflake_broker_last_ok_seconds 0"} {
+	for _, w := range []string{`sgc_snowflake_state{state="starting"} 1`, `sgc_snowflake_nat_type{type="unknown"} 1`,
+		"sgc_snowflake_broker_ok -1", "sgc_snowflake_bridge_ok -1", "sgc_snowflake_broker_last_ok_seconds 0"} {
 		if !strings.Contains(page, w) {
 			t.Errorf("before the first run, the page lacks %q", w)
 		}
@@ -145,7 +145,7 @@ func TestMetricsStates(t *testing.T) {
 	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedCap, StateOff, StateError} {
 		hc.status.setState(s)
 		_, page = getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
-		if !strings.Contains(page, "midway_snowflake_clients 0") || !strings.Contains(page, `midway_snowflake_state{state="`+s+`"} 1`) {
+		if !strings.Contains(page, "sgc_snowflake_clients 0") || !strings.Contains(page, `sgc_snowflake_state{state="`+s+`"} 1`) {
 			t.Errorf("%s: clients or state wrong", s)
 		}
 	}

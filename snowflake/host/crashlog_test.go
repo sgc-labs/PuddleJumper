@@ -119,7 +119,7 @@ func TestScrubCrashLog(t *testing.T) {
 		t.Fatalf("missing file: %v", err)
 	}
 	raw := "panic: dial udp 198.51.100.7:3478: i/o timeout, peer [2001:db8::1]:443 and 2001:db8:0:0:0:0:2:1\n\n" +
-		"goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tmidway-snowflake/host.go:310 +0x1a5\n"
+		"goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tsgc-snowflake/host.go:310 +0x1a5\n"
 	if err := os.WriteFile(path, []byte(raw), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestScrubCrashLog(t *testing.T) {
 			t.Errorf("%s left in:\n%s", addr, got)
 		}
 	}
-	if strings.Count(string(got), "[scrubbed]") != 3 || !strings.Contains(string(got), "goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tmidway-snowflake/host.go:310 +0x1a5\n") {
+	if strings.Count(string(got), "[scrubbed]") != 3 || !strings.Contains(string(got), "goroutine 42 [running]:\nmain.(*Host).run(0xc000123456)\n\tsgc-snowflake/host.go:310 +0x1a5\n") {
 		t.Errorf("scrubbed text:\n%s", got)
 	}
 	// a clean file is left as it is

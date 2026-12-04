@@ -69,7 +69,7 @@ public static class PackFacts
         MainExe,
         HelperExe,
         HelperProgram,
-        @"snowflake\midway-snowflake.exe",
+        @"snowflake\sgc-snowflake.exe",
         @"snowflake\THIRD-PARTY-NOTICES.txt",
         @"snowflake\LICENSE-snowflake.txt",
         "LICENSE",

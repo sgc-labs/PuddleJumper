@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Soaks the built sharing program, snowflake\midway-snowflake.exe, for hours or days on this PC
+# Soaks the built sharing program, snowflake\sgc-snowflake.exe, for hours or days on this PC
 # only, recording its memory, handles, threads and goroutines, and says whether anything climbs
 # (issue #296). docs\dev\soak.md says what it does, what it proves and what it does not.
 #
@@ -80,7 +80,7 @@ if ($Check) {
     & $soak check -settle $Settle ([IO.Path]::GetFullPath($Check))
     exit $LASTEXITCODE
 }
-if (-not $Exe) { $Exe = Join-Path $here 'midway-snowflake.exe' }
+if (-not $Exe) { $Exe = Join-Path $here 'sgc-snowflake.exe' }
 $for = '{0}s' -f [int][Math]::Round($Hours * 3600)
 & $soak run -out ([IO.Path]::GetFullPath($Out)) -exe ([IO.Path]::GetFullPath($Exe)) -sums (Join-Path $here 'SHA256SUMS') `
     -geoip (Join-Path $repo 'assets\geoip') -people $People -for $for -profile $Profile -cycle $Cycle -every $Every

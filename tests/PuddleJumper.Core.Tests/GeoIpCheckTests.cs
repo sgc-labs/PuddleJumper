@@ -9,7 +9,7 @@ public sealed class GeoIpCheckTests
     private static readonly DateTime Now = new(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc);
     private static readonly SnowflakeSettings Named = new(10, 12000, 0, 1, false, true, GeoIP: true, GeoIPv6: true);
     private static readonly SnowflakeSettings Unnamed = new(10, 12000, 0, 1, false, true);
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
 
     private sealed class Folder : IProxyLists
     {

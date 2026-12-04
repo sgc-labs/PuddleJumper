@@ -97,8 +97,8 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Theory]
-    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n", true)]
-    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 4  RUNNING\r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n", false)]
+    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n", true)]
+    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 4  RUNNING\r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n", false)]
     [InlineData("        STATE              : 2  START_PENDING\r\n", false)]    // starting: not stopped, so the grace stays
     [InlineData("        STATE              : 3  STOP_PENDING\r\n", false)]
     [InlineData("        STATE              : 7  PAUSED\r\n", false)]
@@ -116,7 +116,7 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
     }
 
-    private const string StoppedOutput = "SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n";
+    private const string StoppedOutput = "SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n";
 
     private static Func<string, string, CancellationToken, Task<(ControlResult Result, string Output)>> Prints(int exitCode, string output, List<string>? asked = null) =>
         (verb, service, _) =>
@@ -136,8 +136,8 @@ public sealed class SnowflakeServiceControlTests
     public async Task AProbeTurnsWhatScPrintsIntoWhatWindowsSaysAboutTheService(int exitCode, string output, ControlResult expected)
     {
         List<string> asked = [];
-        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(Prints(exitCode, output, asked), "MidwaySnowflake", CancellationToken.None));
-        Assert.Equal(["query MidwaySnowflake"], asked);
+        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(Prints(exitCode, output, asked), "SgcSnowflake", CancellationToken.None));
+        Assert.Equal(["query SgcSnowflake"], asked);
     }
 
     [Fact]

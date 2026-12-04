@@ -9,7 +9,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Which process listens on the proxy's port: the status page counts only when it is the proxy's own (docs/elevated-helper.md).</summary>
 public sealed class ProxyListenersTests
 {
-    private const string GoodPage = "midway_snowflake_state{state=\"running\"} 1\nmidway_snowflake_clients 2\n";
+    private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";
 
     private static byte[] V4Table(params (uint Address, int Port, int Pid)[] rows)
     {
@@ -176,7 +176,7 @@ public sealed class ProxyListenersTests
     public async Task ASettingsChangeAsksTheStatusPageAboutTheServicesOwnProcessOnly()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 7654, Source = EventSourceKind.Own, Answer = string.Empty };
-        string root = @"C:\ProgramData\Midway\Snowflake";
+        string root = @"C:\ProgramData\SGC Labs\Snowflake";
         pc.ImagePath = SnowflakeLayout.ImagePath(root);
         SnowflakeSettings settings = new(10, 10000, 0, 1, true, Enabled: true);
         pc.Create(root, FakePc.ServiceSid, new Dictionary<string, byte[]>

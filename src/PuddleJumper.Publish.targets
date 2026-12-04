@@ -11,7 +11,7 @@
            PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher, issue #183): the app starts it from here by this name, and it
                                          starts the helper beside it with a clean environment
            PuddleJumper.Elevated.Helper.exe           the elevated helper, with .NET inside
-           snowflake\midway-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
+           snowflake\sgc-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
                                                       and SnowflakeOperations.PinnedExeSha256)
            snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
            snowflake\LICENSE-snowflake.txt            the proxy library's licence
@@ -27,7 +27,7 @@
          SgcLauncherForTests, with SgcLauncherExe and SgcLauncherSums   a test's own elevated launcher, from the command line only (Launcher.targets) -->
   <PropertyGroup>
     <PjSnowflakeFolder>$(MSBuildThisFileDirectory)..\snowflake\</PjSnowflakeFolder>
-    <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)midway-snowflake.exe</PjSnowflakeExe>
+    <PjSnowflakeExe Condition="'$(PjSnowflakeExe)' == ''">$(PjSnowflakeFolder)sgc-snowflake.exe</PjSnowflakeExe>
     <PjSnowflakeNotices Condition="'$(PjSnowflakeNotices)' == ''">$(PjSnowflakeFolder)THIRD-PARTY-NOTICES.txt</PjSnowflakeNotices>
     <PjSnowflakeLicence Condition="'$(PjSnowflakeLicence)' == ''">$(PjSnowflakeFolder)LICENSE-snowflake.txt</PjSnowflakeLicence>
     <PjSnowflakeSums Condition="'$(PjSnowflakeSums)' == ''">$(PjSnowflakeFolder)SHA256SUMS</PjSnowflakeSums>
@@ -75,11 +75,11 @@
     </ReadLinesFromFile>
     <PropertyGroup Condition="'$(_PjHaveExe)' == 'true'">
       <_PjSums>@(_PjSumLine, '|')</_PjSums>
-      <_PjWantExe>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?midway-snowflake\.exe(\||$)').Groups[1].Value)</_PjWantExe>
+      <_PjWantExe>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?sgc-snowflake\.exe(\||$)').Groups[1].Value)</_PjWantExe>
       <_PjWantNotices>$([System.Text.RegularExpressions.Regex]::Match('$(_PjSums)', '(?i)\b([0-9a-f]{64})\s+\*?THIRD-PARTY-NOTICES\.txt(\||$)').Groups[1].Value)</_PjWantNotices>
     </PropertyGroup>
     <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantExe)' == ''" Code="PJ0003"
-           Text="$(PjSnowflakeSums) does not name midway-snowflake.exe with a SHA-256, so the proxy program cannot be checked." />
+           Text="$(PjSnowflakeSums) does not name sgc-snowflake.exe with a SHA-256, so the proxy program cannot be checked." />
     <Error Condition="'$(_PjHaveExe)' == 'true' And '$(_PjWantNotices)' == ''" Code="PJ0004"
            Text="$(PjSnowflakeSums) does not name THIRD-PARTY-NOTICES.txt with a SHA-256, so the proxy's licences cannot be checked." />
     <GetFileHash Files="$(PjSnowflakeExe)" Algorithm="SHA256" Condition="'$(_PjHaveExe)' == 'true'">

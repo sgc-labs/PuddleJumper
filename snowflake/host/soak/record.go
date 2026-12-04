@@ -87,7 +87,7 @@ func parseMetrics(page string) map[string]string {
 		if i := strings.LastIndexByte(line, ' '); i > 0 {
 			m[line[:i]] = strings.TrimSpace(line[i+1:])
 		}
-		if s, ok := strings.CutPrefix(line, `midway_snowflake_state{state="`); ok {
+		if s, ok := strings.CutPrefix(line, `sgc_snowflake_state{state="`); ok {
 			m["state"], _, _ = strings.Cut(s, `"`)
 		}
 	}
@@ -159,19 +159,19 @@ func (r *recorder) sample() {
 		v["state"] = m["state"]
 		for column, series := range map[string]string{"goroutines": "go_goroutines", "heap_alloc": "go_memstats_heap_alloc_bytes",
 			"heap_inuse": "go_memstats_heap_inuse_bytes", "heap_sys": "go_memstats_heap_sys_bytes", "gc_count": "go_gc_duration_seconds_count",
-			"people": "midway_snowflake_clients"} {
+			"people": "sgc_snowflake_clients"} {
 			if f, err := strconv.ParseFloat(m[series], 64); err == nil {
 				set(column, int64(f))
 			} else {
 				problems = append(problems, series+" is not on the page")
 			}
 		}
-		in, errIn := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="in"}`], 64)
-		out, errOut := strconv.ParseFloat(m[`midway_snowflake_month_kb{dir="out"}`], 64)
+		in, errIn := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="in"}`], 64)
+		out, errOut := strconv.ParseFloat(m[`sgc_snowflake_month_kb{dir="out"}`], 64)
 		if errIn == nil && errOut == nil {
 			set("month_kb", int64(in+out))
 		} else {
-			problems = append(problems, "midway_snowflake_month_kb is not on the page")
+			problems = append(problems, "sgc_snowflake_month_kb is not on the page")
 		}
 	}
 	set("people_harness", d.n.now.Load())

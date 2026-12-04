@@ -10,14 +10,14 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void CreateMakesALocalServiceThatIsNotStartedYetAsItsOwnProcess()
     {
-        string[] a = SnowflakeServiceCommands.Create("MidwaySnowflake", "Midway Snowflake proxy", "\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"");
-        Assert.Equal(["create", "MidwaySnowflake", "binPath=", "\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"", "DisplayName=", "Midway Snowflake proxy", "type=", "own", "start=", "demand", "obj=", "NT AUTHORITY\\LocalService"], a);
+        string[] a = SnowflakeServiceCommands.Create("SgcSnowflake", "SGC Labs Snowflake proxy", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"");
+        Assert.Equal(["create", "SgcSnowflake", "binPath=", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"", "DisplayName=", "SGC Labs Snowflake proxy", "type=", "own", "start=", "demand", "obj=", "NT AUTHORITY\\LocalService"], a);
     }
 
     [Fact]
     public void EachCommandIsExactlyWhatTheSetupToolRuns()
     {
-        const string n = "MidwaySnowflake";
+        const string n = "SgcSnowflake";
         Assert.Equal(["sidtype", n, "unrestricted"], SnowflakeServiceCommands.SidType(n));
         Assert.Equal(["privs", n, "SeChangeNotifyPrivilege"], SnowflakeServiceCommands.Privs(n));
         Assert.Equal(["failure", n, "reset=", "86400", "actions=", "restart/60000/restart/60000/restart/300000"], SnowflakeServiceCommands.FailureActions(n));
@@ -36,11 +36,11 @@ public sealed class SnowflakeServiceCommandsTests
     [Theory]
     [InlineData("")]
     [InlineData("1Midway")]
-    [InlineData("Midway Snowflake")]
+    [InlineData("Sgc Snowflake")]
     [InlineData("Midway&calc")]
     [InlineData("Midway\"x")]
     [InlineData("..\\x")]
-    [InlineData("MidwaySnowflake\n")]
+    [InlineData("SgcSnowflake\n")]
     public void ANameThatIsNotAPlainServiceNameNeverReachesACommandLine(string name)
     {
         Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.Start(name));
@@ -51,7 +51,7 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void TheServiceSidIsReadFromShowsidOutput()
     {
-        const string output = "\r\nSERVICE NAME: MidwaySnowflake\r\nSERVICE SID: S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021\r\nSTATUS: Active\r\n";
+        const string output = "\r\nSERVICE NAME: SgcSnowflake\r\nSERVICE SID: S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021\r\nSTATUS: Active\r\n";
         Assert.Equal("S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021", SnowflakeServiceCommands.ParseServiceSid(output));
         Assert.Null(SnowflakeServiceCommands.ParseServiceSid("SERVICE SID: S-1-5-18"));
         Assert.Null(SnowflakeServiceCommands.ParseServiceSid(""));
@@ -60,7 +60,7 @@ public sealed class SnowflakeServiceCommandsTests
     [Fact]
     public void TheStateAndProcessAreReadFromQueryexOutput()
     {
-        const string output = "SERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : 4  RUNNING \r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n        PID                : 1234\r\n";
+        const string output = "SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : 4  RUNNING \r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n        PID                : 1234\r\n";
         Assert.Equal("RUNNING", SnowflakeServiceCommands.ParseState(output));
         Assert.Equal(1234, SnowflakeServiceCommands.ParseProcessId(output));
         Assert.Equal("PAUSED", SnowflakeServiceCommands.ParseState("        STATE              : 7  PAUSED \r\n"));
@@ -124,7 +124,7 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData("[SC] OpenService FAILED 1060:\r\n\r\nThe specified service does not exist as an installed service.\r\n", false)]   // ended with 0 after printing a failure
     [InlineData("  [SC] DeleteService FAILED 5 :\r\n", false)]
     [InlineData("[SC] ChangeServiceConfig2 SUCCESS\r\n", true)]   // a digit that is part of a word, and no colon after it
-    [InlineData("SERVICE_NAME: MidwaySnowflake\r\n        PID                : 1060\r\n        FLAGS              :\r\n", true)]   // numbers, but no [SC] failure line
+    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        PID                : 1060\r\n        FLAGS              :\r\n", true)]   // numbers, but no [SC] failure line
     [InlineData("DISPLAY_NAME : Proxy 2: the second\r\n[SC] QueryServiceConfig SUCCESS\r\n", true)]   // a number before a colon on a line that is not sc.exe's own
     public void ASuccessIsNotBelievedWhenScExePrintedAFailureNumber(string output, bool ok) =>
         Assert.Equal(ok, new ScResult(0, output).Ok);
@@ -174,7 +174,7 @@ public sealed class SnowflakeServiceCommandsTests
     public async Task AQueryThatEndedWithTwelveSixtyButPrintedNothingIsNotAServiceThatIsGone()
     {
         FakePc pc = new() { ServiceState = "RUNNING", QueryAnswer = new ScResult(SnowflakeService.NotFound, "") };
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).StateAsync("MidwaySnowflake", CancellationToken.None));
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).StateAsync("SgcSnowflake", CancellationToken.None));
     }
 
     [Theory]
@@ -184,6 +184,6 @@ public sealed class SnowflakeServiceCommandsTests
     public async Task ADeleteThatPrintedNothingIsNeverTakenAsDone(int exitCode)
     {
         FakePc pc = new() { ServiceState = "STOPPED", DeleteExitCode = exitCode, DeleteOutput = "" };
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).DeleteAsync("MidwaySnowflake", CancellationToken.None));
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).DeleteAsync("SgcSnowflake", CancellationToken.None));
     }
 }

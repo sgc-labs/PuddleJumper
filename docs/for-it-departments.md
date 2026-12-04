@@ -20,7 +20,7 @@ The installer is one file, `PuddleJumper-win.msi`, for everyone who uses the PC.
 
 | What | Where |
 |---|---|
-| Programs | `C:\Program Files\PuddleJumper`: `Puddle Jumper.exe` (Velopack's launcher, which the Start menu runs; it starts `Update.exe`, which starts the app) and `Update.exe`. In `current`: `PuddleJumper.App.exe` (the app), `PuddleJumper.Elevated.exe` (the elevated helper) and `snowflake\midway-snowflake.exe` (the sharing program). Tested: only administrators can change these files |
+| Programs | `C:\Program Files\PuddleJumper`: `Puddle Jumper.exe` (Velopack's launcher, which the Start menu runs; it starts `Update.exe`, which starts the app) and `Update.exe`. In `current`: `PuddleJumper.App.exe` (the app), `PuddleJumper.Elevated.exe` (the elevated helper) and `snowflake\sgc-snowflake.exe` (the sharing program). Tested: only administrators can change these files |
 | Start menu | one entry for all users, no desktop icon |
 | Registry | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper` (the list of apps) and a marker under `HKLM\SOFTWARE\SGC Labs` |
 
@@ -30,13 +30,13 @@ Installing starts no sharing and makes no service, scheduled task, firewall rule
 
 | What set-up makes | Detail |
 |---|---|
-| Service | `MidwaySnowflake`, shown as "Midway Snowflake proxy". Midway is a sister app that uses the same service name; a PC has one set-up, whichever app made it |
+| Service | `SgcSnowflake`, shown as "SGC Labs Snowflake proxy". Midway is a sister app from SGC Labs that uses the same service name; a PC has one set-up, whichever app made it |
 | Account | `NT AUTHORITY\LocalService`, with its own service SID and one privilege, `SeChangeNotifyPrivilege` (tested) |
 | Start | with Windows, delayed. Windows restarts it if it fails (after 1 minute, 1 minute, then 5 minutes) |
-| Program | `C:\ProgramData\Midway\Snowflake\midway-snowflake.exe`, a copy whose SHA-256 must be the one this version of the app was built with |
+| Program | `C:\ProgramData\SGC Labs\Snowflake\sgc-snowflake.exe`, a copy whose SHA-256 must be the one this version of the app was built with |
 | Who may start, stop and pause it | administrators, as for any service, and the one account that pressed Set up. That account may not change how the service is configured |
-| Event log source | `MidwaySnowflake`, in the Application log |
-| Speed limit | only if one is chosen: a Windows QoS policy, `Midway-MidwaySnowflake`, for that one program |
+| Event log source | `SgcSnowflake`, in the Application log |
+| Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake`, for that one program |
 | Firewall rules | none (tested after set-up) |
 | Scheduled tasks | none |
 
@@ -86,13 +86,13 @@ The person at the PC sees counts (people now, connections finished, data, countr
 
 | File | Holds |
 |---|---|
-| `C:\ProgramData\Midway\Snowflake\snowflake.conf` | the settings |
-| `...\midway-setup.txt`, `midway-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
+| `C:\ProgramData\SGC Labs\Snowflake\snowflake.conf` | the settings |
+| `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
 | `...\data\state.json` | totals for the day and the month: data in and out, connections ended |
 | `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | 32 KB at most: what the helper did, in fixed words and numbers, with no names, paths or addresses |
-| Application event log, source `MidwaySnowflake` | an error if the service could not start |
+| Application event log, source `SgcSnowflake` | an error if the service could not start |
 
 Any signed-in user can read these; only administrators (and, for `data`, the service) can change them. No list of the people helped is kept. Their addresses are in memory while they are connected. Counts by country are in memory only. Logs are limited by size, not by age, and go only to these files: nothing is sent anywhere. **Keep logs** in Settings turns off the three logs. Whether any of this is personal data for your company is for your own privacy team to decide; nobody has made that assessment here.
 
@@ -114,7 +114,7 @@ The removal was run with the app open and sharing set up: it ended the app, and 
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
 - Removal leaves the sign-in value described above, where a person made one (by the code).
 - Not tested: Intune, Configuration Manager, Group Policy deployment, winget, and removal while people are being helped. Issue 294 is where company-style installing and removing is followed.
-- AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\Midway\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
+- AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\SGC Labs\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
 
 ## Updates
 
@@ -127,9 +127,9 @@ Settings has: people at once (1 to 200, or no limit; 10 at first), data each mon
 ## How to block it
 
 - **Network:** block `snowflake-broker.torproject.net` and every name that ends in `snowflake.torproject.net`, including names such as `01-snowflake.torproject.net` that are not under it, so a rule on `*.snowflake.torproject.net` is not enough. A rule on `*.torproject.net` covers all of them. By the code, without the first nobody new is sent to the PC, and without the second nothing can be carried. With no network, the app said "New people cannot connect just now" (tested). Connections already open last until they end. The two STUN servers are used by other programs too.
-- **Programs:** `Puddle Jumper.exe` and `Update.exe` in `C:\Program Files\PuddleJumper`, then `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe` and `midway-snowflake.exe` (it is in two folders, above). An allow list needs all five: the first three for the Start menu entry to open the app, the other two for set-up and sharing. Other apps made with Velopack have an `Update.exe` too, so a rule for it goes by folder, not by name alone. There is no publisher to make a rule for, since nothing is signed; a rule by file hash holds for one version only. Such rules have not been tested.
-- **Service:** stop and disable `MidwaySnowflake`. An administrator of the PC can switch it on again.
-- **Removal:** as above, or `sc query MidwaySnowflake` to find PCs that have it set up.
+- **Programs:** `Puddle Jumper.exe` and `Update.exe` in `C:\Program Files\PuddleJumper`, then `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe` and `sgc-snowflake.exe` (it is in two folders, above). An allow list needs all five: the first three for the Start menu entry to open the app, the other two for set-up and sharing. Other apps made with Velopack have an `Update.exe` too, so a rule for it goes by folder, not by name alone. There is no publisher to make a rule for, since nothing is signed; a rule by file hash holds for one version only. Such rules have not been tested.
+- **Service:** stop and disable `SgcSnowflake`. An administrator of the PC can switch it on again.
+- **Removal:** as above, or `sc query SgcSnowflake` to find PCs that have it set up.
 
 ## Licences
 

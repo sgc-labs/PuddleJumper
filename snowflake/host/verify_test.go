@@ -42,7 +42,7 @@ import (
 	"github.com/pion/webrtc/v4"
 	"golang.org/x/sys/windows"
 
-	"midway-snowflake/internal/testnet"
+	"sgc-snowflake/internal/testnet"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/event"
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2/common/util"
@@ -322,7 +322,7 @@ func (tr *testHostRun) gauge(t *testing.T, name string) float64 {
 func (tr *testHostRun) state(t *testing.T) string {
 	t.Helper()
 	for _, line := range strings.Split(tr.page(t), "\n") {
-		if s, ok := strings.CutPrefix(line, `midway_snowflake_state{state="`); ok {
+		if s, ok := strings.CutPrefix(line, `sgc_snowflake_state{state="`); ok {
 			return s[:strings.Index(s, `"`)]
 		}
 	}
@@ -350,7 +350,7 @@ func TestVerifyClientCounting(t *testing.T) {
 	c1 := connectClient(t, b)
 	waitFor(t, "a: connect event", 10*time.Second, func() bool { n, _ := ev.counts(1); return n == 1 })
 	c1.echo(t, 5000)
-	if g := tr.gauge(t, "midway_snowflake_clients"); g != 1 {
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 1 {
 		t.Errorf("a: people now %v while connected, want 1", g)
 	}
 	t0 := time.Now()
@@ -358,7 +358,7 @@ func TestVerifyClientCounting(t *testing.T) {
 	waitFor(t, "a: close event after the client closed", 60*time.Second, func() bool { _, n := ev.counts(1); return n == 1 })
 	t.Logf("a. client closed normally: close event after %v", time.Since(t0).Round(time.Millisecond))
 	expect("a", 1, 1, 1)
-	if g := tr.gauge(t, "midway_snowflake_clients"); g != 0 {
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 0 {
 		t.Errorf("a: people now %v after the close, want 0", g)
 	}
 
@@ -379,7 +379,7 @@ func TestVerifyClientCounting(t *testing.T) {
 	waitFor(t, "c: connect events", 10*time.Second, func() bool { n, _ := ev.counts(1); return n == 4 })
 	c3.echo(t, 1000)
 	c4.echo(t, 1000)
-	if g := tr.gauge(t, "midway_snowflake_clients"); g != 2 {
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 2 {
 		t.Errorf("c: people now %v with two connected, want 2", g)
 	}
 	t0 = time.Now()
@@ -402,7 +402,7 @@ func TestVerifyClientCounting(t *testing.T) {
 	if s := tr.state(t); s != StatePausedUser {
 		t.Errorf("c: state %q, want paused_user", s)
 	}
-	if g := tr.gauge(t, "midway_snowflake_clients"); g != 0 {
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 0 {
 		t.Errorf("c: people now %v while paused", g)
 	}
 	expect("c", 1, 4, 4)
@@ -423,11 +423,11 @@ func TestVerifyClientCounting(t *testing.T) {
 	time.Sleep(40 * time.Second)
 	expect("final", 1, 4, 4)
 	expect("final", 2, 1, 1)
-	if g := tr.gauge(t, "midway_snowflake_clients"); g != 0 {
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 0 {
 		t.Errorf("final: people now %v", g)
 	}
 	page := tr.page(t)
-	for _, name := range []string{"midway_snowflake_day_connections", "midway_snowflake_month_kb", "tor_snowflake_proxy_connections_total", "midway_snowflake_proxy_starts", "midway_snowflake_bridge_ok", "midway_snowflake_broker_ok"} {
+	for _, name := range []string{"sgc_snowflake_day_connections", "sgc_snowflake_month_kb", "tor_snowflake_proxy_connections_total", "sgc_snowflake_proxy_starts", "sgc_snowflake_bridge_ok", "sgc_snowflake_broker_ok"} {
 		for _, line := range strings.Split(page, "\n") {
 			if strings.HasPrefix(line, name) {
 				t.Logf("page: %s", line)
@@ -740,7 +740,7 @@ func TestVerifyHostCycles(t *testing.T) {
 	tr := startTestHost(t, b, r, 10, func(h *Host) { h.maxRuns = runs })
 	for i := 1; i <= runs; i++ {
 		waitFor(t, fmt.Sprintf("run %d running", i), 60*time.Second, func() bool { return tr.state(t) == StateRunning })
-		if s := tr.gauge(t, "midway_snowflake_proxy_starts"); int(s) != i {
+		if s := tr.gauge(t, "sgc_snowflake_proxy_starts"); int(s) != i {
 			t.Fatalf("run %d: proxy_starts %v", i, s)
 		}
 		tr.h.Control("pause")

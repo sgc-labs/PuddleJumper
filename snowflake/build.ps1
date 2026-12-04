@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Builds midway-snowflake.exe reproducibly, twice, and fails unless both builds give the same
+# Builds sgc-snowflake.exe reproducibly, twice, and fails unless both builds give the same
 # bytes and those bytes match snowflake\SHA256SUMS (issue #125).
 #
 # - Toolchain: Go 1.27.4 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
@@ -16,7 +16,7 @@
 # - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
 #   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
 #   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
-# - Writes snowflake\midway-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
+# - Writes snowflake\sgc-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
 #   and notice files of Go and of every module in the exe, as `go version -m` lists them),
 #   which ship together and are not tracked: the notices quote the modules' copyright lines
 #   word for word, e-mail addresses included, which the repository's personal-data check
@@ -56,7 +56,7 @@ if ($env:GITHUB_ACTIONS -eq 'true' -and -not $Update) { $Check = $true }
 $GoVersion = '1.27.4'
 $GoZipName = "go$GoVersion.windows-amd64.zip"
 $GoZipSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
-$ExeName = 'midway-snowflake.exe'
+$ExeName = 'sgc-snowflake.exe'
 $SnowflakeModule = 'gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2'
 
 $here = $PSScriptRoot
@@ -209,7 +209,7 @@ function Get-Notices([string]$Go, [string]$Exe, [string]$ModCache, [string]$GoRo
     $nl = "`r`n"
     $sb = New-Object Text.StringBuilder
     [void]$sb.Append("Third-party notices for $ExeName$nl$nl")
-    [void]$sb.Append("$ExeName is Midway's Snowflake host (GPL-3.0-or-later). It contains the Go runtime and$nl")
+    [void]$sb.Append("$ExeName is SGC Labs' Snowflake host (GPL-3.0-or-later). It contains the Go runtime and$nl")
     [void]$sb.Append("standard library (go$GoVersion) and the $($mods.Count) Go modules below, each under its own licence, whose$nl")
     [void]$sb.Append("text follows. snowflake\build.ps1 writes this file from ``go version -m`` and the licence and$nl")
     [void]$sb.Append("notice files each module ships.$nl")

@@ -4,7 +4,7 @@
 // Package testnet is the network the Snowflake host is tested on: a broker, a relay and a STUN
 // server on 127.0.0.1, and a WebRTC client (client.go) that talks to nothing else. The [verify]
 // measurements (verify_test.go) and the soak harness (soak) share it. It is never part of
-// midway-snowflake.exe: only tests and the soak program import it.
+// sgc-snowflake.exe: only tests and the soak program import it.
 package testnet
 
 import (

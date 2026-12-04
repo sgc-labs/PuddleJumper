@@ -263,8 +263,8 @@ func TestRouteToLoopback(t *testing.T) {
 }
 
 func TestParseMetrics(t *testing.T) {
-	m := parseMetrics("# HELP go_goroutines x\ngo_goroutines 41\nmidway_snowflake_state{state=\"running\"} 1\nmidway_snowflake_month_kb{dir=\"in\"} 12\n")
-	if m["go_goroutines"] != "41" || m["state"] != "running" || m[`midway_snowflake_month_kb{dir="in"}`] != "12" {
+	m := parseMetrics("# HELP go_goroutines x\ngo_goroutines 41\nsgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_month_kb{dir=\"in\"} 12\n")
+	if m["go_goroutines"] != "41" || m["state"] != "running" || m[`sgc_snowflake_month_kb{dir="in"}`] != "12" {
 		t.Fatalf("%v", m)
 	}
 }

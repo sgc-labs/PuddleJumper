@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Removing a Snowflake proxy: only what is this proxy's, checked first, and nothing at all when anything does not match.</summary>
 public sealed class SnowflakeRemoveTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
 
     private static SnowflakeRemove Remove(FakePc pc) => new(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask);
 
@@ -81,7 +81,7 @@ public sealed class SnowflakeRemoveTests
         FakePc pc = await WithProxyAsync();
         pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\n");
         Assert.False((await RunAsync(pc)).Done);
-        pc.Folder[SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=MidwaySnowflake\r\nkind=tor\r\n");
+        pc.Folder[SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SgcSnowflake\r\nkind=tor\r\n");
         Assert.False((await RunAsync(pc)).Done);
         Assert.NotNull(pc.FolderRoot);
         Assert.Equal("RUNNING", pc.ServiceState);
@@ -155,7 +155,7 @@ public sealed class SnowflakeRemoveTests
     // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (#229)
 
     /// <summary>What Midway's script and Puddle Jumper both wrote before the marker named the app.</summary>
-    private const string OldMarker = "service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Midway\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
+    private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Midway\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
 
     private static Task<ElevatedResult> RunInstallersAsync(FakePc pc) =>
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, pc, onlyPuddleJumpers: true), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
@@ -188,9 +188,9 @@ public sealed class SnowflakeRemoveTests
     [InlineData(OldMarker, "RUNNING")]   // made before markers named the app: it may be Midway's
     [InlineData(OldMarker, "PAUSED")]
     [InlineData(OldMarker, "STOPPED")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=Midway\r\nset up=2026-12-04 00:00 UTC by Midway\r\n", "RUNNING")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n", "RUNNING")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n", "RUNNING")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\nset up=2026-12-04 00:00 UTC by Midway\r\n", "RUNNING")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n", "RUNNING")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n", "RUNNING")]
     public async Task TheInstallersRemovalLeavesAProxyThatIsNotProvedToBePuddleJumpersExactlyAsItIsAndTheButtonThatAsksStillRemovesIt(string marker, string state)
     {
         FakePc pc = await WithProxyAsync();
@@ -271,14 +271,14 @@ public sealed class SnowflakeRemoveTests
     [Fact]
     public void TheCommandLineAndStartTypeAreReadFromScQc()
     {
-        const string output = "[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: MidwaySnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : 2   AUTO_START  (DELAYED)\r\n        BINARY_PATH_NAME   : \"C:\\a b\\midway-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n";
-        Assert.Equal("\"C:\\a b\\midway-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"", SnowflakeServiceCommands.ParseImagePath(output));
+        const string output = "[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : 2   AUTO_START  (DELAYED)\r\n        BINARY_PATH_NAME   : \"C:\\a b\\sgc-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n";
+        Assert.Equal("\"C:\\a b\\sgc-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"", SnowflakeServiceCommands.ParseImagePath(output));
         Assert.Equal("delayed-auto", SnowflakeServiceCommands.ParseStartType(output));
         Assert.Equal("auto", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 2   AUTO_START\r\n"));
         Assert.Equal("demand", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 3   DEMAND_START\r\n"));
         Assert.Equal("disabled", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 4   DISABLED\r\n"));
         Assert.Null(SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 0   BOOT_START\r\n"));
         Assert.Null(SnowflakeServiceCommands.ParseImagePath("nothing"));
-        Assert.Equal(["qc", "MidwaySnowflake"], SnowflakeServiceCommands.QueryConfig("MidwaySnowflake"));
+        Assert.Equal(["qc", "SgcSnowflake"], SnowflakeServiceCommands.QueryConfig("SgcSnowflake"));
     }
 }

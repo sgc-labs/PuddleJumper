@@ -27,7 +27,7 @@ import (
 
 	"golang.org/x/sys/windows"
 
-	"midway-snowflake/internal/testnet"
+	"sgc-snowflake/internal/testnet"
 )
 
 // ---- what happens when ----
@@ -84,7 +84,7 @@ func phaseAt(profile string, cycle, t time.Duration) string {
 
 // ---- the program under test ----
 
-// program is the running midway-snowflake.exe, which is started again when it ends without being
+// program is the running sgc-snowflake.exe, which is started again when it ends without being
 // asked to, after the delays the service's failure actions give (restartDelay).
 type program struct {
 	exe, conf, dir string

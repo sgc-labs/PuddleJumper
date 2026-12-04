@@ -55,7 +55,7 @@ public interface IProxyFiles
     /// <summary>Deletes the folder and all in it, links as links, retrying a while: the proxy lets go of its files a moment after it stops.</summary>
     Task RemoveAsync(string root, CancellationToken cancel);
 
-    /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\Midway</c>) exists now.</summary>
+    /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\SGC Labs</c>) exists now.</summary>
     bool ParentExists(string root);
 
     /// <summary>

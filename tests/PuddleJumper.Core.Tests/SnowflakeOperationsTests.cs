@@ -67,13 +67,13 @@ public sealed class SnowflakeOperationsTests
     [Fact]
     public void TheProgramIsLookedForBesideTheAppInASnowflakeFolder()
     {
-        Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\midway-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));
+        Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\sgc-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));
     }
 
     [Fact]
     public void TheProxysFolderIsUnderProgramDataFromWindowsRecords()
     {
-        Assert.EndsWith(@"\Midway\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
+        Assert.EndsWith(@"\SGC Labs\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "snowflake.conf"), SnowflakeProxy.ConfPath);
         Assert.Equal(MachineFolders.Get(MachineFolder.ProgramData), Path.GetDirectoryName(Path.GetDirectoryName(SnowflakeProxy.RootPath)));
     }
@@ -83,7 +83,7 @@ public sealed class SnowflakeOperationsTests
     {
         // the pin the build checks the proxy program against (snowflake\SHA256SUMS, which is this repository's)
         string sums = File.ReadAllText(Path.Combine(RepoRoot.Path, "snowflake", "SHA256SUMS"));
-        Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?midway-snowflake\.exe\s*$");
+        Match pin = Regex.Match(sums, @"(?m)^([0-9a-f]{64})\s+\*?sgc-snowflake\.exe\s*$");
         Assert.True(pin.Success);
         Assert.Equal(SnowflakeOperations.PinnedExeSha256, pin.Groups[1].Value);
         // and the PowerShell setup's (Midway's script: only where it is in the checkout, which it is not once the apps are split)

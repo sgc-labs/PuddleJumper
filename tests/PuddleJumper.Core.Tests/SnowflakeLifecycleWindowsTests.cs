@@ -43,7 +43,7 @@ public sealed class SnowflakeLifecycleWindowsTests
     private static string? WhyNotHere()
     {
         if (!Host.IsElevated) { return "needs an elevated (administrator) process"; }
-        if (RepoProgram() is null) { return "this checkout has no built proxy program (snowflake\\midway-snowflake.exe: snowflake\\build.ps1 makes it)"; }
+        if (RepoProgram() is null) { return "this checkout has no built proxy program (snowflake\\sgc-snowflake.exe: snowflake\\build.ps1 makes it)"; }
         // in a container "sc start" of the real program fails with 1053 though "-console" runs (services.exe is in session 1 in a container and Go's IsWindowsService wants session 0, checked with a probe); run this on a Windows VM or PC
         if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
         try

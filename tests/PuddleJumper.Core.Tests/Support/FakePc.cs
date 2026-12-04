@@ -57,7 +57,7 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
 
     public bool FailRemoveFolder { get; set; }
 
-    /// <summary>The folder above the proxy's (ProgramData\Midway) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
+    /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
     public bool ParentFolderExists { get; set; } = true;
 
     /// <summary>Something else lives in the folder above the proxy's, so it is never removed.</summary>

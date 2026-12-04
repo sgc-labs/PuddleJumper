@@ -5,7 +5,7 @@ using System.Globalization;
 
 namespace Sgc.Core;
 
-/// <summary>What the Snowflake host says it is doing (midway_snowflake_state).</summary>
+/// <summary>What the Snowflake host says it is doing (sgc_snowflake_state).</summary>
 public enum ProxyState
 {
     /// <summary>A state this version does not know.</summary>
@@ -112,7 +112,7 @@ public sealed record SnowflakeReading
     /// </summary>
     public IReadOnlyList<CountryCount> Countries { get; init; } = [];
 
-    /// <summary>The host's version, from midway_snowflake_info; empty if absent.</summary>
+    /// <summary>The host's version, from sgc_snowflake_info; empty if absent.</summary>
     public string Version { get; init; } = string.Empty;
 
     /// <summary>The SHA-256 of the settings file the host last read and took (64 lowercase hex digits), or empty when the page does not say (a host older than this series).</summary>
@@ -121,12 +121,12 @@ public sealed record SnowflakeReading
 
 /// <summary>
 /// The Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as <see cref="SnowflakeReading"/>. Only
-/// midway_snowflake_* series are read; a page without midway_snowflake_state is not the host's.
+/// sgc_snowflake_* series are read; a page without sgc_snowflake_state is not the host's.
 /// </summary>
 public static partial class SnowflakeMetrics
 {
     /// <summary>Said when the page is not the Snowflake host's.</summary>
-    public const string NotHostMessage = "the metrics port has no midway_snowflake_state, so it is not Midway's Snowflake host";
+    public const string NotHostMessage = "the metrics port has no sgc_snowflake_state, so it is not SGC Labs' Snowflake host";
 
     /// <summary>The page as a reading.</summary>
     /// <exception cref="FormatException">The page is not the Snowflake host's.</exception>
@@ -151,7 +151,7 @@ public static partial class SnowflakeMetrics
             string line = raw.Trim();
             if (line.Length == 0 || line[0] == '#') { continue; }
             bool country = line.StartsWith(CountryCounter, StringComparison.Ordinal);
-            if (!country && !line.StartsWith("midway_snowflake_", StringComparison.Ordinal)) { continue; }
+            if (!country && !line.StartsWith("sgc_snowflake_", StringComparison.Ordinal)) { continue; }
             if (!TrySplit(line, out string name, out Dictionary<string, string> labels, out double value)) { continue; }
             if (country)
             {
@@ -165,22 +165,22 @@ public static partial class SnowflakeMetrics
             }
             switch (name)
             {
-                case "midway_snowflake_state":
+                case "sgc_snowflake_state":
                     if (value >= 1 && labels.TryGetValue("state", out string? s)) { state = StateOf(s); }
                     break;
-                case "midway_snowflake_nat_type":
+                case "sgc_snowflake_nat_type":
                     if (value >= 1 && labels.TryGetValue("type", out string? t)) { nat = t; }
                     break;
-                case "midway_snowflake_settings":
+                case "sgc_snowflake_settings":
                     if (value >= 1 && labels.TryGetValue("sha256", out string? sha) && Sha256Text().IsMatch(sha)) { settingsSha = sha; }
                     break;
-                case "midway_snowflake_info":
+                case "sgc_snowflake_info":
                     if (labels.TryGetValue("version", out string? v)) { version = v; }
                     break;
-                case "midway_snowflake_day_kb":
+                case "sgc_snowflake_day_kb":
                     Add(labels, value, ref dayIn, ref dayOut);
                     break;
-                case "midway_snowflake_month_kb":
+                case "sgc_snowflake_month_kb":
                     Add(labels, value, ref periodIn, ref periodOut);
                     break;
                 default:
@@ -192,19 +192,19 @@ public static partial class SnowflakeMetrics
         reading = new SnowflakeReading
         {
             State = state.Value,
-            ClientsNow = Whole(plain, "midway_snowflake_clients"),
+            ClientsNow = Whole(plain, "sgc_snowflake_clients"),
             NatType = nat,
-            BrokerOk = Flag(plain, "midway_snowflake_broker_ok"),
-            BrokerLastOk = Time(plain, "midway_snowflake_broker_last_ok_seconds"),
-            BridgeOk = Flag(plain, "midway_snowflake_bridge_ok"),
-            BridgeRetryAt = Time(plain, "midway_snowflake_bridge_retry_at_seconds"),
+            BrokerOk = Flag(plain, "sgc_snowflake_broker_ok"),
+            BrokerLastOk = Time(plain, "sgc_snowflake_broker_last_ok_seconds"),
+            BridgeOk = Flag(plain, "sgc_snowflake_bridge_ok"),
+            BridgeRetryAt = Time(plain, "sgc_snowflake_bridge_retry_at_seconds"),
             DayKB = Whole(dayIn + dayOut),
             PeriodKB = Whole(periodIn + periodOut),
-            DayConnections = Whole(plain, "midway_snowflake_day_connections"),
-            PeriodConnections = Whole(plain, "midway_snowflake_month_connections"),
-            PeriodStart = Time(plain, "midway_snowflake_period_start_seconds"),
-            CapKB = Whole(plain, "midway_snowflake_cap_kb"),
-            Starts = Whole(plain, "midway_snowflake_proxy_starts"),
+            DayConnections = Whole(plain, "sgc_snowflake_day_connections"),
+            PeriodConnections = Whole(plain, "sgc_snowflake_month_connections"),
+            PeriodStart = Time(plain, "sgc_snowflake_period_start_seconds"),
+            CapKB = Whole(plain, "sgc_snowflake_cap_kb"),
+            Starts = Whole(plain, "sgc_snowflake_proxy_starts"),
             Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
             Version = version,
             SettingsSha256 = settingsSha,

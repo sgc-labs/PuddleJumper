@@ -3,10 +3,10 @@
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The status page the real Go host writes (captured from snowflake\midway-snowflake.exe in its test-run mode, nothing leaving the
+/// The status page the real Go host writes (captured from snowflake\sgc-snowflake.exe in its test-run mode, nothing leaving the
 /// PC), read by the C# parser. If either side changes a name, a label or a number format, this fails (issue #177).
 /// To refresh: run the host with `-console -config <conf>` (conf as in snowflake\host\testdata\midway-written-testrun.conf with
-/// Enabled=1, Capacity=2, CapGB=1, CapDay=5), fetch /metrics, keep the midway_snowflake_ and tor_snowflake_proxy lines.
+/// Enabled=1, Capacity=2, CapGB=1, CapDay=5), fetch /metrics, keep the sgc_snowflake_ and tor_snowflake_proxy lines.
 /// </summary>
 public sealed class HostGoldenPageTests
 {
@@ -37,12 +37,12 @@ public sealed class HostGoldenPageTests
     }
 
     [Theory]
-    [InlineData("midway_snowflake_settings{sha256=\"ABC\"} 1")]                                                                   // not 64 lowercase hex digits
-    [InlineData("midway_snowflake_settings{sha256=\"0483c6899acc30ff3323106f83840b93cde5c7cad4142ab2ca773eb297b53834\"} 0")]   // not the current one
-    [InlineData("midway_snowflake_settings 1")]                                                                                   // no fingerprint
+    [InlineData("sgc_snowflake_settings{sha256=\"ABC\"} 1")]                                                                   // not 64 lowercase hex digits
+    [InlineData("sgc_snowflake_settings{sha256=\"0483c6899acc30ff3323106f83840b93cde5c7cad4142ab2ca773eb297b53834\"} 0")]   // not the current one
+    [InlineData("sgc_snowflake_settings 1")]                                                                                   // no fingerprint
     public void AFingerprintThatIsNotOneIsIgnored(string line)
     {
-        Assert.Equal(string.Empty, SnowflakeMetrics.Parse("midway_snowflake_state{state=\"running\"} 1\n" + line + "\n").SettingsSha256);
+        Assert.Equal(string.Empty, SnowflakeMetrics.Parse("sgc_snowflake_state{state=\"running\"} 1\n" + line + "\n").SettingsSha256);
     }
 
     [Fact]
@@ -77,7 +77,7 @@ public sealed class HostGoldenPageTests
         SnowflakeReading r = SnowflakeMetrics.Parse(Page(page));
         Assert.Equal(nat, r.NatType);
         Assert.Equal(reach, r.Reach);
-        Assert.Contains($"midway_snowflake_nat_type{{type=\"{nat}\"}} 1", Page(page), StringComparison.Ordinal);   // the page really says it
+        Assert.Contains($"sgc_snowflake_nat_type{{type=\"{nat}\"}} 1", Page(page), StringComparison.Ordinal);   // the page really says it
     }
 
     // ---- where the connections came from (#184) ----
@@ -148,10 +148,10 @@ public sealed class HostGoldenPageTests
         string page = Page("running");
         foreach (string series in new[]
         {
-            "midway_snowflake_info", "midway_snowflake_clients", "midway_snowflake_nat_type", "midway_snowflake_broker_ok",
-            "midway_snowflake_bridge_ok", "midway_snowflake_state", "midway_snowflake_month_kb", "midway_snowflake_day_kb",
-            "midway_snowflake_day_connections", "midway_snowflake_month_connections", "midway_snowflake_period_start_seconds",
-            "midway_snowflake_cap_kb", "midway_snowflake_proxy_starts",
+            "sgc_snowflake_info", "sgc_snowflake_clients", "sgc_snowflake_nat_type", "sgc_snowflake_broker_ok",
+            "sgc_snowflake_bridge_ok", "sgc_snowflake_state", "sgc_snowflake_month_kb", "sgc_snowflake_day_kb",
+            "sgc_snowflake_day_connections", "sgc_snowflake_month_connections", "sgc_snowflake_period_start_seconds",
+            "sgc_snowflake_cap_kb", "sgc_snowflake_proxy_starts",
         })
         {
             Assert.Contains(series, page, StringComparison.Ordinal);

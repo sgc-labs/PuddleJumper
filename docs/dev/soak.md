@@ -1,12 +1,12 @@
 # Soaking the sharing program
 
-Issue #296: run Puddle Jumper's sharing program (`midway-snowflake.exe`, built from `snowflake\host`) for days with people connecting, sending and leaving, and see whether its memory, handles, threads or goroutines climb. The harness is `snowflake\host\soak` (Go), started by `snowflake\soak.ps1`. Everything it talks to is on this PC: a test broker, a test relay, a STUN server and the people are in the harness, on 127.0.0.1, and the whole run is shut in a Windows AppContainer with no network capability.
+Issue #296: run Puddle Jumper's sharing program (`sgc-snowflake.exe`, built from `snowflake\host`) for days with people connecting, sending and leaving, and see whether its memory, handles, threads or goroutines climb. The harness is `snowflake\host\soak` (Go), started by `snowflake\soak.ps1`. Everything it talks to is on this PC: a test broker, a test relay, a STUN server and the people are in the harness, on 127.0.0.1, and the whole run is shut in a Windows AppContainer with no network capability.
 
 It covers the sharing program only. The window and the tray (`PuddleJumper.App`) are not soaked by it.
 
 ## Running it
 
-Once, so that the pinned Go toolchain and module cache are in `.build\snowflake` and `snowflake\midway-snowflake.exe` is built:
+Once, so that the pinned Go toolchain and module cache are in `.build\snowflake` and `snowflake\sgc-snowflake.exe` is built:
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1
@@ -28,7 +28,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\soak.ps1 -Out D:\s
 | `-Profile` | `mixed` | `mixed`: each cycle is busy for 9 twelfths, quiet for one, silent for one, and down and up by turns for one (below). `busy`, `quiet` (days with nobody), `silent` (a broker that takes every request and answers none) and `flapping` (the network goes and comes back all the time, a quarter of the cycle each way) hold one condition for the whole run. `quiet` and `silent` start with a twelfth of the cycle that is quiet, and `flapping` with one that is busy, so that the program has started first. |
 | `-Cycle` | `60m` | One round of the mixed profile; also the checker's block. |
 | `-Every` | `1m` | How often a row is written. |
-| `-Exe` | `snowflake\midway-snowflake.exe` | Another copy, for example one taken out of the installer. It must still match `snowflake\SHA256SUMS`. |
+| `-Exe` | `snowflake\sgc-snowflake.exe` | Another copy, for example one taken out of the installer. It must still match `snowflake\SHA256SUMS`. |
 
 The run keeps Windows awake until it ends. To stop early and still get a clean ending, create an empty file named `stop` in the results folder; Ctrl+C does the same. `-Check <folder>` judges a run, finished or still going, and `-Forget <folder>` takes away the container's registration after a run that was killed (Task Manager, a power cut).
 

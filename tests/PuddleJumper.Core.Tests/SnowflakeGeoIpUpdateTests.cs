@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Putting country lists into a proxy that has none, or newer ones into one that has older ones: only a pair known to be newer, the proxy restarted to use it, and every failure putting back what was there.</summary>
 public sealed class SnowflakeGeoIpUpdateTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
     private static readonly DateTime Old = new(2026, 8, 14, 4, 0, 0, DateTimeKind.Utc);
     private static readonly DateTime New = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
@@ -264,7 +264,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     {
         GeoIpFiles offered = GeoIpTestLists.Pair(New);
         FakePc other = await WithProxyAsync(null, offered);
-        other.ImagePath = @"""C:\Elsewhere\midway-snowflake.exe"" -config ""C:\Elsewhere\snowflake.conf""";   // the service runs another folder
+        other.ImagePath = @"""C:\Elsewhere\sgc-snowflake.exe"" -config ""C:\Elsewhere\snowflake.conf""";   // the service runs another folder
         FakePc unsafeFolder = await WithProxyAsync(null, offered);
         unsafeFolder.FolderUnsafe = "the folder can be changed by Users";
         FakePc foreignMarker = await WithProxyAsync(null, offered);

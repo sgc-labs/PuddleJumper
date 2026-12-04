@@ -1,4 +1,4 @@
-# Builds Midway's Snowflake host (snowflake\host) on GitHub's Windows machines and fails unless
+# Builds SGC Labs' Snowflake host (snowflake\host) on GitHub's Windows machines and fails unless
 # two builds give the same bytes and those bytes match snowflake\SHA256SUMS (issue #125).
 # snowflake\build.ps1 does all of it: it downloads Go 1.27.4 from go.dev (which sends it on
 # from dl.google.com) and checks the zip against the SHA-256 pinned in the script, fetches the

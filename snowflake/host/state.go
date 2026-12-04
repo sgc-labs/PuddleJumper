@@ -31,7 +31,7 @@ import (
 //
 // The cost of that choice: if the clock was ahead and is then put back, the saved period is
 // in the future and its totals are not reset until the clock reaches its end. The metrics
-// page shows the period's start (midway_snowflake_period_start_seconds), so Midway can say
+// page shows the period's start (sgc_snowflake_period_start_seconds), so Midway can say
 // so; raising the cap, or CapGB=0, releases it at once. An overrun of the person's data
 // allowance costs money; a proxy paused for too long does not.
 //

@@ -84,6 +84,6 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         if (!PlainName().IsMatch(name)) { throw new ArgumentException($"Not a plain speed limit name: '{name}'.", nameof(name)); }
     }
 
-    [GeneratedRegex("^Midway-[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
+    [GeneratedRegex("^SgcLabs-[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex PlainName();
 }

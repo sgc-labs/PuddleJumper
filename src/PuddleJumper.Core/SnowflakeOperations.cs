@@ -5,8 +5,8 @@ namespace Sgc.Core;
 /// <summary>The operations Puddle Jumper's elevated helper may do, on the real PC: the whole allowlist, and nothing else.</summary>
 public static class SnowflakeOperations
 {
-    /// <summary>The SHA-256 of the one midway-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2";
+    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\MidwaySnowflake.ps1 holds the same value until that script goes).</summary>
+    public const string PinnedExeSha256 = "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
@@ -17,7 +17,7 @@ public static class SnowflakeOperations
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
-    /// <summary>Where the program is installed, beside the app: <c>snowflake\midway-snowflake.exe</c>.</summary>
+    /// <summary>Where the program is installed, beside the app: <c>snowflake\sgc-snowflake.exe</c>.</summary>
     public static string InstalledExePath(string appFolder) => Path.Combine(appFolder, "snowflake", SnowflakeLayout.ExeName);
 
     /// <summary>Where the country lists that come with the app are, beside the program: <c>snowflake\geoip</c> and <c>snowflake\geoip6</c>.</summary>

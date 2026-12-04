@@ -51,8 +51,7 @@ public sealed class PjQuotedSentencesTests
             ["none in 0.9.0"] = "one of the plan's decisions",
             ["updates"] = "one of the plan's decisions",
             ["the proxy program"] = "a word of the plan",
-            ["Midway"] = "a name Windows shows",
-            ["Midway Snowflake proxy"] = "a name Windows shows",
+            ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["SGC Labs"] = "a file property",
             ["Skipped"] = "what the test runner writes",
             ["Publisher: Unknown"] = "Windows' permission prompt",
@@ -111,6 +110,7 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
         {
+            ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
             ["What the MSI does"] = "a section of the packaging page",
             ["the proxy"] = "a word the app does not say",

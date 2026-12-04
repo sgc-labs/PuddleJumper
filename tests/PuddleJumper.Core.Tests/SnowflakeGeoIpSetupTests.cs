@@ -8,8 +8,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>The country lists in a new proxy's folder: where they come from, that they are checked, and that they stay through a settings change and go with a removal.</summary>
 public sealed class SnowflakeGeoIpSetupTests
 {
-    private const string Root = @"C:\ProgramData\Midway\Snowflake";
-    private const string Service = "MidwaySnowflake";
+    private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
+    private const string Service = "SgcSnowflake";
     private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
     private static SnowflakeSetup Setup(FakePc pc, IGeoIpSource? source) =>

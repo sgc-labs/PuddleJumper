@@ -173,7 +173,7 @@ public sealed class GeoIpReportTests
     public async Task TheReadLooksOnlyAtTheStartOfEachFileAndOnlyWhenTheSettingsNameThem()
     {
         FakePc pc = new() { Offered = GeoIpTestLists.Pair(Made) };
-        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, @"C:\ProgramData\Midway\Snowflake", "MidwaySnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, geoIp: pc);
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, @"C:\ProgramData\SGC Labs\Snowflake", "SgcSnowflake", delay: (_, _) => Task.CompletedTask, random: _ => 1, geoIp: pc);
         Dictionary<string, System.Text.Json.JsonElement> args = new()
         {
             ["userSid"] = System.Text.Json.JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = System.Text.Json.JsonSerializer.SerializeToElement(10), ["capGB"] = System.Text.Json.JsonSerializer.SerializeToElement(0),
@@ -181,11 +181,11 @@ public sealed class GeoIpReportTests
         };
         ElevatedResult done = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, "1"), _ => Task.CompletedTask, CancellationToken.None);
         Assert.True(done.Done);
-        GeoIpReport r = GeoIpReport.Read(pc, @"C:\ProgramData\Midway\Snowflake", pc.Settings(), null, Now);
+        GeoIpReport r = GeoIpReport.Read(pc, @"C:\ProgramData\SGC Labs\Snowflake", pc.Settings(), null, Now);
         Assert.Equal(GeoIpState.Current, r.State);
         Assert.Equal(Made, r.Generated);
-        GeoIpReport unnamed = GeoIpReport.Read(pc, @"C:\ProgramData\Midway\Snowflake", Unnamed, null, Now);
+        GeoIpReport unnamed = GeoIpReport.Read(pc, @"C:\ProgramData\SGC Labs\Snowflake", Unnamed, null, Now);
         Assert.Equal(GeoIpState.NotThere, unnamed.State);
-        Assert.Equal(GeoIpState.NotThere, GeoIpReport.Read(pc, @"C:\ProgramData\Midway\Snowflake", null, null, Now).State);
+        Assert.Equal(GeoIpState.NotThere, GeoIpReport.Read(pc, @"C:\ProgramData\SGC Labs\Snowflake", null, null, Now).State);
     }
 }

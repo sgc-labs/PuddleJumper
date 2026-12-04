@@ -7,37 +7,48 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>How a Snowflake proxy is laid out, and how Midway recognises its own and the one exe it will install (issue #125).</summary>
 public sealed class SnowflakeLayoutTests
 {
-    private const string Sha = "943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2";
+    private const string Sha = "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883";
 
     [Fact]
     public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()
     {
-        Assert.Equal("\"C:\\ProgramData\\Midway\\Snowflake\\midway-snowflake.exe\" -config \"C:\\ProgramData\\Midway\\Snowflake\\snowflake.conf\"", SnowflakeLayout.ImagePath(@"C:\ProgramData\Midway\Snowflake"));
+        Assert.Equal("\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"", SnowflakeLayout.ImagePath(@"C:\ProgramData\SGC Labs\Snowflake"));
+    }
+
+    [Fact]
+    public void TheSpaceInTheFoldersNameStaysInsideTheQuotesSoTheProgramIsFoundAgain()
+    {
+        Assert.Contains(" ", SnowflakeProxy.RootPath, StringComparison.Ordinal);   // ProgramData\SGC Labs\Snowflake (#318): every path to it must be quoted
+        foreach (string root in new[] { @"C:\ProgramData\SGC Labs\Snowflake", SnowflakeProxy.RootPath })
+        {
+            // the PC's list of proxies reads a service's command line this way (SnowflakeWindows): the whole path, not the part before the space
+            Assert.Equal(Path.Combine(root, SnowflakeLayout.ExeName), TorOnPc.SplitImagePath(SnowflakeLayout.ImagePath(root)).Exe);
+        }
     }
 
     [Fact]
     public void TheMarkerNamesTheServiceTheKindTheAppTheTimeAndTheHash()
     {
-        string m = SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 3, 9, 5, 0, DateTimeKind.Utc), Sha);
-        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\nset up=2026-12-03 09:05 UTC by Puddle Jumper\r\nhost-sha256-at-setup={Sha}\r\n", m);
-        Assert.True(SnowflakeLayout.MarkerIsFor(m, "MidwaySnowflake"));
-        Assert.True(SnowflakeLayout.MarkerProvesPuddleJumper(m, "MidwaySnowflake"));
-        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(m, "MidwaySnowflakeTest"));   // another service's marker proves nothing about this one
+        string m = SnowflakeLayout.Marker("SgcSnowflake", new DateTime(2026, 12, 3, 9, 5, 0, DateTimeKind.Utc), Sha);
+        Assert.Equal($"service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\nset up=2026-12-03 09:05 UTC by Puddle Jumper\r\nhost-sha256-at-setup={Sha}\r\n", m);
+        Assert.True(SnowflakeLayout.MarkerIsFor(m, "SgcSnowflake"));
+        Assert.True(SnowflakeLayout.MarkerProvesPuddleJumper(m, "SgcSnowflake"));
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(m, "SgcSnowflakeTest"));   // another service's marker proves nothing about this one
     }
 
     [Theory]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (#229)
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=puddlejumper\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper2\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nxapp=PuddleJumper\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper \r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (#229)
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=puddlejumper\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper2\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nxapp=PuddleJumper\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper \r\n")]
     public void AMarkerThatDoesNotNamePuddleJumperAndNobodyElseIsThisServicesButProvesNothingAboutWhoSetItUp(string text)
     {
-        Assert.True(SnowflakeLayout.MarkerIsFor(text, "MidwaySnowflake"));   // the button, which asks, still knows it
-        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "MidwaySnowflake"));
+        Assert.True(SnowflakeLayout.MarkerIsFor(text, "SgcSnowflake"));   // the button, which asks, still knows it
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
     }
 
     [Theory]
@@ -45,40 +56,40 @@ public sealed class SnowflakeLayoutTests
     [InlineData("")]
     [InlineData("app=PuddleJumper\r\n")]
     [InlineData("service=Other\r\nkind=snowflake\r\napp=PuddleJumper\r\n")]
-    [InlineData("service=MidwaySnowflake\r\nkind=tor\r\napp=PuddleJumper\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=tor\r\napp=PuddleJumper\r\n")]
     public void ALineNamingPuddleJumperInAMarkerThatIsNotThisServicesProvesNothing(string? text) =>
-        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "MidwaySnowflake"));
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
 
     [WithMidwaysScriptFact]
     public void TheMarkerMidwaysScriptWritesIsThisServicesButNeverProvesPuddleJumper()
     {
         string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
-        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'midway-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'sgc-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
         Assert.True(m.Success);
-        string written = m.Groups[1].Value.Replace("$Service", "MidwaySnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
-        Assert.True(SnowflakeLayout.MarkerIsFor(written, "MidwaySnowflake"));
+        string written = m.Groups[1].Value.Replace("$Service", "SgcSnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
+        Assert.True(SnowflakeLayout.MarkerIsFor(written, "SgcSnowflake"));
         Assert.Contains("\r\napp=Midway\r\n", written, StringComparison.Ordinal);
-        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "MidwaySnowflake"));
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "SgcSnowflake"));
     }
 
     [Theory]
     [InlineData("service=Other\r\nkind=snowflake\r\n")]                  // another service's folder
-    [InlineData("service=MidwaySnowflake\r\nkind=relay\r\n")]            // not a Snowflake proxy
-    [InlineData("service=MidwaySnowflake\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=relay\r\n")]            // not a Snowflake proxy
+    [InlineData("service=SgcSnowflake\r\n")]
     [InlineData("kind=snowflake\r\n")]
-    [InlineData("service=MidwaySnowflake2\r\nkind=snowflake\r\n")]       // a service with the same start
-    [InlineData("xservice=MidwaySnowflake\r\nkind=snowflake\r\n")]
+    [InlineData("service=SgcSnowflake2\r\nkind=snowflake\r\n")]       // a service with the same start
+    [InlineData("xservice=SgcSnowflake\r\nkind=snowflake\r\n")]
     [InlineData("")]
     [InlineData(null)]
     public void AMarkerThatIsNotExactlyThisServicesIsNotAccepted(string? text)
     {
-        Assert.False(SnowflakeLayout.MarkerIsFor(text, "MidwaySnowflake"));
+        Assert.False(SnowflakeLayout.MarkerIsFor(text, "SgcSnowflake"));
     }
 
     [Fact]
     public void AMarkerOverFourKilobytesIsNotAccepted()
     {
-        Assert.False(SnowflakeLayout.MarkerIsFor("service=MidwaySnowflake\nkind=snowflake\n" + new string('x', SnowflakeLayout.MostMarkerBytes), "MidwaySnowflake"));
+        Assert.False(SnowflakeLayout.MarkerIsFor("service=SgcSnowflake\nkind=snowflake\n" + new string('x', SnowflakeLayout.MostMarkerBytes), "SgcSnowflake"));
     }
 
     [Fact]
@@ -105,7 +116,7 @@ public sealed class SnowflakeLayoutTests
     [InlineData("")]
     [InlineData("1x")]
     [InlineData("a b")]
-    [InlineData("MidwaySnowflake\n")]
+    [InlineData("SgcSnowflake\n")]
     public void ANameThatIsNotAServiceNameIsRefused(string service)
     {
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.Marker(service, DateTime.UtcNow, Sha));
