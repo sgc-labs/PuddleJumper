@@ -14,7 +14,8 @@ namespace PuddleJumper.App.Tests;
 /// Opening a "Learn more" shows what it holds (issue #230, found on the packed 0.9.8 build): the last line of the opened text is wholly in view, or, when the text is taller than
 /// the window, its first line is. Tested on real laid-out windows with the keyboard on the header, as it is after a click or a key (the header is the control that was pressed),
 /// at 100% and at 225% text, in light and in dark, in every window that has a <c>Brand.Style.Disclosure</c> (the main window, About, a question, the setup notice and, in
-/// Sgc.Shell.Tests, the progress window). Settings has none: its notes are the small round "i" beside a setting, which grows the window and has no scroll to follow.
+/// Sgc.Shell.Tests, the progress window). What is looked at is what the design asks for (<see cref="Looks.OpenedNotInView"/>): the header and text when they fit, else the end of the text
+/// with most of the header or the header at the top, else the header at the top with the first line of the text wholly in view. Settings has none: its notes are the small round "i" beside a setting, which grows the window and has no scroll to follow.
 /// </summary>
 public sealed class DisclosureRevealTests
 {
@@ -33,14 +34,18 @@ public sealed class DisclosureRevealTests
     };
 
 
-    /// <summary>The way a person opens it: the keyboard is on the header (pressed with a key or a click), the window is the active one, and the text is opened by the header's own toggle.</summary>
+    /// <summary>
+    /// The way a person opens it: the keyboard is on the header (pressed with a key or a click), and the text is opened by the header's own toggle. The keyboard is put on the header
+    /// by the window's own choice of what has it (<see cref="Looks.FocusWithoutActivating"/>), with no request for the foreground, so the test is the same on a desktop in use as on an empty one
+    /// and never makes a window nobody can see take someone's keys.
+    /// </summary>
     private static void Open(Window w, Expander expander, bool keyboardOnHeader)
     {
         if (keyboardOnHeader)
         {
-            _ = w.Activate();
             FrameworkElement header = (FrameworkElement)expander.Template.FindName("AHeader", expander);
-            Assert.True(header.Focus() && header.IsKeyboardFocused, "the keyboard could not be put on the header: the test would not be about what a person does");
+            _ = Looks.FocusWithoutActivating(w, header);
+            Assert.Same(header, Looks.Focused(w));
         }
         expander.IsExpanded = true;
         Looks.Settle(w);
@@ -51,7 +56,7 @@ public sealed class DisclosureRevealTests
         Assert.False(expander.IsExpanded);
         Open(w, expander, keyboardOnHeader);
         Assert.True(scroll.ScrollableHeight > 1, where + ": nothing to scroll, so the test would not be about scrolling (the window is " + Math.Round(w.ActualHeight) + " tall)");
-        string? wrong = Looks.OpenedNotInView(scroll, opened);
+        string? wrong = Looks.OpenedNotInView(scroll, opened, expander);   // the text, and the header the keyboard is on
         Assert.True(wrong is null, where + ": " + wrong);
     }
 
@@ -70,13 +75,13 @@ public sealed class DisclosureRevealTests
         return data;
     }
 
-    /// <summary>A window that sizes itself to what it holds, on a screen only a little taller than it is closed: opening what it holds must scroll.</summary>
-    private static void OnASmallScreen(Window w, Looks.Theme theme)
+    /// <summary>A window that sizes itself to what it holds, on a screen only a little taller than it is closed (<paramref name="taller"/> units taller): opening what it holds must scroll.</summary>
+    private static void OnASmallScreen(Window w, Looks.Theme theme, double taller = 30)
     {
         Looks.UseFluent(w, theme);
         Looks.ShowOutOfSight(w);
         Looks.Settle(w);
-        w.MaxHeight = w.ActualHeight + 30;
+        w.MaxHeight = w.ActualHeight + taller;
         Looks.Settle(w);
     }
 
@@ -128,7 +133,9 @@ public sealed class DisclosureRevealTests
     {
         using IDisposable size = TextScale.Force(percent);
         SetupNoticeWindow w = new();
-        OnASmallScreen(w, theme);
+        // Its text is taller than what the window can show at either size, so it is the first-line rule that is looked at. The old pair of requests (the expander, then the header) passed
+        // it on a screen 30 taller than the window closed and failed it from one as tall as the window, with the keyboard on the header: so the screen here is 60 shorter.
+        OnASmallScreen(w, theme, taller: -60);
         Check($"Setup notice, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.AExact, w.AParagraphs, keyboardOnHeader);
         w.Close();
     });
