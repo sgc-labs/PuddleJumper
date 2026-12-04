@@ -100,7 +100,7 @@ The gallery draws high contrast with a stand-in for Windows' "High contrast blac
 
 ## 4. Contrast
 
-Every pairing the design uses is listed in `BrandContrast.Pairings` and checked by `BrandTokenTests` for light and for dark (text 4.5 to 1 or better, shapes a person must see 3 to 1 or better, WCAG 2.2). The table is generated from the same dictionaries the tests read, so it cannot drift.
+Every pairing the design uses is listed in `BrandContrast.Pairings` and checked by `BrandTokenTests` for light and for dark (text 4.5 to 1 or better, shapes a person must see 3 to 1 or better, WCAG 2.2). The table below is worked out from the same token files, and `ContrastTableTests` fails when a row differs from them, so it cannot drift.
 
 | Drawn | On | Used for | Light | Dark | Needs |
 |---|---|---|---|---|---|
@@ -119,8 +119,18 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `OnAccent` #FFFFFF / #0A1220 | `AccentPressed` #124790 / #3C86DB | primary button label, pressed | 9.01 | 5.02 | 4.5 |
 | `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header | 14.50 | 14.50 | 4.5 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | header links | 6.74 | 6.74 | 4.5 |
+| `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderHover` #2B3037 / #2B3037 | a header link, hovered | 12.05 | 12.05 | 4.5 |
+| `AccentText` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | quiet buttons, Learn more and the info glyph, hovered | 5.48 | 7.97 | 4.5 |
+| `DangerText` #B42828 / #FF8D8D | `Well` #E9EDF2 / #0F1215 | removal buttons, hovered | 5.45 | 8.45 | 4.5 |
+| `Text` #14181D / #F2F4F6 | `Border` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
+| `AccentText` #165CB8 / #6AADF5 | `Border` #D9DFE6 / #2D333B | quiet button label, pressed | 4.80 | 5.40 | 4.5 |
+| `DangerText` #B42828 / #FF8D8D | `Border` #D9DFE6 / #2D333B | removal button label, pressed | 4.78 | 5.73 | 4.5 |
 | `Accent` #1B66C9 / #4C9AF2 | `Window` #F3F5F8 / #14171B | primary button and switch on the window | 5.07 | 6.17 | 3 |
 | `Accent` #1B66C9 / #4C9AF2 | `Card` #FFFFFF / #1D2127 | primary button and switch on a card | 5.54 | 5.55 | 3 |
+| `AccentHover` #1757AE / #6AADF5 | `Window` #F3F5F8 / #14171B | primary button on the window, hovered | 6.39 | 7.63 | 3 |
+| `AccentHover` #1757AE / #6AADF5 | `Card` #FFFFFF / #1D2127 | primary button on a card, hovered | 6.97 | 6.86 | 3 |
+| `AccentPressed` #124790 / #3C86DB | `Window` #F3F5F8 / #14171B | primary button on the window, pressed | 8.25 | 4.82 | 3 |
+| `AccentPressed` #124790 / #3C86DB | `Card` #FFFFFF / #1D2127 | primary button on a card, pressed | 9.01 | 4.33 | 3 |
 | `BorderControl` #7A8594 / #7C8591 | `Window` #F3F5F8 / #14171B | edge of a control on the window | 3.43 | 4.81 | 3 |
 | `BorderControl` #7A8594 / #7C8591 | `Card` #FFFFFF / #1D2127 | edge of a control on a card | 3.74 | 4.33 | 3 |
 | `BorderControl` #7A8594 / #7C8591 | `Well` #E9EDF2 / #0F1215 | edge of a control in a sunken area | 3.18 | 5.03 | 3 |
@@ -140,8 +150,14 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `KnobOff` #5A6472 / #C5CCD5 | `Card` #FFFFFF / #1D2127 | switch knob when off, on a card | 6.00 | 9.99 | 3 |
 | `Blue` #338CED / #338CED | `Header` #1E2227 / #1E2227 | the hairline's blue end on the header | 4.66 | 4.66 | 3 |
 | `Orange` #E76624 / #E76624 | `Header` #1E2227 / #1E2227 | the hairline's orange end on the header | 4.82 | 4.82 | 3 |
+| `Blue` #338CED / #338CED | `Card` #FFFFFF / #1D2127 | the progress bar's fill, blue end, on its track | 3.43 | 4.71 | 3 |
+| `Orange` #E76624 / #E76624 | `Card` #FFFFFF / #1D2127 | the progress bar's fill, orange end, on its track | 3.32 | 4.87 | 3 |
+| `Blue` #338CED / #338CED | `Window` #F3F5F8 / #14171B | the progress bar's fill, blue end, on the window | 3.14 | 5.23 | 3 |
+| `Orange` #E76624 / #E76624 | `Window` #F3F5F8 / #14171B | the progress bar's fill, orange end, on the window | 3.04 | 5.41 | 3 |
 
-The brand blue and orange are not text colours and are not asked to be: they sit on the band, where they have more than 3 to 1, and as a line they carry no information a word does not also carry. High contrast has no table: its pairs are Windows' own, and Windows checks them.
+The brand blue and orange are not text colours and are not asked to be. Under the band they are a line that carries no information a word does not also carry, and they have more than 3 to 1 on it. In the progress bar they do carry information (how far the work has gone), so the fill sits on a `Card`-coloured track, where it has 3.32 to 1 at the least, and the track's end is drawn in `BorderControl`, 3.43 to 1 on the window; on the sunken `Well`, where the track used to be, the fill had only 2.82 to 2.92 in the light set, and the track's old `Border` edge 1.23 on the window. `BrandTokenTests` reads those edges from the drawn pixels in light, dark and high contrast.
+
+Every edge or line the styles draw is either in the table or listed in `BrandContrast.UncheckedLines` with the reason it needs no 3 to 1, and a test fails for one that is neither. The one that matters is `Border` (#D9DFE6 light, #2D333B dark): it has 1.23 to 1 on the window and 1.34 on a card in light, 1.41 and 1.27 in dark. It is the edge of the cards, the stat tiles, the footer bar, the dividers, the menu separators and the hero's disc, which are decoration (a card also differs by its surface and shadow, and what it holds is told by its words), and of disabled buttons and number boxes, which WCAG exempts; no button, switch or box a person uses is outlined in it. High contrast has no table: its pairs are Windows' own, and Windows checks them.
 
 ## 5. Type
 
@@ -213,7 +229,7 @@ All in `src/Sgc.Shell/Design/`, shown in the `components-*.png` pictures.
 | Header button | `Brand.Style.Button.Header` | a link on the band |
 | Switch | `Brand.Style.Switch` | a check box drawn as a switch; 36 px high |
 | Number box | `Brand.Style.TextBox` | right aligned numbers, 8 px radius, visible edge |
-| Progress bar | `Brand.Style.ProgressBar` | filled with the hairline |
+| Progress bar | `Brand.Style.ProgressBar` | filled with the hairline, on a `Card`-coloured track with a `BorderControl` edge (both 3 to 1, section 4) |
 | Disclosure | `Brand.Style.Disclosure`, on a `Disclosure` (an expander) | an expander with a quiet "Learn more" header, closed by default; to a screen reader and to Tab it is the header alone, one button with one name |
 | Info glyph | `Brand.Style.InfoGlyph` | a 32 px toggle that opens a note beside its control |
 | Footer bar | `Brand.Style.FooterBar`, `Brand.Style.Divider` | where the buttons live, always in view |
