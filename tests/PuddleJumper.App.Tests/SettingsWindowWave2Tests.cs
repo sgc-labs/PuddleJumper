@@ -108,12 +108,41 @@ public sealed partial class SettingsWindowTests
     public void TheChoiceIsHiddenOnlyWhenWindowsClearlySaysThereIsNoBattery(bool callWorked, int flag, bool shown) =>
         Assert.Equal(shown, BatteryPresence.IsShown(callWorked, (byte)flag));
 
+    /// <summary>What Windows' answer comes to, through the reading itself (not only the rule): no battery hides the choice, everything else and every failure shows it.</summary>
+    [Theory]
+    [InlineData(true, 128, false)]
+    [InlineData(true, 128 | 8, false)]   // "no battery" with a bit that says nothing about one
+    [InlineData(true, 0, true)]
+    [InlineData(true, 255, true)]
+    [InlineData(false, 128, true)]       // the call failed: what it left in the flag is not believed
+    public void TheReadingGoesByWhatWindowsAnswers(bool worked, int flag, bool shown) =>
+        Assert.Equal(shown, BatteryPresence.Read(() => (worked, (byte)flag)));
+
     [Fact]
-    public void TheRealReadOfThePowerStatusAnswersAndNeverThrows() => Sta.Run(() =>
+    public void ACallThatThrowsCountsAsCouldNotSaySoTheChoiceIsShown()
     {
+        foreach (Exception e in new Exception[] { new System.ComponentModel.Win32Exception(5), new DllNotFoundException(), new EntryPointNotFoundException(), new System.Runtime.InteropServices.MarshalDirectiveException() })
+        {
+            Assert.True(BatteryPresence.Read(() => throw e));
+        }
+    }
+
+    /// <summary>Windows' answer read a second way, independently of the app's structure: the twelve bytes of SYSTEM_POWER_STATUS, of which <c>BatteryFlag</c> is the second.</summary>
+    [System.Runtime.InteropServices.DllImport("kernel32.dll", EntryPoint = "GetSystemPowerStatus", ExactSpelling = true)]
+    [System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    private static extern bool PowerStatusBytes([System.Runtime.InteropServices.Out, System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPArray, SizeConst = 12)] byte[] status);
+
+    [Fact]
+    public void TheRealReadingAgreesWithWindowsReadAnotherWay() => Sta.Run(() =>
+    {
+        byte[] raw = new byte[12];
+        bool worked = PowerStatusBytes(raw);
+        bool expected = BatteryPresence.IsShown(worked, raw[1]);
+        Assert.Equal((worked, raw[1]), BatteryPresence.AskWindows());   // the call, and the byte read from what it filled in
         Func<bool>? before = BatteryPresence.Reader;
         BatteryPresence.Reader = null;   // Windows itself, whichever PC this is
-        try { _ = BatteryPresence.Reported(); }
+        try { Assert.Equal(expected, BatteryPresence.Reported()); }
         finally { BatteryPresence.Reader = before; }
     });
 
