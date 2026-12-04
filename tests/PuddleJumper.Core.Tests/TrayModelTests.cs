@@ -68,7 +68,7 @@ public sealed class TrayModelTests
         // the window has no Settings button yet either: nothing is known about whether anything is set up (#237)
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
-        Assert.Equal("Puddle Jumper - Checking…", m.Tooltip);
+        Assert.Equal("Puddle Jumper - Checking", m.Tooltip);
     }
 
     [Fact]
@@ -102,5 +102,37 @@ public sealed class TrayModelTests
             Assert.True(TrayModel.Of(s, ControlAction.None).Tooltip.Length <= TrayModel.MostTooltipCharacters);
         }
         Assert.True(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+    }
+
+    /// <summary>Every state the tray can name: each reading's state, no reading, and each of the summaries the app sets itself.</summary>
+    private static IEnumerable<SnowflakeSummary> EveryState()
+    {
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            yield return SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 1, BrokerOk = false });
+            yield return SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 0, BrokerOk = true });
+        }
+        yield return SnowflakeSummary.Of(null);
+        yield return SnowflakeSummary.Looking;
+        yield return SnowflakeSummary.NotAnsweringYet;
+        yield return SnowflakeSummary.NotRunningYet;
+        yield return SnowflakeSummary.StartingUp;
+        yield return SnowflakeSummary.NotStaying;
+        yield return SnowflakeSummary.NotSetUp;
+    }
+
+    [Fact]
+    public void EveryStatesNameStartsWithTheAppAndADashAndEndsInNoStopOrEllipsis()
+    {
+        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (#312)
+        SnowflakeSummary[] all = [.. EveryState()];
+        Assert.True(all.Length >= 15, "the states were not all collected");
+        foreach (SnowflakeSummary s in all)
+        {
+            string name = TrayModel.Of(s, ControlAction.None).Tooltip;
+            Assert.StartsWith("Puddle Jumper - ", name, StringComparison.Ordinal);
+            Assert.True(name.Length > "Puddle Jumper - ".Length, $"'{name}' names no state");
+            Assert.False(name.EndsWith('.') || name.EndsWith('…') || name.EndsWith(' '), $"'{name}' ends in a stop, an ellipsis or a space");
+        }
     }
 }

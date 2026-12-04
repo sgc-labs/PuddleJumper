@@ -68,8 +68,9 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
-        // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is
-        string tooltip = "Puddle Jumper - " + summary.Headline;
+        // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is. It is also the icon's name for a screen
+        // reader, so every state's reads the same way: no state ends in a stop or an ellipsis ("Checking…" in the window is "Checking" here) (#312).
+        string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
         return new TrayModel(Fit(tooltip), summary.Level, menu);
     }
 
