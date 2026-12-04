@@ -534,7 +534,7 @@ public sealed partial class SettingsWindowTests
         // and a switch or a button is named by the words on it, whatever else its name says
         foreach (ContentControl control in Looks.Walk(w).OfType<ContentControl>().Where(c => c is CheckBox or Button && c.Content is string))
         {
-            Assert.Contains((string)control.Content, AccessName(control), StringComparison.Ordinal);
+            Assert.Contains(((string)control.Content).TrimEnd('…'), AccessName(control), StringComparison.Ordinal);   // the words, not the "…" that says a question follows: a name is a label
         }
         w.Close();
     });
