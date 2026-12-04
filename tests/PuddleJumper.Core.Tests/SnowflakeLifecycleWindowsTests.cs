@@ -97,7 +97,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         string program = RepoProgram() ?? throw new InvalidOperationException("the proxy program is gone since the test was found");
         WindowsPcInventory pc = new();
 
-        string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "MidwayTest-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only
+        string admin = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs Test-" + Guid.NewGuid().ToString("N")[..8]);   // under the real ProgramData, as the real folder is: its whole chain must be admin-only; with a space, as ProgramData\SGC Labs has, so the service is made, read back and started from a path with a space
         AdminOnly.CreateFolder(admin);
         string appFolder = Path.Combine(admin, "app");
         AdminOnly.CreateFolder(appFolder);
@@ -139,6 +139,9 @@ public sealed class SnowflakeLifecycleWindowsTests
             ElevatedResult made = await RunAsync(setup, said, ("userSid", "S-1-5-21-1-2-3-1001"), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), ("rateMbit", 5), ("torWarningAccepted", true));
             Assert.True(made.Done, made.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
+            Assert.Contains(" ", root, StringComparison.Ordinal);
+            ScResult config = await sc.RunAsync(SnowflakeServiceCommands.QueryConfig(service), CancellationToken.None);
+            Assert.Equal(SnowflakeLayout.ImagePath(root), SnowflakeServiceCommands.ParseImagePath(config.Output));   // Windows gives the command line back whole, the path with its space in quotes
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);
