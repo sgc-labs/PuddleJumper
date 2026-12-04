@@ -96,7 +96,7 @@ Any signed-in user can read these; only administrators (and, for `data`, the ser
 
 ## Installing and removing without questions
 
-Both of these were run in the virtual machine as the system account and ended with exit code 0:
+A silent install, and a silent removal by the system account, were run in the virtual machine and ended with exit code 0. With no other options, the commands are:
 
 ```
 msiexec /i PuddleJumper-win.msi /qn
