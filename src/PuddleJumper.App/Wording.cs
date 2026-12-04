@@ -95,6 +95,12 @@ internal static class SetupNotice
     /// <summary>What a screen reader says the Set up button does: short, since the consent is the heading's name, not the button's.</summary>
     internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
 
+    /// <summary>
+    /// Said under the heading after the first Enter pressed while the keyboard is still on the question (#286): neither button is the default, so that Enter agrees to nothing, and a person
+    /// who sees nothing happen is told why and where Set up is. It is not part of <see cref="Spoken"/> (the consent is said once, as the keyboard lands) and it is announced once, when it appears.
+    /// </summary>
+    internal const string EnterHint = "Nothing was set up. Press Tab to reach Set up.";
+
     /// <summary>What a screen reader says the Cancel button does.</summary>
     internal const string CancelHelp = "Does not set up Puddle Jumper. Nothing is changed.";
 

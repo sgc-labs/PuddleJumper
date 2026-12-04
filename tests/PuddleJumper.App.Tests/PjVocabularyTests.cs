@@ -38,6 +38,7 @@ public sealed class PjVocabularyTests
         yield return SetupNotice.Heading;
         foreach (string line in SetupNotice.Lines) { yield return line; }
         yield return SetupNotice.ExactlyHeader;
+        yield return SetupNotice.EnterHint;
         foreach (ConfirmCopy copy in ConfirmCopies.All)
         {
             yield return copy.Question;

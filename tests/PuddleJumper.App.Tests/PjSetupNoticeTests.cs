@@ -145,6 +145,65 @@ public sealed class PjSetupNoticeTests
         Assert.False(entered.Chosen);
     });
 
+    // ---- #286: an Enter that does nothing says why
+
+    [Fact]
+    public void TheFirstEnterOnTheQuestionSaysUnderTheHeadingThatNothingWasSetUpAndToPressTabAndSaysItOnceWithoutRepeatingTheConsent() => Sta.Run(() =>
+    {
+        SetupNoticeWindow w = new();
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(Visibility.Collapsed, w.AHint.Visibility);                   // nothing is said until Enter was pressed
+        string spokenBefore = AutomationProperties.GetName(w.AHeading);
+        List<UIElement> said = [];
+        using (LiveRegion.Watch(said))
+        {
+            Assert.False(Looks.Press(w, System.Windows.Input.Key.Enter));         // still agrees to nothing, and the key is not taken
+            Assert.Equal(Visibility.Visible, w.AHint.Visibility);
+            Assert.Equal("Nothing was set up. Press Tab to reach Set up.", w.AHint.Text);
+            Assert.Equal(SetupNotice.EnterHint, w.AHint.Text);
+            Assert.Equal([w.AHint], said);                                        // announced, by itself, and not the heading with the consent
+            Assert.False(Looks.Press(w, System.Windows.Input.Key.Enter));
+            Assert.False(Looks.Press(w, System.Windows.Input.Key.Enter));
+            Assert.Equal([w.AHint], said);                                        // not again for the next Enters
+        }
+        Assert.False(w.Chosen);
+        Assert.True(w.IsVisible);
+        Assert.Equal(spokenBefore, AutomationProperties.GetName(w.AHeading));     // the consent is said as it was, once: the hint is not in it
+        Assert.Equal(SetupNotice.Spoken, spokenBefore);
+        Assert.DoesNotContain(SetupNotice.EnterHint, SetupNotice.Spoken, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.ALines.Visibility);                    // the lines of the consent are still there
+        StackPanel column = (StackPanel)w.AHeading.Parent;
+        Assert.True(column.Children.IndexOf(w.AHint) == column.Children.IndexOf(w.AHeading) + 1, "the hint is straight under the heading");
+        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, AutomationProperties.GetLiveSetting(w.AHint));
+        Assert.True(SetupNotice.EnterHint.Split(' ').Length <= 13, "a short line");
+        w.Close();
+    });
+
+    [Fact]
+    public void AnEnterThatIsOnlyTheHeldKeyOfTheButtonThatOpenedTheWindowOrAnEnterOnAButtonSaysNothing() => Sta.Run(() =>
+    {
+        SetupNoticeWindow held = new();
+        Looks.ShowOutOfSight(held);
+        System.Windows.Input.KeyEventArgs repeat = new(System.Windows.Input.Keyboard.PrimaryDevice, PresentationSource.FromVisual(held)!, Environment.TickCount, System.Windows.Input.Key.Enter)
+        {
+            RoutedEvent = System.Windows.Input.Keyboard.PreviewKeyDownEvent,
+        };
+        System.Reflection.FieldInfo? repeating = typeof(System.Windows.Input.KeyEventArgs).GetField("_isRepeat", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.NotNull(repeating);   // the way to make a key that repeats, which WPF gives no public way to make
+        repeating.SetValue(repeat, true);
+        Assert.True(repeat.IsRepeat);
+        held.AHeading.RaiseEvent(repeat);
+        Assert.Equal(Visibility.Collapsed, held.AHint.Visibility);                // the person pressed nothing here: nothing is explained
+        held.Close();
+
+        SetupNoticeWindow onButton = new();
+        Looks.ShowOutOfSight(onButton);
+        for (int i = 0; i < 6 && !ReferenceEquals(Looks.Focused(onButton), onButton.ACancel); i++) { _ = Looks.Tab(onButton); }
+        Assert.True(Looks.Press(onButton, System.Windows.Input.Key.Enter));       // Cancel took it
+        Assert.Equal(Visibility.Collapsed, onButton.AHint.Visibility);            // Enter on a button does what the button says: nothing to explain
+        onButton.Close();
+    });
+
     [Fact]
     public void WhenTabHasPutTheKeyboardOnSetUpEnterSetsUpAsAPersonWhoHasReadItMeans() => Sta.Run(() =>
     {

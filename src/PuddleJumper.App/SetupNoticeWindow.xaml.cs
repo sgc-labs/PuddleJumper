@@ -52,6 +52,18 @@ public partial class SetupNoticeWindow : Window
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "What setting up Puddle Jumper means, scrolling text");
         ASetUp.Click += (_, _) => Choose();
+        PreviewKeyDown += OnPreviewKeyDown;
+    }
+
+    /// <summary>
+    /// An Enter pressed on the question agrees to nothing (neither button is the default), and a person who sees nothing happen is told why, under the heading, once (#286). A key that repeats
+    /// does not count: the Enter that opened this window may still be held down, and the person has not pressed anything here. The key is not handled, so nothing else about Enter changes.
+    /// </summary>
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key != System.Windows.Input.Key.Enter || e.IsRepeat || !ReferenceEquals(e.OriginalSource, AHeading) || AHint.Visibility == Visibility.Visible) { return; }
+        AHint.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
+        LiveRegion.Say(AHint, SetupNotice.EnterHint, always: true);
     }
 
     /// <summary>The band's mark, for the eye only: the name beside it says "Puddle Jumper", so a screen reader skips the long description the mark has elsewhere.</summary>
