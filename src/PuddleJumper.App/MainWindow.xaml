@@ -14,6 +14,7 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <!-- The band: the app's mark (set in code), its name, and Settings (not before it is set up) and About at the end. -->
@@ -58,9 +59,24 @@
             </StackPanel>
         </ScrollViewer>
 
+        <!-- A newer sharing program waits (issue 289): one short line and the one button that puts it in place, outside the scrolling part so it is never out of sight, and
+             there only while an update is ready or one was cut short. Said as it appears, but the keyboard is not taken from where it is. The row is held in a grid inside the
+             card so the footer stays the one bar whose child is the row itself. -->
+        <Border x:Name="AUpdate" Grid.Row="2" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
+                Padding="14,10" Margin="28,0,28,12" Visibility="Collapsed">
+            <Grid>
+            <shell:EdgeRow Gap="10">
+                <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing" Click="OnUpdateSharing"
+                        AutomationProperties.HelpText="Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission." />
+            </shell:EdgeRow>
+            </Grid>
+        </Border>
+
         <!-- When it was looked at, and the one action the state offers: on one line while they fit; when a longer label or bigger text leaves no room the
              button goes on the line below, still at the end, and wraps: nothing runs off the window. -->
-        <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
+        <Border Grid.Row="3" Style="{DynamicResource Brand.Style.FooterBar}">
             <shell:EdgeRow Gap="10">
                 <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
                 <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Collapsed" Click="OnAction" />

@@ -63,6 +63,8 @@ public partial class MainWindow : Window
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         ProgressClosed = WhenProgressClosed;
+        ConfirmUpdate = () => ConfirmWindow.Ask(this, SettingsWindow.UpdateSharingQuestion, UpdateButton, "Not now");
+        RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
@@ -163,6 +165,7 @@ public partial class MainWindow : Window
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
+        AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
         ASettings.Visibility = _action == ControlAction.SetUp ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up
     }
@@ -257,7 +260,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         ProxyView? before = _shown;
         bool pressing = action == ControlAction.Start;
         // Starting up from the press itself (#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
@@ -288,7 +291,7 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // a disabled button loses the keyboard focus; keep it somewhere
             }
         }
@@ -302,7 +305,7 @@ public partial class MainWindow : Window
     {
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         Helper helper = Helper.NotAsked;
         try
         {
@@ -336,7 +339,7 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // as after Start: a disabled button loses the keyboard focus; keep it somewhere
             }
         }
@@ -350,7 +353,7 @@ public partial class MainWindow : Window
     {
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
-        AAction.IsEnabled = false;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         Helper helper = Helper.NotAsked;
         try
         {
@@ -376,7 +379,7 @@ public partial class MainWindow : Window
             _acting = false;
             if (!_closed.IsCancellationRequested)
             {
-                AAction.IsEnabled = true;
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
                 if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }
             }
         }
@@ -514,6 +517,7 @@ public partial class MainWindow : Window
             finally { _settingsOpen = false; }
             _countsAt = DateTimeOffset.MinValue;   // the lists may have been added or changed: look again at the next answer
             _ = AskAsync();
+            _ = CheckSharingAsync();   // Settings may have updated sharing, or removed it
         }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
@@ -600,7 +604,7 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, DidNotFinishNothingChanged, DidNotFinishTryAgain, SharingUpToDate]);
 
     internal void NoteStartPressed(DateTimeOffset at) => StartAccepted(at);
 
@@ -767,8 +771,113 @@ public partial class MainWindow : Window
         if (_timer.IsEnabled) { return; }
         _timer.Start();
         _ = AskAsync();
+        _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
     }
 
+    // ---- a newer sharing program waits (#289): said on the main window, with its one button, not only inside Settings ----
+
+    /// <summary>The button's words, and the question's yes.</summary>
+    internal const string UpdateButton = "Update sharing";
+
+    /// <summary>What the main window says while the sharing program in use can be replaced by the one that comes with this version: a line; the cost is in the question.</summary>
+    internal const string SharingUpdateLine = "A newer version of sharing is ready.";
+
+    /// <summary>What it says while an update of the sharing program was cut short (sharing cannot start until it is finished).</summary>
+    internal const string SharingRepairLine = "An update of sharing was cut short.";
+
+    /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
+    internal const string SharingUpToDate = "Sharing is up to date.";
+
+    private SharingProgramState _sharing = SharingProgramState.Unknown;
+    private bool _checkingSharing;
+
+    /// <summary>Whether the sharing program in use is the one that comes with this version; the real one reads the PC away from the window's thread. A test swaps it.</summary>
+    internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = cancel =>
+    {
+        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
+        catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
+    };
+
+    /// <summary>Asks the person whether to update sharing (the question Settings asks), true for yes; a test swaps it.</summary>
+    internal Func<bool> ConfirmUpdate { get; set; } = null!;
+
+    /// <summary>What the Update sharing button does once the person said yes; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunUpdate { get; set; } = null!;
+
+    private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
+    {
+        string? sid = WindowsIdentity.GetCurrent().User?.Value;
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(sid ?? string.Empty), cancel);
+    }
+
+    /// <summary>Looks at the sharing program in use, and shows the line and the button while an update is ready or one was cut short, and nothing otherwise.</summary>
+    internal async Task CheckSharingAsync()
+    {
+        if (_checkingSharing) { return; }
+        _checkingSharing = true;
+        SharingProgramState state;
+        try { state = await ReadSharingProgram(_closed); }
+        catch (OperationCanceledException) { return; }   // the window was closed while it looked
+        catch (Exception e) when (e is not OutOfMemoryException) { state = SharingProgramState.Unknown; }
+        finally { _checkingSharing = false; }
+        if (_closed.IsCancellationRequested) { return; }
+        ShowSharingUpdate(state);
+    }
+
+    private void ShowSharingUpdate(SharingProgramState state)
+    {
+        _sharing = state;
+        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
+        bool focused = AUpdateNow.IsKeyboardFocused;
+        AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
+        if (offer) { LiveRegion.Say(AUpdateText, state == SharingProgramState.NeedsRepair ? SharingRepairLine : SharingUpdateLine); }
+        else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
+    }
+
+    private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();
+
+    /// <summary>
+    /// The Update sharing button: the question Settings asks, then the helper's update with the progress window up, then a second look, so the line and the button go only once the
+    /// program in use is the new one. One thing at a time: nothing else can be pressed meanwhile, and it does nothing while something else is working.
+    /// </summary>
+    internal async Task UpdateSharingAsync()
+    {
+        if (_acting || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair)) { return; }
+        _acting = true;
+        bool hadFocus = AUpdateNow.IsKeyboardFocused;
+        AUpdateNow.IsEnabled = AAction.IsEnabled = false;
+        Helper helper = Helper.NotAsked;
+        try
+        {
+            if (await StopIfReplacedAsync()) { return; }
+            if (!ConfirmUpdate()) { Note(NothingChanged); return; }
+            helper = Helper.Asked;
+            ElevatedOutcome outcome = await RunUpdate(_closed);
+            helper = Helper.Answered;
+            NoteHowItEnded(outcome);
+            await CheckSharingAsync();   // looked at again, not assumed
+            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            NoteFailedBefore(helper);   // never an unhandled exception from a button
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested)
+            {
+                AUpdateNow.IsEnabled = AAction.IsEnabled = true;
+                if (hadFocus) { _ = AUpdateNow.IsVisible ? AUpdateNow.Focus() : AAction.IsVisible ? AAction.Focus() : Focus(); }
+            }
+        }
+    }
 
     /// <summary>
     /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,

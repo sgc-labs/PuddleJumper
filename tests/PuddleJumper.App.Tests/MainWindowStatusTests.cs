@@ -2,8 +2,10 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using Sgc.Core;
 using Sgc.Shell;
+using PjSettings = PuddleJumper.App.SettingsWindow;
 using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
@@ -248,4 +250,163 @@ public sealed class MainWindowStatusTests
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
         Assert.Equal("Switches sharing on again. Windows asks your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
     }
+
+    // ---- #289: a newer sharing program waits ----
+
+    private static PjWindow Updating(Func<SharingProgramState> state, Func<CancellationToken, Task<ElevatedOutcome>>? run = null, Func<bool>? confirm = null)
+    {
+        Sta.UseDispatcherContext();
+        return new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
+            ReadSharingProgram = _ => Task.FromResult(state()),
+            ConfirmUpdate = confirm ?? (() => true),
+            RunUpdate = run ?? (_ => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false))),
+        };
+    }
+
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady, PjWindow.SharingUpdateLine)]
+    [InlineData(SharingProgramState.NeedsRepair, PjWindow.SharingRepairLine)]
+    [InlineData(SharingProgramState.UpToDate, null)]
+    [InlineData(SharingProgramState.NotSetUp, null)]
+    [InlineData(SharingProgramState.Unknown, null)]
+    public void TheMainWindowSaysAnUpdateWaitsWithItsButtonOnlyWhileOneDoes(SharingProgramState state, string? line) => Sta.Run(() =>
+    {
+        PjWindow w = Updating(() => state);
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal(line is null ? Visibility.Collapsed : Visibility.Visible, w.AUpdate.Visibility);
+        if (line is not null)
+        {
+            Assert.Equal(line, w.AUpdateText.Text);
+            Assert.InRange(Words(line), 1, 8);
+            Assert.Equal("Update sharing", w.AUpdateNow.Content);
+            Assert.Contains("Windows asks your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
+            Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void UpdateSharingOnTheMainWindowAsksFirstRunsTheUpdateOnceLooksAgainAndSaysItIsUpToDate() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.UpdateReady;
+        int runs = 0, asked = 0;
+        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); }, () => { asked++; return true; });
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(1, asked);
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // looked at again: it is the new one
+        Assert.Equal(PjWindow.SharingUpToDate, w.AHero.Line);
+        Assert.Contains(PjWindow.SharingUpToDate, PjWindow.AllNotes);   // counted with the other notes in every state
+        w.Close();
+    });
+
+    [Fact]
+    public void NotNowChangesNothingAndAFailedUpdateKeepsTheButtonAndSaysSo() => Sta.Run(() =>
+    {
+        int runs = 0;
+        PjWindow w = Updating(() => SharingProgramState.UpdateReady, _ => { runs++; return Task.FromResult(Failed(ElevatedRunner.PutBack, undone: true)); }, () => false);
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(0, runs);
+        Assert.Equal(PjWindow.NothingChanged, w.AHero.Line);
+        w.ConfirmUpdate = () => true;
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(PjWindow.DidNotFinishNothingChanged, w.AHero.Line);
+        Assert.StartsWith(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        Assert.True(w.AUpdateNow.IsEnabled);
+        w.Close();
+    });
+
+    [Fact]
+    public void UpdateSharingDoesNothingWhileAnotherPressIsWorking() => Sta.Run(() =>
+    {
+        TaskCompletionSource<ControlResult> held = new();
+        int runs = 0;
+        PjWindow w = Updating(() => SharingProgramState.UpdateReady, _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
+        w.RunAction = (_, _) => held.Task;
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Click(w.AAction);                                    // Pause is working
+        Assert.False(w.AUpdateNow.IsEnabled);
+        Wait(w.UpdateSharingAsync());
+        Assert.Equal(0, runs);
+        held.SetResult(ControlResult.Done);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.True(w.AUpdateNow.IsEnabled);
+        w.Close();
+    });
+
+    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor((Visual)w.Content).TransformBounds(new Rect(e.RenderSize));
+
+    private static bool InsideScroller(DependencyObject e)
+    {
+        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p is ScrollViewer) { return true; }
+        }
+        return false;
+    }
+
+    [Theory]
+    [InlineData(100, Looks.Theme.Light, false)]
+    [InlineData(150, Looks.Theme.Dark, false)]
+    [InlineData(225, Looks.Theme.Light, false)]
+    [InlineData(225, Looks.Theme.Dark, true)]
+    public void InARealWindowTheUpdateLineAndButtonAreInSightAboveTheFooterAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        using IDisposable contrast = Contrast.Force(highContrast);
+        PjWindow w = Updating(() => SharingProgramState.UpdateReady);
+        Looks.UseFluent(w, theme);
+        w.Height = 480;   // a small window: the strip must still be whole, with the footer
+        Looks.ShowOutOfSight(w);                                      // coming on screen is what makes it look
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Looks.Settle(w);
+        string where = percent + "% " + theme + (highContrast ? " high contrast" : string.Empty) + ": ";
+        Size client = ((FrameworkElement)w.Content).RenderSize;
+        Assert.False(InsideScroller(w.AUpdateNow), where + "the button scrolls out of sight");
+        foreach (FrameworkElement e in new FrameworkElement[] { w.AUpdate, w.AUpdateText, w.AUpdateNow, w.AAction })
+        {
+            Rect box = Box(e, w);
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, where + e.Name + " is cut off (" + box + " in " + client + ")");
+        }
+        Assert.True(Box(w.AUpdate, w).Bottom <= Box(w.AAction, w).Top + 0.5, where + "the strip is over the footer");
+        Assert.True(Box(w.AScroll, w).Bottom <= Box(w.AUpdate, w).Top + 0.5, where + "the strip is over what is said");
+        Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, where + "the line is squeezed to nothing");
+        Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void InSettingsUpdateSharingIsFirstUnderTheTitleInSightAsItOpensAndFarAboveTheRemoveButtons(int percent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(new SnowflakeSettings(7, 1234, 0, 1, false, true), 0) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady) };
+        w.MaxHeight = 720;
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Looks.Settle(w);
+        Rect update = Box(w.AUpdate, w), view = Box(w.AScroll, w);
+        Assert.True(update.Top >= view.Top - 0.5 && update.Bottom <= view.Bottom + 0.5, percent + "%: Update sharing is not in sight as Settings opens (" + update + " in " + view + ")");
+        Assert.True(update.Bottom < Box(w.ALimitPeople, w).Top, "Update sharing is not above the choices");
+        Assert.True(update.Bottom < Box(w.ARemove, w).Top, "Update sharing is not above Remove sharing");
+        Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());                    // the keyboard reaches it
+        List<Button> order = [.. Looks.Walk(w).OfType<Button>()];                                // and Tab, which goes in this order, comes to it before the Remove buttons
+        Assert.True(order.IndexOf(w.AUpdateNow) < order.IndexOf(w.ARemove), "Update sharing comes after the Remove buttons");
+        w.Close();
+    });
 }

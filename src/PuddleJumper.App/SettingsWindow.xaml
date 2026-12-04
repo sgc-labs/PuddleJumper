@@ -10,8 +10,8 @@
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (issue 230, docs\design\puddle-jumper-design.md section 11.2): cards of switches and number boxes in one column, no sentence on show (each is behind
          the small "i" of its setting), the removals as quiet danger buttons in their own section, and Cancel and Save in a footer that is always in view. The choices
-         scroll if the window is taller than the screen (a small screen, big text); what needs the person's eye (a number that is wrong, a refusal, an update while it was open, sharing that can be updated)
-         is outside the scrolling part, above the footer, so it is never out of sight. Tab goes top to bottom, then to the buttons. Enter saves, Esc cancels.
+         scroll if the window is taller than the screen (a small screen, big text); what needs the person's eye (a number that is wrong, a refusal, an update while it was open)
+         is outside the scrolling part, above the footer, so it is never out of sight; sharing that can be updated is first in the scrolling part, under the title. Tab goes top to bottom, then to the buttons. Enter saves, Esc cancels.
          The words on show are held to a budget (docs/design/puddle-jumper-design.md section 10): the usual state has no sentence, and a line that a person needs
          (what the spread does at its limit, that a speed limit is a guide, why country counts are off) is there only while it applies, under its setting.
          The sub-rows are indented by a spacer made the way the switch is: a 44-wide part that grows with the text (shell:TextScale.Zoom) and a 14 gap after it that does not,
@@ -28,6 +28,19 @@
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
             <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
+
+                <!-- Sharing that is not the program this version comes with: one button puts it right (issue 289). First, under the title, so it is in sight as the window
+                     opens and far from the Remove buttons at the end; the main window says it too, outside its scrolling part. Said as it appears, but the keyboard is not
+                     taken from where it is. -->
+                <Border x:Name="AUpdate" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
+                        Padding="14,10" Margin="0,16,0,0" Visibility="Collapsed">
+                    <shell:EdgeRow Gap="10">
+                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing"
+                                AutomationProperties.HelpText="Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission." />
+                    </shell:EdgeRow>
+                </Border>
 
                 <TextBlock Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
@@ -239,16 +252,6 @@
                                AutomationProperties.LiveSetting="Assertive" />
                     <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version"
                             AutomationProperties.HelpText="Opens the new version of Puddle Jumper that was installed, and closes this one." />
-                </shell:EdgeRow>
-            </Border>
-            <!-- Sharing that is not the program this version comes with: one button puts it right. Said as it appears, but the keyboard is not taken from where it is. -->
-            <Border x:Name="AUpdate" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
-                    Padding="14,10" Margin="0,12,0,0" Visibility="Collapsed">
-                <shell:EdgeRow Gap="10">
-                    <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
-                               AutomationProperties.LiveSetting="Polite" />
-                    <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing"
-                            AutomationProperties.HelpText="Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission." />
                 </shell:EdgeRow>
             </Border>
         </StackPanel>
