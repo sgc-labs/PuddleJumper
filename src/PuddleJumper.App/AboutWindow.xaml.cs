@@ -238,18 +238,26 @@ public partial class AboutWindow : Window
 
     private string? ChooseWithSaveBox(string suggested)
     {
-        Microsoft.Win32.SaveFileDialog box = new()
-        {
-            Title = SupportReportFile.ButtonLabel,
-            FileName = suggested,
-            DefaultExt = ".txt",
-            AddExtension = true,
-            Filter = "Text file (*.txt)|*.txt",
-            OverwritePrompt = true,
-            InitialDirectory = SupportReportFile.StartFolder(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
-        };
+        Microsoft.Win32.SaveFileDialog box = SaveBox(suggested, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         return box.ShowDialog(this) == true ? box.FileName : null;
     }
+
+    /// <summary>
+    /// The save box for the record, as it is shown (not shown here, so a test reads what it says): titled with the button's own words (issue #252), offering the record's name as a text file, asking
+    /// before it replaces a file, and opening in Documents.
+    /// </summary>
+    /// <param name="suggested">The file name offered.</param>
+    /// <param name="documents">The person's Documents folder, or empty when Windows gives none.</param>
+    internal static Microsoft.Win32.SaveFileDialog SaveBox(string suggested, string documents) => new()
+    {
+        Title = SupportReportFile.ButtonLabel,
+        FileName = suggested,
+        DefaultExt = ".txt",
+        AddExtension = true,
+        Filter = "Text file (*.txt)|*.txt",
+        OverwritePrompt = true,
+        InitialDirectory = SupportReportFile.StartFolder(documents),
+    };
 
     private void ShowReportState(string sentence)
     {
