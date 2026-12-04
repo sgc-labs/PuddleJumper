@@ -107,15 +107,17 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.Equal(said, new ScResult(exitCode, output).Said(asked));
 
     [Theory]
-    [InlineData("[SC] OpenService FAILEDx1060:\r\n", false)]   // a letter straight before the number: part of a word, not sc.exe's number
-    [InlineData("[SC] OpenService FAILED \u00C91060:\r\n", false)]
+    [InlineData("[SC] OpenService FAILEDx1060:\r\n", false)]   // an ASCII letter straight before the number: part of a word, not sc.exe's number
+    [InlineData("[SC] OpenService \u5931\u65571060:\r\n", true)]   // a translated word in ideographs straight before it (they count as letters in .NET)
+    [InlineData("[SC] OpenService FAILED \u00C91060:\r\n", true)]   // nor is any other letter outside ASCII refused
     [InlineData("[SC] OpenService FAILED \uFFFD1060:\r\n", false)]   // a character that could not be read is not known to be a space
     [InlineData("[SC] OpenService FAILED \uFF111060:\r\n", false)]   // a full-width digit straight before it is still a digit
+    [InlineData("[SC] OpenService FAILED \u06611060:\r\n", false)]   // and so is an Arabic-Indic one
     [InlineData("1060:\r\n", true)]   // at the start of the text
     [InlineData("[SC] OpenService FAILED\r\n1060:\r\n", true)]   // at the start of a line
     [InlineData("[SC] OpenService FAILED (1060):\r\n", false)]
     [InlineData("[SC] OpenService FAILED -1060:\r\n", true)]
-    public void TheNumberStandsAloneOnlyAfterTheStartOfALineOrACharacterThatIsNotALetterOrDigit(string output, bool said) =>
+    public void TheNumberStandsAloneOnlyAfterTheStartOfALineOrACharacterThatIsNotAnAsciiLetterOrADigit(string output, bool said) =>
         Assert.Equal(said, new ScResult(1060, output).Said(1060));
 
     [Theory]
