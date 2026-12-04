@@ -846,8 +846,17 @@ public sealed partial class SettingsWindowTests
     public void TheFirstLookAtTheCountryListsIsSilentAndALaterChangeIsAnnounced() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        // counts off, with a reason on show; and a look that could not be made: neither is a change, so a screen reader is told nothing as the window opens
-        foreach (Probe quiet in new[] { new Probe { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false) }, new Probe { Report = null }, new Probe { ReadThrows = new InvalidOperationException("boom") } })
+        // counts off or may be old, with each reason on show; and a look that could not be made: none is a change, so a screen reader is told nothing as the window opens
+        foreach (Probe quiet in new[]
+        {
+            new Probe { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: true) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: false) },
+            new Probe { Report = new GeoIpReport(GeoIpState.Unreadable, null, Fixable: true) },
+            new Probe { Report = null },
+            new Probe { ReadThrows = new InvalidOperationException("boom") },
+        })
         {
             SettingsWindow q = Make(quiet);
             List<UIElement> heard = [];
