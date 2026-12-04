@@ -21,6 +21,12 @@ public static partial class SnowflakeLayout
     /// </summary>
     public const string NewExeName = "midway-snowflake.exe.new", OldExeName = "midway-snowflake.exe.old";
 
+    /// <summary>
+    /// The marker's line that says Puddle Jumper set the proxy up (issue #229). Midway's script writes <c>app=Midway</c>, and a marker written by either before
+    /// this line was has no such line, so it cannot be told whose it is.
+    /// </summary>
+    public const string SetUpByPuddleJumperLine = "app=PuddleJumper";
+
     /// <summary>The most bytes a marker may have.</summary>
     public const int MostMarkerBytes = 4096;
 
@@ -31,12 +37,12 @@ public static partial class SnowflakeLayout
         return "\"" + Path.Combine(root, ExeName) + "\" -config \"" + Path.Combine(root, ConfName) + "\"";
     }
 
-    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, when, and the hash of the program put there at set-up (an update of the program does not rewrite it, so the line says "at set-up").</summary>
+    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, that Puddle Jumper set it up, when, and the hash of the program put there at set-up (an update of the program does not rewrite it, so the line says "at set-up").</summary>
     public static string Marker(string service, DateTime setUpUtc, string hostSha256)
     {
         RequireService(service);
         RequireSha(hostSha256);
-        return $"service={service}\r\nkind=snowflake\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Midway\r\nhost-sha256-at-setup={hostSha256}\r\n";
+        return $"service={service}\r\nkind=snowflake\r\n{SetUpByPuddleJumperLine}\r\nset up={setUpUtc.ToUniversalTime():yyyy-MM-dd HH:mm} UTC by Puddle Jumper\r\nhost-sha256-at-setup={hostSha256}\r\n";
     }
 
     /// <summary>True when marker text names exactly this service and says it is a Snowflake proxy's folder (and is not over 4 KB).</summary>
@@ -44,9 +50,19 @@ public static partial class SnowflakeLayout
     {
         RequireService(service);
         if (text is null || text.Length > MostMarkerBytes) { return false; }
-        string[] lines = text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
+        string[] lines = Lines(text);
         return lines.Contains("service=" + service, StringComparer.Ordinal) && lines.Contains("kind=snowflake", StringComparer.Ordinal);
     }
+
+    /// <summary>
+    /// True when marker text is this service's (<see cref="MarkerIsFor"/>) and proves Puddle Jumper set the proxy up: it has exactly one line that names an app,
+    /// and that line is <see cref="SetUpByPuddleJumperLine"/>. A marker that names no app (one written before the line was, by either app), another app or
+    /// two proves nothing, so the answer is false.
+    /// </summary>
+    public static bool MarkerProvesPuddleJumper(string? text, string service) =>
+        MarkerIsFor(text, service) && Lines(text!).Where(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase)).ToArray() is [SetUpByPuddleJumperLine];
+
+    private static string[] Lines(string text) => text.Split('\n').Select(l => l.TrimEnd('\r')).ToArray();
 
     /// <summary>The SHA-256 of bytes, as 64 lowercase hex digits.</summary>
     public static string Sha256(ReadOnlySpan<byte> bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));

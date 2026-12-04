@@ -37,16 +37,16 @@ public static class SnowflakeOperations
     /// <summary>
     /// What the helper does when Windows Installer removes the app (issue #222): the same removal as the Remove button's (<see cref="SnowflakeRemove"/>, built by
     /// the same <see cref="MakeRemove"/> as the allowlist's, so its seams are the real ones), with its waits bounded so the removal of the app is never held
-    /// up for long. The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
+    /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue #229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay),
+        delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()));
 
-    /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they cannot differ).</summary>
-    private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits);
+    /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
+    private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, onlyPuddleJumpers: onlyPuddleJumpers);
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>

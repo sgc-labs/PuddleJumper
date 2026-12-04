@@ -29,7 +29,15 @@ public sealed class SnowflakeOperationsTests
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
-        Assert.Contains("delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay)", source, StringComparison.Ordinal);
+        Assert.Contains("delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true)", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void OnlyTheRemovalTheInstallerStartsWhichAsksNobodyIsHeldToWhatPuddleJumperSetUp()
+    {
+        System.Reflection.PropertyInfo only = typeof(SnowflakeRemove).GetProperty("OnlyPuddleJumpers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
+        Assert.Equal(true, only.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
+        Assert.Equal(false, only.GetValue(SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName]));   // the button asks first, so it removes Midway's too when told to
     }
 
     private static IElevatedOperation Make(ElevatedUninstallJob job)

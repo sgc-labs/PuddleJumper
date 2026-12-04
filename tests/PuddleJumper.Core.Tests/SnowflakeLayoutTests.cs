@@ -16,11 +16,49 @@ public sealed class SnowflakeLayoutTests
     }
 
     [Fact]
-    public void TheMarkerNamesTheServiceTheKindTheTimeAndTheHash()
+    public void TheMarkerNamesTheServiceTheKindTheAppTheTimeAndTheHash()
     {
         string m = SnowflakeLayout.Marker("MidwaySnowflake", new DateTime(2026, 12, 3, 9, 5, 0, DateTimeKind.Utc), Sha);
-        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup={Sha}\r\n", m);
+        Assert.Equal($"service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\nset up=2026-12-03 09:05 UTC by Puddle Jumper\r\nhost-sha256-at-setup={Sha}\r\n", m);
         Assert.True(SnowflakeLayout.MarkerIsFor(m, "MidwaySnowflake"));
+        Assert.True(SnowflakeLayout.MarkerProvesPuddleJumper(m, "MidwaySnowflake"));
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(m, "MidwaySnowflakeTest"));   // another service's marker proves nothing about this one
+    }
+
+    [Theory]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (#229)
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=puddlejumper\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper2\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\nxapp=PuddleJumper\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=snowflake\r\napp=PuddleJumper \r\n")]
+    public void AMarkerThatDoesNotNamePuddleJumperAndNobodyElseIsThisServicesButProvesNothingAboutWhoSetItUp(string text)
+    {
+        Assert.True(SnowflakeLayout.MarkerIsFor(text, "MidwaySnowflake"));   // the button, which asks, still knows it
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "MidwaySnowflake"));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("app=PuddleJumper\r\n")]
+    [InlineData("service=Other\r\nkind=snowflake\r\napp=PuddleJumper\r\n")]
+    [InlineData("service=MidwaySnowflake\r\nkind=tor\r\napp=PuddleJumper\r\n")]
+    public void ALineNamingPuddleJumperInAMarkerThatIsNotThisServicesProvesNothing(string? text) =>
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "MidwaySnowflake"));
+
+    [WithMidwaysScriptFact]
+    public void TheMarkerMidwaysScriptWritesIsThisServicesButNeverProvesPuddleJumper()
+    {
+        string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
+        System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'midway-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");
+        Assert.True(m.Success);
+        string written = m.Groups[1].Value.Replace("$Service", "MidwaySnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
+        Assert.True(SnowflakeLayout.MarkerIsFor(written, "MidwaySnowflake"));
+        Assert.Contains("\r\napp=Midway\r\n", written, StringComparison.Ordinal);
+        Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "MidwaySnowflake"));
     }
 
     [Theory]
@@ -72,5 +110,14 @@ public sealed class SnowflakeLayoutTests
     {
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.Marker(service, DateTime.UtcNow, Sha));
         Assert.Throws<ArgumentException>(() => SnowflakeLayout.MarkerIsFor("x", service));
+    }
+
+    // Midway's script is not in the checkout once the apps are split: the test then shows as skipped, never as a pass that checked nothing.
+    private sealed class WithMidwaysScriptFactAttribute : FactAttribute
+    {
+        public WithMidwaysScriptFactAttribute()
+        {
+            if (!File.Exists(Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1"))) { Skip = @"Midway's tools\Snowflake-Setup.ps1 is not in this checkout (the apps are split)"; }
+        }
     }
 }
