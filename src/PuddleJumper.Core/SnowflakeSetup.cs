@@ -110,17 +110,22 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         /// <summary>
         /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use. When this PC's services cannot all be read the look fails and so does the
-        /// setup, before anything is changed: a service that was not read could be either, and the person's yes to the Tor question does not cover another proxy.
+        /// setup, before anything is changed, with a reason of its own (<see cref="ElevatedWhy.CouldNotCheckPc"/>): a service that was not read could be either, and the
+        /// person's yes to the Tor question does not cover another proxy (sgc-labs/sgc-shared#33).
         /// </summary>
         private void CheckBesideThisPc(out List<int> taken)
         {
             taken = [];
             if (setup.Inventory is not { } pc) { return; }
-            IReadOnlyList<TorService> tors = pc.TorServices();
+            IReadOnlyList<TorService> tors;
+            IReadOnlyList<string> proxies;
+            IReadOnlyList<int> proxyPorts;
+            try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
+            catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }   // WindowsPcInventory's one failure for a services key, list or value it could not read
             if (!torAccepted && TorOnPc.Warning(tors) is not null) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeNotConfirmed); }   // the app asks first and says yes with torWarningAccepted
-            if (pc.SnowflakeServices().Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
+            if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
-            taken.AddRange(pc.SnowflakePorts());
+            taken.AddRange(proxyPorts);
         }
 
         private async Task MakeService(CancellationToken ct)

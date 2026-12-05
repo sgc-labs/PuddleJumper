@@ -177,7 +177,8 @@ public sealed class TorOnPcTests
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.InventoryThrows = new UnauthorizedAccessException("services"), accepted);
         Assert.False(r.Done);
         Assert.True(r.Undone);
-        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);   // the sentence for a check that could not be done: nothing was changed
+        Assert.Equal(ElevatedWhy.CouldNotCheckPc, r.Why);   // its own reason, not "Tor is set up here" or "another program is sharing", which could both be untrue
+        Assert.Equal(ElevatedReasons.Say(ElevatedWhy.CouldNotCheckPc), r.Reason);
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.Equal(EventSourceKind.None, pc.Source);
