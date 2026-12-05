@@ -302,6 +302,16 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
         Assert.NotNull(PackPlan.VersionProblem(PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.8.0-beta</Version></PropertyGroup></Project>")!));   // a label in Version is still refused
         Assert.Null(PackPlan.VersionFromProps("<Project />"));
+        // a setting is an element of the file, not text that looks like one: a commented Version or VersionPrefix does not win over the real one
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><!-- <Version>9.9.9</Version> --><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><!-- <VersionPrefix>1.0.0</VersionPrefix> --><PropertyGroup><VersionPrefix>0.9.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Null(PackPlan.VersionFromProps("<Project><PropertyGroup><!-- <Version>9.9.9</Version> --></PropertyGroup></Project>"));
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>\n  0.8.0\n</Version></PropertyGroup></Project>"));   // as MSBuild reads it
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version /><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));   // an empty Version sets nothing
+        // the Version of a package a project refers to is not the product's
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><ItemGroup><PackageReference Include=\"X\"><Version>5.0.0</Version></PackageReference></ItemGroup><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\"><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        _ = Assert.Throws<System.Xml.XmlException>(() => PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version>"));   // not XML: refused, not guessed at
         string? real = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props")));
         Assert.NotNull(real);
         Assert.Null(PackPlan.VersionProblem(real));
@@ -582,9 +592,10 @@ internal sealed class FakeMsi : IMsiEditor
         OnCommit?.Invoke();
     }
 
-    public void Dispose()
-    {
-    }
+    /// <summary>How many times it was let go of (a release that is inspected must let go of the MSI it opened).</summary>
+    public int Disposals { get; private set; }
+
+    public void Dispose() => Disposals++;
 }
 
 /// <summary>What <c>tools\PjPack</c> says about a release it has packed: the checks the design relies on, each failing when its fact is not so.</summary>
@@ -634,6 +645,26 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(@"  current\snowflake\sgc-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
         Assert.Contains(result.Report, l => l.Contains("so that hook runs on an upgrade too", StringComparison.Ordinal));   // why the hook may not remove the proxy
         Assert.Contains(result.Report, l => l.Contains("EstimatedSize = 11719 KB", StringComparison.Ordinal));   // the size Windows' list of apps shows (#49)
+    }
+
+    [Fact]
+    public void LookingAtAReleaseLetsGoOfTheMsiItOpenedEvenWhenTheLookFails()
+    {
+        FakeMsi looked = FakeMsi.Real();
+        _ = ReleaseInspector.Inspect(Release("let-go"), CurrentVersion.Number, FakeMsi.RepoArt, _ => looked);
+        Assert.Equal(1, looked.Disposals);
+        _ = Assert.Throws<InvalidOperationException>(() => ReleaseInspector.Inspect(Release("let-go-failed"), CurrentVersion.Number, FakeMsi.RepoArt, _ => new FailingMsi(looked)));
+        Assert.Equal(2, looked.Disposals);   // a table that cannot be read ends the look, and the file is still let go of
+    }
+
+    /// <summary>An MSI whose tables cannot be read, as a damaged file's would not be; it lets go of the one it stands for.</summary>
+    private sealed class FailingMsi(FakeMsi standsFor) : IMsiTables
+    {
+        public IReadOnlyList<string[]> Rows(string table, params string[] columns) => throw new InvalidOperationException("Windows Installer could not read the MSI's " + table + " table.");
+
+        public byte[]? Binary(string name) => standsFor.Binary(name);
+
+        public void Dispose() => standsFor.Dispose();
     }
 
     [Fact]

@@ -143,9 +143,7 @@ public static class MsiPatch
             using (IMsiEditor edit = openForWrite(work)) { changed = apply(edit); }
             if (!changed) { return false; }
             IReadOnlyList<string> found;
-            IMsiTables back = openForRead(work);
-            try { found = problems(back); }
-            finally { (back as IDisposable)?.Dispose(); }
+            using (IMsiTables back = openForRead(work)) { found = problems(back); }
             if (found.Count > 0) { throw new InvalidOperationException("The changed MSI did not check: " + string.Join(" ", found)); }
             File.Move(work, msiPath, overwrite: true);
             return true;

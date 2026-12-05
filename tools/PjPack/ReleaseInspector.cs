@@ -6,8 +6,8 @@ using System.Xml.Linq;
 
 namespace PjPack;
 
-/// <summary>Reads the tables of an MSI (read only: nothing is installed or changed). A table that is not there has no rows.</summary>
-public interface IMsiTables
+/// <summary>Reads the tables of an MSI (read only: nothing is installed or changed). A table that is not there has no rows; any other failure to read one is thrown. Dispose it to let go of the file.</summary>
+public interface IMsiTables : IDisposable
 {
     /// <summary>The rows of a table, each as the text of the named columns in order (with no column named, each row is an empty array: only how many rows there are).</summary>
     IReadOnlyList<string[]> Rows(string table, params string[] columns);
@@ -65,7 +65,8 @@ public static class ReleaseInspector
         if (File.Exists(msiPath))
         {
             report.Add($"The installer to publish: {PackFacts.MsiName}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(msiPath)))}");
-            InspectMsi(openMsi(msiPath), version, art, report, problems);
+            using IMsiTables msi = openMsi(msiPath);
+            InspectMsi(msi, version, art, report, problems);
         }
         else { problems.Add($"{PackFacts.MsiName} is not in the release folder."); }
         return new Inspection(report, problems);

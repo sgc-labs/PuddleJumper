@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace PjPack;
 
@@ -124,15 +125,17 @@ public static partial class PackPlan
     /// <summary>
     /// The version to pack, from Directory.Build.props (the one every project is built with), or null: a <c>Version</c> if one is set (MSBuild then
     /// ignores <c>VersionPrefix</c> and <c>VersionSuffix</c>, so this does too), else the three numbers of <c>VersionPrefix</c> (a label such as -beta
-    /// is in <c>VersionSuffix</c>, and is not part of what an MSI can hold).
+    /// is in <c>VersionSuffix</c>, and is not part of what an MSI can hold). The file is read as XML, so a tag inside a comment is not a setting, and
+    /// only the properties of a <c>PropertyGroup</c> count (an item's own <c>Version</c> is not the product's). A file that is not XML throws.
     /// </summary>
     public static string? VersionFromProps(string propsText)
     {
         ArgumentNullException.ThrowIfNull(propsText);
-        foreach (string element in new[] { "Version", "VersionPrefix" })
+        IReadOnlyList<XElement> properties = [.. XDocument.Parse(propsText).Descendants().Where(e => e.Parent?.Name.LocalName == "PropertyGroup")];
+        foreach (string name in new[] { "Version", "VersionPrefix" })
         {
-            Match m = Regex.Match(propsText, $@"<{element}>\s*([^<\s]+)\s*</{element}>", RegexOptions.CultureInvariant);
-            if (m.Success) { return m.Groups[1].Value; }
+            string? value = properties.Where(e => e.Name.LocalName == name).Select(e => e.Value.Trim()).FirstOrDefault(v => v.Length > 0);
+            if (value is not null) { return value; }
         }
         return null;
     }

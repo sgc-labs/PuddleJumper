@@ -5,7 +5,7 @@ using System.Globalization;
 namespace PjPack;
 
 /// <summary>An MSI whose tables can be changed as well as read. Changes are held until <see cref="Commit"/> (a transaction); disposing without it drops them.</summary>
-public interface IMsiEditor : IMsiTables, IDisposable
+public interface IMsiEditor : IMsiTables
 {
     /// <summary>Adds one row to a table: the named columns and their values (text or a whole number). Fails when a row with that key is already there.</summary>
     void Insert(string table, params (string Column, object Value)[] row);

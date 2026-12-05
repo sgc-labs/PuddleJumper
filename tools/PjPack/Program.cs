@@ -37,7 +37,8 @@ public static class Program
         }
         string? root = FindRoot();
         if (root is null) { return Usage("No solution (*.sln) was found above the current folder: run this from inside the repository."); }
-        version ??= PackPlan.VersionFromProps(File.ReadAllText(Path.Combine(root, "Directory.Build.props")));
+        try { version ??= PackPlan.VersionFromProps(File.ReadAllText(Path.Combine(root, "Directory.Build.props"))); }
+        catch (System.Xml.XmlException e) { return Usage($"Directory.Build.props is not valid XML ({e.Message}): fix it or give --version."); }
         if (version is null) { return Usage("The version is not in Directory.Build.props: give --version."); }
         string dist = Path.Combine(root, "dist", "PuddleJumper");
         PackRequest request = new(version, Path.GetFullPath(publish ?? Path.Combine(dist, "publish")), Path.GetFullPath(output ?? Path.Combine(dist, "releases")), Path.Combine(dist, "pack-staging"), root);
@@ -116,7 +117,14 @@ public static class Program
 
     private static int Inspect(PackRequest request)
     {
-        Inspection result = ReleaseInspector.Inspect(request.OutputDir, request.Version, InstallerArtFiles.FromRepo(request.RepoRoot), path => new WindowsInstallerTables(path));
+        Inspection result;
+        try { result = ReleaseInspector.Inspect(request.OutputDir, request.Version, InstallerArtFiles.FromRepo(request.RepoRoot), path => new WindowsInstallerTables(path)); }
+        catch (Exception e) when (e is InvalidOperationException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)
+        {
+            // a table that could not be read is not a table with nothing in it: the release is not passed
+            Console.Error.WriteLine("Problem: the release could not be looked at: " + (e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message));
+            return 2;
+        }
         foreach (string line in result.Report) { Console.WriteLine(line); }
         foreach (string problem in result.Problems) { Console.Error.WriteLine("Problem: " + problem); }
         Console.WriteLine(result.Problems.Count == 0 ? "The release is as the design needs." : $"{result.Problems.Count} problem(s) found.");

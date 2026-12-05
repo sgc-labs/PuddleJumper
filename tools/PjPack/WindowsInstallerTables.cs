@@ -9,16 +9,19 @@ namespace PjPack;
 
 /// <summary>
 /// An MSI's tables read through Windows Installer's own scripting object, opened read only: the database is looked at, never run, so nothing is
-/// installed, no file is extracted and no restore point is made. A table the MSI does not have has no rows. Opened to write (only PjPack's own step on a
+/// installed, no file is extracted and no restore point is made. A table the MSI does not have has no rows; any other failure to read a table is thrown, so a check that something is absent cannot
+/// pass because the question failed. Opened to write (only PjPack's own step on a
 /// copy of the MSI, issue sgc-labs/Chappaai#222), the changes are held in a transaction until <see cref="Commit"/>: closing without it drops them.
 /// </summary>
 public sealed class WindowsInstallerTables : IMsiEditor
 {
     private const int ReadOnly = 0, Transact = 1;   // msiOpenDatabaseModeReadOnly, msiOpenDatabaseModeTransact
     private const uint Success = 0, NoMoreItems = 259, BadQuerySyntax = 1615;
+    private const int TableNotThere = 2;   // msiTableStateNone: what the database's TablePersistent says of a table it does not have (1 is a table that is there)
     private readonly object _installer;
     private readonly object _database;
     private readonly string _path;
+    private bool _disposed;
 
     /// <summary>Opens the MSI, read only unless <paramref name="write"/> says otherwise.</summary>
     public WindowsInstallerTables(string path, bool write = false)
@@ -27,7 +30,12 @@ public sealed class WindowsInstallerTables : IMsiEditor
         _path = Path.GetFullPath(path);
         Type type = Type.GetTypeFromProgID("WindowsInstaller.Installer") ?? throw new InvalidOperationException("Windows Installer's scripting object is not available.");
         _installer = Activator.CreateInstance(type) ?? throw new InvalidOperationException("Windows Installer's scripting object could not be made.");
-        _database = Call(_installer, "OpenDatabase", path, write ? Transact : ReadOnly);
+        try { _database = Call(_installer, "OpenDatabase", path, write ? Transact : ReadOnly); }
+        catch
+        {
+            _ = Marshal.FinalReleaseComObject(_installer);   // nothing else holds it when the constructor does not finish
+            throw;
+        }
     }
 
     /// <inheritdoc />
@@ -75,16 +83,20 @@ public sealed class WindowsInstallerTables : IMsiEditor
         if (!table.All(char.IsAsciiLetterOrDigit) || columns.Any(c => !c.All(c1 => char.IsAsciiLetterOrDigit(c1) || c1 == '_'))) { throw new ArgumentException("A table or column name that is not plain."); }
         string list = columns.Length == 0 ? "*" : string.Join(',', columns.Select(c => "`" + c + "`"));
         object? view = null;
+        bool executed = false;
         try
         {
             try
             {
                 view = Call(_database, "OpenView", $"SELECT {list} FROM `{table}`");
                 _ = Call(view, "Execute");
+                executed = true;
             }
-            catch (TargetInvocationException e) when (e.InnerException is COMException)
+            catch (TargetInvocationException e) when (e.InnerException is COMException failure)
             {
-                return [];   // no such table (or no such column: the callers name only columns the MSI's tables have)
+                // Only a table the MSI does not have is empty. A column it lacks, a damaged file or anything else is a failed question, not an answer.
+                if (TableIsThere(table)) { throw new InvalidOperationException($"Windows Installer could not read the MSI's {table} table: {failure.Message}", failure); }
+                return [];
             }
             List<string[]> rows = [];
             while (Call(view, "Fetch") is { } record)
@@ -106,11 +118,13 @@ public sealed class WindowsInstallerTables : IMsiEditor
         {
             if (view is not null)
             {
-                _ = Call(view, "Close");
+                if (executed) { _ = Call(view, "Close"); }   // a view whose Execute failed has nothing to close, and closing it would hide the real error
                 _ = Marshal.FinalReleaseComObject(view);
             }
         }
     }
+
+    private bool TableIsThere(string table) => Get(_database, "TablePersistent", table) is not TableNotThere;
 
     /// <inheritdoc />
     /// <remarks>
@@ -162,6 +176,8 @@ public sealed class WindowsInstallerTables : IMsiEditor
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_disposed) { return; }
+        _disposed = true;
         _ = Marshal.FinalReleaseComObject(_database);
         _ = Marshal.FinalReleaseComObject(_installer);
     }
