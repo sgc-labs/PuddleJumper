@@ -169,6 +169,39 @@ public sealed class TorOnPcTests
         Assert.Null(pc.ServiceState);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]   // a yes to the Tor question does not cover another proxy the look could not see
+    public async Task ASetupStopsBeforeAnyChangeWhenThisPcsServicesCannotAllBeRead(bool accepted)
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.InventoryThrows = new UnauthorizedAccessException("services"), accepted);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(ElevatedRunner.CouldNotGoAhead, r.Reason);   // the sentence for a check that could not be done: nothing was changed
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+        Assert.Equal(EventSourceKind.None, pc.Source);
+    }
+
+    public static TheoryData<Exception> UnreadableKey() => new() { new System.Security.SecurityException("denied"), new UnauthorizedAccessException("denied"), new IOException("marked for deletion") };
+
+    [Theory]
+    [MemberData(nameof(UnreadableKey))]
+    public void OneServiceThatCannotBeReadFailsTheWholeLookInsteadOfBeingPassedOver(Exception e)
+    {
+        UnauthorizedAccessException thrown = Assert.Throws<UnauthorizedAccessException>(() =>
+            WindowsPcInventory.ImagePaths(() => ["one", "locked", "tor"], name => name == "locked" ? throw e : @"C:\Tor\tor.exe"));
+        Assert.Same(e, thrown.InnerException);
+        Assert.Same(e, Assert.Throws<UnauthorizedAccessException>(() => WindowsPcInventory.ImagePaths(() => throw e, _ => null)).InnerException);
+    }
+
+    [Fact]
+    public void ServicesThatAreGoneOrHaveNoCommandLineArePassedOverAndAListValueReadsAsOneLine()
+    {
+        Dictionary<string, object?> values = new() { ["gone"] = null, ["empty"] = string.Empty, ["number"] = 4, ["tor"] = @"C:\Tor\tor.exe -f C:\Tor\torrc", ["list"] = new[] { @"C:\Tor\tor.exe", "-f", @"C:\Tor\torrc" } };
+        Assert.Equal([("tor", @"C:\Tor\tor.exe -f C:\Tor\torrc"), ("list", @"C:\Tor\tor.exe -f C:\Tor\torrc")], WindowsPcInventory.ImagePaths(() => [.. values.Keys], name => values[name]));
+    }
+
     [Fact]
     public async Task ASetupLeavesAnOrdinaryRelayAloneAndKeepsOffItsPorts()
     {

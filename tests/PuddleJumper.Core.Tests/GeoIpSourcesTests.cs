@@ -237,12 +237,22 @@ public sealed class GeoIpSourcesTests
     {
         GeoIpFiles good = GeoIpTestLists.Pair(Made);
         GeoIpFiles unreadable = new(Encoding.ASCII.GetBytes("junk"), good.V6, GeoIpFiles.FromRelay);
-        foreach (IGeoIpSource first in new IGeoIpSource[] { new Fixed(null), new Fixed(unreadable), new Fixed(null, new IOException("x")), new Fixed(null, new InvalidOperationException("x")), new Fixed(null, new UnauthorizedAccessException("x")), new Fixed(null, new UnsafePathException("x")) })
+        foreach (IGeoIpSource first in new IGeoIpSource[] { new Fixed(null), new Fixed(unreadable), new Fixed(null, new IOException("x")), new Fixed(null, new InvalidOperationException("x")), new Fixed(null, new UnauthorizedAccessException("x")), new Fixed(null, new System.Security.SecurityException("x")), new Fixed(null, new UnsafePathException("x")) })
         {
             Assert.Same(good, await new FirstGeoIpSource(first, new Fixed(good)).FetchAsync(CancellationToken.None));
         }
         Assert.Null(await new FirstGeoIpSource(new Fixed(null), new Fixed(unreadable)).FetchAsync(CancellationToken.None));
         Assert.Null(await new FirstGeoIpSource().FetchAsync(CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task WhenThisPcsServicesCannotAllBeReadTheListsThatComeWithTheAppAreUsed()
+    {
+        GeoIpFiles pinned = GeoIpTestLists.Pair(Made);
+        FakePc pc = new() { InventoryThrows = new UnauthorizedAccessException("services") };
+        Fixed next = new(pinned);
+        Assert.Same(pinned, await new FirstGeoIpSource(new RelayGeoIpSource(pc, new Disk()), next).FetchAsync(CancellationToken.None));
+        Assert.Equal(1, next.Asked);
     }
 
     [Fact]

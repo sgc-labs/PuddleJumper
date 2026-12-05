@@ -141,9 +141,9 @@ public sealed class FirstGeoIpSource(params IGeoIpSource[] sources) : IGeoIpSour
                 GeoIpFiles? files = await source.FetchAsync(cancel).ConfigureAwait(false);
                 if (files is not null && GeoIpLists.Problem(files) is null) { return files; }
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
             {
-                // the next source
+                // the next source (a relay's lists when this PC's services cannot all be read, too)
             }
         }
         return null;

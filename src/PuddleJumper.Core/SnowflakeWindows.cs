@@ -3,6 +3,7 @@
 using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
+using System.Security;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -449,23 +450,52 @@ public sealed class WindowsPcInventory : IPcInventory
         return ports;
     }
 
+    /// <summary>
+    /// The command line of every service that has one. A services key, list or value that cannot be read (refused, or a read that failed) fails the whole look
+    /// with <see cref="UnauthorizedAccessException"/>, never passes over that service: the look exists to find a Tor bridge or another Snowflake proxy, and a key
+    /// that is not read could hide either. Every caller already treats an unauthorized read as "could not look" (the app's Tor question, the country-list
+    /// check, the next source of lists); in the helper's setup it stops the setup before anything is changed.
+    /// </summary>
     private static List<(string Name, string Image)> ImagePaths()
     {
-        List<(string, string)> all = [];
-        using RegistryKey? root = Registry.LocalMachine.OpenSubKey(ServicesKey);
-        if (root is null) { return all; }
-        foreach (string name in root.GetSubKeyNames())
+        RegistryKey? root = null;
+        try
         {
-            using RegistryKey? key = root.OpenSubKey(name);
-            string image = key?.GetValue("ImagePath", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames) switch
-            {
-                string one => one,
-                string[] many => string.Join(' ', many),   // a list value reads as one line, as the PowerShell's text cast did
-                _ => string.Empty,
-            };
-            if (image.Length > 0) { all.Add((name, image)); }
+            return ImagePaths(
+                () => (root = Registry.LocalMachine.OpenSubKey(ServicesKey))?.GetSubKeyNames() ?? [],
+                name =>
+                {
+                    using RegistryKey? key = root!.OpenSubKey(name);
+                    return key?.GetValue("ImagePath", string.Empty, RegistryValueOptions.DoNotExpandEnvironmentNames);
+                });
         }
-        return all;
+        finally { root?.Dispose(); }
+    }
+
+    /// <summary>The services' command lines from <paramref name="names"/> and <paramref name="imagePathOf"/> (null for a service that is gone or has none); a read that is refused or fails is an <see cref="UnauthorizedAccessException"/> for the whole look.</summary>
+    /// <param name="names">The services' names.</param>
+    /// <param name="imagePathOf">A service's ImagePath value as the registry gives it.</param>
+    internal static List<(string Name, string Image)> ImagePaths(Func<IReadOnlyList<string>> names, Func<string, object?> imagePathOf)
+    {
+        try
+        {
+            List<(string, string)> all = [];
+            foreach (string name in names())
+            {
+                string image = imagePathOf(name) switch
+                {
+                    string one => one,
+                    string[] many => string.Join(' ', many),   // a list value reads as one line, as the PowerShell's text cast did
+                    _ => string.Empty,
+                };
+                if (image.Length > 0) { all.Add((name, image)); }
+            }
+            return all;
+        }
+        catch (Exception e) when (e is SecurityException or UnauthorizedAccessException or IOException)
+        {
+            throw new UnauthorizedAccessException("The services on this PC could not all be read.", e);
+        }
     }
 
     /// <summary>A text file's content through its handle, or null when it cannot be read in full: not a full local path, a link, too big, or not plain text (a UTF-16 file reads as unreadable, never as empty).</summary>

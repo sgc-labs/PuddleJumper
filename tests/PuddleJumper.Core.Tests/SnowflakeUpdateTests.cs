@@ -375,6 +375,28 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
+    public async Task WhenThisPcsServicesCannotAllBeReadTheProgramIsStillReplacedWithTheListsThatComeWithTheApp()
+    {
+        foreach (Exception e in new Exception[] { new UnauthorizedAccessException("services"), new System.Security.SecurityException("services") })
+        {
+            FakePc pc = await WithOldProgramAsync();
+            pc.Offered = GeoIpTestLists.Pair(When);   // the copy that comes with the app, after the relays' lists
+            pc.InventoryThrows = e;
+            SnowflakeUpdate update = new(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, new FirstGeoIpSource(new RelayGeoIpSource(pc, new NoFiles()), pc), pc, Root, Service, (_, _) => Task.CompletedTask);
+            ElevatedResult r = await ElevatedRunner.RunAsync(update, new ElevatedRequest(SnowflakeUpdate.OperationName, Args(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            Assert.True(r.Done);
+            Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+            Assert.Equal(pc.Offered.V4, pc.Folder![GeoIpLists.V4Name]);
+            Assert.True(pc.Settings().GeoIP);
+        }
+    }
+
+    private sealed class NoFiles : IGeoIpFileReader
+    {
+        public byte[]? Read(string path) => null;
+    }
+
+    [Fact]
     public async Task AProgramThatDoesNotAnswerAlsoPutsTheListsAndTheSettingsBackAsTheyWere()
     {
         FakePc pc = await WithOldProgramAsync();

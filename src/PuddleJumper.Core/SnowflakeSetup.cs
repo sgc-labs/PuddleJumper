@@ -102,13 +102,16 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 GeoIpFiles? found = await setup.GeoIp!.FetchAsync(ct).ConfigureAwait(false);
                 _lists = found is not null && GeoIpLists.Problem(found) is null ? found : null;
             }
-            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e) when (e is IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
             {
                 _lists = null;
             }
         }
 
-        /// <summary>Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use.</summary>
+        /// <summary>
+        /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use. When this PC's services cannot all be read the look fails and so does the
+        /// setup, before anything is changed: a service that was not read could be either, and the person's yes to the Tor question does not cover another proxy.
+        /// </summary>
         private void CheckBesideThisPc(out List<int> taken)
         {
             taken = [];

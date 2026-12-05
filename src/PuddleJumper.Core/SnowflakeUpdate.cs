@@ -151,7 +151,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 await _refresh.FindAsync(_current, _oldConf, ct).ConfigureAwait(false);
                 _lists = !_refresh.NothingToDo;
             }
-            catch (Exception e) when (e is ElevatedRefusal or IOException or InvalidOperationException or UnauthorizedAccessException or ArgumentException)
+            catch (Exception e) when (e is ElevatedRefusal or IOException or InvalidOperationException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException)
             {
                 _lists = false;
             }
