@@ -111,12 +111,12 @@ public sealed class PjWindowsInstallerTablesTests : IDisposable
     }
 
     [Fact]
-    public void AFileThatIsNotAnMsiFailsToOpenAndDoesNotKeepIt()
+    public void AFileThatIsNotAnMsiFailsToOpen()
     {
         string path = Path.Combine(_scratch, "not-an-msi.msi");
         File.WriteAllText(path, "this is not a database");
         _ = Assert.ThrowsAny<Exception>(() => new WindowsInstallerTables(path));
-        File.Delete(path);   // nothing is left holding it
+        File.Delete(path);   // and leaves the file alone (the installer object it releases never opened it, so this cannot see that release)
         Assert.False(File.Exists(path));
     }
 }

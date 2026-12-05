@@ -94,7 +94,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected.",
+            "If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected. If sharing is paused, it runs for up to 30 seconds before it is paused again.",
             "It adds or updates the list of countries used for counts. Windows asks for your permission first.",
             add ? "Add" : "Update",
             "Not now");

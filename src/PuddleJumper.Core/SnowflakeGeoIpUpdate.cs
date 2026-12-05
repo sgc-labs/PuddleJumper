@@ -10,9 +10,9 @@ namespace Sgc.Core;
 /// that has older ones, and makes the proxy use them. The proxy reads its lists when its service starts (its settings reload does not
 /// re-read a file whose name has not changed), so a running proxy is stopped for a moment and started again: the people connected
 /// at that moment are dropped. A paused proxy's program keeps running with the lists it has, and Continue does not read them again,
-/// so it is stopped and started the same way and paused again once its page answers, as <see cref="SnowflakeUpdate"/> does: nobody is
-/// connected while it is paused, so nobody is dropped, and it runs unpaused only from its start until its page answers (a few seconds,
-/// at most the start limit). A proxy that is stopped is left stopped and uses them the next time it starts. Nothing is changed when the
+/// so it is stopped and started the same way and paused again once its page answers, as <see cref="SnowflakeUpdate"/> does. It runs
+/// unpaused from its start until its page answers (a few seconds, at most the start limit, which the question before it says), and
+/// anyone who connects in that time is dropped when it is paused again. A proxy that is stopped is left stopped and uses them the next time it starts. Nothing is changed when the
 /// source has no lists; a pair that is not newer than the one in place changes nothing either. Any failure puts back, newest first,
 /// what was changed, and a proxy that was paused is paused again.
 /// </summary>

@@ -841,6 +841,7 @@ public sealed partial class SettingsWindowTests
         Assert.StartsWith("Update the list of countries? ", p.Asked[0], StringComparison.Ordinal);
         Assert.Contains("stops for a moment and starts again", p.Asked[0], StringComparison.Ordinal);
         Assert.Contains("disconnected", p.Asked[0], StringComparison.Ordinal);
+        Assert.Contains("If sharing is paused, it runs for up to 30 seconds before it is paused again.", p.Asked[0], StringComparison.Ordinal);   // #62
         Assert.Equal("Update the list of countries?", ConfirmCopy.Known(p.Asked[0], "Not now")?.Question);   // the dialog shows it in the design's words
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again

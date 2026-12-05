@@ -810,9 +810,10 @@ public partial class SettingsWindow : Window
     /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
     internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.";
 
-    /// <summary>What is asked before the list of countries is added or updated: that sharing stops for a moment and anyone it is helping is disconnected.</summary>
+    /// <summary>What is asked before the list of countries is added or updated: that sharing stops for a moment and anyone it is helping is disconnected, and that a paused
+    /// sharing runs for up to 30 seconds (the helper starts it and pauses it again once its page answers, within the start limit; #62).</summary>
     /// <param name="button">What the button says, such as "Update the list of countries".</param>
-    internal static string CountriesQuestion(string button) => $"{button}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected.";
+    internal static string CountriesQuestion(string button) => $"{button}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected. If sharing is paused, it runs for up to 30 seconds before it is paused again.";
 
     private async Task UpdateCountriesAsync()
     {
