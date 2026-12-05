@@ -170,11 +170,14 @@ public sealed class TorOnPcTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]   // a yes to the Tor question does not cover another proxy the look could not see
-    public async Task ASetupStopsBeforeAnyChangeWhenThisPcsServicesCannotAllBeRead(bool accepted)
+    [InlineData(false, null)]
+    [InlineData(true, null)]   // a yes to the Tor question does not cover another proxy the look could not see
+    [InlineData(true, "tor")]
+    [InlineData(true, "proxies")]   // each of the three looks on its own: none of them may be left out of the refusal
+    [InlineData(true, "ports")]
+    public async Task ASetupStopsBeforeAnyChangeWhenThisPcsServicesCannotAllBeRead(bool accepted, string? only)
     {
-        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.InventoryThrows = new UnauthorizedAccessException("services"), accepted);
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { p.InventoryThrows = new UnauthorizedAccessException("services"); p.InventoryThrowsOnly = only; }, accepted);
         Assert.False(r.Done);
         Assert.True(r.Undone);
         Assert.Equal(ElevatedWhy.CouldNotCheckPc, r.Why);   // its own reason, not "Tor is set up here" or "another program is sharing", which could both be untrue

@@ -258,14 +258,19 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public List<int> OtherProxyPorts { get; } = [];
 
-    /// <summary>This PC's services cannot all be read: every look at them throws this.</summary>
+    /// <summary>This PC's services cannot all be read: every look at them throws this (unless <see cref="InventoryThrowsOnly"/> names one look).</summary>
     public Exception? InventoryThrows { get; set; }
 
-    public IReadOnlyList<TorService> TorServices() => InventoryThrows is { } e ? throw e : Tors;
+    /// <summary>When set, only this look throws <see cref="InventoryThrows"/> ("tor", "proxies" or "ports"), so a test can tell the three apart.</summary>
+    public string? InventoryThrowsOnly { get; set; }
 
-    public IReadOnlyList<string> SnowflakeServices() => InventoryThrows is { } e ? throw e : OtherProxies;
+    public IReadOnlyList<TorService> TorServices() => Throws("tor") is { } e ? throw e : Tors;
 
-    public IReadOnlyList<int> SnowflakePorts() => InventoryThrows is { } e ? throw e : OtherProxyPorts;
+    public IReadOnlyList<string> SnowflakeServices() => Throws("proxies") is { } e ? throw e : OtherProxies;
+
+    public IReadOnlyList<int> SnowflakePorts() => Throws("ports") is { } e ? throw e : OtherProxyPorts;
+
+    private Exception? Throws(string look) => InventoryThrowsOnly is null || InventoryThrowsOnly == look ? InventoryThrows : null;
 
     public IReadOnlyCollection<int> ListeningPorts() => Listening;
 
