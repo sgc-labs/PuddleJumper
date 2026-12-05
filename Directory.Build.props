@@ -20,7 +20,10 @@
     <Product>Puddle Jumper</Product>
     <Copyright>Copyright (C) 2026 SGC Labs contributors</Copyright>
     <PackageLicenseExpression>GPL-3.0-or-later</PackageLicenseExpression>
-    <Version>0.9.0</Version>
+    <!-- The prefix is the three numbers an MSI and the installer's package are given (tools\PjPack reads it); the suffix, when there is one, is in what About shows
+         (0.8.0-beta), in each program's product version and in the troubleshooting record, and is not in the MSI's or the package's version. Leave the suffix out for a release with no label (0.9.0). -->
+    <VersionPrefix>0.8.0</VersionPrefix>
+    <VersionSuffix>beta</VersionSuffix>
     <NeutralLanguage>en-AU</NeutralLanguage>
   </PropertyGroup>
   <!-- Deterministic alone keeps the folder a build was made in, and that folder is under the user

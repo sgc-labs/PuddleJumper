@@ -152,7 +152,7 @@ public partial class AboutWindow : Window
         if (contrast) { RedrawMark(); } else { RefreshMotion(); }
     }
 
-    /// <summary>The version to show: the informational version without its build metadata ('0.9.0', not '0.9.0+abc123').</summary>
+    /// <summary>The version to show: the informational version without its build metadata ('0.8.0-beta', not '0.8.0-beta+abc123'; the label stays).</summary>
     internal static string VersionOf(Assembly assembly)
     {
         ArgumentNullException.ThrowIfNull(assembly);

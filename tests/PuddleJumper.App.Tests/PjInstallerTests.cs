@@ -259,7 +259,7 @@ public sealed class PjPackPlanTests : IDisposable
         try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
     }
 
-    private PackRequest Request(string name = "good", string version = "0.9.0")
+    private PackRequest Request(string name = "good", string? version = null)
     {
         string publish = Path.Combine(_scratch, name, "publish");
         foreach (string file in PackFacts.LayoutFiles)
@@ -268,7 +268,7 @@ public sealed class PjPackPlanTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             File.WriteAllText(path, "stand-in for " + file);
         }
-        return new PackRequest(version, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "staging"), Repo.Root);
+        return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "staging"), Repo.Root);
     }
 
     [Fact]
@@ -276,11 +276,13 @@ public sealed class PjPackPlanTests : IDisposable
 
     [Theory]
     [InlineData("0.9.0", true)]
+    [InlineData("0.8.0", true)]
     [InlineData("1.20.300", true)]
     [InlineData("255.255.65535", true)]
     [InlineData("0.9", false)]
     [InlineData("0.9.0.1", false)]
     [InlineData("1.0.0-beta.1", false)]
+    [InlineData("0.8.0-beta", false)]
     [InlineData("v0.9.0", false)]
     [InlineData("01.0.0", false)]
     [InlineData("256.0.0", false)]
@@ -294,10 +296,38 @@ public sealed class PjPackPlanTests : IDisposable
     public void TheVersionComesFromTheFileEveryProjectIsBuiltWith()
     {
         Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version></PropertyGroup></Project>"));
+        // a label is in VersionSuffix, and the MSI gets the three numbers alone
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix><VersionSuffix>beta</VersionSuffix></PropertyGroup></Project>"));
+        // MSBuild's own order: an explicit Version wins, and VersionPrefix and VersionSuffix are then ignored
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.NotNull(PackPlan.VersionProblem(PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.8.0-beta</Version></PropertyGroup></Project>")!));   // a label in Version is still refused
         Assert.Null(PackPlan.VersionFromProps("<Project />"));
         string? real = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props")));
         Assert.NotNull(real);
         Assert.Null(PackPlan.VersionProblem(real));
+        Assert.Equal(real, CurrentVersion.Number);
+    }
+
+    [Theory]
+    [InlineData("0.8.0-beta+abc123", "0.8.0", true)]
+    [InlineData("0.8.0-beta", "0.8.0", true)]
+    [InlineData("0.9.0+abc123", "0.9.0", true)]
+    [InlineData("0.9.0.0", "0.9.0", true)]
+    [InlineData("0.9.0", "0.9.0", true)]
+    [InlineData("0.9.1+abc123", "0.9.0", false)]
+    [InlineData("0.9.01", "0.9.0", false)]
+    [InlineData("0.8.0-beta+abc123", "0.9.0", false)]
+    public void AProgramBuiltWithALabelIsTheVersionPacked(string built, string version, bool same) => Assert.Equal(same, PackPlan.BuiltAs(built, version));
+
+    [Fact]
+    public void TheVersionTheBuildMadeIsTheOneThatIsPacked()
+    {
+        System.Diagnostics.FileVersionInfo info = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(PuddleJumper.App.AboutWindow).Assembly.Location);   // the app's own build, which the .exe is a copy of
+        Assert.StartsWith(CurrentVersion.Number + ".", info.FileVersion, StringComparison.Ordinal);   // the file's four numbers, 0.8.0.0
+        Assert.True(PackPlan.BuiltAs(info.ProductVersion!, CurrentVersion.Number), $"The program says it is {info.ProductVersion}, which PjPack would not take for {CurrentVersion.Number}.");
+        // About shows the number and the label (0.8.0-beta), as the props give them, with no build metadata
+        Match suffix = Regex.Match(File.ReadAllText(Repo.File("Directory.Build.props")), @"<VersionSuffix>\s*([^<\s]+)\s*</VersionSuffix>");
+        Assert.Equal(suffix.Success ? CurrentVersion.Number + "-" + suffix.Groups[1].Value : CurrentVersion.Number, PuddleJumper.App.AboutWindow.VersionOf(typeof(PuddleJumper.App.AboutWindow).Assembly));
     }
 
     [Fact]
@@ -365,7 +395,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains("--msi", args);                          // Setup.exe has no per-machine mode: the MSI is the installer
         Assert.Contains("--noPortable", args);                   // a zip unpacked where a person can write cannot set up a proxy
         Assert.Equal("PuddleJumper", Value("--packId"));
-        Assert.Equal("0.9.0", Value("--packVersion"));
+        Assert.Equal(CurrentVersion.Number, Value("--packVersion"));
         Assert.Equal("PuddleJumper.App.exe", Value("--mainExe"));
         Assert.Equal("Puddle Jumper", Value("--packTitle"));
         Assert.Equal("win-x64", Value("--runtime"));
@@ -416,7 +446,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 }
 
-/// <summary>Fake MSI tables carrying what the real one for 0.9.0 holds (read on 2 Dec 2026 from the MSI vpk 1.2.161 made), so the checks can be tested by changing one thing at a time.</summary>
+/// <summary>Fake MSI tables carrying what the real one for 0.9.0 holds (read on 2 Dec 2026 from the MSI vpk 1.2.161 made; the version is the repository's own unless a test says another), so the checks can be tested by changing one thing at a time.</summary>
 internal sealed class FakeMsi : IMsiEditor
 {
     private readonly Dictionary<string, List<Dictionary<string, string>>> _tables = new(StringComparer.Ordinal);
@@ -432,8 +462,9 @@ internal sealed class FakeMsi : IMsiEditor
     public static InstallerArtFiles RepoArt => InstallerArtFiles.FromRepo(Repo.Root);
 
     /// <summary>The release with the removal action and the size in the Apps list that PjPack adds after vpk has made the MSI, which is how a release must be to pass.</summary>
-    public static FakeMsi Real(string version = "0.9.0")
+    public static FakeMsi Real(string? version = null)
     {
+        version ??= CurrentVersion.Number;
         FakeMsi msi = AsVpkMakesIt(version);
         _ = UninstallRemoval.Apply(msi);
         _ = AppsListSize.Apply(msi);
@@ -445,8 +476,9 @@ internal sealed class FakeMsi : IMsiEditor
     public const int FileSize = 1_000_000;
 
     /// <summary>What vpk makes, before PjPack changes it.</summary>
-    public static FakeMsi AsVpkMakesIt(string version = "0.9.0")
+    public static FakeMsi AsVpkMakesIt(string? version = null)
     {
+        version ??= CurrentVersion.Number;
         FakeMsi msi = new();
         foreach ((string name, string value) in new[]
         {
@@ -568,8 +600,9 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     /// <summary>A release folder with a package as vpk makes it and a stand-in for the MSI.</summary>
-    private string Release(string name, string? without = null, string? extra = null, bool setup = false, string version = "0.9.0")
+    private string Release(string name, string? without = null, string? extra = null, bool setup = false, string? version = null)
     {
+        version ??= CurrentVersion.Number;
         string folder = Path.Combine(_scratch, name);
         Directory.CreateDirectory(folder);
         using (ZipArchive zip = ZipFile.Open(Path.Combine(folder, PackFacts.PackageName(version)), ZipArchiveMode.Create))
@@ -589,12 +622,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
         writer.Write(text);
     }
 
-    private static IReadOnlyList<string> Problems(string folder, FakeMsi msi, string version = "0.9.0") => ReleaseInspector.Inspect(folder, version, FakeMsi.RepoArt, _ => msi).Problems;
+    private static IReadOnlyList<string> Problems(string folder, FakeMsi msi, string? version = null) => ReleaseInspector.Inspect(folder, version ?? CurrentVersion.Number, FakeMsi.RepoArt, _ => msi).Problems;
 
     [Fact]
     public void TheReleaseAsVpkMakesItHasNoProblemAndTheReportSaysWhereItInstalls()
     {
-        Inspection result = ReleaseInspector.Inspect(Release("good"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Inspection result = ReleaseInspector.Inspect(Release("good"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(result.Problems);
         Assert.Contains(result.Report, l => l.Contains("[ProgramFiles64Folder][ApplicationFolderName]", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
         Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
@@ -717,18 +750,18 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void AReleaseThatIsAnotherVersionOrMissingItsFilesIsAProblem()
     {
-        Assert.Contains(Problems(Release("version", version: "0.9.1"), FakeMsi.Real("0.9.1"), "0.9.0"), p => p.Contains("not in the release folder", StringComparison.Ordinal));
-        Assert.Contains(Problems(Release("msiversion"), FakeMsi.Real("0.8.0")), p => p.Contains("MSI's version", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("version", version: "0.0.2"), FakeMsi.Real("0.0.2")), p => p.Contains("not in the release folder", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("msiversion"), FakeMsi.Real("0.0.1")), p => p.Contains("MSI's version", StringComparison.Ordinal));
         string folder = Release("nomsi");
         File.Delete(Path.Combine(folder, PackFacts.MsiName));
         Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.Contains(PackFacts.MsiName, StringComparison.Ordinal));
-        Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
+        Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
     }
 
     [Fact]
     public void TheReportSaysTheInstallersPagesCarryTheAppsOwnLook()
     {
-        Inspection result = ReleaseInspector.Inspect(Release("look"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Inspection result = ReleaseInspector.Inspect(Release("look"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(result.Problems);
         Assert.Contains(result.Report, l => l.Contains(InstallerArt.DialogStream, StringComparison.Ordinal) && l.Contains("byte for byte as the repository has them", StringComparison.Ordinal));
     }
@@ -831,4 +864,10 @@ public sealed class PjInstallerArtTests
             Assert.DoesNotContain(banned, art.Welcome + art.Conclusion, StringComparison.Ordinal);
         }
     }
+}
+
+/// <summary>The version the repository is built as (the three numbers of <c>Directory.Build.props</c>): the one place the installer tests read it from.</summary>
+internal static class CurrentVersion
+{
+    public static string Number { get; } = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props"))) ?? throw new InvalidOperationException("Directory.Build.props has no version.");
 }

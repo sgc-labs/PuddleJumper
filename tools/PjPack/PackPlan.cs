@@ -121,12 +121,20 @@ public static partial class PackPlan
             : null;
     }
 
-    /// <summary>The version in Directory.Build.props (the one every project is built with), or null.</summary>
+    /// <summary>
+    /// The version to pack, from Directory.Build.props (the one every project is built with), or null: a <c>Version</c> if one is set (MSBuild then
+    /// ignores <c>VersionPrefix</c> and <c>VersionSuffix</c>, so this does too), else the three numbers of <c>VersionPrefix</c> (a label such as -beta
+    /// is in <c>VersionSuffix</c>, and is not part of what an MSI can hold).
+    /// </summary>
     public static string? VersionFromProps(string propsText)
     {
         ArgumentNullException.ThrowIfNull(propsText);
-        Match m = Regex.Match(propsText, @"<Version>\s*([^<\s]+)\s*</Version>", RegexOptions.CultureInvariant);
-        return m.Success ? m.Groups[1].Value : null;
+        foreach (string element in new[] { "Version", "VersionPrefix" })
+        {
+            Match m = Regex.Match(propsText, $@"<{element}>\s*([^<\s]+)\s*</{element}>", RegexOptions.CultureInvariant);
+            if (m.Success) { return m.Groups[1].Value; }
+        }
+        return null;
     }
 
     /// <summary>Everything that stops a pack, each as one plain sentence; empty when it may go ahead. Nothing is changed.</summary>
@@ -152,7 +160,7 @@ public static partial class PackPlan
             else if (HasForbiddenName(name)) { problems.Add($"{relative} must not be in the layout (symbols, scripts and the installer's own programs are never shipped)."); }
         }
         string app = Path.Combine(request.PublishDir, PackFacts.MainExe);
-        if (File.Exists(app) && FileVersionOf(app) is { } built && !built.StartsWith(request.Version + ".", StringComparison.Ordinal) && !built.StartsWith(request.Version + "+", StringComparison.Ordinal) && built != request.Version)
+        if (File.Exists(app) && FileVersionOf(app) is { } built && !BuiltAs(built, request.Version))
         {
             problems.Add($"{PackFacts.MainExe} was built as version {built}, not {request.Version}: publish again, or pack the version it was built as.");
         }
@@ -234,6 +242,10 @@ public static partial class PackPlan
         || name.EndsWith(".vbs", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Update.exe", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Squirrel.exe", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Whether a program's product version (<c>0.8.0-beta+abc123</c>, <c>0.9.0+abc123</c> or <c>0.9.0.0</c>) is the version being packed.</summary>
+    public static bool BuiltAs(string built, string version) =>
+        built == version || (built.StartsWith(version, StringComparison.Ordinal) && built.Length > version.Length && built[version.Length] is '.' or '+' or '-');
 
     private static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
 }
