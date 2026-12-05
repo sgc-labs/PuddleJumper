@@ -28,9 +28,6 @@ public partial class SettingsWindow : Window
     private bool _busy;
     private readonly bool _speedKnown;
 
-    /// <summary>The form's switches and boxes as the window opened, to tell whether something was changed and not saved (issue #46).</summary>
-    private readonly string _asOpened;
-
     /// <summary>
     /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
     /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
@@ -135,7 +132,6 @@ public partial class SettingsWindow : Window
             cancel.Dispose();
         };
         Sync();
-        _asOpened = FormAsShown();
         AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
         SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed);
@@ -172,14 +168,12 @@ public partial class SettingsWindow : Window
     /// <summary>The button that goes back to Settings with the changes still there.</summary>
     internal const string CloseUnsavedNo = "Go back";
 
-    /// <summary>Whether a switch or a box differs from how the window opened (typed back to what it was, it does not).</summary>
-    internal bool HasUnsavedChanges => !string.Equals(FormAsShown(), _asOpened, StringComparison.Ordinal);
-
-    /// <summary>Every switch and box of the form, as one line: what is compared to tell whether something was changed.</summary>
-    private string FormAsShown() => string.Join(
-        "\u001f",
-        new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs }.Select(choice => choice.IsChecked == true ? "1" : "0")
-            .Concat(new[] { APeople, AGB, ADay, ASpeed }.Select(box => box.Text)));
+    /// <summary>
+    /// Whether Save would do something (issue #69): the question follows what Save does, not what is typed. A limit switched on, edited and switched off again, or a number written
+    /// another way (<c>010</c> for <c>10</c>), saves nothing, so it asks nothing. A number that is not one still asks: Save would refuse it, and the person is leaving it unsaid.
+    /// The form is read without a message and without moving the keyboard: closing is not saving.
+    /// </summary>
+    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null;
 
     /// <summary>The title bar's X, Alt+F4 and the window menu's Close all come as the window's "close" command: the person is closing it themself.</summary>
     private IntPtr SeeTitleBarClose(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -319,8 +313,8 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
-    /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
-    private bool ReadForm()
+    /// <summary>Takes what is typed into the form, saying nothing and moving nothing; false when a number is not one (the form then has a problem).</summary>
+    private bool ReadFormQuietly()
     {
         _form.LimitPeople = ALimitPeople.IsChecked == true;
         _form.LimitMonth = ALimitMonth.IsChecked == true;
@@ -338,12 +332,18 @@ public partial class SettingsWindow : Window
         _form.MonthGB = gbOk ? gb : 0;
         // The day only matters while the monthly limit is on; with it off the box is greyed out, so what is in it cannot be a problem.
         _form.MonthStartsOnDay = !_form.LimitMonth ? _originalDay : dayOk ? day : 0;
-        string? problem = _form.Problem;
-        if (problem is null)
+        return _form.Problem is null;
+    }
+
+    /// <summary>Takes what is typed into the form; false (with the problem shown) when a number is not one.</summary>
+    private bool ReadForm()
+    {
+        if (ReadFormQuietly())
         {
             ClearStatus();
             return true;
         }
+        string problem = _form.Problem!;
         Say(problem, isProblem: true);
         if (OffendingBox(problem) is { } box)
         {

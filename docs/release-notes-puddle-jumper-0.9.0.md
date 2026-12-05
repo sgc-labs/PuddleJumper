@@ -88,7 +88,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Start, Pause, Continue in window and tray | `SnowflakeServiceControl.ActionFor`; `TrayModel.Of` |
 | Connections finished and data, today and since the period began; the countries | `SnowflakeSummary.Figures`; `CountryNames.Sentence` (`MainWindow` `ACountries`, only while counts are on); host `sgc_snowflake_day_*` and `month_*` (`docs\proxy-host-facts.md`) |
 | Settings ranges, defaults, sent and received together (finding 16 of #32: the switch's help and the box's name say it, and the note behind the "i" says "Sent and received count together.") | `SnowflakeSettingsForm.cs`; `snowflake\host\config.go:28-34` (in and out together); `SnowflakeConf.cs:11` (1 GB is 1,000,000 KB) |
-| Settings' Close leaves without saving and asks first when something was changed (#46) | `SettingsWindow.OnClosing`, `HasUnsavedChanges`; `SettingsCloseTests` |
+| Settings' Close leaves without saving and asks first when Save would change something (#46, #69) | `SettingsWindow.OnClosing`, `HasUnsavedChanges`; `SettingsCloseTests` |
 | Setup defaults: 10, none, none, battery on | `MainWindow.xaml.cs` `SetupArguments`; no `rateMbit` is sent |
 | The proxy starts with Windows | `SnowflakeServiceCommands.DelayedStart`, which set-up runs (`SnowflakeSetup`) |
 | Start when I sign in: off until ticked, tray only | `StartWithWindows.cs`; `AppShell.StartsInTray` |

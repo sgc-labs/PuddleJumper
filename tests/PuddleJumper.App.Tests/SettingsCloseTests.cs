@@ -121,6 +121,7 @@ public sealed class SettingsCloseTests
         (PjSettings w, Run run) = Settings(answer: false);
         bool ended = Closed(w, s =>
         {
+            s.ALimitMonth.IsChecked = true;   // a monthly amount counts only while its limit is on
             s.AGB.Text = "7";
             PressTitleBarX(s);
             _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
@@ -140,6 +141,70 @@ public sealed class SettingsCloseTests
         Assert.False(w.HasUnsavedChanges);
         Assert.True(Closed(w, PressClose));
         Assert.Empty(run.Asked);
+    });
+
+    /// <summary>Settings with every limit off and spreading off, set here so the tests do not depend on the PC's settings (issue #1).</summary>
+    private static readonly SnowflakeSettings NoLimits = new(0, 12345, 0, 1, true, true);
+
+    private static (PjSettings Window, Run Run) SettingsWithNoLimits(bool answer)
+    {
+        Run run = new();
+        PjSettings w = new(NoLimits, 0)
+        {
+            Confirm = (sentence, yes, no) => { run.Asked.Add($"{sentence}|{yes}|{no}"); return answer; },
+        };
+        return (w, run);
+    }
+
+    [Fact]
+    public void ALimitSwitchedOnEditedAndSwitchedOffAgainChangesNothingAndAsksNothing() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = SettingsWithNoLimits(answer: false);
+        w.ALimitPeople.IsChecked = false;
+        w.ALimitMonth.IsChecked = false;
+        w.ALimitSpeed.IsChecked = true;       // on from off, with a number of its own typed in
+        w.ASpeed.Text = "50";
+        w.APeople.Text = "30";
+        w.ALimitPeople.IsChecked = true;
+        Assert.True(w.HasUnsavedChanges);     // on, and different: saving would change it
+        w.ALimitSpeed.IsChecked = false;      // off again: its number is not a choice any more
+        w.ALimitPeople.IsChecked = false;
+        w.AGB.Text = "77";                    // a greyed-out box, edited
+        Assert.False(w.HasUnsavedChanges);
+        Assert.True(Closed(w, PressClose));
+        Assert.Empty(run.Asked);
+    });
+
+    [Fact]
+    public void AnEqualNumberWrittenDifferentlyAsksNothing() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        Assert.Equal("10", w.APeople.Text);
+        w.APeople.Text = " 10";
+        Assert.False(w.HasUnsavedChanges);
+        w.APeople.Text = "010";
+        Assert.False(w.HasUnsavedChanges);
+        w.APeople.Text = "11";
+        Assert.True(w.HasUnsavedChanges);     // a different number still asks
+        w.APeople.Text = "010";
+        Assert.True(Closed(w, PressClose));
+        Assert.Empty(run.Asked);
+    });
+
+    [Fact]
+    public void ANumberTypedInWrongStillAsksAndSaysNothingWhileAsking() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        w.APeople.Text = "ten";
+        Assert.True(w.HasUnsavedChanges);
+        Assert.False(w.AProblem.IsVisible);   // looking is quiet: no message until Save is pressed
+        bool ended = Closed(w, s =>
+        {
+            PressClose(s);
+            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+        });
+        Assert.False(ended);
+        Assert.Equal([CloseQuestion], run.Asked);
     });
 
     [Fact]
