@@ -30,7 +30,7 @@
 #    .config\dotnet-tools.json (`dotnet tool restore`; the package is in this PC's NuGet cache) and snowflake\sgc-snowflake.exe.
 # 6. the push gate (#322): when every step passed with -Ps and -Publish (and without -Quick or -NoSmoke), on a tree with no uncommitted or untracked
 #    changes at the start and the end and the same HEAD throughout, a pass stamp is written to <git common dir>\sgc-check\passed\<full commit id>;
-#    .githooks\pre-push refuses a push to main whose tip has none (docs-only pushes marked [skip ci] excepted). -Publish builds src\Sgc.Launcher\sgc-launcher.exe and
+#    .githooks\pre-push refuses a push to main whose tip has none (docs-only pushes marked [skip ci] excepted). -Publish builds sgc-launcher.exe (src\Sgc.Launcher, here or in lib\sgc-shared) and
 #    snowflake\sgc-snowflake.exe itself when they are missing. A run that does smoke runs takes a machine-wide lock (the second waits and says which worktree
 #    holds it); the helpers are in tests\Sgc-CheckGate.ps1, their tests in tests\Test-PushGate.ps1 (-Ps runs it).
 # Prints one line per step and exits with the number of failures. Changes nothing but build output (and the stamp).
@@ -61,6 +61,13 @@ function Push-Main {
     $bad = @()
     foreach ($s in $shas) { if ((& gh api "repos/$slug/commits/$s" --jq '.commit.verification.verified') -ne 'true') { $bad += $s.Substring(0, 7) } }
     Say (-not $bad.Count) "pushed $($shas.Count) commit(s); not Verified: $($bad -join ', ')"
+    # clear away the worktrees and branches whose work is now all in main, so finished work never piles up (sgc-labs/Chappaai#208); it keeps anything
+    # with work not in main, uncommitted or untracked files, use in the last two hours, or unpushed library commits, and a failure here never fails the push
+    $cleaner = @((Join-Path $repo 'tools\Remove-FinishedWork.ps1'), (Join-Path $repo 'lib\sgc-shared\tools\Remove-FinishedWork.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($cleaner) {
+        $powershell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        & $powershell -NoProfile -ExecutionPolicy Bypass -File $cleaner -Repo $repo 2>&1 | ForEach-Object { "      $_" }
+    }
 }
 # all of it but the push on a desktop of its own (tests\Run-Hidden.ps1, #280): the windows the tests and the smoke runs open do not flash on the screen or
 # take the keyboard. -Visible runs it in view.
@@ -163,8 +170,13 @@ if (-not $NoSmoke) {
 # 3b. publish for an installer and run what was published
 if (($Publish -or $Pack) -and -not (Test-Path -LiteralPath (Join-Path $repo 'src\PuddleJumper.App'))) { Say $false 'publish and pack: Puddle Jumper is not in this repository'; $Publish = $false; $Pack = $false }
 if ($Publish) {
-    # the two prebuilt programs the publish takes in are not tracked: build them when missing (each build script checks its pinned SHA256SUMS), so a fresh worktree passes
-    $prebuilt = @(@('src\Sgc.Launcher', 'sgc-launcher.exe'), @('snowflake', 'sgc-snowflake.exe') | Where-Object { (Test-Path -LiteralPath (Join-Path $repo ($_[0] + '\build.ps1'))) -and -not (Test-Path -LiteralPath (Join-Path $repo ($_[0] + '\' + $_[1]))) })
+    # the two prebuilt programs the publish takes in are not tracked: build them when missing (each build script checks its pinned SHA256SUMS), so a fresh worktree passes.
+    # Each is looked for in the repository and in its lib\sgc-shared copy (the root Directory.Build.props calls SgcRoot): in an app repository the launcher is in the library (#10).
+    # The Snowflake proxy is built first: the launcher's build then reuses its Go download.
+    $prebuilt = @(foreach ($p in @(@('snowflake', 'sgc-snowflake.exe'), @('src\Sgc.Launcher', 'sgc-launcher.exe'))) {
+        $dir = @($p[0], ('lib\sgc-shared\' + $p[0])) | Where-Object { Test-Path -LiteralPath (Join-Path $repo ($_ + '\build.ps1')) } | Select-Object -First 1
+        if ($dir -and -not (Test-Path -LiteralPath (Join-Path $repo ($dir + '\' + $p[1])))) { , @($dir, $p[1]) }
+    })
     foreach ($b in $prebuilt) {
         $bo = @(& (Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe') -NoProfile -ExecutionPolicy Bypass -File (Join-Path $repo ($b[0] + '\build.ps1')) 2>&1 | ForEach-Object { [string]$_ })
         $made = ($LASTEXITCODE -eq 0) -and (Test-Path -LiteralPath (Join-Path $repo ($b[0] + '\' + $b[1])))
