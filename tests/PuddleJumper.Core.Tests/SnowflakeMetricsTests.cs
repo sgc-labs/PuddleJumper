@@ -195,7 +195,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((SummaryLevel.Good, "Ready to share", "Waiting for someone to connect."), (s.Level, s.Headline, s.Line));
     }
 
-    private const string StricterRouter = "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.";
+    private const string StricterRouter = "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.";
 
     // A stricter router is a limit, not a fault (sgc-labs/Chappaai#220): a calm note in the good state, never amber, and there whether or not someone is connected
     // (it used to be said only while nobody was, so it vanished when the first person connected).
@@ -215,7 +215,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(StricterRouter + " " + SnowflakeSummary.VpnMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
         foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
-        Assert.Contains("not a fault", s.More, StringComparison.Ordinal);   // what is limited, and that it is normal
+        Assert.Contains("Nothing is wrong, and nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
     }
 
     // sgc-labs/Chappaai#295: the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
@@ -239,11 +239,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
         string vpn = SnowflakeSummary.VpnMore;
         Assert.Contains("pause sharing while the VPN is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
         Assert.Contains("while the VPN is connected", vpn, StringComparison.Ordinal);   // not "it": a PC or a VPN, a beginner cannot tell which
-        Assert.Contains("people you help may then not reach this PC", vpn, StringComparison.Ordinal);   // the README's reading: those helped cannot reach this PC (not "reach a VPN")
         Assert.DoesNotContain("reach a VPN", vpn, StringComparison.Ordinal);
         Assert.Contains("as the Tor Project asks", vpn, StringComparison.Ordinal);   // what the Tor Project asks, in its name
-        Assert.Contains("Our guess is", vpn, StringComparison.Ordinal);   // why people may not reach it is our reading: marked as ours
-        Assert.Contains("A pause ends when Windows restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
+        Assert.DoesNotContain("guess", vpn, StringComparison.OrdinalIgnoreCase);   // no reason of our own in the window (the README gives it, marked as our reading)
+        Assert.Contains("A pause lasts until you press Continue sharing or this PC restarts.", vpn, StringComparison.Ordinal);   // the host keeps a pause in memory only (PausedMore says the same)
         foreach (string claim in new[] { "detect", "found", "blocked", "stop", "turn off", "turn the VPN off", "service", "relay" })
         {
             Assert.DoesNotContain(claim, vpn, StringComparison.OrdinalIgnoreCase);   // the app does not look for a VPN, does not stop anyone, and a beginner is told no jargon
@@ -462,7 +461,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         SnowflakeSummary s = Summary("paused_user");
         Assert.Equal(SummaryLevel.Paused, s.Level);
         Assert.Equal("Continue when you are ready.", s.Line);
-        Assert.Equal("Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.", s.More);
+        Assert.Equal("Anyone who was being helped was disconnected. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.", s.More);
     }
 
     [Fact]

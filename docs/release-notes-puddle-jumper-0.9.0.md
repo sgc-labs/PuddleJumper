@@ -54,7 +54,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 
 - **Not signed** (above).
 - **Setting up needs an administrator account.** If you are signed in with a standard account, Puddle Jumper says so before Windows asks anything, and changes nothing; it works when you are signed in as an administrator and answer Yes. `[to check on a real PC: a standard account was refused in the virtual machine]`
-- **Pausing, or changing how many people at once, disconnects anyone Puddle Jumper is helping.** It then waits at least 3 minutes before it helps again. A pause is not remembered when Windows restarts: sharing starts again afterwards. `[to check on a real restart]`
+- **Pausing, or changing how many people at once, disconnects anyone Puddle Jumper is helping.** It then waits at least 3 minutes before it helps again. A pause lasts until you press Continue sharing or the PC restarts: after a restart, sharing starts again by itself. `[to check on a real restart]`
 - **What Puddle Jumper says about your network** (whether it limits who you can help) has been checked against pages made by the sharing program's own code, not yet on a live run. `[remove this line when step 8 of the release checklist has seen it on a live proxy]`
 - **The speed limit** is a Windows rule for Puddle Jumper's own sharing program. Whether it holds all of what that program sends has not been measured. `[to check in step 8 of the release checklist]`
 - **The countries start again from nothing** each time Windows starts sharing again (after a restart of the PC, say; a pause does not reset them), and they count connections that have finished, not people. `[to check against the release build: sgc-labs/Chappaai#178]`

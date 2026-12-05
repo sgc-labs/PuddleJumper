@@ -36,13 +36,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
     /// </summary>
-    public const string VpnMore = "If this PC uses a VPN, pause sharing while the VPN is connected, as the Tor Project asks. Our guess is that people you help may then not reach this PC. A pause ends when Windows restarts.";
+    public const string VpnMore = "If this PC uses a VPN, pause sharing while the VPN is connected, as the Tor Project asks. A pause lasts until you press Continue sharing or this PC restarts.";
 
     /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
 
     /// <summary>What a pause comes to, which the person should know after pressing Pause: it disconnects anyone using it (a pause stops the proxy's run), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy again), and it then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).</summary>
-    internal const string PausedMore = "Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.";
+    internal const string PausedMore = "Anyone who was being helped was disconnected. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");
@@ -165,7 +165,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     private static string Network(NetworkReach reach) => reach switch
     {
         NetworkReach.EveryKind => "Your network does not limit who can connect.",
-        NetworkReach.FewerKinds => "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.",
+        NetworkReach.FewerKinds => "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.",
         _ => "Puddle Jumper does not know yet what your network allows.",   // the type is unknown before the first test and again after one that failed: both are "not known yet"
     };
 }

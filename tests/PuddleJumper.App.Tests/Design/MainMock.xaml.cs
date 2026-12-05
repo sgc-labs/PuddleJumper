@@ -28,7 +28,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Set up and waiting, on a network that limits who can connect: a calm note, never a warning.</summary>
     public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Ready to share", "Your network limits who you can help.", "Pause sharing", true,
-        "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault. " + SnowflakeSummary.VpnMore);
+        "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing. " + SnowflakeSummary.VpnMore);
 
     /// <summary>People connected now.</summary>
     public static MainMockState Helping { get; } = new("helping", SummaryLevel.Good, "Helping 3 people", string.Empty, "Pause sharing", true,
@@ -36,7 +36,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Paused by the person.</summary>
     public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
-        "Anyone who was using it was disconnected. It can take a few minutes to start again. If Windows restarts, it starts by itself.");
+        "Anyone who was being helped was disconnected. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
@@ -87,6 +87,6 @@ public partial class MainMock : UserControl
     {
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
-        _ => "Stops sharing, and disconnects anyone using it now, until you continue or Windows restarts.",
+        _ => "Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or this PC restarts.",
     };
 }

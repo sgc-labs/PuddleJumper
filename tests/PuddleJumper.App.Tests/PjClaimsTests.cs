@@ -53,8 +53,9 @@ public sealed class PjClaimsTests
         Assert.Contains("the main window says it in short under Learn more while sharing works", Flat(Read("docs/for-it-departments.md")), StringComparison.Ordinal);   // the IT page points at issue 295 and says the window says it too
         Assert.Contains("sentence about a VPN (sgc-labs/Chappaai#295)", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
         Assert.Contains("sentence about a VPN (sgc-labs/Chappaai#295, `SnowflakeSummary.VpnMore`)", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);
-        Assert.Contains("Our guess", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // the README's "Our reading of why", also marked as ours
-        Assert.Contains("A pause ends when Windows restarts", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
+        // no reason of our own in the window: the README gives it, marked as our reading; the window gives only what the Tor Project asks and what a pause lasts for
+        Assert.DoesNotContain("guess", SnowflakeSummary.VpnMore, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("A pause lasts until you press Continue sharing or this PC restarts.", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }
 
     [Fact]

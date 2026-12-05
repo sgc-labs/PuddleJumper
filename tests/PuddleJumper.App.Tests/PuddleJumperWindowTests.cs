@@ -469,7 +469,7 @@ public sealed class PuddleJumperWindowTests
     public void AcceptedStartSaysStartingUpAndNotInstalledSaysNothingIsSetUp() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        var w = new PjWindow { RunAction = (_, _) => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero };
+        var w = new PjWindow { RunAction = (_, _) => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.NotInstalled) };   // Windows says the same as the press (PuddleJumper#1: never this PC's answer)
         w.Apply(null, DateTimeOffset.Now);               // not running: the button says Start
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w);
@@ -836,9 +836,9 @@ public sealed class PuddleJumperWindowTests
     [Theory]
     [InlineData("open", "Your network does not limit who can connect.")]
     [InlineData("unrestricted", "Your network does not limit who can connect.")]
-    [InlineData("moderate", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
-    [InlineData("strict", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
-    [InlineData("restricted", "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.")]
+    [InlineData("moderate", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
+    [InlineData("strict", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
+    [InlineData("restricted", "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.")]
     [InlineData("unknown", "Puddle Jumper does not know yet what your network allows.")]
     public void TheNetworkLineSaysWhatTheLibrarysWordMeans(string nat, string sentence) => Sta.Run(() =>
     {
@@ -854,7 +854,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or Windows restarts.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or this PC restarts.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
         Assert.Equal("Lets Puddle Jumper help people again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);
@@ -1091,7 +1091,7 @@ public sealed class PuddleJumperWindowTests
         Sta.UseDispatcherContext();
         TaskCompletionSource<ControlResult> held = new();
         int shown = 0;
-        var w = new PjWindow { RunAction = (_, _) => held.Task, Settle = TimeSpan.Zero, ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        var w = new PjWindow { RunAction = (_, _) => held.Task, Settle = TimeSpan.Zero, Probe = _ => Task.FromResult(ControlResult.Done), ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
         w.Apply(Reading(), Taken);
         w.AAction.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         Assert.True(w.IsActing);
@@ -1143,7 +1143,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);   // never the amber triangle: it is a limit, not a fault
         Assert.Equal("Your network limits who you can help.", w.AHero.Line);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", w.AHero.Headline);
-        Assert.Contains("not a fault", w.ADetails.Text, StringComparison.Ordinal);
+        Assert.Contains("Nothing is wrong, and nothing needs changing.", w.ADetails.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person (sgc-labs/Chappaai#220); the app's own version is in About
         Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);
         w.Close();

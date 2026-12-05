@@ -360,7 +360,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Helping 1 person")]
     [InlineData("Not running")]
     [InlineData("Sharing is not set up yet.")]
-    [InlineData("This is normal, not a fault")]
+    [InlineData("Nothing is wrong, and nothing needs changing.")]
     [InlineData("Start when I sign in to Windows")]
     [InlineData("Remove Puddle Jumper...")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC, such as Downloads.")]

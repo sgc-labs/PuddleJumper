@@ -30,7 +30,7 @@ internal static class SharingNotice
 internal static class PauseNotes
 {
     /// <summary>What Pause does: the run is stopped, so anyone connected is dropped; a pause is kept only until Continue or until Windows restarts.</summary>
-    internal const string PauseHelp = "Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or Windows restarts.";
+    internal const string PauseHelp = "Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or this PC restarts.";
 
     /// <summary>What Continue does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>
     internal const string ContinueHelp = "Lets Puddle Jumper help people again. It can take a few minutes to start.";
@@ -123,7 +123,7 @@ internal static class SetupNotice
         : $"It starts with {People} people at once, no monthly limit and no speed limit. You can change all three in Settings.";
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>
-    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for now, press Pause sharing; it helps again if Windows restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
+    internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Continue sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
 
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";
