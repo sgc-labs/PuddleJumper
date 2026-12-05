@@ -1,7 +1,7 @@
 version: 2
-# monthly, grouped: each pull request is a Windows build, and the private repository has few minutes a month (#147); security updates still come at once
+# monthly, grouped: each pull request is a Windows build (#147); security updates still come at once
 updates:
-  # no gitsubmodule entry: the shared library (lib/sgc-shared) is a private repository that Dependabot cannot read with the build's read-only deploy key, so its pin moves by a deliberate commit that runs this repository's tests
+  # no gitsubmodule entry: the shared library's pin (lib/sgc-shared) moves only by a deliberate commit that runs this repository's full check
   # the pinned actions in .github/workflows
   - package-ecosystem: "github-actions"
     directory: "/"

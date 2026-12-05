@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
 using System.IO;
 using System.Text;
 using System.Windows;
@@ -92,6 +93,22 @@ public sealed class ScreenReaderTreeTests
 
     // ---- a client's side: what Windows hands a screen reader ----
 
+    /// <summary>The client's tree once it holds every one of <paramref name="names"/>, or the last one read after 10 seconds. Windows builds the
+    /// tree a client sees while a new window settles, so a read straight after showing it can miss a control a screen reader asking a moment
+    /// later gets; it happened on GitHub's runner (PuddleJumper#41). A control that never shows up still fails the test that asks for it.</summary>
+    private static List<Node> ClientTreeHolding(Window w, string[] names)
+    {
+        List<Node> client = ClientTree(w);
+        for (Stopwatch waited = Stopwatch.StartNew(); names.Any(n => !client.Any(c => c.Name == n)) && waited.Elapsed < TimeSpan.FromSeconds(10);)
+        {
+            DispatcherFrame frame = new();
+            DispatcherTimer pause = new(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (s, _) => { ((DispatcherTimer)s!).Stop(); frame.Continue = false; }, w.Dispatcher);
+            Dispatcher.PushFrame(frame);
+            client = ClientTree(w);
+        }
+        return client;
+    }
+
     private static List<Node> ClientTree(Window w)
     {
         Looks.ShowOutOfSight(w);
@@ -138,7 +155,8 @@ public sealed class ScreenReaderTreeTests
         {
             Window w = make();
             List<Node> peers = PeerTree(w);
-            List<Node> client = ClientTree(w);
+            string[] named = [.. peers.Where(n => n.Focusable && n.Name.Length > 0).Select(n => n.Name)];
+            List<Node> client = ClientTreeHolding(w, named);
             Dump(name, "peers", peers);
             Dump(name, "client", client);
             Assert.All(peers.Where(n => n.Focusable), n => Assert.True(n.Name.Trim().Length > 0, name + " (program side): " + n.Type + " has no name"));
