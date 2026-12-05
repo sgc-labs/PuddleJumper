@@ -23,7 +23,7 @@ public sealed class GeoIpShippingTests
     }
 
     /// <summary>A checkout with only what the checks read: the real git settings and projects, and notices of its own.</summary>
-    private static string MiniRoot(TestFolder folder, string notices = "# Third-party notices\n\n| Part | Licence | Chappa'ai | MALP | Puddle Jumper |\n|---|---|---|---|---|\n")
+    private static string MiniRoot(TestFolder folder, string notices = "# Third-party notices\n\n| Part | Licence | Puddle Jumper |\n|---|---|---|\n")
     {
         string root = folder.MakeDirectory("repo");
         _ = folder.MakeDirectory("repo", "assets");   // the tool makes assets\geoip, not the folder above it
@@ -57,7 +57,7 @@ public sealed class GeoIpShippingTests
     {
         string path = Path.Combine(root, "THIRD-PARTY-NOTICES.md");
         StringBuilder text = new(File.ReadAllText(path));
-        if (row) { text.Append("| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | no | no | yes |\n"); }
+        if (row) { text.Append("| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |\n"); }
         text.Append('\n');
         if (heading) { text.Append("### Tor's country lists\n\n"); }
         text.Append(entry).Append("\n\nThese are data files, not code.\n");
@@ -110,7 +110,7 @@ public sealed class GeoIpShippingTests
         using TestFolder noRow = new();
         string other = MiniRoot(noRow);
         AddNotice(other, Ship(noRow, other), row: false);
-        Assert.Contains(GeoIpShipping.Problems(other), p => p.Contains("Which app ships what", StringComparison.Ordinal));
+        Assert.Contains(GeoIpShipping.Problems(other), p => p.Contains("What Puddle Jumper ships", StringComparison.Ordinal));
     }
 
     [Fact]

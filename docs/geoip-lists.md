@@ -115,20 +115,20 @@ CC BY-SA 4.0 asks for attribution, a link to the licence and a note of changes (
 
 Two places hold it, and `GeoIpShippingTests` checks both against `assets\geoip\NOTICE.txt`:
 
-1. In **Which app ships what**, a row (the table's other rows say yes or no per app):
+1. In **What Puddle Jumper ships**, a row:
 
 ```markdown
-| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | no | no | yes |
+| [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |
 ```
 
-2. In **In Chappa'ai and Puddle Jumper**, before `### Snowflake proxy and its Go modules`, this section. The line after the heading is `NOTICE.txt`'s entry with its two blanks filled in; the template is:
+2. In **Go programs, and the data they use**, before `### Snowflake proxy and its Go modules`, this section. The line after the heading is `NOTICE.txt`'s entry with its two blanks filled in; the template is:
 
 ```markdown
 ### Tor's country lists
 
 **Tor's country lists (`geoip`, `geoip6`)**, from the Tor Expert Bundle {version}, converted by the Tor Project from the IPFire Location database, made {date}. IPFire Project, https://location.ipfire.org/. Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/. The files are shipped unchanged, with their headers.
 
-These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder, where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
+These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder (or, when a tor relay on this PC has a pair of its own, that relay's pair, also unchanged), where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
 ```
 
    The template line on its own, which the test keeps equal to what the tool writes (`{version}` is the bundle's release number, `{date}` the lists' own date, such as `13 Nov 2026`):

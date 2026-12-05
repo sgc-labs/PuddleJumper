@@ -7,19 +7,13 @@ text wherever the licence asks for it to be passed on.
 
 ## Not shipped yet
 
-Nothing listed here is shipped yet. The PowerShell version of Chappa'ai bundles no third-party code:
-it runs on the Windows PowerShell and .NET Framework that come with Windows, and it downloads tor
-from the Tor Project when it sets up a relay rather than bundling it.
+Puddle Jumper has not had its first release yet, so nothing listed here is shipped yet. The parts
+below are the ones its build puts in: its programs, its installer, and the Snowflake proxy it runs
+(`snowflake\sgc-snowflake.exe`, with its own notices beside it in `snowflake\THIRD-PARTY-NOTICES.txt`).
+The versions given are the ones checked so far. Before each release, this file is checked again
+against what the build actually contains, and the versions become the ones shipped.
 
-The parts below are for the single-file .exe versions of Chappa'ai and MALP, for Puddle Jumper, and
-for the Snowflake proxy that Chappa'ai and Puddle Jumper will run. The proxy comes first: it will
-ship in Chappa'ai's PowerShell release as `snowflake\sgc-snowflake.exe`, with its own notices
-beside it in `snowflake\THIRD-PARTY-NOTICES.txt`, before any .exe version is released. The versions
-given are the ones checked so far. Before each release that ships one of these parts, this file
-is checked again against what the build actually contains, and the versions become the ones
-shipped.
-
-## Which app ships what
+## What Puddle Jumper ships
 
 | Part | Licence | Puddle Jumper |
 |---|---|---|
@@ -32,12 +26,12 @@ shipped.
 | [Elevated launcher: Go](#elevated-launcher) | BSD-3-Clause | yes |
 | [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |
 
-## In all three apps
+## In Puddle Jumper's .NET programs
 
 ### .NET runtime and WPF
 
-- **Version:** .NET 10, the version the release is built with. It is inside each .exe, so nothing
-  has to be installed first.
+- **Version:** .NET 10, the version the release is built with. It is inside `PuddleJumper.App.exe` and
+  `PuddleJumper.Elevated.Helper.exe`, so nothing has to be installed first.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors
 - **Licence:** MIT. The runtime (dotnet/runtime) and WPF (dotnet/wpf) use the same text:
 
@@ -68,11 +62,11 @@ SOFTWARE.
 </pre>
 
 The runtime contains other people's work too. Its own notices file (THIRD-PARTY-NOTICES.TXT in
-the dotnet/runtime repository) is to be passed on with each .exe release.
+the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES-dotnet.txt`.
 
 ### System.Management and System.CodeDom
 
-- **Version:** 10.0.15 (both), from NuGet; they are packed into each .exe. Used to read and change this PC's own
+- **Version:** 10.0.15 (both), from NuGet; they are packed into `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`. Used to read and change this PC's own
   speed limits (Windows QoS policies) through Windows' management interface.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors (the packages say © Microsoft Corporation)
 - **Licence:** MIT, the same text as the .NET runtime above (both are built from dotnet/runtime).
@@ -145,8 +139,7 @@ SOFTWARE.
   check and no download), and the installer carries Velopack's own programs from the same release: `Update.exe`, the
   Start menu stub (`Puddle Jumper.exe`) and the library the MSI uses, which are written in Rust: the licences of the
   crates inside them are in [Rust crates inside Velopack's programs](#rust-crates-inside-velopacks-programs). The installer is made with the `vpk` tool
-  (1.2.161, MIT, never shipped). Chappa'ai and MALP list it in the table above for when they have an installer; neither
-  has one yet.
+  (1.2.161, MIT, never shipped).
 
 <pre>
 Copyright © 2021 Caelan Sayler
@@ -177,7 +170,7 @@ DEALINGS IN THE SOFTWARE.
 
 - **Version:** the crates Velopack 1.2.161 is built from (its `Cargo.lock` at the tag `1.2.161`), 183 in the table below
 - **Licence:** each crate's own, shown in the table (MIT, ISC, BSD-3-Clause, Zlib, Unicode-3.0, Apache-2.0, CDLA-Permissive-2.0, and ring's ISC and Apache-2.0 mix). Where a crate offers a choice (for example "MIT or Apache-2.0"), the table names the one used here.
-- **In Puddle Jumper:** the installer carries three programs that Velopack writes in Rust: `Update.exe`, the Start menu stub (`Puddle Jumper.exe`) and the library the MSI uses (`velopack_wix.dll`, held inside the MSI). They are put together from these crates, and a licence asks for each crate's notice to travel with the programs, so it is here. This file goes into the installer (`tools\PjPack` refuses a publish folder without it, and the MSI puts it in `current\`) and the About window's notices button opens it. Chappa'ai and MALP have no installer yet, so they carry none of this.
+- **In Puddle Jumper:** the installer carries three programs that Velopack writes in Rust: `Update.exe`, the Start menu stub (`Puddle Jumper.exe`) and the library the MSI uses (`velopack_wix.dll`, held inside the MSI). They are put together from these crates, and a licence asks for each crate's notice to travel with the programs, so it is here. This file goes into the installer (`tools\PjPack` refuses a publish folder without it, and the MSI puts it in `current\`) and the About window's notices button opens it.
 
 How the list was made, so it can be made again for another Velopack version:
 
@@ -1300,27 +1293,27 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 </pre>
 
-## In Chappa'ai and Puddle Jumper
+## Go programs, and the data they use
 
 ### Tor's country lists
 
 **Tor's country lists (`geoip`, `geoip6`)**, from the Tor Expert Bundle 16.0.3, converted by the Tor Project from the IPFire Location database, made 13 Nov 2026. IPFire Project, https://location.ipfire.org/. Licence: Creative Commons Attribution-ShareAlike 4.0 International, https://creativecommons.org/licenses/by-sa/4.0/. The files are shipped unchanged, with their headers.
 
-These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder, where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
+These are data files, not code. Puddle Jumper copies them, unchanged, into the proxy's folder (or, when a tor relay on this PC has a pair of its own, that relay's pair, also unchanged), where the proxy reads them to count the people it helps by country. They are not part of the program's own code and were not changed or added to.
 
 ### Elevated launcher
 
-`PuddleJumper.Elevated.exe` (`src\Sgc.Launcher`, issue #183) is a small program of our own, under
+`PuddleJumper.Elevated.exe` (built as `sgc-launcher.exe` from `lib\sgc-shared\src\Sgc.Launcher`, sgc-labs/Chappaai#183) is a small program of our own, under
 this project's licence. It is built with Go 1.27.4 and holds Go's runtime and part of its standard
 library, and no other module. Copyright 2009 The Go Authors, BSD-3-Clause: the text is [G1](#g1)
 below, with the Go patent grant, as for the Snowflake proxy.
 
 ### Snowflake proxy and its Go modules
 
-Chappa'ai and Puddle Jumper will run the Tor Project's Snowflake proxy as `sgc-snowflake.exe`
-(issue #125): a small Go program of SGC Labs' own that uses the Tor Project's proxy library
+Puddle Jumper runs the Tor Project's Snowflake proxy as `sgc-snowflake.exe`
+(issue #38): a small Go program of SGC Labs' own that uses the Tor Project's proxy library
 (`proxy/lib`, version v2.15.4) unchanged, in place of the Tor Project's own `proxy/main.go`.
-Neither app is made by, endorsed by or affiliated with the Tor Project.
+Puddle Jumper is not made by, endorsed by or affiliated with the Tor Project.
 
 The list below comes from `sgc-snowflake.exe` itself, as `snowflake\build.ps1` builds it with
 Go 1.27.4: the program whose SHA-256 is in `snowflake\SHA256SUMS`. It is made again whenever that
@@ -2299,20 +2292,20 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Not included
 
-- **tor and the other programs in the Tor Project's expert bundle.** Chappa'ai downloads them from the
-  Tor Project when it sets up a relay, and checks the signature before using them; they are not
-  bundled, and they come with their own licences. Tor is under the BSD 3-Clause licence.
-- **Windows, Windows PowerShell and the .NET Framework** that the PowerShell version runs on come
-  with Windows.
+- **tor and the other programs in the Tor Project's expert bundle.** Puddle Jumper neither ships
+  nor runs them: of the expert bundle it carries only the two country lists above. It looks for a
+  tor relay that is already on the PC so that the proxy does not get in its way (it warns before
+  setting up beside a bridge and keeps the proxy off the relay's ports), and it may use that
+  relay's own `geoip` and `geoip6` files, unchanged, in place of the ones it carries.
 - **Tools used only to build or test** (the .NET SDK, Go, xUnit, coverlet) are not shipped.
 
-## Still to check before the first .exe release
+## Still to check before the first release
 
 - Each part against the files every published build actually contains, including the libraries'
   own NuGet dependencies (H.NotifyIcon.Wpf, for example, brings other H.NotifyIcon packages).
 - The runtime's licence as shipped. A self-contained build takes the runtime from Microsoft's
   runtime packs: confirm they are under MIT (the .NET SDK's own folder carries Microsoft's ".NET
-  Library" terms, not MIT), and pass on the runtime's THIRD-PARTY-NOTICES.TXT.
-- Velopack's Update.exe, its stub and the library the MSI uses are written in Rust: their crates are listed above (#199). The list is for Velopack 1.2.161 only: with any other version of Velopack, make it again (the steps are given with the list) and the test `PjVelopackNoticesTests` will fail until it matches.
-- A plain-text copy of this file beside each .exe, in the release zip. The Go part can already be
+  Library" terms, not MIT). Its THIRD-PARTY-NOTICES.TXT already ships as `THIRD-PARTY-NOTICES-dotnet.txt`.
+- Velopack's Update.exe, its stub and the library the MSI uses are written in Rust: their crates are listed above (sgc-labs/Chappaai#199). The list is for Velopack 1.2.161 only: with any other version of Velopack, make it again (the steps are given with the list) and the test `PjVelopackNoticesTests` will fail until it matches.
+- A plain-text copy of this file beside the programs in the installer. The Go part can already be
   made as plain text with `tools\Get-GoLicences.ps1 -Format Text`.

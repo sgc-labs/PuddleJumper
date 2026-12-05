@@ -75,7 +75,7 @@ internal static partial class GeoIpShipping
         string normalised = notices.Replace("\r\n", "\n", StringComparison.Ordinal);
         if (!normalised.Split('\n').Contains(entry)) { problems.Add("THIRD-PARTY-NOTICES.md does not carry the entry from assets\\geoip\\NOTICE.txt, as it is, on a line of its own: the lists may not ship without their attribution"); }
         if (!normalised.Split('\n').Contains(Heading)) { problems.Add($"THIRD-PARTY-NOTICES.md has no \"{Heading}\" section"); }
-        if (!normalised.Split('\n').Any(l => l.StartsWith(RowStart, StringComparison.Ordinal) && l.Contains("CC BY-SA 4.0", StringComparison.Ordinal))) { problems.Add($"THIRD-PARTY-NOTICES.md has no \"Which app ships what\" row starting {RowStart}"); }
+        if (!normalised.Split('\n').Any(l => l.StartsWith(RowStart, StringComparison.Ordinal) && l.Contains("CC BY-SA 4.0", StringComparison.Ordinal))) { problems.Add($"THIRD-PARTY-NOTICES.md has no \"What Puddle Jumper ships\" row starting {RowStart}"); }
     }
 
     private static void GitProblems(string root, List<string> problems)
