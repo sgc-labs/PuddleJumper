@@ -10,8 +10,8 @@ namespace PjPack;
 /// <para>
 /// Packs the publish folder (docs\packaging-puddle-jumper.md) into Puddle Jumper's per-machine installer with the vpk tool the repository pins
 /// (<c>.config\dotnet-tools.json</c>, restored by <c>dotnet tool restore</c>), takes away the one installer that must never be published, and
-/// adds the one custom action that makes uninstalling from Windows' list of apps remove sharing too (<c>patch</c> does only that, for a folder packed earlier),
-/// and looks at what came out without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as
+/// adds the one custom action that makes uninstalling from Windows' list of apps remove sharing too and the size that list shows (<c>patch</c> does only those two, for a
+/// folder packed earlier), and looks at what came out without installing it. <c>inspect</c> does only the last part. Exit code: 0 done and as
 /// designed, 1 the command line was wrong, 2 refused before packing or something in the release is not as designed. It installs nothing.
 /// </para>
 /// </summary>
@@ -81,7 +81,8 @@ public static class Program
     }
 
     /// <summary>
-    /// Adds the removal action to the MSI vpk made (issue sgc-labs/Chappaai#222): on a copy, in a transaction, read back and checked, then put in place of the original.
+    /// Adds the removal action (issue sgc-labs/Chappaai#222) and then the size in Windows' list of apps (issue #49) to the MSI vpk made: each on a copy, in a transaction, read back and
+    /// checked, then put in place of the original.
     /// Null when it is done (or was already there), the exit code when it could not be.
     /// </summary>
     private static int? Patch(PackRequest request)
@@ -96,13 +97,19 @@ public static class Program
         {
             bool changed = UninstallRemoval.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
             Console.WriteLine(changed
-                ? $"Added {UninstallRemoval.ActionName} to {PackFacts.MsiName}: removing Puddle Jumper from Windows' list of apps now removes sharing too. Sign the MSI after this, never before."
+                ? $"Added {UninstallRemoval.ActionName} to {PackFacts.MsiName}: removing Puddle Jumper from Windows' list of apps now removes sharing too."
                 : $"{PackFacts.MsiName} already had {UninstallRemoval.ActionName}.");
+            bool sized = AppsListSize.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
+            Console.WriteLine(sized
+                ? $"Added {AppsListSize.ValueName} to {PackFacts.MsiName}'s record in Windows' list of apps: Settings > Apps should show its size (issue #49)."
+                : $"{PackFacts.MsiName} already had {AppsListSize.ValueName}.");
+            if (changed || sized) { Console.WriteLine("Sign the MSI after this, never before."); }
             return null;
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)
         {
-            Console.Error.WriteLine("Not patched: " + (e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message));
+            // the removal action may already be in the MSI when the size is what failed: a rerun finds it and adds only what is missing
+            Console.Error.WriteLine("Not fully patched: " + (e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message));
             return 2;
         }
     }

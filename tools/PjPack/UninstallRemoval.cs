@@ -142,37 +142,8 @@ public static class UninstallRemoval
         return problems;
     }
 
-    /// <summary>
-    /// Adds the action to an MSI file: the file is copied, the copy is changed in a transaction, the copy is read back and checked, and only then does it
-    /// replace the original. A file that is not as the action needs, or does not check afterwards, is left as it was and the reason is thrown.
-    /// </summary>
-    /// <param name="msiPath">The MSI.</param>
-    /// <param name="openForWrite">Opens an MSI's tables for changing.</param>
-    /// <param name="openForRead">Opens an MSI's tables read only.</param>
+    /// <summary>Adds the action to an MSI file, on a copy that is checked before it replaces the original (<see cref="MsiPatch.PatchFile"/>).</summary>
     /// <returns>True when the MSI was changed, false when it already had the action.</returns>
-    public static bool PatchFile(string msiPath, Func<string, IMsiEditor> openForWrite, Func<string, IMsiTables> openForRead)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(msiPath);
-        ArgumentNullException.ThrowIfNull(openForWrite);
-        ArgumentNullException.ThrowIfNull(openForRead);
-        string work = msiPath + ".patching";
-        File.Copy(msiPath, work, overwrite: true);
-        try
-        {
-            bool changed;
-            using (IMsiEditor edit = openForWrite(work)) { changed = Apply(edit); }
-            if (!changed) { return false; }
-            IReadOnlyList<string> problems;
-            IMsiTables back = openForRead(work);
-            try { problems = Problems(back); }
-            finally { (back as IDisposable)?.Dispose(); }
-            if (problems.Count > 0) { throw new InvalidOperationException("The changed MSI did not check: " + string.Join(" ", problems)); }
-            File.Move(work, msiPath, overwrite: true);
-            return true;
-        }
-        finally
-        {
-            if (File.Exists(work)) { File.Delete(work); }
-        }
-    }
+    public static bool PatchFile(string msiPath, Func<string, IMsiEditor> openForWrite, Func<string, IMsiTables> openForRead) =>
+        MsiPatch.PatchFile(msiPath, Apply, Problems, openForWrite, openForRead);
 }

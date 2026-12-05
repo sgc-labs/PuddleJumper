@@ -421,14 +421,18 @@ internal sealed class FakeMsi : IMsiEditor
     /// <summary>Told after each commit (a test makes the file on disk say so).</summary>
     public Action? OnCommit { get; set; }
 
-    /// <summary>The release with the removal action PjPack adds after vpk has made the MSI, which is how a release must be to pass.</summary>
+    /// <summary>The release with the removal action and the size in the Apps list that PjPack adds after vpk has made the MSI, which is how a release must be to pass.</summary>
     public static FakeMsi Real(string version = "0.9.0")
     {
         FakeMsi msi = AsVpkMakesIt(version);
         _ = UninstallRemoval.Apply(msi);
+        _ = AppsListSize.Apply(msi);
         msi.Commits = 0;
         return msi;
     }
+
+    /// <summary>Each file's size in the fake: twelve files of this many bytes are 11,718.75 KB, so the size in the Apps list is 11719 (rounded up).</summary>
+    public const int FileSize = 1_000_000;
 
     /// <summary>What vpk makes, before PjPack changes it.</summary>
     public static FakeMsi AsVpkMakesIt(string version = "0.9.0")
@@ -459,9 +463,18 @@ internal sealed class FakeMsi : IMsiEditor
         {
             string id = "f" + file.GetHashCode(StringComparison.Ordinal);
             msi.Add("Component", ("Component", id), ("Directory_", directory));
-            msi.Add("File", ("File", "k" + id), ("Component_", id), ("FileName", file));
+            msi.Add("File", ("File", "k" + id), ("Component_", id), ("FileName", file), ("FileSize", FileSize.ToString(System.Globalization.CultureInfo.InvariantCulture)));
         }
-        msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper"));
+        // vpk's own record in Windows' list of apps, as the real 0.9.0 MSI writes it (row keys made up; the real ones are random): no EstimatedSize
+        msi.Add("Component", ("Component", "ArpRegistration"), ("Directory_", "INSTALLFOLDER"));
+        foreach ((string name, string value) in new[]
+        {
+            ("DisplayName", "Puddle Jumper"), ("DisplayVersion", version), ("DisplayIcon", "[INSTALLFOLDER]Puddle Jumper.exe"), ("Publisher", "SGC Labs"),
+            ("UninstallString", "msiexec.exe /x [ProductCode]"), ("QuietUninstallString", "msiexec.exe /x [ProductCode] /qn"), ("InstallLocation", "[INSTALLFOLDER]"), ("NoModify", "#1"), ("NoRepair", "#1"),
+        })
+        {
+            msi.Add("Registry", ("Registry", "reg" + name), ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper"), ("Name", name), ("Value", value), ("Component_", "ArpRegistration"));
+        }
         msi.Add("Upgrade", ("UpgradeCode", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}"), ("VersionMax", version + ".0"), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
         msi.Add("InstallExecuteSequence", ("Action", "UninstallHookDeferred"), ("Condition", "(REMOVE=\"ALL\")"), ("Sequence", "3499"));
         msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty), ("Sequence", "1401"));
@@ -499,7 +512,8 @@ internal sealed class FakeMsi : IMsiEditor
     public void Insert(string table, params (string Column, object Value)[] row)
     {
         Dictionary<string, string> made = row.ToDictionary(c => c.Column, c => Convert.ToString(c.Value, System.Globalization.CultureInfo.InvariantCulture)!, StringComparer.Ordinal);
-        if (_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows) && rows.Any(r => r.GetValueOrDefault("Action") == made.GetValueOrDefault("Action") && made.ContainsKey("Action")))
+        string key = row[0].Column;   // each table PjPack adds to (CustomAction, InstallExecuteSequence, Registry) has its first column as its key
+        if (_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows) && rows.Any(r => r.GetValueOrDefault(key) == made[key]))
         {
             throw new InvalidOperationException("A row with that key is already there.");   // as Windows Installer's own table refuses a second row with the same key
         }
@@ -562,6 +576,14 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
         Assert.Contains(@"  current\snowflake\sgc-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
         Assert.Contains(result.Report, l => l.Contains("so that hook runs on an upgrade too", StringComparison.Ordinal));   // why the hook may not remove the proxy
+        Assert.Contains(result.Report, l => l.Contains("EstimatedSize = 11719 KB", StringComparison.Ordinal));   // the size Windows' list of apps shows (#49)
+    }
+
+    [Fact]
+    public void AReleaseWithoutTheSizeInTheAppsListFailsThePack()
+    {
+        FakeMsi without = FakeMsi.Real().Without("Registry", "Registry", AppsListSize.RowKey);
+        Assert.Contains(Problems(Release("nosize"), without), p => p.Contains("EstimatedSize", StringComparison.Ordinal) && p.Contains("no size", StringComparison.Ordinal));
     }
 
     [Fact]

@@ -149,4 +149,4 @@ Support is the project's public issues, with no promised time. There is no contr
 
 ## Accessibility
 
-Automated tests check names, tab order and key handling. Looked at in the virtual machine: light, dark, the black and white contrast themes, text size 225%, and 125% and 175% scaling. The faults found there were fixed or have issues; the fixes made after build 0.9.8 have not been looked at there. No screen reader (Narrator, NVDA or JAWS) has been listened to (issue 279). There is no VPAT or other conformance report.
+Automated tests check names, tab order and key handling. Looked at in the virtual machine: light, dark, the black and white contrast themes, text size 225%, and 125% and 175% scaling. The faults found there were fixed or have issues; the fixes made after build 0.9.8 have not been looked at there. Narrator has been listened to on one PC for two things only: the tray menu's start-with-Windows item with its state, and the main window's headline as it changes. Nothing else has been heard, and NVDA and JAWS have not been tried (issue 279). There is no VPAT or other conformance report.

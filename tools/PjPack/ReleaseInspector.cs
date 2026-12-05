@@ -154,6 +154,14 @@ public static class ReleaseInspector
         {
             report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, at sequence {UninstallRemoval.Sequence} (after InstallInitialize, before RemoveFiles), when {UninstallRemoval.Condition}; an upgrade or a repair does not run it.");
         }
+
+        // The size Windows' list of apps shows (issue #49): the one Registry row PjPack adds after vpk has made the MSI.
+        IReadOnlyList<string> size = AppsListSize.Problems(msi);
+        problems.AddRange(size);
+        if (size.Count == 0)
+        {
+            report.Add($"Windows' list of apps shows a size: {AppsListSize.ValueName} = {AppsListSize.Kilobytes(msi)} KB (the installed files), written with the rest of the record in {AppsListSize.Component}.");
+        }
     }
 
     /// <summary>Each file's path under the install folder, from the MSI's File, Component and Directory tables (a name is "short|long": the long one is used).</summary>
