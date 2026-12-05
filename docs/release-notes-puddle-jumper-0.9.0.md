@@ -113,7 +113,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 
 ### Check the download
 
-The SHA-256 of `PuddleJumper-win.msi` is in `SHA256SUMS.txt` on this page. In PowerShell, if you saved the file in Downloads: `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` (it gives the SHA-256 unless told otherwise). `[add the values]`
+The SHA-256 of `PuddleJumper-win.msi`, and of each of the six programs inside it, is in `SHA256SUMS.txt` on this page, so if your antivirus holds one of them back you can check that file. In PowerShell, if you saved the file in Downloads: `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` (it gives the SHA-256 unless told otherwise). `[add the values]`
 
 ### Licence and source
 
