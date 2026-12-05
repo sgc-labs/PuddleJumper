@@ -48,7 +48,7 @@ public sealed class SnowflakeSettingsForm
     public int MonthStartsOnDay { get; set; }
 
     /// <summary>
-    /// Whether the monthly amount is spread across the month (issue #204): it also stops for the rest of the day once the day has used a
+    /// Whether the monthly amount is spread across the month (issue sgc-labs/Chappaai#204): it also stops for the rest of the day once the day has used a
     /// thirtieth of it (<see cref="DailyShareText"/>). Off unless chosen; only matters with the monthly limit on.
     /// </summary>
     public bool SpreadMonth { get; set; }
@@ -75,7 +75,7 @@ public sealed class SnowflakeSettingsForm
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
-    /// <summary>Whether the proxy's log and crash log, and the helper's support log, are kept (issue #202); on unless the person turns it off.</summary>
+    /// <summary>Whether the proxy's log and crash log, and the helper's support log, are kept (issue sgc-labs/Chappaai#202); on unless the person turns it off.</summary>
     public bool KeepLogs { get; set; }
 
     /// <summary>True when the logs kept so far are to be deleted with this save (only ever while <see cref="KeepLogs"/> is off).</summary>

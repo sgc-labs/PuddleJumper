@@ -589,7 +589,7 @@ func (h *Host) geoIP() sf.GeoIP {
 		return nil
 	}
 	// The load leaves about 90 MB of garbage (the lines read and the arrays that grew) that
-	// Go would keep for itself for minutes; give it back to Windows once, now (issue #227).
+	// Go would keep for itself for minutes; give it back to Windows once, now (issue sgc-labs/Chappaai#227).
 	// Nothing else is changed about the collector: its default suits a relay that is busy,
 	// and the lists are about 14 MB, so a collection is cheap either way.
 	debug.FreeOSMemory()

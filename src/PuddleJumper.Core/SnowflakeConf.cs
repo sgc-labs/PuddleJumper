@@ -16,7 +16,7 @@ namespace Sgc.Core;
 /// <param name="GeoIPv6">The IPv6 country file is beside the conf (named geoip6).</param>
 /// <param name="TestRun">A test proxy: its broker, relay, STUN and NAT probe are a closed port on 127.0.0.1, so nothing leaves the PC.</param>
 /// <param name="KeepLogs">The proxy writes its log and its crash log (data\snowflake.log, data\crash.log); false sends both nowhere. Its totals (data\state.json) are kept either way. On when the conf does not say.</param>
-/// <param name="CapSpread">Also stop for the rest of the day once the day has used a thirtieth of the cap (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days; only with a cap (issue #204). Written only when on.</param>
+/// <param name="CapSpread">Also stop for the rest of the day once the day has used a thirtieth of the cap (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days; only with a cap (issue sgc-labs/Chappaai#204). Written only when on.</param>
 public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false)
 {
     /// <summary>

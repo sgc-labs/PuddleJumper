@@ -4,7 +4,7 @@ using System.IO;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Noticing that the program file this run started from has been replaced by an upgrade (issue #225). The disk cases use real files in a folder of their own.</summary>
+/// <summary>Noticing that the program file this run started from has been replaced by an upgrade (issue sgc-labs/Chappaai#225). The disk cases use real files in a folder of their own.</summary>
 public sealed class RunningProgramTests : IDisposable
 {
     private readonly TestFolder _folder = new();

@@ -19,7 +19,7 @@ using Peer = System.Windows.Automation.Peers.AutomationPeer;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What a screen reader is given (issue #191): each window's UI Automation tree, read the two ways it can be, from the program's own side
+/// What a screen reader is given (issue #27): each window's UI Automation tree, read the two ways it can be, from the program's own side
 /// (the automation peers, which carry live regions and heading levels) and from a client's side, as Narrator, NVDA or JAWS ask Windows for
 /// it, on another thread while the window runs. Each must make sense: every control has a name, the order is the order on the screen,
 /// the headline and the problem box are live regions, and nothing is read twice. Narrator itself is not started by any test. Set

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Pause and Continue for the proxy's service (issue #169). The real service is never touched: tests use a name that does not exist.</summary>
+/// <summary>Pause and Continue for the proxy's service (issue #36). The real service is never touched: tests use a name that does not exist.</summary>
 public sealed class SnowflakeServiceControlTests
 {
     private const string NoSuchService = "ChappaaiNoSuchServiceForTests";

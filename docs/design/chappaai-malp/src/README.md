@@ -1,6 +1,6 @@
 # Chappa'ai and MALP layout mock-ups: sources
 
-The pictures in `../png/` are drawn from these files (#162). Nothing here is shipped or run by the apps. Plain Node (26), no packages; Microsoft Edge draws the pages.
+The pictures in `../png/` are drawn from these files (sgc-labs/Chappaai#162). Nothing here is shipped or run by the apps. Plain Node (26), no packages; Microsoft Edge draws the pages.
 
 ## Run
 

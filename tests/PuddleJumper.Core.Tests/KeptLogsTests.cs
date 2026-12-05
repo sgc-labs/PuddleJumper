@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Deleting the logs Puddle Jumper's side keeps, and what the app tells the helper about them (issue #202). Everything happens in folders of the test's own.</summary>
+/// <summary>Deleting the logs Puddle Jumper's side keeps, and what the app tells the helper about them (issue sgc-labs/Chappaai#202). Everything happens in folders of the test's own.</summary>
 public sealed class KeptLogsTests
 {
     private static readonly Func<TimeSpan, CancellationToken, Task> NoWait = (_, _) => Task.CompletedTask;

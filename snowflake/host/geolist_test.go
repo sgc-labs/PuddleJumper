@@ -20,7 +20,7 @@ import (
 )
 
 // The old reader (the Tor Project's geoip package, still a dependency for this test only) is the
-// oracle: every answer of the compact lists must be its answer (issue #227).
+// oracle: every answer of the compact lists must be its answer (issue sgc-labs/Chappaai#227).
 
 func realLists(t *testing.T) (string, string) {
 	t.Helper()
@@ -250,7 +250,7 @@ func TestHostGeoIPUsesTheCompactListsAndKeepsItsRules(t *testing.T) {
 	}
 }
 
-// Measurement for issue #227, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run
+// Measurement for issue sgc-labs/Chappaai#227, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run
 // TestMeasureGeoMemory -v. It reads the two real lists the way each reader does and prints the
 // live heap (after a collection) and what the program holds from the system.
 func TestMeasureGeoMemory(t *testing.T) {

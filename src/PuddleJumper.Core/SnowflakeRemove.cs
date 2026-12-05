@@ -17,7 +17,7 @@ namespace Sgc.Core;
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
 /// <param name="onlyPuddleJumpers">
-/// True for a removal nobody was asked about (the installer's, issue #229): a proxy is removed only when its marker proves Puddle Jumper set it up
+/// True for a removal nobody was asked about (the installer's, issue sgc-labs/Chappaai#229): a proxy is removed only when its marker proves Puddle Jumper set it up
 /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
 /// </param>
 public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false) : IElevatedOperation

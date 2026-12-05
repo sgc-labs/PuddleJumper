@@ -19,7 +19,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>A test that needs a person's desktop (issue #191): skipped in every ordinary run, and run by hand with <c>PJ_REAL_DESKTOP=1</c>.</summary>
+/// <summary>A test that needs a person's desktop (issue #27): skipped in every ordinary run, and run by hand with <c>PJ_REAL_DESKTOP=1</c>.</summary>
 [AttributeUsage(AttributeTargets.Method)]
 public sealed class RealDesktopFactAttribute : FactAttribute
 {
@@ -37,7 +37,7 @@ public sealed class RealDesktopFactAttribute : FactAttribute
 }
 
 /// <summary>
-/// What a person at this PC would see (issue #191, #169), checked on this PC: Windows' own high contrast switched on for a few seconds
+/// What a person at this PC would see (issue #27, #36), checked on this PC: Windows' own high contrast switched on for a few seconds
 /// through <c>SystemParametersInfo(SPI_SETHIGHCONTRAST)</c> (the same call Windows' own setting makes), each Puddle Jumper window and the
 /// tray icons and menu drawn and photographed in it, and then, in a <c>finally</c> that cannot be skipped, the exact previous state put back
 /// and checked (flags, scheme, and every colour Windows keeps) with a loud failure if it did not come back. Never run by check.ps1.

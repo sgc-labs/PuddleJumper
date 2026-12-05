@@ -9,7 +9,7 @@ namespace PjPack;
 /// <summary>
 /// An MSI's tables read through Windows Installer's own scripting object, opened read only: the database is looked at, never run, so nothing is
 /// installed, no file is extracted and no restore point is made. A table the MSI does not have has no rows. Opened to write (only PjPack's own step on a
-/// copy of the MSI, issue #222), the changes are held in a transaction until <see cref="Commit"/>: closing without it drops them.
+/// copy of the MSI, issue sgc-labs/Chappaai#222), the changes are held in a transaction until <see cref="Commit"/>: closing without it drops them.
 /// </summary>
 public sealed class WindowsInstallerTables : IMsiEditor
 {

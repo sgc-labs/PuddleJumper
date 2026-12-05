@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>How a Snowflake proxy is laid out, and how Chappa'ai recognises its own and the one exe it will install (issue #125).</summary>
+/// <summary>How a Snowflake proxy is laid out, and how Chappa'ai recognises its own and the one exe it will install (issue #38).</summary>
 public sealed class SnowflakeLayoutTests
 {
     private const string Sha = "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883";
@@ -18,7 +18,7 @@ public sealed class SnowflakeLayoutTests
     [Fact]
     public void TheSpaceInTheFoldersNameStaysInsideTheQuotesSoTheProgramIsFoundAgain()
     {
-        Assert.Contains(" ", SnowflakeProxy.RootPath, StringComparison.Ordinal);   // ProgramData\SGC Labs\Snowflake (#318): every path to it must be quoted
+        Assert.Contains(" ", SnowflakeProxy.RootPath, StringComparison.Ordinal);   // ProgramData\SGC Labs\Snowflake (sgc-labs/Chappaai#318): every path to it must be quoted
         foreach (string root in new[] { @"C:\ProgramData\SGC Labs\Snowflake", SnowflakeProxy.RootPath })
         {
             // the PC's list of proxies reads a service's command line this way (SnowflakeWindows): the whole path, not the part before the space
@@ -37,9 +37,9 @@ public sealed class SnowflakeLayoutTests
     }
 
     [Theory]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (#229)
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (sgc-labs/Chappaai#229)
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // #318: the same app under its new name
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // sgc-labs/Chappaai#318: the same app under its new name
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
@@ -70,7 +70,7 @@ public sealed class SnowflakeLayoutTests
         Assert.True(m.Success);
         string written = m.Groups[1].Value.Replace("$Service", "SgcSnowflake", StringComparison.Ordinal).Replace("`r`n", "\r\n", StringComparison.Ordinal);
         Assert.True(SnowflakeLayout.MarkerIsFor(written, "SgcSnowflake"));
-        Assert.Contains("\r\napp=Chappaai\r\n", written, StringComparison.Ordinal);   // #318: the name it writes now
+        Assert.Contains("\r\napp=Chappaai\r\n", written, StringComparison.Ordinal);   // sgc-labs/Chappaai#318: the name it writes now
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(written, "SgcSnowflake"));
     }
 

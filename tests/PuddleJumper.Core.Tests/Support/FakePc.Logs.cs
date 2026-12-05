@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The logs the fake proxy and helper keep, and their deletion (issue #202).</summary>
+/// <summary>The logs the fake proxy and helper keep, and their deletion (issue sgc-labs/Chappaai#202).</summary>
 internal sealed partial class FakePc : IKeptLogs
 {
     /// <summary>The proxy's log files are deleted when asked unless this is set; then deleting them fails with an <see cref="IOException"/>.</summary>

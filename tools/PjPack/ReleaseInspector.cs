@@ -147,7 +147,7 @@ public static class ReleaseInspector
             $"The MSI's upgrade code is not {PackFacts.UpgradeCode}: the app's own \"Remove Puddle Jumper\" button finds its package by that code.", problems);
         Expect(uninstallCondition == "(REMOVE=\"ALL\")", $"The uninstall hook runs on '{uninstallCondition}', which is not what the design assumed.", problems);
 
-        // The removal of the proxy when Windows removes the app (issue #222): the one custom action PjPack adds after vpk has made the MSI.
+        // The removal of the proxy when Windows removes the app (issue sgc-labs/Chappaai#222): the one custom action PjPack adds after vpk has made the MSI.
         IReadOnlyList<string> removal = UninstallRemoval.Problems(msi);
         problems.AddRange(removal);
         if (removal.Count == 0)

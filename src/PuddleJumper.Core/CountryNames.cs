@@ -5,7 +5,7 @@ using System.Globalization;
 
 namespace Sgc.Core;
 
-/// <summary>Connections from one country, as the proxy counts them (issue #184).</summary>
+/// <summary>Connections from one country, as the proxy counts them (issue #30).</summary>
 /// <param name="Code">The country's two-letter code as the proxy's list gives it (upper case), or <see cref="CountryNames.Unknown"/>.</param>
 /// <param name="Connections">Connections that have ended, from there.</param>
 public readonly record struct CountryCount(string Code, long Connections);

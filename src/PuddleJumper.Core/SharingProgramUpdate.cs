@@ -28,7 +28,7 @@ public enum SharingProgramState
 }
 
 /// <summary>
-/// Tells whether the sharing program in use is the one this version of the app comes with (issue #233), by hashing the program (the
+/// Tells whether the sharing program in use is the one this version of the app comes with (issue sgc-labs/Chappaai#233), by hashing the program (the
 /// app can read it: the folder lets any signed-in person read) and comparing it with the one this version was built with. Reads one file
 /// at most <see cref="MostBytes"/> long, and never throws. It does not open the file by handle as the helper does: it looks at the file's attributes and
 /// refuses a link or a folder, then opens it by path for reading, so a name swapped for a link between the two steps would be read through (nothing is

@@ -8,7 +8,7 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The Rust crates inside Velopack's own programs (<c>Update.exe</c>, the stub and the MSI library, #199), which Puddle Jumper's installer carries:
+/// The Rust crates inside Velopack's own programs (<c>Update.exe</c>, the stub and the MSI library, sgc-labs/Chappaai#199), which Puddle Jumper's installer carries:
 /// THIRD-PARTY-NOTICES.md lists each with its licence and gives the licence's words, and the list covers every crate the programs name.
 /// </summary>
 public sealed partial class PjVelopackNoticesTests

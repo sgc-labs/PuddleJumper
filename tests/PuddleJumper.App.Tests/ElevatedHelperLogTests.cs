@@ -3,7 +3,7 @@
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's's real elevated helper, as built, and the support log (issue #180): a helper that refuses to run leaves no log and no folder for one.</summary>
+/// <summary>Puddle Jumper's's real elevated helper, as built, and the support log (issue sgc-labs/Chappaai#180): a helper that refuses to run leaves no log and no folder for one.</summary>
 public sealed class ElevatedHelperLogTests
 {
     [Fact]

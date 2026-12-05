@@ -17,7 +17,7 @@ namespace PuddleJumper.App.Tests;
 /// The test project's own entry point (it replaces the empty one the test SDK writes, <c>GenerateProgramFile</c> is off). Run with nothing it does nothing, as
 /// that one did. Run with <see cref="Switch"/> (by <see cref="PjAppLookTests"/>, in a process of its own: there is one Application to a process and it cannot be
 /// made again, and the other tests build their windows with none) it does what the installed app does at the start for its look and checks the look path the
-/// window tests cannot reach (#248): the real <c>App</c> with App.xaml's resources, <c>BrandTheme.Follow</c> on them, the main window and the tray's real menu.
+/// window tests cannot reach (#19): the real <c>App</c> with App.xaml's resources, <c>BrandTheme.Follow</c> on them, the main window and the tray's real menu.
 /// </summary>
 internal static class AppLookHost
 {
@@ -220,7 +220,7 @@ internal static class AppLookHost
             Assert.True(Assert.IsType<SolidColorBrush>(menu.Items.OfType<MenuItem>().First().Foreground).Color == text, $"{mode}: the tray menu's text did not follow the set");
             Step($"{mode}: the menu opened before the change wears the set");
         }
-        // The look changing while the person has the menu open: it is restyled where it stands, not closed and not swapped, and wears the new set (#309).
+        // The look changing while the person has the menu open: it is restyled where it stands, not closed and not swapped, and wears the new set (sgc-labs/Chappaai#309).
         foreach (BrandMode mode in new[] { BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light })
         {
             menu.IsOpen = true;
@@ -238,7 +238,7 @@ internal static class AppLookHost
             finally { menu.IsOpen = false; }
             Step($"{mode}: a menu that was open when Windows changed is still open and wears the set");
         }
-        // Windows reports many settings that move neither the set nor its colours, and again after each change: the menu's templates are made anew only when something moved (#325), so an open menu does not flicker.
+        // Windows reports many settings that move neither the set nor its colours, and again after each change: the menu's templates are made anew only when something moved (sgc-labs/Chappaai#325), so an open menu does not flicker.
         menu.IsOpen = true;
         try
         {

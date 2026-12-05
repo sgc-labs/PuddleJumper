@@ -8,9 +8,9 @@ using Sgc.Core;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The decision of issue #233 (docs\packaging-puddle-jumper.md, "An upgrade and the sharing program"): an upgrade of the app never updates the sharing program
+/// The decision of issue sgc-labs/Chappaai#233 (docs\packaging-puddle-jumper.md, "An upgrade and the sharing program"): an upgrade of the app never updates the sharing program
 /// already set up; a person does, with a button that asks first. A pack whose MSI starts the helper for an upgrade is refused, and nothing but Settings
-/// asks for the operation (the main window joins it with #289 and its own window test).
+/// asks for the operation (the main window joins it with sgc-labs/Chappaai#289 and its own window test).
 /// </summary>
 public sealed class PjUpgradeSharingTests : IDisposable
 {
@@ -59,7 +59,7 @@ public sealed class PjUpgradeSharingTests : IDisposable
 
     /// <summary>
     /// The files that may name the operation: what it is (its name, the operation, the allowlist) and Settings, where a person presses a button and is asked first
-    /// (<c>SettingsWindowReviewTests</c> holds that) and the main window (#289), whose button asks first too and whose window test holds that.
+    /// (<c>SettingsWindowReviewTests</c> holds that) and the main window (sgc-labs/Chappaai#289), whose button asks first too and whose window test holds that.
     /// </summary>
     private static readonly string[] MayName =
     [
@@ -95,7 +95,7 @@ public sealed class PjUpgradeSharingTests : IDisposable
     [Fact]
     public void TheTrayAndTheStartupMayNotNameItSoNeitherCanStartItUnasked()
     {
-        // the main window names it since #289, together with a window test: opening the window runs no helper, its button asks first, and "Not now" runs nothing; the tray and the startup never may
+        // the main window names it since sgc-labs/Chappaai#289, together with a window test: opening the window runs no helper, its button asks first, and "Not now" runs nothing; the tray and the startup never may
         const string Unasked = "public partial class W\n{\n    private const string StartedUnaskedAtOpen = Sgc.Core.SnowflakeUpdate.OperationName;\n}\n";
         const string Explained = "// this window never names SnowflakeUpdate.OperationName\n";
         string[] files = [@"src\PuddleJumper.App\SettingsWindow.xaml.cs", @"src\PuddleJumper.App\MainWindow.xaml.cs", @"src\PuddleJumper.App\TrayHost.cs", @"src\PuddleJumper.App\App.xaml.cs"];
@@ -107,7 +107,7 @@ public sealed class PjUpgradeSharingTests : IDisposable
     public void TheDocumentsSayWhoMayStartItAndWhyTheInstallerDoesNot()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
-        Assert.Contains("### An upgrade and the sharing program (#233)", packaging, StringComparison.Ordinal);
+        Assert.Contains("### An upgrade and the sharing program (sgc-labs/Chappaai#233)", packaging, StringComparison.Ordinal);
         Assert.Contains("an upgrade of the app never updates the sharing program already set up", packaging, StringComparison.Ordinal);
         string helper = File.ReadAllText(Repo.File("docs/elevated-helper.md"));
         Assert.Contains("Only a person who presses that button and says yes to its question.", helper, StringComparison.Ordinal);

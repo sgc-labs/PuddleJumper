@@ -9,7 +9,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's real windows on a screen of a known size (#254, #256): a window that grows after it is placed stays inside the usable area with its
+/// Puddle Jumper's real windows on a screen of a known size (sgc-labs/Chappaai#254, sgc-labs/Chappaai#256): a window that grows after it is placed stays inside the usable area with its
 /// Close button in view, and the main window shows a scroll bar only when there is something to scroll to. The screen is a made-up area far from any real
 /// one, so the tests give the same answer on every PC, and a small one is tried as well as a big one.
 /// </summary>

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
 # Builds lockup-animated.svg and lockup-light-animated.svg from lockup.svg and lockup-light.svg: the
-# same pictures, with Puddle Jumper's motion (issue #126) in CSS, for the README. The faint stars
+# same pictures, with Puddle Jumper's motion (issue #37) in CSS, for the README. The faint stars
 # become gently falling snow; every 12 s the craft glides off towards the top-right, past the tile's
 # rim, and after a short pause the next slides out of the gate (its surface brightening as it comes
 # through) and hovers at its resting place, with one slow, slight bob. With reduced motion asked for,

@@ -4,7 +4,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// What Puddle Jumper is and what sharing means, said the same way wherever the app says it: <see cref="What"/> opens the account behind the setup notice's "Exactly what is shared" and the
-/// README, and About shows <see cref="Both"/> in its small print (About's own line on show is <c>AboutWindow.Sentence</c>). Snowflake may be named wherever it helps a person (issue #234: here, in
+/// README, and About shows <see cref="Both"/> in its small print (About's own line on show is <c>AboutWindow.Sentence</c>). Snowflake may be named wherever it helps a person (issue sgc-labs/Chappaai#234: here, in
 /// <see cref="Data"/>, About's small print, the README and the store listing); the windows' own controls keep plain words ("sharing"), and no window says "proxy".
 /// Each fact is from the code or the proxy library (the table in <c>docs\release-notes-puddle-jumper-0.9.0.md</c> names the source of each):
 /// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
@@ -55,7 +55,7 @@ internal static class SetupNotice
     internal const bool PauseOnBattery = true;
 
     /// <summary>
-    /// The window's title (issue #279): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
+    /// The window's title (issue #15): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
     /// The band already shows "Puddle Jumper", so the title bar's text is drawn in the bar's own colour, except in high contrast and on a Windows that cannot colour a title bar (before Windows 11),
     /// where Windows draws the title bar and shows this title. The window is not in the taskbar.
     /// </summary>
@@ -74,7 +74,7 @@ internal static class SetupNotice
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.";
 
     /// <summary>
-    /// The third line: how many people at once (the number the setup sends; it says people, since "at once" alone does not say what is counted, issue #252), that nothing caps data or speed (the choices in
+    /// The third line: how many people at once (the number the setup sends; it says people, since "at once" alone does not say what is counted, issue sgc-labs/Chappaai#252), that nothing caps data or speed (the choices in
     /// <see cref="Defaults"/>), that it starts with Windows, and that it can be paused or removed.
     /// </summary>
     internal static string LineLimits => $"Up to {People} people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.";
@@ -86,7 +86,7 @@ internal static class SetupNotice
     internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
 
     /// <summary>
-    /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #279): the window has no
+    /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #15): the window has no
     /// description repeating it and the lines on show are left out of the tree, since their words are this name (pointing at them finds the heading); so it is said as the keyboard lands (not on a button, and with no other announcement to
     /// compete), before anything can be agreed to. The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
@@ -96,7 +96,7 @@ internal static class SetupNotice
     internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
 
     /// <summary>
-    /// Said under the heading after the first Enter pressed while the keyboard is still on the question (#286): neither button is the default, so that Enter agrees to nothing, and a person
+    /// Said under the heading after the first Enter pressed while the keyboard is still on the question (sgc-labs/Chappaai#286): neither button is the default, so that Enter agrees to nothing, and a person
     /// who sees nothing happen is told why and where Set up is. It is not part of <see cref="Spoken"/> (the consent is said once, as the keyboard lands) and it is announced once, when it appears.
     /// </summary>
     internal const string EnterHint = "Nothing was set up. Press Tab to reach Set up.";
@@ -111,7 +111,7 @@ internal static class SetupNotice
     internal const string What = SharingNotice.What;
 
     /// <summary>
-    /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue #253),
+    /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue sgc-labs/Chappaai#253),
     /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC.
     /// </summary>
     internal static string Defaults => DefaultsFor(BatteryPresence.Reported());

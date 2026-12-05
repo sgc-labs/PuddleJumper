@@ -14,7 +14,7 @@ namespace GeoIpExtract;
 public sealed record VerifyOutcome(bool Ok, string Message, string Sha256 = "");
 
 /// <summary>
-/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program (issue #185): the same checks as
+/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program (issue #29): the same checks as
 /// <c>tools\ChappaaiTorDownload.ps1</c>, made with the same OpenPGP code (<c>tools\SgcPgp.cs</c>), not with GnuPG. In this order, stopping
 /// at the first that fails:
 /// the key file is the Tor Browser Developers key (pinned by fingerprint); the checksum list's signature is good, by that key; the bundle's

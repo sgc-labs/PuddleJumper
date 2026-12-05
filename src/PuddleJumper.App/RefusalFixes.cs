@@ -12,7 +12,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The button that goes with a refusal for a folder the person can change (an unzipped download, a per-user folder, a build folder): the
-/// installed copy of Puddle Jumper when there is one on this PC, otherwise the page the installer is downloaded from (issue #186). The layout is the
+/// installed copy of Puddle Jumper when there is one on this PC, otherwise the page the installer is downloaded from (issue sgc-labs/Chappaai#186). The layout is the
 /// installer's (<c>docs\packaging-puddle-jumper.md</c>): <c>Program Files\PuddleJumper\Puddle Jumper.exe</c> starts the app that sits in <c>current\</c>.
 /// </summary>
 internal static class RefusalFixes
@@ -36,11 +36,11 @@ internal static class RefusalFixes
     internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel) =>
         ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
 
-    /// <summary>The button that goes with a refusal only installing Puddle Jumper again fixes (a file that comes with it is missing or changed): the page the installer is downloaded from (#250).</summary>
+    /// <summary>The button that goes with a refusal only installing Puddle Jumper again fixes (a file that comes with it is missing or changed): the page the installer is downloaded from (sgc-labs/Chappaai#250).</summary>
     internal static ElevatedFix InstallAgain { get; } = new(ElevatedFixKind.GetInstaller, DownloadPage);
 
     /// <summary>
-    /// Whether the helper may write its support log for a run (issue #202): not when the person keeps no logs, which is what the proxy's settings
+    /// Whether the helper may write its support log for a run (issue sgc-labs/Chappaai#202): not when the person keeps no logs, which is what the proxy's settings
     /// file says now, or what the run itself changes it to. Said to the helper on its command line, so it writes nothing from its first moment.
     /// </summary>
     internal static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args) =>

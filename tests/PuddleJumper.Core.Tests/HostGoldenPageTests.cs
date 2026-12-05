@@ -4,7 +4,7 @@ namespace PuddleJumper.Core.Tests;
 
 /// <summary>
 /// The status page the real Go host writes (captured from snowflake\sgc-snowflake.exe in its test-run mode, nothing leaving the
-/// PC), read by the C# parser. If either side changes a name, a label or a number format, this fails (issue #177).
+/// PC), read by the C# parser. If either side changes a name, a label or a number format, this fails (issue sgc-labs/sgc-shared#6).
 /// To refresh: run the host with `-console -config <conf>` (conf as in snowflake\host\testdata\chappaai-written-testrun.conf with
 /// Enabled=1, Capacity=2, CapGB=1, CapDay=5), fetch /metrics, keep the sgc_snowflake_ and tor_snowflake_proxy lines.
 /// </summary>
@@ -66,7 +66,7 @@ public sealed class HostGoldenPageTests
 
     // The three pages are what the host's own listener and metrics page write when the proxy library reports each NAT type it can
     // (proxy/lib/snowflake.go v2.15.4 lines 1001, 1017, 1021): the host passes the library's word through, and the C# must understand it.
-    // The old tests used made-up "restricted" and "unrestricted", which the library no longer says, so the warning never showed (#181, item 1).
+    // The old tests used made-up "restricted" and "unrestricted", which the library no longer says, so the warning never showed (#32, item 1).
     [Theory]
     [InlineData("nat-open", "open", NetworkReach.EveryKind)]
     [InlineData("nat-moderate", "moderate", NetworkReach.FewerKinds)]
@@ -80,7 +80,7 @@ public sealed class HostGoldenPageTests
         Assert.Contains($"sgc_snowflake_nat_type{{type=\"{nat}\"}} 1", Page(page), StringComparison.Ordinal);   // the page really says it
     }
 
-    // ---- where the connections came from (#184) ----
+    // ---- where the connections came from (#30) ----
     // host-metrics-countries.txt is the page the host's own page code writes after 88 connections have ended (40 from IR, 25 RU, 17 CN, 2 US, 1 EU, 3 not known),
     // made by feeding the proxy library's own EventOnProxyConnectionOver{Country} through the host's real registry and handler in a throwaway Go test that is
     // not kept (not a live run on the network, which was not done). The numbers are the ones fed in, so a parser that adds, drops or shifts any fails here.

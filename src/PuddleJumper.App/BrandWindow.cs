@@ -7,7 +7,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What each of Puddle Jumper's windows does to wear the family's look (issue #230). In the running app the look is the application's: <c>App.xaml</c> merges
+/// What each of Puddle Jumper's windows does to wear the family's look (issue #24). In the running app the look is the application's: <c>App.xaml</c> merges
 /// <c>Brand.xaml</c> and <c>BrandTheme.Follow</c> swaps its colours when Windows changes theme, so a window only names its style
 /// (<c>Style="{DynamicResource Brand.Style.Window}"</c>, and dynamic references for every style it uses) and colours its title bar. A window built with no
 /// application look (a test, which has no <c>App.xaml</c>) is given the styles and one set of colours of its own, by <see cref="Prepare"/>, so the same XAML draws the same.

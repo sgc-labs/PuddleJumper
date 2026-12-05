@@ -149,13 +149,13 @@ public sealed class PublishFixture : IDisposable
 
 /// <summary>
 /// Puddle Jumper's install layout, as <c>dotnet publish -c Release -p:ReleasePublish=true</c> makes it (docs\packaging-puddle-jumper.md,
-/// issues #177 and #179): the app and its elevated helper each with .NET inside, the one proxy program the code pins, and every licence. These
+/// issues sgc-labs/sgc-shared#6 and sgc-labs/Chappaai#179): the app and its elevated helper each with .NET inside, the one proxy program the code pins, and every licence. These
 /// tests run the real publish on the real projects, so a change to a project that breaks the layout fails here and not in the installer.
 /// </summary>
 [Trait("Tier", "Slow")]   // real publishes, about 50 seconds: the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
 public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassFixture<PublishFixture>
 {
-    private const string App = "PuddleJumper.App.exe", Helper = "PuddleJumper.Elevated.exe", HelperProgram = "PuddleJumper.Elevated.Helper.exe";   // Helper is the launcher in front of HelperProgram (#183)
+    private const string App = "PuddleJumper.App.exe", Helper = "PuddleJumper.Elevated.exe", HelperProgram = "PuddleJumper.Elevated.Helper.exe";   // Helper is the launcher in front of HelperProgram (sgc-labs/Chappaai#183)
 
     // ---- what is in the folder ----
 
@@ -247,7 +247,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotNull(AdminOnly.CheckChain(Path.Combine(fixture.Shipped, Helper)));
     }
 
-    // ---- the helper carries its own .NET (#179) ----
+    // ---- the helper carries its own .NET (sgc-labs/Chappaai#179) ----
 
     [Fact]
     public async Task TheHelperRunsWithNoDotNetOnThePathAndAMadeUpDotNetRootAndHook()
@@ -345,7 +345,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotEqual("none", p["DebugType"].ToLowerInvariant());
     }
 
-    // ---- what Windows shows for the helper: its file properties (#188) ----
+    // ---- what Windows shows for the helper: its file properties (sgc-labs/sgc-shared#5) ----
 
     [Theory]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj", "src/PuddleJumper.App/PuddleJumper.App.csproj", "Puddle Jumper")]
@@ -354,7 +354,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Dictionary<string, string> h = Dotnet.Evaluate(helper, releasePublish: false, "Product", "AssemblyTitle", "Description", "Company", "Version", "Copyright");
         Dictionary<string, string> a = Dotnet.Evaluate(app, releasePublish: false, "Product", "Company", "Version", "Copyright");
         Assert.Equal(product, h["Product"]);
-        Assert.Equal(a["Product"], h["Product"]);                      // identical within a build (#98)
+        Assert.Equal(a["Product"], h["Product"]);                      // identical within a build (sgc-labs/Chappaai#98)
         Assert.Equal(product + " setup helper", h["AssemblyTitle"]);   // the approval prompt's program name
         Assert.Contains(product, h["Description"], StringComparison.Ordinal);
         Assert.Equal("SGC Labs", h["Company"]);
@@ -459,7 +459,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(Path.GetFullPath(Repo.LibraryFile("src/Sgc.Launcher/SHA256SUMS")), Path.GetFullPath(p["SgcLauncherSums"]), ignoreCase: true);
     }
 
-    // ---- the launcher in front of the helper (#183) ----
+    // ---- the launcher in front of the helper (sgc-labs/Chappaai#183) ----
 
     [Fact]
     public void TheLauncherStartsTheRealHelperWithoutTheEnvironmentItWasStartedWith()

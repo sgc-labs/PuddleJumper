@@ -6,7 +6,7 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What a window asks before it changes anything through the elevated helper (issue #225): whether the program this copy started from has been replaced since, which is
+/// What a window asks before it changes anything through the elevated helper (issue sgc-labs/Chappaai#225): whether the program this copy started from has been replaced since, which is
 /// what an upgrade does while the app is open in somebody else's session. A copy left open across an upgrade cannot change anything (the helper it starts is gone from
 /// its own folder), so it is better told to open the new one.
 /// </summary>

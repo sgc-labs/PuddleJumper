@@ -15,7 +15,7 @@ using PjMark = PuddleJumper.App.PuddleJumperMark;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall (issue #172).</summary>
+/// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall (issue #33).</summary>
 public sealed class PuddleJumperMarkTests
 {
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";

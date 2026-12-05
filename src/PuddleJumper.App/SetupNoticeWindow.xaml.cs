@@ -9,11 +9,11 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What setting Puddle Jumper up means, shown before the Set up button does anything (issue #230): a few short lines that are always on show (who connects, what
+/// What setting Puddle Jumper up means, shown before the Set up button does anything (issue #24): a few short lines that are always on show (who connects, what
 /// they can see and who else learns it, that the person does not see what passes through, how many at once and that there is no data or speed limit, that it starts with
 /// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
 /// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
-/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the consent once (issue #279):
+/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the consent once (issue #15):
 /// the heading that has the keyboard is named with the question and every line, the window has no description repeating it, and the lines on show are left out of the tree (pointing at them
 /// finds the heading), so the consent should be heard as the keyboard lands, before Set up can be pressed (nothing else is announced as the window opens; what a reader says has not been run).
 /// The window's title, <see cref="SetupNotice.WindowTitle"/>, says what the window is, for a screen reader saying the window's name as it opens.
@@ -36,7 +36,7 @@ public partial class SetupNoticeWindow : Window
         }
         // The consent is said as ONE announcement: the keyboard starts on the heading, and the heading's name is the heading and the four lines, so the announcement of where the keyboard is
         // says all of it, once (before, four lines announced at once as the window opened were each cut short by the next, and by the heading's own announcement). Its own words are
-        // the start of its name, and the eye sees a heading and four lines. It is in the screen reader's tree only there (issue #279): the window carries no description repeating it,
+        // the start of its name, and the eye sees a heading and four lines. It is in the screen reader's tree only there (issue #15): the window carries no description repeating it,
         // and the panel of lines shows them to the eye but gives a reader no children, so reading the window through says the consent once, not three times. Pointing at the lines finds the
         // heading, so a reader's mouse or touch reading says the consent there too.
         AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
@@ -57,7 +57,7 @@ public partial class SetupNoticeWindow : Window
     }
 
     /// <summary>
-    /// An Enter pressed on the question agrees to nothing (neither button is the default), and a person who sees nothing happen is told why, under the heading, once (#286), whether the keyboard is on the question or on the scrolling text; the line goes when the keyboard moves on to a button. A key that repeats
+    /// An Enter pressed on the question agrees to nothing (neither button is the default), and a person who sees nothing happen is told why, under the heading, once (sgc-labs/Chappaai#286), whether the keyboard is on the question or on the scrolling text; the line goes when the keyboard moves on to a button. A key that repeats
     /// does not count: the Enter that opened this window may still be held down, and the person has not pressed anything here. The key is not handled, so nothing else about Enter changes.
     /// </summary>
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
@@ -103,7 +103,7 @@ public partial class SetupNoticeWindow : Window
 }
 
 /// <summary>
-/// A panel of lines whose words a screen reader is given elsewhere (issue #279): the setup notice names its heading with the question and every line, so the lines themselves are shown to the eye
+/// A panel of lines whose words a screen reader is given elsewhere (issue #15): the setup notice names its heading with the question and every line, so the lines themselves are shown to the eye
 /// and left out of the tree a reader walks. Without this, reading the window through said each line twice: in the heading's name and as text of its own. Pointing at the lines (a screen reader's
 /// mouse or touch reading, which asks what is under a point) finds <see cref="SaidBy"/>, the element whose name holds them, so pointing at them reads them rather than an unnamed group.
 /// </summary>

@@ -9,7 +9,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's main window shows what the proxy says, never more or less (issue #169). Built, never shown.</summary>
+/// <summary>Puddle Jumper's main window shows what the proxy says, never more or less (issue #36). Built, never shown.</summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PuddleJumperWindowTests
 {
@@ -39,7 +39,7 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    // ---- a person who opens the window by hand while sharing is stopped or slow to answer (#274): the window path, polled as it polls ----
+    // ---- a person who opens the window by hand while sharing is stopped or slow to answer (sgc-labs/Chappaai#274): the window path, polled as it polls ----
 
     /// <summary>A window that polls with an answer of its own and a clock of its own: nothing real is asked.</summary>
     private static (PjWindow Window, Func<DateTimeOffset> Now, Action<TimeSpan> Pass) Polling(ControlResult probed, ProxyStatus? status = null, Func<SnowflakeReading?>? answer = null)
@@ -683,7 +683,7 @@ public sealed class PuddleJumperWindowTests
     public void TheNoticeWindowShowsItsWordsAndHasTwoButtonsWithEnterAndEscDoingTheRightThing() => Sta.Run(() =>
     {
         var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose (issue #279)
+        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose (issue #15)
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
@@ -1144,7 +1144,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Your network limits who you can help.", w.AHero.Line);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", w.AHero.Headline);
         Assert.Contains("not a fault", w.ADetails.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person (#220); the app's own version is in About
+        Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person (sgc-labs/Chappaai#220); the app's own version is in About
         Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);
         w.Close();
     });
@@ -1160,12 +1160,12 @@ public sealed class PuddleJumperWindowTests
         Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);
         Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the figures are inside the window at its usual size");
         Assert.True(w.ALearn.IsVisible);   // and so is the way to the explanation
-        Assert.True(scroll.ScrollableHeight <= ScrollAccess.ScrollTolerance, $"{scroll.ScrollableHeight} is hidden");   // a fraction of a pixel of rounding is not something to scroll to (#256)
+        Assert.True(scroll.ScrollableHeight <= ScrollAccess.ScrollTolerance, $"{scroll.ScrollableHeight} is hidden");   // a fraction of a pixel of rounding is not something to scroll to (sgc-labs/Chappaai#256)
         Assert.False(scroll.IsTabStop);
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);   // and shows no scroll bar
         w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
         w.UpdateLayout();
-        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0" (#256)
+        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0" (sgc-labs/Chappaai#256)
         Assert.Equal(scrolls, scroll.IsTabStop);
         Assert.Equal(scrolls, scroll.Focusable);
         Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
@@ -1182,7 +1182,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(225)]
     public void TheMainWindowAPixelTooShortForWhatItShowsHasNoScrollStopAndAFewUnitsTooShortItHasOne(int percent) => Sta.Run(() =>
     {
-        // The main window is where a scroll bar and a tab stop were seen for about a pixel of rounding (#256). Its height is made to the pixel here, from what it
+        // The main window is where a scroll bar and a tab stop were seen for about a pixel of rounding (sgc-labs/Chappaai#256). Its height is made to the pixel here, from what it
         // holds, so the case happens on any PC: one pixel short is not something to scroll to, a few units short is.
         using IDisposable text = TextScale.Force(percent);
         Rect area = new(-20000, -20000, 1920, 4000);   // a screen with room for the window at any of these heights, so only the height set here decides

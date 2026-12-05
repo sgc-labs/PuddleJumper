@@ -7,7 +7,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The tray icon (issue #170): the health badge and tooltip follow the proxy through the same <see cref="ProxyStatus"/> as the
+/// The tray icon (issue #35): the health badge and tooltip follow the proxy through the same <see cref="ProxyStatus"/> as the
 /// window, a click opens the window, and a short menu offers only what works now. It asks the proxy every 30 seconds while the
 /// window is closed (while it is open the window's own, faster, asking feeds the same status). What a menu choice came to is
 /// said in a notification, since the window may be hidden. Everything it reaches outside itself comes in through
@@ -50,7 +50,7 @@ internal sealed class TrayHost : ITrayHost
         parts.Icon.Clicked += OnClicked;
         parts.Icon.MenuOpening += OnMenuOpening;
         _status.Changed += Apply;
-        _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (#228)
+        _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (sgc-labs/Chappaai#228)
         parts.Icon.Show();
         parts.Timer.Tick += OnTick;
         parts.Timer.Start();
@@ -107,7 +107,7 @@ internal sealed class TrayHost : ITrayHost
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
         _acting = true;
         bool pressing = command == TrayCommand.Start;
-        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window (#288); raises Changed, which draws it
+        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window (sgc-labs/Chappaai#288); raises Changed, which draws it
         try
         {
             CancellationToken stop = _stop.Token;
@@ -150,13 +150,13 @@ internal sealed class TrayHost : ITrayHost
             if (reading is not null) { _knownThere = false; }   // it answered: if it stops answering, whether it is still there is a new question
             if (reading is null && !_status.IsNotInstalled && !_knownThere && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeEvery)
             {
-                _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all? (#282)
+                _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all? (sgc-labs/Chappaai#282)
                 ControlResult probed = ControlResult.Failed;
                 try { probed = await probe(_stop.Token); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: it stays as it was */ }
                 if (_disposed) { return; }
-                // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (#228): the tray,
+                // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (sgc-labs/Chappaai#228): the tray,
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
                 // Windows gave an answer (there and stopped, there and not stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until a

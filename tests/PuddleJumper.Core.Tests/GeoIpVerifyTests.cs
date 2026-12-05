@@ -7,7 +7,7 @@ using GeoIpExtract;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The offline check of a Tor Expert Bundle before its lists are taken out (issue #185, tools\GeoIpExtract with --verify). Every key, signature,
+/// The offline check of a Tor Expert Bundle before its lists are taken out (issue #29, tools\GeoIpExtract with --verify). Every key, signature,
 /// checksum list and bundle here is made up in the test with <c>tests\PgpTestSigner.cs</c> (the code the PowerShell tests of the same check use);
 /// nothing is downloaded and no other program (GnuPG) is run. The made-up key's fingerprint is passed in place of the real pinned one, except in
 /// the tests that check the real one refuses a made-up key.

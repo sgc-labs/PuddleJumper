@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>snowflake.conf as the Go host reads it: the C# writer makes what the host's own test files hold, and the reader is as strict as the host (issue #125).</summary>
+/// <summary>snowflake.conf as the Go host reads it: the C# writer makes what the host's own test files hold, and the reader is as strict as the host (issue #38).</summary>
 public sealed class SnowflakeConfTests
 {
     private static string Host(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "host", name)).Replace("\r\n", "\n", StringComparison.Ordinal);

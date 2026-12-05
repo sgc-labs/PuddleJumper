@@ -81,7 +81,7 @@ public static class Program
     }
 
     /// <summary>
-    /// Adds the removal action to the MSI vpk made (issue #222): on a copy, in a transaction, read back and checked, then put in place of the original.
+    /// Adds the removal action to the MSI vpk made (issue sgc-labs/Chappaai#222): on a copy, in a transaction, read back and checked, then put in place of the original.
     /// Null when it is done (or was already there), the exit code when it could not be.
     /// </summary>
     private static int? Patch(PackRequest request)

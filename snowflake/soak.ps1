@@ -2,7 +2,7 @@
 # Copyright (C) 2026 SGC Labs contributors
 # Soaks the built sharing program, snowflake\sgc-snowflake.exe, for hours or days on this PC
 # only, recording its memory, handles, threads and goroutines, and says whether anything climbs
-# (issue #296). docs\dev\soak.md says what it does, what it proves and what it does not.
+# (issue #10). docs\dev\soak.md says what it does, what it proves and what it does not.
 #
 # - Builds snowflake\host\soak with the Go toolchain and the module cache that snowflake\build.ps1
 #   left in .build\snowflake, offline (GOPROXY=off): run build.ps1 once first. Contacts nothing.

@@ -19,7 +19,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Every Puddle Jumper window can be used without a mouse or without sight (issue #170, #169): each control has a name and a help
+/// Every Puddle Jumper window can be used without a mouse or without sight (issue #35, #36): each control has a name and a help
 /// sentence a screen reader says, Tab goes in a sensible order, the keyboard starts where the person would want it, Enter and Esc do
 /// what they say, an error is announced and (in settings) takes the keyboard to what needs fixing, and the keyboard is never left
 /// on a button that went away.
@@ -258,7 +258,7 @@ public sealed class WindowAccessTests
     public void AboutOnAScreenAPixelTooShortHasNoScrollStopAndOnOneAFewUnitsTooShortItHasOne(int percent) => Sta.Run(() =>
     {
         // Layout rounds to whole pixels, so About held to a screen just short of it hides a pixel of its foot: not something to scroll to, so Tab
-        // must not stop on an area that does not move and no bar is drawn for it (#256). The tab-order test above runs on whatever screen the machine
+        // must not stop on an area that does not move and no bar is drawn for it (sgc-labs/Chappaai#256). The tab-order test above runs on whatever screen the machine
         // has; this one makes the case happen.
         using IDisposable text = TextScale.Force(percent);
         double height = 4000;

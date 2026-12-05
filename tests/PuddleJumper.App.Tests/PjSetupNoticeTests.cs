@@ -10,7 +10,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The setup notice (issue #230): the consent in three short lines that are always on show, and every fact the old notice held one click away behind
+/// The setup notice (issue #24): the consent in three short lines that are always on show, and every fact the old notice held one click away behind
 /// "Exactly what is shared". Nothing a person must know before agreeing is left out, and nothing is shown that the code does not do.
 /// </summary>
 public sealed class PjSetupNoticeTests
@@ -145,7 +145,7 @@ public sealed class PjSetupNoticeTests
         Assert.False(entered.Chosen);
     });
 
-    // ---- #286: an Enter that does nothing says why
+    // ---- sgc-labs/Chappaai#286: an Enter that does nothing says why
 
     [Fact]
     public void TheFirstEnterOnTheQuestionSaysUnderTheHeadingThatNothingWasSetUpAndToPressTabAndSaysItOnceWithoutRepeatingTheConsent() => Sta.Run(() =>
@@ -282,7 +282,7 @@ public sealed class PjSetupNoticeTests
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
-        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button (#252)
+        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button (sgc-labs/Chappaai#252)
         ToggleButton header = Header(w.AExact);
         _ = header.Focus();
         Assert.Same(header, Looks.Focused(w));
@@ -358,7 +358,7 @@ public sealed class PjSetupNoticeTests
     }
 
     /// <summary>
-    /// Issue #279: the 0.9.8 build's tree held the consent three times (the window's description, an announcement and the text itself), and the window was called only "Puddle Jumper". A screen reader
+    /// Issue #15: the 0.9.8 build's tree held the consent three times (the window's description, an announcement and the text itself), and the window was called only "Puddle Jumper". A screen reader
     /// is given it once, as the name of the heading where the keyboard starts: the window has no description repeating it, and the lines on show are not in the tree a second time. The title says
     /// what the window is: that it comes before anything is set up. Checked in a laid-out window at 100%, 150% and 225% text and in high contrast, where the tree is built the same way.
     /// </summary>
@@ -393,7 +393,7 @@ public sealed class PjSetupNoticeTests
     });
 
     /// <summary>
-    /// Issue #279, the other half: the lines on show are left out of the tree a reader walks, but a reader's mouse or touch reading asks what is under a point, and an unnamed group there
+    /// Issue #15, the other half: the lines on show are left out of the tree a reader walks, but a reader's mouse or touch reading asks what is under a point, and an unnamed group there
     /// would say nothing. Asking the window what is at the middle of each line finds the heading, whose name is the question and every line. Laid out at 100%, 150% and 225% text and in high contrast.
     /// </summary>
     [Theory]

@@ -5,7 +5,7 @@
 
 // soak runs the built sgc-snowflake.exe for hours or days against a broker, a relay, a STUN
 // server and people that are all on this PC, writes its memory, handles, threads and goroutines
-// to a CSV file every minute, and says whether anything climbs (issue #296). How to run it and
+// to a CSV file every minute, and says whether anything climbs (issue #10). How to run it and
 // what its numbers mean: docs\dev\soak.md.
 //
 //	soak run   -out <new folder> -exe <sgc-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]

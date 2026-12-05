@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The support log as the helper uses it (#180): the runner, the host and the entry tell it what happened, and what they are given that is not in its vocabulary never gets in.</summary>
+/// <summary>The support log as the helper uses it (sgc-labs/Chappaai#180): the runner, the host and the entry tell it what happened, and what they are given that is not in its vocabulary never gets in.</summary>
 public sealed class SupportLogRunTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(45);   // a wait that succeeds returns at once; this is only how long a loaded build machine may take before it counts as stuck

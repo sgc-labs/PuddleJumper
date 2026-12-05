@@ -9,7 +9,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// What the strict review of the Settings window asked for (issues #225, #233, #242, #244): the update while it was open, the button that updates sharing, the facts a person
+// What the strict review of the Settings window asked for (issues sgc-labs/Chappaai#225, sgc-labs/Chappaai#233, sgc-labs/Chappaai#242, sgc-labs/Chappaai#244): the update while it was open, the button that updates sharing, the facts a person
 // needs on show and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
@@ -217,7 +217,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains("paused again", help, StringComparison.Ordinal);
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
-        Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (#289); the main window says it outside its scrolling part
+        Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (sgc-labs/Chappaai#289); the main window says it outside its scrolling part
         Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update sharing");
         Assert.Contains("a few seconds", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
         Assert.Contains("reconnects", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);

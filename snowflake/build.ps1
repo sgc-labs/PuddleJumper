@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
 # Builds sgc-snowflake.exe reproducibly, twice, and fails unless both builds give the same
-# bytes and those bytes match snowflake\SHA256SUMS (issue #125).
+# bytes and those bytes match snowflake\SHA256SUMS (issue #38).
 #
 # - Toolchain: Go 1.27.4 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
 #   -GoZip, or .build\snowflake\dl, or is downloaded from go.dev when neither has it. Every
@@ -263,7 +263,7 @@ try {
     if (-not $NoTest) {
         Set-BuildEnv (Join-Path $work 'run1')
         # ./... also takes in internal\testnet (the test network) and soak (the soak harness, issue
-        # #296), which are not part of the exe
+        # #10), which are not part of the exe
         Write-Host 'go vet and the unit tests...'
         Invoke-Go $go @('vet', './...')
         Invoke-Go $go @('test', '-count=1', './...')

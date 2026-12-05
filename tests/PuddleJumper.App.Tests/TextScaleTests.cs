@@ -10,7 +10,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Windows' Settings &gt; Accessibility &gt; Text size (issue #191), in Puddle Jumper's windows: every window's text, boxes and mark follow the setting, at
+/// Windows' Settings &gt; Accessibility &gt; Text size (issue #27), in Puddle Jumper's windows: every window's text, boxes and mark follow the setting, at
 /// once, while the app runs. The setting itself (what is read, how it is held, the watcher) is the library's, tested in Sgc.Shell.Tests.
 /// </summary>
 [Collection("TextScale")]
@@ -99,7 +99,7 @@ public sealed class TextScaleTests
 
     [Theory]
     [InlineData(1920, 1032)]   // a big screen: the window grows as asked
-    [InlineData(1024, 728)]    // a small one: it is held to 92% of the usable area, and still comes back to 580 (#257)
+    [InlineData(1024, 728)]    // a small one: it is held to 92% of the usable area, and still comes back to 580 (sgc-labs/Chappaai#257)
     public void AWindowGrowsWithTheTextButNeverPastTheScreenAndComesBack(double screenWidth, double screenHeight) => Sta.Run(() =>
     {
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-10000, -10000, screenWidth, screenHeight));   // the answer does not depend on the PC the test runs on

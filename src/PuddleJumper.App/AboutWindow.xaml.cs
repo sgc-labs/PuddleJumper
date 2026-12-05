@@ -11,7 +11,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The About window (issues #172 and #230): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
+/// The About window (issues #33 and #24): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
 /// source and the notices for the software it carries, and the button that saves a record for troubleshooting. The small print is behind a closed disclosure: the notice GPL-3.0 asks for
 /// (copyright, no warranty, the right to pass it on), what sharing means for the person who installs it, and that it is not the Tor Project's.
 /// </summary>
@@ -192,7 +192,7 @@ public partial class AboutWindow : Window
     /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Sgc.Core.AdminOnly.CheckChain"/>).</summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
-    /// <summary>True when the person turned logs off in Settings (issue #202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
+    /// <summary>True when the person turned logs off in Settings (issue sgc-labs/Chappaai#202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
     internal Func<bool> LogsAreOff { get; set; } = () => Sgc.Core.SnowflakeLogChoice.TurnedOff(Sgc.Core.SnowflakeProxy.ConfPath);
 
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
@@ -208,7 +208,7 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>
-    /// Saves the record for troubleshooting (the support report of issue #180) where the person chooses. The log is read, and the file written, off the window's thread; nothing is
+    /// Saves the record for troubleshooting (the support report of issue sgc-labs/Chappaai#180) where the person chooses. The log is read, and the file written, off the window's thread; nothing is
     /// asked of the person when there is nothing to report.
     /// </summary>
     internal async Task SaveReportAsync()
@@ -240,7 +240,7 @@ public partial class AboutWindow : Window
     {
         Microsoft.Win32.SaveFileDialog box = SaveBox(suggested, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         bool? chosen;
-        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too (issue #325)
+        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too (issue sgc-labs/Chappaai#325)
         return chosen == true ? box.FileName : null;
     }
 
@@ -248,7 +248,7 @@ public partial class AboutWindow : Window
     internal Func<Microsoft.Win32.SaveFileDialog, bool?>? ShowSaveBox { get; set; }
 
     /// <summary>
-    /// The save box for the record, as it is shown (not shown here, so a test reads what it says): titled with the button's own words (issue #252), offering the record's name as a text file, asking
+    /// The save box for the record, as it is shown (not shown here, so a test reads what it says): titled with the button's own words (issue sgc-labs/Chappaai#252), offering the record's name as a text file, asking
     /// before it replaces a file, and opening in Documents.
     /// </summary>
     /// <param name="suggested">The file name offered.</param>

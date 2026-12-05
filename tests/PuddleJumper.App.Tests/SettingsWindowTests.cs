@@ -9,7 +9,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's settings window (issue #171): plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
+/// <summary>Puddle Jumper's settings window (issue #34): plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
 public sealed partial class SettingsWindowTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
@@ -21,7 +21,7 @@ public sealed partial class SettingsWindowTests
         p.Declined ? new ElevatedOutcome(new ElevatedResult(false, ElevatedLauncher.NothingChanged, Undone: true), Declined: true)
         : !done && p.Failure is { } failure ? new ElevatedOutcome(failure, Declined: false) : Outcome(done);
 
-    /// <summary>A stand-in for the detector of issue #225: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
+    /// <summary>A stand-in for the detector of issue sgc-labs/Chappaai#225: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
     private sealed class FakeProgram : IProgramReplaced
     {
         public bool Replaced { get; set; }
@@ -248,7 +248,7 @@ public sealed partial class SettingsWindowTests
         Assert.Empty(p.Asked);   // no warning for a change that drops nobody
     });
 
-    // ---- logs (issue #202)
+    // ---- logs (issue sgc-labs/Chappaai#202)
 
     [Fact]
     public void TheLogsRowIsOnWhenLogsAreKeptSaysWhatStillWorksAndOffersNoDeletionWhileTheyAreKept() => Sta.Run(() =>
@@ -289,7 +289,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.ADeleteLogs.IsEnabled);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(SettingsWindow.DeleteLogsWhenSavingQuestion, p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (#286)
+        Assert.Equal(SettingsWindow.DeleteLogsWhenSavingQuestion, p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
         Assert.Contains("Turning logs off is saved either way.", p.Asked.Single(), StringComparison.Ordinal);
         Assert.Equal("Delete them|Keep what is there", p.Labels.Single());
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
@@ -490,7 +490,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Click(w.ARemove);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (#196)
+        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (sgc-labs/Chappaai#196)
         w.Close();
     });
 
@@ -845,7 +845,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Checking country counts…", CountryHeadline(w));   // never shown once the window is closed
     });
 
-    // ---- issue #245: what the window finds as it opens is read with it, not announced as if it had changed
+    // ---- issue sgc-labs/Chappaai#245: what the window finds as it opens is read with it, not announced as if it had changed
 
     [Fact]
     public void TheFirstLookAtTheCountryListsIsSilentAndALaterChangeIsAnnounced() => Sta.Run(() =>

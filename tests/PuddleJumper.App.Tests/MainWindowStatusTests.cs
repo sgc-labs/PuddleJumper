@@ -11,9 +11,9 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press (#288), the real reason a run of the helper did not
-/// finish kept after the progress window is closed (#259), the tray's Switch sharing on reaching the helper (#236), and a newer sharing program said on the main
-/// window with its button, and in Settings away from the Remove buttons (#289).
+/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press (sgc-labs/Chappaai#288), the real reason a run of the helper did not
+/// finish kept after the progress window is closed (sgc-labs/Chappaai#259), the tray's Switch sharing on reaching the helper (sgc-labs/Chappaai#236), and a newer sharing program said on the main
+/// window with its button, and in Settings away from the Remove buttons (sgc-labs/Chappaai#289).
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class MainWindowStatusTests
@@ -39,7 +39,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => main.CheckSharingAsync().IsCompleted));
         Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
         Assert.Equal(SharingProgramState.UpToDate, settings.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
-        Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it (#327)
+        Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it (sgc-labs/Chappaai#327)
         main.Close();
     });
 
@@ -60,7 +60,7 @@ public sealed class MainWindowStatusTests
 
     private static int Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
-    // ---- #288: "Starting up" from the press, not two seconds after it ----
+    // ---- sgc-labs/Chappaai#288: "Starting up" from the press, not two seconds after it ----
 
     /// <summary>A window that polls with answers of its own (no reading, and Windows saying the service is there and stopped), on a clock of its own.</summary>
     private static (PjWindow Window, Action<TimeSpan> Pass) Stopped(Func<ControlAction, CancellationToken, Task<ControlResult>> run)
@@ -173,7 +173,7 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- #259: the reason a run of the helper did not finish is kept in the main window ----
+    // ---- sgc-labs/Chappaai#259: the reason a run of the helper did not finish is kept in the main window ----
 
     private static ElevatedOutcome Failed(string reason, bool undone) => new(new ElevatedResult(false, reason, undone), Declined: false);
 
@@ -269,7 +269,7 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- #236: the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
+    // ---- sgc-labs/Chappaai#236: the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
 
     [Fact]
     public void TheTraysSwitchSharingOnReachesTheHelpersSwitchOnThroughTheRealWindowHost() => Sta.Run(() =>
@@ -292,7 +292,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal("Switches sharing on again. Windows asks your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
     }
 
-    // ---- #289: a newer sharing program waits ----
+    // ---- sgc-labs/Chappaai#289: a newer sharing program waits ----
 
     private static PjWindow Updating(Func<SharingProgramState> state, Func<CancellationToken, Task<ElevatedOutcome>>? run = null, Func<bool>? confirm = null)
     {

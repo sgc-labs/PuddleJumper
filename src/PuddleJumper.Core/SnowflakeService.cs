@@ -18,7 +18,7 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
     public async Task<string?> StateAsync(string name, CancellationToken cancel)
     {
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.QueryWithProcess(name), cancel).ConfigureAwait(false);
-        if (r.Said(NotFound)) { return null; }   // the exit code alone is not believed (#291): sc.exe ended by someone else prints nothing
+        if (r.Said(NotFound)) { return null; }   // the exit code alone is not believed (sgc-labs/Chappaai#291): sc.exe ended by someone else prints nothing
         string? state = r.Ok ? SnowflakeServiceCommands.ParseState(r.Output) : null;
         return state ?? throw new InvalidOperationException($"The state of {name} could not be read (sc.exe said {r.ExitCode}).");
     }
@@ -62,7 +62,7 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
         await StopAsync(name, cancel).ConfigureAwait(false);
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.Delete(name), cancel).ConfigureAwait(false);
         // 1072: the service is already marked for deletion (a program such as Services or Event Viewer has it open): it goes when that lets go, and
-        // the rest of a removal need not wait for that. Each counts only when sc.exe printed it (#291).
+        // the rest of a removal need not wait for that. Each counts only when sc.exe printed it (sgc-labs/Chappaai#291).
         if (!r.Ok && !r.Said(NotFound) && !r.Said(MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
 }

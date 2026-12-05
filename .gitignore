@@ -54,7 +54,7 @@
 !/tests/PuddleJumper.App.Tests/
 !/tests/PuddleJumper.App.Tests/**
 
-# the .exe (issue #40): the solution and its projects; build output never
+# the .exe (issue sgc-labs/Chappaai#40): the solution and its projects; build output never
 !/PuddleJumper.sln
 !/global.json
 !/Directory.Build.props
@@ -64,14 +64,14 @@ bin/
 obj/
 *.user
 
-# the Snowflake host (issue #125): its source, build script, pinned hashes and the proxy library's licence. The built
+# the Snowflake host (issue #38): its source, build script, pinned hashes and the proxy library's licence. The built
 # exe, its THIRD-PARTY-NOTICES.txt and the build's caches (.build\) are never tracked.
 !/snowflake/
 /snowflake/*
 !/snowflake/host/
 !/snowflake/host/**
 !/snowflake/build.ps1
-# the soak harness's launcher (issue #296); its results go wherever -Out says, never here
+# the soak harness's launcher (issue #10); its results go wherever -Out says, never here
 !/snowflake/soak.ps1
 !/snowflake/SHA256SUMS
 !/snowflake/LICENSE-snowflake.txt

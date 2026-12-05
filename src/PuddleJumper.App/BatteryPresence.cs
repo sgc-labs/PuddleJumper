@@ -6,7 +6,7 @@ using System.Runtime.InteropServices;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Whether Windows reports a battery in this PC (issue #253), so "Pause on battery" is shown only where it can matter: a desktop PC has none. It is a question of what is shown and said, never of what is
+/// Whether Windows reports a battery in this PC (issue sgc-labs/Chappaai#253), so "Pause on battery" is shown only where it can matter: a desktop PC has none. It is a question of what is shown and said, never of what is
 /// saved: hiding the choice leaves the setting as it is (a drive moved to a laptop still pauses on battery). A UPS that Windows reports as a battery counts as one, and pausing on it is right. Windows'
 /// <c>GetSystemPowerStatus</c> says so in <c>BatteryFlag</c>: 128 is "no system battery" and 255 is "unknown"; the choice is hidden only for a clear "no battery", and shown when the answer is unknown or the call fails.
 /// </summary>

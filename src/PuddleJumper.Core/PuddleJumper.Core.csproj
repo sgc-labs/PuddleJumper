@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- What only Puddle Jumper uses: the proxy's setup, settings, removal, status, country lists and tray model (issue #208). It references the
+  <!-- What only Puddle Jumper uses: the proxy's setup, settings, removal, status, country lists and tray model (issue sgc-labs/Chappaai#208). It references the
        shared library (Sgc.Core) and no other app; Sgc.Core and Sgc.Shell reference nothing from here. -->
   <ItemGroup>
     <ProjectReference Include="$(SgcRoot)src\Sgc.Core\Sgc.Core.csproj" />

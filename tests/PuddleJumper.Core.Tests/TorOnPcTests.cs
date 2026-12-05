@@ -41,7 +41,7 @@ public sealed class TorOnPcTests
     [Fact]
     public void TheWarningSaysIsSetUpForAServiceThatMayBeStoppedAndDoesNotRepeatTheQuestion()
     {
-        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#181, item 14)
+        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#32, item 14)
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
         Assert.StartsWith("Tor on this PC is set up as a bridge: it gives people whose internet is censored a private way into Tor,", bridge, StringComparison.Ordinal);
         Assert.DoesNotContain("runs on this PC", bridge, StringComparison.Ordinal);
@@ -55,7 +55,7 @@ public sealed class TorOnPcTests
     [Fact]
     public void TheWarningsSayInPlainWordsWhatABridgeIsAndOnlyTheOneForABridgeSaysTheWord()
     {
-        // #250: a person who has Tor may not know "bridge" or "relay". Only the person who set up a bridge is told the word, with what it is in plain words;
+        // sgc-labs/Chappaai#250: a person who has Tor may not know "bridge" or "relay". Only the person who set up a bridge is told the word, with what it is in plain words;
         // the warning for Tor whose settings could not be read says what matters without it.
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
         string unknown = TorOnPc.Warning([new("O", "c", null)])!;

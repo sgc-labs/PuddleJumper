@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The tests of what only Puddle Jumper uses (issue #208): the proxy's setup, settings, removal, status, country lists and tray model, and the tool
+  <!-- The tests of what only Puddle Jumper uses (issue sgc-labs/Chappaai#208): the proxy's setup, settings, removal, status, country lists and tray model, and the tool
        that writes the country lists. They moved here from Sgc.Core.Tests, which keeps what the apps share. -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>

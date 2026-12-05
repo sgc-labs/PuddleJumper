@@ -11,7 +11,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Opening a "Learn more" shows what it holds (issue #230, found on the packed 0.9.8 build): the last line of the opened text is wholly in view, or, when the text is taller than
+/// Opening a "Learn more" shows what it holds (issue #24, found on the packed 0.9.8 build): the last line of the opened text is wholly in view, or, when the text is taller than
 /// the window, its first line is. Tested on real laid-out windows with the keyboard on the header, as it is after a click or a key (the header is the control that was pressed),
 /// at 100% and at 225% text, in light and in dark, in every window that has a <c>Brand.Style.Disclosure</c> (the main window, About, a question, the setup notice and, in
 /// Sgc.Shell.Tests, the progress window). What is looked at is what the design asks for (<see cref="Looks.OpenedNotInView"/>): the header and text when they fit, else the end of the text

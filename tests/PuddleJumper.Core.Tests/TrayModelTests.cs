@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the tray icon says and offers (issue #170).</summary>
+/// <summary>What the tray icon says and offers (issue #35).</summary>
 public sealed class TrayModelTests
 {
     private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.");
@@ -19,7 +19,7 @@ public sealed class TrayModelTests
     [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
     [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
     [InlineData(ControlAction.Continue, "Continue sharing", TrayCommand.Continue)]
-    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again (#236)
+    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again (sgc-labs/Chappaai#236)
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
@@ -65,7 +65,7 @@ public sealed class TrayModelTests
     [Fact]
     public void WhileItIsStillCheckingTheMenuHasNoSettingsAndNothingToPress()
     {
-        // the window has no Settings button yet either: nothing is known about whether anything is set up (#237)
+        // the window has no Settings button yet either: nothing is known about whether anything is set up (#21)
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.StartWithWindows, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal("Puddle Jumper - Checking", m.Tooltip);
@@ -124,7 +124,7 @@ public sealed class TrayModelTests
     [Fact]
     public void EveryStatesNameStartsWithTheAppAndADashAndEndsInNoStopOrEllipsis()
     {
-        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
+        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (sgc-labs/Chappaai#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
         SnowflakeSummary[] all = [.. EveryState()];
         Assert.True(all.Length >= 15, "the states were not all collected");
         foreach (SnowflakeSummary s in all)

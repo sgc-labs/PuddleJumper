@@ -8,7 +8,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's "Save a record for troubleshooting" button (issues #180, #252): a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
+/// <summary>Puddle Jumper's "Save a record for troubleshooting" button (issues sgc-labs/Chappaai#180, sgc-labs/Chappaai#252): a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
 public sealed class PjAboutSupportReportTests
 {
     private const string Log = "run 2026-12-02T10:15Z SnowflakeSetup\nbegin 1/2 CheckPc\nstep 1/2 CheckPc ok 12\nbegin 2/2 StartProxy\nstep 2/2 StartProxy TimedOut 30000\nundo 1/2 CheckPc ok 1\nend PutBack exit=1 30100\n";
@@ -243,7 +243,7 @@ public sealed class PjAboutSupportReportTests
         finally { Directory.Delete(dir, recursive: true); }
     });
 
-    // Issue #325: Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
+    // Issue sgc-labs/Chappaai#325: Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
     [Fact]
     public void AboutIsSwitchedOffForAScreenReaderTooWhileTheSaveBoxIsUpAndGivenBackAfterHoweverItEnds() => Sta.Run(() =>
     {
@@ -308,7 +308,7 @@ public sealed class PjAboutSupportReportTests
             PlaceLog(dir, Log);
             string target = Path.Combine(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
-            // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent (issue #252)
+            // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent (issue sgc-labs/Chappaai#252)
             Assert.Equal("Save a record for troubleshooting", w.AReport.Content);
             Assert.Equal("Save a record for troubleshooting", AutomationProperties.GetName(w.AReport));
             string help = AutomationProperties.GetHelpText(w.AReport);
@@ -348,7 +348,7 @@ public sealed class PjAboutSupportReportTests
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ---- issue #252: one name for the record everywhere a person meets it
+    // ---- issue sgc-labs/Chappaai#252: one name for the record everywhere a person meets it
 
     [Fact]
     public void TheSaveBoxIsTitledWithTheButtonsWordsAndOffersTheRecordAsATextFileInDocuments() => Sta.Run(() =>

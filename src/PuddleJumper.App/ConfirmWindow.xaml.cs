@@ -8,7 +8,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// A question with two buttons that say what they do ("Remove sharing" and "Keep it"), or a notice with one (issues #196 and #230): the question, one line that says
+/// A question with two buttons that say what they do ("Remove sharing" and "Keep it"), or a notice with one (issues sgc-labs/Chappaai#196 and #24): the question, one line that says
 /// what happens, Learn more for the rest (<see cref="ConfirmCopy"/>). It is an app window rather than Windows' message box so that it follows Windows' Text size like
 /// every other window of the app. The button that changes nothing is the main one and has the keyboard, and Enter and Esc both press it, as in the message box it
 /// replaces; going ahead takes a click or Tab and Space.
@@ -113,7 +113,7 @@ public partial class ConfirmWindow : Window
     internal static bool Ask(Window? owner, string text, string yes, string no)
     {
         ConfirmWindow w = new(text, yes, no) { Owner = owner is { IsVisible: true } ? owner : null };
-        using (ModalOwner.Hold(w.Owner)) { _ = w.ShowDialog(); }   // the window under the question is off while it is up (issue #311)
+        using (ModalOwner.Hold(w.Owner)) { _ = w.ShowDialog(); }   // the window under the question is off while it is up (issue sgc-labs/Chappaai#311)
         return w.Chosen;
     }
 

@@ -14,7 +14,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// A "Learn more" is one thing to a screen reader and to the keyboard (issue #230, found on the packed 0.9.8 build): in every window that has one, the tree a reader walks holds exactly one
+/// A "Learn more" is one thing to a screen reader and to the keyboard (issue #24, found on the packed 0.9.8 build): in every window that has one, the tree a reader walks holds exactly one
 /// element of its name, that element is the button that opens and closes it (and says whether it is open), it is the only element of that name that can take the keyboard, and Tab stops on
 /// it once. Before, the expander itself was a second element of the same name, a focusable group, so the name was read twice.
 /// </summary>

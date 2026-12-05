@@ -14,7 +14,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// How Puddle Jumper's windows look to people who need something other than the default (issue #170, #169): high contrast, 125 to 200
+/// How Puddle Jumper's windows look to people who need something other than the default (issue #35, #36): high contrast, 125 to 200
 /// percent scaling on small screens, sentences a half longer than ours (a translation), and people who ask for less motion. Windows are
 /// shown out of sight and pictured with WPF's own renderer, in the real Fluent theme where the look of controls matters.
 /// </summary>
@@ -357,7 +357,7 @@ public sealed partial class WindowLookTests
             Rect box = t.TransformToAncestor(w).TransformBounds(new Rect(t.RenderSize));
             Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, where + ": '" + t.Text + "' runs off the side (" + box + " in " + client + ")");
         }
-        Assert.Equal(ScrollAccess.NeedsScrolling(scroll.ScrollableHeight), scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not (a pixel of rounding is not scrolling, #256) Tab skips it
+        Assert.Equal(ScrollAccess.NeedsScrolling(scroll.ScrollableHeight), scroll.IsTabStop);   // when it scrolls the keyboard can reach it; when it does not (a pixel of rounding is not scrolling, sgc-labs/Chappaai#256) Tab skips it
     }
 
     /// <summary>Buttons in the scrolling part: after scrolling to the end each is inside what the person sees, and drawn.</summary>

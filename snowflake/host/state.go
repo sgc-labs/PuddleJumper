@@ -45,7 +45,7 @@ import (
 // correction would start it again and release the cap: the period moves as it would have
 // with the clock right on the last day counted.
 
-// Spreading the cap (CapSpread, issue #204): on top of the month's cap, the proxy also stops
+// Spreading the cap (CapSpread, issue sgc-labs/Chappaai#204): on top of the month's cap, the proxy also stops
 // for the rest of the local day once the day's traffic, in and out together, reaches a
 // thirtieth of the cap (DailyShareKB). It is the Tor Project's advice for a small allowance,
 // so the whole month is not used in the first days. The day's totals are the ones the host

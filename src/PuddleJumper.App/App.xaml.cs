@@ -8,7 +8,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper: the family's Snowflake proxy app (issue #126). It lives in the tray: closing the window hides it, a
+/// Puddle Jumper: the family's Snowflake proxy app (issue #37). It lives in the tray: closing the window hides it, a
 /// click on the tray icon shows it, and Close in the tray menu ends the app (the proxy is its own Windows service and
 /// carries on as it was). Only one copy runs at a time: starting a second shows the first one's window. How it starts and
 /// ends is <see cref="AppShell"/>'s; this class only hands it the real window, tray and lock.
@@ -21,16 +21,16 @@ public partial class App : Application, IDisposable
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
-        ThisProgram.Remember();   // first of all: the file this copy runs from, as it is now, so a window can tell later that an upgrade replaced it (#225)
+        ThisProgram.Remember();   // first of all: the file this copy runs from, as it is now, so a window can tell later that an upgrade replaced it (sgc-labs/Chappaai#225)
         base.OnStartup(e);
-        // The last resort (#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
+        // The last resort (sgc-labs/Chappaai#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
         // in a test host; taken off again in OnExit.
         _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         BrandTheme.Follow(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
-        StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (#310)
+        StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
         _shell = new AppShell(new ShellParts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),
@@ -58,7 +58,7 @@ public partial class App : Application, IDisposable
 
     /// <summary>
     /// Runs <paramref name="startOther"/> (which starts something that carries on without this program) and, when it says it did, ends this one;
-    /// the one-copy lock is let go first and taken again when it says it did not (the removal of the app, issue #193).
+    /// the one-copy lock is let go first and taken again when it says it did not (the removal of the app, issue sgc-labs/Chappaai#193).
     /// </summary>
     /// <param name="startOther">Starts the other program; true when it started.</param>
     /// <returns>True when this program is ending.</returns>

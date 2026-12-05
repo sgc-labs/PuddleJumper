@@ -7,7 +7,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The countries line in Puddle Jumper's main window (issue #184): there only while the proxy counts by country and has something to say.</summary>
+/// <summary>The countries line in Puddle Jumper's main window (issue #30): there only while the proxy counts by country and has something to say.</summary>
 public sealed class MainWindowCountriesTests
 {
     private static SnowflakeReading Reading(params CountryCount[] countries) => new()

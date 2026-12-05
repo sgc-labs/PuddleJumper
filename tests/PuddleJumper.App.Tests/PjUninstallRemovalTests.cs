@@ -7,7 +7,7 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The one custom action PjPack adds to the MSI vpk makes, so that uninstalling from Windows' list of apps removes sharing too (issue #222): what it is, that it
+/// The one custom action PjPack adds to the MSI vpk makes, so that uninstalling from Windows' list of apps removes sharing too (issue sgc-labs/Chappaai#222): what it is, that it
 /// is added exactly once and only to an MSI it fits, that a release without it, or with it changed in any way that matters, fails the pack, and that the file
 /// is changed on a copy and replaced only when the copy checks.
 /// </summary>

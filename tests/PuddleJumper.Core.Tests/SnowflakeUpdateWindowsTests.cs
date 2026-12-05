@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The program swap on a real disk (issue #233): renames by handle, the files made with the folder's permissions, and a whole update of a real
+/// The program swap on a real disk (issue sgc-labs/Chappaai#233): renames by handle, the files made with the folder's permissions, and a whole update of a real
 /// proxy folder in an administrators-only place, with the service itself pretended. The tests that need an administrator are skipped, and say so, in an
 /// ordinary run; <c>tests\Run-InContainer.ps1 -Filter SnowflakeUpdateWindows</c> runs them in a Windows container.
 /// </summary>

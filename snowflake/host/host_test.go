@@ -87,7 +87,7 @@ func TestHostCapPauses(t *testing.T) {
 	}
 }
 
-// The cap spread across the month (issue #204): the day's share pauses the proxy until local
+// The cap spread across the month (issue sgc-labs/Chappaai#204): the day's share pauses the proxy until local
 // midnight, the month's cap still holds, and the controller says "paused_cap" for both.
 func TestHostCapSpreadPauses(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)

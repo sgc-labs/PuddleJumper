@@ -32,7 +32,7 @@ internal static class InstallHooks
         // metadata: WindowsVelopackLocator's constructor), and an app that never updates itself wants neither, so a normal start skips it.
         if (!IsInstallerHook(args)) { return false; }
         // Told that it was installed, updated or is about to be removed: the app registers no callback for any of them, so all the library would
-        // do is write its log into the account, make an empty "packages" folder in the install folder (both seen in a VM, #226) and end. It ends without it.
+        // do is write its log into the account, make an empty "packages" folder in the install folder (both seen in a VM, #25) and end. It ends without it.
         if (IsNotice(args)) { return true; }
         Configure(VelopackApp.Build()).SetArgs(args).Run();   // "what version are you", which the packing tool asks, and anything a later library adds
         return false;

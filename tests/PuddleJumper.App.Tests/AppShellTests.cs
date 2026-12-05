@@ -8,7 +8,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// How Puddle Jumper starts and ends (issue #170), with no real window, tray or lock: one copy at a time, the window not shown when
+/// How Puddle Jumper starts and ends (issue #35), with no real window, tray or lock: one copy at a time, the window not shown when
 /// started at sign-in, closing to the tray (and saying so once), Close in the tray menu, and Windows logging off.
 /// </summary>
 public sealed class AppShellTests
@@ -245,7 +245,7 @@ public sealed class AppShellTests
         Assert.Equal(["show", "activate", "settings"], rig.Window.Calls);
         rig.Window.Calls.Clear();
         rig.Actions.SwitchOn!();
-        Assert.Equal(["show", "activate", "switch on"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it (#236)
+        Assert.Equal(["show", "activate", "switch on"], rig.Window.Calls);   // the window first: Windows' question and the progress window belong over it (sgc-labs/Chappaai#236)
         Assert.True(rig.Actions.WindowOpen());
         rig.Window.Hide();
         Assert.False(rig.Actions.WindowOpen());   // closed to the tray: the tray asks the proxy
@@ -254,7 +254,7 @@ public sealed class AppShellTests
     [Fact]
     public void AMinimisedWindowIsNotOpenForTheTrayBecauseItAsksNothingItself()
     {
-        // #181, item 9: a minimised window is still "visible" to WPF, stops its own timer, and used to stop the tray asking too: the
+        // #32, item 9: a minimised window is still "visible" to WPF, stops its own timer, and used to stop the tray asking too: the
         // dot and tooltip went stale for as long as it was minimised.
         using Rig rig = new();
         _ = rig.Shell.Start([]);

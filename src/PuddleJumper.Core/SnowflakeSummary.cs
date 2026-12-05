@@ -32,7 +32,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
 
     /// <summary>
-    /// The advice for a PC that uses a VPN, said under Learn more while sharing works (#295), in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
+    /// The advice for a PC that uses a VPN, said under Learn more while sharing works (sgc-labs/Chappaai#295), in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
     /// </summary>
@@ -51,7 +51,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public bool IsLooking => Equals(Looking);
 
     /// <summary>
-    /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (#274): true whether sharing is still starting or stuck,
+    /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (sgc-labs/Chappaai#274): true whether sharing is still starting or stuck,
     /// with the Start sharing button beside it.
     /// </summary>
     public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not ready yet", "Wait a minute, or press Start sharing.");

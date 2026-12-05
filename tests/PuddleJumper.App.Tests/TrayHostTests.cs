@@ -8,7 +8,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The tray icon's behaviour (issue #170), run with no real tray: its menu and how it is rebuilt, the About, Settings and
+/// The tray icon's behaviour (issue #35), run with no real tray: its menu and how it is rebuilt, the About, Settings and
 /// Start-with-Windows choices, the guarded Start, Pause and Continue, notifications, asking the proxy only while the window is
 /// closed, drawing the icons again when high contrast or the theme changes, and its end.
 /// </summary>
@@ -176,8 +176,8 @@ public sealed class TrayHostTests
     {
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);   // the proxy has not answered yet
-        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (#228)
-        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either (#237)
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (sgc-labs/Chappaai#228)
+        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either (#21)
         Assert.Equal(SummaryLevel.Paused, Assert.Single(rig.Made).Level);   // a ring, not the diamond of a problem
         first.SetResult(Running());
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
@@ -188,7 +188,7 @@ public sealed class TrayHostTests
     public async Task ASlowStartingServiceKeepsTheTrayCheckingAtItsOwnPaceForThreeMinutesAndOnlyThenItIsNotRunning()
     {
         // Sharing is set to start a short while after Windows does, and the tray can start at sign-in: for the first minutes no answer is "checking", however many times
-        // the tray (every 30 seconds) has asked. It is the time since the tray started that counts, not the number of misses (#228).
+        // the tray (every 30 seconds) has asked. It is the time since the tray started that counts, not the number of misses (sgc-labs/Chappaai#228).
         DateTimeOffset start = new(2026, 12, 2, 9, 0, 0, TimeSpan.Zero);
         TaskCompletionSource<SnowflakeReading?> first = new();
         using Rig rig = new Rig().Build(_ => first.Task);
@@ -203,7 +203,7 @@ public sealed class TrayHostTests
         }
         Assert.Equal(drawn, rig.Icon.ToolTips.Count);                           // and nothing was redrawn
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
-        Assert.DoesNotContain("Settings", rig.Icon.MenuText);                   // nothing is known about it yet (#237)
+        Assert.DoesNotContain("Settings", rig.Icon.MenuText);                   // nothing is known about it yet (#21)
         rig.Clock = start + ProxyStatus.SignInGrace + TimeSpan.FromSeconds(1);
         await rig.Host.AskAsync();                                              // three minutes on, still nothing
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
@@ -235,7 +235,7 @@ public sealed class TrayHostTests
         Assert.DoesNotContain(rig.Icon.ToolTips, t => t.Contains("Not running", StringComparison.Ordinal));
     }
 
-    // ---- sharing removed but the app kept (#282): the tray asks Windows whether sharing is there, as the window does ----
+    // ---- sharing removed but the app kept (sgc-labs/Chappaai#282): the tray asks Windows whether sharing is there, as the window does ----
 
     [Fact]
     public void WhenSharingIsNotSetUpTheTraySaysSoAtItsFirstAskNotAfterThreeMinutes()
@@ -258,7 +258,7 @@ public sealed class TrayHostTests
         rig.Clock = rig.Clock.AddSeconds(30);
         await rig.Host.AskAsync();
         Assert.Equal(1, rig.Probes);                                                     // Windows already said it is there: not asked again
-        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);                // the grace is the tray's: a stopped service does not end it (#228)
+        Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);                // the grace is the tray's: a stopped service does not end it (sgc-labs/Chappaai#228)
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.False(rig.Status.IsStopped);                                              // and the shared status is not told, so the window's view is its own
     }
@@ -331,7 +331,7 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);
     }
 
-    // ---- Start sharing from the tray says "Starting up" from the press (#288) ----
+    // ---- Start sharing from the tray says "Starting up" from the press (sgc-labs/Chappaai#288) ----
 
     [Fact]
     public async Task StartSharingFromTheTraySaysStartingUpFromThePressNotAfterWindowsAnswers()

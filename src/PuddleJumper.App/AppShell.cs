@@ -59,7 +59,7 @@ internal sealed record ShellParts(
     Action Shutdown);
 
 /// <summary>
-/// How Puddle Jumper starts and ends (issue #170), apart from the WPF application that hosts it: only one copy runs (a second
+/// How Puddle Jumper starts and ends (issue #35), apart from the WPF application that hosts it: only one copy runs (a second
 /// shows the first one's window); the window is shown unless it was started at sign-in with --tray; closing it hides it to the
 /// tray, and the person is told once; Close in the tray menu, or Windows logging off, ends the app and never holds it up.
 /// </summary>

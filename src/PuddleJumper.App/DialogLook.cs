@@ -8,7 +8,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What the two small dialogs (the setup notice and the questions) share to wear the family's look (issue #230): the title bar in the brand's surface,
+/// What the two small dialogs (the setup notice and the questions) share to wear the family's look (issue #24): the title bar in the brand's surface,
 /// kept right when Windows' high contrast is switched on or off while the dialog is open, and the text styles the code-built lines use.
 /// </summary>
 internal static class DialogLook

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// <c>Brand.Style.Disclosure</c> is the style of a <c>Disclosure</c> (an expander that is the header alone to a screen reader and to Tab, issue #230), and it is only a convention that
+/// <c>Brand.Style.Disclosure</c> is the style of a <c>Disclosure</c> (an expander that is the header alone to a screen reader and to Tab, issue #24), and it is only a convention that
 /// it is used on one: its target type is <c>Expander</c>, so a plain expander takes it too and brings the second name and the second tab stop back, and nothing else would notice. This
 /// reads the XAML of every app and shared window in <c>src</c> and fails for any element that names the style and is not a <c>Disclosure</c>.
 /// </summary>

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Get-GoLicences.ps1  -  the licences of everything inside a Go program (issue #96): the Go part of
+# Get-GoLicences.ps1  -  the licences of everything inside a Go program (issue sgc-labs/Chappaai#96): the Go part of
 # THIRD-PARTY-NOTICES.md, or a plain-text notices file to ship beside the program. Read-only: it
 # reads the Go program, the module cache, the Go folder and the source folder, changes nothing but
 # the -OutFile it is given, and needs no administrator rights and no Go toolchain.

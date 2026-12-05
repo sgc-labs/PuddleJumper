@@ -35,9 +35,9 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// What the helper does when Windows Installer removes the app (issue #222): the same removal as the Remove button's (<see cref="SnowflakeRemove"/>, built by
+    /// What the helper does when Windows Installer removes the app (issue sgc-labs/Chappaai#222): the same removal as the Remove button's (<see cref="SnowflakeRemove"/>, built by
     /// the same <see cref="MakeRemove"/> as the allowlist's, so its seams are the real ones), with its waits bounded so the removal of the app is never held
-    /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue #229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
+    /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue sgc-labs/Chappaai#229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
@@ -45,7 +45,7 @@ public static class SnowflakeOperations
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName);
 
-    /// <summary>The name of Puddle Jumper's value in the person's Run key (start when they sign in to Windows): the app writes it, a removal by the installer takes it away (#310).</summary>
+    /// <summary>The name of Puddle Jumper's value in the person's Run key (start when they sign in to Windows): the app writes it, a removal by the installer takes it away (sgc-labs/Chappaai#310).</summary>
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>

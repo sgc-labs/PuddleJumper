@@ -3,7 +3,7 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The words of one confirmation, in the shape the design gives every one (issue #230, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
+/// The words of one confirmation, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
 /// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
 /// alone: who is disconnected, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
 /// The long sentences the callers pass (<c>SettingsWindow.RemoveQuestion</c> and the others, which the Settings window's tests and the vocabulary test hold) are
@@ -53,7 +53,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// </summary>
     /// <param name="keep">What the button that keeps them says.</param>
     /// <param name="savesOthers">True when other changes made in the window are saved with it (the button that deletes the logs saves them too): said on the line, not behind Learn more.</param>
-    /// <param name="turnsOff">True when Save was pressed with logs turned off: whichever button is pressed, turning logs off is saved (#286), which the line says.</param>
+    /// <param name="turnsOff">True when Save was pressed with logs turned off: whichever button is pressed, turning logs off is saved (sgc-labs/Chappaai#286), which the line says.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
         "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),

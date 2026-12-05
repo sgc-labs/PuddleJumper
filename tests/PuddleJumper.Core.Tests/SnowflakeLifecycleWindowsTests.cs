@@ -48,7 +48,7 @@ public sealed class SnowflakeLifecycleWindowsTests
         if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
         try
         {
-            // a real proxy lives here: never touch this PC (a proxy of any name counts, and so does one set up before #318, whose program is midway-snowflake.exe)
+            // a real proxy lives here: never touch this PC (a proxy of any name counts, and so does one set up before sgc-labs/Chappaai#318, whose program is midway-snowflake.exe)
             if (new WindowsPcInventory().SnowflakeServices().Count > 0 || OldNamedProxies().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
@@ -58,11 +58,11 @@ public sealed class SnowflakeLifecycleWindowsTests
         return null;
     }
 
-    /// <summary>The program a proxy set up before #318 runs: the app no longer knows it, but a test must not run beside one (a test VM may still have it).</summary>
+    /// <summary>The program a proxy set up before sgc-labs/Chappaai#318 runs: the app no longer knows it, but a test must not run beside one (a test VM may still have it).</summary>
     internal const string OldExeName = "midway-snowflake.exe";
 
     /// <summary>
-    /// The services whose command line names the program of a proxy set up before #318, running or stopped. Test code only: the app has
+    /// The services whose command line names the program of a proxy set up before sgc-labs/Chappaai#318, running or stopped. Test code only: the app has
     /// no handling of the old names, since no build with them was released.
     /// </summary>
     internal static IReadOnlyList<string> OldNamedProxies()

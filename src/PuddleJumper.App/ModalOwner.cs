@@ -8,11 +8,11 @@ using System.Windows.Input;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What a window under a question (or under a window that is shown over it and waited for) does while it is up (issue #311). Windows disables the owner of a dialog, but UI Automation (a screen reader, a
+/// What a window under a question (or under a window that is shown over it and waited for) does while it is up (issue sgc-labs/Chappaai#311). Windows disables the owner of a dialog, but UI Automation (a screen reader, a
 /// voice control) still reports the owner's buttons as enabled and presses them: Settings' Cancel pressed under its own question closed Settings, the question was left without a window under it, and the
 /// main window then never opened Settings again. So the owner's content is switched off in WPF too, for as long as the question is up: nothing in it is enabled, so nothing can be invoked, and a screen reader
 /// is told so. The window can also be asked whether it is under a question (<see cref="IsHeld"/>), so that it does not close beneath it. It is not only the owner: Windows switches off every window of a
-/// program under a dialog, so every window that is open under the question is held with it (issue #325).
+/// program under a dialog, so every window that is open under the question is held with it (issue sgc-labs/Chappaai#325).
 /// </summary>
 internal static class ModalOwner
 {

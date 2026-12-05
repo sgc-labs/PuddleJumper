@@ -21,19 +21,19 @@ public sealed class ProxyStatus
     /// <summary>
     /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
     /// starting (Windows started it itself, or the press found it so: sc.exe's 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
-    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows only whether the service is there (#282), not whether it is stopped, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
+    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows only whether the service is there (sgc-labs/Chappaai#282), not whether it is stopped, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
 
     /// <summary>
-    /// How long after Puddle Jumper started that no answer is "still checking" and not "not running" (#228). Sharing is installed to start a short while after Windows does
+    /// How long after Puddle Jumper started that no answer is "still checking" and not "not running" (sgc-labs/Chappaai#228). Sharing is installed to start a short while after Windows does
     /// (Windows starts such a service a minute or two after the PC starts, sometimes longer on a slow PC), and Puddle Jumper can start when the person signs in, so for the first
     /// minutes no answer only means it is not up yet. Counted from the clock, not from the number of polls: the tray polls every 30 seconds and the window every 5.
     /// </summary>
     public static readonly TimeSpan SignInGrace = TimeSpan.FromMinutes(3);
 
     /// <summary>
-    /// How long a window that is open waits, from when Puddle Jumper started, before it stops saying "Checking" and offers Start sharing (#274). The grace above is for the tray, which
+    /// How long a window that is open waits, from when Puddle Jumper started, before it stops saying "Checking" and offers Start sharing (sgc-labs/Chappaai#274). The grace above is for the tray, which
     /// the person is not looking at; a person who opened the window by hand and sees nothing to press for minutes is stuck, so the window says what is true and offers the button.
     /// </summary>
     public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
@@ -62,7 +62,7 @@ public sealed class ProxyStatus
     /// A poll's answer. Null when what is shown should stay: it is the first miss after a good reading, or nothing has answered yet and Puddle Jumper started less than
     /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed, nothing is set up, or Windows says the service is stopped: those already know what they are
     /// waiting for). A window that is open (<paramref name="forWindow"/>) is also told, after <see cref="WindowPatience"/>, that sharing is not ready yet, with Start
-    /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over (#274).
+    /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over (sgc-labs/Chappaai#274).
     /// A "Not running" that was shown because Windows said the service is stopped does not stay once Windows says otherwise (a service set to start after Windows does reads as stopped
     /// until its delay is over): the grace's own view takes its place at the next answer.
     /// </summary>
@@ -99,7 +99,7 @@ public sealed class ProxyStatus
     private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself)
     {
         // Starting up for the grace after Start was accepted, and for longer while Windows says the service is up (starting or running) and so is only slow to answer (StartPatience).
-        // A press that Windows has not answered yet is starting up too (#288): what Windows said before it is about a service nobody had asked to start.
+        // A press that Windows has not answered yet is starting up too (sgc-labs/Chappaai#288): what Windows said before it is about a service nobody had asked to start.
         bool starting = reading is null
             && (_pressing || now - _startPressed < StartGrace || (_startPressed > DateTimeOffset.MinValue && _serviceUp && now - _startPressed < StartPatience));
         // Started, accepted, and still no answer once the grace is over: it did not stay on.
@@ -131,7 +131,7 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// What is shown before the first reading is in (the tray just started): it is checking, and nothing is offered, so it never says "not running" about a thing that
-    /// has not been asked yet (#228). The first answer replaces it, or the first miss once <see cref="SignInGrace"/> has passed (at once when Start was pressed or nothing is set up).
+    /// has not been asked yet (sgc-labs/Chappaai#228). The first answer replaces it, or the first miss once <see cref="SignInGrace"/> has passed (at once when Start was pressed or nothing is set up).
     /// </summary>
     public ProxyView ShowLooking(DateTimeOffset now)
     {
@@ -143,7 +143,7 @@ public sealed class ProxyStatus
     }
 
     /// <summary>
-    /// Start was pressed and Windows has not answered the press yet (#288): "Starting up", with nothing offered, from the moment of the press, so neither the window nor
+    /// Start was pressed and Windows has not answered the press yet (sgc-labs/Chappaai#288): "Starting up", with nothing offered, from the moment of the press, so neither the window nor
     /// the tray says "Not running" while Windows is already starting the service. <see cref="NoteStartAccepted"/> or <see cref="NoteStartNotAccepted"/> ends it.
     /// </summary>
     /// <param name="at">When it was pressed.</param>

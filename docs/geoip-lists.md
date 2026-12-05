@@ -1,4 +1,4 @@
-# Country lists that ship with Puddle Jumper (#178)
+# Country lists that ship with Puddle Jumper (sgc-labs/Chappaai#178)
 
 Decided with the owner: the two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Country counts are on" once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
 
@@ -61,7 +61,7 @@ Done on 2 Dec 2026 with GnuPG 2.4.9 (MSYS), a throwaway `GNUPGHOME` that was del
   attribution wording beyond naming the licence. A person with a legal question about redistribution should read the licence text itself.
 - **Packaging, checked by running it.** `dotnet publish -p:ReleasePublish=true` on `main` (3 Dec 2026) wrote `snowflake\geoip`
   (9,895,356 bytes), `snowflake\geoip6` (16,342,488 bytes) and `snowflake\geoip-NOTICE.txt` beside the proxy program, and their SHA-256 equal
-  `assets\geoip\SHA256SUMS`. Not yet checked: the same files inside the built MSI, and after a real install (the VM test, #182).
+  `assets\geoip\SHA256SUMS`. Not yet checked: the same files inside the built MSI, and after a real install (the VM test, #31).
 
 ## Refreshing the pair later
 A monthly check (`.github/workflows/geoip-freshness.yml`, on the 3rd, or run by hand) compares the newest stable bundle's lists, after checking the bundle against its signed checksum list, with `assets/geoip/SHA256SUMS`. When they differ it opens one issue; it changes nothing in the repository. That check runs on Ubuntu in GitHub and still uses GnuPG there (the tool in the steps below is built for Windows); it checks the checksum list's signature and the bundle's hash, but not the 90-day age or the order of releases, which matter only for what is saved. The steps below are what the owner then approves.
@@ -74,7 +74,7 @@ Done only when a newer bundle is wanted (each app version brings the pair it was
    - `sha256sums-signed-build.txt`
    - `sha256sums-signed-build.txt.asc`
    - the Tor Browser Developers key, saved as `key.asc`, from `https://keys.openpgp.org/vks/v1/by-fingerprint/EF6E286DDA85EA2A4BA7DE684E2C6E8793298290` (step 2 says why)
-2. **Verify and extract, in one command** (issue #185; no GnuPG and nothing else to install: it uses the same OpenPGP check as `tools\ChappaaiTorDownload.ps1`, `tools\SgcPgp.cs`). From the checkout, with the bundle and its three companions in one folder under their download names:
+2. **Verify and extract, in one command** (issue #29; no GnuPG and nothing else to install: it uses the same OpenPGP check as `tools\ChappaaiTorDownload.ps1`, `tools\SgcPgp.cs`). From the checkout, with the bundle and its three companions in one folder under their download names:
    ```
    dotnet run -c Release --project tools\GeoIpExtract -- C:\full\path\tor-expert-bundle-windows-x86_64-<version>.tar.gz --verify --key C:\full\path\key.asc
    ```
@@ -138,11 +138,11 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 ```
 
 ## Not done, or not verified
-- `GeoIpExtract --verify` (#185) has been run only on made-up keys and bundles, never on a real Tor release (the tests do not download). The first real refresh should be run with it and the result compared with GnuPG once. It does not download, ask a second mirror or look for a newer release, so "newest stable" and "the mirrors agree" stay a person's check.
+- `GeoIpExtract --verify` (#29) has been run only on made-up keys and bundles, never on a real Tor release (the tests do not download). The first real refresh should be run with it and the result compared with GnuPG once. It does not download, ask a second mirror or look for a newer release, so "newest stable" and "the mirrors agree" stay a person's check.
 - The 2 Dec 2026 record's signature check used GnuPG, not `tools\ChappaaiTorDownload.ps1` itself: that script holds the bundle in memory and cannot save it, so it was not run. It checks the same things (the same key by fingerprint, both signatures, the file named once in the signed list, age under 90 days); GnuPG does not apply the script's rule "not older than a release this PC already had", which has no record to compare with here, and the tool's own "not older than the pair already in the folder" had no pair to compare with.
 - The licence reading is the headers' own words (CC BY-SA 4.0, IPFire Project) plus the share-alike reasoning above. Tor's source tree, which carries Tor's own statement, was not read. Not legal advice; the owner confirms.
 - The pair was taken from one mirror (`dist.torproject.org`), as the script would: the signature and the signed checksum list are what make it trustworthy, and both were checked.
 - Chappa'ai's own app (the PowerShell version) does not ship the lists: this change is Puddle Jumper's. A Chappa'ai .exe would copy them the same way and be listed in the table above.
 - That the real proxy loads the pair and counts a country was not measured (`docs/elevated-helper.md`, "Country lists", "Not verified"). The country-counts row in the Settings window (it shows On, and a screen reader is told "Country counts are on") was checked on the real shipped files by a test that builds the report from them (`GeoIpBuildOutputTests`), not by pressing the button on a real install.
-- The install is not packaged yet (#177), so nothing yet puts `PuddleJumper.Elevated.exe` and `snowflake\` beside the app: the lists follow the app's output folder, which is what the packaging will copy.
+- The install is not packaged yet (sgc-labs/sgc-shared#6), so nothing yet puts `PuddleJumper.Elevated.exe` and `snowflake\` beside the app: the lists follow the app's output folder, which is what the packaging will copy.
 - The build is about 26 MB larger in the output folder (the pair), and the download about 4.7 MB larger (the two files together compress from 26 MB to 4.7 MB with `gzip -9`, measured; the installer's own compression was not measured).

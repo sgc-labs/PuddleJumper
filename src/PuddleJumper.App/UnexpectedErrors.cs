@@ -45,7 +45,7 @@ internal sealed class NoticeLimit
 }
 
 /// <summary>
-/// The last resort (issue #207): an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the
+/// The last resort (issue sgc-labs/Chappaai#207): an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the
 /// proxy is being looked after and the proxy's helper runs unseen. A bug in a timer's callback or in the rest of an async method is
 /// caught here, counted, and said once an hour in a tray notification in plain words. The error's own text and stack are never read, so
 /// they can reach no message and no file; only <see cref="ErrorSource"/> and a count are kept. (The support log is written only by the

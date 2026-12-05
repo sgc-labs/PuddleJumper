@@ -7,7 +7,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// The words that are written in files and not shown by a window (the app's README, the facts file the sentences rest on, the logo notes
-/// and the test runner's comment), kept true to the code after the claims and wording audit (issue #181).
+/// and the test runner's comment), kept true to the code after the claims and wording audit (issue #32).
 /// </summary>
 public sealed class PjClaimsTests
 {
@@ -22,7 +22,7 @@ public sealed class PjClaimsTests
     public void TheReadmeNoLongerCallsTheNameWorkingOrSaysTheAppCannotBeInstalledOrDescribesStarsThatAreNotThere()
     {
         string readme = Readme;
-        Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided (#176)
+        Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided (sgc-labs/Chappaai#176)
         Assert.DoesNotContain("#173", readme, StringComparison.Ordinal);
         Assert.DoesNotContain("stars drifting", readme, StringComparison.OrdinalIgnoreCase);   // the moving mark has snow falling behind the gate; stars are only in the still one
         Assert.Contains("snow falls behind the gate", readme, StringComparison.Ordinal);
@@ -34,25 +34,25 @@ public sealed class PjClaimsTests
     [Fact]
     public void TheReadmeSaysWhatTheTorProjectAsksOfPeopleWhoUseAVpnAndThatTheAppDoesNotCheck()
     {
-        // #295: the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
+        // sgc-labs/Chappaai#295: the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
         string readme = Flat(Readme);
         Assert.Contains("The Tor Project asks people not to run Snowflake sharing while connected to a VPN, because some countries block the addresses of VPN services", readme, StringComparison.Ordinal);
         Assert.Contains("pause sharing while the VPN is connected", readme, StringComparison.Ordinal);   // a button the app has (Pause sharing)
-        // not a block and no detection (#295): what a VPN does differs, and the app cannot tell reliably
+        // not a block and no detection (sgc-labs/Chappaai#295): what a VPN does differs, and the app cannot tell reliably
         Assert.Contains("Puddle Jumper does not check for a VPN and does not stop you", readme, StringComparison.Ordinal);
         // a pause ends when Windows restarts, so a VPN that connects at sign-in would have sharing back on: the advice says so
         Assert.Contains("A pause does not last through a restart of Windows (below), so if the VPN connects again when you sign in, pause sharing again.", readme, StringComparison.Ordinal);
         Assert.Contains("A pause does not last through a restart of Windows: sharing starts again.", readme, StringComparison.Ordinal);   // the "below" it points at
         // why the people helped may not reach it is our reading, not the Tor Project's words, and is marked as ours
         Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
-        // the window says it too (#295), and the README says that it does: the same advice, in the same order of ideas, for a person who never reads the README
+        // the window says it too (sgc-labs/Chappaai#295), and the README says that it does: the same advice, in the same order of ideas, for a person who never reads the README
         Assert.Contains("The main window says the same in short under Learn more while sharing is working.", readme, StringComparison.Ordinal);
         Assert.Contains("pause sharing while the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("Tor Project asks", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("the VPN is connected", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
         Assert.Contains("the main window says it in short under Learn more while sharing works", Flat(Read("docs/for-it-departments.md")), StringComparison.Ordinal);   // the IT page points at issue 295 and says the window says it too
-        Assert.Contains("sentence about a VPN (#295)", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
-        Assert.Contains("sentence about a VPN (#295, `SnowflakeSummary.VpnMore`)", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);
+        Assert.Contains("sentence about a VPN (sgc-labs/Chappaai#295)", Flat(Read("docs/release-puddle-jumper.md")), StringComparison.Ordinal);   // the live run tells the tester to read it in the real window
+        Assert.Contains("sentence about a VPN (sgc-labs/Chappaai#295, `SnowflakeSummary.VpnMore`)", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);
         Assert.Contains("Our guess", SnowflakeSummary.VpnMore, StringComparison.Ordinal);   // the README's "Our reading of why", also marked as ours
         Assert.Contains("A pause ends when Windows restarts", SnowflakeSummary.VpnMore, StringComparison.Ordinal);
     }

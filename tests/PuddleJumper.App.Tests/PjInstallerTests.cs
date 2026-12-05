@@ -13,7 +13,7 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's installer (docs\packaging-puddle-jumper.md, #182, #187), checked without installing anything: what the app tells Velopack at
+/// Puddle Jumper's installer (docs\packaging-puddle-jumper.md, #31, sgc-labs/Chappaai#187), checked without installing anything: what the app tells Velopack at
 /// start, what the installed program does when the installer starts it, the one version of Velopack and of its packing tool, and the command and
 /// checks <c>tools\PjPack</c> uses. The real pack (<c>tests\check.ps1 -Pack</c>) runs vpk on a real publish and reads the real MSI's tables.
 /// </summary>
@@ -123,7 +123,7 @@ public sealed partial class PjInstallHookTests
     public void AnyOtherStartDoesNotCallTheLibrary(params string[] args)
     {
         // Velopack 1.2.161's startup code, on a start that is not a hook, copies Update.exe into %LocalAppData%\PuddleJumper and opens
-        // %LocalAppData%\velopack\velopack_PuddleJumper.log (#226): its WindowsVelopackLocator does both when the install folder is not writable.
+        // %LocalAppData%\velopack\velopack_PuddleJumper.log (#25): its WindowsVelopackLocator does both when the install folder is not writable.
         Assert.False(InstallHooks.IsInstallerHook(args));
         Assert.False(InstallHooks.IsNotice(args));
         Assert.False(InstallHooks.Run(args));   // returns at once, having named nothing of the library: a hook would end this test host

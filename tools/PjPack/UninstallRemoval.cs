@@ -15,7 +15,7 @@ public interface IMsiEditor : IMsiTables, IDisposable
 }
 
 /// <summary>
-/// The one custom action PjPack adds to the MSI vpk makes (issue #222, docs\packaging-puddle-jumper.md, "Uninstall and the proxy"): when Windows
+/// The one custom action PjPack adds to the MSI vpk makes (issue sgc-labs/Chappaai#222, docs\packaging-puddle-jumper.md, "Uninstall and the proxy"): when Windows
 /// removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no impersonation), can never
 /// fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete removal and never for an
 /// upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles).

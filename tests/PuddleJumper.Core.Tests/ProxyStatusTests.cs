@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the window and the tray share about the proxy between readings (issue #170).</summary>
+/// <summary>What the window and the tray share about the proxy between readings (issue #35).</summary>
 public sealed class ProxyStatusTests
 {
     private static readonly DateTimeOffset T = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);
@@ -21,7 +21,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void NoAnswerIsStillCheckingForThreeMinutesWhateverTheNumberOfPollsAndThenNotRunningWithStart()
     {
-        // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses (#228).
+        // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses (sgc-labs/Chappaai#228).
         ProxyStatus s = new();
         Assert.Null(s.Observe(null, T));   // whatever is shown (checking) stays
         Assert.Null(s.Current);            // nothing was shown in its place
@@ -36,7 +36,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AServiceWindowsSaysIsStoppedEndsTheGraceAtOnceAndOneThatIsNotStoppedKeepsIt()
     {
-        // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false (#274).
+        // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false (sgc-labs/Chappaai#274).
         ProxyStatus stopped = new();
         stopped.NoteStopped(true);
         ProxyView v = stopped.Observe(null, T.AddSeconds(1))!;
@@ -134,7 +134,7 @@ public sealed class ProxyStatusTests
         ProxyView looking = s.ShowLooking(T);
         Assert.Same(looking, s.Current);
         Assert.Equal(SnowflakeSummary.Looking, looking.Summary);
-        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet (#228)
+        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet (sgc-labs/Chappaai#228)
         Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
         Assert.Null(looking.Reading);
         Assert.Single(seen);                                    // the tray is told, so it draws it
@@ -305,7 +305,7 @@ public sealed class ProxyStatusTests
         Assert.False(s.WatchesForStart(T.AddSeconds(5)));
     }
 
-    // ---- a Start press that Windows has not answered yet (#288) ----
+    // ---- a Start press that Windows has not answered yet (sgc-labs/Chappaai#288) ----
 
     [Fact]
     public void FromTheStartPressItIsStartingUpWithNothingOfferedEvenIfWindowsLastSaidItWasStopped()

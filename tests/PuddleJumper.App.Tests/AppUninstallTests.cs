@@ -8,7 +8,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper removing itself after the proxy (issue #193): the plan, the command, and what is said. Nothing here starts a real installer.</summary>
+/// <summary>Puddle Jumper removing itself after the proxy (issue sgc-labs/Chappaai#193): the plan, the command, and what is said. Nothing here starts a real installer.</summary>
 public sealed class AppUninstallTests
 {
     private const string Code = "{0A1B2C3D-4E5F-6789-ABCD-EF0123456789}";

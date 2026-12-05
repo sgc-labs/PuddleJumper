@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace Sgc.Core;
 
 /// <summary>
-/// Replaces the sharing program of a proxy that is already set up with the one that comes with this app (issue #233): an upgrade of the app
+/// Replaces the sharing program of a proxy that is already set up with the one that comes with this app (issue sgc-labs/Chappaai#233): an upgrade of the app
 /// brings a new program, and without this the old one runs until sharing is removed and set up again. It goes ahead only when the service and
 /// the folder are the ones a set-up made (the same checks as every other operation), the person is the one who set it up (the service lets
 /// them start, stop and pause it), the program in the app's own folder is the one this version was built with, and the program in use is
@@ -21,7 +21,7 @@ namespace Sgc.Core;
 /// away before the new one has answered, so a service that is stopped keeps it, and a file that cannot be deleted at that moment is kept too. Such a
 /// leftover beside a program that is the right one (up to <see cref="SharingProgramUpdate.MostBytes"/>) stays until the next change of the program (a
 /// later update deletes it first) or the removal of sharing (which knows both names): the app reads that state as up to date and offers no button
-/// for it (issue #303), so the <see cref="Work.Tidy"/> run below is reached only when the app's look and the helper's run disagree (the program was
+/// for it (issue sgc-labs/Chappaai#303), so the <see cref="Work.Tidy"/> run below is reached only when the app's look and the helper's run disagree (the program was
 /// put right in between). The button of the app is what starts a repair: nothing else runs this.
 /// A paused proxy is running, unpaused, from its start until its page answers (a few seconds, at most the 30 s start limit), because the host
 /// keeps a pause only in memory and the service manager has no way to start a service paused; writing Enabled=0 into the settings for that time
@@ -285,7 +285,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
         /// The old program is taken away only once the new one has been seen answering: the service running (or paused, after it answered) with its status
         /// page up. A service that is stopped, or a run that did not start it, leaves the old one, and a file that cannot be removed (held by an antivirus
         /// scan or the indexer) is left too. The app does not offer a run for a leftover alone, so it stays until the next change of the program or the removal
-        /// of sharing, which take it away (issue #303).
+        /// of sharing, which take it away (issue sgc-labs/Chappaai#303).
         /// </summary>
         private async Task Remove(CancellationToken ct)
         {

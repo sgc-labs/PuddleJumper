@@ -47,7 +47,7 @@
     <AssemblyTitle>Puddle Jumper</AssemblyTitle>
     <!-- the program's icon in Explorer, and its windows' in Alt+Tab and the taskbar -->
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
-    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#191; the one file src\app.manifest of the shared library, shared with Chappa'ai and MALP, #195): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
+    <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#27; the one file src\app.manifest of the shared library, shared with Chappa'ai and MALP, sgc-labs/Chappaai#195): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
     <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
   </PropertyGroup>
 

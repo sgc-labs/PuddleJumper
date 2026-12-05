@@ -1,9 +1,9 @@
-# Once a month, checks whether Tor's country lists have changed since the pair Puddle Jumper ships (issue #178).
+# Once a month, checks whether Tor's country lists have changed since the pair Puddle Jumper ships (issue sgc-labs/Chappaai#178).
 # It finds the newest stable Tor Expert Bundle on dist.torproject.org, checks the bundle against the signed checksum list
 # (the list's signature must be made by the Tor Browser signing key, fingerprint below), takes data/geoip and data/geoip6 out
 # of it and compares their SHA-256 with assets\geoip\SHA256SUMS. If they differ it opens ONE issue saying so. It never
 # changes the repository: the owner approves a new pair by running the refresh in docs\geoip-lists.md.
-# Runs on Ubuntu, not Windows (the Windows minutes are the organisation's free allowance, issue #147). No secrets are used;
+# Runs on Ubuntu, not Windows (the Windows minutes are the organisation's free allowance, issue sgc-labs/Chappaai#147). No secrets are used;
 # the token can read the code and write issues. The action is pinned to a full commit, not a tag.
 name: GeoIP freshness
 

@@ -1,6 +1,6 @@
 # Soaking the sharing program
 
-Issue #296: run Puddle Jumper's sharing program (`sgc-snowflake.exe`, built from `snowflake\host`) for days with people connecting, sending and leaving, and see whether its memory, handles, threads or goroutines climb. The harness is `snowflake\host\soak` (Go), started by `snowflake\soak.ps1`. Everything it talks to is on this PC: a test broker, a test relay, a STUN server and the people are in the harness, on 127.0.0.1, and the whole run is shut in a Windows AppContainer with no network capability.
+Issue #10: run Puddle Jumper's sharing program (`sgc-snowflake.exe`, built from `snowflake\host`) for days with people connecting, sending and leaving, and see whether its memory, handles, threads or goroutines climb. The harness is `snowflake\host\soak` (Go), started by `snowflake\soak.ps1`. Everything it talks to is on this PC: a test broker, a test relay, a STUN server and the people are in the harness, on 127.0.0.1, and the whole run is shut in a Windows AppContainer with no network capability.
 
 It covers the sharing program only. The window and the tray (`PuddleJumper.App`) are not soaked by it.
 

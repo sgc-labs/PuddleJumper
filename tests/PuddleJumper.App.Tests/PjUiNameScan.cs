@@ -99,7 +99,7 @@ internal static class UiNameScan
     /// Looks for names in a document, by the conventions the Puddle Jumper documents use: bold or quoted text beside a word that says it is a control
     /// (<c>press **X**</c>, <c>one button, **X**</c>, <c>"X" in the tray menu</c>, <c>**X** in Settings</c>, <c>**X** is also a button</c>), bold text that is a real name
     /// with words added or taken away, a name after "press" or "choose" with no marks, <c>Settings &gt; X</c> paths, the cells of a table column called Button, Buttons or Action,
-    /// <c>The buttons are X, Y and Z</c>, and <c>[ X ]</c> in a sketch. Text in `code marks` is not looked at, nor is a sentence about the Chappa'ai app (Midway before #318) that does not say Puddle Jumper.
+    /// <c>The buttons are X, Y and Z</c>, and <c>[ X ]</c> in a sketch. Text in `code marks` is not looked at, nor is a sentence about the Chappa'ai app (Midway before sgc-labs/Chappaai#318) that does not say Puddle Jumper.
     /// A name must start with a capital letter (what the app says in a sentence, or a lower-case word in quotes, is not a name).
     /// </summary>
     /// <param name="file">The document's name, for the report.</param>
@@ -200,7 +200,7 @@ internal static class UiNameScan
             foreach (string segment in segments)
             {
                 if (onlySentencesNamingTheApp && !segment.Contains("Puddle Jumper", StringComparison.Ordinal)) { continue; }
-                // the Chappa'ai app (Midway before #318) has names of its own
+                // the Chappa'ai app (Midway before sgc-labs/Chappaai#318) has names of its own
                 if ((segment.Contains("Chappa'ai", StringComparison.Ordinal) || segment.Contains("Midway", StringComparison.Ordinal)) && !segment.Contains("Puddle Jumper", StringComparison.Ordinal)) { continue; }
                 Segment(segment, (raw, why, button) => Check(first, last, raw, why, button), IsReal, IsPressed, names);
             }

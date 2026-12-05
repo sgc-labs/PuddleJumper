@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The draft store listing (<c>docs/puddle-jumper-store-listing.md</c>) keeps the decision of issue #234: Snowflake is said where it helps, in the descriptions and the tags; the name stays
+/// The draft store listing (<c>docs/puddle-jumper-store-listing.md</c>) keeps the decision of issue sgc-labs/Chappaai#234: Snowflake is said where it helps, in the descriptions and the tags; the name stays
 /// Puddle Jumper; "official" is never said; the sentence that the Tor Project does not make or endorse it stays; and "proxy" is said only in the one tag the file's rules allow.
 /// </summary>
 public sealed class PjStoreListingTests
@@ -60,7 +60,7 @@ public sealed class PjStoreListingTests
     }
 
     /// <summary>
-    /// The part of #234 left for the redesign: About and the setup notice say Snowflake too, in the places a person reads more (About's small print, and the notice's "Exactly what is shared"),
+    /// The part of sgc-labs/Chappaai#234 left for the redesign: About and the setup notice say Snowflake too, in the places a person reads more (About's small print, and the notice's "Exactly what is shared"),
     /// while the lines on show keep plain words, and About keeps the sentence that the Tor Project does not make or endorse it.
     /// </summary>
     [Fact]

@@ -6,7 +6,7 @@ using System.Text.RegularExpressions;
 namespace Sgc.Core;
 
 /// <summary>
-/// Deleting what Puddle Jumper's side keeps for finding out why something went wrong (issue #202): the proxy's log and crash log in its data
+/// Deleting what Puddle Jumper's side keeps for finding out why something went wrong (issue sgc-labs/Chappaai#202): the proxy's log and crash log in its data
 /// folder, and the elevated helper's support log. The proxy's totals (<c>data\state.json</c>) and its settings are never among them.
 /// </summary>
 public interface IKeptLogs
@@ -71,7 +71,7 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
     private static partial Regex ProxyLogName();
 }
 
-/// <summary>What the app tells the helper about the logs: whether this run may write the support log (issue #202).</summary>
+/// <summary>What the app tells the helper about the logs: whether this run may write the support log (issue sgc-labs/Chappaai#202).</summary>
 public static class SnowflakeLogChoice
 {
     /// <summary>
@@ -83,7 +83,7 @@ public static class SnowflakeLogChoice
     public static bool Keeping(string confPath) => Read(confPath) is Choice.NoProxy or Choice.On;
 
     /// <summary>
-    /// For a run with no app in front of it (the removal by the installer, issue #222): true only when the settings file is read through the handle-based
+    /// For a run with no app in front of it (the removal by the installer, issue sgc-labs/Chappaai#222): true only when the settings file is read through the handle-based
     /// reader (no link followed, as the helper is a system account then) and says logs are kept. No file, an unreadable one and a file that says off are all false.
     /// </summary>
     /// <param name="confPath">The proxy's snowflake.conf.</param>

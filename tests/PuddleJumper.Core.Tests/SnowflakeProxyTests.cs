@@ -6,7 +6,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1 (issue #169).</summary>
+/// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1 (issue #36).</summary>
 public sealed class SnowflakeProxyTests
 {
     private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";

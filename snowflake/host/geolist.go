@@ -19,7 +19,7 @@ import (
 
 // countryList is the two country lists (IPv4 and IPv6) as compact, sorted arrays. It answers
 // exactly what the Tor Project's geoip package (module gitlab.torproject.org/tpo/anti-censorship/
-// geoip, the one this host used before, issue #227) answers, and it is what the proxy library
+// geoip, the one this host used before, issue sgc-labs/Chappaai#227) answers, and it is what the proxy library
 // calls through its GeoIP interface (proxy/lib/snowflake.go: GetCountryByAddr, once per
 // connection that ends). The library does not load the lists: this host does, in geoIP().
 //

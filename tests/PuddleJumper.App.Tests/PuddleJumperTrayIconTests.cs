@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper's tray icon: its own hand-drawn pixel maps with a health badge, crisp at the sizes Windows shows (16, 20, 24 and
-/// 32 pixels at 100%, 125%, 150% and 200% scaling), for a dark taskbar, a light one and high contrast (issue #170).
+/// 32 pixels at 100%, 125%, 150% and 200% scaling), for a dark taskbar, a light one and high contrast (issue #35).
 /// </summary>
 public sealed class PuddleJumperTrayIconTests
 {

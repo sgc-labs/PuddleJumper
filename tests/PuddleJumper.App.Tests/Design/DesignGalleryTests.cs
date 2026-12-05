@@ -8,7 +8,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The design gallery (issue #223): every component, and mock-ups of the new windows assembled from them with the new copy, drawn in light, dark and
+/// The design gallery (issue sgc-labs/sgc-shared#4): every component, and mock-ups of the new windows assembled from them with the new copy, drawn in light, dark and
 /// high contrast. With <c>PJ_DESIGN_OUT</c> set to a folder the pictures are written there as PNGs (docs\design\ holds the kept ones); otherwise the
 /// tests only check that every picture draws. The gallery is a test, never part of the app.
 /// </summary>

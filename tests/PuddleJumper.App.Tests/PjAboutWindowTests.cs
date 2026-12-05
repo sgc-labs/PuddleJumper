@@ -10,7 +10,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's About window (issue #172): the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
+/// <summary>Puddle Jumper's About window (issue #33): the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PjAboutWindowTests
 {
@@ -27,7 +27,7 @@ public sealed class PjAboutWindowTests
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("GNU General Public License, version 3 or later", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
-        // #181, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server
+        // #32, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server
         Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
         Assert.Contains("the Tor Project's servers Puddle Jumper talks to", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", w.AShare.Text, StringComparison.Ordinal);
@@ -76,7 +76,7 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
-    // ---- the mark in motion (issue #172): as Chappa'ai's About window does it ----
+    // ---- the mark in motion (issue #33): as Chappa'ai's About window does it ----
 
     /// <summary>Off screen and shown without taking the focus, so the tests never disturb the desktop.</summary>
     private static PjAbout OffScreen(PjAbout w)
@@ -292,7 +292,7 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void InHighContrastTheLogosDarkTileHasAnEdgeInTheTextColour() => Sta.Run(() =>
     {
-        // the tile is #1E2227 and Windows' high contrast window colour can be #202020: without an outline the tile's edge is invisible (#197)
+        // the tile is #1E2227 and Windows' high contrast window colour can be #202020: without an outline the tile's edge is invisible (sgc-labs/Chappaai#197)
         System.Windows.Media.Color text = SystemColors.WindowTextColor;
         using (Sgc.Shell.Contrast.Force(true))
         {
@@ -359,7 +359,7 @@ public sealed class PjAboutWindowTests
         }
     });
 
-    // ---- the family's look (issue #230) ----
+    // ---- the family's look (issue #24) ----
 
     private static Style Resolved(FrameworkElement owner, string key) => (Style)owner.FindResource(key);
 
@@ -535,7 +535,7 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void OnWindowsThatCannotColourATitleBarTheBannerDoesNotSayTheNameAgain() => Sta.Run(() =>
     {
-        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10 (#249): the title bar shows "About Puddle Jumper"
+        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10 (sgc-labs/Chappaai#249): the title bar shows "About Puddle Jumper"
         PjAbout w = About();
         Assert.Equal("About Puddle Jumper", w.Title);
         Looks.ShowOutOfSight(w);

@@ -1,6 +1,6 @@
 <Project>
 
-  <!-- Puddle Jumper's install layout, made by one command (issues #177, #179; docs\packaging-puddle-jumper.md):
+  <!-- Puddle Jumper's install layout, made by one command (issues sgc-labs/sgc-shared#6, sgc-labs/Chappaai#179; docs\packaging-puddle-jumper.md):
          dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true
        The publish folder is what an installer puts, as it is, in the folder the program is installed to. That folder must be one only
        administrators can change (Program Files): the app starts the helper from beside itself, and both the app (ElevatedLauncher) and the
@@ -8,7 +8,7 @@
 
          <install folder>\
            PuddleJumper.App.exe          the app, with .NET inside (see Release.Publish.props); a few WPF native files sit beside it
-           PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher, issue #183): the app starts it from here by this name, and it
+           PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher, issue sgc-labs/Chappaai#183): the app starts it from here by this name, and it
                                          starts the helper beside it with a clean environment
            PuddleJumper.Elevated.Helper.exe           the elevated helper, with .NET inside
            snowflake\sgc-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS

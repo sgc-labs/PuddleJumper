@@ -15,10 +15,10 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's settings, as plain choices (issues #171 and #230): switches and number boxes in cards, no sentence on show (each is behind the small "i" of
+/// Puddle Jumper's settings, as plain choices (issues #34 and #24): switches and number boxes in cards, no sentence on show (each is behind the small "i" of
 /// its setting), and removing sharing, or removing Puddle Jumper, in a section of their own. Saving and removing go through the elevated helper (Windows asks
 /// for permission first), with the progress window up. What needs the person's eye (a number that is wrong, a refusal, an update while it was open, sharing that
-/// can be updated) is said in a strip above the footer, outside the scrolling part, and announced to a screen reader (issue #224).
+/// can be updated) is said in a strip above the footer, outside the scrolling part, and announced to a screen reader (issue sgc-labs/Chappaai#224).
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -30,7 +30,7 @@ public partial class SettingsWindow : Window
     private GeoIpReport? _report;
 
     /// <summary>
-    /// Whether the first look at the country lists has been shown (issue #245). Until then the row is filled in silently: what a screen reader finds as the window opens is
+    /// Whether the first look at the country lists has been shown (issue sgc-labs/Chappaai#245). Until then the row is filled in silently: what a screen reader finds as the window opens is
     /// not a change, so it is read with the window rather than announced over it. Every later look (after the list is added or updated) is a change and is announced.
     /// </summary>
     private bool _countriesShown;
@@ -64,7 +64,7 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
         AutomationProperties.SetHelpText(ALimitSpeed, "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
         ASpeedUnknown.Text = SpeedUnknownText;
-        // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue #253)
+        // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue sgc-labs/Chappaai#253)
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -81,13 +81,13 @@ public partial class SettingsWindow : Window
         ALogsNote.Text = LogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
         ASpeedGuide.Text = SpeedGuideText;
-        // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue #224).
+        // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue sgc-labs/Chappaai#224).
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, AKeepLogs })
         {
             choice.Checked += (_, _) => Sync();
             choice.Unchecked += (_, _) => Sync();
         }
-        // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (#260).
+        // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
@@ -135,7 +135,7 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
-    /// Settings does not close under its own question (issue #311): the question is a window that belongs to it, and a question left without the window it was asked in
+    /// Settings does not close under its own question (issue sgc-labs/Chappaai#311): the question is a window that belongs to it, and a question left without the window it was asked in
     /// is never answered, so the main window would wait for Settings for good. The question is answered first, and Settings can be closed after that.
     /// </summary>
     /// <param name="e">What the closing may be stopped with.</param>
@@ -345,12 +345,12 @@ public partial class SettingsWindow : Window
         AProblem.Text = string.Empty;
     }
 
-    /// <summary>Said when Windows' permission prompt is declined, or could not be shown: nothing was done (issue #224; before, the window said nothing at all).</summary>
+    /// <summary>Said when Windows' permission prompt is declined, or could not be shown: nothing was done (issue sgc-labs/Chappaai#224; before, the window said nothing at all).</summary>
     internal const string PermissionNotGiven = "Windows did not get your permission, so nothing was changed.";
 
     /// <summary>
     /// How long the sentence above stays up, whatever is edited, so a screen reader has been told it (it is announced when it is said, and a line that is gone before the reader fetches it
-    /// is heard as nothing). Edits made after that clear it: what it says is about the form as it was when Windows was asked (#260).
+    /// is heard as nothing). Edits made after that clear it: what it says is about the form as it was when Windows was asked (sgc-labs/Chappaai#260).
     /// </summary>
     internal static readonly TimeSpan PermissionSentenceHold = TimeSpan.FromSeconds(3);
 
@@ -361,7 +361,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// A box or a switch was edited: the sentence that Windows did not get permission goes, once it has been up for <see cref="PermissionSentenceHold"/>. An edit made inside the hold
-    /// does not leave it up for good: it goes when the hold is over (the person who ticks one switch and stops would otherwise see it for ever, #260). Any other line stays.
+    /// does not leave it up for good: it goes when the hold is over (the person who ticks one switch and stops would otherwise see it for ever, sgc-labs/Chappaai#260). Any other line stays.
     /// </summary>
     private void PermissionSentenceIsOld()
     {
@@ -415,7 +415,7 @@ public partial class SettingsWindow : Window
         else { Say(ElevatedProgressModel.FailureLine(outcome.Result), isProblem: true); }
     }
 
-    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue #225); a test swaps it for a fake.</summary>
+    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue sgc-labs/Chappaai#225); a test swaps it for a fake.</summary>
     internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
 
     /// <summary>What the button for the new version does: opens the installed copy and ends this one; a test swaps it.</summary>
@@ -467,7 +467,7 @@ public partial class SettingsWindow : Window
         return replaced;
     }
 
-    /// <summary>Looks at the sharing program in use and offers its update when it is not the one that comes with this version (issue #233).</summary>
+    /// <summary>Looks at the sharing program in use and offers its update when it is not the one that comes with this version (issue sgc-labs/Chappaai#233).</summary>
     internal async Task CheckSharingAsync()
     {
         SharingProgramState state;
@@ -486,7 +486,7 @@ public partial class SettingsWindow : Window
 
     private void LimitStrips() => AStrips.MaxHeight = double.IsInfinity(MaxHeight) ? double.PositiveInfinity : Math.Max(96, MaxHeight * StripsShare);
 
-    /// <summary>Said above the footer once an update finished and a second look found the program in use is the one that comes with this version (issue #252 review: it finished silently).</summary>
+    /// <summary>Said above the footer once an update finished and a second look found the program in use is the one that comes with this version (issue sgc-labs/Chappaai#252 review: it finished silently).</summary>
     internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
@@ -508,7 +508,7 @@ public partial class SettingsWindow : Window
         {
             bool repair = state == SharingProgramState.NeedsRepair;
             string text = repair ? SharingRepairText : SharingUpdateText;
-            // what the window opens with is read with it, not announced over it (as the country lists are, issue #245); a change after that is a change and is announced
+            // what the window opens with is read with it, not announced over it (as the country lists are, issue sgc-labs/Chappaai#245); a change after that is a change and is announced
             if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
             else { AUpdateText.Text = text; }
             AutomationProperties.SetHelpText(AUpdateNow, repair ? MainWindow.SharingRepairHelp : MainWindow.SharingUpdateHelp);   // the same words as the main window's button, so a repair is not described as an update
@@ -579,7 +579,7 @@ public partial class SettingsWindow : Window
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (#286)
+            _form.DeleteKept = Confirm(DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
@@ -712,7 +712,7 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// What the row of country counts shows ("On", "Off", "Checking…" or "Could not check") and, for a screen reader, the whole sentence ("Country counts are on"), which is
-    /// told again whenever it changes after the window has opened (the first look is read with the window, not announced: issue #245).
+    /// told again whenever it changes after the window has opened (the first look is read with the window, not announced: issue sgc-labs/Chappaai#245).
     /// </summary>
     internal string CountryHeadline => AutomationProperties.GetName(ACountryState);
 
@@ -731,12 +731,12 @@ public partial class SettingsWindow : Window
 
     /// <summary>
     /// What the speed limit is, in plain words: what a megabit is, that it is a Windows rule for the proxy's own program (so the rest of the
-    /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #125).
+    /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #38).
     /// </summary>
     internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for Puddle Jumper's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything Puddle Jumper sends, so treat it as a guide.";
 
     /// <summary>
-    /// What the logs are, what is lost with them off and what is not (issue #202). Said only as true as the code: the proxy's log and its record of crashes
+    /// What the logs are, what is lost with them off and what is not (issue sgc-labs/Chappaai#202). Said only as true as the code: the proxy's log and its record of crashes
     /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
     /// monthly limit counts from, are kept either way.
     /// </summary>
@@ -746,7 +746,7 @@ public partial class SettingsWindow : Window
     internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
 
     /// <summary>
-    /// The same, asked when Save is pressed with logs turned off: both answers go on to save, so it says that turning logs off is saved either way (#286; before, only the "Keep what is there" button said
+    /// The same, asked when Save is pressed with logs turned off: both answers go on to save, so it says that turning logs off is saved either way (sgc-labs/Chappaai#286; before, only the "Keep what is there" button said
     /// that the other changes are saved, and turning logs off is not an other one).
     /// </summary>
     internal const string DeleteLogsWhenSavingQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Turning logs off is saved either way. Windows asks for your permission with the save.";

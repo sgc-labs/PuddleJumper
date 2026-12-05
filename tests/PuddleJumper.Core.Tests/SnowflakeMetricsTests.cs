@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The Snowflake host's metrics page as a reading, and the sentence each state gets (issue #169).</summary>
+/// <summary>The Snowflake host's metrics page as a reading, and the sentence each state gets (issue #36).</summary>
 public sealed class SnowflakeMetricsTests : IDisposable
 {
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
@@ -197,7 +197,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
 
     private const string StricterRouter = "Some home routers are strict about connections from outside, so only some people can reach this PC. You still help people, just fewer. This is normal, not a fault.";
 
-    // A stricter router is a limit, not a fault (#220): a calm note in the good state, never amber, and there whether or not someone is connected
+    // A stricter router is a limit, not a fault (sgc-labs/Chappaai#220): a calm note in the good state, never amber, and there whether or not someone is connected
     // (it used to be said only while nobody was, so it vanished when the first person connected).
     [Theory]
     [InlineData("moderate", 0)]
@@ -218,7 +218,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("not a fault", s.More, StringComparison.Ordinal);   // what is limited, and that it is normal
     }
 
-    // #295: the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
+    // sgc-labs/Chappaai#295: the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
     [Theory]
     [InlineData("open", 0)]
     [InlineData("moderate", 0)]
@@ -293,7 +293,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerWhilePeopleAreConnected()
     {
-        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (#220).
+        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (sgc-labs/Chappaai#220).
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
         Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
@@ -302,7 +302,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NoLineSaysWhichProgramVersionIsRunning()
     {
-        // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name (#220). Puddle Jumper's version is in About.
+        // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name (sgc-labs/Chappaai#220). Puddle Jumper's version is in About.
         // That line was built by the window (removed in 096c589), never by the summary, so this guards only the summary's own words; the window's guard is in PuddleJumperWindowTests.
         foreach (string state in new[] { "starting", "running", "paused_user", "off", "error" })
         {

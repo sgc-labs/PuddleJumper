@@ -152,7 +152,7 @@ public sealed class SnowflakeRemoveTests
         Assert.Empty(pc.Log);
     }
 
-    // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (#229)
+    // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (sgc-labs/Chappaai#229)
 
     /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
     private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Midway\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";
@@ -190,7 +190,7 @@ public sealed class SnowflakeRemoveTests
     [InlineData(OldMarker, "STOPPED")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\nset up=2026-12-04 00:00 UTC by Midway\r\n", "RUNNING")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n", "RUNNING")]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 00:00 UTC by Chappa'ai\r\n", "RUNNING")]   // #318: the same app under its new name
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 00:00 UTC by Chappa'ai\r\n", "RUNNING")]   // sgc-labs/Chappaai#318: the same app under its new name
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n", "RUNNING")]
     public async Task TheInstallersRemovalLeavesAProxyThatIsNotProvedToBePuddleJumpersExactlyAsItIsAndTheButtonThatAsksStillRemovesIt(string marker, string state)
     {

@@ -183,7 +183,7 @@ public sealed class SnowflakeSettingsFormTests
         f.LimitMonth = false;   // off: the 0 behind it no longer matters
         Assert.Null(f.Problem);
         f.MonthStartsOnDay = 29;
-        Assert.Null(f.Problem);   // nor does a day in its greyed-out box (#181, item 25): the person cannot edit it, so it cannot block Save
+        Assert.Null(f.Problem);   // nor does a day in its greyed-out box (#32, item 25): the person cannot edit it, so it cannot block Save
         f.MonthStartsOnDay = 0;
         Assert.Null(f.Problem);
         f.LimitMonth = true;      // on: the box can be edited, so it is checked

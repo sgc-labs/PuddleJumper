@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the review of the elevated path (issue #165) closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
+/// <summary>What the review of the elevated path (issue sgc-labs/Chappaai#165) closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
 public sealed class ElevatedHelperHardeningTests
 {
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";

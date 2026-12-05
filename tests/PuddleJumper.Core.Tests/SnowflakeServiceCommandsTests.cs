@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The sc.exe command lines a Snowflake proxy's service needs, and the readers for what sc.exe prints (issue #125).</summary>
+/// <summary>The sc.exe command lines a Snowflake proxy's service needs, and the readers for what sc.exe prints (issue #38).</summary>
 public sealed class SnowflakeServiceCommandsTests
 {
     [Fact]
@@ -78,7 +78,7 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.False(r.Said(SnowflakeService.MarkedForDeletion));
     }
 
-    // ---- an sc.exe another program ended early (#291): it chose the exit code, and sc.exe printed nothing
+    // ---- an sc.exe another program ended early (sgc-labs/Chappaai#291): it chose the exit code, and sc.exe printed nothing
 
     [Fact]
     public void ASuccessThatPrintedNothingIsNotASuccess()
@@ -129,7 +129,7 @@ public sealed class SnowflakeServiceCommandsTests
     public void ASuccessIsNotBelievedWhenScExePrintedAFailureNumber(string output, bool ok) =>
         Assert.Equal(ok, new ScResult(0, output).Ok);
 
-    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (#291)
+    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (sgc-labs/Chappaai#291)
 
     private static readonly string[] Letters = ["\u00C4", "\u0416", "\u0391", "\u30A2"];   // A-umlaut, Zhe, Alpha, katakana A: none is ASCII
 

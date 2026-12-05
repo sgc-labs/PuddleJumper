@@ -15,8 +15,8 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Bigger text (150 and 225 percent), on screens at 100, 150 and 200 percent scaling (issue #191): no window clips anything, whatever the
-/// combination; the main window's footer wraps at its narrowest with labels far longer than ours; and the program says it is per-monitor DPI aware (one shared manifest, #195).
+/// Bigger text (150 and 225 percent), on screens at 100, 150 and 200 percent scaling (issue #27): no window clips anything, whatever the
+/// combination; the main window's footer wraps at its narrowest with labels far longer than ours; and the program says it is per-monitor DPI aware (one shared manifest, sgc-labs/Chappaai#195).
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class TextScaleLayoutTests
@@ -89,7 +89,7 @@ public sealed class TextScaleLayoutTests
         VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, theme);
         // the screen is made up (a work area that holds the place the window is shown at), and the window is held to it by the rule that holds it in the app; a MaxHeight set here to the screen's
-        // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it (#314)
+        // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it (sgc-labs/Chappaai#314)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, workWidth, workHeight));
         Looks.ShowOutOfSight(w);
         Size client = Frame(w).RenderSize;
@@ -215,7 +215,7 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(progress, where + "Progress", scale, theme, workWidth, workHeight);
             progress.Close();
 
-            // the family's look (issue #230): About with its small print open, and the progress window in its other stages
+            // the family's look (issue #24): About with its small print open, and the progress window in its other stages
             PjAbout openAbout = new(_ => null, Path.GetTempPath(), () => true);
             openAbout.ASmallPrint.IsExpanded = true;
             CheckNothingClipped(openAbout, where + "About, small print open", scale, theme, workWidth, workHeight);

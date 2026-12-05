@@ -90,7 +90,7 @@ internal sealed record TrayParts(
     Func<DateTimeOffset>? Now = null,
     Func<CancellationToken, Task<ControlResult>>? Probe = null)
 {
-    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers: the pace the window asks at (#282).</summary>
+    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers: the pace the window asks at (sgc-labs/Chappaai#282).</summary>
     internal static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
 
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
@@ -134,7 +134,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private readonly IDisposable _following;
     private Action<TrayCommand> _choose = _ => { };
 
-    /// <summary>Wires the icon's click and the menu about to open, and has the menu follow Windows' light, dark and high contrast looks while the app runs (#309).</summary>
+    /// <summary>Wires the icon's click and the menu about to open, and has the menu follow Windows' light, dark and high contrast looks while the app runs (sgc-labs/Chappaai#309).</summary>
     internal ShellTrayIcon()
     {
         _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
@@ -166,10 +166,10 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal int Restyles { get; private set; }
 
     /// <summary>
-    /// Makes the menu we hold look its colours up again (#309). A menu lives in a popup of its own, outside every window, so the application's swap of the colour set (which
+    /// Makes the menu we hold look its colours up again (sgc-labs/Chappaai#309). A menu lives in a popup of its own, outside every window, so the application's swap of the colour set (which
     /// tells each open window) never reaches it, and it kept the colours of the set it was first opened in. Neither a change to its resources nor an invalidation reaches the
     /// brushes its template names, so its styles are put on again: that makes each template, and the brushes in it, anew from the set that is in. The menu stays the same
-    /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (#325): Windows reports many settings
+    /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (sgc-labs/Chappaai#325): Windows reports many settings
     /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. "Moved" includes the application's token dictionary being replaced: the
     /// application reloads it on its own schedule (a late colour update included), and what the menu was last drawn from is then not what the application holds. So after each report it
     /// is looked at once more when the application has settled, whether or not the follower tells it again.
@@ -297,7 +297,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
             if (shown.IsOpen && !force)
             {
                 // The entries changed while the person has the menu open (the first reading, a second or so after the app starts, changes them from "checking" to what the state offers).
-                // Swapping the menu then took it from under them: it is kept as it is, and the newest entries are put in when it closes (#312).
+                // Swapping the menu then took it from under them: it is kept as it is, and the newest entries are put in when it closes (sgc-labs/Chappaai#312).
                 _waiting = items;
                 shown.Closed -= OnShownClosed;
                 shown.Closed += OnShownClosed;

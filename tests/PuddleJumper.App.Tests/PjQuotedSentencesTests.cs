@@ -10,7 +10,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What the documents put in quotation marks is what Puddle Jumper says (#235, #220). The release plan told a person to look for "Ready" and "Puddle Jumper is helping N people right now", and the
+/// What the documents put in quotation marks is what Puddle Jumper says (sgc-labs/Chappaai#235, sgc-labs/Chappaai#220). The release plan told a person to look for "Ready" and "Puddle Jumper is helping N people right now", and the
 /// facts file quoted two network sentences, long after the app's words had changed; <see cref="PjProseNamesTests"/> holds the names of buttons only, so nothing noticed. Here every quoted text in
 /// <see cref="Documents"/> must be a sentence the program gives now (read from its constants and from the summaries it builds for every state), a name it shows (<see cref="PjUiNames"/>), or one of
 /// the few texts in <see cref="NotTheApps"/>, each listed with whose words it is. A document that quotes an old sentence, or a sentence that is changed in the code, fails.
@@ -298,7 +298,7 @@ public sealed class PjQuotedSentencesTests
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 
-    /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (#295) follows it.</summary>
+    /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (sgc-labs/Chappaai#295) follows it.</summary>
     private static string Network(SnowflakeSummary s)
     {
         Assert.EndsWith(" " + SnowflakeSummary.VpnMore, s.More, StringComparison.Ordinal);
@@ -444,7 +444,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void NoneOfTheseDocumentsCallsTheRecordASupportReport()
     {
-        // the name scan reads marked names only; "save a support report from About" was in plain words (#277)
+        // the name scan reads marked names only; "save a support report from About" was in plain words (sgc-labs/Chappaai#277)
         foreach (string d in Documents().Append("src/PuddleJumper.App/README.md").Append("docs/packaging-puddle-jumper.md"))
         {
             Assert.DoesNotContain("support report", File.ReadAllText(Repo.File(d)), StringComparison.OrdinalIgnoreCase);

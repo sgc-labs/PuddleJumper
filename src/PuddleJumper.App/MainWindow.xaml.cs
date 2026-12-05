@@ -16,7 +16,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The main window (issues #169 and #230): one statement on what Puddle Jumper is doing with, at most, one short line, the people helped and the data that
+/// The main window (issues #36 and #24): one statement on what Puddle Jumper is doing with, at most, one short line, the people helped and the data that
 /// passed through, and everything that explains behind a closed Learn more; the one action the state offers is in the footer. It asks the local proxy
 /// every few seconds while it is on screen, and not at all while it is minimised or hidden.
 /// </summary>
@@ -197,7 +197,7 @@ public partial class MainWindow : Window
     /// <param name="summary">What it is doing.</param>
     /// <param name="line">The line under the headline: the summary's own, or what a button press just came to.</param>
     /// <param name="quiet">True when only the line goes back to what the state says: a screen reader is not told again.</param>
-    /// <param name="why">What a note says behind Learn more, before the state's own: the whole reason a run of the helper did not finish (#259), or nothing.</param>
+    /// <param name="why">What a note says behind Learn more, before the state's own: the whole reason a run of the helper did not finish (sgc-labs/Chappaai#259), or nothing.</param>
     private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false, string why = "")
     {
         AHero.Level = summary.Level;
@@ -264,7 +264,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         ProxyView? before = _shown;
         bool pressing = action == ControlAction.Start;
-        // Starting up from the press itself (#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
+        // Starting up from the press itself (sgc-labs/Chappaai#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
         if (pressing) { ApplyView(_status.NoteStartPressed(Clock())); }
         try
         {
@@ -333,7 +333,7 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            NoteFailedBefore(helper);   // never an unhandled exception from a button (#259)
+            NoteFailedBefore(helper);   // never an unhandled exception from a button (sgc-labs/Chappaai#259)
         }
         finally
         {
@@ -386,7 +386,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue #225); a test swaps it for a fake.</summary>
+    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue sgc-labs/Chappaai#225); a test swaps it for a fake.</summary>
     internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
 
     /// <summary>Asks, in an app window, whether to open the new version (the one button that fixes it); true for yes. A test swaps it.</summary>
@@ -596,7 +596,7 @@ public partial class MainWindow : Window
     /// <summary>Shows a window and waits until it is closed; a test swaps it for one that does not block.</summary>
     internal Func<Window, bool?> ShowModal { get; set; } = window =>
     {
-        using (ModalOwner.Hold(window.Owner)) { return window.ShowDialog(); }   // the window under it is off while it is up (issue #311)
+        using (ModalOwner.Hold(window.Owner)) { return window.ShowDialog(); }   // the window under it is off while it is up (issue sgc-labs/Chappaai#311)
     };
 
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
@@ -606,7 +606,7 @@ public partial class MainWindow : Window
     {
         SettingsWindow window = NewSettingsWindow(current, speed);
         window.Owner = this;
-        window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue #311)
+        window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue sgc-labs/Chappaai#311)
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;
     }
@@ -661,7 +661,7 @@ public partial class MainWindow : Window
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
 
     /// <summary>
-    /// Says in the status line how a run of the helper ended, so that something is still there after the progress window is closed (#259): nothing when it
+    /// Says in the status line how a run of the helper ended, so that something is still there after the progress window is closed (sgc-labs/Chappaai#259): nothing when it
     /// worked, that nothing was changed when the person said no, and, when it did not finish, the helper's reason if that is a line (eight words or fewer),
     /// else "It did not finish" with what is true of the PC. The whole reason, whatever its length, is on the progress window, where it can be read at leisure.
     /// </summary>
@@ -797,7 +797,7 @@ public partial class MainWindow : Window
         _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
     }
 
-    // ---- a newer sharing program waits (#289): said on the main window, with its one button, not only inside Settings ----
+    // ---- a newer sharing program waits (sgc-labs/Chappaai#289): said on the main window, with its one button, not only inside Settings ----
 
     /// <summary>The button's words, and the question's yes.</summary>
     internal const string UpdateButton = "Update sharing";

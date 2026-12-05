@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Puddle Jumper's elevated helper (issue #165): a console-less program the app starts with Windows' administrator prompt.
+  <!-- Puddle Jumper's elevated helper (issue sgc-labs/Chappaai#165): a console-less program the app starts with Windows' administrator prompt.
        It shows nothing; it talks to the app over a pipe only that person and SYSTEM can open. Everything it shares with the other
        apps' helpers is in the shared library's src\Sgc.Elevated.props. -->
   <Import Project="$(SgcRoot)src\Sgc.Elevated.props" />

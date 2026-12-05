@@ -3,7 +3,7 @@
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// Where the proxy's connections came from (issue #184): reading the proxy library's own per-country counter off the host's page, the country names,
+/// Where the proxy's connections came from (issue #30): reading the proxy library's own per-country counter off the host's page, the country names,
 /// and the one sentence the main window shows. The line format is the one the host's own Go test asserts (<c>snowflake\host\metrics_test.go</c>:
 /// <c>tor_snowflake_proxy_connections_total{country="??"} 1</c>); a page of the host's own page code with real countries is read in <c>HostGoldenPageTests</c> (no live run on the network was captured).
 /// </summary>

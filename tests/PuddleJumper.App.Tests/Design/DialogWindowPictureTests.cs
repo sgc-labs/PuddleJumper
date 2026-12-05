@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
 /// The setup notice and the confirmation questions as the real windows draw them (not the mock-ups), so the pictures can be compared with
-/// <c>docs/design/dialogs-*.png</c> (issue #230). Set <c>PJ_DESIGN_OUT</c> to a folder to write <c>real-setup-notice-*.png</c> and <c>real-confirm-*.png</c>; without it the
+/// <c>docs/design/dialogs-*.png</c> (issue #24). Set <c>PJ_DESIGN_OUT</c> to a folder to write <c>real-setup-notice-*.png</c> and <c>real-confirm-*.png</c>; without it the
 /// tests only check that the windows draw in every set, the high contrast one with Windows' own colours stood in.
 /// </summary>
 public sealed class DialogWindowPictureTests

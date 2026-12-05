@@ -7,7 +7,7 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// "Save a record for troubleshooting" (issues #180, #252): the record of what the app's elevated helper did, made from the helper's masked log, written to
+/// "Save a record for troubleshooting" (issues sgc-labs/Chappaai#180, sgc-labs/Chappaai#252): the record of what the app's elevated helper did, made from the helper's masked log, written to
 /// a file the person chooses. It was called a "support report", which read like a request for help or a self test; it is a text file to give to someone who
 /// is helping. Nothing here needs administrator approval: the log is readable by every account (it holds only words from a fixed list), and it is read only
 /// when the folder it is in can be changed by administrators alone. Nothing is sent anywhere.
@@ -23,7 +23,7 @@ internal static class SupportReportFile
     /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
     internal const string NothingYet = "Puddle Jumper has not recorded anything yet.";
 
-    /// <summary>Said instead when there is nothing recorded because the person turned logs off in Settings (issue #202): it says why and where to change it.</summary>
+    /// <summary>Said instead when there is nothing recorded because the person turned logs off in Settings (issue sgc-labs/Chappaai#202): it says why and where to change it.</summary>
     internal const string NothingBecauseOff = "Logs are turned off in Settings, so Puddle Jumper has recorded nothing. Turn them on there to have a record next time.";
 
     /// <summary>Said when the file was written. True to the record: it says what was done and when (<see cref="SupportReport"/>), and holds nothing else of the PC. Nothing was sent.</summary>

@@ -12,7 +12,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-// Issue #311: a question over Settings (or over the main window) holds the window under it. Windows disables the window under a dialog, but UI Automation still reported its buttons
+// Issue sgc-labs/Chappaai#311: a question over Settings (or over the main window) holds the window under it. Windows disables the window under a dialog, but UI Automation still reported its buttons
 // as enabled and pressed them: Settings' Cancel pressed under its own question closed Settings, the question was left without a window and never answered, and the main window then never
 // opened Settings again. Same probe and same way of making the window as the rest of SettingsWindowTests; the questions are the real ones, and a person's press is done the way a screen reader does it.
 public sealed partial class SettingsWindowTests
@@ -233,7 +233,7 @@ public sealed partial class SettingsWindowTests
         main.Close();
     });
 
-    // Issue #325: every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
+    // Issue sgc-labs/Chappaai#325: every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
     // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
     [Fact]
     public void SettingsIsSwitchedOffForAScreenReaderTooWhileAboutIsShownOverTheMainWindowAndEverythingIsGivenBackAfter() => Sta.Run(() =>
@@ -370,7 +370,7 @@ public sealed partial class SettingsWindowTests
         return (main, mainContent, settings, settingsContent);
     }
 
-    // Issue #325 review: giving the keyboard back is done in the window the question was asked from only. A control's Focus() brings its window forward, so doing it for every window made the
+    // Issue sgc-labs/Chappaai#325 review: giving the keyboard back is done in the window the question was asked from only. A control's Focus() brings its window forward, so doing it for every window made the
     // main window take the front for a moment (a screen reader announced it) each time a question or About closed over Settings.
     [Fact]
     public void GivingTheWindowsBackNeverBringsAnotherWindowForwardWhileTheOneTheQuestionWasAskedFromKeepsItsKeyboard() => Sta.Run(() =>
@@ -401,7 +401,7 @@ public sealed partial class SettingsWindowTests
         finally { settings.Close(); main.Close(); }
     });
 
-    // Issue #325 review: one window failing to come back (a handler of its own throws) must not leave the others, the owner above all, switched off for good.
+    // Issue sgc-labs/Chappaai#325 review: one window failing to come back (a handler of its own throws) must not leave the others, the owner above all, switched off for good.
     [Fact]
     public void AWindowThatFailsToComeBackDoesNotKeepTheOthersSwitchedOffAndTheFailureIsStillToldAndAHoldThatFailsPartWayIsUndone() => Sta.Run(() =>
     {

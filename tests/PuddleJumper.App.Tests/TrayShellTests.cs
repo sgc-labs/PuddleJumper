@@ -15,7 +15,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="AppShell"/> that can be tried without touching the real tray (issue #170).</summary>
+/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="AppShell"/> that can be tried without touching the real tray (issue #35).</summary>
 public sealed class TrayShellTests
 {
     private static Delegate[] ParameterListeners()
@@ -161,7 +161,7 @@ public sealed class TrayShellTests
     [Fact]
     public void AMenuThatIsOpenIsNotSwappedWhenTheEntriesChangeAndTheNewestEntriesAreInWhenItCloses() => Sta.Run(() =>
     {
-        // The first reading comes a moment after the app starts and changes "checking"'s entries to the state's: a swap while the person has the menu open took it from under them (#312).
+        // The first reading comes a moment after the app starts and changes "checking"'s entries to the state's: a swap while the person has the menu open took it from under them (sgc-labs/Chappaai#312).
         using ShellTrayIcon icon = new();
         List<TrayCommand> chosen = [];
         icon.SetMenu([new TrayMenuItem("One", TrayCommand.Open)], _ => { });
@@ -196,7 +196,7 @@ public sealed class TrayShellTests
     [Fact]
     public void IfAnOpenMenusClosingWasNeverToldTheNextRightClickPutsTheNewestEntriesInBeforeItOpens() => Sta.Run(() =>
     {
-        // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good (#312)
+        // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good (sgc-labs/Chappaai#312)
         using ShellTrayIcon icon = new();
         List<TrayCommand> chosen = [];
         icon.SetMenu([new TrayMenuItem("One", TrayCommand.Open)], _ => { });

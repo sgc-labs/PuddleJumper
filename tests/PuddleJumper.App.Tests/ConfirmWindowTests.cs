@@ -11,7 +11,7 @@ using PjConfirm = PuddleJumper.App.ConfirmWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The question Puddle Jumper asks in a window of its own, in place of Windows' message box (issue #196).</summary>
+/// <summary>The question Puddle Jumper asks in a window of its own, in place of Windows' message box (issue sgc-labs/Chappaai#196).</summary>
 public sealed class ConfirmWindowTests
 {
     private static void Click(ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
@@ -275,7 +275,7 @@ public sealed class ConfirmWindowTests
             Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
             Assert.Contains("its own files and totals are deleted, not yours", app.Line, StringComparison.Ordinal);
         }
-        // #293: "its files" could be read as the person's own files; the line says whose (the removal deletes the service, its record of what happens, its speed limit
+        // #12: "its files" could be read as the person's own files; the line says whose (the removal deletes the service, its record of what happens, its speed limit
         // and its own folder, SnowflakeRemove, and the app's own install folder: nothing of the person's)
         Assert.Contains("its own files and totals are deleted, not yours", remove.Line, StringComparison.Ordinal);
 
@@ -290,7 +290,7 @@ public sealed class ConfirmWindowTests
         Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
         Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
         Assert.DoesNotContain("either way", logs.Line, StringComparison.Ordinal);       // the button does not save when it is answered no: it must not say that logs are turned off either way
-        // #286: Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
+        // sgc-labs/Chappaai#286: Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
         ConfirmCopy turnsOff = ConfirmCopy.Known(SettingsWindow.DeleteLogsWhenSavingQuestion, ConfirmCopy.KeepWhatIsThere) ?? throw new InvalidOperationException();
         Assert.Equal("Delete the logs?", turnsOff.Question);
         Assert.Equal(ConfirmCopy.KeepWhatIsThere, turnsOff.No);

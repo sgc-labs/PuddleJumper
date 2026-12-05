@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the elevated helper's loop refuses, and how it behaves when the app misbehaves or goes away (docs/elevated-helper.md, the security review of #165).</summary>
+/// <summary>What the elevated helper's loop refuses, and how it behaves when the app misbehaves or goes away (docs/elevated-helper.md, the security review of sgc-labs/Chappaai#165).</summary>
 public sealed class ElevatedHostSafetyTests
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(45);   // a wait that succeeds returns at once; this is only how long a loaded build machine may take before it counts as stuck

@@ -6,10 +6,10 @@ namespace PuddleJumper.Elevated;
 
 /// <summary>
 /// Puddle Jumper's elevated helper. An installed app starts the elevated launcher, <c>PuddleJumper.Elevated.exe --pipe &lt;name&gt; --op &lt;operation&gt;</c>,
-/// which starts this program as <c>PuddleJumper.Elevated.Helper.exe</c> with the same arguments (src\Sgc.Launcher, issue #183). The shared Main
+/// which starts this program as <c>PuddleJumper.Elevated.Helper.exe</c> with the same arguments (src\Sgc.Launcher, issue sgc-labs/Chappaai#183). The shared Main
 /// does the checks and the talking; this supplies Puddle Jumper's allowlist, the operations in <see cref="SnowflakeOperations"/> (set up,
 /// change the settings of, and remove a Snowflake proxy). Any other request is refused. The one other way in is
-/// <c>--remove-for-uninstall</c>, which Windows Installer starts as the system when Puddle Jumper is removed (issue #222); it runs
+/// <c>--remove-for-uninstall</c>, which Windows Installer starts as the system when Puddle Jumper is removed (issue sgc-labs/Chappaai#222); it runs
 /// <see cref="SnowflakeOperations.UninstallRemoval"/> and is refused unless it is the installed copy run as the system or an elevated administrator.
 /// </summary>
 internal static class Program

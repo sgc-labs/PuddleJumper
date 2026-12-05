@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Sync-Shared.ps1 - the files this repository keeps a copy of, whose master is the shared library's (the git submodule lib\sgc-shared; docs/repo-split-plan.md, #208).
+# Sync-Shared.ps1 - the files this repository keeps a copy of, whose master is the shared library's (the git submodule lib\sgc-shared; docs/repo-split-plan.md, sgc-labs/Chappaai#208).
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Sync-Shared.ps1            # check: exit 1, naming each copy that is not the library's
 #   powershell -NoProfile -ExecutionPolicy Bypass -File tools\Sync-Shared.ps1 -Update    # copies the library's over them
 # Compared byte for byte once line ends are made alike (Git may check a file out with either). CI runs the check, so a copy that has drifted fails the build.

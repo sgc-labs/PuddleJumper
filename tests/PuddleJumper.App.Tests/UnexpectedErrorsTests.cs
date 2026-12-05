@@ -9,7 +9,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The last-resort guard (issue #207): an error nobody expected in a timer's callback or an async poll is caught, counted and said
+/// The last-resort guard (issue sgc-labs/Chappaai#207): an error nobody expected in a timer's callback or an async poll is caught, counted and said
 /// once an hour in plain words, the dispatcher carries on, and the error's own text reaches nothing. Run on real dispatcher threads
 /// and with no real tray; the guard is installed only by the running app, so these tests build their own.
 /// </summary>

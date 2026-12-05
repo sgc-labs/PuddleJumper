@@ -11,7 +11,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall (issue #172),
+/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall (issue #33),
 /// as assets\logo-pj\build-animated.ps1 moves it in the README's lockup.
 /// </summary>
 /// <remarks>
@@ -119,7 +119,7 @@ public sealed class PuddleJumperMark
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
         // In high contrast the dark tile would have no edge on the window's colour, so the rim is drawn in the text colour: one pixel at the
-        // About window's size (issue #197). The mark itself and the tile's fill are left as they are.
+        // About window's size (issue sgc-labs/Chappaai#197). The mark itself and the tile's fill are left as they are.
         // (A reference to Windows' text colour, not the brush itself: Windows changing from one high contrast theme to another makes WPF a new brush, and a rim holding the old
         // one stayed the first theme's colour, white on the second theme's white window.)
         if (Contrast.IsHigh) { rim.SetResourceReference(Shape.StrokeProperty, SystemColors.WindowTextBrushKey); }
@@ -228,7 +228,7 @@ public sealed class PuddleJumperMark
     /// <summary>
     /// Shows or hides the moving mark: it moves only while it is on screen. Shown, the storyboard begins, where it was stopped if it
     /// ran before; hidden, it is stopped and released. Not paused: WPF keeps working every frame for a paused storyboard (issue
-    /// #136). Does nothing for the still mark.
+    /// sgc-labs/Chappaai#136). Does nothing for the still mark.
     /// </summary>
     public void SetShown(bool shown)
     {

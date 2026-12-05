@@ -11,7 +11,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The button beside a refusal for a folder the person can change (issue #186): the installed copy when there is one, otherwise the download page,
+/// The button beside a refusal for a folder the person can change (issue sgc-labs/Chappaai#186): the installed copy when there is one, otherwise the download page,
 /// what pressing it does, and that the progress window shows it. Nothing here starts a program, opens a browser or looks at the real Program Files.
 /// </summary>
 public sealed class RefusalFixesTests : IDisposable
@@ -168,7 +168,7 @@ public sealed class RefusalFixesTests : IDisposable
         bool closed = false;
         w.Closed += (_, _) => closed = true;
         w.End(new ElevatedResult(false, ElevatedLauncher.NotProtected, Undone: true), fix, f => acted = f);
-        Assert.Equal("Nothing was changed. Install the app with its installer first.", w.ASay.Text);   // 33 words: the short line, with what to do, is on show, and the whole of it behind Learn more (#276)
+        Assert.Equal("Nothing was changed. Install the app with its installer first.", w.ASay.Text);   // 33 words: the short line, with what to do, is on show, and the whole of it behind Learn more (#17)
         Assert.Equal(ElevatedLauncher.NotProtected, w.AWhy.Text);
         Assert.Equal(Visibility.Visible, w.AMore.Visibility);
         Assert.Equal(Visibility.Visible, w.AFix.Visibility);
@@ -213,7 +213,7 @@ public sealed class RefusalFixesTests : IDisposable
     [Fact]
     public void ARefusalOnlyInstallingAgainFixesIsOfferedTheDownloadPage()
     {
-        // #250: "Open the download page and install Puddle Jumper again" comes with that button; the one way every button runs the helper passes it on
+        // sgc-labs/Chappaai#250: "Open the download page and install Puddle Jumper again" comes with that button; the one way every button runs the helper passes it on
         Assert.Equal(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), RefusalFixes.InstallAgain);
         string code = File.ReadAllText(Repo.File("src/PuddleJumper.App/RefusalFixes.cs"));
         Assert.Contains("installAgain: InstallAgain", code, StringComparison.Ordinal);

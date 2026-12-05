@@ -7,7 +7,7 @@ using Sgc.Core;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper is one thing to the person (issue #218): it is what shares, and "the proxy" is never a second thing in any text they read.
+/// Puddle Jumper is one thing to the person (issue sgc-labs/Chappaai#218): it is what shares, and "the proxy" is never a second thing in any text they read.
 /// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's small print,
 /// the paragraph that says what Snowflake is. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
 /// own words; these tests read only what a person reads.

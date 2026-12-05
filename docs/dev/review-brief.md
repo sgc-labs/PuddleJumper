@@ -1,6 +1,6 @@
 # Review brief for a Puddle Jumper or Sgc.Shell window change
 
-The checklist a strict reviewer works through for a change to a window, the tray or the shared look (`src\PuddleJumper.App`, `src\Sgc.Shell`, `src\PuddleJumper.Core` where a window shows it). It is distilled from the review rounds of the window redesign (#230: `fix/pj-apply-*`, `fix/pj-wave2-*`, `fix/pj-wave3-*`, `fix/pj-wave4`), where the same ten kinds of finding came back round after round. [`docs\review-checklist.md`](../review-checklist.md) is the general list for any change; this is the part that is particular to the windows. What only a real PC can show is in [`manual-checks.md`](manual-checks.md): a review that says "fine" about any of that without having run it is wrong.
+The checklist a strict reviewer works through for a change to a window, the tray or the shared look (`src\PuddleJumper.App`, `src\Sgc.Shell`, `src\PuddleJumper.Core` where a window shows it). It is distilled from the review rounds of the window redesign (#24: `fix/pj-apply-*`, `fix/pj-wave2-*`, `fix/pj-wave3-*`, `fix/pj-wave4`), where the same ten kinds of finding came back round after round. [`docs\review-checklist.md`](../review-checklist.md) is the general list for any change; this is the part that is particular to the windows. What only a real PC can show is in [`manual-checks.md`](manual-checks.md): a review that says "fine" about any of that without having run it is wrong.
 
 ## How to review
 
@@ -26,7 +26,7 @@ Words a person reads, and every "checked", "tested", "once" or "nothing was chan
 ### 3. Shared state with a side effect on the other consumer (tray and window)
 - **Check:** for anything the window and the tray both use (`ProxyStatus`, `SnowflakeSummary`, `TrayModel`): who writes it, who it surprises, what the other one shows next. A patient or eager view of one must not leak to the other; a miss is counted by the clock, not by polls (the tray asks every 30 s, the window every 5 s).
 - **How:** `ProxyStatusTests` call `Observe` with `forWindow` both ways; `TrayHostTests` check what the tray raises and shows; `PuddleJumperWindowTests` drive a window with `Clock`.
-- **Seen:** one tolerated miss ran out at the tray's second poll while a delayed-start service was still starting (`0a35b55`); the three-minute "Checking" hid Start from a person who opened the window by hand (`0570371`, #274); the tray's Switch sharing on did nothing, silently, while a press was working (`5eeff32`).
+- **Seen:** one tolerated miss ran out at the tray's second poll while a delayed-start service was still starting (`0a35b55`); the three-minute "Checking" hid Start from a person who opened the window by hand (`0570371`, sgc-labs/Chappaai#274); the tray's Switch sharing on did nothing, silently, while a press was working (`5eeff32`).
 
 ### 4. Polling and timer cost, and lifecycle when hidden, minimised or locked
 - **Check:** every timer, storyboard, subscription (`SystemParameters`, `SystemEvents`, an application-level follower) and process start: what runs when the window is hidden to the tray, minimised, covered, locked or closed; what one tick costs; that everything is let go on close.

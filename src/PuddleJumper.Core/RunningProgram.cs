@@ -48,7 +48,7 @@ public enum ProgramFileState
 }
 
 /// <summary>
-/// Notices that the program file this run started from has since been replaced by another (issue #225): an upgrade that ran while the app was open
+/// Notices that the program file this run started from has since been replaced by another (issue sgc-labs/Chappaai#225): an upgrade that ran while the app was open
 /// in somebody else's session puts a newer version where the running one was, and the running one cannot do what it was asked any more. The
 /// identity taken at the start is the file's size, its last-write time and its version; the file is replaced when its path is missing now (an
 /// upgrade replaces the whole <c>current</c> folder, and a running program can be renamed away or kept by Windows, never overwritten) or when

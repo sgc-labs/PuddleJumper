@@ -4,7 +4,7 @@
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Issue #175: Puddle Jumper keeps its logos and icon in its own folder (assets\logo-pj), so splitting the repository per app (#80) takes the folder
+/// Issue sgc-labs/Chappaai#175: Puddle Jumper keeps its logos and icon in its own folder (assets\logo-pj), so splitting the repository per app (sgc-labs/Chappaai#80) takes the folder
 /// with the app and untangles nothing. The checks are shared (<see cref="AssetOwnershipRules"/>): a project may only name its own app's folder, and every
 /// asset path of this app written anywhere in the repository (a project, a script, a workflow, a test, a document) is a path that exists.
 /// </summary>

@@ -10,7 +10,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The word budget (issue #223): the owner's complaint was that the screens explain everything all the time, so each window has a hard limit on the
+/// The word budget (issue sgc-labs/sgc-shared#4): the owner's complaint was that the screens explain everything all the time, so each window has a hard limit on the
 /// words that are on show when it opens. Whatever more needs saying is behind a closed "Learn more" or an info glyph. The limits are in
 /// docs\design\puddle-jumper-design.md; the mock-ups, which hold the exact new copy, are counted here.
 /// </summary>
@@ -124,7 +124,7 @@ public sealed class WordBudgetTests
             if (state == "not set up") { w.NoteNotInstalled(); }
             if (state == "not answering yet")
             {
-                ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (#274)
+                ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (sgc-labs/Chappaai#274)
                 _ = status.Observe(null, Taken, forWindow: true);
                 w.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
             }
@@ -450,7 +450,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 54, the line under Save a record for troubleshooting being 24 of them (issue #252)
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 54, the line under Save a record for troubleshooting being 24 of them (issue sgc-labs/Chappaai#252)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

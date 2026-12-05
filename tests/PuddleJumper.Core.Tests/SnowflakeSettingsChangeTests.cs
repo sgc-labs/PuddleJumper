@@ -236,7 +236,7 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Empty(pc.Log);
     }
 
-    // ---- logs (issue #202)
+    // ---- logs (issue sgc-labs/Chappaai#202)
 
     [Fact]
     public async Task TurningLogsOffWritesTheKeyTheProxyTakesAndDeletesNothingUnlessAsked()
