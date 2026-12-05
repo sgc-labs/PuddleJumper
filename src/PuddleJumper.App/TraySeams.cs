@@ -73,7 +73,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="StartsWithWindows">Whether Puddle Jumper starts when the person signs in.</param>
 /// <param name="SetStartsWithWindows">Turns that on or off.</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
-/// <param name="CanStartWithWindows">Whether Puddle Jumper knows where its own program is, so the choice can be offered at all (null: it can).</param>
+/// <param name="CanStartWithWindows">Whether this copy is the installed one (<see cref="SignInEntry.Owns"/>, #68), so the choice can be offered at all (null: it can).</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 /// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
 internal sealed record TrayParts(

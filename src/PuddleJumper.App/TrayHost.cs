@@ -46,7 +46,7 @@ internal sealed class TrayHost : ITrayHost
         (_status, _parts, _actions) = (status, parts, actions);
         _now = parts.Now ?? (() => DateTimeOffset.Now);
         _look = parts.Look();
-        // Start-with-Windows needs to know where the program is: without that the choice is not offered. Its tick is read here, when
+        // Only the installed copy offers Start-with-Windows (SignInEntry.Owns, #68); any other copy leaves it alone. Its tick is read here, when
         // the menu opens and after a change, never at each poll (it is the person's registry, and nothing about it changes by itself).
         _canStartWithWindows = parts.CanStartWithWindows?.Invoke() ?? true;
         _startsWithWindows = _canStartWithWindows && ReadStartsWithWindows();
