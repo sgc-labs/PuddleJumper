@@ -131,6 +131,7 @@ type proxyRun struct {
 	stopWanted bool
 	stopped    bool
 	stoppedAt  time.Time
+	capacity   uint // the people at once this run was started with (0: no limit); the library cannot change it while it runs
 }
 
 const (
@@ -360,13 +361,17 @@ func (h *Host) reload() {
 	}
 	// a run already stopping ends anyway, and the next one takes the new Capacity
 	if n.Capacity != o.Capacity && h.cur != nil && !h.cur.stopped {
-		log.Printf("host: people at once changes from %d to %d: the proxy restarts, which drops the people connected now", o.Capacity, n.Capacity)
-		h.restartWanted = true
+		if smallerLimit(n.Capacity, h.cur.capacity) {
+			log.Printf("host: people at once changes from %s to %s: the proxy restarts, which drops the people connected now", capacityText(o.Capacity), capacityText(n.Capacity))
+		} else if n.Capacity != h.cur.capacity {
+			log.Printf("host: people at once changes from %s to %s: the proxy restarts with it the first moment nobody is connected", capacityText(o.Capacity), capacityText(n.Capacity))
+		}
 	}
 	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
 		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery)
 	}
 	h.cfg = n
+	h.checkLimit()
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
 	h.ledger.SetSpread(n.CapSpread)
@@ -528,12 +533,47 @@ func (h *Host) desired() bool {
 	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.capPaused
 }
 
+// smallerLimit reports whether a run with the people-at-once limit next would let fewer people in
+// than one with inForce (0 is no limit).
+func smallerLimit(next, inForce uint) bool {
+	return next != 0 && (inForce == 0 || next < inForce)
+}
+
+// checkLimit asks for a new run when the people-at-once setting differs from the run's (issue
+// sgc-labs/PuddleJumper#51). The library fixes the limit when a run starts, so only a new run takes
+// a new one, and stopping a run drops everyone on it: it cannot drop only the people over a smaller
+// limit. So a smaller limit restarts at once, and a larger one, or no limit, waits for the first
+// moment nobody is connected (checked again at every tick), so nobody connected is dropped to let
+// more people in. Until then the run's own limit holds. "Connected" is the host's own count: a
+// person whose connection is still being set up is not in it, and a restart drops that attempt.
+// A pause, Continue or a new process starts with the setting anyway.
+//
+// It asks only of a run that can be stopped at once. Before that (the run is still testing the
+// network, and nobody can be connected yet) a stop is only recorded and happens later, and a
+// change taken back meanwhile would still restart it; the run's first look after it can be stopped
+// decides, with the setting as it is then.
+func (h *Host) checkLimit() {
+	r := h.cur
+	if r == nil || r.stopped || !r.stoppable || h.restartWanted || h.cfg.Capacity == r.capacity {
+		return
+	}
+	if smallerLimit(h.cfg.Capacity, r.capacity) {
+		h.restartWanted = true
+		return
+	}
+	if h.status.clientsNow() == 0 {
+		log.Printf("host: nobody is connected: the proxy restarts with people at once %s", capacityText(h.cfg.Capacity))
+		h.restartWanted = true
+	}
+}
+
 // reconcile starts or stops the run to match what is wanted, and sets the state.
 func (h *Host) reconcile() {
 	now := h.now()
 	if h.quit {
 		return
 	}
+	h.checkLimit()
 	want := h.desired()
 	if r := h.cur; r != nil {
 		if !want || h.restartWanted {
@@ -628,7 +668,7 @@ func (h *Host) startRun() {
 	if cfg.TestRun {
 		p.BrokerURL, p.RelayURL, p.STUNURL, p.NATProbeURL = cfg.Broker, cfg.Relay, cfg.Stun, cfg.NatProbe
 	}
-	r := &proxyRun{gen: h.gen, proxy: p, disp: disp, lis: lis, em: em}
+	r := &proxyRun{gen: h.gen, proxy: p, disp: disp, lis: lis, em: em, capacity: cfg.Capacity}
 	h.cur = r
 	log.Printf("host: starting the proxy (run %d, people at once %s)", r.gen, capacityText(cfg.Capacity))
 	go func() {
@@ -656,7 +696,9 @@ func (h *Host) stopRun(r *proxyRun) {
 		return
 	}
 	h.detach(r)
-	r.proxy.Stop()
+	if r.proxy != nil { // nil only in the unit tests, which build runs by hand
+		r.proxy.Stop()
+	}
 	h.restartWanted = false
 	r.stopped = true
 	r.stoppedAt = h.now()

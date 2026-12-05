@@ -1,6 +1,6 @@
 # Country lists that ship with Puddle Jumper (sgc-labs/Chappaai#178)
 
-Decided with the owner: the two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Country counts are on" once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
+Decided with the owner: the two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Counting which countries people connect from." once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
 
 ## How it fits together
 - `assets\geoip\` holds exactly four files, written together by `tools\GeoIpExtract` (a small C# console project in `Chappaai.sln`, never shipped):
@@ -17,17 +17,17 @@ A heading and a sentence, from `GeoIpReport`, and a button only when it helps:
 
 | State | Heading | Sentence | Button |
 |---|---|---|---|
-| No lists, and none can be had (a build without them, or an install others could change) | Country counts are off | This proxy has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one. | none |
-| No lists, a pair can be had | Country counts are off | same | Add the list of countries |
-| Lists there, not old, nothing newer | Country counts are on | This proxy's list of countries is from 13 Nov 2026. | none |
-| Lists there, a newer pair can be had | Country counts are on | A newer list of countries is ready (this proxy's is from 13 Nov 2026). | Update the list of countries |
-| Lists there, over 180 days old, nothing newer | Country counts are on | This proxy's list of countries is from 13 Nov 2026, so it may be out of date. | none (it cannot be fixed from here) |
-| The list cannot be read | Country counts are off | This proxy's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one. | Add, when a pair can be had |
-| The window could not look | Country counts could not be checked just now | Close this window and open it again to try once more. | none |
+| No lists, and none can be had (a build without them, or an install others could change) | Not counting which countries people connect from. | This proxy has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one. | none |
+| No lists, a pair can be had | Not counting which countries people connect from. | same | Add the list of countries |
+| Lists there, not old, nothing newer | Counting which countries people connect from. | This proxy's list of countries is from 13 Nov 2026. | none |
+| Lists there, a newer pair can be had | Counting which countries people connect from. | A newer list of countries is ready (this proxy's is from 13 Nov 2026). | Update the list of countries |
+| Lists there, over 180 days old, nothing newer | Counting which countries people connect from. | This proxy's list of countries is from 13 Nov 2026, so it may be out of date. | none (it cannot be fixed from here) |
+| The list cannot be read | Not counting which countries people connect from. | This proxy's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one. | Add, when a pair can be had |
+| The window could not look | Could not check the list of countries. | Close this window and open it again to try once more. | none |
 
 Pressing the button first says: "If the proxy is running, it stops for a moment and starts again, so anyone using it at that moment is disconnected." (`docs/elevated-helper.md`, "Country lists": a running proxy is stopped and started again; a stopped or paused one is not started.) Windows then asks for permission, as for every change.
 
-The main window shows which countries people connected from, once there are some (the `ACountries` line in `MainWindow.xaml.cs`); Settings says so while counts are on. "Country counts are on" says that the proxy has the lists it needs to keep them.
+The main window shows which countries people connected from, once there are some (the `ACountries` line in `MainWindow.xaml.cs`); Settings says so while counts are on. "Counting which countries people connect from." says that the proxy has the lists it needs to keep them. The row is a plain statement, with no On or Off: nothing in Settings switches counting on or off (#50).
 
 ## Record of the pair now in the repository (2 Dec 2026)
 | | |
@@ -92,7 +92,7 @@ Done only when a newer bundle is wanted (each app version brings the pair it was
    dotnet run -c Release --project tools\GeoIpExtract -- C:\full\path\tor-expert-bundle-windows-x86_64-<version>.tar.gz --sha256 <hash from the signed list>
    ```
 3. **Change the notice** in `THIRD-PARTY-NOTICES.md` (below: the version and the date in the entry), then run `tests\check.ps1`, then commit `assets\geoip` and the notice **in one commit**. `GeoIpShippingTests` fails if the lists are there without the entry, with a half set, or with a manifest that does not match.
-4. Reinstall the app on the test PC (the install is what reads the files). Settings then shows "Country counts are off" with **Add the list of countries**, for a proxy that was set up without them, or "A newer list of countries is ready" with **Update the list of countries**, for one that has the older pair.
+4. Reinstall the app on the test PC (the install is what reads the files). Settings then shows "Not counting which countries people connect from." with **Add the list of countries**, for a proxy that was set up without them, or "A newer list of countries is ready" with **Update the list of countries**, for one that has the older pair.
 
 ### What the tool refuses (nothing is written, exit code 2)
 With `--verify`, first (`TorBundleVerifier`, tested with made-up keys and bundles in `GeoIpVerifyTests`, no network):
@@ -143,6 +143,6 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 - The licence reading is the headers' own words (CC BY-SA 4.0, IPFire Project) plus the share-alike reasoning above. Tor's source tree, which carries Tor's own statement, was not read. Not legal advice; the owner confirms.
 - The pair was taken from one mirror (`dist.torproject.org`), as the script would: the signature and the signed checksum list are what make it trustworthy, and both were checked.
 - Chappa'ai's own app (the PowerShell version) does not ship the lists: this change is Puddle Jumper's. A Chappa'ai .exe would copy them the same way and be listed in the table above.
-- That the real proxy loads the pair and counts a country was not measured (`docs/elevated-helper.md`, "Country lists", "Not verified"). The country-counts row in the Settings window (it shows On, and a screen reader is told "Country counts are on") was checked on the real shipped files by a test that builds the report from them (`GeoIpBuildOutputTests`), not by pressing the button on a real install.
+- That the real proxy loads the pair and counts a country was not measured (`docs/elevated-helper.md`, "Country lists", "Not verified"). The country-counts row in the Settings window (it shows "Counting which countries people connect from.", and a screen reader is told the same) was checked on the real shipped files by a test that builds the report from them (`GeoIpBuildOutputTests`), not by pressing the button on a real install.
 - The install is not packaged yet (sgc-labs/sgc-shared#6), so nothing yet puts `PuddleJumper.Elevated.exe` and `snowflake\` beside the app: the lists follow the app's output folder, which is what the packaging will copy.
 - The build is about 26 MB larger in the output folder (the pair), and the download about 4.7 MB larger (the two files together compress from 26 MB to 4.7 MB with `gzip -9`, measured; the installer's own compression was not measured).

@@ -172,7 +172,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// True while the proxy counts connections by country (it has a list of countries it can read: the same answer as Settings' "Country counts are on");
+    /// True while the proxy counts connections by country (it has a list of countries it can read: the same answer as Settings' "Counting which countries people connect from.");
     /// the countries are shown only then. Looked at again about once a minute and after Settings closes.
     /// </summary>
     internal bool CountsOn { get; set; }

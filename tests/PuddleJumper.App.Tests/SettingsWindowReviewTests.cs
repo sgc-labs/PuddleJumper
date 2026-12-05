@@ -613,7 +613,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Theory]
-    [InlineData(GeoIpState.NotThere, false, "No list of countries, so people are not counted by country.")]
+    [InlineData(GeoIpState.NotThere, false, "There is no list of countries on this PC.")]
     [InlineData(GeoIpState.NotThere, true, "")]    // a button adds it, and says so
     [InlineData(GeoIpState.Unreadable, false, "The list of countries could not be read.")]
     [InlineData(GeoIpState.Unreadable, true, "The list of countries could not be read.")]

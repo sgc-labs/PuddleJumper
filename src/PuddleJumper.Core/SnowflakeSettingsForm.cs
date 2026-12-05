@@ -117,8 +117,21 @@ public sealed class SnowflakeSettingsForm
         return changes.Count == 0 ? null : changes;
     }
 
-    /// <summary>A sentence to show before saving when the change would disconnect people using the proxy now, or null.</summary>
-    public string? Warning => Changes() is { } c && c.ContainsKey("capacity")
-        ? "Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes."
+    /// <summary>
+    /// A sentence to show before saving when the change would disconnect people using the proxy now, or null. Only a lower limit on people at once does
+    /// (issue #51): the proxy fixes its limit when it starts, so a new limit needs a restart, which drops everyone; the host restarts at once for a lower
+    /// one and waits for the first moment nobody is connected for a higher one, or for no limit, so a raise disconnects nobody who is connected and asks nothing
+    /// (Settings' note under the setting says that sharing then stops for at least 3 minutes while it starts again).
+    /// "Lower" is against the saved setting, which is the limit in force unless a raise is still waiting for that quiet moment: lowering it again
+    /// before then, to a number still above the one in force, is warned of here but drops nobody (the warning overstates, never understates).
+    /// </summary>
+    public string? Warning => LowersPeopleLimit
+        ? "Lowering how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes."
         : null;
+
+    /// <summary>True when the change saves a smaller limit on people at once than the saved one (a limit where there was none counts as smaller).</summary>
+    public bool LowersPeopleLimit => Changes() is { } c && c.ContainsKey("capacity") && SmallerLimit(LimitPeople ? People : 0, _original.Capacity);
+
+    /// <summary>Whether a limit of <paramref name="next"/> people lets fewer in than <paramref name="saved"/> (0 is no limit); the host's own test is the same (<c>smallerLimit</c>, host.go).</summary>
+    private static bool SmallerLimit(int next, int saved) => next != 0 && (saved == 0 || next < saved);
 }

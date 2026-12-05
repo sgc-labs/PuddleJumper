@@ -149,16 +149,29 @@ public sealed class GeoIpReportTests
     }
 
     [Theory]
-    [InlineData(GeoIpState.NotThere, false, "Country counts are off")]
-    [InlineData(GeoIpState.Unreadable, false, "Country counts are off")]
-    [InlineData(GeoIpState.Current, true, "Country counts are on")]
-    [InlineData(GeoIpState.Old, true, "Country counts are on")]
-    [InlineData(GeoIpState.UpdateAvailable, true, "Country counts are on")]
-    public void TheHeadlineSaysPlainlyWhetherCountryCountsAreOnAndColourIsNotNeededToTellFromTheWords(GeoIpState state, bool on, string headline)
+    [InlineData(GeoIpState.NotThere, false, "Not counting which countries people connect from.")]
+    [InlineData(GeoIpState.Unreadable, false, "Not counting which countries people connect from.")]
+    [InlineData(GeoIpState.Current, true, "Counting which countries people connect from.")]
+    [InlineData(GeoIpState.Old, true, "Counting which countries people connect from.")]
+    [InlineData(GeoIpState.UpdateAvailable, true, "Counting which countries people connect from.")]
+    public void TheHeadlineSaysPlainlyWhetherItCountsByCountryAndColourIsNotNeededToTellFromTheWords(GeoIpState state, bool on, string headline)
     {
         GeoIpReport r = new(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, Fixable: false);
         Assert.Equal(on, r.CountsOn);
         Assert.Equal(headline, r.Headline);
+    }
+
+    [Fact]
+    public void TheHeadlineIsAFactAndNotASettingSoItNeverSaysOnOrOff()
+    {
+        // Settings shows it with no switch beside it (issue #50): "on" or "off" there reads as a switch that is missing
+        foreach (string line in new[] { GeoIpReport.CountingLine, GeoIpReport.NotCountingLine })
+        {
+            string[] words = line.TrimEnd('.').Split(' ');
+            Assert.DoesNotContain("on", words, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("off", words, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("setting", line, StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [Fact]

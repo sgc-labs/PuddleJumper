@@ -46,7 +46,7 @@ public sealed partial class SettingsWindowTests
     /// <summary>What a screen reader calls a control.</summary>
     private static string Name(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
-    /// <summary>The whole sentence a screen reader is told for the row of country counts ("Country counts are on"); the row shows "On".</summary>
+    /// <summary>The line a screen reader is told for the row of country counts: the same line the row shows (issue #50).</summary>
     private static string CountryHeadline(SettingsWindow w) => w.CountryHeadline;
 
     private sealed class Probe
@@ -381,12 +381,87 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ChangingHowManyPeopleWarnsFirstAndANoSavesNothing() => Sta.Run(() =>
+    public void RaisingHowManyPeopleSavesWithoutAQuestionBecauseItDisconnectsNobody() => Sta.Run(() =>
+    {
+        // issue #51: a higher limit waits for the first moment nobody is connected, so nobody is dropped for it
+        Sta.UseDispatcherContext();
+        foreach ((bool limit, string people) in new[] { (true, "25"), (false, "10") })
+        {
+            Probe p = new() { Yes = false };
+            SettingsWindow w = Make(p);   // saved: 10 people at once
+            w.ALimitPeople.IsChecked = limit;
+            w.APeople.Text = people;
+            Click(w.ASave);
+            Assert.True(Sta.Until(() => p.Saved.Count == 1 || p.Closed));
+            Assert.Empty(p.Asked);
+            Assert.Equal(limit ? 25 : 0, p.Saved[0]["capacity"].GetInt32());
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void ALimitWhereThereWasNoneWarnsFirstAndARaiseWithAnotherChangeAsksNothing() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Yes = false };
+        SettingsWindow w = Make(p, Now with { Capacity = 0 });   // saved: no limit on people
+        w.ALimitPeople.IsChecked = true;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => p.Asked.Count == 1));
+        Assert.StartsWith("Lowering how many people can use it at once disconnects anyone using it now.", p.Asked[0], StringComparison.Ordinal);
+        Assert.Empty(p.Saved);
+        w.Close();
+        // a raise with another change in the same save: still nothing to ask, both are saved
+        Probe q = new() { Yes = false };
+        SettingsWindow u = Make(q);   // saved: 10
+        u.APeople.Text = "20";
+        u.ALimitMonth.IsChecked = true;   // the monthly limit applies at once and drops nobody
+        Click(u.ASave);
+        Assert.True(Sta.Until(() => q.Saved.Count == 1 || q.Closed));
+        Assert.Empty(q.Asked);
+        Assert.Equal(20, q.Saved[0]["capacity"].GetInt32());
+        Assert.True(q.Saved[0].ContainsKey("capGB"));
+        u.Close();
+    });
+
+    [Fact]
+    public void TheCountryRowIsAPlainFactInEveryStateAndAScreenReaderHearsTheSameLine() => Sta.Run(() =>
+    {
+        // issue #50: no On or Off, nothing called a setting, in any of the row's four states; the words are pinned here as they are shown
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
+        SettingsWindow w = Make(p);
+        List<string> seen = [];
+        void Look()
+        {
+            Assert.Equal(w.ACountryState.Text, CountryHeadline(w));
+            string[] words = w.ACountryState.Text.TrimEnd('.', '…').Split(' ');
+            Assert.DoesNotContain("on", words, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("off", words, StringComparer.OrdinalIgnoreCase);
+            Assert.DoesNotContain("setting", w.ACountryState.Text, StringComparison.OrdinalIgnoreCase);
+            seen.Add(w.ACountryState.Text);
+        }
+        Look();   // checking
+        Settle(Looked(w));
+        Look();   // counting
+        p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
+        Settle(Looked(w));
+        Look();   // not counting
+        p.Report = null;
+        Settle(Looked(w));
+        Look();   // could not check
+        Assert.Equal(["Checking the list of countries…", "Counting which countries people connect from.", "Not counting which countries people connect from.", "Could not check the list of countries."], seen);
+        Assert.DoesNotContain("this setting", System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryInfo), StringComparison.OrdinalIgnoreCase);   // (it may name the Settings window: "reopen Settings")
+        w.Close();
+    });
+
+    [Fact]
+    public void LoweringHowManyPeopleWarnsFirstAndANoSavesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Yes = false };
         SettingsWindow w = Make(p);
-        w.APeople.Text = "25";
+        w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Contains("disconnects anyone using it now", p.Asked[0], StringComparison.Ordinal);
@@ -411,15 +486,16 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ChangingHowManyPeopleAfterAYesIsSaved() => Sta.Run(() =>
+    public void LoweringHowManyPeopleAfterAYesIsSaved() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
         SettingsWindow w = Make(p);
-        w.APeople.Text = "25";
+        w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(25, p.Saved.Single()["capacity"].GetInt32());
+        Assert.Single(p.Asked);
+        Assert.Equal(5, p.Saved.Single()["capacity"].GetInt32());
     });
 
     [Theory]
@@ -669,13 +745,13 @@ public sealed partial class SettingsWindowTests
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
         Settle(w.LoadCountriesAsync());
-        Assert.Equal("Country counts are on", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));
         Assert.Equal(Visibility.Visible, w.ACountryNote.Visibility);
         Assert.Equal(SettingsWindow.CountsNotShown, w.ACountryNote.Text);
         Assert.DoesNotContain("does not show", w.ACountryNote.Text, StringComparison.Ordinal);   // the main window does show them: the two windows agree
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(w.LoadCountriesAsync());
-        Assert.Equal("Country counts are off", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
         Assert.Equal(Visibility.Collapsed, w.ACountryNote.Visibility);   // nothing to say about counts that are off
         w.Close();
     });
@@ -695,12 +771,12 @@ public sealed partial class SettingsWindowTests
         Probe p = new() { HoldRead = new TaskCompletionSource() };
         SettingsWindow w = Make(p);
         Task looking = Looked(w);
-        Assert.Equal("Checking country counts…", CountryHeadline(w));
+        Assert.Equal(SettingsWindow.CheckingCountries, CountryHeadline(w));
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         Assert.Equal(Visibility.Collapsed, w.ACountryText.Visibility);
         p.HoldRead.SetResult();
         Settle(looking);
-        Assert.Equal("Country counts are off", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
         w.Close();
     });
 
@@ -711,11 +787,11 @@ public sealed partial class SettingsWindowTests
         Probe p = new();   // what a build that carries no pair finds
         SettingsWindow w = Make(p);
         Settle(Looked(w));
-        Assert.Equal("Country counts are off", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
         Assert.Equal(Visibility.Visible, w.ACountryText.Visibility);
         Assert.Contains("works the same without one", w.ACountryText.Text, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // why it is off is on show, not only behind the "i"
-        Assert.Equal("No list of countries, so people are not counted by country.", w.ACountryReason.Text);
+        Assert.Equal("There is no list of countries on this PC.", w.ACountryReason.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);   // not an error
         w.Close();
@@ -728,7 +804,7 @@ public sealed partial class SettingsWindowTests
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
         Settle(Looked(w));
-        Assert.Equal("Country counts are on", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));
         Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", w.ACountryText.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // counts are on and the list is current: nothing to explain
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
@@ -748,7 +824,7 @@ public sealed partial class SettingsWindowTests
         Probe update = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
         SettingsWindow u = Make(update);
         Settle(Looked(u));
-        Assert.Equal("Country counts are on", CountryHeadline(u));
+        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(u));
         Assert.Equal("Update the list of countries", u.ACountryButton.Content);
         u.Close();
     });
@@ -781,7 +857,7 @@ public sealed partial class SettingsWindowTests
         Assert.False(p.Looked[0].GeoIP);
         p.Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false);   // what the next look finds
         Click(w.ACountryButton);
-        Assert.True(Sta.Until(() => p.Looked.Count == 2 && CountryHeadline(w) == "Country counts are on"));
+        Assert.True(Sta.Until(() => p.Looked.Count == 2 && CountryHeadline(w) == GeoIpReport.CountingLine));
         Assert.Equal(1, p.CountryRuns);
         Assert.True(p.Looked[1].GeoIP && p.Looked[1].GeoIPv6);
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
@@ -808,7 +884,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(1, p.CountryRuns);
         Assert.Single(p.Looked);                      // it did not work, so nothing changed and nothing is looked at again
         Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
-        Assert.Equal("Country counts are off", CountryHeadline(w));
+        Assert.Equal(GeoIpReport.NotCountingLine, CountryHeadline(w));
         w.Close();
     });
 
@@ -819,7 +895,7 @@ public sealed partial class SettingsWindowTests
         Probe nothing = new() { Report = null };
         SettingsWindow w = Make(nothing);
         Settle(Looked(w));
-        Assert.Equal("Country counts could not be checked just now", CountryHeadline(w));
+        Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(w));
         Assert.Equal("Close this window and open it again to try once more.", w.ACountryText.Text);
         Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // what to do is on show: the row says only "Could not check"
         Assert.Equal("Close and reopen Settings to try again.", w.ACountryReason.Text);
@@ -828,7 +904,7 @@ public sealed partial class SettingsWindowTests
         Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
         SettingsWindow b = Make(broken);
         Settle(Looked(b));
-        Assert.Equal("Country counts could not be checked just now", CountryHeadline(b));
+        Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(b));
         b.Close();
     });
 
@@ -842,7 +918,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
         p.HoldRead.SetResult();
         Settle(looking);
-        Assert.Equal("Checking country counts…", CountryHeadline(w));   // never shown once the window is closed
+        Assert.Equal(SettingsWindow.CheckingCountries, CountryHeadline(w));   // never shown once the window is closed
     });
 
     // ---- issue sgc-labs/Chappaai#245: what the window finds as it opens is read with it, not announced as if it had changed
@@ -868,7 +944,7 @@ public sealed partial class SettingsWindowTests
             using (LiveRegion.Watch(heard)) { Settle(Looked(q)); }
             Assert.Empty(heard);
             Assert.Equal(Visibility.Visible, q.ACountryReason.Visibility);   // still on show, and the row's name still says it
-            Assert.NotEqual("Checking country counts…", CountryHeadline(q));
+            Assert.NotEqual(SettingsWindow.CheckingCountries, CountryHeadline(q));
             q.Close();
         }
 
@@ -880,28 +956,28 @@ public sealed partial class SettingsWindowTests
         {
             Settle(Looked(w));
             Assert.Empty(said);
-            Assert.Equal("Off", w.ACountryState.Text);
+            Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);
             p.Report = new GeoIpReport(GeoIpState.Old, Made, Fixable: false);   // what the look after the update finds
             Click(w.ACountryButton);
-            Assert.True(Sta.Until(() => p.Looked.Count == 2 && w.ACountryState.Text == "On"));
+            Assert.True(Sta.Until(() => p.Looked.Count == 2 && w.ACountryState.Text == GeoIpReport.CountingLine));
         }
-        Assert.Contains(w.ACountryState, said);    // "Checking…" and then "On" are changes the person made happen
+        Assert.Contains(w.ACountryState, said);    // "Checking the list…" and then the line that it counts are changes the person made happen
         Assert.Contains(w.ACountryReason, said);   // and the reason it may be old appears with them
         w.Close();
     });
 
-    // ---- the row of country counts shows one word and keeps the rest behind its "i"
+    // ---- the row of country counts shows one plain line, a fact and not a setting (issue #50), and keeps the rest behind its "i"
 
     [Fact]
-    public void TheCountryRowShowsOneWordAndTheSentenceAndTheButtonThatFixesItAreBehindItsGlyphOrOnlyThereWhileThereIsAFix() => Sta.Run(() =>
+    public void TheCountryRowShowsOneLineAndTheSentenceAndTheButtonThatFixesItAreBehindItsGlyphOrOnlyThereWhileThereIsAFix() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
         SettingsWindow w = Make(p);
-        Assert.Equal("Checking…", w.ACountryState.Text);
+        Assert.Equal(SettingsWindow.CheckingCountries, w.ACountryState.Text);
         Settle(Looked(w));
-        Assert.Equal("On", w.ACountryState.Text);
-        Assert.Equal("Country counts are on", CountryHeadline(w));        // what a screen reader is told
+        Assert.Equal(GeoIpReport.CountingLine, w.ACountryState.Text);
+        Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(w));        // what a screen reader is told
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ACountryState));
         Assert.Equal(Visibility.Collapsed, w.ACountryNotes.Visibility);   // the sentence and the note are behind the "i"
         Assert.Equal(Visibility.Visible, w.ACountryHelp.Visibility);      // said once the "i" is pressed: what the button does and that Windows asks first
@@ -911,11 +987,11 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("Windows asks for your permission first", w.ACountryHelp.Text, StringComparison.Ordinal);
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(Looked(w));
-        Assert.Equal("Off", w.ACountryState.Text);
+        Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);
         Assert.Equal(Visibility.Collapsed, w.ACountryHelp.Visibility);    // nothing to add or update: nothing about a button
         p.Report = null;
         Settle(Looked(w));
-        Assert.Equal("Could not check", w.ACountryState.Text);
+        Assert.Equal(SettingsWindow.CountriesNotChecked, w.ACountryState.Text);
         w.Close();
     });
 

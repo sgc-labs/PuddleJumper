@@ -641,11 +641,11 @@ public partial class SettingsWindow : Window
         });
     }
 
-    /// <summary>Looks at the country lists and shows what it found: whether country counts are on, why, and a button when one helps.</summary>
+    /// <summary>Looks at the country lists and shows what it found: whether Puddle Jumper counts which countries people connect from, why not, and a button when one helps.</summary>
     internal async Task LoadCountriesAsync()
     {
         GeoIpReport? report;
-        SayCountryState("Checking…", "Checking country counts…");
+        SayCountryState(CheckingCountries);
         AutomationProperties.SetHelpText(ACountryInfo, CountryInfoHelp);
         ACountryReason.Visibility = Visibility.Collapsed;
         ACountryText.Visibility = Visibility.Collapsed;
@@ -672,13 +672,13 @@ public partial class SettingsWindow : Window
         _report = report;
         if (report is null)
         {
-            SayCountryState("Could not check", "Country counts could not be checked just now");
+            SayCountryState(CountriesNotChecked);
             ACountryText.Text = "Close this window and open it again to try once more.";
             ACountryButton.Visibility = Visibility.Collapsed;
         }
         else
         {
-            SayCountryState(report.CountsOn ? "On" : "Off", report.Headline);
+            SayCountryState(report.Headline);
             ACountryText.Text = report.Sentence;
             ACountryButton.Content = report.ButtonText;
             ACountryButton.Visibility = report.Fixable ? Visibility.Visible : Visibility.Collapsed;
@@ -704,27 +704,34 @@ public partial class SettingsWindow : Window
     internal static string CountryReason(GeoIpReport? report) => report switch
     {
         null => "Close and reopen Settings to try again.",
-        { State: GeoIpState.NotThere, Fixable: false } => "No list of countries, so people are not counted by country.",
+        { State: GeoIpState.NotThere, Fixable: false } => "There is no list of countries on this PC.",   // the cause: the row above already says it is not counting
         { State: GeoIpState.Unreadable } => "The list of countries could not be read.",
         { State: GeoIpState.Old } => "The list of countries may be out of date.",
         _ => string.Empty,
     };
 
     /// <summary>
-    /// What the row of country counts shows ("On", "Off", "Checking…" or "Could not check") and, for a screen reader, the whole sentence ("Country counts are on"), which is
-    /// told again whenever it changes after the window has opened (the first look is read with the window, not announced: issue sgc-labs/Chappaai#245).
+    /// What the row of country counts says: one plain line, a fact and not a setting, since nothing in Settings switches counting on or off (issue #50). The same words
+    /// are shown and told to a screen reader, and told again whenever they change after the window has opened (the first look is read with the window, not announced:
+    /// issue sgc-labs/Chappaai#245).
     /// </summary>
     internal string CountryHeadline => AutomationProperties.GetName(ACountryState);
 
-    private void SayCountryState(string shown, string sentence)
+    /// <summary>The row while it looks at the lists.</summary>
+    internal const string CheckingCountries = "Checking the list of countries…";
+
+    /// <summary>The row when it could not look at them (the reason under it says what to do).</summary>
+    internal const string CountriesNotChecked = "Could not check the list of countries.";
+
+    private void SayCountryState(string line)
     {
-        AutomationProperties.SetName(ACountryState, sentence);
-        if (_countriesShown) { LiveRegion.Say(ACountryState, shown); }
-        else { ACountryState.Text = shown; }
+        AutomationProperties.SetName(ACountryState, line);
+        if (_countriesShown) { LiveRegion.Say(ACountryState, line); }
+        else { ACountryState.Text = line; }
     }
 
-    /// <summary>What the "i" of the country counts does, before anything is said about why counts are off or old (the reason is added to it while there is one).</summary>
-    internal const string CountryInfoHelp = "Shows or hides a note about this setting.";
+    /// <summary>What the "i" of the country counts does, before anything is said about why counts are off or old (the reason is added to it while there is one). Not "this setting": it is not one (issue #50).</summary>
+    internal const string CountryInfoHelp = "Shows or hides a note about country counts.";
 
     /// <summary>Said while counts are on: where they are shown. The main window says which countries people connected from, once there is someone to say it of (and says nothing before).</summary>
     internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";

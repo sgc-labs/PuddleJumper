@@ -79,7 +79,7 @@ public sealed class GeoIpBuildOutputTests
         {
             // a build without them: off, and nothing to press because there is no pair to add
             GeoIpReport none = GeoIpReport.Of(null, null, null, null, now);
-            Assert.Equal(("Country counts are off", string.Empty), (none.Headline, none.ButtonText));
+            Assert.Equal((GeoIpReport.NotCountingLine, string.Empty), (none.Headline, none.ButtonText));
             return;
         }
 
@@ -90,14 +90,14 @@ public sealed class GeoIpBuildOutputTests
         // a proxy that was set up with this pair: on, from the date in the lists' own headers, and no button
         GeoIpReport on = GeoIpReport.Of(named, four[..GeoIpLists.HeaderBytes], six[..GeoIpLists.HeaderBytes], carried, now);
         Assert.Equal(GeoIpState.Current, on.State);
-        Assert.Equal(("Country counts are on", string.Empty), (on.Headline, on.ButtonText));
+        Assert.Equal((GeoIpReport.CountingLine, string.Empty), (on.Headline, on.ButtonText));
         Assert.Equal(carried.Generated, on.Generated);
         Assert.NotNull(on.Generated);
         Assert.Equal($"Puddle Jumper's list of countries is from {on.Generated.Value.ToString("d MMM yyyy", CultureInfo.InvariantCulture)}.", on.Sentence);
 
         // a proxy set up without lists: off, with the button that adds this pair
         GeoIpReport off = GeoIpReport.Of(null, null, null, carried, now);
-        Assert.Equal(("Country counts are off", "Add the list of countries"), (off.Headline, off.ButtonText));
+        Assert.Equal((GeoIpReport.NotCountingLine, "Add the list of countries"), (off.Headline, off.ButtonText));
     }
 
     [Fact]

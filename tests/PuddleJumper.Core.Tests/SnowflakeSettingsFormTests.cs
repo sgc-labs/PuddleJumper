@@ -154,12 +154,29 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void ALimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
+    public void OnlyALowerLimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
     {
-        SnowflakeSettingsForm f = new(Now) { People = 20 };
+        SnowflakeSettingsForm f = new(Now) { People = 5 };   // the saved limit (Now) is 10
+        Assert.True(f.LowersPeopleLimit);
         Assert.Contains("disconnects anyone using it now", f.Warning, StringComparison.Ordinal);
         f = new SnowflakeSettingsForm(Now) { PauseOnBattery = false };
         Assert.Null(f.Warning);   // battery and the monthly limit apply at once, with nobody dropped
+    }
+
+    [Theory]
+    [InlineData(10, true, 5, true)]       // lower: the proxy restarts at once, so it warns
+    [InlineData(10, true, 1, true)]
+    [InlineData(10, true, 20, false)]     // higher: it waits for nobody to be connected (issue #51), so nobody is dropped and nothing is asked
+    [InlineData(10, false, 10, false)]    // no limit: higher still
+    [InlineData(10, true, 10, false)]     // no change at all
+    [InlineData(0, true, 10, true)]       // a limit where there was none: fewer can come, so it restarts at once and warns
+    [InlineData(0, true, 200, true)]
+    [InlineData(0, false, 10, false)]     // still no limit
+    public void ALimitOnPeopleWarnsOnlyWhenItIsLowered(int saved, bool limit, int people, bool warns)
+    {
+        SnowflakeSettingsForm f = new(Now with { Capacity = saved }) { LimitPeople = limit, People = people };
+        Assert.Equal(warns, f.LowersPeopleLimit);
+        Assert.Equal(warns, f.Warning is not null);
     }
 
     [Theory]
@@ -211,9 +228,9 @@ public sealed class SnowflakeSettingsFormTests
     [Fact]
     public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
     {
-        Assert.Equal("Changing how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.",
-            new SnowflakeSettingsForm(Now) { People = 20 }.Warning);
-        Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 20 }.Warning, StringComparison.Ordinal);
+        Assert.Equal("Lowering how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.",
+            new SnowflakeSettingsForm(Now) { People = 5 }.Warning);
+        Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 5 }.Warning, StringComparison.Ordinal);
     }
 
     [Fact]

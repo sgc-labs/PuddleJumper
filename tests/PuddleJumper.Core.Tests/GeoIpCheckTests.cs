@@ -63,7 +63,7 @@ public sealed class GeoIpCheckTests
         Assert.NotNull(report);
         Assert.Equal(GeoIpState.NotThere, report.State);
         Assert.False(report.CountsOn);
-        Assert.Equal("Country counts are off", report.Headline);
+        Assert.Equal(GeoIpReport.NotCountingLine, report.Headline);
         Assert.False(report.Fixable);
         Assert.Equal(string.Empty, report.ButtonText);
         Assert.Contains("works the same without one", report.Sentence, StringComparison.Ordinal);
@@ -81,7 +81,7 @@ public sealed class GeoIpCheckTests
         Assert.Equal(GeoIpState.NotThere, report!.State);
         Assert.True(report.Fixable);
         Assert.Equal("Add the list of countries", report.ButtonText);
-        Assert.Equal("Country counts are off", report.Headline);
+        Assert.Equal(GeoIpReport.NotCountingLine, report.Headline);
     }
 
     [Fact]
@@ -91,7 +91,7 @@ public sealed class GeoIpCheckTests
         GeoIpReport? report = await Check(Named, new Folder().With(pair), new Offer(pair));
         Assert.Equal(GeoIpState.Current, report!.State);
         Assert.True(report.CountsOn);
-        Assert.Equal("Country counts are on", report.Headline);
+        Assert.Equal(GeoIpReport.CountingLine, report.Headline);
         Assert.False(report.Fixable);
         Assert.Equal("Puddle Jumper's list of countries is from 13 Nov 2026.", report.Sentence);
     }

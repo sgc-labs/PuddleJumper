@@ -36,10 +36,10 @@ type Status struct {
 	bridgeOK      int // 1, 0, or -1 before the first check of this proxy run
 	bridgeFails   int
 	bridgeRetryAt time.Time
-	connected     int64 // this proxy run: EventOnProxyClientConnected
-	over          int64 // this proxy run: EventOnProxyConnectionOver
-	starts        int64 // proxy runs started in this process
-	httpErrors    int64 // "remote returned status code" lines in this process
+	connected     int64  // this proxy run: EventOnProxyClientConnected
+	over          int64  // this proxy run: EventOnProxyConnectionOver
+	starts        int64  // proxy runs started in this process
+	httpErrors    int64  // "remote returned status code" lines in this process
 	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
 }
 
@@ -86,6 +86,14 @@ func (s *Status) newRun() {
 	s.bridgeRetryAt = time.Time{}
 	s.starts++
 	s.mu.Unlock()
+}
+
+// clientsNow is the number of people connected to the current run, whatever the state (View
+// shows it only while running or starting).
+func (s *Status) clientsNow() int64 {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return max(0, s.connected-s.over)
 }
 
 // clearClients sets people now to 0 when a run is stopped or ends by itself: its clients

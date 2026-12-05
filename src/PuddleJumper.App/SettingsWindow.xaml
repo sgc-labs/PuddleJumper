@@ -60,7 +60,7 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
-                        <TextBlock x:Name="APeopleNote" Text="The most people who can use it at the same time." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                        <TextBlock x:Name="APeopleNote" Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one disconnects anyone using it now." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
@@ -188,13 +188,13 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
-                            <TextBlock Text="Country counts" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" Padding="0,8" />
-                            <!-- "On", "Off" or "Checking…": a screen reader is told the whole sentence ("Country counts are on"), and again when it changes -->
-                            <TextBlock x:Name="ACountryState" Grid.Column="1" Grid.ColumnSpan="2" Text="Checking…" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold"
-                                       TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center" Margin="12,0,10,0"
-                                       AutomationProperties.Name="Checking country counts…" AutomationProperties.LiveSetting="Polite" />
+                            <!-- A fact, not a setting (issue #50): one plain line that says whether Puddle Jumper counts which countries people connect from, with no
+                                 On or Off that would look like a switch with no switch. Shown and told to a screen reader as it is, and told again when it changes. -->
+                            <TextBlock x:Name="ACountryState" Grid.ColumnSpan="3" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
+                                       TextWrapping="Wrap" VerticalAlignment="Center" Padding="0,8" Margin="0,0,10,0"
+                                       AutomationProperties.Name="Checking the list of countries…" AutomationProperties.LiveSetting="Polite" />
                             <d:InfoGlyphButton x:Name="ACountryInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts"
-                                          AutomationProperties.HelpText="Shows or hides a note about this setting." />
+                                          AutomationProperties.HelpText="Shows or hides a note about country counts." />
                         </Grid>
                         <!-- why counts are off or out of date, in a few words, while that is so (the whole sentence is behind the "i") -->
                         <TextBlock x:Name="ACountryReason" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,8" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />

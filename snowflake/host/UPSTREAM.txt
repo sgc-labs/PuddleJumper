@@ -54,6 +54,10 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     client session that was starting when a run stopped returns its token to the next run;
     with Capacity > 0 that panics ("duplicate calls to tokens.ret()"). The host waits
     restartGap (180 s) after a run's Start returned before starting another.
+  - Capacity is fixed when a run starts (the token pool is made in Start). A new limit needs
+    a new run, and stopping a run drops everyone on it. The host restarts at once for a
+    smaller limit and, for a larger one or none, at the first moment nobody is connected
+    (checkLimit, issue sgc-labs/PuddleJumper#51).
   - Each run leaves a goroutine behind (the bytes logger) and a 10 s stats timer that keeps
     firing into the stopped run's dispatcher. The host detaches its listeners from a stopped
     run and exits with code 3 after 50 runs in one process, so the service manager starts a

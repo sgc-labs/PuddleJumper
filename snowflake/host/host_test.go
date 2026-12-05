@@ -6,6 +6,7 @@ package main
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"fmt"
 	"log"
 	"os"
 	"path/filepath"
@@ -182,8 +183,8 @@ func TestHostReload(t *testing.T) {
 	if h.restartWanted {
 		t.Fatal("a Capacity change while the run was stopping asked for another restart")
 	}
-	// with a run, it restarts it
-	h.cur = &proxyRun{gen: 1}
+	// with a run that can be stopped, it restarts it (5 is fewer than the run's no limit)
+	h.cur = &proxyRun{gen: 1, stoppable: true}
 	write("MetricsPort=9981\nCapacity=5\nCapGB=1\n")
 	h.reload()
 	if !h.restartWanted {
@@ -275,5 +276,162 @@ func TestHostPeopleNowClearedWhenRunEnds(t *testing.T) {
 		if c := h.status.View().Clients; c != 0 {
 			t.Fatalf("%s: a late event of the ended run counted: %d", how, c)
 		}
+	}
+}
+
+// People at once (issue sgc-labs/PuddleJumper#51): a smaller limit restarts the run at once (the
+// library cannot drop only the people over it); a larger one, or no limit, waits until nobody is
+// connected, so nobody is dropped to let more people in. Compared with the run's own limit, not
+// the last setting, so a raise taken back before it was used asks for nothing.
+func TestHostPeopleLimitWaitsForNobodyToRaiseAndLowersAtOnce(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\nCapacity=10\n", now)
+	write := func(s string) {
+		t.Helper()
+		if err := os.WriteFile(h.confPath, []byte(s), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h.reload()
+	}
+	h.status.newRun()
+	lis := &runListener{h: h, gen: 1}
+	h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true, capacity: 10}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+
+	// no limit, with two people connected: nothing restarts, and nothing does while one is left
+	write("MetricsPort=9981\nCapacity=0\n")
+	if h.restartWanted {
+		t.Fatal("raising the limit to none restarted the run with two people on it")
+	}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	h.checkLimit()
+	if h.restartWanted {
+		t.Fatal("the larger limit restarted the run with one person still on it")
+	}
+	// the last one leaves: the next look restarts it to take the larger limit
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	h.checkLimit()
+	if !h.restartWanted {
+		t.Fatal("the larger limit did not restart the run once nobody was connected")
+	}
+
+	// a raise taken back before it was used: the run's own limit is the setting again, nothing to do
+	h.restartWanted = false
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	write("MetricsPort=9981\nCapacity=20\n")
+	write("MetricsPort=9981\nCapacity=10\n")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	h.checkLimit()
+	if h.restartWanted {
+		t.Fatal("a raise that was taken back still restarted the run")
+	}
+
+	// raised and then lowered, but still above the run's limit: still a raise, still waits
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	write("MetricsPort=9981\nCapacity=20\n")
+	write("MetricsPort=9981\nCapacity=15\n")
+	if h.restartWanted {
+		t.Fatal("15 is more than the run's 10, yet the run restarted with someone on it")
+	}
+
+	// smaller than the run's limit: at once, with people connected
+	write("MetricsPort=9981\nCapacity=5\n")
+	if !h.restartWanted {
+		t.Fatal("a smaller limit did not restart the run at once")
+	}
+
+	// a run with no limit: any limit is smaller, at once
+	h.restartWanted = false
+	h.cur = &proxyRun{gen: 2, lis: lis, stoppable: true, capacity: 0}
+	write("MetricsPort=9981\nCapacity=30\n")
+	if !h.restartWanted {
+		t.Fatal("a limit on a run with none did not restart it at once")
+	}
+
+	// a run that is already stopping is not asked again: the next run takes the setting
+	h.restartWanted = false
+	h.cur = &proxyRun{gen: 3, lis: lis, stoppable: true, stopped: true, capacity: 10}
+	write("MetricsPort=9981\nCapacity=4\n")
+	if h.restartWanted {
+		t.Fatal("a run that was stopping was asked to restart")
+	}
+}
+
+func TestSmallerLimit(t *testing.T) {
+	for _, c := range []struct {
+		next, inForce uint
+		want          bool
+	}{
+		{5, 10, true}, {10, 10, false}, {20, 10, false}, {0, 10, false}, {1, 0, true}, {0, 0, false},
+	} {
+		if got := smallerLimit(c.next, c.inForce); got != c.want {
+			t.Errorf("smallerLimit(%d, %d) = %v, want %v", c.next, c.inForce, got, c.want)
+		}
+	}
+}
+
+// Before a run can be stopped (it is still testing the network, and nobody can be connected yet) a
+// stop is only recorded and happens later. A limit change is therefore decided at the run's first
+// look after it can be stopped, with the setting as it is then: one taken back meanwhile stops
+// nothing (a review found that it restarted the run for no reason), and a smaller one still applies.
+func TestHostPeopleLimitWaitsUntilTheRunCanBeStopped(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	for _, c := range []struct {
+		name     string
+		settings []uint
+		stops    bool
+	}{
+		{"raised and taken back", []uint{20, 10}, false},
+		{"lowered and taken back", []uint{5, 10}, false},
+		{"lowered", []uint{5}, true},
+		{"raised", []uint{20}, true}, // nobody is connected, so the larger limit restarts it at once
+	} {
+		h := testHost(t, "MetricsPort=9981\nCapacity=10\n", now)
+		h.status.newRun()
+		r := &proxyRun{gen: 1, lis: &runListener{h: h, gen: 1}, capacity: 10}
+		h.cur = r
+		for _, n := range c.settings {
+			if err := os.WriteFile(h.confPath, []byte(fmt.Sprintf("MetricsPort=9981\nCapacity=%d\n", n)), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			h.reload()
+			h.reconcile()
+			if h.restartWanted || r.stopWanted || r.stopped {
+				t.Fatalf("%s: a run that cannot be stopped yet was asked to stop", c.name)
+			}
+		}
+		h.runEvent(runEvent{gen: 1, kind: evStoppable})
+		h.reconcile()
+		if r.stopped != c.stops {
+			t.Fatalf("%s: stopped %v once it could be, want %v", c.name, r.stopped, c.stops)
+		}
+	}
+}
+
+// The raise is applied by the controller's own loop (reconcile, after every command, run event and
+// tick), not only when the setting is read: with someone connected it waits, and the first pass
+// after the last one leaves stops the run so the next starts with the larger limit.
+func TestHostReconcileAppliesARaiseOnceNobodyIsConnected(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\nCapacity=0\n", now)
+	h.status.newRun()
+	lis := &runListener{h: h, gen: 1}
+	r := &proxyRun{gen: 1, lis: lis, stoppable: true, capacity: 10}
+	h.cur = r
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	for range 3 {
+		h.reconcile()
+	}
+	if r.stopped {
+		t.Fatal("the run was stopped with someone connected, to raise the limit")
+	}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	h.reconcile()
+	if !r.stopped || h.restartWanted {
+		t.Fatalf("stopped %v, restart still wanted %v: the run should be stopped once nobody is connected", r.stopped, h.restartWanted)
+	}
+	if !h.desired() {
+		t.Fatal("the stop for the limit is not a pause: sharing is still wanted")
 	}
 }

@@ -314,7 +314,7 @@ public sealed class ConfirmWindowTests
     [Fact]
     public void TheCapacityWarningTheFormGivesIsTheOneTheDialogRecognisesAndShowsWhole()
     {
-        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 20 };
+        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 5 };
         string warning = form.Warning ?? throw new InvalidOperationException("no warning for a changed number of people");
         Assert.StartsWith(ConfirmCopy.CapacityWarningStart, warning, StringComparison.Ordinal);
         ConfirmCopy copy = ConfirmCopy.Known(warning, "Do not save") ?? throw new InvalidOperationException("the warning is not recognised");
@@ -350,7 +350,7 @@ internal static class ConfirmCopies
 
     private static string CapacityWarning()
     {
-        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 20 };
+        SnowflakeSettingsForm form = new(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0) { People = 5 };
         return form.Warning ?? throw new InvalidOperationException("no warning for a changed number of people");
     }
 

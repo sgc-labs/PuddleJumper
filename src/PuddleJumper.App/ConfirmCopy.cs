@@ -92,14 +92,14 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     }
 
     /// <summary>
-    /// Changing the number of people at once; the consequence is the line (<c>SnowflakeSettingsForm.Warning</c> is the words, shown whole).
+    /// Lowering the number of people at once; the consequence is the line (<c>SnowflakeSettingsForm.Warning</c> is the words, shown whole).
     /// </summary>
     /// <param name="warning">What changing it does.</param>
     /// <param name="no">What the button that does not save says.</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Save the change?", warning, string.Empty, "Save the change", no);
 
-    /// <summary>The sentence that starts the warning when the number of people at once changes (the whole of it is the line).</summary>
-    internal const string CapacityWarningStart = "Changing how many people can use it at once disconnects anyone using it now.";
+    /// <summary>The sentence that starts the warning when the number of people at once is lowered (the whole of it is the line; a higher one asks nothing, issue #51).</summary>
+    internal const string CapacityWarningStart = "Lowering how many people can use it at once disconnects anyone using it now.";
 
     /// <summary>The words that Settings' question for adding or updating the list of countries start with.</summary>
     private static readonly string[] CountryActions = ["Update the list of countries", "Add the list of countries"];

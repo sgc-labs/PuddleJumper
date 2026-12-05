@@ -38,7 +38,7 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The most people who can use it at the same time." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one disconnects anyone using it now." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=APeopleInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -109,12 +109,10 @@
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                 <shell:EdgeRow Style="{StaticResource ARow}">
-                    <TextBlock Text="Country counts" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock x:Name="ACountryState" Text="On" Style="{StaticResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"
-                                   AutomationProperties.LiveSetting="Polite" />
-                        <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
-                    </StackPanel>
+                    <!-- a fact, not a setting (issue #50): one plain line and its "i" -->
+                    <TextBlock x:Name="ACountryState" Text="Counting which countries people connect from." Style="{StaticResource Brand.Style.Text.Body}" TextWrapping="Wrap"
+                               VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
+                    <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
                     <TextBlock Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, so anyone it is helping is disconnected. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />

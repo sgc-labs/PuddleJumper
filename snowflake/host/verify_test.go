@@ -449,6 +449,93 @@ func TestVerifyClientCounting(t *testing.T) {
 	t.Logf("host log: %d bytes, %d lines, no addresses", len(logText), strings.Count(string(logText), "\n"))
 }
 
+// ---- [verify] 2b: a larger limit drops nobody; a smaller one restarts at once (issue sgc-labs/PuddleJumper#51) ----
+
+func TestVerifyPeopleLimitChange(t *testing.T) {
+	needVerify(t)
+	b, r := newFakeBroker(t), newFakeRelay(t)
+	tr := startTestHost(t, b, r, 1, nil)
+	waitFor(t, "the host running", 60*time.Second, func() bool { return tr.state(t) == StateRunning })
+	path := filepath.Join(tr.dir, "snowflake.conf")
+	setLimit := func(from, to int) {
+		t.Helper()
+		conf, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := strings.Replace(string(conf), fmt.Sprintf("Capacity=%d\n", from), fmt.Sprintf("Capacity=%d\n", to), 1)
+		if next == string(conf) {
+			t.Fatalf("no Capacity=%d in the settings file", from)
+		}
+		if err := os.WriteFile(path, []byte(next), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		tr.h.Control("reload")
+	}
+
+	// one person on a run limited to one; the limit goes up to 5
+	c1 := connectClient(t, b)
+	c1.echo(t, 2000)
+	setLimit(1, 5)
+	time.Sleep(3 * time.Second) // twelve ticks of 250 ms: every pass of the loop looks again
+	select {
+	case <-c1.closed:
+		t.Fatal("raising the limit disconnected the person connected")
+	default:
+	}
+	c1.echo(t, 2000)
+	if g := tr.gauge(t, "sgc_snowflake_proxy_starts"); g != 1 {
+		t.Fatalf("the proxy started %v times after a raise with someone connected, want 1", g)
+	}
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 1 {
+		t.Errorf("people now %v after the raise, want 1", g)
+	}
+
+	// they leave: the run restarts with the larger limit, and two people can then connect at once
+	c1.pc.Close()
+	select {
+	case g := <-tr.exits:
+		t.Logf("run %d ended once nobody was connected", g)
+	case <-time.After(90 * time.Second):
+		t.Fatal("the run did not restart once nobody was connected")
+	}
+	waitFor(t, "running again with the larger limit", 60*time.Second, func() bool { return tr.state(t) == StateRunning })
+	if g := tr.gauge(t, "sgc_snowflake_proxy_starts"); g != 2 {
+		t.Fatalf("starts %v, want 2", g)
+	}
+	c2 := connectClient(t, b)
+	c3 := connectClient(t, b) // a run limited to one would not take a second person
+	c2.echo(t, 1000)
+	c3.echo(t, 1000)
+	if g := tr.gauge(t, "sgc_snowflake_clients"); g != 2 {
+		t.Errorf("people now %v with two connected under the larger limit, want 2", g)
+	}
+
+	// a smaller limit restarts at once, people connected or not (the library cannot drop only some)
+	t0 := time.Now()
+	setLimit(5, 1)
+	for _, c := range []*testClient{c2, c3} {
+		select {
+		case <-c.closed:
+		case <-time.After(60 * time.Second):
+			t.Fatal("a smaller limit did not restart the run")
+		}
+	}
+	t.Logf("a smaller limit dropped both people within %v", time.Since(t0).Round(time.Millisecond))
+	select {
+	case g := <-tr.exits:
+		t.Logf("run %d ended for the smaller limit", g)
+	case <-time.After(30 * time.Second):
+		t.Fatal("the run did not end for the smaller limit")
+	}
+	waitFor(t, "running again with the smaller limit", 60*time.Second, func() bool { return tr.state(t) == StateRunning })
+	if g := tr.gauge(t, "sgc_snowflake_proxy_starts"); g != 3 {
+		t.Fatalf("starts %v after the smaller limit, want 3", g)
+	}
+	c2.pc.Close()
+	c3.pc.Close()
+}
+
 // ---- [verify] 1: the library stops and starts again cleanly in one process ----
 
 type listenerFunc func(event.SnowflakeEvent)

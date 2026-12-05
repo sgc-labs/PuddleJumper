@@ -54,7 +54,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 
 - **Not signed** (above).
 - **Setting up needs an administrator account.** If you are signed in with a standard account, Puddle Jumper says so before Windows asks anything, and changes nothing; it works when you are signed in as an administrator and answer Yes. `[to check on a real PC: a standard account was refused in the virtual machine]`
-- **Pausing, or changing how many people at once, disconnects anyone Puddle Jumper is helping.** It then waits at least 3 minutes before it helps again. A pause lasts until you press Continue sharing or the PC restarts: after a restart, sharing starts again by itself. `[to check on a real restart]`
+- **Pausing, or lowering how many people can use it at once, disconnects anyone Puddle Jumper is helping.** It then waits at least 3 minutes before it helps again. Raising the number, or removing the limit, disconnects nobody who is connected: the new number takes effect the next time nobody is connected, and sharing then stops for at least 3 minutes while it starts again (#51). A pause lasts until you press Continue sharing or the PC restarts: after a restart, sharing starts again by itself. `[to check on a real restart]`
 - **What Puddle Jumper says about your network** (whether it limits who you can help) has been checked against pages made by the sharing program's own code, not yet on a live run. `[remove this line when step 8 of the release checklist has seen it on a live proxy]`
 - **The speed limit** is a Windows rule for Puddle Jumper's own sharing program. Whether it holds all of what that program sends has not been measured. `[to check in step 8 of the release checklist]`
 - **The countries start again from nothing** each time Windows starts sharing again (after a restart of the PC, say; a pause does not reset them), and they count connections that have finished, not people. `[to check against the release build: sgc-labs/Chappaai#178]`
@@ -107,7 +107,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Five jobs, one at a time, undo newest first | `SnowflakeOperations.Allowlist`; `ElevatedRunner.cs`; `docs\elevated-helper.md` |
 | Library 2.15.4 unchanged; built twice to the same bytes; the pinned hash | `snowflake\host\UPSTREAM.txt`; `snowflake\build.ps1`; `.github\workflows\snowflake.yml`; `SnowflakeOperations.PinnedExeSha256` |
 | Standard account refused | `WindowsElevation.CanApproveItself` and `ElevatedLauncher.NeedsAdministrator` (said before Windows' prompt); `ElevatedPeers.cs` (a helper run as another account is refused); `docs\elevated-helper.md`; seen in the virtual machine (`docs\packaging-puddle-jumper.md`), not on a real PC |
-| Pause and settings change disconnect; 3 minutes at least; pause not kept across restarts | `host.go:54, 349-352, 398, 437-439, 499, 513` |
+| Pause and a lower people limit disconnect; a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51) |
 | Speed limit is a Windows policy; not measured | `WindowsSpeedLimits.cs`; #38 last comments |
 | One proxy per PC, named for SGC Labs | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
