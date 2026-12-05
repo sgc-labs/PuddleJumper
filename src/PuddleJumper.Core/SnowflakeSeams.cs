@@ -47,8 +47,9 @@ public interface IProxyFiles
     string? ReadMarker(string root);
 
     /// <summary>
-    /// True when the folder holds nothing but what a setup puts in it (the program, the settings file, the marker, the country lists and the data
-    /// folder, none of them a link), so a setup or a removal cut short, which can leave it with no marker, can be finished by a removal. False by default.
+    /// True when the folder holds nothing but what a setup puts in it other than the marker (the program, the settings file, the country lists and the data
+    /// folder, none of them a link), so a setup or a removal cut short, which can leave it with no marker, can be finished by a removal. A marker file that is
+    /// there counts against it: this is asked only when no marker could be read, and one that is there but unreadable never makes a folder ours. False by default.
     /// </summary>
     bool HoldsOnlyOurFiles(string root) => false;
 

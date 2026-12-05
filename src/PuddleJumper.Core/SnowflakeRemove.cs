@@ -58,7 +58,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             {
                 if (remove.Files.FolderProblem(remove.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
                 // A setup or a removal cut short (power, a kill) can leave the folder with no marker. It is still this proxy's when it is where the proxy's goes,
-                // nobody else can change it (checked above), it has no marker at all (a marker for another proxy is refused), and nothing but what a setup puts in it is there.
+                // nobody else can change it (checked above), it has no marker at all (a marker for another proxy is refused, and so is one that is there but cannot be read:
+                // HoldsOnlyOurFiles counts the marker file as not ours), and nothing but what a setup puts in it is there.
                 string? marker = remove.Files.ReadMarker(remove.Root);
                 if (!SnowflakeLayout.MarkerIsFor(marker, remove.Service) && !(marker is null && remove.Files.HoldsOnlyOurFiles(remove.Root))) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 provenOurs = SnowflakeLayout.MarkerProvesPuddleJumper(marker, remove.Service);

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
+using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
@@ -218,11 +219,38 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new();
         Assert.False(folder.HoldsOnlyOurFiles(temp.Combine("none")));   // not there
         Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // empty: nothing of anyone else's
-        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, GeoIpLists.V4Name, GeoIpLists.V6Name }) { _ = temp.MakeFile(name); }
+        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name }) { _ = temp.MakeFile(name); }
         _ = temp.MakeDirectory("data");
         Assert.True(folder.HoldsOnlyOurFiles(temp.Path));
+        _ = temp.MakeFile(SnowflakeLayout.MarkerName);
+        Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // asked only when no marker could be read: a marker file that is there but unreadable is never taken for ours
+        File.Delete(temp.Combine(SnowflakeLayout.MarkerName));
         _ = temp.MakeFile("theirs.txt");
         Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // one file that is not a setup's makes it someone else's folder
+    }
+
+    [ElevatedFact]
+    public async Task AFolderWhoseMarkerIsThereButCannotBeReadIsNotRemovedEvenWhenAllElseInItIsASetups()
+    {
+        string root = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");   // the whole chain admin-only, as the real folder's is
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        try
+        {
+            folder.Create(root, ServiceSid, new Dictionary<string, byte[]>(Files) { [SnowflakeLayout.MarkerName] = new byte[SnowflakeLayout.MostMarkerBytes + 1] });
+            Assert.Null(folder.ReadMarker(root));   // too big to be read, so no marker as far as the removal can tell
+            FakePc pc = new();   // no service, record or speed limit: only the folder decides
+            SnowflakeRemove remove = new(pc, pc, folder, root, "SgcSnowflake", (_, _) => Task.CompletedTask);
+            ElevatedResult r = await ElevatedRunner.RunAsync(remove, new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
+            Assert.False(r.Done);
+            Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+            Assert.True(File.Exists(Path.Combine(root, SnowflakeLayout.MarkerName)));
+            Assert.True(File.Exists(Path.Combine(root, SnowflakeLayout.ExeName)));
+        }
+        finally
+        {
+            if (Directory.Exists(root)) { await folder.RemoveAsync(root, CancellationToken.None); }
+            _ = folder.RemoveEmptyParent(root);
+        }
     }
 
     [Fact]

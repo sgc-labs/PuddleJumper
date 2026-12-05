@@ -167,7 +167,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
-    private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, SnowflakeLayout.MarkerName, GeoIpLists.V4Name, GeoIpLists.V6Name];
+    // The marker is left out on purpose: a removal asks this only when ReadMarker found no marker it could trust, so a marker file that is there
+    // but could not be read (too big, or one others could write) makes the folder not only ours, and it is left alone.
+    private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name];
 
     /// <inheritdoc />
     public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
