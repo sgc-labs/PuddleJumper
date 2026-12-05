@@ -123,6 +123,6 @@ public sealed class PjUpgradeSharingTests : IDisposable
         Assert.Contains("**Update sharing** in Settings puts the newer one in when you press it", File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md")), StringComparison.Ordinal);
         // the numbers the reasons rest on
         Assert.Equal(30, (int)SnowflakeSetup.StartLimit.TotalSeconds);
-        Assert.Contains("private const int PauseSeconds = 15;", File.ReadAllText(Repo.File("src/PuddleJumper.Core/SnowflakeUpdate.cs")), StringComparison.Ordinal);
+        Assert.Equal(15, SnowflakeService.PauseSeconds);   // the pause again after a start, shared by the update and the country lists (#62)
     }
 }

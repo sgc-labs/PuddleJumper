@@ -306,7 +306,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
         Assert.Contains("disconnected", update.Line, StringComparison.Ordinal);
-        Assert.Contains("If sharing is paused, it runs for up to 30 seconds", update.Line, StringComparison.Ordinal);   // what a paused sharing does (#62)
+        Assert.Contains("If sharing is paused, it runs for up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does (#62), behind Learn more for the word budget
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmCopy.UpdateCountries("Add the list of countries").Yes);
     }
