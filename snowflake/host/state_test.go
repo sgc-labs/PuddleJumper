@@ -771,6 +771,49 @@ func TestLedgerRecordSinceThatFailsLeavesNoSinceFile(t *testing.T) {
 	}
 }
 
+// A since-file from before that RecordSince cannot delete is not left beside the new totals:
+// nothing more is written, and the next Save deletes it before it writes state.json.
+func TestLedgerRecordSinceThatCannotDeleteTheOldFileDropsItAtTheNextSave(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	old := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-02"}`,
+		time.Date(2026, 12, 2, 8, 0, 0, 0, loc).Unix(), time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
+	if err := os.MkdirAll(filepath.Join(SincePath(path), "x"), 0o700); err != nil { // a folder that is not empty cannot be deleted
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
+	l, err := LoadLedger(path, now, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.RecordSince(path); err == nil {
+		t.Fatal("the since-file from before could not be deleted: no error")
+	}
+	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("state.json written while the since-file from before stays: %v", err)
+	}
+	// it can be deleted now (and is a file again, as a program holding it open would leave it)
+	if err := os.RemoveAll(SincePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(SincePath(path), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l.Add(now, 40, 0, 1)
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the since-file from before is still there after the next Save: %v", err)
+	}
+	if o := readAsOlderHost(t, path); o.MonthInKB != 40 || o.Day != "2026-12-10" {
+		t.Fatalf("state.json not written: %+v", o)
+	}
+	if l2, err := LoadLedger(path, now.Add(time.Hour), 100, 1); err != nil || l2.Since() != 0 {
+		t.Fatalf("next start: since %d, %v", l2.Since(), err)
+	}
+}
+
 // writeSinceAndState writes a since-file and a state.json in a new folder and returns the
 // state.json's path.
 func writeSinceAndState(t *testing.T, since, state string) string {
@@ -787,9 +830,10 @@ func writeSinceAndState(t *testing.T, since, state string) string {
 	return path
 }
 
-// A since-file is used only with totals that can be the ones it describes; with any other
-// totals there is no time, and the file is left as it is.
-func TestLedgerSinceFileIgnoredWhenTheTotalsCannotBeIt(t *testing.T) {
+// A since-file is used only with totals that can be the ones it describes. With any other
+// totals there is no time, and the file is deleted at once, so the totals saved after the
+// host moves them forward do not take its time at a later start.
+func TestLedgerSinceFileDroppedWhenTheTotalsCannotBeIt(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
 	created := time.Date(2026, 12, 5, 14, 30, 0, 0, loc).Unix()
@@ -825,14 +869,79 @@ func TestLedgerSinceFileIgnoredWhenTheTotalsCannotBeIt(t *testing.T) {
 		if l.Since() != c.want {
 			t.Errorf("%s: since %d, want %d", c.name, l.Since(), c.want)
 		}
-		if data, _ := os.ReadFile(SincePath(path)); string(data) != since {
-			t.Errorf("%s: the since-file was changed:\n%s", c.name, data)
+		if c.want != 0 {
+			if data, _ := os.ReadFile(SincePath(path)); string(data) != since {
+				t.Errorf("%s: the since-file was changed:\n%s", c.name, data)
+			}
+			continue
 		}
+		if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: the since-file is still there after the load: %v", c.name, err)
+		}
+		// the totals moved forward and saved (a version 1 file is written as version 2) give
+		// no time at the next start, or later
+		l.Add(now, 1, 0, 0)
+		if err := l.Save(path, false); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if o := readAsOlderHost(t, path); o.Version != 2 || o.Day != "2026-12-10" || o.DayInKB == 0 {
+			t.Errorf("%s: the totals were not saved: %+v", c.name, o)
+		}
+		for _, at := range []time.Time{now.Add(time.Hour), time.Date(2027, 1, 3, 9, 0, 0, 0, loc)} {
+			l2, err := LoadLedger(path, at, 100, 1)
+			if err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+			if l2.Since() != 0 {
+				t.Errorf("%s: a start at %v gives since %d", c.name, at, l2.Since())
+			}
+			if err := l2.Save(path, true); err != nil {
+				t.Fatalf("%s: %v", c.name, err)
+			}
+		}
+		if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("%s: a since-file came back: %v", c.name, err)
+		}
+	}
+
+	// one that cannot be read cannot be checked, so it goes too; one that cannot be deleted
+	// at once is deleted at the next Save, and state.json is written all the same
+	path := writeSinceAndState(t, "", state(2, 1, time.Unix(dec1, 0), "2026-12-04"))
+	if err := os.MkdirAll(filepath.Join(SincePath(path), "x"), 0o700); err != nil { // cannot be read, and a folder that is not empty cannot be deleted
+		t.Fatal(err)
+	}
+	l, err := LoadLedger(path, now, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Since() != 0 {
+		t.Fatalf("a since-file that cannot be read: since %d", l.Since())
+	}
+	if err := l.Save(path, false); err == nil {
+		t.Fatal("a since-file that could not be deleted: no error")
+	}
+	if o := readAsOlderHost(t, path); o.Day != "2026-12-10" {
+		t.Fatalf("state.json not written: %+v", o)
+	}
+	if err := os.RemoveAll(SincePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(SincePath(path), []byte(since), 0o600); err != nil { // readable now, and it would fit the saved totals
+		t.Fatal(err)
+	}
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("not deleted at the next Save: %v", err)
+	}
+	if l2, err := LoadLedger(path, now.Add(time.Hour), 100, 1); err != nil || l2.Since() != 0 {
+		t.Fatalf("next start: since %d, %v", l2.Since(), err)
 	}
 }
 
-// A since-file that is missing, cannot be read or is not exactly the expected form gives no
-// time, and the totals are kept.
+// A since-file that is missing or is not exactly the expected form gives no time, and the
+// totals are kept. One not in that form is left as it is: no later state.json can make it fit.
 func TestLedgerSinceFileMissingOrMalformedGivesNoTime(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
