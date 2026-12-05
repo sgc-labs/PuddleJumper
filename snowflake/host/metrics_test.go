@@ -107,6 +107,7 @@ func TestMetricsPage(t *testing.T) {
 	times := map[string]time.Time{
 		"sgc_snowflake_broker_last_ok_seconds": now.Add(-5 * time.Second),
 		"sgc_snowflake_period_start_seconds":   time.Date(2026, 12, 1, 0, 0, 0, 0, time.Local),
+		"sgc_snowflake_totals_since_seconds":   now, // new totals, made by testCollector
 	}
 	for name, w := range times {
 		if v, ok := seriesValue(page, name); !ok || int64(v) != w.Unix() {
@@ -126,6 +127,25 @@ func TestMetricsPage(t *testing.T) {
 	// upstream's path gives the same page
 	if code, page2 := getPage(t, h, "GET", "127.0.0.1:9981", "/internal/metrics"); code != 200 || !strings.Contains(page2, "sgc_snowflake_info") {
 		t.Errorf("/internal/metrics: %d", code)
+	}
+}
+
+// Totals from an older host have no time they were first made: the page leaves the series
+// out rather than give 0 (issue sgc-labs/PuddleJumper#55).
+func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	hc, up := testCollector(now)
+	hc.ledger.t.Created = 0
+	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	code, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
+	if code != 200 {
+		t.Fatalf("status %d", code)
+	}
+	if strings.Contains(page, "sgc_snowflake_totals_since_seconds") {
+		t.Error("the series is on the page with no time to give")
+	}
+	if _, ok := seriesValue(page, "sgc_snowflake_period_start_seconds"); !ok {
+		t.Error("the period's start is missing")
 	}
 }
 

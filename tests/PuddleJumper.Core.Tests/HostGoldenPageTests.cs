@@ -151,10 +151,50 @@ public sealed class HostGoldenPageTests
             "sgc_snowflake_info", "sgc_snowflake_clients", "sgc_snowflake_nat_type", "sgc_snowflake_broker_ok",
             "sgc_snowflake_bridge_ok", "sgc_snowflake_state", "sgc_snowflake_month_kb", "sgc_snowflake_day_kb",
             "sgc_snowflake_day_connections", "sgc_snowflake_month_connections", "sgc_snowflake_period_start_seconds",
-            "sgc_snowflake_cap_kb", "sgc_snowflake_proxy_starts",
+            "sgc_snowflake_cap_kb", "sgc_snowflake_proxy_starts", "sgc_snowflake_totals_since_seconds",
         })
         {
             Assert.Contains(series, page, StringComparison.Ordinal);
         }
+    }
+
+    // ---- when counting began (#55) ----
+    // The line was added to each page by hand, in the form the host writes it for new totals (checked against the page the rebuilt program wrote in a
+    // console run with TestRun=1, nothing leaving the PC). The times are chosen: some hours or days after each page's period started, as on a PC set up part-way through one.
+
+    [Theory]
+    [InlineData("running")]
+    [InlineData("off")]
+    [InlineData("nat-open")]
+    [InlineData("nat-moderate")]
+    [InlineData("nat-strict")]
+    [InlineData("countries")]
+    public void EveryRealPageSaysWhenItsTotalsWereMade(string name)
+    {
+        SnowflakeReading r = SnowflakeMetrics.Parse(Page(name));
+        Assert.NotNull(r.TotalsSince);
+        Assert.True(r.TotalsSince > r.PeriodStart);
+    }
+
+    [Fact]
+    public void TotalsMadeAfterThePeriodStartedNameTheirOwnDay()
+    {
+        // the countries page: a period that started on 1 Dec (local midnight, AEDT), totals made on 5 Dec
+        SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796452200), r.TotalsSince);
+        Assert.Equal("Since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
+    }
+
+    [Fact]
+    public void ThePageOfAnOlderProgramWithoutTheLineStillGivesThePeriodsStart()
+    {
+        // the 0.8.0 beta's program writes no such line, and 0.9.0 still drives it until Update sharing is pressed
+        string beta = string.Join('\n', Page("running").Split('\n').Where(l => !l.Contains("sgc_snowflake_totals_since_seconds", StringComparison.Ordinal)));
+        Assert.DoesNotContain("totals_since", beta, StringComparison.Ordinal);
+        SnowflakeReading r = SnowflakeMetrics.Parse(beta);
+        Assert.Null(r.TotalsSince);
+        Assert.NotNull(r.PeriodStart);
+        Assert.Equal("Since " + r.PeriodStart!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
+        Assert.Equal("Starting up", SnowflakeSummary.Of(r).Headline);
     }
 }

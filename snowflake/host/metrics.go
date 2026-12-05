@@ -53,6 +53,7 @@ var (
 	descDayConn     = prometheus.NewDesc("sgc_snowflake_day_connections", "Client connections that ended today (local time).", nil, nil)
 	descMonthConn   = prometheus.NewDesc("sgc_snowflake_month_connections", "Client connections that ended in this cap period.", nil, nil)
 	descPeriod      = prometheus.NewDesc("sgc_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
+	descTotalsSince = prometheus.NewDesc("sgc_snowflake_totals_since_seconds", "When this host's totals (state.json) were first made (unix seconds). Absent when not known: totals from an older host.", nil, nil)
 	descCapKB       = prometheus.NewDesc("sgc_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
 	descStarts      = prometheus.NewDesc("sgc_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
 	descSettings    = prometheus.NewDesc("sgc_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
@@ -90,6 +91,9 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	gauge(descDayConn, float64(t.DayConn))
 	gauge(descMonthConn, float64(t.MonthConn))
 	gauge(descPeriod, float64(t.PeriodStart))
+	if t.Created > 0 {
+		gauge(descTotalsSince, float64(t.Created))
+	}
 	gauge(descCapKB, float64(capKB))
 	gauge(descStarts, float64(v.Starts))
 	if v.Settings != "" {

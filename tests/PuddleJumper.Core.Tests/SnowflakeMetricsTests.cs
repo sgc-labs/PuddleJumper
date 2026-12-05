@@ -507,6 +507,62 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
     }
 
+    // The second figure names the later of the period's start and the time the proxy's totals were first made (issue #55).
+    private static string SinceLabel(DateTimeOffset? periodStart, DateTimeOffset? totalsSince) =>
+        SnowflakeSummary.Figures(new SnowflakeReading { State = ProxyState.Running, PeriodStart = periodStart, TotalsSince = totalsSince })[1].Label;
+
+    private static string Day(DateTimeOffset t) => "Since " + t.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+
+    [Fact]
+    public void WithoutTheTimeTheTotalsWereMadeTheSecondFigureKeepsThePeriodsStart()
+    {
+        // an older proxy, such as the 0.8.0 beta's, has no such line on its page
+        Assert.Null(SnowflakeMetrics.Parse(Page).TotalsSince);
+        DateTimeOffset start = DateTimeOffset.Now.AddDays(-10);
+        Assert.Equal(Day(start), SinceLabel(start, null));
+        Assert.Equal("This period", SinceLabel(null, null));
+    }
+
+    [Fact]
+    public void TotalsMadeBeforeThePeriodStartedGiveThePeriodsStart()
+    {
+        DateTimeOffset start = DateTimeOffset.Now.AddDays(-5);
+        Assert.Equal(Day(start), SinceLabel(start, start.AddDays(-40)));
+        Assert.Equal(Day(start), SinceLabel(start, start));
+    }
+
+    [Fact]
+    public void TotalsMadeAfterThePeriodStartedGiveTheDayTheyWereMade()
+    {
+        // a PC set up on the 5th of a period that started on the 1st says "Since 5 Dec", not "Since 1 Dec"
+        DateTimeOffset start = DateTimeOffset.Now.AddDays(-9);
+        DateTimeOffset made = start.AddDays(4);
+        Assert.Equal(Day(made), SinceLabel(start, made));
+        Assert.NotEqual(Day(start), SinceLabel(start, made));
+        // read from the page
+        string page = With("running", "sgc_snowflake_period_start_seconds 1795000000",
+            $"sgc_snowflake_period_start_seconds {start.ToUnixTimeSeconds()}\nsgc_snowflake_totals_since_seconds {made.ToUnixTimeSeconds()}");
+        SnowflakeReading r = SnowflakeMetrics.Parse(page);
+        Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(made.ToUnixTimeSeconds()), r.TotalsSince);
+        Assert.Equal(Day(made), SnowflakeSummary.Figures(r)[1].Label);
+        // a time in the future is a clock that was ahead: the period's start, as before
+        Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(30)));
+        // with no period start there is no date to give
+        Assert.Equal("This period", SinceLabel(null, made));
+    }
+
+    [Fact]
+    public void TheSecondFiguresDateIsWrittenAsBefore()
+    {
+        // the label's form does not change: "Since", a space, the day without a leading zero and the short month, as Windows writes them
+        DateTimeOffset start = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
+        DateTimeOffset made = new(2026, 12, 5, 9, 30, 0, TimeSpan.Zero);
+        string want = "Since " + made.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        Assert.Equal(want, SinceLabel(start, made));
+        Assert.Matches(@"^Since [1-9][0-9]? [A-Z][a-z]{2}$", SinceLabel(start, made));   // en-AU: "Since 5 Dec"
+        Assert.StartsWith("1 connection, " + want + ", ", SnowflakeSummary.Figures(new SnowflakeReading { PeriodStart = start, TotalsSince = made, PeriodConnections = 1 })[1].Spoken, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void APauseSaysWhatItCameToAndWhenItEnds()
     {

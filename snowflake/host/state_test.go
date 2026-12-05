@@ -569,3 +569,93 @@ func TestLedgerIgnoresNegative(t *testing.T) {
 		t.Fatalf("negative counted: %+v", tot)
 	}
 }
+
+// When counting began (issue sgc-labs/PuddleJumper#55): new totals are made now, and keep
+// that time through saves, loads, new periods and a new CapDay.
+func TestLedgerCreatedWhenStateFirstMade(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	t0 := time.Date(2026, 12, 5, 14, 30, 0, 0, loc)
+	l, err := LoadLedger(path, t0, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tot, _ := l.Snapshot(t0); tot.Created != t0.Unix() || tot.PeriodStart != time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix() {
+		t.Fatalf("new totals: %+v", tot)
+	}
+	l.Add(t0, 10, 20, 1)
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if data, _ := os.ReadFile(path); !strings.Contains(string(data), fmt.Sprintf(`"created": %d`, t0.Unix())) {
+		t.Fatalf("created not written:\n%s", data)
+	}
+	// a later start, in a later period, with a new CapDay: the time stays the first one
+	later := time.Date(2027, 2, 20, 9, 0, 0, 0, loc)
+	l2, err := LoadLedger(path, later, 100, 15)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tot, _ := l2.Snapshot(later); tot.Created != t0.Unix() || tot.MonthInKB != 0 || tot.CapDay != 15 {
+		t.Fatalf("created not kept: %+v", tot)
+	}
+	// totals that cannot be used start again, so they are made again
+	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l3, err := LoadLedger(path, later, 100, 1)
+	if err == nil {
+		t.Fatal("corrupt file: no error")
+	}
+	if tot, _ := l3.Snapshot(later); tot.Created != later.Unix() {
+		t.Fatalf("corrupt file: created %d, want %d", tot.Created, later.Unix())
+	}
+	// a negative time is out of range
+	neg := `{"version":2,"capDay":1,"periodStart":1796083200,"day":"2026-12-10","created":-1}`
+	if err := os.WriteFile(path, []byte(neg), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LoadLedger(path, later, 100, 1); err == nil {
+		t.Fatal("negative created: no error")
+	}
+}
+
+// A state.json from before the field (version 2, or version 1) keeps its totals and gets no
+// time: none is guessed, and none is written back.
+func TestLedgerStateFromBeforeCreatedKeepsNone(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
+	ps := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	files := map[string]string{
+		"version 2": fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-10","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, ps),
+		"version 1": fmt.Sprintf(`{"version":1,"periodStart":%d,"monthInKB":700,"day":"2026-12-10","dayInKB":5}`, ps),
+	}
+	for name, text := range files {
+		path := filepath.Join(t.TempDir(), "state.json")
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		l, err := LoadLedger(path, now, 100, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		l.Add(now, 1, 1, 1)
+		if tot, _ := l.Snapshot(now); tot.Created != 0 || tot.MonthInKB != 701 || tot.PeriodStart != ps {
+			t.Fatalf("%s: %+v", name, tot)
+		}
+		if err := l.Save(path, true); err != nil {
+			t.Fatal(err)
+		}
+		if data, _ := os.ReadFile(path); strings.Contains(string(data), "created") {
+			t.Fatalf("%s: a time was written:\n%s", name, data)
+		}
+		// and the next start still has none
+		l2, err := LoadLedger(path, now.Add(time.Hour), 100, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if tot, _ := l2.Snapshot(now.Add(time.Hour)); tot.Created != 0 {
+			t.Fatalf("%s: created %d on the next start", name, tot.Created)
+		}
+	}
+}

@@ -7,7 +7,7 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>How a Snowflake proxy is laid out, and how Chappa'ai recognises its own and the one exe it will install (issue #38).</summary>
 public sealed class SnowflakeLayoutTests
 {
-    private const string Sha = "e78c7ee5be32e6c550212c64641f6f9275a7aff255e3291ed451bf54e39ba6ab";
+    private const string Sha = "d9a96b5b81f13016163331a127fe904fd4300fe02867767232e3de275f57e035";
 
     [Fact]
     public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()

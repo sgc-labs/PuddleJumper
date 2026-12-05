@@ -48,6 +48,9 @@ sgc_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0
 # HELP sgc_snowflake_state The host's state.
 # TYPE sgc_snowflake_state gauge
 sgc_snowflake_state{state="running"} 1
+# HELP sgc_snowflake_totals_since_seconds When this host's totals (state.json) were first made (unix seconds). Absent when not known: totals from an older host.
+# TYPE sgc_snowflake_totals_since_seconds gauge
+sgc_snowflake_totals_since_seconds 1.7964522e+09
 # HELP tor_snowflake_proxy_connection_timeouts_total The total number of client connection attempts that failed after successful rendezvous. Note that failures can occur for reasons outside of the proxy's control, such as the client's NAT and censorship situation.
 # TYPE tor_snowflake_proxy_connection_timeouts_total counter
 tor_snowflake_proxy_connection_timeouts_total 0

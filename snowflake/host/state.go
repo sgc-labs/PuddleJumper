@@ -54,6 +54,18 @@ import (
 // month's cap still holds on its own: a thirtieth a day over a 31-day month is a day's share
 // more than the cap, and the month's cap is what ends that.
 
+// When counting began (issue sgc-labs/PuddleJumper#55): Created is the time these totals were
+// first made, kept so the app can say "since" the later of that and the period's start
+// instead of naming a period start that came before anything was counted. It is set only
+// when the host makes new totals: state.json is missing, or cannot be used and the totals
+// start again at zero. A file from before the field has none, and none is guessed for it:
+// the app then names the period's start, as before. It is never changed afterwards, by a
+// new period, a new CapDay or a clock that moves.
+//
+// The field is written only when set (omitempty), so a file an older host wrote never gains
+// it. An older host refuses a file that has it (unknown field) and starts its totals at
+// zero, so one of those reading a file this host created loses the totals.
+
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
 const stateVersion = 2
@@ -70,6 +82,7 @@ type Totals struct {
 	DayInKB     int64  `json:"dayInKB"`
 	DayOutKB    int64  `json:"dayOutKB"`
 	DayConn     int64  `json:"dayConnections"`
+	Created     int64  `json:"created,omitempty"` // unix seconds: when these totals were first made; 0 not known
 }
 
 // Ledger keeps the totals and decides whether the cap is reached. It is safe for
@@ -119,10 +132,10 @@ func NextPeriodStart(start time.Time, capDay int) time.Time {
 	return time.Date(y, m+1, capDay, 0, 0, 0, 0, start.Location())
 }
 
-// NewLedger starts empty totals for the period containing now.
+// NewLedger starts empty totals for the period containing now, made now.
 func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	l := &Ledger{capKB: capGB * 1000000}
-	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
+	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02"), Created: now.Unix()}
 	return l
 }
 
@@ -244,7 +257,8 @@ func (l *Ledger) Snapshot(now time.Time) (Totals, int64) {
 var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // LoadLedger reads state.json. A missing file starts empty totals; a corrupt one also
-// starts empty totals and returns an error saying so (the host logs it). A capDay that
+// starts empty totals and returns an error saying so (the host logs it). Either way the
+// new totals are made now (Created); a file that is read keeps its own Created, or none. A capDay that
 // differs from the one in the file is applied as SetCap does, keeping the totals.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
@@ -276,7 +290,7 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 		l.dirty = true
 	}
 	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 || !dayPattern.MatchString(t.Day) ||
-		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 {
+		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 || t.Created < 0 {
 		l.dirty = false
 		return l, errors.New("state file has values out of range, totals start at zero")
 	}

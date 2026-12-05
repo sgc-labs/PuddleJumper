@@ -99,6 +99,12 @@ public sealed record SnowflakeReading
     /// <summary>When this cap period started.</summary>
     public DateTimeOffset? PeriodStart { get; init; }
 
+    /// <summary>
+    /// When the proxy's totals were first made (sgc_snowflake_totals_since_seconds): nothing was counted before it. Null when the page does not say: totals an
+    /// older proxy made, or an older proxy (the 0.8.0 beta's has no such line).
+    /// </summary>
+    public DateTimeOffset? TotalsSince { get; init; }
+
     /// <summary>The data cap for a period, in and out together, in KB; 0 for none.</summary>
     public long CapKB { get; init; }
 
@@ -203,6 +209,7 @@ public static partial class SnowflakeMetrics
             DayConnections = Whole(plain, "sgc_snowflake_day_connections"),
             PeriodConnections = Whole(plain, "sgc_snowflake_month_connections"),
             PeriodStart = Time(plain, "sgc_snowflake_period_start_seconds"),
+            TotalsSince = Time(plain, "sgc_snowflake_totals_since_seconds"),
             CapKB = Whole(plain, "sgc_snowflake_cap_kb"),
             Starts = Whole(plain, "sgc_snowflake_proxy_starts"),
             Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],

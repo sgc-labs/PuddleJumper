@@ -107,7 +107,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     }
 
     /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and what passed through.</summary>
-    /// <param name="Label">"Today", or "Since 1 Dec" (the date the period started), or "This period" when there is none.</param>
+    /// <param name="Label">"Today", or "Since 1 Dec" (the date the period started, or the later date the proxy's totals were first made), or "This period" when there is none.</param>
     /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
     /// <param name="Detail">The unit and the data: "connections · 350 KB".</param>
     /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections, Today, 350 KB".</param>
@@ -119,14 +119,21 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// The count is the same: the proxy counts a connection when it ends, so the people connected now are added to it, and a figure never shows fewer than the headline's
     /// "Helping N people" (issue #47: a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the
     /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
+    /// The second figure is "Since" the later of the period's start and the time the proxy's totals were first made (issue #55): a PC set up on the 5th says
+    /// "Since 5 Dec", not the period's "Since 1 Dec", which read as sharing since the 1st. A proxy that does not say when its totals were made (one from before
+    /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start.
     /// </summary>
     /// <param name="reading">A reading.</param>
     public static IReadOnlyList<Figure> Figures(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        string since = reading.PeriodStart is { } start && start <= DateTimeOffset.Now.AddDays(1)   // a start in the future is a clock that was ahead: not shown
-            ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
-            : "This period";
+        DateTimeOffset soon = DateTimeOffset.Now.AddDays(1);   // a time in the future is a clock that was ahead: not shown
+        string since = "This period";
+        if (reading.PeriodStart is { } start && start <= soon)
+        {
+            DateTimeOffset from = reading.TotalsSince is { } made && made > start && made <= soon ? made : start;
+            since = "Since " + from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+        }
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs
         return [Figure1("Today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
     }
