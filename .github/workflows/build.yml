@@ -1,6 +1,6 @@
 # Builds and tests Puddle Jumper on GitHub's Windows machines (issue sgc-labs/Chappaai#40). WPF builds only on Windows.
-# Every action is pinned to a full commit, not a tag, so a moved tag cannot change what runs; Dependabot proposes updates. The token can only read, and the
-# build uses no secret. Later checks still run when an earlier one fails, so one run reports every problem; the test results are kept as an artifact for two weeks.
+# Every action is pinned to a full commit, not a tag, so a moved tag cannot change what runs; Dependabot proposes updates. The token can only read, except in the last job, which merges a passing Dependabot test-tool bump (sgc-labs/sgc-shared#31),
+# and the build uses no secret. Later checks still run when an earlier one fails, so one run reports every problem; the test results are kept as an artifact for two weeks.
 # The shared library is the git submodule lib\sgc-shared, a public repository, fetched by its own step.
 
 name: Build
