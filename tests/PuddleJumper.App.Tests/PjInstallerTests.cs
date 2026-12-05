@@ -216,9 +216,11 @@ public sealed class PjInstallerFactsTests
         Assert.DoesNotContain("proxy", readme, StringComparison.OrdinalIgnoreCase);
         // the installer puts the app in for everyone on the PC, and Windows may ask first (the MSI is per machine: PjReleaseInspector checks it)
         Assert.Contains("This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.", readme, StringComparison.Ordinal);
-        // nothing about removing it: people know how to remove an app, and removing it from Windows' list stops sharing too, so there is no surprise to warn of
-        // (decided 5 Dec 2026; the custom action that does it is checked by PjUninstallRemovalTests and PjReleaseInspector)
-        Assert.DoesNotContain("remov", readme, StringComparison.OrdinalIgnoreCase);
+        // removing it is said once, in one plain sentence (decided 6 Dec 2026, #74): removing it from Windows' list stops sharing too (the custom action that does
+        // it is checked by PjUninstallRemovalTests and PjReleaseInspector), and the page says so, so that is no surprise; it names no button and gives no steps
+        const string Removal = "Removing Puddle Jumper later also removes the sharing it set up.";
+        Assert.Contains(Removal, readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("remov", readme.Replace(Removal, string.Empty, StringComparison.Ordinal), StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("uninstall", readme, StringComparison.OrdinalIgnoreCase);
         // the old two-button wording, which made "Puddle Jumper" and "the proxy" two things, is gone
         Assert.DoesNotContain("Remove the proxy", readme, StringComparison.Ordinal);
