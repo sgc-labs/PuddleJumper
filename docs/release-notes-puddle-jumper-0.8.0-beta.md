@@ -1,10 +1,47 @@
-# Puddle Jumper 0.8.0 beta (pre-release): draft release notes
+# Puddle Jumper 0.8.0 beta (pre-release): release notes
 
-**Draft.** Made on 5 Dec 2026 from the draft for 0.9.0 (`docs\release-notes-puddle-jumper-0.9.0.md`, which stays as the draft for the real release), against main at fc78ea8 (issue #66). The sentences carried over from it were written on 2 Dec 2026 and the installing section and the update claim re-read on 3 Dec 2026, but they were changed again up to fc78ea8 on 5 Dec 2026 (d608be4, 5461082 and 76e6e2e among them), so none of them was checked when it was last changed. The sentences new to this file (the opening, the known limits, the last row of the table) were checked against main at fc78ea8 on 5 Dec 2026. Re-read every sentence, old and new, against the tagged commit before publishing: the steps are in `docs\release-puddle-jumper.md`, The 0.8.0 beta. Everything between the two rules below is the text for the release page, and only that is published (the commands in `docs\release-puddle-jumper.md` cut it out into a file; the release is never made from this whole file); everything outside them is for whoever publishes it. A sentence marked `[to check]` depends on a check or a fix that is not done yet (named in `docs\release-puddle-jumper.md`): fix or test it, then take the marker out, or delete the sentence. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). Wording: Puddle Jumper is the thing that shares, so the text never says "the proxy" (that word stays in the table of sources and in developer documents). "Snowflake" is said wherever it helps in the text (decided 4 Dec 2026, sgc-labs/Chappaai#234, `docs\decisions.md`): not in titles or names, no Tor or Snowflake logo, never "official", and the "not made by the Tor Project" sentence stays.
+Published on 5 Dec 2026 with the long text kept below, then shortened on 6 Dec 2026 to what a beginner needs before installing: what it is, how to install it, what it shares, its known problems and how to check the download. Everything between the two rules below is the text on the release page now. Every sentence in it is taken from the long text, which was checked against the code at the tagged commit (ba207c3); the long text and the table naming the source of each of its sentences are kept below the second rule. Left out of the short text: the sign-in start sentence and the sentence on when the installer runs Puddle Jumper with administrator rights (#57), both under review. The word "Stargate" is never used in release text (`docs\decisions.md` line 6).
 
 ---
 
 ## Puddle Jumper 0.8.0 beta
+
+**An early test version.** Please try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says. Version 0.9.0 will follow.
+
+Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need a server, router settings or an open browser tab.
+
+### Install
+
+1. Download `PuddleJumper-win.msi` below and run it.
+2. This beta is not signed, so Windows will warn you. Choose **More info**, then **Run anyway**.
+3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+
+It can't be installed if Smart App Control is switched on. To remove it, use Settings > Apps, or **Remove Puddle Jumper** in its own Settings. Sharing is removed with it.
+
+### Before you set it up
+
+- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
+- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
+- It doesn't make your own browsing private.
+- If you run a Tor bridge on this PC, don't use Puddle Jumper there.
+
+### Known problems
+
+- It has the old logo. A new one comes in 0.9.0.
+- It doesn't update itself. To update, install the next version over this one.
+- It has only been tested on Windows 11, on one PC and in a virtual machine.
+- Antivirus programs may wrongly flag it (#3).
+- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
+
+### Check the download (optional)
+
+In PowerShell, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"`. The result must match `SHA256SUMS.txt` below.
+
+Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
+
+---
+
+## The long text, as first published on 5 Dec 2026
 
 **This is a beta: an early test version, for people who are willing to try Puddle Jumper and report what goes wrong.** Report problems on the issues page of this project (https://github.com/sgc-labs/PuddleJumper/issues), saying the version About shows (0.8.0-beta; Windows' list of apps in Settings shows it as 0.8.0), and report anything about security privately, as `SECURITY.md` describes. Puddle Jumper 0.9.0 will follow, and its installer is meant to install over this one. (So far that upgrade has been tried only between test builds.)
 
@@ -88,8 +125,6 @@ The SHA-256 of `PuddleJumper-win.msi`, and of `PuddleJumper.Elevated.exe` and `s
 ### Licence and source
 
 GPL-3.0-or-later. The source, the licence and the notices for the other software Puddle Jumper contains (including the Tor Project's own library that does the sharing, BSD-3-Clause, and its Go modules) are with the source code and on the About window's buttons: https://github.com/sgc-labs/PuddleJumper
-
----
 
 ## For the person publishing: where each sentence comes from
 
