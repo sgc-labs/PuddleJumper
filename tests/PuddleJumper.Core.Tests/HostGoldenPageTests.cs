@@ -179,7 +179,7 @@ public sealed class HostGoldenPageTests
     [Fact]
     public void TotalsMadeAfterThePeriodStartedNameTheirOwnDay()
     {
-        // the countries page: a period that started on 1 Dec (local midnight, AEDT), totals made on 5 Dec
+        // the countries page: a period that started on 1 Dec (midnight at UTC+10, 30 Nov 14:00 UTC), totals made on 5 Dec
         SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796452200), r.TotalsSince);
         Assert.Equal("Since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
