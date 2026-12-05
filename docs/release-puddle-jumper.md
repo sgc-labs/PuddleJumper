@@ -161,8 +161,12 @@ Next: install the next pack and look in Settings > Apps for its size, which it s
 ```powershell
 git tag -s puddle-jumper-v0.9.0 -m "Puddle Jumper 0.9.0"
 git push origin puddle-jumper-v0.9.0
-gh release create puddle-jumper-v0.9.0 --prerelease --title "Puddle Jumper 0.9.0" --notes-file dist\PuddleJumper\release-text-0.9.0.md dist\PuddleJumper\releases\PuddleJumper-win.msi SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+gh release create puddle-jumper-v0.9.0 --draft --prerelease --title "Puddle Jumper 0.9.0" --notes-file dist\PuddleJumper\release-text-0.9.0.md dist\PuddleJumper\releases\PuddleJumper-win.msi SHA256SUMS.txt LICENSE THIRD-PARTY-NOTICES.md
+gh release download puddle-jumper-v0.9.0 --dir dist\PuddleJumper\draft-check   # then compare every file with SHA256SUMS.txt
+gh release edit puddle-jumper-v0.9.0 --draft=false
+gh release verify puddle-jumper-v0.9.0
 ```
+**Releases are immutable** (an organisation setting since 6 Dec 2026). Once a release is published, its files and its tag cannot be added to, replaced or deleted, and GitHub attaches an attestation (`gh release verify`, `gh release verify-asset`). So the release is made as a draft, every file is downloaded back and checked against `SHA256SUMS.txt`, and only then published. A wrong file after that means a new version. The title, the notes and the pre-release mark can still be edited.
 `--notes-file` publishes the whole file it is given, so `dist\PuddleJumper\release-text-0.9.0.md` is made first, from only the lines between the two rules of `docs\release-notes-puddle-jumper-0.9.0.md` (the same way as for the beta, above), never from that file itself: its Draft paragraph and its table of sources are for the person publishing. The MSI is the only installer file published: not Setup.exe (it installs per user, where the helper refuses to run), not Portable.zip, not the package or feed files. `SHA256SUMS.txt` is made after the last file is final: `Get-FileHash -Algorithm SHA256 <each file>`, one line each, and the values are pasted into the notes. Assets are never replaced once published; a fix is a new version (sgc-labs/Chappaai#143). The notes must say the release is not signed and what Windows will show (SmartScreen's "Windows protected your PC", More info, Run anyway; Smart App Control blocks unsigned programs and offers no exception: sgc-labs/Chappaai#98); test that with a downloaded copy first, so Windows' mark of the web is on it (sgc-labs/Chappaai#60).
 
 ### Step 14. After the release. Owner.
