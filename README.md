@@ -26,7 +26,9 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 - The people you help can see your PC's network address. So can the Tor Project's servers it talks to, and two servers, one
   run by Google and one by BlackBerry, that help it find that address. The websites the people visit see the address of a Tor
-  server, not yours.
+  server, not yours. If you look at Resource Monitor or your firewall's log, you may see addresses you do not recognise. Many will be
+  the people being helped and the servers sharing uses, which is normal for sharing like this. The sharing program
+  does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.
 - What passes through is other people's data, on its way to the Tor Project's Snowflake server. Puddle Jumper does not show it
   to you. Check your internet provider's terms, and whose connection it is, before you start.
 - No accounts and no analytics.

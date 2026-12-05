@@ -24,15 +24,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
-        "Your network does not limit who can connect. " + SnowflakeSummary.VpnMore);
+        "Your network does not limit who can connect. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore);
 
     /// <summary>Set up and waiting, on a network that limits who can connect: a calm note, never a warning.</summary>
     public static MainMockState Limited { get; } = new("limited", SummaryLevel.Good, "Ready to share", "Your network limits who you can help.", "Pause sharing", true,
-        "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing. " + SnowflakeSummary.VpnMore);
+        "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore);
 
     /// <summary>People connected now.</summary>
     public static MainMockState Helping { get; } = new("helping", SummaryLevel.Good, "Helping 3 people", string.Empty, "Pause sharing", true,
-        "Your network does not limit who can connect. " + SnowflakeSummary.VpnMore);
+        "Your network does not limit who can connect. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore);
 
     /// <summary>Paused by the person.</summary>
     public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
