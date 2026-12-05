@@ -396,7 +396,7 @@ public sealed partial class WindowLookTests
             settings.AProblem.Visibility = Visibility.Visible;
             settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");   // the installed copy's extra button, which wraps beside the other
-            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.ACancel], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
+            CheckFits(settings, where + " Settings", scale, theme, [settings.ASave, settings.AClose], settings.AScroll);   // the removals are in the scrolling part: reached by scrolling or Tab, not always in view
             CheckReachedByScrolling(settings, where + " Settings", scale, theme, [settings.ARemove, settings.ARemoveAll]);   // and when scrolled to the end they are in view and drawn
             settings.Close();
 

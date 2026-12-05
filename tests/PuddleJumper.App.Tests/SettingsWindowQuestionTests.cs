@@ -13,7 +13,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 // Issue sgc-labs/Chappaai#311: a question over Settings (or over the main window) holds the window under it. Windows disables the window under a dialog, but UI Automation still reported its buttons
-// as enabled and pressed them: Settings' Cancel pressed under its own question closed Settings, the question was left without a window and never answered, and the main window then never
+// as enabled and pressed them: Settings' Cancel (now Close) pressed under its own question closed Settings, the question was left without a window and never answered, and the main window then never
 // opened Settings again. Same probe and same way of making the window as the rest of SettingsWindowTests; the questions are the real ones, and a person's press is done the way a screen reader does it.
 public sealed partial class SettingsWindowTests
 {
@@ -122,15 +122,15 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
         IInputElement? keyboardWas = FocusManager.GetFocusedElement(w);
-        Assert.True(w.ACancel.IsEnabled && w.ASave.IsEnabled);
+        Assert.True(w.AClose.IsEnabled && w.ASave.IsEnabled);
         List<string> seen = [];
         bool? stillOpen = null;
         using Stopper driver = Drive(() =>
         {
             if (QuestionOver(w) is not { } question) { return; }
-            seen.Add($"cancel enabled {w.ACancel.IsEnabled}, for a screen reader {PeerOf(w.ACancel).IsEnabled()}");
-            try { Invoke(w.ACancel); seen.Add("Cancel was pressed"); }
-            catch (ElementNotEnabledException) { seen.Add("Cancel cannot be pressed"); }
+            seen.Add($"close enabled {w.AClose.IsEnabled}, for a screen reader {PeerOf(w.AClose).IsEnabled()}");
+            try { Invoke(w.AClose); seen.Add("Close was pressed"); }
+            catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
             try { Invoke(w.ARemove); seen.Add("Remove was pressed"); }
             catch (ElementNotEnabledException) { seen.Add("Remove cannot be pressed"); }
             w.Close();   // asked to close while the question is up
@@ -139,9 +139,9 @@ public sealed partial class SettingsWindowTests
         }, () => { Dispatcher.ExitAllFrames(); });
         bool yes = ConfirmWindow.Ask(w, "Remove sharing from this PC?", "Remove sharing", "Keep it");
         Assert.False(yes);
-        Assert.Equal(["cancel enabled False, for a screen reader False", "Cancel cannot be pressed", "Remove cannot be pressed"], seen);
+        Assert.Equal(["close enabled False, for a screen reader False", "Close cannot be pressed", "Remove cannot be pressed"], seen);
         Assert.Equal(true, stillOpen);                   // Settings did not close under its question
-        Assert.True(w.ACancel.IsEnabled && w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and it is back as it was
+        Assert.True(w.AClose.IsEnabled && w.ASave.IsEnabled && w.ARemove.IsEnabled);   // and it is back as it was
         Assert.Same(keyboardWas, FocusManager.GetFocusedElement(w));
         Assert.False(ModalOwner.IsHeld(w));
         w.Close();
@@ -186,17 +186,17 @@ public sealed partial class SettingsWindowTests
             else if (made.Count == 1 && QuestionOver(made[0]) is { } question && step == 1)
             {
                 step = 2;
-                try { Invoke(made[0].ACancel); }   // Cancel, while the question is up
+                try { Invoke(made[0].AClose); }   // Close, while the question is up
                 catch (ElementNotEnabledException) { unreachable = true; }
                 stayedOpen = made[0].IsVisible;
                 question.Close();                 // the question is answered no
             }
-            else if (made.Count == 1 && step == 2 && QuestionOver(made[0]) is null && made[0].IsVisible) { step = 3; Invoke(made[0].ACancel); }   // now Cancel works
+            else if (made.Count == 1 && step == 2 && QuestionOver(made[0]) is null && made[0].IsVisible) { step = 3; Invoke(made[0].AClose); }   // now Close works
             else if (made.Count == 2 && made[1].IsVisible) { made[1].Close(); }   // the second one was shown: that is all this test wants of it
         }, () => { Dispatcher.ExitAllFrames(); });
         Task first = main.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted, TimeSpan.FromSeconds(20)), "Settings did not close");
-        Assert.True(unreachable, "Cancel could be pressed under the question");
+        Assert.True(unreachable, "Close could be pressed under the question");
         Assert.True(stayedOpen);
         Assert.Equal(0, p.Removed);                      // the question was answered no: nothing was removed
         Assert.False(main.SettingsIsOpen);
@@ -234,7 +234,7 @@ public sealed partial class SettingsWindowTests
     });
 
     // Issue sgc-labs/Chappaai#325: every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
-    // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
+    // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel (now Close) closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
     [Fact]
     public void SettingsIsSwitchedOffForAScreenReaderTooWhileAboutIsShownOverTheMainWindowAndEverythingIsGivenBackAfter() => Sta.Run(() =>
     {
@@ -255,9 +255,9 @@ public sealed partial class SettingsWindowTests
             {
                 step = 2;
                 SettingsWindow settings = made[0];
-                seen.Add($"Settings' Cancel for a screen reader {PeerOf(settings.ACancel).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}");
-                try { Invoke(settings.ACancel); seen.Add("Cancel was pressed"); }
-                catch (ElementNotEnabledException) { seen.Add("Cancel cannot be pressed"); }
+                seen.Add($"Settings' Close for a screen reader {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}");
+                try { Invoke(settings.AClose); seen.Add("Close was pressed"); }
+                catch (ElementNotEnabledException) { seen.Add("Close cannot be pressed"); }
                 try { Invoke(settings.ARemove); seen.Add("Remove was pressed"); }
                 catch (ElementNotEnabledException) { seen.Add("Remove cannot be pressed"); }
                 settings.Close();                                 // asked to close under About
@@ -268,18 +268,18 @@ public sealed partial class SettingsWindowTests
             {
                 step = 3;
                 SettingsWindow settings = made[0];
-                seen.Add($"after About: Cancel {PeerOf(settings.ACancel).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}, Remove {PeerOf(settings.ARemove).IsEnabled()}, held {ModalOwner.IsHeld(settings)}");
-                Invoke(settings.ACancel);                         // now it works, and closes Settings
+                seen.Add($"after About: Close {PeerOf(settings.AClose).IsEnabled()}, Save {PeerOf(settings.ASave).IsEnabled()}, Remove {PeerOf(settings.ARemove).IsEnabled()}, held {ModalOwner.IsHeld(settings)}");
+                Invoke(settings.AClose);                         // now it works, and closes Settings
             }
         }, () => { Dispatcher.ExitAllFrames(); });
         Task first = main.OpenSettingsAsync();
         Assert.True(Sta.Until(() => first.IsCompleted, TimeSpan.FromSeconds(20)), "Settings did not close: " + string.Join(" / ", seen));
         Assert.Equal(
         [
-            "Settings' Cancel for a screen reader False, Save False",
-            "Cancel cannot be pressed",
+            "Settings' Close for a screen reader False, Save False",
+            "Close cannot be pressed",
             "Remove cannot be pressed",
-            "after About: Cancel True, Save True, Remove True, held False",
+            "after About: Close True, Save True, Remove True, held False",
         ], seen);
         Assert.Equal(true, settingsOpenUnderAbout);               // Settings did not close under About
         Assert.False(main.SettingsIsOpen);

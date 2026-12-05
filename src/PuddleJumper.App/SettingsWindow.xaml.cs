@@ -9,6 +9,7 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using Sgc.Core;
 using Sgc.Shell;
 
@@ -26,6 +27,15 @@ public partial class SettingsWindow : Window
     private readonly CancellationToken _closed;
     private bool _busy;
     private readonly bool _speedKnown;
+
+    /// <summary>The form's switches and boxes as the window opened, to tell whether something was changed and not saved (issue #46).</summary>
+    private readonly string _asOpened;
+
+    /// <summary>
+    /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
+    /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
+    /// </summary>
+    private bool _personCloses;
     private SnowflakeSettings _settings;
     private GeoIpReport? _report;
 
@@ -125,6 +135,9 @@ public partial class SettingsWindow : Window
             cancel.Dispose();
         };
         Sync();
+        _asOpened = FormAsShown();
+        AClose.Click += (_, _) => _personCloses = true;   // Esc presses it too (it is the window's cancel button), before it closes the window
+        SourceInitialized += (_, _) => HwndSource.FromHwnd(new WindowInteropHelper(this).Handle)?.AddHook(SeeTitleBarClose);
         RunSave = changes => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeSettingsChange.OperationName, changes, _closed);
         RunRemove = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), _closed);
         RunCountries = () => RefusalFixes.RunWithProgress(this, HelperPath, SnowflakeGeoIpUpdate.OperationName, new Dictionary<string, JsonElement>(), _closed);
@@ -141,8 +154,40 @@ public partial class SettingsWindow : Window
     /// <param name="e">What the closing may be stopped with.</param>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
+        ArgumentNullException.ThrowIfNull(e);
         base.OnClosing(e);
-        if (ModalOwner.IsHeld(this)) { e.Cancel = true; }
+        bool person = _personCloses;
+        _personCloses = false;   // asked once for each time they close it
+        if (ModalOwner.IsHeld(this)) { e.Cancel = true; return; }
+        // Closed by the person with something changed and not saved: they are asked first, and "Go back" leaves the window as it was, changes and all (issue #46).
+        if (person && HasUnsavedChanges && !Confirm(CloseUnsavedQuestion, CloseUnsavedYes, CloseUnsavedNo)) { e.Cancel = true; }
+    }
+
+    /// <summary>The question asked when the person closes Settings with something changed and not saved.</summary>
+    internal const string CloseUnsavedQuestion = "Close without saving? What you changed here is not saved.";
+
+    /// <summary>The button that closes Settings and leaves the changes unsaved.</summary>
+    internal const string CloseUnsavedYes = "Close without saving";
+
+    /// <summary>The button that goes back to Settings with the changes still there.</summary>
+    internal const string CloseUnsavedNo = "Go back";
+
+    /// <summary>Whether a switch or a box differs from how the window opened (typed back to what it was, it does not).</summary>
+    internal bool HasUnsavedChanges => !string.Equals(FormAsShown(), _asOpened, StringComparison.Ordinal);
+
+    /// <summary>Every switch and box of the form, as one line: what is compared to tell whether something was changed.</summary>
+    private string FormAsShown() => string.Join(
+        "\u001f",
+        new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs }.Select(choice => choice.IsChecked == true ? "1" : "0")
+            .Concat(new[] { APeople, AGB, ADay, ASpeed }.Select(box => box.Text)));
+
+    /// <summary>The title bar's X, Alt+F4 and the window menu's Close all come as the window's "close" command: the person is closing it themself.</summary>
+    private IntPtr SeeTitleBarClose(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmSysCommand = 0x0112;
+        const int ScClose = 0xF060;
+        if (msg == WmSysCommand && ((int)wParam.ToInt64() & 0xFFF0) == ScClose) { _personCloses = true; }
+        return IntPtr.Zero;
     }
 
     /// <summary>

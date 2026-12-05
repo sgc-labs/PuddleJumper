@@ -421,6 +421,7 @@ public sealed class WordBudgetTests
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
         ["Update sharing"] = (36, 27),
         ["Open the new version"] = (26, 0),
+        ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (30, 17),
         ["Add the list of countries"] = (30, 17),
         ["Changed number of people"] = (32, 0),

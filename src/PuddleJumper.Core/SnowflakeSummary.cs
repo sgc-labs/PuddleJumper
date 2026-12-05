@@ -101,7 +101,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and what passed through.</summary>
     /// <param name="Label">"Today", or "Since 1 Dec" (the date the period started), or "This period" when there is none.</param>
-    /// <param name="Number">The connections that finished, large.</param>
+    /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
     /// <param name="Detail">The unit and the data: "connections · 350 KB".</param>
     /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections, Today, 350 KB".</param>
     public sealed record Figure(string Label, string Number, string Detail, string Spoken);
@@ -109,6 +109,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>
     /// The connections and data, as two figures (today, then since the current period started). The data is everything that passed through, connections still open
     /// included, not only that of the connections that finished (see <c>docs\proxy-host-facts.md</c>), so it is a detail of its own beside the count, never "N finished, X".
+    /// The count is the same: the proxy counts a connection when it ends, so the people connected now are added to it, and a figure never shows fewer than the headline's
+    /// "Helping N people" (issue #47: a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the
+    /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
     /// </summary>
     /// <param name="reading">A reading.</param>
     public static IReadOnlyList<Figure> Figures(SnowflakeReading reading)
@@ -117,8 +120,11 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         string since = reading.PeriodStart is { } start && start <= DateTimeOffset.Now.AddDays(1)   // a start in the future is a clock that was ahead: not shown
             ? "Since " + start.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture)
             : "This period";
-        return [Figure1("Today", reading.DayConnections, reading.DayKB), Figure1(since, reading.PeriodConnections, reading.PeriodKB)];
+        long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs
+        return [Figure1("Today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
     }
+
+    private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
     private static Figure Figure1(string label, long connections, long kb)
     {

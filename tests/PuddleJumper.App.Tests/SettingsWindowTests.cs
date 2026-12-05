@@ -1284,7 +1284,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheRemoveButtonsAreQuietDangerButtonsInASectionHeadedRemoveAndSaveAndCancelAreInTheFooter() => Sta.Run(() =>
+    public void TheRemoveButtonsAreQuietDangerButtonsInASectionHeadedRemoveAndSaveAndCloseAreInTheFooter() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
@@ -1293,10 +1293,10 @@ public sealed partial class SettingsWindowTests
         Assert.Same(danger, w.ARemove.Style);
         Assert.Same(danger, w.ARemoveAll.Style);
         Assert.Same(w.FindResource("Brand.Style.Button.Primary"), w.ASave.Style);
-        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.ACancel.Style);
+        Assert.Same(w.FindResource("Brand.Style.Button.Secondary"), w.AClose.Style);
         Assert.True(InsideScroller(w.ARemove));        // reached by scrolling or Tab
         Assert.False(InsideScroller(w.ASave));         // always in view
-        Assert.False(InsideScroller(w.ACancel));
+        Assert.False(InsideScroller(w.AClose));
         Rect remove = InClient(w.ARemove, w), save = InClient(w.ASave, w);
         Assert.True(remove.Bottom <= save.Top + 0.5 || InsideScroller(w.ARemove));
         Assert.Contains(Looks.Walk(w).OfType<TextBlock>(), t => t.Text == "Remove" && System.Windows.Automation.AutomationProperties.GetHeadingLevel(t) == System.Windows.Automation.AutomationHeadingLevel.Level2);

@@ -130,7 +130,7 @@
 
         <Border Style="{StaticResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="ACancel" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Cancel" IsCancel="True" Margin="0,0,10,0"
+                <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,10,0"
                         AutomationProperties.HelpText="Closes this window without saving." />
                 <Button x:Name="ASave" Style="{StaticResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
                         AutomationProperties.HelpText="Saves your changes. If sharing is changed, Windows asks your permission first." />

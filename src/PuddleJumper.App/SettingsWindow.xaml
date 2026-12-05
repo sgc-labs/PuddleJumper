@@ -257,11 +257,11 @@
         </StackPanel>
         </ScrollViewer>
 
-        <!-- Cancel and Save, always in view -->
+        <!-- Close and Save, always in view -->
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Cancel" IsCancel="True" Margin="0,2,10,2"
-                        AutomationProperties.HelpText="Closes this window without saving." />
+                <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,2,10,2"
+                        AutomationProperties.HelpText="Closes this window. If you changed something and did not save it, it asks first." />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True" Margin="0,2,0,2"
                         AutomationProperties.HelpText="Saves your changes. If something changed, Windows asks your permission first." />
             </WrapPanel>

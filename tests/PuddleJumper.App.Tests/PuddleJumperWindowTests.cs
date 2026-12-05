@@ -283,11 +283,11 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
         Assert.Equal("Today", w.AToday.Header);
-        Assert.Equal("5", w.AToday.Content);
+        Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now (issue #47): never fewer than the headline
         Assert.Equal("connections · 350 KB", w.AToday.Detail);
-        Assert.Equal("5 connections, Today, 350 KB", AutomationProperties.GetName(w.AToday));
+        Assert.Equal("8 connections, Today, 350 KB", AutomationProperties.GetName(w.AToday));
         Assert.Equal("This period", w.ASince.Header);   // no date for the start of the period in this reading
-        Assert.Equal("41", w.ASince.Content);
+        Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
         Assert.Contains("Your network does not limit who can connect", w.ADetails.Text, StringComparison.Ordinal);
@@ -663,7 +663,7 @@ public sealed class PuddleJumperWindowTests
         Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
         Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", all, StringComparison.Ordinal);
         // who sees the address (library names and host.go:583-586) and where the data goes
-        Assert.Contains("People you help can see this PC's network address", all, StringComparison.Ordinal);
+        Assert.Contains("This PC's network address. The people you help can see it.", all, StringComparison.Ordinal);
         Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
         Assert.Contains("Google", all, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", all, StringComparison.Ordinal);
@@ -687,7 +687,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
-        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, notice.AParagraphs.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));   // the whole account, behind "Exactly what is shared"
+        Assert.Equal(PuddleJumper.App.SetupNotice.Paragraphs, PjSetupNoticeTests.Shown(notice));   // the whole account, behind "Exactly what is shared"
         Assert.Equal("Set up", notice.ASetUp.Content);
         Assert.Equal("Cancel", notice.ACancel.Content);
         Assert.False(notice.ASetUp.IsDefault);   // no first Enter agrees: the keyboard starts on the question (PjSetupNoticeTests holds the keyboard)

@@ -70,7 +70,7 @@ public sealed class PjVocabularyTests
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmCopy.UpdateSharing, ConfirmCopy.OpenNewVersion, ConfirmCopy.DeleteLogs("Keep them", savesOthers: true), ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmCopy.UpdateSharing, ConfirmCopy.OpenNewVersion, ConfirmCopy.CloseUnsaved, ConfirmCopy.DeleteLogs("Keep them", savesOthers: true), ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;

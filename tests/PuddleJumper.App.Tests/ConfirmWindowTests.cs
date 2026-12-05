@@ -368,6 +368,7 @@ internal static class ConfirmCopies
         Ask("Delete the logs (button, other changes saved with it)", SettingsWindow.DeleteLogsAndSaveQuestion, "Delete them", "Keep them"),
         Ask("Update sharing", SettingsWindow.UpdateSharingQuestion, "Update sharing", "Not now"),
         Ask("Open the new version", UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now"),
+        Ask("Close Settings without saving", SettingsWindow.CloseUnsavedQuestion, SettingsWindow.CloseUnsavedYes, SettingsWindow.CloseUnsavedNo),
         Ask("Update the list of countries", SettingsWindow.CountriesQuestion("Update the list of countries"), "Continue", "Not now"),
         Ask("Add the list of countries", SettingsWindow.CountriesQuestion("Add the list of countries"), "Continue", "Not now"),
         Ask("Changed number of people", CapacityWarning(), "Save the change", "Do not save"),

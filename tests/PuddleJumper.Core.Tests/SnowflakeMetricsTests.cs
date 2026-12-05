@@ -440,6 +440,36 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
+    public void AFirstConnectionStillOpenIsCountedAndNotCountedAgainWhenItEnds()
+    {
+        // seen on a real PC 20 minutes after Set up: "Helping 2 people" beside "0 connections" (issue #47)
+        SnowflakeReading open = new() { State = ProxyState.Running, ClientsNow = 2, DayConnections = 0, PeriodConnections = 0, DayKB = 8400 };
+        Assert.All(SnowflakeSummary.Figures(open), f => Assert.Equal("2", f.Number));
+        Assert.Equal("Helping 2 people", SnowflakeSummary.Of(open).Headline);
+        // one ends: the proxy counts it, and it is no longer connected, so the figures stay at 2
+        SnowflakeReading oneEnded = open with { ClientsNow = 1, DayConnections = 1, PeriodConnections = 1 };
+        Assert.All(SnowflakeSummary.Figures(oneEnded), f => Assert.Equal("2", f.Number));
+        // paused, nobody is connected: only what ended is counted, whatever the page last said about people
+        SnowflakeReading paused = oneEnded with { State = ProxyState.PausedByUser };
+        Assert.All(SnowflakeSummary.Figures(paused), f => Assert.Equal("1", f.Number));
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(0, 1, 1)]
+    [InlineData(3, 0, 3)]
+    [InlineData(3, 4, 7)]
+    [InlineData(long.MaxValue, 5, long.MaxValue)]   // never wraps round
+    public void AFigureIsNeverFewerThanThePeopleConnectedNow(long ended, long now, long shown)
+    {
+        SnowflakeReading r = new() { State = ProxyState.Running, ClientsNow = now, DayConnections = ended, PeriodConnections = ended };
+        foreach (SnowflakeSummary.Figure f in SnowflakeSummary.Figures(r))
+        {
+            Assert.Equal(((int)Math.Min(shown, int.MaxValue)).ToString("N0", CultureInfo.CurrentCulture), f.Number);
+        }
+    }
+
+    [Fact]
     public void FiguresGiveTodayAndThisPeriodInPlainUnits()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page);
@@ -447,9 +477,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
         IReadOnlyList<SnowflakeSummary.Figure> figures = SnowflakeSummary.Figures(r);
         Assert.Equal(2, figures.Count);
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
-        Assert.Equal(new SnowflakeSummary.Figure("Today", "5", "connections · 350 KB", "5 connections, Today, 350 KB"), figures[0]);
-        Assert.Equal(new SnowflakeSummary.Figure(since, "41", "connections · 4.6 MB", "41 connections, " + since + ", 4.6 MB"), figures[1]);
-        Assert.Equal(new SnowflakeSummary.Figure("Today", "1", "connection · 350 KB", "1 connection, Today, 350 KB"), SnowflakeSummary.Figures(r with { DayConnections = 1 })[0]);
+        // 5 and 41 ended, and 3 people are connected now (issue #47): each figure counts both
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "8", "connections · 350 KB", "8 connections, Today, 350 KB"), figures[0]);
+        Assert.Equal(new SnowflakeSummary.Figure(since, "44", "connections · 4.6 MB", "44 connections, " + since + ", 4.6 MB"), figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Today", "1", "connection · 350 KB", "1 connection, Today, 350 KB"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
         Assert.Equal("This period", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
         Assert.Equal("This period", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic

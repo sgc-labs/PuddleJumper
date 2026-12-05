@@ -18,7 +18,7 @@ public sealed class PjSetupNoticeTests
     /// <summary>The parts of the account a person acts on or must know before agreeing.</summary>
     private static readonly string[] Acted =
     [
-        "People you help can see this PC's network address", "Tor Project's servers", "Google", "BlackBerry",
+        "This PC's network address. The people you help can see it", "Tor Project's servers", "Google", "BlackBerry",
         "passes through this PC to the Tor Project's Snowflake server, and nowhere else", "does not show it to you",
         "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
@@ -39,7 +39,10 @@ public sealed class PjSetupNoticeTests
         return null;
     }
 
-    private static string Disclosure(SetupNoticeWindow w) => string.Join("\n", w.AParagraphs.Children.OfType<TextBlock>().Select(t => t.Text));
+    private static string Disclosure(SetupNoticeWindow w) => string.Join("\n", Shown(w));
+
+    /// <summary>The account's lines as they are drawn: a line with a bold part is made of runs and has no Text of its own.</summary>
+    internal static IEnumerable<string> Shown(SetupNoticeWindow w) => w.AParagraphs.Children.OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text)));
 
     private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
 
@@ -55,9 +58,28 @@ public sealed class PjSetupNoticeTests
         Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
         Assert.False(w.AExact.IsExpanded);                              // closed until the person asks
         Assert.Equal(Visibility.Visible, w.AExact.Visibility);          // and there, a real disclosure: keyboard, screen reader and high contrast work
-        Assert.Equal(SetupNotice.Paragraphs, w.AParagraphs.Children.OfType<TextBlock>().Select(t => t.Text));
+        Assert.Equal(SetupNotice.Paragraphs, Shown(w));
         Assert.Equal("Puddle Jumper", w.AHeader.Title);
         Assert.NotNull(w.AHeader.Mark);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheAccountStartsByAnsweringItsHeadingWithWhatIsSharedInBold() => Sta.Run(() =>
+    {
+        // issue #45: the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
+        SetupNoticeWindow w = new();
+        TextBlock[] lines = [.. w.AParagraphs.Children.OfType<TextBlock>()];
+        Assert.Equal(["Some of your internet connection.", "This PC's network address.", "Nothing else."], SetupNotice.Shared.Select(item => item.Lead));
+        for (int i = 0; i < SetupNotice.Shared.Count; i++)
+        {
+            System.Windows.Documents.Run[] runs = [.. lines[i].Inlines.OfType<System.Windows.Documents.Run>()];
+            Assert.Equal(SetupNotice.Shared[i].Lead, runs[0].Text);
+            Assert.Equal(FontWeights.SemiBold, runs[0].FontWeight);                   // what is shared, in bold
+            Assert.NotEqual(FontWeights.SemiBold, runs[1].FontWeight);                // who gets it, plain
+            Assert.Equal(SetupNotice.Shared[i].Text, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(lines[i]).GetName());   // a screen reader hears the whole line
+        }
+        Assert.Equal(SharingNotice.What, Shown(w).ElementAt(3));                      // then what Puddle Jumper is
         w.Close();
     });
 
@@ -68,8 +90,8 @@ public sealed class PjSetupNoticeTests
         string all = Disclosure(w);
         // the facts come from SharingNotice (the one source About and the README use) and from the notice's own words
         Assert.Contains(SharingNotice.What, all, StringComparison.Ordinal);       // what it is, that Tor's technology does it, that the Tor Project does not make it
-        Assert.Contains(SharingNotice.Address, all, StringComparison.Ordinal);    // who sees the address: the people helped, the Tor Project's servers, Google's and BlackBerry's
-        Assert.Contains(SharingNotice.Data, all, StringComparison.Ordinal);       // where what they send goes, and that Puddle Jumper does not show it
+        // what is shared comes first (issue #45), from the side of what is shared: SharingNotice.Address and SharingNotice.Data's facts, each in Acted below
+        Assert.Equal(SetupNotice.Shared.Select(item => item.Text), Shown(w).Take(3));
         Assert.Contains(SetupNotice.Defaults, all, StringComparison.Ordinal);     // the four choices it starts with, and that Settings changes them
         Assert.Contains(SetupNotice.StartsWithWindows, all, StringComparison.Ordinal);   // that it starts by itself, and how to stop it and remove it
         Assert.Contains(SetupNotice.Next, all, StringComparison.Ordinal);         // that Windows asks next
@@ -78,7 +100,7 @@ public sealed class PjSetupNoticeTests
         {
             Assert.Contains(part, all, StringComparison.Ordinal);
         }
-        Assert.Equal(6, w.AParagraphs.Children.Count);                            // nothing dropped, nothing merged
+        Assert.Equal(7, w.AParagraphs.Children.Count);                            // the three lines of what is shared, then the four paragraphs: nothing dropped, nothing merged
         w.Close();
     });
 
@@ -442,7 +464,7 @@ public sealed class PjSetupNoticeTests
             string account = Disclosure(without);
             Assert.DoesNotContain("battery", account, StringComparison.OrdinalIgnoreCase);                // nothing about a battery on a PC with none
             Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
-            Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six paragraphs, one of them shorter
+            Assert.Equal(7, without.AParagraphs.Children.Count);                                         // the same seven, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();

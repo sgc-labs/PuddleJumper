@@ -118,6 +118,7 @@ internal static class PjUiNames
         ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true),
         ConfirmCopy.UpdateSharing,
         ConfirmCopy.OpenNewVersion,
+        ConfirmCopy.CloseUnsaved,
         ConfirmCopy.UpdateCountries("Update the list of countries"),
         ConfirmCopy.UpdateCountries("Add the list of countries"),
         ConfirmCopy.SaveDisconnects("x", "Do not save"),

@@ -128,10 +128,32 @@ internal static class SetupNotice
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";
 
+    /// <summary>One line of the answer to "Exactly what is shared": what is shared, shown in bold, then who it is shared with.</summary>
+    /// <param name="Lead">What is shared.</param>
+    /// <param name="Rest">Who gets it, and what that means.</param>
+    internal sealed record SharedItem(string Lead, string Rest)
+    {
+        /// <summary>The whole line, as a screen reader is given it.</summary>
+        internal string Text => Lead + " " + Rest;
+    }
+
+    /// <summary>
+    /// The answer to "Exactly what is shared", first under it (issue #45): what is shared, in three short lines, before what Puddle Jumper is. The facts are
+    /// <see cref="SharingNotice.Data"/> and <see cref="SharingNotice.Address"/>, said from the side of what is shared; the last line is only as strong as the code: the proxy
+    /// passes the people's data on to the Tor Project's Snowflake server alone (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>), it reads no file of the person's,
+    /// and what it tells the Tor Project's server that gives out work is about the proxy (its version, its kind of network, how many it is helping), not about the person.
+    /// </summary>
+    internal static IReadOnlyList<SharedItem> Shared { get; } =
+    [
+        new("Some of your internet connection.", "What the people you help send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is their data, and Puddle Jumper does not show it to you."),
+        new("This PC's network address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
+        new("Nothing else.", "None of your files, and nothing about you or what you do on this PC."),
+    ];
+
     /// <summary>The paragraphs, top to bottom.</summary>
     internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported());
 
-    /// <summary>The paragraphs for a PC with or without a battery.</summary>
+    /// <summary>The paragraphs for a PC with or without a battery: the three lines of what is shared, then what Puddle Jumper is, the choices it starts with, that it starts with Windows, and what comes next.</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [What, SharingNotice.Address, SharingNotice.Data, DefaultsFor(battery), StartsWithWindows, Next];
+    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery), StartsWithWindows, Next];
 }

@@ -70,6 +70,15 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         "Update sharing",
         "Not now");
 
+    /// <summary>Close Settings with something changed and not saved (issue #46): "no" goes back to the window, changes and all.</summary>
+    internal static ConfirmCopy CloseUnsaved { get; } = new(
+        "Close without saving?",
+        "What you changed in Settings is not saved.",
+        string.Empty,
+        SettingsWindow.CloseUnsavedYes,
+        SettingsWindow.CloseUnsavedNo,
+        "Goes back to Settings. Your changes are still there.");
+
     /// <summary>The app was replaced by an upgrade while it was open: the one thing to do is open the new version.</summary>
     internal static ConfirmCopy OpenNewVersion { get; } = new(
         "Open the new version?",
@@ -116,6 +125,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         if (text == SettingsWindow.DeleteLogsWhenSavingQuestion) { return DeleteLogs(no, turnsOff: true); }
         if (text == SettingsWindow.UpdateSharingQuestion) { return UpdateSharing with { No = no }; }
         if (text == UpdatedWhileOpen.Sentence) { return OpenNewVersion with { No = no }; }
+        if (text == SettingsWindow.CloseUnsavedQuestion) { return CloseUnsaved with { No = no }; }
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
         {
             if (text == AppUninstall.Question(new AppUninstallPlan(kind, null))) { return RemoveApp(kind) with { No = no }; }

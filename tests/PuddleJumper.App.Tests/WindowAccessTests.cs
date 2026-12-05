@@ -296,10 +296,10 @@ public sealed class WindowAccessTests
     {
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
-        Assert.Equal(["Remove sharing but keep the app", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
+        Assert.Equal(["Remove sharing but keep the app", "Close", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(3));   // a copy that is not installed has no app to remove
         w.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);
         w.UpdateLayout();
-        Assert.Equal(["Remove sharing but keep the app", "Remove Puddle Jumper", "Cancel", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
+        Assert.Equal(["Remove sharing but keep the app", "Remove Puddle Jumper", "Close", "Save"], TabOrder(w).Where(NotTheScrollArea).TakeLast(4));   // the one that goes furthest is last
         w.Close();
     });
 
@@ -311,7 +311,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app", "Cancel", "Save"],
+             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
@@ -373,7 +373,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void EscCancelsTheSettingsAndEnterSavesWhateverHasTheKeyboard() => Sta.Run(() =>
+    public void EscClosesTheSettingsAndEnterSavesWhateverHasTheKeyboard() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjSettings cancelled = Settings();
@@ -381,10 +381,10 @@ public sealed class WindowAccessTests
         cancelled.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };
         cancelled.APeople.Text = "25";
         Assert.True(Looks.DialogEndedByKey(cancelled, Looks.Esc));
-        Assert.Empty(saved);                                           // Esc is Cancel: nothing was sent
+        Assert.Empty(saved);                                           // Esc is Close: nothing was sent
         PjSettings w = Settings();
         Assert.True(w.ASave.IsDefault);
-        Assert.True(w.ACancel.IsCancel);
+        Assert.True(w.AClose.IsCancel);
         Assert.False(w.ARemove.IsDefault || w.ARemove.IsCancel);       // the one that removes things is never what Enter or Esc does
         Assert.False(w.ARemoveAll.IsDefault || w.ARemoveAll.IsCancel);
         w.RunSave = c => { saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); };

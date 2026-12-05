@@ -1,0 +1,168 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Runtime.InteropServices;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
+using System.Windows.Interop;
+using System.Windows.Threading;
+using Sgc.Core;
+using Sgc.TestSupport;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Settings ends with Close, not Cancel (issue #46): opened to look, or to press a removal button, there is nothing to cancel. Close leaves without saving, as
+/// Cancel did, and when something was changed and not saved it asks first, whether the person pressed Close, Esc or the title bar's X. A window the program closes
+/// itself (after a save or a removal, or with the app) never stops on that question.
+/// </summary>
+public sealed class SettingsCloseTests
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    private sealed class Run
+    {
+        public List<string> Asked { get; } = [];
+        public List<IReadOnlyDictionary<string, JsonElement>> Saved { get; } = [];
+    }
+
+    private static (PjSettings Window, Run Run) Settings(bool answer)
+    {
+        Run run = new();
+        PjSettings w = new(Now, 0)
+        {
+            RunSave = c => { run.Saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); },
+            RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
+            Confirm = (sentence, yes, no) => { run.Asked.Add($"{sentence}|{yes}|{no}"); return answer; },
+        };
+        return (w, run);
+    }
+
+    private static string CloseQuestion => $"{PjSettings.CloseUnsavedQuestion}|{PjSettings.CloseUnsavedYes}|{PjSettings.CloseUnsavedNo}";
+
+    /// <summary>Shows Settings as the app does (a dialog, out of sight), does <paramref name="act"/> once it is drawn, and says whether that closed it (it is closed by the test either way).</summary>
+    private static bool Closed(PjSettings w, Action<PjSettings> act)
+    {
+        w.WindowStartupLocation = WindowStartupLocation.Manual;
+        w.Left = -30000;
+        w.Top = -30000;
+        w.ShowActivated = false;
+        bool ended = false;
+        w.ContentRendered += (_, _) => _ = w.Dispatcher.BeginInvoke(DispatcherPriority.ContextIdle, () =>
+        {
+            act(w);
+            _ = Sta.Until(() => !w.IsVisible, TimeSpan.FromSeconds(2));
+            ended = !w.IsVisible;
+            if (w.IsVisible) { w.Close(); }   // the program's own close: it asks nothing
+        });
+        _ = w.ShowDialog();
+        return ended;
+    }
+
+    private static void PressClose(PjSettings w) => ((IInvokeProvider)new ButtonAutomationPeer(w.AClose).GetPattern(PatternInterface.Invoke)).Invoke();
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SendMessage(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam);
+
+    private static void PressTitleBarX(PjSettings w) => _ = SendMessage(new WindowInteropHelper(w).Handle, 0x0112, new IntPtr(0xF060), IntPtr.Zero);   // WM_SYSCOMMAND, SC_CLOSE: what the X and Alt+F4 send
+
+    [Fact]
+    public void TheButtonSaysCloseAndWhatItDoes() => Sta.Run(() =>
+    {
+        (PjSettings w, _) = Settings(answer: true);
+        Assert.Equal("Close", w.AClose.Content);
+        Assert.True(w.AClose.IsCancel && !w.AClose.IsDefault);   // Esc still closes; Enter still saves
+        Assert.Equal("Closes this window. If you changed something and did not save it, it asks first.", AutomationProperties.GetHelpText(w.AClose));
+        w.Close();
+    });
+
+    [Fact]
+    public void WithNothingChangedCloseClosesAndAsksNothing() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        Assert.True(Closed(w, PressClose));
+        Assert.Empty(run.Asked);
+        Assert.Empty(run.Saved);
+    });
+
+    [Fact]
+    public void WithAChangeCloseAsksAndGoBackKeepsTheWindowAndTheChange() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        bool ended = Closed(w, s =>
+        {
+            s.APeople.Text = "25";
+            PressClose(s);
+            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+            Assert.True(s.IsVisible);                 // "Go back": still open
+            Assert.Equal("25", s.APeople.Text);       // with the change still there
+        });
+        Assert.False(ended);
+        Assert.Equal([CloseQuestion], run.Asked);     // asked once, and the program's own close at the end asked nothing
+        Assert.Empty(run.Saved);
+    });
+
+    [Fact]
+    public void WithAChangeEscAsksAndCloseWithoutSavingSavesNothing() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: true);
+        w.ALimitSpeed.IsChecked = !(w.ALimitSpeed.IsChecked == true);   // a switch is a change too
+        Assert.True(Looks.DialogEndedByKey(w, Looks.Esc));
+        Assert.Equal([CloseQuestion], run.Asked);
+        Assert.Empty(run.Saved);
+    });
+
+    [Fact]
+    public void WithAChangeTheTitleBarXAsksToo() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        bool ended = Closed(w, s =>
+        {
+            s.AGB.Text = "7";
+            PressTitleBarX(s);
+            _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+        });
+        Assert.False(ended);
+        Assert.Equal([CloseQuestion], run.Asked);
+    });
+
+    [Fact]
+    public void AChangeTypedBackToWhatItWasIsNotAChange() => Sta.Run(() =>
+    {
+        (PjSettings w, Run run) = Settings(answer: false);
+        string was = w.APeople.Text;
+        w.APeople.Text = "25";
+        Assert.True(w.HasUnsavedChanges);
+        w.APeople.Text = was;
+        Assert.False(w.HasUnsavedChanges);
+        Assert.True(Closed(w, PressClose));
+        Assert.Empty(run.Asked);
+    });
+
+    [Fact]
+    public void TheProgramsOwnClosesNeverAsk() => Sta.Run(() =>
+    {
+        (PjSettings closedByTheApp, Run byTheApp) = Settings(answer: false);
+        Assert.True(Closed(closedByTheApp, s => { s.APeople.Text = "25"; s.Close(); }));   // the app ending closes it this way
+        Assert.Empty(byTheApp.Asked);
+
+        (PjSettings saved, Run bySave) = Settings(answer: false);
+        Assert.True(Closed(saved, s => { s.APeople.Text = "25"; s.ASave.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); }));
+        Assert.Single(bySave.Saved);                  // saved, and closed after it without the question
+        Assert.DoesNotContain(CloseQuestion, bySave.Asked);
+    });
+
+    [Fact]
+    public void TheQuestionIsShownInTheDesignsWords() => Sta.Run(() =>
+    {
+        ConfirmCopy copy = ConfirmCopy.For(PjSettings.CloseUnsavedQuestion, PjSettings.CloseUnsavedYes, PjSettings.CloseUnsavedNo);
+        Assert.Equal("Close without saving?", copy.Question);
+        Assert.Equal("What you changed in Settings is not saved.", copy.Line);
+        Assert.Equal("Close without saving", copy.Yes);
+        Assert.Equal("Go back", copy.No);
+        Assert.Equal("Goes back to Settings. Your changes are still there.", copy.NoHelp);
+    });
+}

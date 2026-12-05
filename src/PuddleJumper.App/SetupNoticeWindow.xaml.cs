@@ -45,7 +45,16 @@ public partial class SetupNoticeWindow : Window
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
         AExact.Header = SetupNotice.ExactlyHeader;
         AutomationProperties.SetName(AExact, SetupNotice.ExactlyHeader);
-        foreach (string paragraph in SetupNotice.Paragraphs)
+        // the answer first (issue #45): each line of what is shared leads with it in bold, then the rest of the account
+        foreach (SetupNotice.SharedItem item in SetupNotice.Shared)
+        {
+            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Secondary", string.Empty, top: 8);
+            line.Inlines.Add(new System.Windows.Documents.Run(item.Lead) { FontWeight = FontWeights.SemiBold });
+            line.Inlines.Add(new System.Windows.Documents.Run(" " + item.Rest));
+            AutomationProperties.SetName(line, item.Text);   // a line built from runs has no Text of its own: a screen reader is given the whole line as its name
+            _ = AParagraphs.Children.Add(line);
+        }
+        foreach (string paragraph in SetupNotice.Paragraphs.Skip(SetupNotice.Shared.Count))
         {
             _ = AParagraphs.Children.Add(DialogLook.Line(this, "Brand.Style.Text.Secondary", paragraph, top: 8));
         }
