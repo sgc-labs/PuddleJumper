@@ -18,7 +18,7 @@ An early test release goes out before 0.9.0, from the same code, so that people 
 
 ```powershell
 # the release page's text: only the lines between the two rules (a line that is exactly three hyphens)
-$lines = Get-Content docs\release-notes-puddle-jumper-0.8.0-beta.md
+$lines = Get-Content -Encoding UTF8 docs\release-notes-puddle-jumper-0.8.0-beta.md
 $rules = @(0..($lines.Count - 1) | Where-Object { $lines[$_] -eq '---' })
 [System.IO.File]::WriteAllLines((Join-Path $PWD 'dist\PuddleJumper\beta-release-text.md'), $lines[($rules[0] + 1)..($rules[1] - 1)])
 # open dist\PuddleJumper\beta-release-text.md and check it (see the gate), then:
