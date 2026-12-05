@@ -2300,10 +2300,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
   relay's own `geoip` and `geoip6` files, unchanged, in place of the ones it carries.
 - **Tools used only to build or test** (the .NET SDK, Go, xUnit, coverlet) are not shipped.
 
-## Still to check before the first release
+## Not yet checked
 
-- Each part against the files every published build actually contains, including the libraries'
-  own NuGet dependencies (H.NotifyIcon.Wpf, for example, brings other H.NotifyIcon packages).
+- Each part against the files of the release build as it will be packed and signed, including the libraries'
+  own NuGet dependencies (H.NotifyIcon.Wpf, for example, brings other H.NotifyIcon packages). The versions given above are the ones the repository pins; this check is still open.
 - The runtime's licence as shipped. A self-contained build takes the runtime from Microsoft's
   runtime packs: confirm they are under MIT (the .NET SDK's own folder carries Microsoft's ".NET
   Library" terms, not MIT). Its THIRD-PARTY-NOTICES.TXT already ships as `THIRD-PARTY-NOTICES-dotnet.txt`.

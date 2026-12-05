@@ -50,7 +50,7 @@ Three things to know:
 
 - **Set up refuses a standard account.** The app says so before Windows asks anything, so there is no prompt to type an administrator's password into (tested). Sign in as an administrator to set it up. A standard account can then open the app, but cannot start, pause or change anything.
 - **The helper accepts only accounts whose SID begins `S-1-5-21`** (local and Active Directory accounts), by the code. Accounts with another kind of SID are refused; sign-in with a Microsoft Entra account has not been tried.
-- **Two weaknesses were found, and the app's own start of the helper closes both.** The .NET runtime in the helper reads some settings from the person's environment, so another program running as the same person could have its own code loaded when that person approves the prompt (issue 183). Another program of the person's could also end the helper part-way through a change (issue 291). Both are closed by the launcher, `PuddleJumper.Elevated.exe`, which the app starts in place of the helper (tested in the virtual machine). One gap is left: a program of the person's can start the helper directly, without the launcher, and then the helper gets the person's environment. That waits for signing.
+- **Two weaknesses were found, and the app's own start of the helper closes them.** The .NET runtime in the helper reads some settings from the person's environment, so another program running as the same person could have its own code loaded when that person approves the prompt (issue 183). Another program of the person's could also end the helper part-way through a change (issue 291). The launcher closes them: `PuddleJumper.Elevated.exe`, which the app starts in place of the helper (tested in the virtual machine). One gap is left: a program of the person's can start the helper directly, without the launcher, and then the helper gets the person's environment. While nothing is signed, that gives such a program nothing it could not get by asking for a prompt for a program of its own; it is decided before anything is signed (PuddleJumper issue 13).
 
 ## Network
 
@@ -80,7 +80,7 @@ They cannot choose where their traffic goes. By the code, the sharing program co
 
 One limit of that: to set up a connection, the Snowflake library sends small UDP connection checks to the addresses the other side offers, and nothing on the PC takes private addresses out of that list. So a check could be sent to an address on your own network. This is from reading the code; it has not been tried. A network segment of its own is the cautious place for such a PC.
 
-The person at the PC sees counts (people now, connections finished, data, countries), not who is connected or what passes through.
+The person at the PC sees counts (connections, finished and open now; data; countries), not who is connected or what passes through.
 
 ## What is written, and what the logs hold
 

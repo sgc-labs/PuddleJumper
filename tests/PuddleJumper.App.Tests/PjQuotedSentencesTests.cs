@@ -61,7 +61,6 @@ public sealed class PjQuotedSentencesTests
             ["Pluggable transports"] = "a section of the awesome-tor list",
             ["An upgrade and the sharing program"] = "a section of the packaging page",
             ["The rule it sets for every later release"] = "a part of that section",
-            ["Nothing has been released"] = "words of the page for IT departments",
         },
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {

@@ -33,6 +33,7 @@
 /tools/*
 !/tools/Test-PersonalData.ps1
 !/tools/Get-GoLicences.ps1
+!/tools/Get-ReleaseSums.ps1
 !/tools/GeoIpExtract/
 !/tools/GeoIpExtract/**
 # the tool that packs Puddle Jumper's per-machine installer (docs/packaging-puddle-jumper.md): its source and the text the installer shows

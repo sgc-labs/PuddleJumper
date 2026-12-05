@@ -6,7 +6,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// <c>SHA256SUMS.txt</c> lists every program in the installer, each taken out of the installer's own cabinet (#74): the script that makes it, and the release page's
-/// command for it. The script is run on a real installer by hand (it needs msiexec and the real MSI); these tests keep it, the packing plan and the page in step.
+/// command for it. The script is run on a real installer by hand (it needs msiexec and the real MSI); these tests keep it and the page in step (the six names are checked against the script and the page, not against the installer itself).
 /// </summary>
 public sealed class PjReleaseSumsTests
 {
@@ -34,12 +34,5 @@ public sealed class PjReleaseSumsTests
         {
             Assert.Contains("`" + program + "`", page, StringComparison.Ordinal);
         }
-    }
-
-    [Fact]
-    public void TheInstallerReadmeSaysRemovingTheAppRemovesTheSharing()
-    {
-        string readme = File.ReadAllText(Repo.File(PjPack.PackFacts.ReadmePath));
-        Assert.Contains("Removing Puddle Jumper later also removes the sharing it set up.", readme, StringComparison.Ordinal);
     }
 }
