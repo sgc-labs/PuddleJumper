@@ -4,6 +4,7 @@ using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
+using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
@@ -125,9 +126,15 @@ public sealed class PjAboutSupportReportTests
         {
             bool asked = false;
             PjAbout w = Window(dir, _ => { asked = true; return null; });
-            Finish(w.SaveReportAsync());
+            List<UIElement> said = [];
+            using (LiveRegion.Watch(said))
+            {
+                Finish(w.SaveReportAsync());
+                Finish(w.SaveReportAsync());   // the same answer twice: a screen reader is told both times (issue #63)
+            }
             Assert.False(asked);
             Assert.Equal("Puddle Jumper has not recorded anything yet.", w.AReportState.Text);
+            Assert.Equal([w.AReportState, w.AReportState], said);
             Assert.True(w.AReport.IsEnabled);
             w.Close();
         }

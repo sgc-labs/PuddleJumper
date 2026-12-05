@@ -5,18 +5,14 @@
 
 name: Build
 
-# A push or pull request that changes only files nothing builds and no test checks starts no run (the path lists below); run it by hand (workflow_dispatch) at any time.
+# A push or pull request that changes only Claude Code's own folder starts no run; run it by hand (workflow_dispatch) at any time.
+# Nothing under assets is skipped (issue #64): the app builds in the tray pixel maps and the icon, tests read the logo's
+# SVG, PNG and READMEs, and the personal-data step below scans every tracked file, so an asset-only change still needs a run.
 on:
   push:
     branches: [main]
     paths-ignore: &unbuilt
       - '.claude/**'
-      - 'assets/**/*.md'
-      - 'assets/**/*.png'
-      - 'assets/**/*.html'
-      - 'assets/logo-pj/*.ico'
-      - 'assets/logo-pj/**/*.svg'
-      - 'assets/logo-pj/src/**'
   pull_request:
     paths-ignore: *unbuilt
   workflow_dispatch:
