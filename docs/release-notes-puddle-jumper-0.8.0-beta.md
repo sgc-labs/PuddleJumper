@@ -31,6 +31,7 @@ It can't be installed if Smart App Control is switched on. To remove it, use Set
 - It doesn't update itself. To update, install the next version over this one.
 - It has only been tested on Windows 11, on one PC and in a virtual machine.
 - Antivirus programs may wrongly flag it (#3).
+- If you raise **Limit people at once** in Settings while people are connected, sharing restarts and drops them. 0.9.0 waits until nobody is connected (#75).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
 ### Check the download (optional)
