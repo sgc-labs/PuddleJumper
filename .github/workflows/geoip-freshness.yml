@@ -46,6 +46,10 @@ jobs:
           # the signature must be made by the pinned key (a subkey of it counts): the primary fingerprint is printed with a good signature
           gpg --batch --status-fd 1 --verify sha256sums-signed-build.txt.asc sha256sums-signed-build.txt | tee verify.txt
           grep -q "^\[GNUPG:\] VALIDSIG .* $KEY\$" verify.txt || { echo "::error::the checksum list is not signed by the Tor Browser signing key"; exit 1; }
+          # VALIDSIG only says the maths is right: GnuPG prints it for an expired or revoked key too, with EXPKEYSIG or REVKEYSIG in place
+          # of GOODSIG (issue #65). So it must also be a plain good signature, from a key that is neither expired nor revoked.
+          grep -q '^\[GNUPG:\] GOODSIG ' verify.txt && ! grep -qE '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG) ' verify.txt \
+            || { echo "::error::the checksum list's signature is not a current good signature (expired or revoked key, or expired signature)"; exit 1; }
           want="$(grep -F "  $bundle" sha256sums-signed-build.txt | cut -d' ' -f1)"
           [ -n "$want" ] || { echo "::error::the signed list does not name $bundle"; exit 1; }
           echo "$want  $bundle" | sha256sum -c -
