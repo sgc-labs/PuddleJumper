@@ -143,7 +143,7 @@ public sealed class PjUninstallRemovalTests : IDisposable
     {
         string folder = Path.Combine(_scratch, "release");
         Directory.CreateDirectory(folder);
-        using (ZipArchive zip = ZipFile.Open(Path.Combine(folder, PackFacts.PackageName("0.9.0")), ZipArchiveMode.Create))
+        using (ZipArchive zip = ZipFile.Open(Path.Combine(folder, PackFacts.PackageName(CurrentVersion.Number)), ZipArchiveMode.Create))
         {
             foreach (string file in PackFacts.LayoutFiles.Append("Squirrel.exe"))
             {
@@ -151,13 +151,13 @@ public sealed class PjUninstallRemovalTests : IDisposable
                 w.Write("x");
             }
             using StreamWriter nuspec = new(zip.CreateEntry("PuddleJumper.nuspec").Open());
-            nuspec.Write("<package><metadata><id>PuddleJumper</id><version>0.9.0</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
+            nuspec.Write($"<package><metadata><id>PuddleJumper</id><version>{CurrentVersion.Number}</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
         }
         File.WriteAllText(Path.Combine(folder, PackFacts.MsiName), "an MSI");
-        Inspection good = ReleaseInspector.Inspect(folder, "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Inspection good = ReleaseInspector.Inspect(folder, CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(good.Problems);
         Assert.Contains(good.Report, l => l.Contains("also removes sharing", StringComparison.Ordinal) && l.Contains("an upgrade or a repair does not run it", StringComparison.Ordinal));
-        Assert.NotEmpty(ReleaseInspector.Inspect(folder, "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.AsVpkMakesIt()).Problems);
+        Assert.NotEmpty(ReleaseInspector.Inspect(folder, CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.AsVpkMakesIt()).Problems);
     }
 
     // ---- the file: a copy is changed and checked, and only then does it replace the original

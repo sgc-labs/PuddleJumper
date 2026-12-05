@@ -9,13 +9,13 @@
 Tor Project's volunteer network: while it is running, people in countries that block the open internet can connect to the Tor
 network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-> Status: early development. Not released, and there is no download yet.
+> Status: early development. A beta (0.8.0), an early version for testing, is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases); 0.9.0 will follow.
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## What it does
 
-- **One button to set it up.** Press **Set up**; Windows asks for your permission. The app itself never runs as an administrator.
+- **One button to set it up.** Press **Set up**; Windows asks for your permission. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes. (The installer's own steps start the app briefly, and when you remove it from Windows' list of apps that is with administrator rights: [#57](https://github.com/sgc-labs/PuddleJumper/issues/57).)
 - **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed, and pausing on battery.
 - **Keeps going in the background.** Sharing runs as its own Windows service under a low-privilege account, and carries on when

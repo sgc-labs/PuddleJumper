@@ -28,7 +28,7 @@ public sealed class PjClaimsTests
         Assert.Contains("snow falls behind the gate", readme, StringComparison.Ordinal);
         Assert.Contains("every 12 seconds the craft glides off", readme, StringComparison.Ordinal);   // PuddleJumperMark.CycleLength
         Assert.Equal(TimeSpan.FromSeconds(12), PuddleJumper.App.PuddleJumperMark.CycleLength);
-        Assert.Contains("Not released.", readme, StringComparison.Ordinal);
+        Assert.Contains("A beta is out for testing; 0.9.0 will follow.", readme, StringComparison.Ordinal);   // the status line says what is released (a beta, #66); the 0.9.0 commit changes it
     }
 
     [Fact]

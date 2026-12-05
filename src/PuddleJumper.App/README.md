@@ -1,6 +1,6 @@
 # Puddle Jumper
 
-> **Early development. Not released.**
+> **Early development. A beta is out for testing; 0.9.0 will follow.**
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.
 
@@ -10,7 +10,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 ## What you get
 
-- **One button to set it up.** Press **Set up** and Windows asks for your permission. Puddle Jumper itself never runs as an administrator.
+- **One button to set it up.** Press **Set up** and Windows asks for your permission. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes. (The installer's own steps start the app briefly, and when you remove it from Windows' list of apps that is with administrator rights: #57.)
 - **One statement that says what it is doing**, in its window and in the tray: for example "Helping 3 people" or "Paused", with at most one short line under it that says what to do or what happens next. When something is wrong, the window says what is wrong and gives a button that fixes it, and what explains it is behind **Learn more**.
 - **Start sharing, Pause sharing, Continue sharing and Switch sharing on**, in the window and in the tray menu. The window offers one at a time, the one that fits.
 - **Settings** for how many people can use it at once, a monthly data limit, a speed limit and, on a PC that has a battery, pausing while it runs on battery, and one button, **Update sharing**, that shows only when the sharing program in use is not the one that comes with this version.
