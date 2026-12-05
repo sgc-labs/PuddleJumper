@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 493 58" width="493" height="58">
+  <!-- Puddle Jumper installer banner art: plain light left and the mark at the right end (no line: it doubled the etched line Windows draws under the banner). -->
+  <defs>
+    <linearGradient id="line" gradientUnits="userSpaceOnUse" x1="410" y1="0" x2="493" y2="0"><stop offset="0" stop-color="#338CED" stop-opacity="0"/><stop offset=".35" stop-color="#338CED"/><stop offset="1" stop-color="#E76624"/></linearGradient>
+  </defs>
+  <rect width="493" height="58" fill="#F3F5F8"/>
+
+  <!-- the mark, copied from mark.svg, scaled 0.18 (tile 40.3 px) -->
+  <g transform="translate(437.9 6.1) scale(0.18)">
+  <rect x="16" y="16" width="224" height="224" rx="52" fill="#1E2227"/>
+  <rect x="17" y="17" width="222" height="222" rx="51" fill="none" stroke="#2B3037" stroke-width="2"/>
+  <g fill="#A3A9AF"><circle cx="54" cy="60" r="2.6" fill-opacity=".75"/><circle cx="122" cy="34" r="1.6" fill-opacity=".45"/><circle cx="36" cy="214" r="1.4" fill-opacity=".35"/><circle cx="222" cy="128" r="1.4" fill-opacity=".35"/><circle cx="140" cy="222" r="2" fill-opacity=".55"/></g>
+  <defs>
+    <!-- in the ring's turned frame: on screen it runs left (blue, x 23) to right (orange, x 137) -->
+    <linearGradient id="bo" gradientUnits="userSpaceOnUse" x1="40" y1="194" x2="120" y2="114"><stop offset="0" stop-color="#338CED"/><stop offset="1" stop-color="#E76624"/></linearGradient>
+  </defs>
+  <ellipse cx="80" cy="154" rx="44.5" ry="14.5" transform="rotate(45 80 154)" fill="#338CED" fill-opacity=".28"/>
+  <ellipse id="ring" cx="80" cy="154" rx="50" ry="20" transform="rotate(45 80 154)" fill="none" stroke="url(#bo)" stroke-width="11"/>
+  <clipPath id="pj-far"><path d="M-40 34 L200 274 L340 -106 Z"/></clipPath>
+  <g clip-path="url(#pj-far)">
+    <g transform="translate(139.4 94.6) rotate(-45)">
+      <path d="M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z" fill="#F2F4F6"/>
+      <path d="M-46 8 L53 8 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z" fill="#6B737C"/>
+      <rect x="-12" y="-23" width="7" height="31" fill="#6B737C"/>
+    </g>
+  </g>
+  </g>
+</svg>

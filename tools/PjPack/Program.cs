@@ -116,7 +116,7 @@ public static class Program
 
     private static int Inspect(PackRequest request)
     {
-        Inspection result = ReleaseInspector.Inspect(request.OutputDir, request.Version, path => new WindowsInstallerTables(path));
+        Inspection result = ReleaseInspector.Inspect(request.OutputDir, request.Version, InstallerArtFiles.FromRepo(request.RepoRoot), path => new WindowsInstallerTables(path));
         foreach (string line in result.Report) { Console.WriteLine(line); }
         foreach (string problem in result.Problems) { Console.Error.WriteLine("Problem: " + problem); }
         Console.WriteLine(result.Problems.Count == 0 ? "The release is as the design needs." : $"{result.Problems.Count} problem(s) found.");

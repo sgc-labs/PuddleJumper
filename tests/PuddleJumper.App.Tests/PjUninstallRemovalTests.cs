@@ -154,10 +154,10 @@ public sealed class PjUninstallRemovalTests : IDisposable
             nuspec.Write("<package><metadata><id>PuddleJumper</id><version>0.9.0</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
         }
         File.WriteAllText(Path.Combine(folder, PackFacts.MsiName), "an MSI");
-        Inspection good = ReleaseInspector.Inspect(folder, "0.9.0", _ => FakeMsi.Real());
+        Inspection good = ReleaseInspector.Inspect(folder, "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(good.Problems);
         Assert.Contains(good.Report, l => l.Contains("also removes sharing", StringComparison.Ordinal) && l.Contains("an upgrade or a repair does not run it", StringComparison.Ordinal));
-        Assert.NotEmpty(ReleaseInspector.Inspect(folder, "0.9.0", _ => FakeMsi.AsVpkMakesIt()).Problems);
+        Assert.NotEmpty(ReleaseInspector.Inspect(folder, "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.AsVpkMakesIt()).Problems);
     }
 
     // ---- the file: a copy is changed and checked, and only then does it replace the original

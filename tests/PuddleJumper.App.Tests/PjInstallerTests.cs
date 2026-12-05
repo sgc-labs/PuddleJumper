@@ -376,6 +376,12 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.EndsWith(@"assets\logo-pj\PuddleJumper.ico", Value("--icon"), StringComparison.Ordinal);   // this app's own assets only (AssetOwnershipTests)
         Assert.EndsWith(".txt", Value("--instLicense"), StringComparison.Ordinal);   // vpk refuses a licence with no extension
         Assert.EndsWith(".txt", Value("--instReadme"), StringComparison.Ordinal);
+        // the installer's own look (#26): the repository's pictures and words, given by their full paths
+        Assert.Equal(Path.Combine(Repo.Root, PackFacts.WelcomePath), Value("--instWelcome"));
+        Assert.Equal(Path.Combine(Repo.Root, PackFacts.ConclusionPath), Value("--instConclusion"));
+        Assert.Equal(Path.Combine(Repo.Root, PackFacts.DialogArtPath), Value("--msiDialogBackground"));
+        Assert.Equal(Path.Combine(Repo.Root, PackFacts.BannerArtPath), Value("--msiTopBanner"));
+        foreach (string option in new[] { "--instWelcome", "--instConclusion", "--msiDialogBackground", "--msiTopBanner" }) { Assert.True(File.Exists(Value(option)), $"{option} names a file that is not there"); }
         Assert.DoesNotContain(args, a => a.StartsWith("--sign", StringComparison.Ordinal) || a.StartsWith("--azure", StringComparison.Ordinal));   // signing is #98's, with its own approvals
         Assert.DoesNotContain("--noInst", args);   // vpk will not make the MSI without Setup.exe: PjPack deletes Setup.exe afterwards
         for (int i = 1; i < args.Count; i++)
@@ -414,12 +420,16 @@ public sealed class PjPackPlanTests : IDisposable
 internal sealed class FakeMsi : IMsiEditor
 {
     private readonly Dictionary<string, List<Dictionary<string, string>>> _tables = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, byte[]> _binary = new(StringComparer.Ordinal);
 
     /// <summary>How many times the changes were committed.</summary>
     public int Commits { get; private set; }
 
     /// <summary>Told after each commit (a test makes the file on disk say so).</summary>
     public Action? OnCommit { get; set; }
+
+    /// <summary>The installer's pictures and words as the repository has them: what <see cref="AsVpkMakesIt"/> carries and what the inspector is told to expect.</summary>
+    public static InstallerArtFiles RepoArt => InstallerArtFiles.FromRepo(Repo.Root);
 
     /// <summary>The release with the removal action and the size in the Apps list that PjPack adds after vpk has made the MSI, which is how a release must be to pass.</summary>
     public static FakeMsi Real(string version = "0.9.0")
@@ -446,6 +456,11 @@ internal sealed class FakeMsi : IMsiEditor
         {
             msi.Add("Property", ("Property", name), ("Value", value));
         }
+        // the installer's own look (#26), as vpk writes it: the pictures byte for byte, and the words as the file has them, CR LF and the last line end included
+        InstallerArtFiles art = RepoArt;
+        msi.WithBinary(InstallerArt.DialogStream, art.Dialog).WithBinary(InstallerArt.BannerStream, art.Banner)
+            .Add("Property", ("Property", InstallerArt.WelcomeProperty), ("Value", art.Welcome))
+            .Add("Property", ("Property", InstallerArt.ConclusionProperty), ("Value", art.Conclusion));
         msi.Add("CustomAction", ("Action", "SetQuietDefaultInstallFolder"), ("Type", "51"), ("Target", "[ProgramFiles64Folder][ApplicationFolderName]"));
         msi.Add("CustomAction", ("Action", "SetInstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
         msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
@@ -503,6 +518,15 @@ internal sealed class FakeMsi : IMsiEditor
         foreach (Dictionary<string, string> r in _tables[table].Where(r => r[keyColumn] == key)) { r[column] = value; }
         return this;
     }
+
+    /// <summary>Puts a row in the Binary table, or takes it out (null).</summary>
+    public FakeMsi WithBinary(string name, byte[]? data)
+    {
+        if (data is null) { _ = _binary.Remove(name); } else { _binary[name] = data; }
+        return this;
+    }
+
+    public byte[]? Binary(string name) => _binary.GetValueOrDefault(name);
 
     public IReadOnlyList<string[]> Rows(string table, params string[] columns) =>
         _tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)
@@ -565,12 +589,12 @@ public sealed class PjReleaseInspectorTests : IDisposable
         writer.Write(text);
     }
 
-    private static IReadOnlyList<string> Problems(string folder, FakeMsi msi, string version = "0.9.0") => ReleaseInspector.Inspect(folder, version, _ => msi).Problems;
+    private static IReadOnlyList<string> Problems(string folder, FakeMsi msi, string version = "0.9.0") => ReleaseInspector.Inspect(folder, version, FakeMsi.RepoArt, _ => msi).Problems;
 
     [Fact]
     public void TheReleaseAsVpkMakesItHasNoProblemAndTheReportSaysWhereItInstalls()
     {
-        Inspection result = ReleaseInspector.Inspect(Release("good"), "0.9.0", _ => FakeMsi.Real());
+        Inspection result = ReleaseInspector.Inspect(Release("good"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(result.Problems);
         Assert.Contains(result.Report, l => l.Contains("[ProgramFiles64Folder][ApplicationFolderName]", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
         Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
@@ -698,6 +722,113 @@ public sealed class PjReleaseInspectorTests : IDisposable
         string folder = Release("nomsi");
         File.Delete(Path.Combine(folder, PackFacts.MsiName));
         Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.Contains(PackFacts.MsiName, StringComparison.Ordinal));
-        Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), "0.9.0", _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
+        Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheReportSaysTheInstallersPagesCarryTheAppsOwnLook()
+    {
+        Inspection result = ReleaseInspector.Inspect(Release("look"), "0.9.0", FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Assert.Empty(result.Problems);
+        Assert.Contains(result.Report, l => l.Contains(InstallerArt.DialogStream, StringComparison.Ordinal) && l.Contains("byte for byte as the repository has them", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnInstallerWithoutTheAppsPicturesOrWordsFailsThePack()
+    {
+        Assert.Contains(Problems(Release("nodialog"), FakeMsi.Real().WithBinary(InstallerArt.DialogStream, null)), p => p.Contains("no " + InstallerArt.DialogStream, StringComparison.Ordinal));
+        byte[] other = [.. FakeMsi.RepoArt.Banner];
+        other[^1] ^= 0xFF;   // one byte different: an old or default picture
+        Assert.Contains(Problems(Release("oldbanner"), FakeMsi.Real().WithBinary(InstallerArt.BannerStream, other)), p => p.Contains(InstallerArt.BannerStream, StringComparison.Ordinal) && p.Contains("SHA-256", StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("nowelcome"), FakeMsi.Real().Without("Property", "Property", InstallerArt.WelcomeProperty)), p => p.Contains("no " + InstallerArt.WelcomeProperty, StringComparison.Ordinal));
+        Assert.Contains(Problems(Release("oldend"), FakeMsi.Real().Set("Property", "Property", InstallerArt.ConclusionProperty, "Value", "Click Finish to exit the Setup Wizard.")), p => p.Contains(InstallerArt.ConclusionProperty, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheWordsMatchWhicheverLineEndsVpkWrites()
+    {
+        // vpk 1.2.161 keeps the file's CR LF and its last line end (read from a real pack); a later vpk or a checkout with LF must not fail a release whose words are the same
+        InstallerArtFiles art = FakeMsi.RepoArt;
+        Assert.Contains("\r\n", art.Welcome, StringComparison.Ordinal);   // .gitattributes: *.txt is CR LF
+        FakeMsi lf = FakeMsi.Real().Set("Property", "Property", InstallerArt.WelcomeProperty, "Value", art.Welcome.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'));
+        Assert.Empty(InstallerArt.Problems(lf, art));
+        FakeMsi oneWordLess = FakeMsi.Real().Set("Property", "Property", InstallerArt.WelcomeProperty, "Value", art.Welcome.Replace("Press Next", "Press", StringComparison.Ordinal));
+        Assert.NotEmpty(InstallerArt.Problems(oneWordLess, art));
+    }
+}
+
+/// <summary>The installer's own pictures and words (#26): what Windows Installer can draw, and what they say.</summary>
+public sealed class PjInstallerArtTests
+{
+    /// <summary>A BMP header and, unless <paramref name="cut"/>, all the pixel rows its size needs (each padded to four bytes).</summary>
+    private static byte[] Bmp(int width, int height, short bits = 24, int compression = 0, bool cut = false)
+    {
+        byte[] b = new byte[54 + (cut ? 0 : ((width * 3 + 3) & ~3) * Math.Abs(height))];
+        b[0] = (byte)'B';
+        b[1] = (byte)'M';
+        BitConverter.GetBytes(54).CopyTo(b, 10);   // the pixels start after the headers
+        BitConverter.GetBytes(40).CopyTo(b, 14);   // BITMAPINFOHEADER
+        BitConverter.GetBytes(width).CopyTo(b, 18);
+        BitConverter.GetBytes(height).CopyTo(b, 22);
+        BitConverter.GetBytes(bits).CopyTo(b, 28);
+        BitConverter.GetBytes(compression).CopyTo(b, 30);
+        return b;
+    }
+
+    [Fact]
+    public void TheRepositorysPicturesAreTheKindAndSizeWindowsInstallerDraws()
+    {
+        InstallerArtFiles art = FakeMsi.RepoArt;
+        Assert.Null(InstallerArt.PictureProblem("dialog", art.Dialog, InstallerArt.Width, InstallerArt.DialogHeight));
+        Assert.Null(InstallerArt.PictureProblem("banner", art.Banner, InstallerArt.Width, InstallerArt.BannerHeight));
+    }
+
+    [Fact]
+    public void APictureOfAnotherSizeOrKindIsRefused()
+    {
+        Assert.Null(InstallerArt.PictureProblem("p", Bmp(493, 312), 493, 312));
+        Assert.Null(InstallerArt.PictureProblem("p", Bmp(493, -312), 493, 312));   // stored top row first: the same size
+        Assert.Contains("stretch", InstallerArt.PictureProblem("p", Bmp(494, 312), 493, 312), StringComparison.Ordinal);
+        Assert.Contains("stretch", InstallerArt.PictureProblem("p", Bmp(493, 58), 493, 312), StringComparison.Ordinal);
+        Assert.Contains("24-bit", InstallerArt.PictureProblem("p", Bmp(493, 312, bits: 32), 493, 312), StringComparison.Ordinal);
+        Assert.Contains("24-bit", InstallerArt.PictureProblem("p", Bmp(493, 312, compression: 1), 493, 312), StringComparison.Ordinal);
+        Assert.Contains("not a BMP", InstallerArt.PictureProblem("p", [0x89, (byte)'P', (byte)'N', (byte)'G'], 493, 312), StringComparison.Ordinal);
+        byte[] oldHeader = Bmp(493, 312);
+        BitConverter.GetBytes(12).CopyTo(oldHeader, 14);   // an OS/2 header: its sizes are not where this reads them
+        Assert.Contains("not a BMP", InstallerArt.PictureProblem("p", oldHeader, 493, 312), StringComparison.Ordinal);
+        Assert.Contains("cut short", InstallerArt.PictureProblem("p", Bmp(493, 312, cut: true), 493, 312), StringComparison.Ordinal);   // a run stopped half way
+        byte[] shortByARow = Bmp(493, 312);
+        Assert.Contains("cut short", InstallerArt.PictureProblem("p", shortByARow.AsSpan(0, shortByARow.Length - 1), 493, 312), StringComparison.Ordinal);
+        Assert.Contains("stretch", InstallerArt.PictureProblem("p", Bmp(493, int.MinValue, cut: true), 493, 312), StringComparison.Ordinal);   // said, not thrown
+    }
+
+    [Theory]
+    [InlineData("<b>bold</b>")]
+    [InlineData("this & that")]
+    [InlineData("say \"hi\"")]
+    [InlineData("[ProductName]")]
+    [InlineData("{\\b}")]
+    [InlineData("  ")]
+    [InlineData("Hello $(env.USERNAME)")]   // WiX would put the packer's name in the MSI
+    [InlineData("!(loc.Something)")]
+    public void WordsVpkOrWindowsInstallerWouldReadAsMarkupAreRefused(string text) => Assert.NotNull(InstallerArt.TextProblem("t", text));
+
+    [Fact]
+    public void TheFirstAndLastPagesSayOnlyWhatTheAppDoes()
+    {
+        InstallerArtFiles art = FakeMsi.RepoArt;
+        Assert.Null(InstallerArt.TextProblem("welcome", art.Welcome));
+        Assert.Null(InstallerArt.TextProblem("conclusion", art.Conclusion));
+        // what it is, as the readme says it, and how to leave without installing anything
+        Assert.StartsWith("Puddle Jumper lets this PC help people in countries that block the open internet.", art.Welcome, StringComparison.Ordinal);
+        Assert.Contains("Cancel to leave without installing anything", art.Welcome, StringComparison.Ordinal);
+        // The last page shows after an update too (vpk's condition is "NOT Installed", and the new version is not yet installed then), when sharing may
+        // already run and the main button is not Set up: so it says only what is true either way, and names no button.
+        Assert.Equal("Open Puddle Jumper to see whether this PC is helping people, and what to do if it is not.", InstallerArt.Words(art.Conclusion));
+        Assert.DoesNotContain("Nothing is shared", art.Conclusion, StringComparison.Ordinal);
+        foreach (string banned in new[] { "proxy", "service", "Snowflake", "Tor", "Stargate", "Wizard" })
+        {
+            Assert.DoesNotContain(banned, art.Welcome + art.Conclusion, StringComparison.Ordinal);
+        }
     }
 }

@@ -50,10 +50,10 @@ public sealed class PjUpgradeSharingTests : IDisposable
     {
         string release = Release();
         FakeMsi msi = FakeMsi.Real("0.9.1");
-        Assert.Empty(ReleaseInspector.Inspect(release, "0.9.1", _ => msi).Problems);   // the pack as it is made
+        Assert.Empty(ReleaseInspector.Inspect(release, "0.9.1", FakeMsi.RepoArt, _ => msi).Problems);   // the pack as it is made
         _ = msi.Add("CustomAction", ("Action", "PjUpdateSharing"), ("Type", type), ("Source", UninstallRemoval.HelperKeys(msi).Single()), ("Target", target))
             .Add("InstallExecuteSequence", ("Action", "PjUpdateSharing"), ("Condition", condition), ("Sequence", sequence));
-        string problem = Assert.Single(ReleaseInspector.Inspect(release, "0.9.1", _ => msi).Problems);
+        string problem = Assert.Single(ReleaseInspector.Inspect(release, "0.9.1", FakeMsi.RepoArt, _ => msi).Problems);
         Assert.Equal("PjUpdateSharing also starts the helper: only PjRemoveSharingOnUninstall may.", problem);
     }
 

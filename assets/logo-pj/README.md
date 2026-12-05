@@ -28,6 +28,8 @@ Colours: blue `#338CED`, orange `#E76624`, mauve `#8D7988` (pixel maps only), su
 - `png\icon-16.png` to `png\icon-256.png`: transparent, exact sizes. `PuddleJumper.ico` has 16, 20, 24, 32, 40, 48, 64 and 256 (all eight checked with `LoadImage`, and below 256 with `[System.Drawing.Icon]::new(path, s, s)`).
 - `preview.html` / `preview.png`: everything on light and dark, plus the family: Chappa'ai, MALP and Puddle Jumper at 64, 32, 24 and 16, the three tray marks in a mock taskbar, and the three lockups stacked. The family sections load the others' files from `..\logo-chappaai\` and `..\logo-malp\`.
 
+- `installer\dialog.svg`, `installer\banner.svg`: the pictures in the MSI's own pages (#26). The dialog (493 x 312) is on the first and last pages: a dark band on the left with the mark and the name, then the light area Windows Installer writes its text on. The banner (493 x 58) runs across the top of the other pages: light, with a small mark at its right. `installer\dialog.bmp` and `installer\banner.bmp` are the uncompressed 24-bit BMPs Windows Installer draws, made from them by `installer\build-installer-art.ps1`, which rebuilds them byte for byte with the same version of Edge (a newer Edge may smooth edges differently). `tools\PjPack` puts them in the MSI and checks that they are there unchanged.
+
 ## Rebuild order
 
 1. `build-vectors.ps1` writes `mark.svg`, `mark-48.svg` and `mark-mono.svg` from one geometry.
@@ -36,5 +38,6 @@ Colours: blue `#338CED`, orange `#E76624`, mauve `#8D7988` (pixel maps only), su
 4. `render-pngs.ps1` writes `png\icon-*.png` with headless Edge.
 5. `powershell -NoProfile -ExecutionPolicy Bypass -File <repo>\tools\Make-Icon.ps1 -Png <this folder>\png -Out <this folder>\PuddleJumper.ico`
 6. `shot.ps1 preview.html preview.png 1272 3600` re-renders the preview. Give it absolute paths.
+7. `installer\build-installer-art.ps1` writes the installer's two BMPs from their SVGs.
 
 Headless Edge keeps a profile in `.edge\`. Delete it after rendering.

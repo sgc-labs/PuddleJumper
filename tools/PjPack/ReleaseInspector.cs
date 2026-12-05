@@ -11,6 +11,9 @@ public interface IMsiTables
 {
     /// <summary>The rows of a table, each as the text of the named columns in order (with no column named, each row is an empty array: only how many rows there are).</summary>
     IReadOnlyList<string[]> Rows(string table, params string[] columns);
+
+    /// <summary>The bytes of the Binary table's row with this name (a picture or a program the installer carries), or null when there is none.</summary>
+    byte[]? Binary(string name);
 }
 
 /// <summary>What looking at a release came to.</summary>
@@ -30,11 +33,13 @@ public static class ReleaseInspector
     /// <summary>Looks at a release folder.</summary>
     /// <param name="outputDir">The folder vpk wrote to.</param>
     /// <param name="version">The version that was packed.</param>
+    /// <param name="art">The pictures and words the installer's pages must carry, as the repository has them.</param>
     /// <param name="openMsi">Opens an MSI's tables.</param>
-    public static Inspection Inspect(string outputDir, string version, Func<string, IMsiTables> openMsi)
+    public static Inspection Inspect(string outputDir, string version, InstallerArtFiles art, Func<string, IMsiTables> openMsi)
     {
         ArgumentNullException.ThrowIfNull(outputDir);
         ArgumentNullException.ThrowIfNull(version);
+        ArgumentNullException.ThrowIfNull(art);
         ArgumentNullException.ThrowIfNull(openMsi);
         List<string> report = [], problems = [];
         if (!Directory.Exists(outputDir))
@@ -60,7 +65,7 @@ public static class ReleaseInspector
         if (File.Exists(msiPath))
         {
             report.Add($"The installer to publish: {PackFacts.MsiName}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(msiPath)))}");
-            InspectMsi(openMsi(msiPath), version, report, problems);
+            InspectMsi(openMsi(msiPath), version, art, report, problems);
         }
         else { problems.Add($"{PackFacts.MsiName} is not in the release folder."); }
         return new Inspection(report, problems);
@@ -93,7 +98,7 @@ public static class ReleaseInspector
         Expect(Field("rid") == PackFacts.Runtime, $"The manifest's runtime is '{Field("rid")}', not {PackFacts.Runtime}.", problems);
     }
 
-    private static void InspectMsi(IMsiTables msi, string version, List<string> report, List<string> problems)
+    private static void InspectMsi(IMsiTables msi, string version, InstallerArtFiles art, List<string> report, List<string> problems)
     {
         Dictionary<string, string> property = msi.Rows("Property", "Property", "Value").ToDictionary(r => r[0], r => r[1], StringComparer.Ordinal);
         string P(string name) => property.TryGetValue(name, out string? value) ? value : string.Empty;
@@ -161,6 +166,14 @@ public static class ReleaseInspector
         if (size.Count == 0)
         {
             report.Add($"Windows' list of apps shows a size: {AppsListSize.ValueName} = {AppsListSize.Kilobytes(msi)} KB (the installed files), written with the rest of the record in {AppsListSize.Component}.");
+        }
+
+        // Puddle Jumper's own look in the installer's pages (issue #26), instead of Windows Installer's grey ones.
+        IReadOnlyList<string> look = InstallerArt.Problems(msi, art);
+        problems.AddRange(look);
+        if (look.Count == 0)
+        {
+            report.Add($"The installer's pages show Puddle Jumper's picture ({InstallerArt.DialogStream}, {InstallerArt.BannerStream}) byte for byte as the repository has them, and its own first and last words (line ends aside).");
         }
     }
 

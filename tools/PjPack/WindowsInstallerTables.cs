@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
 using System.Globalization;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -14,12 +15,16 @@ namespace PjPack;
 public sealed class WindowsInstallerTables : IMsiEditor
 {
     private const int ReadOnly = 0, Transact = 1;   // msiOpenDatabaseModeReadOnly, msiOpenDatabaseModeTransact
+    private const uint Success = 0, NoMoreItems = 259, BadQuerySyntax = 1615;
     private readonly object _installer;
     private readonly object _database;
+    private readonly string _path;
 
     /// <summary>Opens the MSI, read only unless <paramref name="write"/> says otherwise.</summary>
     public WindowsInstallerTables(string path, bool write = false)
     {
+        ArgumentNullException.ThrowIfNull(path);
+        _path = Path.GetFullPath(path);
         Type type = Type.GetTypeFromProgID("WindowsInstaller.Installer") ?? throw new InvalidOperationException("Windows Installer's scripting object is not available.");
         _installer = Activator.CreateInstance(type) ?? throw new InvalidOperationException("Windows Installer's scripting object could not be made.");
         _database = Call(_installer, "OpenDatabase", path, write ? Transact : ReadOnly);
@@ -108,6 +113,53 @@ public sealed class WindowsInstallerTables : IMsiEditor
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Read through msi.dll itself, on its own read-only handle: the scripting object hands a stream back only as text, which does not keep a picture's
+    /// bytes as they are.
+    /// </remarks>
+    public byte[]? Binary(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        if (name.Length == 0 || !name.All(c => char.IsAsciiLetterOrDigit(c) || c is '_' or '.')) { throw new ArgumentException("A row name that is not plain."); }
+        Check(NativeMethods.MsiOpenDatabaseW(_path, IntPtr.Zero, out uint database));   // no persist mode: MSIDBOPEN_READONLY
+        uint view = 0, record = 0;   // an MSIHANDLE is 32 bits, not a pointer
+        try
+        {
+            uint opened = NativeMethods.MsiDatabaseOpenViewW(database, $"SELECT `Data` FROM `Binary` WHERE `Name` = '{name}'", out view);
+            if (opened == BadQuerySyntax) { return null; }   // the MSI has no Binary table
+            Check(opened);
+            Check(NativeMethods.MsiViewExecute(view, 0));
+            uint fetched = NativeMethods.MsiViewFetch(view, out record);
+            if (fetched == NoMoreItems) { return null; }
+            Check(fetched);
+            byte[] data = new byte[NativeMethods.MsiRecordDataSize(record, 1)];
+            int read = 0;
+            while (read < data.Length)
+            {
+                uint chunk = (uint)(data.Length - read);
+                byte[] part = new byte[chunk];
+                Check(NativeMethods.MsiRecordReadStream(record, 1, part, ref chunk));
+                if (chunk == 0) { break; }
+                Array.Copy(part, 0, data, read, chunk);
+                read += (int)chunk;
+            }
+            return read == data.Length ? data : throw new InvalidOperationException($"The MSI's {name} stopped after {read} of its {data.Length} bytes.");
+        }
+        finally
+        {
+            foreach (uint handle in new[] { record, view, database })
+            {
+                if (handle != 0) { _ = NativeMethods.MsiCloseHandle(handle); }
+            }
+        }
+    }
+
+    private static void Check(uint result)
+    {
+        if (result != Success) { throw new Win32Exception((int)result); }
+    }
+
+    /// <inheritdoc />
     public void Dispose()
     {
         _ = Marshal.FinalReleaseComObject(_database);
@@ -122,4 +174,35 @@ public sealed class WindowsInstallerTables : IMsiEditor
 
     private static object? Get(object target, string property, params object[] args) =>
         target.GetType().InvokeMember(property, BindingFlags.GetProperty, binder: null, target, args, CultureInfo.InvariantCulture);
+
+    private static class NativeMethods
+    {
+        [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiOpenDatabaseW(string databasePath, IntPtr persist, out uint database);
+
+        [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiDatabaseOpenViewW(uint database, string query, out uint view);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiViewExecute(uint view, uint record);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiViewFetch(uint view, out uint record);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiRecordDataSize(uint record, uint field);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiRecordReadStream(uint record, uint field, [Out] byte[] buffer, ref uint size);
+
+        [DllImport("msi.dll", ExactSpelling = true)]
+        [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+        internal static extern uint MsiCloseHandle(uint handle);
+    }
 }

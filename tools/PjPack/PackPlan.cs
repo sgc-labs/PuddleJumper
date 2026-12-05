@@ -57,6 +57,18 @@ public static class PackFacts
     /// <summary>What the installer says before it installs (a plain-text file kept with the tool).</summary>
     public const string ReadmePath = @"tools\PjPack\InstallerReadme.txt";
 
+    /// <summary>The picture on the installer's first and last pages (issue #26): 493 x 312, made by <c>assets\logo-pj\installer\build-installer-art.ps1</c>.</summary>
+    public const string DialogArtPath = @"assets\logo-pj\installer\dialog.bmp";
+
+    /// <summary>The strip at the top of the installer's other pages: 493 x 58, made by the same script.</summary>
+    public const string BannerArtPath = @"assets\logo-pj\installer\banner.bmp";
+
+    /// <summary>The text of the installer's first page (a plain-text file kept with the tool).</summary>
+    public const string WelcomePath = @"tools\PjPack\InstallerWelcome.txt";
+
+    /// <summary>The text of the installer's last page, above the box that opens the app.</summary>
+    public const string ConclusionPath = @"tools\PjPack\InstallerConclusion.txt";
+
     /// <summary>The file vpk makes for the MSI: it names the package and the channel (<c>win</c>).</summary>
     public const string MsiName = PackId + "-win.msi";
 
@@ -144,10 +156,11 @@ public static partial class PackPlan
         {
             problems.Add($"{PackFacts.MainExe} was built as version {built}, not {request.Version}: publish again, or pack the version it was built as.");
         }
-        foreach (string repoFile in new[] { PackFacts.IconPath, PackFacts.LicencePath, PackFacts.ReadmePath })
+        foreach (string repoFile in new[] { PackFacts.IconPath, PackFacts.LicencePath, PackFacts.ReadmePath, PackFacts.DialogArtPath, PackFacts.BannerArtPath, PackFacts.WelcomePath, PackFacts.ConclusionPath })
         {
             if (!File.Exists(Path.Combine(request.RepoRoot, repoFile))) { problems.Add($"{repoFile} is not in the repository."); }
         }
+        problems.AddRange(InstallerArtProblems(request.RepoRoot));
         if (Directory.Exists(request.OutputDir) && Directory.EnumerateFileSystemEntries(request.OutputDir).Any())
         {
             problems.Add($"The output folder is not empty: {request.OutputDir}. vpk adds to what is there (older releases make delta packages), so a release is always packed into a new folder.");
@@ -176,8 +189,27 @@ public static partial class PackPlan
             "--noPortable",
             "--instLicense", StagedLicence(request),
             "--instReadme", StagedReadme(request),
+            "--instWelcome", Path.Combine(request.RepoRoot, PackFacts.WelcomePath),
+            "--instConclusion", Path.Combine(request.RepoRoot, PackFacts.ConclusionPath),
+            "--msiDialogBackground", Path.Combine(request.RepoRoot, PackFacts.DialogArtPath),
+            "--msiTopBanner", Path.Combine(request.RepoRoot, PackFacts.BannerArtPath),
             "--outputDir", request.OutputDir,
         ];
+    }
+
+    /// <summary>Why the installer's pictures or words cannot go in the MSI as they are, each as one sentence (a file that is not there is said once, above).</summary>
+    private static IEnumerable<string> InstallerArtProblems(string repoRoot)
+    {
+        string dialog = Path.Combine(repoRoot, PackFacts.DialogArtPath), banner = Path.Combine(repoRoot, PackFacts.BannerArtPath);
+        string welcome = Path.Combine(repoRoot, PackFacts.WelcomePath), conclusion = Path.Combine(repoRoot, PackFacts.ConclusionPath);
+        string?[] found =
+        [
+            File.Exists(dialog) ? InstallerArt.PictureProblem(PackFacts.DialogArtPath, File.ReadAllBytes(dialog), InstallerArt.Width, InstallerArt.DialogHeight) : null,
+            File.Exists(banner) ? InstallerArt.PictureProblem(PackFacts.BannerArtPath, File.ReadAllBytes(banner), InstallerArt.Width, InstallerArt.BannerHeight) : null,
+            File.Exists(welcome) ? InstallerArt.TextProblem(PackFacts.WelcomePath, File.ReadAllText(welcome)) : null,
+            File.Exists(conclusion) ? InstallerArt.TextProblem(PackFacts.ConclusionPath, File.ReadAllText(conclusion)) : null,
+        ];
+        return found.OfType<string>();
     }
 
     /// <summary>The licence copy vpk is given.</summary>

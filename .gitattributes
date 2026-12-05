@@ -18,3 +18,4 @@ assets/geoip/geoip binary
 assets/geoip/geoip6 binary
 assets/geoip/SHA256SUMS text eol=lf
 assets/geoip/NOTICE.txt text eol=lf
+*.bmp binary
