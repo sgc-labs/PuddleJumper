@@ -79,6 +79,11 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
 {
     private const int DeleteTries = 10;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+    private readonly Action<string>? _parentDecided;
+
+    /// <summary>For tests: <paramref name="parentDecided"/> runs in <see cref="Create"/> after the folder above was looked at (and made if it was
+    /// not there) and before it is opened to build in, so a test can change that folder in between as another account could.</summary>
+    internal ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay, Action<string> parentDecided) : this(delay) => _parentDecided = parentDecided;
 
     /// <inheritdoc />
     public bool Exists(string root)
@@ -185,22 +190,28 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         bool parentMade = false;
         // The folder above is decided now, not by what the setup saw earlier: a folder that is there must be admin-only (another account
         // may have made it since; the folders above it were checked by <see cref="ParentProblem"/> and only administrators can change them), and one that is not is made here, which fails if it appeared meanwhile.
+        // It is looked for once: a second look could find a folder another account made between the two and skip both the check and the making.
+        bool parentThere = Exists(parent);
         string? parentReason = null;
-        if (Exists(parent))
+        if (parentThere)
         {
             using SafeNode above = SafeFs.OpenRoot(parent, directory: true);
             parentReason = AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(above), parent: true);
         }
         if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
-        if (parentReason is not null || !Exists(parent))
+        if (parentReason is not null || !parentThere)
         {
             AdminOnly.CreateFolder(parent);   // fails if one has appeared since: it is never used
             parentMade = true;
         }
+        _parentDecided?.Invoke(parent);
         SafeNode? made = null;
         try
         {
             using SafeNode parentNode = SafeFs.OpenRoot(parent, directory: true);
+            // Checked again on the very handle the folder is made through, so whatever happened at that path since the look above, the folder
+            // built in is owned by administrators and no one else can delete or rename what is in it or change its permissions.
+            if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
             made = SafeFs.CreateChild(parentNode, name, directory: true, rootSecurity);
             // The folder is ours (creating one that exists fails), and is checked before anything goes in it.
             if (AdminOnly.Check(full) is { } reason) { throw new UnsafePathException($"Refusing {full}: {reason}"); }

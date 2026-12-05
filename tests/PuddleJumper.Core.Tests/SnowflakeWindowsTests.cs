@@ -129,6 +129,43 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
+    public void AParentFolderSwappedForAnotherAccountsAfterItWasCheckedIsNeverBuiltIn()
+    {
+        using TestFolder temp = new();
+        string parent = temp.Combine("SGC Labs");
+        AdminOnly.CreateFolder(parent);   // admin-only when it is looked at
+        AParentFolderSwappedBeforeUseIsNeverBuiltIn(parent);
+    }
+
+    [ElevatedFact]
+    public void AParentFolderTheSetupMadeAndThatWasSwappedBeforeUseIsNeverBuiltIn()
+    {
+        using TestFolder temp = new();
+        AParentFolderSwappedBeforeUseIsNeverBuiltIn(temp.Combine("SGC Labs"));   // not there when it is looked at: Create makes it
+    }
+
+    // Between the look at the folder above and building in it, the folder is taken away and one the user can change put in its place,
+    // as another account could if it got the chance: the setup refuses, and nothing is put inside it or taken away.
+    private static void AParentFolderSwappedBeforeUseIsNeverBuiltIn(string parent)
+    {
+        int swaps = 0;
+        ProxyFolder folder = new(delay: null, parentDecided: p =>
+        {
+            Assert.Equal(parent, p);
+            Assert.Null(AdminOnly.Check(p));   // what was looked at, or made, is admin-only
+            Directory.Delete(p);
+            _ = Directory.CreateDirectory(p);   // inherits the profile folder's permissions: the user can change it
+            Assert.NotNull(AdminOnly.Check(p));
+            swaps++;
+        });
+        UnsafePathException e = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "Snowflake"), ServiceSid, Files));
+        Assert.Equal(1, swaps);
+        Assert.StartsWith($"Refusing {parent}:", e.Message, StringComparison.Ordinal);
+        Assert.True(Directory.Exists(parent));
+        Assert.Empty(Directory.GetFileSystemEntries(parent));
+    }
+
+    [ElevatedFact]
     public void AFolderThatIsThereAlreadyIsNeverUsedOrDeleted()
     {
         using TestFolder temp = new();
