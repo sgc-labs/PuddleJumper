@@ -216,17 +216,10 @@ public sealed class PjInstallerFactsTests
         Assert.DoesNotContain("proxy", readme, StringComparison.OrdinalIgnoreCase);
         // the installer puts the app in for everyone on the PC, and Windows may ask first (the MSI is per machine: PjReleaseInspector checks it)
         Assert.Contains("This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.", readme, StringComparison.Ordinal);
-        // Removing from Windows' list of apps stops sharing too: the MSI carries the custom action PjPack adds (#222; PjReleaseInspector fails a pack without it,
-        // PjUninstallRemovalTests). The readme names the button by the words the app shows, and says both routes end the same way.
-        Assert.Contains("use Windows' list of apps, or open Puddle Jumper, press Settings, then press Remove Puddle Jumper. Either way, sharing stops", readme, StringComparison.Ordinal);
-        // except sharing that Chappa'ai set up, which Windows' list leaves alone and the button, which asks, removes (#229; SnowflakeRemoveTests)
-        Assert.Contains("If the Chappa'ai app set up sharing, removing Puddle Jumper from Windows' list leaves that sharing as it is, and Remove Puddle Jumper removes it too.", readme, StringComparison.Ordinal);
-        Assert.Contains("onlyPuddleJumpers: true", File.ReadAllText(Repo.File("src/PuddleJumper.Core/SnowflakeOperations.cs")), StringComparison.Ordinal);
-        string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
-        Assert.Contains("Content=\"Remove Puddle Jumper…\"", settings, StringComparison.Ordinal);
-        string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml"));
-        Assert.Contains("Content=\"Settings\"", main, StringComparison.Ordinal);
-        Assert.DoesNotContain("leaves sharing running", readme, StringComparison.Ordinal);
+        // nothing about removing it: people know how to remove an app, and removing it from Windows' list stops sharing too, so there is no surprise to warn of
+        // (decided 5 Dec 2026; the custom action that does it is checked by PjUninstallRemovalTests and PjReleaseInspector)
+        Assert.DoesNotContain("remov", readme, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("uninstall", readme, StringComparison.OrdinalIgnoreCase);
         // the old two-button wording, which made "Puddle Jumper" and "the proxy" two things, is gone
         Assert.DoesNotContain("Remove the proxy", readme, StringComparison.Ordinal);
         // no jargon, no command to run, no service to start, and never the product word the family must not use

@@ -14,7 +14,7 @@ Puddle Jumper is free software (GNU General Public License, version 3 or later).
 
 ### Installing it
 
-Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page after the welcome says what Puddle Jumper is for and how to remove it. To update, install the next release's file over this one. To remove Puddle Jumper, use Windows' list of apps, or open it, press Settings, then press Remove Puddle Jumper; either way sharing stops and its settings go too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check on the signed release build and a real PC: the installer, the removal and an upgrade were run only in a virtual machine, unsigned (docs\packaging-puddle-jumper.md)]`
+Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page after the welcome says what Puddle Jumper is for. To update, install the next release's file over this one. Removing Puddle Jumper stops sharing and removes its settings too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check on the signed release build and a real PC: the installer, the removal and an upgrade were run only in a virtual machine, unsigned (docs\packaging-puddle-jumper.md)]`
 
 ### What it does
 

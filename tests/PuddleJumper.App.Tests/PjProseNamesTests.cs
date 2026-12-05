@@ -131,7 +131,7 @@ public sealed class PjProseNamesTests
             ["docs/geoip-lists.md"] = 3,
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
-            ["tools/PjPack/InstallerReadme.txt"] = 2,
+            ["tools/PjPack/InstallerReadme.txt"] = 0,   // names no button since 5 Dec 2026: it no longer says how to remove the app
             ["tools/split-pages/PuddleJumper/README.md"] = 1,
         };
         string[] release = [.. ReleaseNotes()];
