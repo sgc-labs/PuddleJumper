@@ -8,15 +8,15 @@
 
 **A pre-release.** Please try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says.
 
-Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need a server, router settings or an open browser tab.
+Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
 
 ### Install
 
-1. Download `PuddleJumper-win.msi` below and run it.
+1. Download `PuddleJumper-win.msi` below and run it. `[to check on the signed release build: the installer was run in a virtual machine and, from Settings > Apps, once on a real PC, unsigned]`
 2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**. `[to check against a downloaded copy]`
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account. `[to check on a real PC: a standard account was refused in the virtual machine]`
 
-It can't be installed if Smart App Control is switched on. `[to check against a downloaded copy]` To remove it, use **Remove Puddle Jumper** in its own Settings: it removes sharing too. `[to check on a real install: run only in a virtual machine]` Removing it from Settings > Apps also stops the sharing Puddle Jumper set up. `[to check: as the long text's removal line says]`
+It can't be installed if Smart App Control is switched on. `[to check against a downloaded copy]` To remove it, use **Remove Puddle Jumper** in its own Settings: it removes sharing too. `[to check on a real install: run only in a virtual machine]` Removing it from Settings > Apps stops only the sharing Puddle Jumper set up, not sharing the Chappa'ai app set up. If sharing can't be stopped in time, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app** in Settings, then remove the app. `[to check: as the long text's removal line says]`
 
 ### If you have the 0.8.0 beta
 
@@ -157,7 +157,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Five jobs, one at a time, undo newest first | `SnowflakeOperations.Allowlist`; `ElevatedRunner.cs`; `docs\elevated-helper.md` |
 | Library 2.15.4 unchanged; built twice to the same bytes; the pinned hash | `snowflake\host\UPSTREAM.txt`; `snowflake\build.ps1`; `.github\workflows\snowflake.yml`; `SnowflakeOperations.PinnedExeSha256` |
 | Antivirus may wrongly flag the helper or the sharing program | #3, open on 6 Dec 2026 (the release check of antivirus false alarms); both programs unsigned (above) |
-| Check the download: `Get-FileHash` gives SHA-256 unless told otherwise | Microsoft's `Get-FileHash` reference (`-Algorithm` defaults to SHA256) |
+| Check the download: `Get-FileHash` gives SHA-256 unless told otherwise; the path is an example for a file saved in Downloads, where browsers save by default | Microsoft's `Get-FileHash` reference (`-Algorithm` defaults to SHA256); the sentence says "if you saved the file in Downloads", so it claims no more than the example |
 | Standard account refused | `WindowsElevation.CanApproveItself` and `ElevatedLauncher.NeedsAdministrator` (said before Windows' prompt); `ElevatedPeers.cs` (a helper run as another account is refused); `docs\elevated-helper.md`; seen in the virtual machine (`docs\packaging-puddle-jumper.md`), not on a real PC |
 | Pause and a lower people limit disconnect; a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51) |
 | The 0.8.0 beta's sharing program is older; Update sharing puts this version's in | The beta shipped the program built from bd35185's sources (SHA-256 7c491aaa…), without #51's host change; 0.9.0 pins d54fad0e…, built from its own tag (#75). `SharingProgramReader` / `SharingProgramUpdate.CheckAsync` offer Update sharing when the installed program differs from `SnowflakeOperations.PinnedExeSha256`; an upgrade keeps the installed program (`docs\packaging-puddle-jumper.md`) |
