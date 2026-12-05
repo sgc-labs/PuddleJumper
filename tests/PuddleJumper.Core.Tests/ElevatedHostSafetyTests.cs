@@ -35,11 +35,18 @@ public sealed class ElevatedHostSafetyTests
         await using NamedPipeServerStream server = ElevatedPipe.CreateServer(name);
         using CancellationTokenSource limit = new(Wait);
         Task<int> helper = ElevatedHost.RunAsync(name, Ops(new Op("fake-op", log)), "fake-op", new AnyPeerRule(problem: "not the app"), limit.Token);
-        await server.WaitForConnectionAsync(limit.Token);
-        try { await ElevatedPipe.WriteLineAsync(server, RequestLine("fake-op"), limit.Token); }
-        catch (IOException) { /* the helper had already gone, which is the point */ }
+        bool gone = false;
+        // the helper refuses the moment it connects, so it can connect and go before this wait starts: the pipe is then "being closed",
+        // which is the refusal being tested (seen 8 times in 45 runs under load, PuddleJumper#41), as in SupportLogRunTests
+        try { await server.WaitForConnectionAsync(limit.Token); }
+        catch (IOException) { gone = true; }
+        if (!gone)
+        {
+            try { await ElevatedPipe.WriteLineAsync(server, RequestLine("fake-op"), limit.Token); }
+            catch (IOException) { /* the helper had already gone, which is the point */ }
+        }
         Assert.Equal(ElevatedHost.Refused, await helper);
-        Assert.Null(await ElevatedPipe.ReadLineAsync(server, limit.Token));   // not even a refusal is said: the helper just goes
+        if (!gone) { Assert.Null(await ElevatedPipe.ReadLineAsync(server, limit.Token)); }   // not even a refusal is said: the helper just goes
         Assert.Empty(log);
     }
 
