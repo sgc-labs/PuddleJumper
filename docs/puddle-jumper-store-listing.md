@@ -59,7 +59,7 @@ A pre-release. It is not code-signed, so Windows may warn you when you run it (c
 
 **Free software**
 
-GNU General Public License, version 3 or later. The source is at https://github.com/sgc-labs/Chappaai. `[the repository is private today: do not publish this link until #97 is done]`
+GNU General Public License, version 3 or later. The source is at https://github.com/sgc-labs/PuddleJumper.
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project. Tor and Snowflake are names the Tor Project uses for its own software.
 
@@ -95,7 +95,7 @@ Take them from a build, with no personal paths, names or addresses on screen (th
 
 | Channel | State |
 |---|---|
-| GitHub Releases | First, as a pre-release, once the repository is public (#97) and the checklist is done |
+| GitHub Releases | First, as a pre-release, once the checklist is done (the repository is public since 5 Dec 2026) |
 | winget and any other package index | Only after the release is signed (#98) and the owner approves; each has its own rules to read at the time |
 | Microsoft Store | Not planned (#143) |
 

@@ -34,7 +34,7 @@ public partial class AboutWindow : Window
     internal const string LicenceOnline = "https://www.gnu.org/licenses/gpl-3.0.html";
 
     /// <summary>Where this program's source is.</summary>
-    internal const string SourceOnline = "https://github.com/sgc-labs/Chappaai";
+    internal const string SourceOnline = "https://github.com/sgc-labs/PuddleJumper";
 
     /// <summary>The notices for other software, opened when the file is not beside the program.</summary>
     internal const string NoticesOnline = SourceOnline + "/blob/main/THIRD-PARTY-NOTICES.md";

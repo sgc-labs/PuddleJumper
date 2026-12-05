@@ -70,7 +70,7 @@ The SHA-256 of `PuddleJumper-win.msi` is in `SHA256SUMS.txt` on this page. In Po
 
 ### Licence and source
 
-GPL-3.0-or-later. The source, the licence and the notices for the other software Puddle Jumper contains (including the Tor Project's own library that does the sharing, BSD-3-Clause, and its Go modules) are in the repository and on the About window's buttons: https://github.com/sgc-labs/Chappaai
+GPL-3.0-or-later. The source, the licence and the notices for the other software Puddle Jumper contains (including the Tor Project's own library that does the sharing, BSD-3-Clause, and its Go modules) are in the repository and on the About window's buttons: https://github.com/sgc-labs/PuddleJumper
 
 ---
 
