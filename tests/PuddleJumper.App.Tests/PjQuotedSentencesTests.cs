@@ -105,6 +105,9 @@ public sealed class PjQuotedSentencesTests
             ["removing is resumable"] = "a claim that was corrected",
             ["something else"] = "what the vocabulary writes for a value off its list",
             ["not valid"] = "what the message reader says, in short",
+            ["Ended: a check refused to go ahead, so nothing was changed"] = "a line of the record for troubleshooting, put together from parts (SupportReport)",
+            ["Why:"] = "the label of a line in the record for troubleshooting (SupportReport)",
+            ["a reason this version does not know"] = "what the record for troubleshooting says for a reason off its list (SupportReport)",
             ["continue whatever it returns"] = "a flag of Windows Installer's",
             ["no log"] = "what a missing settings file counts as",
             ["i"] = "the small button of a setting",
@@ -121,6 +124,7 @@ public sealed class PjQuotedSentencesTests
             ["not made by the Tor Project"] = "words that must stay in release text",
             ["Windows protected your PC"] = "SmartScreen",
             ["standalone (not browser-based)"] = "the Tor Project's README",
+            ["if you saved the file in Downloads"] = "these notes' own words, quoted in their table of sources",
             ["i"] = "the small button of a setting",
         },
         ["docs/release-notes-puddle-jumper-0.8.0-beta.md"] = new(StringComparer.Ordinal)
@@ -399,7 +403,7 @@ public sealed class PjQuotedSentencesTests
         string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
         Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
-        string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];
+        string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner) + "." + nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];   // the runner's sentence; the support log's outcome word of the same name (sgc-labs/sgc-shared#34) is not it
         Assert.NotEmpty(mentions);
         Assert.All(mentions, l => Assert.Contains("no reason on the list", l, StringComparison.Ordinal));
     }
