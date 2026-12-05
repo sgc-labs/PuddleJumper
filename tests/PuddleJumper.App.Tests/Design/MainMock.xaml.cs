@@ -69,10 +69,10 @@ public partial class MainMock : UserControl
         ASettings.Visibility = state == MainMockState.NotSetUp ? Visibility.Collapsed : Visibility.Visible;
         AFigures.Visibility = state.Figures ? Visibility.Visible : Visibility.Collapsed;
         AToday.Header = "Today";
-        AToday.Content = state == MainMockState.Ready ? "0" : "5";
+        AToday.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "8" : "5";
         AToday.Detail = state == MainMockState.Ready ? "connections · 0 KB" : "connections · 350 KB";
         ASince.Header = "Since 1 Dec";
-        ASince.Content = state == MainMockState.Ready ? "0" : "41";
+        ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "connections · 0 KB" : "connections · 4.6 MB";
         AUpdated.Text = state.Figures ? "Updated 10:42 AM" : string.Empty;
         AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
