@@ -17,4 +17,19 @@ public sealed class ServiceInstalledTests
         Assert.True(ServiceInstalled.Is("EventLog"));
         Assert.True(ServiceInstalled.Is("eventlog"));   // Windows' registry does not mind the case
     }
+
+    [Fact]
+    public void ARowForAMadeUpServiceIsSkippedWithAReason()
+    {
+        string name = "SgcNoSuchService-" + Guid.NewGuid().ToString("N");
+        ServiceDataAttribute row = new(name);
+        Assert.NotNull(row.Skip);
+        Assert.Contains(name, row.Skip);
+    }
+
+    [Fact]
+    public void ARowForAServiceThatIsThereIsNotSkipped()
+    {
+        Assert.Null(new ServiceDataAttribute("EventLog").Skip);
+    }
 }

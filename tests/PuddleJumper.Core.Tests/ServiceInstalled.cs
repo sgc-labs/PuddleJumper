@@ -29,7 +29,8 @@ internal sealed class ServiceDataAttribute : DataAttribute
     public ServiceDataAttribute(string name)
     {
         _name = name;
-        if (!ServiceInstalled.Is(name)) { Skip = $"the {name} service is not installed on this PC (a Windows container has no print service)"; }
+        // A row's Skip has to be set here, at discovery. A key that exists but cannot be opened therefore throws at discovery, which is loud: it is reported as an error, never as a skip.
+        if (!ServiceInstalled.Is(name)) { Skip = $"the {name} service is not installed on this PC"; }
     }
 
     public override IEnumerable<object[]> GetData(System.Reflection.MethodInfo testMethod)
