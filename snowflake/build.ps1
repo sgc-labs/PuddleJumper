@@ -51,7 +51,7 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3
 
 if ($Update -and $Check) {
-    throw '-Check only compares with SHA256SUMS and LICENSE-snowflake.txt, and -Update rewrites them: use one or the other.'
+    throw '-Check only compares with SHA256SUMS, LICENSE-snowflake.txt and SOURCES.sha256, and -Update rewrites them: use one or the other.'
 }
 if ($env:GITHUB_ACTIONS -eq 'true' -and -not $Update) { $Check = $true }
 
@@ -191,7 +191,7 @@ function Read-NoticeText([string]$Path) {
 # LF, and a NUL, all as UTF-8. SnowflakeSourcesPinTests works it out the same way, so a change to the
 # sources without a rebuild and a new pin fails every local check.
 function Get-SourcesSha256([string]$Dir) {
-    $names = [string[]]@(Get-ChildItem -LiteralPath $Dir -File | ForEach-Object { $_.Name } |
+    $names = [string[]]@(Get-ChildItem -LiteralPath $Dir -File -Force | ForEach-Object { $_.Name } |
         Where-Object { ($_.EndsWith('.go', [StringComparison]::Ordinal) -and -not $_.EndsWith('_test.go', [StringComparison]::Ordinal)) -or $_ -ceq 'go.mod' -or $_ -ceq 'go.sum' })
     [Array]::Sort($names, [StringComparer]::Ordinal)
     $sb = New-Object Text.StringBuilder

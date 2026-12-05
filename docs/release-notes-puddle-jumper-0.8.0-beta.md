@@ -44,6 +44,8 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ## The long text, as first published on 5 Dec 2026
 
+Kept as it was published. One sentence in it was wrong for the beta: that raising the people limit disconnects nobody (#51). The beta's sharing program was built before #51's change to it (#75), so a higher limit drops the people connected at once, as the short page's Known problems now says.
+
 **This is a beta: an early test version, for people who are willing to try Puddle Jumper and report what goes wrong.** Report problems on the issues page of this project (https://github.com/sgc-labs/PuddleJumper/issues), saying the version About shows (0.8.0-beta; Windows' list of apps in Settings shows it as 0.8.0), and report anything about security privately, as `SECURITY.md` describes. Puddle Jumper 0.9.0 will follow, and its installer is meant to install over this one. (So far that upgrade has been tried only between test builds.)
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It makes your PC a Tor Snowflake volunteer. You do not have to run a Tor server of your own (a relay), open ports on your router or keep a browser tab open.
@@ -162,7 +164,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Five jobs, one at a time, undo newest first | `SnowflakeOperations.Allowlist`; `ElevatedRunner.cs`; `docs\elevated-helper.md` |
 | Library 2.15.4 unchanged; built twice to the same bytes; the pinned hash | `snowflake\host\UPSTREAM.txt`; `snowflake\build.ps1`; `.github\workflows\snowflake.yml`; `SnowflakeOperations.PinnedExeSha256` |
 | Standard account refused | `WindowsElevation.CanApproveItself` and `ElevatedLauncher.NeedsAdministrator` (said before Windows' prompt); `ElevatedPeers.cs` (a helper run as another account is refused); `docs\elevated-helper.md`; seen in the virtual machine (`docs\packaging-puddle-jumper.md`), not on a real PC |
-| Pause and a lower people limit disconnect; a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51) |
+| Pause and a lower people limit disconnect; a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51). Wrong for the beta: its program (7c491aaa…) was built from bd35185's sources, before #51's host change (#75) |
 | Speed limit is a Windows policy; not measured | `WindowsSpeedLimits.cs`; #38 last comments |
 | One proxy per PC, named for SGC Labs | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
