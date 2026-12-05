@@ -307,9 +307,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
 }
 
 /// <summary>The real PC's ports, and a wait for the proxy's own status page.</summary>
-/// <param name="sc">sc.exe, to see the service run.</param>
+/// <param name="sc">The service manager, to see the service run.</param>
 /// <param name="delay">Waits a second between looks (replaceable in tests).</param>
-public sealed partial class WindowsProxyRuntime(IScRunner sc, Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyRuntime
+public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyRuntime
 {
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 

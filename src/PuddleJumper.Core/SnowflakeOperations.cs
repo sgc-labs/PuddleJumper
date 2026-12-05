@@ -40,7 +40,7 @@ public static class SnowflakeOperations
     /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue sgc-labs/Chappaai#229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
+        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName);
@@ -49,14 +49,14 @@ public static class SnowflakeOperations
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
-    private static SnowflakeRemove MakeRemove(ScExe sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
+    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
         new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, onlyPuddleJumpers: onlyPuddleJumpers);
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
     public static IReadOnlyDictionary<string, IElevatedOperation> Allowlist(string appFolder)
     {
-        ScExe sc = new();
+        WindowsServiceManager sc = new();
         RegistryEventSources events = new();
         ProxyFolder files = new();
         string root = SnowflakeProxy.RootPath;

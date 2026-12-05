@@ -122,7 +122,7 @@ public sealed class SnowflakeLifecycleWindowsTests
 
         string service = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..6];
         string root = Path.Combine(admin, "proxy");
-        ScExe sc = new();
+        WindowsServiceManager sc = new();
         RegistryEventSources events = new();
         ProxyFolder files = new();
         WindowsProxyRuntime runtime = new(sc);
@@ -137,8 +137,10 @@ public sealed class SnowflakeLifecycleWindowsTests
             Assert.True(made.Done, made.Reason + " | " + string.Join("; ", said));
             Assert.Equal("RUNNING", await control.StateAsync(service, CancellationToken.None));
             Assert.Contains(" ", root, StringComparison.Ordinal);
-            ScResult config = await sc.RunAsync(SnowflakeServiceCommands.QueryConfig(service), CancellationToken.None);
-            Assert.Equal(SnowflakeLayout.ImagePath(root), SnowflakeServiceCommands.ParseImagePath(config.Output));   // Windows gives the command line back whole, the path with its space in quotes
+            ServiceConfig? config = sc.Config(service);
+            Assert.Equal(SnowflakeLayout.ImagePath(root), config?.ImagePath);   // Windows gives the command line back whole, the path with its space in quotes
+            Assert.Equal("delayed-auto", config?.StartType);
+            Assert.Equal(new System.Security.Principal.NTAccount(@"NT SERVICE\" + service).Translate(typeof(System.Security.Principal.SecurityIdentifier)).Value, ServiceIdentity.Sid(service));   // the identity the folder was given is the one Windows has for the service
             Assert.Equal(EventSourceKind.Own, events.KindOf(service));
             Assert.Null(AdminOnly.Check(root));
             Assert.Equal(5_000_000, limits.Find(SnowflakeProxy.SpeedLimitName(service))?.BitsPerSecond);

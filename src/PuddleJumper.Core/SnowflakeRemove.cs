@@ -9,7 +9,7 @@ namespace Sgc.Core;
 /// folder, each only if it is this proxy's. Everything is checked before anything is removed; when the folder is gone already (a
 /// removal cut short) what is left is still taken away, each part by the same rule.
 /// </summary>
-/// <param name="sc">sc.exe.</param>
+/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="events">The event log sources.</param>
 /// <param name="files">The proxy's folder.</param>
 /// <param name="root">The proxy's folder.</param>
@@ -20,7 +20,7 @@ namespace Sgc.Core;
 /// True for a removal nobody was asked about (the installer's, issue sgc-labs/Chappaai#229): a proxy is removed only when its marker proves Puddle Jumper set it up
 /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
 /// </param>
-public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false) : IElevatedOperation
+public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.RemoveOperationName;
@@ -66,8 +66,7 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
             _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
             if (_hasService)
             {
-                ScResult config = await remove.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(remove.Service), ct).ConfigureAwait(false);
-                string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+                string? image = _service.Config(remove.Service)?.ImagePath;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             // Chappa'ai sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
@@ -102,7 +101,7 @@ public sealed class SnowflakeRemove(IScRunner sc, IEventSources events, IProxyFi
         }
     }
 
-    private IScRunner Sc => sc;
+    private IServiceManager Sc => sc;
 
     private IEventSources Events => events;
 

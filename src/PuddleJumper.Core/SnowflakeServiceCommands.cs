@@ -6,8 +6,12 @@ namespace Sgc.Core;
 
 /// <summary>
 /// The sc.exe command lines a Snowflake proxy's service needs (from tools\Snowflake-Setup.ps1), each as the argument list for
-/// <see cref="IScRunner"/>, and the readers for what sc.exe prints. A service name is checked once, here, so no command line is
-/// ever built from one that is not a plain name.
+/// <see cref="IScRunner"/>. No sc command is judged by its words: changes are judged by the exit code and the failure number (<see cref="ScResult.Ok"/>,
+/// <see cref="ScResult.Said"/>), start and stop by the state Windows reports afterwards, and the app's Start, Pause and Continue
+/// (<see cref="SnowflakeServiceControl"/>) by the exit code alone. The one read, <see cref="SdShow"/>, prints the permissions as SDDL, which Windows
+/// does not translate. No label sc.exe prints is read, because Windows
+/// translates them (issue #58): what a service is and does is read through <see cref="IServiceQuery"/>. A service name is checked once, here,
+/// so no command line is ever built from one that is not a plain name.
 /// </summary>
 public static partial class SnowflakeServiceCommands
 {
@@ -39,9 +43,6 @@ public static partial class SnowflakeServiceCommands
     /// <summary>Starts with Windows, after a short delay.</summary>
     public static string[] DelayedStart(string name) => ["config", Name(name), "start=", "delayed-auto"];
 
-    /// <summary>The service's own SID.</summary>
-    public static string[] ShowSid(string name) => ["showsid", Name(name)];
-
     /// <summary>The service's permissions as SDDL.</summary>
     public static string[] SdShow(string name) => ["sdshow", Name(name)];
 
@@ -60,9 +61,6 @@ public static partial class SnowflakeServiceCommands
     /// <summary>Deletes the service (it goes when it is stopped and nothing holds it open).</summary>
     public static string[] Delete(string name) => ["delete", Name(name)];
 
-    /// <summary>The service's state and process.</summary>
-    public static string[] QueryWithProcess(string name) => ["queryex", Name(name)];
-
     /// <summary>Asks a running or paused service to read its settings again (its ParamChange control); a stopped one reads them when it starts.</summary>
     public static string[] ParamChange(string name) => ["control", Name(name), "paramchange"];
 
@@ -70,50 +68,8 @@ public static partial class SnowflakeServiceCommands
     public static string[] StartType(string name, string type) =>
         type is "auto" or "delayed-auto" or "demand" or "disabled" ? ["config", Name(name), "start=", type] : throw new ArgumentException($"Not a start type: {type}", nameof(type));
 
-    /// <summary>The service's configuration: its command line, start type and account.</summary>
-    public static string[] QueryConfig(string name) => ["qc", Name(name)];
-
-    /// <summary>The service's command line from <c>sc qc</c>'s output (exactly as Windows keeps it), or null.</summary>
-    public static string? ParseImagePath(string output)
-    {
-        Match m = ImagePathLine().Match(output ?? string.Empty);
-        return m.Success ? m.Groups[1].Value.TrimEnd('\r', ' ') : null;
-    }
-
-    /// <summary>The start type from <c>sc qc</c>'s output, as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.</summary>
-    public static string? ParseStartType(string output)
-    {
-        Match m = StartTypeLine().Match(output ?? string.Empty);
-        if (!m.Success) { return null; }
-        return m.Groups[1].Value switch
-        {
-            "2" => m.Groups[2].Value.Contains("DELAYED", StringComparison.Ordinal) ? "delayed-auto" : "auto",
-            "3" => "demand",
-            "4" => "disabled",
-            _ => null,
-        };
-    }
-
-    /// <summary>The service SID from <c>sc showsid</c>'s output, or null.</summary>
-    public static string? ParseServiceSid(string output)
-    {
-        Match m = ServiceSidLine().Match(output ?? string.Empty);
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    /// <summary>The state from <c>sc queryex</c>'s output (RUNNING, STOPPED, PAUSED, START_PENDING...), or null.</summary>
-    public static string? ParseState(string output)
-    {
-        Match m = StateLine().Match(output ?? string.Empty);
-        return m.Success ? m.Groups[1].Value : null;
-    }
-
-    /// <summary>The process id from <c>sc queryex</c>'s output (0 when it is not running), or null.</summary>
-    public static int? ParseProcessId(string output)
-    {
-        Match m = PidLine().Match(output ?? string.Empty);
-        return m.Success && int.TryParse(m.Groups[1].Value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int pid) ? pid : null;
-    }
+    /// <summary>The name, when it is a plain service name; throws otherwise. Reads through <see cref="IServiceQuery"/> are held to the same names.</summary>
+    internal static string CheckedName(string name) => Name(name);
 
     private static string Name(string name)
     {
@@ -124,19 +80,4 @@ public static partial class SnowflakeServiceCommands
 
     [GeneratedRegex("^[A-Za-z][A-Za-z0-9_-]{0,63}\\z", RegexOptions.CultureInvariant)]
     private static partial Regex ServiceName();
-
-    [GeneratedRegex(@"SERVICE SID:\s*(S-1-5-80(?:-[0-9]+){5})\b", RegexOptions.CultureInvariant)]
-    private static partial Regex ServiceSidLine();
-
-    [GeneratedRegex(@"^\s*BINARY_PATH_NAME\s*:[ \t]*(.+)$", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex ImagePathLine();
-
-    [GeneratedRegex(@"^\s*START_TYPE\s*:\s*([0-9]+)\s+[A-Z_]+(\s*\([A-Z ]+\))?", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex StartTypeLine();
-
-    [GeneratedRegex(@"^\s*STATE\s*:\s*[0-9]+\s+([A-Z_]+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex StateLine();
-
-    [GeneratedRegex(@"^\s*PID\s*:\s*([0-9]+)", RegexOptions.CultureInvariant | RegexOptions.Multiline)]
-    private static partial Regex PidLine();
 }

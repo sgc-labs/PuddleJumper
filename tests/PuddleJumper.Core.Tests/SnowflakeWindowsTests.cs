@@ -36,7 +36,7 @@ public sealed class SnowflakeWindowsTests
     [Fact]
     public void ThisPcsListeningPortsAndReservationsCanBeRead()
     {
-        WindowsProxyRuntime runtime = new(new ScExe());
+        WindowsProxyRuntime runtime = new(new WindowsServiceManager());
         Assert.All(runtime.ListeningPorts(), p => Assert.InRange(p, 1, 65535));
         Assert.All(runtime.ReservedPorts(), r => Assert.True(r.From <= r.To));
     }
@@ -44,7 +44,7 @@ public sealed class SnowflakeWindowsTests
     [Fact]
     public async Task ASetupWaitThatFindsNoServiceSaysSoInAPlainSentence()
     {
-        WindowsProxyRuntime runtime = new(new ScExe(), (_, _) => Task.CompletedTask);
+        WindowsProxyRuntime runtime = new(new WindowsServiceManager(), (_, _) => Task.CompletedTask);
         string why = await runtime.WaitUpAsync("ChappaaiNoSuchService", 12345, TimeSpan.FromMilliseconds(200), CancellationToken.None);
         Assert.Equal("the service is gone", why);
     }

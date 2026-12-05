@@ -27,7 +27,7 @@ namespace Sgc.Core;
 /// keeps a pause only in memory and the service manager has no way to start a service paused; writing Enabled=0 into the settings for that time
 /// was weighed and left out, as a crash would leave sharing switched off in a file the person reads as their own choice.
 /// </summary>
-/// <param name="sc">sc.exe.</param>
+/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
 /// <param name="conf">The settings file.</param>
 /// <param name="program">The sharing program in the proxy's folder.</param>
@@ -39,7 +39,7 @@ namespace Sgc.Core;
 /// <param name="root">The proxy's folder.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
-public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
+public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
     IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -104,15 +104,15 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
-            ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
-            string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+            ServiceConfig? config = _service.Config(op.Service);
+            string? image = config?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             // The person is the one who set it up: the service lets them start, stop and pause it (the helper itself already refused any account but the app's).
             ScResult shown = await op.Sc.RunAsync(SnowflakeServiceCommands.SdShow(op.Service), ct).ConfigureAwait(false);
             if (!shown.Ok || !shown.Output.Contains($"(A;;{ServiceSddl.StartStopPauseRights};;;{ServiceSddl.Trustee(userSid)})", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            _startType = SnowflakeServiceCommands.ParseStartType(config.Output) ?? "demand";
+            _startType = config?.StartType ?? "demand";
             // The settings are kept as they are, so for a swap they must be ones the new program reads (a program of this version reads what this version writes):
             // that is refused in Look, once it is known there is a swap. With nothing to swap, settings an older program accepted are not this run's concern.
             try
@@ -317,7 +317,7 @@ public sealed class SnowflakeUpdate(IScRunner sc, IProxyFiles files, IProxyConf 
         }
     }
 
-    private IScRunner Sc => sc;
+    private IServiceManager Sc => sc;
 
     private IProxyFiles Files => files;
 

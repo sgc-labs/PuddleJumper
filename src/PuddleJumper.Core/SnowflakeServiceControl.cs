@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
 namespace Sgc.Core;
@@ -53,7 +54,9 @@ public enum ControlAction
 /// <summary>
 /// Start, Pause and Continue for the proxy's service, with the rights Chappa'ai's setup gives the person: start, stop, pause and
 /// continue, and nothing that changes how the service is set up. It runs System32's sc.exe by its full path (never a
-/// name looked up through PATH, which an account can change) with the service name checked first.
+/// name looked up through PATH, which an account can change) with the service name checked first, and judges it by its exit code. The probe
+/// reads the service's state from Windows' own service functions instead (<see cref="WindowsServiceQuery"/>), because the words sc.exe prints
+/// are translated on a Windows in another language (issue #58).
 /// </summary>
 public static partial class SnowflakeServiceControl
 {
@@ -70,29 +73,77 @@ public static partial class SnowflakeServiceControl
 
     /// <summary>
     /// Whether the service exists and is up: Done when it exists and is not stopped, NotRunning when it exists and is stopped, NotInstalled when it does not
-    /// exist, anything else when that could not be told. A stopped service answers the query with success, so the state is read from what it prints
-    /// (the same reading the setup uses). If it cannot be read, the service counts as not stopped, which leaves the first minutes of grace as they were.
+    /// exist, NotAllowed when Windows refuses this account a look, Failed when it could not be told otherwise, not within 15 seconds, or while an
+    /// earlier read is still waiting for the service manager. Only Windows' state number for stopped (1) counts as stopped: any other, documented or
+    /// not, leaves the first minutes of grace as they were.
     /// </summary>
-    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(RunAsync, service, cancel);
+    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(ThisPc, service, cancel);
 
-    /// <summary>The probe with what runs sc.exe swapped (a test gives it the output a stopped, a starting and a missing service print, so the mapping itself is tested).</summary>
-    internal static async Task<ControlResult> ProbeAsync(Func<string, string, CancellationToken, Task<(ControlResult Result, string Output)>> run, string service, CancellationToken cancel)
+    /// <summary>
+    /// The probe with the service query and the time limit swapped (a test gives it a stopped, a starting, a missing, a refused and a blocked service,
+    /// so the mapping itself is tested). While a read this query started has not ended, past its time limit, the next probe is Failed at once without
+    /// asking again: the service manager has not answered, and one more thread blocked on it would not help.
+    /// </summary>
+    internal static async Task<ControlResult> ProbeAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null)
     {
-        (ControlResult result, string output) = await run("query", service, cancel).ConfigureAwait(false);
-        return result == ControlResult.Done && IsStopped(output) ? ControlResult.NotRunning : result;
+        ArgumentNullException.ThrowIfNull(query);
+        CheckName(service);
+        cancel.ThrowIfCancellationRequested();
+        if (StillReading.TryGetValue(query, out Task? earlier) && !earlier.IsCompleted) { return ControlResult.Failed; }
+        Task<(ServiceStatus? Status, int? Error)> read = Task.Run(() => Read(query, service), CancellationToken.None);   // off the UI thread: the service manager can be slow to answer
+        try
+        {
+            (ServiceStatus? status, int? error) = await read.WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
+            return error is { } code ? code == AccessDenied ? ControlResult.NotAllowed : ControlResult.Failed
+                : status is null ? ControlResult.NotInstalled
+                : status.State == StoppedState ? ControlResult.NotRunning
+                : ControlResult.Done;
+        }
+        catch (TimeoutException)
+        {
+            StillReading.AddOrUpdate(query, read);
+            return ControlResult.Failed;   // the time limit is a failure; the caller's cancel is theirs to see
+        }
+        catch (OperationCanceledException) when (!read.IsCompleted)
+        {
+            StillReading.AddOrUpdate(query, read);
+            throw;
+        }
     }
 
-    /// <summary>Whether what <c>sc query</c> printed says the service is stopped (STOPPED). Nothing else counts: an answer that cannot be read is not "stopped".</summary>
-    internal static bool IsStopped(string output) => SnowflakeServiceCommands.ParseState(output) == "STOPPED";
+    /// <summary>
+    /// One read, with Windows' refusal as a number rather than an exception: a read still going when the probe has stopped waiting must end without an
+    /// exception nobody reads, which the app would count as an unexpected error.
+    /// </summary>
+    private static (ServiceStatus? Status, int? Error) Read(IServiceQuery query, string service)
+    {
+        try
+        {
+            return (query.Status(service), null);
+        }
+        catch (Win32Exception e)
+        {
+            return (null, e.NativeErrorCode);
+        }
+    }
+
+    private static readonly WindowsServiceQuery ThisPc = new();
+
+    /// <summary>Each query's read that outlived its probe's wait, until it ends (a hung service manager is one PC's, whatever service was asked about).</summary>
+    private static readonly ConditionalWeakTable<IServiceQuery, Task> StillReading = new();
+
+    private const int StoppedState = 1;   // SERVICE_STOPPED
+
+    private const int AccessDenied = 5;   // ERROR_ACCESS_DENIED
 
     /// <summary>Starts the service.</summary>
-    public static async Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("start", service, cancel).ConfigureAwait(false)).Result;
+    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("start", service, cancel);
 
     /// <summary>Pauses the service.</summary>
-    public static async Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("pause", service, cancel).ConfigureAwait(false)).Result;
+    public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("pause", service, cancel);
 
     /// <summary>Continues a paused service.</summary>
-    public static async Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => (await RunAsync("continue", service, cancel).ConfigureAwait(false)).Result;
+    public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("continue", service, cancel);
 
     /// <summary>One plain sentence on a result, for the window (where it takes the place of the hero's line, so at most eight words) and the tray's notification; empty for <see cref="ControlResult.Done"/>.</summary>
     public static string Sentence(ControlResult result) => result switch
@@ -116,10 +167,15 @@ public static partial class SnowflakeServiceControl
         _ => ControlResult.Failed,
     };
 
-    private static async Task<(ControlResult Result, string Output)> RunAsync(string verb, string service, CancellationToken cancel)
+    private static void CheckName(string service)
     {
         ArgumentNullException.ThrowIfNull(service);
         if (!ServiceNamePattern().IsMatch(service)) { throw new ArgumentException($"Not a service name: '{service}'.", nameof(service)); }
+    }
+
+    private static async Task<ControlResult> RunAsync(string verb, string service, CancellationToken cancel)
+    {
+        CheckName(service);
         ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "sc.exe"))
         {
             UseShellExecute = false,
@@ -136,23 +192,23 @@ public static partial class SnowflakeServiceControl
             limit.CancelAfter(Wait);
             try
             {
-                Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // both pipes drained, so a full one can never hold it
+                Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // both pipes drained, so a full one can never hold it; what they say is not read
                 Task<string> errors = process.StandardError.ReadToEndAsync(limit.Token);
                 await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-                string text = await output.ConfigureAwait(false);
+                _ = await output.ConfigureAwait(false);
                 _ = await errors.ConfigureAwait(false);
-                return (ResultOf(process.ExitCode), text);
+                return ResultOf(process.ExitCode);
             }
             catch (OperationCanceledException)
             {
                 try { process.Kill(); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
                 cancel.ThrowIfCancellationRequested();   // the caller's cancel is theirs to see; the time limit is a failure
-                return (ControlResult.Failed, string.Empty);
+                return ControlResult.Failed;
             }
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
-            return (ControlResult.Failed, string.Empty);
+            return ControlResult.Failed;
         }
     }
 

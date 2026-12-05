@@ -13,7 +13,7 @@ namespace Sgc.Core;
 /// is changed when the source has no lists; a pair that is not newer than the one in place changes nothing either. Any failure
 /// puts back, newest first, what was changed.
 /// </summary>
-/// <param name="sc">sc.exe.</param>
+/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
 /// <param name="conf">The settings file.</param>
 /// <param name="lists">The lists in the proxy's folder.</param>
@@ -22,7 +22,7 @@ namespace Sgc.Core;
 /// <param name="root">The proxy's folder.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
-public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyLists lists, IGeoIpSource source, IProxyRuntime runtime, string root,
+public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyLists lists, IGeoIpSource source, IProxyRuntime runtime, string root,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -62,8 +62,7 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
-            ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
-            string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+            string? image = _service.Config(op.Service)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -131,7 +130,7 @@ public sealed class SnowflakeGeoIpUpdate(IScRunner sc, IProxyFiles files, IProxy
         }
     }
 
-    private IScRunner Sc => sc;
+    private IServiceManager Sc => sc;
 
     private IProxyFiles Files => files;
 

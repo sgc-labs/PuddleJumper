@@ -1,9 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
+
 namespace Sgc.Core;
 
-/// <summary>The few things done to a Snowflake proxy's service through sc.exe, each with the waiting and the exit codes sorted out.</summary>
-public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationToken, Task>? delay = null)
+/// <summary>
+/// The few things done to a Snowflake proxy's service, each with the waiting and the exit codes sorted out: changes through sc.exe, judged by its
+/// exit code, and reads from Windows' own service functions, whose answers are numbers and do not change with the PC's language (issue #58).
+/// </summary>
+public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null)
 {
     /// <summary>sc.exe's exit code for a service that does not exist.</summary>
     public const int NotFound = 1060;
@@ -14,20 +19,33 @@ public sealed class SnowflakeService(IScRunner sc, Func<TimeSpan, CancellationTo
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
-    /// <exception cref="InvalidOperationException">sc.exe failed for another reason, or said something unreadable.</exception>
-    public async Task<string?> StateAsync(string name, CancellationToken cancel)
+    /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave a state it does not document.</exception>
+    public Task<string?> StateAsync(string name, CancellationToken cancel)
     {
-        ScResult r = await sc.RunAsync(SnowflakeServiceCommands.QueryWithProcess(name), cancel).ConfigureAwait(false);
-        if (r.Said(NotFound)) { return null; }   // the exit code alone is not believed (sgc-labs/Chappaai#291): sc.exe ended by someone else prints nothing
-        string? state = r.Ok ? SnowflakeServiceCommands.ParseState(r.Output) : null;
-        return state ?? throw new InvalidOperationException($"The state of {name} could not be read (sc.exe said {r.ExitCode}).");
+        cancel.ThrowIfCancellationRequested();
+        ServiceStatus? status;
+        try { status = sc.Status(SnowflakeServiceCommands.CheckedName(name)); }
+        catch (Win32Exception e) { throw new InvalidOperationException($"The state of {name} could not be read (Windows said {e.NativeErrorCode}).", e); }
+        if (status is null) { return Task.FromResult<string?>(null); }
+        return Task.FromResult<string?>(status.StateName ?? throw new InvalidOperationException($"The state of {name} could not be read (Windows gave state {status.State})."));
     }
 
-    /// <summary>The process id of the running service, or 0 when it is not running.</summary>
-    public async Task<int> ProcessIdAsync(string name, CancellationToken cancel)
+    /// <summary>The process id of the running service, or 0 when it is not running, not there, or Windows would not say.</summary>
+    public Task<int> ProcessIdAsync(string name, CancellationToken cancel)
     {
-        ScResult r = await sc.RunAsync(SnowflakeServiceCommands.QueryWithProcess(name), cancel).ConfigureAwait(false);
-        return r.Ok ? SnowflakeServiceCommands.ParseProcessId(r.Output) ?? 0 : 0;
+        cancel.ThrowIfCancellationRequested();
+        try { return Task.FromResult(sc.Status(SnowflakeServiceCommands.CheckedName(name))?.ProcessId ?? 0); }
+        catch (Win32Exception) { return Task.FromResult(0); }
+    }
+
+    /// <summary>
+    /// The service's command line and start type, or null when there is no such service or Windows would not say: each caller treats both as a
+    /// service it cannot prove is this proxy's, as it did when sc.exe failed.
+    /// </summary>
+    public ServiceConfig? Config(string name)
+    {
+        try { return sc.Config(SnowflakeServiceCommands.CheckedName(name)); }
+        catch (Win32Exception) { return null; }
     }
 
     /// <summary>Runs one sc.exe command and throws when it fails; <paramref name="what"/> is for the log only.</summary>

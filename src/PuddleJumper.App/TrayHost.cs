@@ -160,8 +160,8 @@ internal sealed class TrayHost : ITrayHost
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
                 // Windows gave an answer (there and stopped, there and not stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until a
-                // reading has come and gone. A service that stays stopped would otherwise cost an sc.exe every 30 seconds for as long as the tray runs. Removing sharing through
-                // Puddle Jumper says "not set up" itself. Only a probe that failed (sc.exe did not answer in time) is asked again, at the usual pace.
+                // reading has come and gone. A service that stays stopped would otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through
+                // Puddle Jumper says "not set up" itself. Only a probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace.
                 _knownThere = probed != ControlResult.Failed;
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it

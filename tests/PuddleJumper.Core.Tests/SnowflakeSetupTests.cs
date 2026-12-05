@@ -99,7 +99,6 @@ public sealed class SnowflakeSetupTests
     [InlineData("failure")]
     [InlineData("failureflag")]
     [InlineData("config")]
-    [InlineData("showsid")]
     [InlineData("sdset")]
     public async Task AServiceCommandThatFailsLeavesTheServiceTheSourceAndTheFolderUnmade(string command)
     {
