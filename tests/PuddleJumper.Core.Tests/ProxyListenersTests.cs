@@ -163,6 +163,18 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
+    public async Task ASetupWaitSeesAPausedServiceAnswerButNotAStoppedOne()
+    {
+        using Page page = new();
+        FakePc paused = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId };   // sharing is paused: the process still runs and its page still answers
+        Assert.Equal(string.Empty, await new WindowsProxyRuntime(paused, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromSeconds(5), CancellationToken.None));
+        FakePc pausedOther = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId + 1 };   // a paused service still must own the page
+        Assert.Equal("something other than Puddle Jumper listens on its port", await new WindowsProxyRuntime(pausedOther, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+        FakePc stopped = new() { ServiceState = "STOPPED", Pid = Environment.ProcessId };
+        Assert.Equal("the service is stopped", await new WindowsProxyRuntime(stopped, (_, _) => Task.CompletedTask).WaitUpAsync("Chappaai", page.Port, TimeSpan.FromMilliseconds(300), CancellationToken.None));
+    }
+
+    [Fact]
     public async Task TheStatusReaderBelievesAPageOnlyFromTheServicesOwnProcess()
     {
         using Page page = new();

@@ -348,7 +348,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
         {
             await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
             string? state = await control.StateAsync(service, cancel).ConfigureAwait(false);
-            int pid = state == "RUNNING" ? await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) : 0;
+            int pid = state is "RUNNING" or "PAUSED" ? await control.ProcessIdAsync(service, cancel).ConfigureAwait(false) : 0;
             if (pid == 0)
             {
                 why = $"the service is {(state ?? "gone").ToLowerInvariant().Replace('_', ' ')}";
