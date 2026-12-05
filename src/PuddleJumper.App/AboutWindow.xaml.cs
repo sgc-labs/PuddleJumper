@@ -266,8 +266,10 @@ public partial class AboutWindow : Window
 
     private void ShowReportState(string sentence)
     {
-        AReportState.Text = sentence;
+        // shown first, then said (issue #63): a collapsed block is not in what a screen reader sees, and WPF raises no
+        // live-region change for a Text change by itself. Always, because the same sentence can come again on the next press.
         AReportState.Visibility = Visibility.Visible;
+        LiveRegion.Say(AReportState, sentence, always: true);
     }
 
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
