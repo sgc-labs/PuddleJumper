@@ -14,9 +14,9 @@ Puddle Jumper lets people in countries that block the internet reach the Tor net
 
 1. Download `PuddleJumper-win.msi` below and run it.
 2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**. `[to check against a downloaded copy]`
-3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account. `[to check on a real PC: a standard account was refused in the virtual machine]`
 
-It can't be installed if Smart App Control is switched on. To remove it, use Settings > Apps, or **Remove Puddle Jumper** in its own Settings. Sharing is removed with it.
+It can't be installed if Smart App Control is switched on. `[to check against a downloaded copy]` To remove it, use **Remove Puddle Jumper** in its own Settings: it removes sharing too. `[to check on a real install: run only in a virtual machine]` Removing it from Settings > Apps also stops the sharing Puddle Jumper set up. `[to check: as the long text's removal line says]`
 
 ### If you have the 0.8.0 beta
 
@@ -27,18 +27,18 @@ Install 0.9.0 over it. Then press **Update sharing** in Settings. Until you do, 
 - The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
 - It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
 - It doesn't make your own browsing private.
-- If you run a Tor bridge on this PC, don't use Puddle Jumper there.
+- If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
 
 ### Known problems
 
-- It doesn't update itself. To update, install the next version over this one.
+- It doesn't update itself. To update, install the next version over this one. `[to check: an upgrade was run only in the virtual machine]`
 - It has only been tested on Windows 11, on one PC and in a virtual machine. `[fill from the real-PC checks]`
 - Antivirus programs may wrongly flag it (#3).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
 ### Check the download (optional)
 
-In PowerShell, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"`. The result must match `SHA256SUMS.txt` below. `[add the values]`
+If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` in PowerShell. The result must match `SHA256SUMS.txt` below. `[add the values]`
 
 Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
@@ -53,6 +53,8 @@ Puddle Jumper lets you help people in countries that block the open internet. Wh
 Puddle Jumper is free software (GNU General Public License, version 3 or later). It is not made or endorsed by the Tor Project, which owns the name Tor.
 
 **This is a pre-release and it is not code-signed.** Windows may show "Windows protected your PC" when you run it: choose More info, then Run anyway. A PC with Smart App Control switched on will block it, and Smart App Control has no exception for one program. `[to check against a downloaded copy]`
+
+Report problems on the issues page of this project (https://github.com/sgc-labs/PuddleJumper/issues), and report anything about security privately, as `SECURITY.md` describes.
 
 ### Installing it
 
@@ -81,7 +83,7 @@ Read this before you set it up.
 - **What passes through is other people's data.** It goes from them, through your PC, to the Tor Project's Snowflake server, and it is set to refuse any other destination. Puddle Jumper does not show it to you.
 - **Your internet provider carries it like any other traffic, and it counts against your data.** Check your provider's terms, and if the connection is a work, school or shared one, whose it is.
 - **It does not change how your own programs use the internet**, and it does not make your own browsing private.
-- **If a Tor bridge runs on the same PC, don't set Puddle Jumper up there.** A bridge works best when its address stays hidden, and sharing shows that address to everyone it helps. Puddle Jumper warns you and recommends against it; you can still go ahead.
+- **If a Tor bridge runs on the same PC, don't set Puddle Jumper up there.** A bridge is a different way of helping, which you would have set up yourself. It works best when its address stays hidden, and sharing shows that address to everyone it helps. Puddle Jumper warns you and recommends against it; you can still go ahead.
 
 What is kept on your PC: Puddle Jumper keeps its totals (connection and data counts) and a short log, about 2 MB at most, in which network addresses are scrubbed, in its own folder, with a log of crashes and a short note of what was done each time Windows asked for your permission. **Keep logs** in Settings turns the logs and the note off, and **Delete logs** deletes what is kept; the totals stay. It keeps no list of the people it helped. It counts the connections by country, using Tor's list of countries that ships in the install, and its window says which countries they came from. Its window and tray write no log and no settings file; the only things they write are one value in your own Windows sign-in list, and only if you tick the tray menu entry, and the file you choose to save with **Save a record for troubleshooting** in About.
 
@@ -96,6 +98,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 ### Known limits
 
 - **Not signed** (above).
+- **Antivirus programs may wrongly flag it.** Windows Security or another antivirus may wrongly flag Puddle Jumper's helper or its sharing program, which are small and unsigned. Please report the name your antivirus gave it in an issue (#3).
 - **Setting up needs an administrator account.** If you are signed in with a standard account, Puddle Jumper says so before Windows asks anything, and changes nothing; it works when you are signed in as an administrator and answer Yes. `[to check on a real PC: a standard account was refused in the virtual machine]`
 - **Pausing, or lowering how many people can use it at once, disconnects anyone Puddle Jumper is helping.** It then waits at least 3 minutes before it helps again. Raising the number, or removing the limit, disconnects nobody who is connected: the new number takes effect the next time nobody is connected, and sharing then stops for at least 3 minutes while it starts again (#51). A pause lasts until you press Continue sharing or the PC restarts: after a restart, sharing starts again by itself. `[to check on a real restart]`
 - **If you installed the 0.8.0 beta:** its sharing program was built from older code, so raising the number there disconnects people at once. Installing 0.9.0 over the beta keeps that older sharing program until you press **Update sharing** in Settings. `[to check: an upgrade from the beta in a virtual machine shows Update sharing]`
@@ -110,7 +113,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 
 ### Check the download
 
-The SHA-256 of `PuddleJumper-win.msi` is in `SHA256SUMS.txt` on this page. In PowerShell: `Get-FileHash PuddleJumper-win.msi -Algorithm SHA256`. `[add the values]`
+The SHA-256 of `PuddleJumper-win.msi` is in `SHA256SUMS.txt` on this page. In PowerShell, if you saved the file in Downloads: `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` (it gives the SHA-256 unless told otherwise). `[add the values]`
 
 ### Licence and source
 
@@ -123,6 +126,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Sentence or fact | Source |
 |---|---|
 | What Puddle Jumper is (the opening sentence); no ports, relay or browser needed | `src\PuddleJumper.App\README.md` (opening); `Wording.cs` `SharingNotice.What` (the same sentence in the window shown before Set up; About says a shorter one, `AboutWindow.Sentence`); the Tor Project's proxy README ("standalone (not browser-based)", `proxy/README.md` in the library) |
+| Where to report; security privately | `SECURITY.md`; private vulnerability reporting is on (`gh api repos/sgc-labs/PuddleJumper/private-vulnerability-reporting` gave `enabled: true` on 6 Dec 2026) |
 | Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml` `ASnowflake` (`AboutWindow.SnowflakeText`) and `ANotAffiliated`, behind Legal, and what is shared; `docs\decisions.md` |
 | Unsigned; SmartScreen and Smart App Control behaviour | sgc-labs/Chappaai#98 (checked 1 Dec 2026 against Microsoft's pages); to be re-tested with a downloaded copy (sgc-labs/Chappaai#60) |
 | Set up with one button, Windows' prompt, app never elevated | `MainWindow.xaml.cs` `SetUpWithHelper`; `RunAsHelperStarter` (`runas`) |
@@ -152,6 +156,8 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | LocalService, own identity, one privilege, folder administrators-only | `SnowflakeServiceCommands.cs` (`obj=`, `sidtype`, `privs`); `SnowflakeSetup.MakeFolder` (`AdminOnly.Check` in the lifecycle test) |
 | Five jobs, one at a time, undo newest first | `SnowflakeOperations.Allowlist`; `ElevatedRunner.cs`; `docs\elevated-helper.md` |
 | Library 2.15.4 unchanged; built twice to the same bytes; the pinned hash | `snowflake\host\UPSTREAM.txt`; `snowflake\build.ps1`; `.github\workflows\snowflake.yml`; `SnowflakeOperations.PinnedExeSha256` |
+| Antivirus may wrongly flag the helper or the sharing program | #3, open on 6 Dec 2026 (the release check of antivirus false alarms); both programs unsigned (above) |
+| Check the download: `Get-FileHash` gives SHA-256 unless told otherwise | Microsoft's `Get-FileHash` reference (`-Algorithm` defaults to SHA256) |
 | Standard account refused | `WindowsElevation.CanApproveItself` and `ElevatedLauncher.NeedsAdministrator` (said before Windows' prompt); `ElevatedPeers.cs` (a helper run as another account is refused); `docs\elevated-helper.md`; seen in the virtual machine (`docs\packaging-puddle-jumper.md`), not on a real PC |
 | Pause and a lower people limit disconnect; a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51) |
 | The 0.8.0 beta's sharing program is older; Update sharing puts this version's in | The beta shipped the program built from bd35185's sources (SHA-256 7c491aaa…), without #51's host change; 0.9.0 pins d54fad0e…, built from its own tag (#75). `SharingProgramReader` / `SharingProgramUpdate.CheckAsync` offer Update sharing when the installed program differs from `SnowflakeOperations.PinnedExeSha256`; an upgrade keeps the installed program (`docs\packaging-puddle-jumper.md`) |
