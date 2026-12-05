@@ -25,6 +25,8 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
+    <!-- the developer tool that measures the About window's CPU forces its mark still or moving through the internal constructor -->
+    <InternalsVisibleTo Include="PjAboutCpu" />
   </ItemGroup>
 
   <ItemGroup>

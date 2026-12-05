@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Measures the CPU Puddle Jumper's About window uses, with its mark in motion (release checklist step 7, sgc-labs/Chappaai#172 and #136).
+       A developer tool: it is never shipped, and Puddle Jumper never runs it. Program.cs says how to run it. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <UseWPF>true</UseWPF>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\PuddleJumper.App\PuddleJumper.App.csproj" />
+  </ItemGroup>
+
+</Project>
