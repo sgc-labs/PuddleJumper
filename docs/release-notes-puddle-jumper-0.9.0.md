@@ -1,10 +1,52 @@
 # Puddle Jumper 0.9.0 (pre-release): draft release notes
 
-**Draft.** Written 2 Dec 2026 against main at bf491e4; the installing section and the update claim were re-read on 3 Dec 2026 against main at 0488104. Everything between the two rules below is the text for the release page; everything outside them is for whoever publishes it. A sentence marked `[to check]` depends on a check or a fix that is not done yet (named in `docs\release-puddle-jumper.md`): fix or test it, then take the marker out, or delete the sentence. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). Wording: Puddle Jumper is the thing that shares, so the text never says "the proxy" (that word stays in the table of sources and in developer documents). "Snowflake" is said wherever it helps in the text (decided 4 Dec 2026, sgc-labs/Chappaai#234, `docs\decisions.md`): not in titles or names, no Tor or Snowflake logo, never "official", and the "not made by the Tor Project" sentence stays.
+**Draft.** Written 2 Dec 2026 against main at bf491e4; the installing section and the update claim were re-read on 3 Dec 2026 against main at 0488104. Everything between the two rules below is the text for the release page, cut on 6 Dec 2026 to what a beginner needs before installing, the shape of the 0.8.0 beta's page (#67): what it is, how to install it, what a beta user does, what it shares, its known problems and how to check the download. Every sentence in it is taken from the long text below the second rule, which keeps the detail and the table naming the source of each sentence; nothing in the short text is claimed that the long text does not say. Everything outside the rules is for whoever publishes it. A sentence marked `[to check]` depends on a check or a fix that is not done yet (named in `docs\release-puddle-jumper.md`): fix or test it, then take the marker out, or delete the sentence. The table at the end names the code or source behind each sentence. The word "Stargate" is never used in release text (`docs\decisions.md` line 6). Wording: Puddle Jumper is the thing that shares, so the text never says "the proxy" (that word stays in the table of sources and in developer documents). "Snowflake" is said wherever it helps in the text (decided 4 Dec 2026, sgc-labs/Chappaai#234, `docs\decisions.md`): not in titles or names, no Tor or Snowflake logo, never "official", and the "not made by the Tor Project" sentence stays.
 
 ---
 
 ## Puddle Jumper 0.9.0
+
+**A pre-release.** Please try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says.
+
+Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need a server, router settings or an open browser tab.
+
+### Install
+
+1. Download `PuddleJumper-win.msi` below and run it.
+2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**. `[to check against a downloaded copy]`
+3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+
+It can't be installed if Smart App Control is switched on. To remove it, use Settings > Apps, or **Remove Puddle Jumper** in its own Settings. Sharing is removed with it.
+
+### If you have the 0.8.0 beta
+
+Install 0.9.0 over it. Then press **Update sharing** in Settings. Until you do, sharing keeps the beta's older program, which disconnects people at once when you raise **Limit people at once**. `[to check: an upgrade from the beta in a virtual machine shows Update sharing]`
+
+### Before you set it up
+
+- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
+- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
+- It doesn't make your own browsing private.
+- If you run a Tor bridge on this PC, don't use Puddle Jumper there.
+
+### Known problems
+
+- It doesn't update itself. To update, install the next version over this one.
+- It has only been tested on Windows 11, on one PC and in a virtual machine. `[fill from the real-PC checks]`
+- Antivirus programs may wrongly flag it (#3).
+- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
+
+### Check the download (optional)
+
+In PowerShell, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"`. The result must match `SHA256SUMS.txt` below. `[add the values]`
+
+Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
+
+---
+
+## The long text
+
+Checked against the code, with the detail the short text leaves out; the table below names the source of each sentence. Its `[to check]` markers are resolved here first, then in the short text where a sentence comes from it.
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It makes your PC a Tor Snowflake volunteer, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
