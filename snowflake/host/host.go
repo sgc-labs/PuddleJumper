@@ -258,6 +258,9 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
+	if err := h.ledger.RecordSince(h.statePath()); err != nil {
+		log.Printf("host: could not record when the totals were made: %v", err)
+	}
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.upstream = sf.NewMetrics()
 	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}

@@ -262,6 +262,8 @@ public sealed class SnowflakeWindowsTests
         _ = temp.MakeFile(SnowflakeLayout.MarkerName);
         Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // asked only when no marker could be read: a marker file that is there but unreadable is never taken for ours
         File.Delete(temp.Combine(SnowflakeLayout.MarkerName));
+        foreach (string name in new[] { "state.json", "totals-since.json", "snowflake.log", "crash.log" }) { _ = temp.MakeFile(@"data\" + name); }
+        Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // what the proxy keeps in its data folder is not looked at: the whole folder is the proxy's
         _ = temp.MakeFile("theirs.txt");
         Assert.False(folder.HoldsOnlyOurFiles(temp.Path));   // one file that is not a setup's makes it someone else's folder
     }

@@ -15,6 +15,7 @@ public sealed class KeptLogsTests
         folder.MakeFile(@"Snowflake\snowflake.conf", "MetricsPort=2000\r\n");
         folder.MakeFile(@"Snowflake\sgc-setup.txt", "service=SgcSnowflake\r\nkind=snowflake\r\n");
         folder.MakeFile(@"Snowflake\data\state.json", "{\"totals\":1}");
+        folder.MakeFile(@"Snowflake\data\totals-since.json", "{\"created\":1}");
         foreach (string name in new[] { "snowflake.log", "snowflake.log.1", "crash.log", "crash.log.1", ".crash-123456.tmp" }) { folder.MakeFile(@"Snowflake\data\" + name, "a log"); }
         return root;
     }
@@ -27,7 +28,7 @@ public sealed class KeptLogsTests
         folder.MakeFile(@"Snowflake\data\notes.txt", "not a log");
         folder.MakeFile(@"Snowflake\data\snowflake.log.2", "not one of the two it keeps");
         await new KeptLogFiles(folder.Path, NoWait).DeleteProxyLogsAsync(root, CancellationToken.None);
-        Assert.Equal(["notes.txt", "snowflake.log.2", "state.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
+        Assert.Equal(["notes.txt", "snowflake.log.2", "state.json", "totals-since.json"], Directory.GetFiles(Path.Combine(root, "data")).Select(f => Path.GetFileName(f)!).Order().ToList());
         Assert.True(File.Exists(Path.Combine(root, "snowflake.conf")));
         Assert.True(File.Exists(Path.Combine(root, "sgc-setup.txt")));
         Assert.Equal("{\"totals\":1}", File.ReadAllText(Path.Combine(root, "data", "state.json")));
@@ -88,7 +89,7 @@ public sealed class KeptLogsTests
     public void WhichNamesAreTheProxysLogs()
     {
         foreach (string yes in new[] { "snowflake.log", "snowflake.log.1", "crash.log", "crash.log.1", "SNOWFLAKE.LOG", ".crash-8675309.tmp" }) { Assert.True(KeptLogFiles.IsProxyLog(yes), yes); }
-        foreach (string no in new[] { "state.json", "snowflake.conf", "snowflake.log.2", "snowflake.log.bak", "crash.log.1.old", "xcrash.log", "crash-1.tmp", "geoip", "" }) { Assert.False(KeptLogFiles.IsProxyLog(no), no); }
+        foreach (string no in new[] { "state.json", "totals-since.json", ".totals-since-8675309.tmp", ".state-8675309.tmp", "snowflake.conf", "snowflake.log.2", "snowflake.log.bak", "crash.log.1.old", "xcrash.log", "crash-1.tmp", "geoip", "" }) { Assert.False(KeptLogFiles.IsProxyLog(no), no); }
     }
 
     // ---- the helper's support log

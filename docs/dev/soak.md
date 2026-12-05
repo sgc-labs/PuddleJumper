@@ -55,7 +55,7 @@ Each person's offer claims to come from a documentation address (198.51.100.x, R
 | `network.json`, `inside.json` | The totals of the watch and of the run. |
 | `check.txt` | The checker's report. |
 | `soak.log` | The harness's own output. |
-| `program\data` | The program's own `snowflake.log`, `crash.log` and `state.json`, as a person's PC would have them. |
+| `program\data` | The program's own `snowflake.log`, `crash.log`, `state.json` and `totals-since.json`, as a person's PC would have them. |
 
 The program is started again when it ends without being asked to, after the delays of the service's failure actions as Puddle Jumper sets them (`SnowflakeServiceCommands.FailureActions`): a minute, a minute again, then five minutes, with the count going back to 0 after a day without a failure. The service manager counts every end with a code other than 0 as a failure, code 3 (the designed recycle) included. An end with code 0 is not a failure to the service manager, which would leave the service stopped; the harness starts it again after a minute so that the run goes on. Any end other than code 3 makes the run not valid. While the program is down no numbers are read. Each start is judged on its own.
 

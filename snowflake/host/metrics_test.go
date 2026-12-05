@@ -135,7 +135,7 @@ func TestMetricsPage(t *testing.T) {
 func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
-	hc.ledger.t.Created = 0
+	hc.ledger.since = 0
 	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
 	code, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 	if code != 200 {

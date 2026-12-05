@@ -6,7 +6,7 @@ namespace Sgc.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\ChappaaiSnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "d9a96b5b81f13016163331a127fe904fd4300fe02867767232e3de275f57e035";
+    public const string PinnedExeSha256 = "e8b4944e4fc47d5179cb9c04d8ae251fbfe5c362c63b631c0fe3fb0767742c1c";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,

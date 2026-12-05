@@ -91,8 +91,8 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	gauge(descDayConn, float64(t.DayConn))
 	gauge(descMonthConn, float64(t.MonthConn))
 	gauge(descPeriod, float64(t.PeriodStart))
-	if t.Created > 0 {
-		gauge(descTotalsSince, float64(t.Created))
+	if since := c.ledger.Since(); since > 0 {
+		gauge(descTotalsSince, float64(since))
 	}
 	gauge(descCapKB, float64(capKB))
 	gauge(descStarts, float64(v.Starts))

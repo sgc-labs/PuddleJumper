@@ -54,17 +54,37 @@ import (
 // month's cap still holds on its own: a thirtieth a day over a 31-day month is a day's share
 // more than the cap, and the month's cap is what ends that.
 
-// When counting began (issue sgc-labs/PuddleJumper#55): Created is the time these totals were
-// first made, kept so the app can say "since" the later of that and the period's start
-// instead of naming a period start that came before anything was counted. It is set only
-// when the host makes new totals: state.json is missing, or cannot be used and the totals
-// start again at zero. A file from before the field has none, and none is guessed for it:
-// the app then names the period's start, as before. It is never changed afterwards, by a
-// new period, a new CapDay or a clock that moves.
+// When counting began (issue sgc-labs/PuddleJumper#55): the time these totals were first
+// made, kept so the app can say "since" the later of that and the period's start instead of
+// naming a period start that came before anything was counted. It is kept in a file of its
+// own beside state.json, totals-since.json (sinceName), and never in state.json: every
+// older host reads state.json with DisallowUnknownFields, so a new field there would make an
+// older host that runs over this one's totals (a downgrade, or Chappa'ai's setup or update
+// over Puddle Jumper's sharing) refuse the file and start its totals, the data cap's count
+// with them, at zero. state.json's format is the one older hosts read, unchanged, and they
+// never read the other file.
 //
-// The field is written only when set (omitempty), so a file an older host wrote never gains
-// it. An older host refuses a file that has it (unknown field) and starts its totals at
-// zero, so one of those reading a file this host created loses the totals.
+// The time is set only when the host makes new totals: state.json is missing, or cannot be
+// used and the totals start again at zero. RecordSince then writes state.json at once and
+// after it the since-file, with the period's start, the CapDay and the day the totals had
+// when they were made; a since-file from before is removed first, so a write that fails
+// leaves none. It is never changed afterwards, by a new period, a new CapDay or a clock that
+// moves.
+//
+// At start the since-file is used only if the totals read from state.json can be the ones it
+// describes (sinceMatches): their day is not before the day they were made (the day only
+// moves forward), and their period starts no earlier than the period, for their CapDay, that
+// held that day (a new CapDay moves the period back, but never before that; see setCapDay).
+// A state.json that fails either is older than the since-file, so the time is not given, and
+// the since-file is left as it is. A since-file that is missing, cannot be read or is not
+// exactly the form below gives no time either: none is guessed, and the app then names the
+// period's start, as before.
+//
+// What the check cannot see: an older host that makes new totals (state.json missing or
+// unusable) while the since-file stays makes totals that look like these ones carried on, so
+// the time stays. It is then earlier than counting began, never later. The app names the
+// later of it and the period's start, so the label can be no earlier than it was before this
+// change, and the data cap, which counts from state.json alone, is not touched by it.
 
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
@@ -82,8 +102,26 @@ type Totals struct {
 	DayInKB     int64  `json:"dayInKB"`
 	DayOutKB    int64  `json:"dayOutKB"`
 	DayConn     int64  `json:"dayConnections"`
-	Created     int64  `json:"created,omitempty"` // unix seconds: when these totals were first made; 0 not known
 }
+
+// sinceName is the file beside state.json that says when the totals were first made (see the
+// top of this file).
+const sinceName = "totals-since.json"
+
+const sinceVersion = 1
+
+// sinceRecord is what totals-since.json holds: when the totals were first made, and the
+// CapDay, the period's start and the day they had then.
+type sinceRecord struct {
+	Version     int    `json:"version"`
+	Created     int64  `json:"created"`     // unix seconds
+	CapDay      int    `json:"capDay"`      // 1 to 28
+	PeriodStart int64  `json:"periodStart"` // unix seconds
+	Day         string `json:"day"`         // local date, YYYY-MM-DD
+}
+
+// SincePath is the since-file that goes with the state.json at statePath.
+func SincePath(statePath string) string { return filepath.Join(filepath.Dir(statePath), sinceName) }
 
 // Ledger keeps the totals and decides whether the cap is reached. It is safe for
 // concurrent use.
@@ -94,6 +132,10 @@ type Ledger struct {
 	// spread: also stop at DailyShareKB(capKB) in a day (see the top of this file)
 	spread bool
 	dirty  bool
+	// since is when the totals were first made (unix seconds), 0 not known; made is what to
+	// write in the since-file for totals made here, nil once written or for totals read
+	since int64
+	made  *sinceRecord
 }
 
 // DailyShareKB is the day's allowance when a monthly cap of monthKB is spread across the
@@ -135,7 +177,9 @@ func NextPeriodStart(start time.Time, capDay int) time.Time {
 // NewLedger starts empty totals for the period containing now, made now.
 func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	l := &Ledger{capKB: capGB * 1000000}
-	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02"), Created: now.Unix()}
+	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
+	l.since = now.Unix()
+	l.made = &sinceRecord{Version: sinceVersion, Created: l.since, CapDay: l.t.CapDay, PeriodStart: l.t.PeriodStart, Day: l.t.Day}
 	return l
 }
 
@@ -258,8 +302,10 @@ var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // LoadLedger reads state.json. A missing file starts empty totals; a corrupt one also
 // starts empty totals and returns an error saying so (the host logs it). Either way the
-// new totals are made now (Created); a file that is read keeps its own Created, or none. A capDay that
-// differs from the one in the file is applied as SetCap does, keeping the totals.
+// new totals are made now, and RecordSince records that. Totals that are read take their
+// time from the since-file beside them when it matches them, and otherwise have none (see
+// the top of this file). A capDay that differs from the one in the file is applied as
+// SetCap does, keeping the totals.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
 	f, err := os.Open(path)
@@ -275,6 +321,7 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 		return l, errors.New("state file could not be read, totals start at zero")
 	}
 	var t Totals
+	fromV1 := false
 	dec := json.NewDecoder(bytes.NewReader(data))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&t); err != nil {
@@ -287,17 +334,95 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 			t.CapDay = capDay
 		}
 		t.Version = stateVersion
+		fromV1 = true
 		l.dirty = true
 	}
 	if t.Version != stateVersion || t.CapDay < 1 || t.CapDay > 28 || t.PeriodStart <= 0 || !dayPattern.MatchString(t.Day) ||
-		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 || t.Created < 0 {
+		t.MonthInKB < 0 || t.MonthOutKB < 0 || t.MonthConn < 0 || t.DayInKB < 0 || t.DayOutKB < 0 || t.DayConn < 0 {
 		l.dirty = false
 		return l, errors.New("state file has values out of range, totals start at zero")
 	}
 	l.t = t
+	l.since, l.made = 0, nil
+	if !fromV1 { // a version 1 file is older than any since-file
+		l.since = readSince(SincePath(path), t, now.Location())
+	}
 	l.setCapDay(now, capDay)
 	l.roll(now)
 	return l, nil
+}
+
+// readSince returns the time in the since-file at path if the totals t, as read from
+// state.json, can be the ones it describes; 0 otherwise (see the top of this file).
+func readSince(path string, t Totals, loc *time.Location) int64 {
+	data, err := os.ReadFile(path)
+	if err != nil || len(data) > 4*1024 {
+		return 0
+	}
+	var r sinceRecord
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil || dec.More() {
+		return 0
+	}
+	if !sinceMatches(r, t, loc) {
+		return 0
+	}
+	return r.Created
+}
+
+// sinceMatches says whether the since-file r is well formed and the totals t can be the
+// ones it describes: t's day is not before r's, and t's period starts no earlier than the
+// period, for t's CapDay, that holds r's day.
+func sinceMatches(r sinceRecord, t Totals, loc *time.Location) bool {
+	if r.Version != sinceVersion || r.Created <= 0 || r.CapDay < 1 || r.CapDay > 28 || r.PeriodStart <= 0 ||
+		r.PeriodStart > r.Created || r.Created-r.PeriodStart > 32*24*3600 || !dayPattern.MatchString(r.Day) {
+		return false
+	}
+	day, err := time.ParseInLocation("2006-01-02", r.Day, loc)
+	if err != nil || t.Day < r.Day { // YYYY-MM-DD strings compare in date order
+		return false
+	}
+	return t.PeriodStart >= PeriodStart(day, t.CapDay).Unix()
+}
+
+// Since is when the totals were first made (unix seconds), or 0 when that is not known.
+func (l *Ledger) Since() int64 {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.since
+}
+
+// RecordSince, for totals this ledger made (state.json was missing or could not be used),
+// writes state.json at once and then the since-file, so a since-file never describes totals
+// that are not on disk. The since-file from before goes first: if a step fails, there is
+// none, and the next start gives no time rather than a wrong one. It does nothing for
+// totals read from state.json, or once it has succeeded.
+func (l *Ledger) RecordSince(statePath string) error {
+	l.mu.Lock()
+	made := l.made
+	l.mu.Unlock()
+	if made == nil {
+		return nil
+	}
+	sincePath := SincePath(statePath)
+	if err := os.Remove(sincePath); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return err
+	}
+	if err := l.Save(statePath, true); err != nil {
+		return err
+	}
+	data, err := json.MarshalIndent(made, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := writeReplacing(sincePath, ".totals-since-*.tmp", append(data, '\n')); err != nil {
+		return err
+	}
+	l.mu.Lock()
+	l.made = nil
+	l.mu.Unlock()
+	return nil
 }
 
 // Save writes state.json through a temporary file in the same folder, then renames it, so
@@ -315,12 +440,24 @@ func (l *Ledger) Save(path string, force bool) error {
 	if err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".state-*.tmp")
+	if err = writeReplacing(path, ".state-*.tmp", append(data, '\n')); err != nil {
+		l.mu.Lock()
+		l.dirty = true
+		l.mu.Unlock()
+	}
+	return err
+}
+
+// writeReplacing writes data to path through a temporary file in the same folder (named by
+// pattern, as os.CreateTemp takes it), then renames it over path, so a crash never leaves a
+// half-written file. The file gets the folder's inherited permissions, as any file made there.
+func writeReplacing(path, pattern string, data []byte) error {
+	tmp, err := os.CreateTemp(filepath.Dir(path), pattern)
 	if err != nil {
 		return err
 	}
 	name := tmp.Name()
-	_, err = tmp.Write(append(data, '\n'))
+	_, err = tmp.Write(data)
 	if err == nil {
 		err = tmp.Sync()
 	}
@@ -332,9 +469,6 @@ func (l *Ledger) Save(path string, force bool) error {
 	}
 	if err != nil {
 		os.Remove(name)
-		l.mu.Lock()
-		l.dirty = true
-		l.mu.Unlock()
 	}
 	return err
 }

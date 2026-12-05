@@ -89,6 +89,7 @@ The person at the PC sees counts (people now, connections finished, data, countr
 | `C:\ProgramData\SGC Labs\Snowflake\snowflake.conf` | the settings |
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
 | `...\data\state.json` | totals for the day and the month: data in and out, connections ended |
+| `...\data\totals-since.json` | when those totals were first started, so the window does not name a day before sharing was set up |
 | `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | 32 KB at most: what the helper did, in fixed words and numbers, with no names, paths or addresses |

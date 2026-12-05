@@ -4,7 +4,12 @@
 package main
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
 	"fmt"
+	"log"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -570,9 +575,53 @@ func TestLedgerIgnoresNegative(t *testing.T) {
 	}
 }
 
-// When counting began (issue sgc-labs/PuddleJumper#55): new totals are made now, and keep
-// that time through saves, loads, new periods and a new CapDay.
-func TestLedgerCreatedWhenStateFirstMade(t *testing.T) {
+// When counting began (issue sgc-labs/PuddleJumper#55). olderTotals is state.json as every
+// earlier host reads it (the 0.8.0 beta's, built from bd35185, and the one Chappa'ai
+// installs), with unknown fields refused.
+type olderTotals struct {
+	Version     int    `json:"version"`
+	CapDay      int    `json:"capDay"`
+	PeriodStart int64  `json:"periodStart"`
+	MonthInKB   int64  `json:"monthInKB"`
+	MonthOutKB  int64  `json:"monthOutKB"`
+	MonthConn   int64  `json:"monthConnections"`
+	Day         string `json:"day"`
+	DayInKB     int64  `json:"dayInKB"`
+	DayOutKB    int64  `json:"dayOutKB"`
+	DayConn     int64  `json:"dayConnections"`
+}
+
+func readAsOlderHost(t *testing.T, path string) olderTotals {
+	t.Helper()
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var o olderTotals
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&o); err != nil {
+		t.Fatalf("an older host refuses the file: %v\n%s", err, data)
+	}
+	return o
+}
+
+func readSinceFile(t *testing.T, statePath string) sinceRecord {
+	t.Helper()
+	data, err := os.ReadFile(SincePath(statePath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var r sinceRecord
+	if err := json.Unmarshal(data, &r); err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// A state.json this host writes, for totals it made and for totals it read, has nothing an
+// older host does not know: the time is in the since-file, which older hosts never read.
+func TestLedgerStateFileStaysReadableByOlderHosts(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	path := filepath.Join(t.TempDir(), "state.json")
 	t0 := time.Date(2026, 12, 5, 14, 30, 0, 0, loc)
@@ -580,82 +629,307 @@ func TestLedgerCreatedWhenStateFirstMade(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tot, _ := l.Snapshot(t0); tot.Created != t0.Unix() || tot.PeriodStart != time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix() {
-		t.Fatalf("new totals: %+v", tot)
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	if o := readAsOlderHost(t, path); o.Version != 2 || o.CapDay != 1 || o.Day != "2026-12-05" || o.MonthInKB != 0 {
+		t.Fatalf("new totals as an older host reads them: %+v", o)
 	}
 	l.Add(t0, 10, 20, 1)
 	if err := l.Save(path, false); err != nil {
 		t.Fatal(err)
 	}
-	if data, _ := os.ReadFile(path); !strings.Contains(string(data), fmt.Sprintf(`"created": %d`, t0.Unix())) {
-		t.Fatalf("created not written:\n%s", data)
+	if data, _ := os.ReadFile(path); strings.Contains(string(data), "created") || strings.Contains(string(data), "since") {
+		t.Fatalf("state.json has more than an older host reads:\n%s", data)
 	}
-	// a later start, in a later period, with a new CapDay: the time stays the first one
+	// read again and saved again
+	later := t0.Add(48 * time.Hour)
+	l2, err := LoadLedger(path, later, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	l2.Add(later, 1, 1, 1)
+	if err := l2.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if o := readAsOlderHost(t, path); o.MonthInKB != 11 || o.MonthOutKB != 21 || o.MonthConn != 2 || o.Day != "2026-12-07" {
+		t.Fatalf("carried-on totals as an older host reads them: %+v", o)
+	}
+}
+
+// New totals are recorded in the since-file, and the time is kept through starts, saves, a
+// new period and a new CapDay; totals that cannot be used are made again, and so is the time.
+func TestLedgerSinceFileMadeWithNewTotalsAndKept(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	path := filepath.Join(t.TempDir(), "state.json")
+	t0 := time.Date(2026, 12, 5, 14, 30, 0, 0, loc)
+	l, err := LoadLedger(path, t0, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l.Since() != t0.Unix() {
+		t.Fatalf("new totals: since %d, want %d", l.Since(), t0.Unix())
+	}
+	if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("since-file before RecordSince: %v", err)
+	}
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	ps := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	if r := readSinceFile(t, path); r != (sinceRecord{Version: 1, Created: t0.Unix(), CapDay: 1, PeriodStart: ps, Day: "2026-12-05"}) {
+		t.Fatalf("since-file: %+v", r)
+	}
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("state.json not written with the since-file: %v", err)
+	}
+	first, _ := os.ReadFile(SincePath(path))
+	// done once: a second call writes nothing
+	if err := os.Remove(SincePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("RecordSince wrote the since-file twice")
+	}
+	if err := os.WriteFile(SincePath(path), first, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	l.Add(t0, 10, 20, 1)
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	// a later start, in a later period, with a new CapDay: the time stays the first one, and
+	// the since-file is not rewritten
 	later := time.Date(2027, 2, 20, 9, 0, 0, 0, loc)
 	l2, err := LoadLedger(path, later, 100, 15)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if tot, _ := l2.Snapshot(later); tot.Created != t0.Unix() || tot.MonthInKB != 0 || tot.CapDay != 15 {
-		t.Fatalf("created not kept: %+v", tot)
+	if err := l2.RecordSince(path); err != nil {
+		t.Fatal(err)
 	}
-	// totals that cannot be used start again, so they are made again
+	if tot, _ := l2.Snapshot(later); l2.Since() != t0.Unix() || tot.MonthInKB != 0 || tot.CapDay != 15 {
+		t.Fatalf("time not kept: since %d, %+v", l2.Since(), tot)
+	}
+	if err := l2.Save(path, true); err != nil {
+		t.Fatal(err)
+	}
+	l3, err := LoadLedger(path, later.Add(time.Hour), 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l3.Since() != t0.Unix() {
+		t.Fatalf("time not kept after a CapDay back to 1: %d", l3.Since())
+	}
+	if now, _ := os.ReadFile(SincePath(path)); !bytes.Equal(now, first) {
+		t.Fatalf("since-file rewritten:\n%s", now)
+	}
+	// totals that cannot be used start again, so they are made again: a new time, and
+	// state.json is written at once
 	if err := os.WriteFile(path, []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	l3, err := LoadLedger(path, later, 100, 1)
+	l4, err := LoadLedger(path, later, 100, 1)
 	if err == nil {
 		t.Fatal("corrupt file: no error")
 	}
-	if tot, _ := l3.Snapshot(later); tot.Created != later.Unix() {
-		t.Fatalf("corrupt file: created %d, want %d", tot.Created, later.Unix())
-	}
-	// a negative time is out of range
-	neg := `{"version":2,"capDay":1,"periodStart":1796083200,"day":"2026-12-10","created":-1}`
-	if err := os.WriteFile(path, []byte(neg), 0o600); err != nil {
+	if err := l4.RecordSince(path); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := LoadLedger(path, later, 100, 1); err == nil {
-		t.Fatal("negative created: no error")
+	if l4.Since() != later.Unix() || readSinceFile(t, path).Created != later.Unix() {
+		t.Fatalf("corrupt file: since %d, file %+v", l4.Since(), readSinceFile(t, path))
+	}
+	if o := readAsOlderHost(t, path); o.Day != "2027-02-20" {
+		t.Fatalf("state.json not written with the new totals: %+v", o)
 	}
 }
 
-// A state.json from before the field (version 2, or version 1) keeps its totals and gets no
-// time: none is guessed, and none is written back.
-func TestLedgerStateFromBeforeCreatedKeepsNone(t *testing.T) {
+// A step of RecordSince that fails leaves no since-file, not the one from before.
+func TestLedgerRecordSinceThatFailsLeavesNoSinceFile(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	dir := t.TempDir()
+	path := filepath.Join(dir, "state.json")
+	if err := os.Mkdir(path, 0o700); err != nil { // state.json cannot be read or replaced
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(SincePath(path), []byte(`{"version":1,"created":1796500000,"capDay":1,"periodStart":1796083200,"day":"2026-12-05"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
+	l, err := LoadLedger(path, now, 100, 1)
+	if err == nil {
+		t.Fatal("a folder for state.json: no error")
+	}
+	if err := l.RecordSince(path); err == nil {
+		t.Fatal("state.json could not be written: no error")
+	}
+	if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the since-file from before is still there: %v", err)
+	}
+}
+
+// writeSinceAndState writes a since-file and a state.json in a new folder and returns the
+// state.json's path.
+func writeSinceAndState(t *testing.T, since, state string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "state.json")
+	if err := os.WriteFile(path, []byte(state), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if since != "" {
+		if err := os.WriteFile(SincePath(path), []byte(since), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return path
+}
+
+// A since-file is used only with totals that can be the ones it describes; with any other
+// totals there is no time, and the file is left as it is.
+func TestLedgerSinceFileIgnoredWhenTheTotalsCannotBeIt(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
-	ps := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	created := time.Date(2026, 12, 5, 14, 30, 0, 0, loc).Unix()
+	dec1 := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	since := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-05"}`, created, dec1)
+	state := func(version, capDay int, periodStart time.Time, day string) string {
+		return fmt.Sprintf(`{"version":%d,"capDay":%d,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"%s","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
+			version, capDay, periodStart.Unix(), day)
+	}
+	cases := []struct {
+		name  string
+		state string
+		want  int64
+	}{
+		{"the totals it describes, carried on", state(2, 1, time.Unix(dec1, 0), "2026-12-10"), created},
+		{"the day it was made", state(2, 1, time.Unix(dec1, 0), "2026-12-05"), created},
+		{"a later period", state(2, 1, time.Date(2027, 1, 1, 0, 0, 0, 0, loc), "2027-01-02"), created},
+		{"a new CapDay whose period holds the day it was made", state(2, 15, time.Date(2026, 11, 15, 0, 0, 0, 0, loc), "2026-12-10"), created},
+		{"a day before it was made", state(2, 1, time.Unix(dec1, 0), "2026-12-04"), 0},
+		{"a period before its period", state(2, 1, time.Date(2026, 11, 1, 0, 0, 0, 0, loc), "2026-12-10"), 0},
+		{"a new CapDay, a period before the one that holds the day it was made", state(2, 15, time.Date(2026, 10, 15, 0, 0, 0, 0, loc), "2026-12-10"), 0},
+		{"a version 1 file", fmt.Sprintf(`{"version":1,"periodStart":%d,"monthInKB":700,"day":"2026-12-10","dayInKB":5}`, dec1), 0},
+	}
+	for _, c := range cases {
+		path := writeSinceAndState(t, since, c.state)
+		l, err := LoadLedger(path, now, 100, 1)
+		if err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if err := l.RecordSince(path); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if l.Since() != c.want {
+			t.Errorf("%s: since %d, want %d", c.name, l.Since(), c.want)
+		}
+		if data, _ := os.ReadFile(SincePath(path)); string(data) != since {
+			t.Errorf("%s: the since-file was changed:\n%s", c.name, data)
+		}
+	}
+}
+
+// A since-file that is missing, cannot be read or is not exactly the expected form gives no
+// time, and the totals are kept.
+func TestLedgerSinceFileMissingOrMalformedGivesNoTime(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	now := time.Date(2026, 12, 10, 11, 0, 0, 0, loc)
+	dec1 := time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix()
+	created := time.Date(2026, 12, 5, 14, 30, 0, 0, loc).Unix()
+	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-10","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, dec1)
+	good := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-05"}`, created, dec1)
 	files := map[string]string{
-		"version 2": fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-10","dayInKB":5,"dayOutKB":0,"dayConnections":1}`, ps),
-		"version 1": fmt.Sprintf(`{"version":1,"periodStart":%d,"monthInKB":700,"day":"2026-12-10","dayInKB":5}`, ps),
+		"missing":                 "",
+		"empty":                   " ",
+		"cut short":               good[:len(good)-5],
+		"an unknown field":        strings.Replace(good, `"day"`, `"extra":1,"day"`, 1),
+		"another version":         strings.Replace(good, `"version":1`, `"version":2`, 1),
+		"no time":                 strings.Replace(good, fmt.Sprint(created), "0", 1),
+		"a negative time":         strings.Replace(good, fmt.Sprint(created), "-5", 1),
+		"a CapDay out of range":   strings.Replace(good, `"capDay":1`, `"capDay":29`, 1),
+		"no period start":         strings.Replace(good, fmt.Sprint(dec1), "0", 1),
+		"a period after the time": strings.Replace(good, fmt.Sprint(dec1), fmt.Sprint(created+1), 1),
+		"a period far before":     strings.Replace(good, fmt.Sprint(dec1), fmt.Sprint(created-40*24*3600), 1),
+		"a day not a date":        strings.Replace(good, "2026-12-05", "5 Dec", 1),
+		"a day that is no day":    strings.Replace(good, "2026-12-05", "2026-13-45", 1),
+		"text after it":           good + " x",
+		"a string for the time":   strings.Replace(good, fmt.Sprint(created), `"1"`, 1),
+		"too long":                good + strings.Repeat(" ", 5000),
 	}
 	for name, text := range files {
-		path := filepath.Join(t.TempDir(), "state.json")
-		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
-			t.Fatal(err)
+		path := writeSinceAndState(t, "", state)
+		if name != "missing" {
+			if err := os.WriteFile(SincePath(path), []byte(text), 0o600); err != nil {
+				t.Fatal(err)
+			}
 		}
 		l, err := LoadLedger(path, now, 100, 1)
 		if err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		l.Add(now, 1, 1, 1)
-		if tot, _ := l.Snapshot(now); tot.Created != 0 || tot.MonthInKB != 701 || tot.PeriodStart != ps {
-			t.Fatalf("%s: %+v", name, tot)
-		}
-		if err := l.Save(path, true); err != nil {
-			t.Fatal(err)
-		}
-		if data, _ := os.ReadFile(path); strings.Contains(string(data), "created") {
-			t.Fatalf("%s: a time was written:\n%s", name, data)
-		}
-		// and the next start still has none
-		l2, err := LoadLedger(path, now.Add(time.Hour), 100, 1)
-		if err != nil {
+		if err := l.RecordSince(path); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
-		if tot, _ := l2.Snapshot(now.Add(time.Hour)); tot.Created != 0 {
-			t.Fatalf("%s: created %d on the next start", name, tot.Created)
+		if tot, _ := l.Snapshot(now); l.Since() != 0 || tot.MonthInKB != 700 {
+			t.Errorf("%s: since %d, %+v", name, l.Since(), tot)
 		}
+		if name != "missing" {
+			if data, _ := os.ReadFile(SincePath(path)); string(data) != text {
+				t.Errorf("%s: the since-file was changed", name)
+			}
+		} else if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("missing: a since-file was made for totals that were read")
+		}
+	}
+	// the well-formed one, as a check of the cases above
+	path := writeSinceAndState(t, good, state)
+	if l, _ := LoadLedger(path, now, 100, 1); l.Since() != created {
+		t.Fatalf("the well-formed since-file: since %d, want %d", l.Since(), created)
+	}
+}
+
+// The host records new totals as it starts: state.json and the since-file are both there
+// before anything is counted, and a second start keeps the time.
+func TestNewHostRecordsWhenTheTotalsWereMade(t *testing.T) {
+	defer log.SetOutput(os.Stderr)
+	defer log.SetFlags(log.LstdFlags)
+	dir := t.TempDir()
+	conf := filepath.Join(dir, "snowflake.conf")
+	start := func() int64 {
+		ln, err := net.Listen("tcp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		port := ln.Addr().(*net.TCPAddr).Port
+		ln.Close()
+		text := fmt.Sprintf("MetricsPort=%d\nTestRun=1\nBroker=http://127.0.0.1:9/\nRelay=ws://127.0.0.1:9/\nStun=stun:127.0.0.1:9\nNatProbe=http://127.0.0.1:9/probe\n", port)
+		if err := os.WriteFile(conf, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		h, err := NewHost(conf, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			h.srv.Close()
+			<-h.srvDone
+			h.logFile.Close()
+		}()
+		return h.ledger.Since()
+	}
+	before := time.Now().Unix()
+	first := start()
+	if first < before || first > time.Now().Unix() {
+		t.Fatalf("first start: since %d", first)
+	}
+	statePath := filepath.Join(dir, "data", "state.json")
+	readAsOlderHost(t, statePath)
+	if r := readSinceFile(t, statePath); r.Created != first {
+		t.Fatalf("since-file %+v, want %d", r, first)
+	}
+	if again := start(); again != first {
+		t.Fatalf("second start: since %d, want %d", again, first)
 	}
 }
