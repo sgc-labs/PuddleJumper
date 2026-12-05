@@ -48,8 +48,8 @@ public sealed class SnowflakeLifecycleWindowsTests
         if (InContainer()) { return "a Windows container cannot start the real proxy as a service (it runs services in session 1): run this on a throwaway Windows VM"; }
         try
         {
-            // a real proxy lives here: never touch this PC (a proxy of any name counts, and so does one set up before sgc-labs/Chappaai#318, whose program is midway-snowflake.exe)
-            if (new WindowsPcInventory().SnowflakeServices().Count > 0 || OldNamedProxies().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
+            // a real proxy lives here: never touch this PC (the app's own check finds its service names; any service whose command line has "snowflake" in it counts too)
+            if (new WindowsPcInventory().SnowflakeServices().Count > 0 || SnowflakeLikeServices().Count > 0) { return "a proxy service is set up on this PC, and this test never touches a real proxy: run it on a throwaway Windows VM"; }
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException or InvalidOperationException)
         {
@@ -58,14 +58,11 @@ public sealed class SnowflakeLifecycleWindowsTests
         return null;
     }
 
-    /// <summary>The program a proxy set up before sgc-labs/Chappaai#318 runs: the app no longer knows it, but a test must not run beside one (a test VM may still have it).</summary>
-    internal const string OldExeName = "midway-snowflake.exe";
-
     /// <summary>
-    /// The services whose command line names the program of a proxy set up before sgc-labs/Chappaai#318, running or stopped. Test code only: the app has
-    /// no handling of the old names, since no build with them was released.
+    /// The services whose command line has "snowflake" in it, running or stopped: a proxy under any name, including one an older build or another tool
+    /// made (a test VM may have one). Broader than the app's own check on purpose: a test that sets up a real proxy must never run beside another.
     /// </summary>
-    internal static IReadOnlyList<string> OldNamedProxies()
+    internal static IReadOnlyList<string> SnowflakeLikeServices()
     {
         List<string> found = [];
         using Microsoft.Win32.RegistryKey? root = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services");
@@ -79,7 +76,7 @@ public sealed class SnowflakeLifecycleWindowsTests
                 string[] many => string.Join(' ', many),
                 _ => string.Empty,
             };
-            if (image.Contains(OldExeName, StringComparison.OrdinalIgnoreCase)) { found.Add(name); }
+            if (image.Contains("snowflake", StringComparison.OrdinalIgnoreCase)) { found.Add(name); }
         }
         return found;
     }

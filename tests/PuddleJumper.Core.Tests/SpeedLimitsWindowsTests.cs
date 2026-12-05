@@ -11,7 +11,7 @@ public sealed class SpeedLimitsWindowsTests
     [InlineData("SgcLabs-")]
     [InlineData("SgcLabs-a'b")]
     [InlineData("SgcLabs-a b")]
-    [InlineData("Midway-SgcSnowflake")]
+    [InlineData("Other-SgcSnowflake")]
     public void OnlySgcLabsNamesAreEverLookedUp(string name) => Assert.Throws<ArgumentException>(() => new WindowsSpeedLimits().Find(name));
 
     [ElevatedFact]

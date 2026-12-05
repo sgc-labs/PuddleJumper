@@ -37,12 +37,12 @@ public sealed class SnowflakeLayoutTests
     }
 
     [Theory]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Midway\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (sgc-labs/Chappaai#229)
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Midway\r\n")]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // sgc-labs/Chappaai#318: the same app under its new name
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-03 09:05 UTC by Chappa'ai\r\nhost-sha256-at-setup=" + Sha + "\r\n")]   // what both apps wrote before the line was: whose it is cannot be told (sgc-labs/Chappaai#229)
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 09:05 UTC by Chappa'ai\r\n")]   // the other app
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n")]
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Midway\r\n")]   // two names prove nothing, in either order and in any case
-    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Midway\r\napp=PuddleJumper\r\n")]
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=SomethingElse\r\n")]   // two names prove nothing, in either order and in any case
+    [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nAPP=Chappaai\r\napp=PuddleJumper\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=puddlejumper\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper2\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nxapp=PuddleJumper\r\n")]

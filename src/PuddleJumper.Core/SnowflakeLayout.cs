@@ -22,7 +22,7 @@ public static partial class SnowflakeLayout
     public const string NewExeName = "sgc-snowflake.exe.new", OldExeName = "sgc-snowflake.exe.old";
 
     /// <summary>
-    /// The marker's line that says Puddle Jumper set the proxy up (issue sgc-labs/Chappaai#229). Chappa'ai's script writes <c>app=Chappaai</c> (<c>app=Midway</c> before the rename of sgc-labs/Chappaai#318), and a marker written by either before
+    /// The marker's line that says Puddle Jumper set the proxy up (issue sgc-labs/Chappaai#229). Chappa'ai's script writes <c>app=Chappaai</c>, and a marker written by either before
     /// this line was has no such line, so it cannot be told whose it is.
     /// </summary>
     public const string SetUpByPuddleJumperLine = "app=PuddleJumper";

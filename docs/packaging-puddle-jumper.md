@@ -169,9 +169,9 @@ Also decided against: the app starting the update by itself the first time the n
 
 **Silent and unattended removal.** A removal with no window (`/qn`, winget, an administrator's script) now removes sharing, which is the point of the change. Seen in the VM with `/x /qn` by the system: everything was gone in 4 seconds, exit 0 (with the app left running before #226's fix, above). winget's own silent uninstall was not run. #143's "leaves nothing behind" claim stays unmade until the rest of "Still not verified" below has passed.
 
-**Evidence: what ran, and where.** A Windows container (Hyper-V isolation, Windows Server Core ltsc2022; not this PC) with a real vpk 1.2.161 pack of two versions, both patched by `PjPack`, and a stand-in Windows service named `MidwaySnowflake` (the proxy's names before sgc-labs/Chappaai#318) (a small .NET program built for the test, running as a service) set up by the real `SnowflakeSetup` code with the real seams (the real Go program cannot run as a service in a container). Each ran with `msiexec` and a verbose log:
+**Evidence: what ran, and where.** A Windows container (Hyper-V isolation, Windows Server Core ltsc2022; not this PC) with a real vpk 1.2.161 pack of two versions, both patched by `PjPack`, and a stand-in Windows service under the proxy's names before sgc-labs/Chappaai#318, which used an earlier name of the app (a small .NET program built for the test, running as a service) set up by the real `SnowflakeSetup` code with the real seams (the real Go program cannot run as a service in a container). Each ran with `msiexec` and a verbose log:
 
-1. Install the patched MSI, set up, `msiexec /x /qn`: the service (running), `ProgramData\Midway\Snowflake`, `ProgramData\Midway`, the event source and `Program Files\PuddleJumper` were all gone afterwards.
+1. Install the patched MSI, set up, `msiexec /x /qn`: the service (running), the proxy's folder in ProgramData and the one above it, the event source and `Program Files\PuddleJumper` were all gone afterwards.
 2. Upgrade new to newer: the service and folder stayed, and the log shows the action skipped with `UPGRADINGPRODUCTCODE` set.
 3. Upgrade from an unpatched older MSI to the patched newer one: they stayed; then removing the newer one removed them.
 4. Repair (`/fa`) and `REINSTALL=ALL`: they stayed.
