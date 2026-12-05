@@ -495,7 +495,16 @@ public partial class MainWindow : Window
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
 
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
-    internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel);
+    internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => TestProbe is { } fake ? fake(cancel) : SnowflakeServiceControl.ProbeAsync(cancel: cancel);
+
+    /// <summary>
+    /// What every window a test builds answers for <see cref="Probe"/> and <see cref="Read"/> unless the test sets its own: null in the app, so the app always asks
+    /// this PC; the tests' start-up sets them once to a PC with no sharing set up, so no test depends on whether the PC it runs on shares (PuddleJumper#1).
+    /// </summary>
+    internal static Func<CancellationToken, Task<ControlResult>>? TestProbe { get; set; }
+
+    /// <summary>See <see cref="TestProbe"/>.</summary>
+    internal static Func<CancellationToken, Task<SnowflakeReading?>>? TestRead { get; set; }
 
     private async void OnSettings(object sender, RoutedEventArgs e) => await OpenSettingsAsync();
 
@@ -939,7 +948,7 @@ public partial class MainWindow : Window
     internal Task PollAsync() => AskAsync();
 
     /// <summary>What a poll reads the proxy with; a test swaps it for an answer of its own.</summary>
-    internal Func<CancellationToken, Task<SnowflakeReading?>> Read { get; set; } = cancel => SnowflakeProxy.ReadAsync(cancel);
+    internal Func<CancellationToken, Task<SnowflakeReading?>> Read { get; set; } = cancel => TestRead is { } fake ? fake(cancel) : SnowflakeProxy.ReadAsync(cancel);
 
     /// <summary>The time the polls count by; a test swaps it to let minutes pass.</summary>
     internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;

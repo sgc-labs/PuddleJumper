@@ -24,6 +24,10 @@ internal static class TestInit
         BrandTheme.Reader = () => BrandMode.Light;   // and never on its theme: a window is drawn in the light set unless the test says otherwise
         BatteryPresence.Reader = () => true;   // nor on whether it has a battery: "Pause on battery" is there unless the test says the PC has none
         SharingProgramReader.TestReader = _ => Task.FromResult(SharingProgramState.UpToDate);   // nor on the sharing program installed here: no update card, no line about it, unless the test sets ReadSharingProgram
+        // nor on whether this PC shares (PuddleJumper#1): the proxy does not answer, and the question to Windows about its service is still out, as a
+        // window sees in its first moments on a PC that never set it up; a test that needs a state sets Probe or Read itself
+        MainWindow.TestRead = _ => Task.FromResult<SnowflakeReading?>(null);
+        MainWindow.TestProbe = async cancel => { await Task.Delay(Timeout.Infinite, cancel); return ControlResult.NotInstalled; };
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }
