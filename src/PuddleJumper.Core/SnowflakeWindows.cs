@@ -313,7 +313,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.Delete);
             SafeFs.DeleteTree(folder, includeSelf: true);
         }
-        catch (Exception e) when (e is FileNotFoundException or DirectoryNotFoundException or IOException { InnerException: System.ComponentModel.Win32Exception { NativeErrorCode: 2 or 3 } })   // SafeFs reports "not there" as error 2 or 3
+        catch (Exception e) when (SafeFs.IsNotThere(e))
         {
             // already gone
         }

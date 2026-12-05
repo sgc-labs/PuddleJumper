@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.ComponentModel;
 
 namespace Sgc.Core;
 
@@ -78,7 +77,7 @@ public sealed class ProxyLists : IProxyLists
         {
             SafeFs.DeleteChild(folder, name);
         }
-        catch (Exception e) when (IsNotThere(e))
+        catch (Exception e) when (SafeFs.IsNotThere(e))
         {
             // already gone
         }
@@ -90,14 +89,11 @@ public sealed class ProxyLists : IProxyLists
         {
             return SafeFs.OpenChild(folder, name, directory: false, access);
         }
-        catch (Exception e) when (IsNotThere(e))
+        catch (Exception e) when (SafeFs.IsNotThere(e))
         {
             return null;
         }
     }
-
-    private static bool IsNotThere(Exception e) =>
-        e is FileNotFoundException or DirectoryNotFoundException or IOException { InnerException: Win32Exception { NativeErrorCode: 2 or 3 } };   // SafeFs reports "not there" as error 2 or 3
 
     private static void RequireName(string name)
     {

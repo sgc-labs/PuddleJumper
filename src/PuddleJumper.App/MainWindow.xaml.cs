@@ -442,7 +442,8 @@ public partial class MainWindow : Window
 
     private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
     {
-        string? sid = WindowsIdentity.GetCurrent().User?.Value;
+        using WindowsIdentity me = WindowsIdentity.GetCurrent();
+        string? sid = me.User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), cancel);
     }
@@ -840,7 +841,8 @@ public partial class MainWindow : Window
 
     private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
     {
-        string? sid = WindowsIdentity.GetCurrent().User?.Value;
+        using WindowsIdentity me = WindowsIdentity.GetCurrent();
+        string? sid = me.User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(sid ?? string.Empty), cancel);
     }

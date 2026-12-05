@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
-using System.Runtime.ExceptionServices;
 
 namespace Sgc.Core;
 
@@ -34,22 +33,9 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// hold the helper, and its run lock, for good; sc.exe had a 15 s limit and this keeps it (review of issue #58). A read that runs out of time
     /// throws, so the operation fails and undoes what it did; the read left running is watched, so its late error is never an unobserved one.
     /// </summary>
-    private T Limited<T>(Func<T> read, string name, CancellationToken cancel)
-    {
-        Task<T> run = Task.Run(read, CancellationToken.None);
-        bool done;
-        try { done = run.Wait(_readLimit, cancel); }
-        catch (AggregateException e) when (e.InnerException is not null) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
-        catch (OperationCanceledException) { Watch(run); throw; }
-        if (!done)
-        {
-            Watch(run);
-            throw new InvalidOperationException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
-        }
-        return run.Result;
-    }
-
-    private static void Watch(Task run) => _ = run.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+    private T Limited<T>(Func<T> read, string name, CancellationToken cancel) =>
+        TimeLimit.TryRun(read, _readLimit, cancel, out T result) ? result
+            : throw new InvalidOperationException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
     /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave a state it does not document.</exception>
