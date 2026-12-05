@@ -50,7 +50,7 @@ public sealed class ServiceQueryTests
     }
 
     [Theory]
-    [InlineData("Spooler")]
+    [ServiceData("Spooler")]
     [InlineData("EventLog")]
     [InlineData("TrustedInstaller")]
     public void WindowsNamesTheWorkedOutSidAsTheService(string name)
@@ -113,7 +113,7 @@ public sealed class ServiceQueryTests
 
     [Theory]
     [InlineData("EventLog")]
-    [InlineData("Spooler")]
+    [ServiceData("Spooler")]
     [InlineData("TrustedInstaller")]
     public void TheConfigurationIsWhatWindowsKeepsInTheRegistry(string name)
     {
