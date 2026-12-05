@@ -143,7 +143,7 @@ No file of ours is signed, so Windows' permission question for the helper says "
 
 ## Security contact, support and end of life
 
-Report a security problem through GitHub's private reporting, as [SECURITY.md](../SECURITY.md) says. There is no other contact, no phone line and no bounty. The aim is to answer within a week; it is an aim, not an agreement. Until the repository is public (nothing is released yet), private reporting and the public issues below are not open.
+Report a security problem through GitHub's private reporting, as [SECURITY.md](../SECURITY.md) says. There is no other contact, no phone line and no bounty. The aim is to answer within a week; it is an aim, not an agreement.
 
 Support is the project's public issues, with no promised time. There is no contract and no long-term version. Until version 1.0 only the newest release is supported, and older ones are not patched. No end date is set and none is promised.
 
