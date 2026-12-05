@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
+using System.Runtime.ExceptionServices;
 
 namespace Sgc.Core;
 
@@ -8,8 +9,14 @@ namespace Sgc.Core;
 /// The few things done to a Snowflake proxy's service, each with the waiting and the exit codes sorted out: changes through sc.exe, judged by its
 /// exit code, and reads from Windows' own service functions, whose answers are numbers and do not change with the PC's language (issue #58).
 /// </summary>
-public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null)
+/// <param name="sc">Runs sc.exe and reads the service from Windows.</param>
+/// <param name="delay">Waits between looks (the tests pass one that does not wait).</param>
+/// <param name="readLimit">How long one read may take; 15 s when not given, as long as sc.exe was given.</param>
+public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null, TimeSpan? readLimit = null)
 {
+    /// <summary>How long one read of the service may take, the same as one sc.exe run (<c>ScExe</c>).</summary>
+    public static readonly TimeSpan ReadLimit = TimeSpan.FromSeconds(15);
+
     /// <summary>sc.exe's exit code for a service that does not exist.</summary>
     public const int NotFound = 1060;
 
@@ -17,6 +24,29 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     public const int MarkedForDeletion = 1072;
 
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
+    private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
+
+    /// <summary>
+    /// Runs one read with a time limit. Windows' service functions block and cannot be cancelled, so a service manager that hangs would otherwise
+    /// hold the helper, and its run lock, for good; sc.exe had a 15 s limit and this keeps it (review of issue #58). A read that runs out of time
+    /// throws, so the operation fails and undoes what it did; the read left running is watched, so its late error is never an unobserved one.
+    /// </summary>
+    private T Limited<T>(Func<T> read, string name, CancellationToken cancel)
+    {
+        Task<T> run = Task.Run(read, CancellationToken.None);
+        bool done;
+        try { done = run.Wait(_readLimit, cancel); }
+        catch (AggregateException e) when (e.InnerException is not null) { ExceptionDispatchInfo.Capture(e.InnerException).Throw(); throw; }
+        catch (OperationCanceledException) { Watch(run); throw; }
+        if (!done)
+        {
+            Watch(run);
+            throw new InvalidOperationException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
+        }
+        return run.Result;
+    }
+
+    private static void Watch(Task run) => _ = run.ContinueWith(static t => _ = t.Exception, CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
     /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave a state it does not document.</exception>
@@ -24,7 +54,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     {
         cancel.ThrowIfCancellationRequested();
         ServiceStatus? status;
-        try { status = sc.Status(SnowflakeServiceCommands.CheckedName(name)); }
+        string checkedName = SnowflakeServiceCommands.CheckedName(name);
+        try { status = Limited(() => sc.Status(checkedName), name, cancel); }
         catch (Win32Exception e) { throw new InvalidOperationException($"The state of {name} could not be read (Windows said {e.NativeErrorCode}).", e); }
         if (status is null) { return Task.FromResult<string?>(null); }
         return Task.FromResult<string?>(status.StateName ?? throw new InvalidOperationException($"The state of {name} could not be read (Windows gave state {status.State})."));
@@ -34,17 +65,21 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     public Task<int> ProcessIdAsync(string name, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
-        try { return Task.FromResult(sc.Status(SnowflakeServiceCommands.CheckedName(name))?.ProcessId ?? 0); }
+        string checkedName = SnowflakeServiceCommands.CheckedName(name);
+        try { return Task.FromResult(Limited(() => sc.Status(checkedName), name, cancel)?.ProcessId ?? 0); }
         catch (Win32Exception) { return Task.FromResult(0); }
+        catch (InvalidOperationException) { return Task.FromResult(0); }   // no answer in time: Windows did not say
     }
 
     /// <summary>
     /// The service's command line and start type, or null when there is no such service or Windows would not say: each caller treats both as a
     /// service it cannot prove is this proxy's, as it did when sc.exe failed.
     /// </summary>
+    /// <exception cref="InvalidOperationException">Windows did not answer in time.</exception>
     public ServiceConfig? Config(string name)
     {
-        try { return sc.Config(SnowflakeServiceCommands.CheckedName(name)); }
+        string checkedName = SnowflakeServiceCommands.CheckedName(name);
+        try { return Limited(() => sc.Config(checkedName), name, CancellationToken.None); }
         catch (Win32Exception) { return null; }
     }
 
