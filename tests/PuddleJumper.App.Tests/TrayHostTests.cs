@@ -541,7 +541,7 @@ public sealed class TrayHostTests
         built.Icon.OpenMenu();
         Assert.DoesNotContain("Start when I sign in to Windows", built.Icon.MenuText);
         await built.Host.RunAsync(TrayCommand.StartWithWindows);   // a stale click on a menu drawn before: said, and nothing touched
-        Assert.Equal("Puddle Jumper cannot tell where its program is, so it cannot start by itself.", Assert.Single(built.Icon.Notes));
+        Assert.Equal(TrayHost.NotThisCopy, Assert.Single(built.Icon.Notes));
         Assert.Empty(built.StartSet);
         Assert.Equal(0, built.StartReads);
     }

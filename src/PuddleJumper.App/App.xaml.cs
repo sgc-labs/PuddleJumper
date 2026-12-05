@@ -31,12 +31,13 @@ public partial class App : Application, IDisposable
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
+        bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy (#68)
         _shell = new AppShell(new ShellParts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),
-            actions => new TrayHost(proxy, TrayParts.Real(startup, exe), actions),
+            actions => new TrayHost(proxy, TrayParts.Real(startup, exe, ownsSignIn), actions),
             changed => new LookWatcher(Dispatcher, changed),
-            () => { if (exe.Length > 0) { startup.Refresh(exe, "PuddleJumper.App.exe"); } },
+            () => { if (ownsSignIn) { startup.Refresh(exe, SignInEntry.ProgramName); } },
             Shutdown));
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
         if (!_shell.Start(e.Args)) { Shutdown(); }   // another copy is running: its tray icon is the one

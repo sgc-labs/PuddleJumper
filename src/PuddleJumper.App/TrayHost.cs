@@ -27,6 +27,9 @@ internal sealed class TrayHost : ITrayHost
     private TrayLook _look;
     private readonly Func<DateTimeOffset> _now;
     private readonly bool _canStartWithWindows;
+
+    /// <summary>Said when this copy may not own the sign-in entry (#68): not the installed one, or one that cannot tell where its program is.</summary>
+    internal const string NotThisCopy = "Only Puddle Jumper as installed on this PC can start by itself when you sign in.";
     private bool _startsWithWindows;
     private bool _asking;
     private bool _acting;
@@ -265,7 +268,7 @@ internal sealed class TrayHost : ITrayHost
     {
         if (!_canStartWithWindows)
         {
-            Say("Puddle Jumper cannot tell where its program is, so it cannot start by itself.");   // the choice is not offered; only a stale click gets here
+            Say(NotThisCopy);   // the choice is not offered; only a stale click gets here
             return;
         }
         bool turnOn = !ReadStartsWithWindows();

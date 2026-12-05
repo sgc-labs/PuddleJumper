@@ -97,7 +97,10 @@ internal sealed record TrayParts(
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
 
     /// <summary>The real parts: the tray library's icon, a dispatcher timer, the proxy's status page and service, Windows' look, the Run key.</summary>
-    internal static TrayParts Real(StartWithWindows startup, string exePath) => new(
+    /// <param name="startup">The sign-in entry.</param>
+    /// <param name="exePath">The program this copy runs as.</param>
+    /// <param name="ownsSignIn">Whether this copy is the installed one (<see cref="SignInEntry.Owns"/>): any other copy does not offer the sign-in choice (#68).</param>
+    internal static TrayParts Real(StartWithWindows startup, string exePath, bool ownsSignIn) => new(
         new ShellTrayIcon(),
         new DispatcherTrayTimer(PollEvery),
         SnowflakeProxy.ReadAsync,
@@ -112,7 +115,7 @@ internal sealed record TrayParts(
         startup.IsOn,
         on => startup.Set(on, exePath),
         TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
-        () => !string.IsNullOrWhiteSpace(exePath),   // no program path (it was started some odd way): nothing to point the sign-in entry at
+        () => ownsSignIn,   // only the installed copy: another may be deleted afterwards, leaving the entry starting nothing (#68)
         null,
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel));
 }

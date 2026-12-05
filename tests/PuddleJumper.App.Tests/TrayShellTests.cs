@@ -300,13 +300,16 @@ public sealed class TrayShellTests
         Assert.False(MotionPreference.IsMotionSetting(new PropertyChangedEventArgs(null)));
     });
 
-    [Fact]
-    public void TheRealPartsAreBuiltFromTheRealThings() => Sta.Run(() =>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void TheRealPartsAreBuiltFromTheRealThings(bool ownsSignIn) => Sta.Run(() =>
     {
         // not started: the tray icon is never shown here
-        TrayParts parts = TrayParts.Real(new StartWithWindows("PuddleJumperTest" + Guid.NewGuid().ToString("N")), @"C:\x\PuddleJumper.exe");
+        TrayParts parts = TrayParts.Real(new StartWithWindows("PuddleJumperTest" + Guid.NewGuid().ToString("N")), @"C:\x\PuddleJumper.exe", ownsSignIn);
         try
         {
+            Assert.Equal(ownsSignIn, parts.CanStartWithWindows?.Invoke());   // only the installed copy offers the sign-in choice (#68)
             Assert.IsType<ShellTrayIcon>(parts.Icon);
             Assert.IsType<DispatcherTrayTimer>(parts.Timer);
             Assert.False(parts.Timer.IsEnabled);
