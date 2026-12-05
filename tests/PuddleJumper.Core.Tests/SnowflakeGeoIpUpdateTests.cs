@@ -35,7 +35,7 @@ public sealed class SnowflakeGeoIpUpdateTests
         return pc;
     }
 
-    private static List<string> Moves(FakePc pc) => [.. pc.Log.Where(l => l is "sc stop" or "sc start" or "conf write" or "wait up" || l.StartsWith("list ", StringComparison.Ordinal))];
+    private static List<string> Moves(FakePc pc) => [.. pc.Log.Where(l => l is "sc stop" or "sc start" or "sc pause" or "conf write" or "wait up" || l.StartsWith("list ", StringComparison.Ordinal))];
 
     [Fact]
     public async Task AProxyWithNoListsGetsThemAndItsSettingsNameThemAndItIsRestartedToUseThem()
@@ -167,19 +167,73 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AStoppedProxyGetsTheListsButIsNotStartedAndAPausedOneIsNotStoppedEither()
+    public async Task AStoppedProxyGetsTheListsButIsNotStarted()
     {
-        foreach (string state in new[] { "STOPPED", "PAUSED" })
-        {
-            FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
-            pc.ServiceState = state;
-            Assert.True((await RunAsync(pc)).Done);
-            Assert.Equal(state, pc.ServiceState);
-            Assert.True(pc.Settings().GeoIP);
-            Assert.Equal(pc.Offered!.V4, pc.Folder![GeoIpLists.V4Name]);
-            Assert.DoesNotContain("sc stop", pc.Log);
-            Assert.DoesNotContain("sc start", pc.Log);
-        }
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.ServiceState = "STOPPED";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.True(pc.Settings().GeoIP);
+        Assert.Equal(pc.Offered!.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal(["list write geoip", "list write geoip6", "conf write"], Moves(pc));
+    }
+
+    [Fact]
+    public async Task APausedProxyIsStoppedGivenTheListsStartedSoItReadsThemAndPausedAgain()
+    {
+        // a pause keeps the program running with the lists it has, and Continue does not read them again
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.ServiceState = "PAUSED";
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.True(pc.Settings().GeoIP);
+        Assert.Equal(pc.Offered!.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal(["sc stop", "list write geoip", "list write geoip6", "conf write", "sc start", "wait up", "sc pause"], Moves(pc));
+    }
+
+    [Fact]
+    public async Task AFailureOnAPausedProxyPutsBackTheOldListsAndPausesItAgain()
+    {
+        GeoIpFiles installed = GeoIpTestLists.Pair(Old);
+        FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
+        pc.ServiceState = "PAUSED";
+        pc.FailListWriteNumber = 2;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(installed.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal(installed.V6, pc.Folder[GeoIpLists.V6Name]);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.Equal(["sc stop", "sc start", "wait up", "sc pause"], Moves(pc).Where(m => !m.StartsWith("list ", StringComparison.Ordinal)));   // started again with the old lists, then paused
+    }
+
+    [Fact]
+    public async Task APauseThatNeverShowsIsAFailureTheOldListsGoBackAndItSaysNotEverythingWas()
+    {
+        GeoIpFiles installed = GeoIpTestLists.Pair(Old);
+        FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
+        pc.ServiceState = "PAUSED";
+        pc.PauseNeverShows = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);   // it runs with the old lists but could not be paused again, so it cannot say all is as it was
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(installed.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal(installed.V6, pc.Folder[GeoIpLists.V6Name]);
+        Assert.Equal(2, pc.Log.Count(l => l == "sc pause"));   // after the new lists answered, and after the old ones were put back
+    }
+
+    [Fact]
+    public async Task APausedProxyThatWillNotStopIsLeftPausedAndNothingIsWritten()
+    {
+        FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
+        pc.ServiceState = "PAUSED";
+        pc.FailCommand = "stop";
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal("PAUSED", pc.ServiceState);
+        Assert.All(Moves(pc), m => Assert.Equal("sc stop", m));   // asked to stop (more than once), and nothing written, started or paused
     }
 
     [Fact]

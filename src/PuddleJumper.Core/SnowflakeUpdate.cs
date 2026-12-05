@@ -45,9 +45,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.UpdateOperationName;
 
-    /// <summary>How long a paused proxy has to show it is paused again.</summary>
-    private const int PauseSeconds = 15;
-
     /// <inheritdoc />
     public string Name => OperationName;
 
@@ -200,16 +197,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             if (_wasPaused && state == "RUNNING") { await PauseAsync(ct).ConfigureAwait(false); }
         }
 
-        private async Task PauseAsync(CancellationToken ct)
-        {
-            await _service.RunAsync(SnowflakeServiceCommands.Pause(op.Service), "pausing sharing again", ct).ConfigureAwait(false);
-            for (int i = 0; i < PauseSeconds; i++)
-            {
-                if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) == "PAUSED") { return; }
-                await op.WaitAsync(TimeSpan.FromSeconds(1), ct).ConfigureAwait(false);
-            }
-            throw new InvalidOperationException("Sharing could not be paused again.");
-        }
+        private Task PauseAsync(CancellationToken ct) => _service.PauseAgainAsync(op.Service, ct);
 
         private Task Swap(CancellationToken ct)
         {
@@ -340,6 +328,4 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     private string Service => service;
 
     private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
-
-    private Task WaitAsync(TimeSpan time, CancellationToken cancel) => (delay ?? Task.Delay)(time, cancel);
 }

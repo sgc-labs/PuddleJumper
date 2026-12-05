@@ -23,6 +23,9 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// <summary>sc.exe's exit code for a service that is already marked for deletion.</summary>
     public const int MarkedForDeletion = 1072;
 
+    /// <summary>How long a paused proxy has to show it is paused again.</summary>
+    public const int PauseSeconds = 15;
+
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
 
@@ -108,6 +111,22 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
             }
         }
         throw new InvalidOperationException($"Puddle Jumper ({name}) would not stop.");
+    }
+
+    /// <summary>
+    /// Pauses a running service again after a change that had to stop and start it, and waits until Windows shows it paused. The host keeps a
+    /// pause only in memory and the service manager cannot start a service paused, so a paused proxy is started, waited for and then paused.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">sc.exe refused, or it was not shown paused within <see cref="PauseSeconds"/> seconds.</exception>
+    public async Task PauseAgainAsync(string name, CancellationToken cancel)
+    {
+        await RunAsync(SnowflakeServiceCommands.Pause(name), "pausing sharing again", cancel).ConfigureAwait(false);
+        for (int i = 0; i < PauseSeconds; i++)
+        {
+            if (await StateAsync(name, cancel).ConfigureAwait(false) == "PAUSED") { return; }
+            await _delay(TimeSpan.FromSeconds(1), cancel).ConfigureAwait(false);
+        }
+        throw new InvalidOperationException("Sharing could not be paused again.");
     }
 
     /// <summary>Stops it, then deletes it. A service that is not there is already deleted.</summary>

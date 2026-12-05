@@ -9,9 +9,12 @@ namespace Sgc.Core;
 /// Puts the lists that tell which country each visitor is in (geoip and geoip6) into a proxy that has none, or a newer pair into one
 /// that has older ones, and makes the proxy use them. The proxy reads its lists when its service starts (its settings reload does not
 /// re-read a file whose name has not changed), so a running proxy is stopped for a moment and started again: the people connected
-/// at that moment are dropped. A proxy that is stopped or paused is left as it is and uses them the next time it starts. Nothing
-/// is changed when the source has no lists; a pair that is not newer than the one in place changes nothing either. Any failure
-/// puts back, newest first, what was changed.
+/// at that moment are dropped. A paused proxy's program keeps running with the lists it has, and Continue does not read them again,
+/// so it is stopped and started the same way and paused again once its page answers, as <see cref="SnowflakeUpdate"/> does: nobody is
+/// connected while it is paused, so nobody is dropped, and it runs unpaused only from its start until its page answers (a few seconds,
+/// at most the start limit). A proxy that is stopped is left stopped and uses them the next time it starts. Nothing is changed when the
+/// source has no lists; a pair that is not newer than the one in place changes nothing either. Any failure puts back, newest first,
+/// what was changed, and a proxy that was paused is paused again.
 /// </summary>
 /// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
@@ -45,7 +48,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
         private readonly GeoIpRefresh _refresh = new(op.Conf, op.Lists, op.Source, op.Root);
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [];
-        private bool _wasRunning, _stopTried, _startTried;
+        private bool _wasRunning, _wasPaused, _stopTried, _startTried;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -69,7 +72,8 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             _oldConf = op.Conf.Read(op.Root);
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldConf), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
-            _wasRunning = state == "RUNNING";
+            _wasPaused = state == "PAUSED";
+            _wasRunning = state == "RUNNING" || _wasPaused;   // a paused proxy's program is still running, with the old lists
         }
 
         private Task Find(CancellationToken ct) => _refresh.FindAsync(_current, _oldConf, ct);
@@ -81,14 +85,20 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             await _service.StopAsync(op.Service, ct).ConfigureAwait(false);
         }
 
+        /// <summary>Starts it again unless it is still running or paused (a stop that never took), and pauses it again if it was paused.</summary>
         private async Task UndoStop(CancellationToken ct)
         {
             if (!_stopTried) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
-            if (state is null or "RUNNING") { return; }
-            _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
-            string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
+            if (state is null) { return; }
+            if (state is not ("RUNNING" or "PAUSED"))
+            {
+                _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
+                string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
+                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
+                state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
+            }
+            if (_wasPaused && state == "RUNNING") { await _service.PauseAgainAsync(op.Service, ct).ConfigureAwait(false); }
         }
 
         private Task Save(CancellationToken ct)
@@ -122,11 +132,13 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            if (_wasPaused) { await _service.PauseAgainAsync(op.Service, ct).ConfigureAwait(false); }
         }
 
         private async Task UndoStart(CancellationToken ct)
         {
-            if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }   // so the old lists can be put back, and the first step's undo starts it again
+            // Running or paused, it is stopped so the old lists can be put back; the stop's undo starts it again and pauses it again if it was paused.
+            if (_startTried) { await _service.StopAsync(op.Service, ct).ConfigureAwait(false); }
         }
     }
 
