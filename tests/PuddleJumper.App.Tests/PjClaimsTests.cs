@@ -69,6 +69,61 @@ public sealed class PjClaimsTests
         Assert.Contains(SnowflakeSummary.VpnMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
     });
 
+    // sgc-labs/PuddleJumper#8: what a person sees in Resource Monitor or a firewall's log. One string in code (SnowflakeSummary.AddressesMore) is what the window says; the README and the design
+    // page say it in their own words, so the parts of the claim are held in each.
+    [Fact]
+    public void TheRealMainWindowExplainsTheAddressesInResourceMonitorUnderLearnMoreWhileSharingWorksAndNotElsewhere() => Sta.Run(() =>
+    {
+        var w = new PuddleJumper.App.MainWindow();
+        foreach (int people in (int[])[0, 3])
+        {
+            w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open", ClientsNow = people }, DateTimeOffset.Now);
+            Assert.Contains(SnowflakeSummary.AddressesMore, w.ADetails.Text, StringComparison.Ordinal);   // the screen reader reads ADetails.Text, so it reads the same words
+            Assert.DoesNotContain("Resource Monitor", w.AHero.Headline + w.AHero.Line, StringComparison.Ordinal);   // behind Learn more, not on show (the word budget)
+        }
+        w.Apply(new SnowflakeReading { State = ProxyState.PausedByUser, BrokerOk = true, BridgeOk = true }, DateTimeOffset.Now);
+        Assert.DoesNotContain("Resource Monitor", w.ADetails.Text, StringComparison.Ordinal);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheAddressSentenceSaysEachPartTheCodeBacksAndNoMore()
+    {
+        string s = SnowflakeSummary.AddressesMore;
+        Assert.Contains("Resource Monitor", s, StringComparison.Ordinal);   // only as what the person sees on screen
+        Assert.Contains("firewall's log", s, StringComparison.Ordinal);
+        Assert.Contains("addresses you do not recognise", s, StringComparison.Ordinal);
+        Assert.Contains("Many will be the people being helped and the servers sharing uses (the Tor Project's, Google's and BlackBerry's)", s, StringComparison.Ordinal);   // the visitors, the Tor Project's, Google's and BlackBerry's servers: not only people
+        Assert.Contains("normal for sharing like this", s, StringComparison.Ordinal);
+        Assert.Contains("The sharing program does not browse or open your files", s, StringComparison.Ordinal);   // scoped to the program, not to every address on screen
+        Assert.Contains("does not show who they are", s, StringComparison.Ordinal);   // the host exposes no address
+        Assert.Contains("does not save a list of them", s, StringComparison.Ordinal);   // state.json holds counts only
+        foreach (string word in new[] { "proxy", "Snowflake", "visitor", "relay", "broker", "bridge", "service", "NAT", "Stargate", "gate", "encrypt", "never", "always", "no one", "nobody", "many addresses" })
+        {
+            Assert.DoesNotContain(word, s, StringComparison.OrdinalIgnoreCase);   // nothing the code does not prove: not "encrypted", not "never kept", not a count of addresses
+        }
+        // these Contains pin the wording on purpose; the banned words above and the README checks are what guard the claim
+        Assert.DoesNotContain("\"", s, StringComparison.Ordinal);   // no quoted word: the quoted-sentence test treats those as app wording
+    }
+
+    [Fact]
+    public void TheReadmeAndTheDesignPageSayTheSameAboutTheAddresses()
+    {
+        string readme = Flat(Readme);
+        Assert.Contains("If you look at Resource Monitor or your firewall's log", readme, StringComparison.Ordinal);
+        Assert.Contains("`sgc-snowflake.exe`", readme, StringComparison.Ordinal);   // the program's real name, as the host's file is called (docs\for-it-departments.md)
+        Assert.Contains("Many will be the people being helped and the servers sharing uses", readme, StringComparison.Ordinal);
+        Assert.Contains("That is normal for sharing like this.", readme, StringComparison.Ordinal);
+        Assert.Contains("The sharing program does not browse or open your files", readme, StringComparison.Ordinal);
+        Assert.Contains("does not show who the people are and does not save a list of them", readme, StringComparison.Ordinal);
+        Assert.Contains("not seen in a live Resource Monitor or firewall log", readme, StringComparison.Ordinal);   // what was and was not checked, as the rest of the README says
+        Assert.DoesNotContain("**Resource Monitor**", readme, StringComparison.Ordinal);   // bold names in the README must be real buttons
+        Assert.Contains(SnowflakeSummary.AddressesMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
+        Assert.Contains("Resource Monitor", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
+        Assert.Contains("SnowflakeSummary.AddressesMore", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);   // the evidence row names the source
+        Assert.Contains("The sharing program does not browse or open your files", Flat(Read("README.md")), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheReadmeNamesAsManyHelperJobsAsTheAllowlistHas()
     {

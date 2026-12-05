@@ -212,7 +212,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(SummaryLevel.Good, s.Level);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
-        Assert.Equal(StricterRouter + " " + SnowflakeSummary.VpnMore, s.More);
+        Assert.Equal(StricterRouter + " " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
         foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
         Assert.Contains("Nothing is wrong, and nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
@@ -229,8 +229,29 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
-        Assert.EndsWith(SnowflakeSummary.VpnMore, s.More, StringComparison.Ordinal);
+        Assert.EndsWith(SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, s.More, StringComparison.Ordinal);   // the VPN advice, then what Resource Monitor shows (sgc-labs/PuddleJumper#8)
         Assert.DoesNotContain("VPN", s.Headline + " " + s.Line, StringComparison.Ordinal);   // it is a thing to open Learn more for, not on show (the word budget)
+    }
+
+    // sgc-labs/PuddleJumper#8: what a person sees in Resource Monitor or a firewall's log is said in the same two states as the VPN advice, after it, and nowhere a person is told of a fault.
+    [Fact]
+    public void LearnMoreExplainsTheAddressesInResourceMonitorWhileSharingWorksAndOnlyThen()
+    {
+        SnowflakeReading running = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true };
+        foreach (NetworkReach reach in Enum.GetValues<NetworkReach>())
+        {
+            Assert.EndsWith(" " + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { NatType = reach == NetworkReach.EveryKind ? "open" : reach == NetworkReach.FewerKinds ? "strict" : "unknown" }).More, StringComparison.Ordinal);
+        }
+        Assert.EndsWith(" " + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { ClientsNow = 2 }).More, StringComparison.Ordinal);
+        foreach (SnowflakeSummary s in new[]
+        {
+            SnowflakeSummary.Of(running with { BrokerOk = false }), SnowflakeSummary.Of(running with { BridgeOk = false }), SnowflakeSummary.Of(running with { BrokerOk = false, ClientsNow = 2 }),
+            SnowflakeSummary.Of(running with { State = ProxyState.PausedByUser }), SnowflakeSummary.Of(running with { State = ProxyState.Error }), SnowflakeSummary.Of(null), SnowflakeSummary.StartingUp,
+        })
+        {
+            Assert.DoesNotContain("Resource Monitor", s.More, StringComparison.Ordinal);
+        }
+        Assert.DoesNotContain("Resource Monitor", SnowflakeSummary.Of(running).Headline + SnowflakeSummary.Of(running).Line, StringComparison.Ordinal);   // not on show: the word budget
     }
 
     [Fact]
@@ -271,8 +292,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void ANetworkThatSuitsEveryoneAndOneNotTestedYetSayTheirOwnThingsInPlainWords()
     {
-        Assert.Equal("Your network does not limit who can connect. " + SnowflakeSummary.VpnMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows. " + SnowflakeSummary.VpnMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
+        Assert.Equal("Your network does not limit who can connect. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
         foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
         {
             string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;
