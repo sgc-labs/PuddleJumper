@@ -2,7 +2,7 @@
 
 For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
 
-Written 4 Dec 2026 for version 0.9.0. **Nothing has been released and nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
+Written for version 0.9.0, which is not out yet. The 0.8.0 beta was released on 5 Dec 2026 as a pre-release, and this page describes the code that becomes 0.9.0. **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
 
 ## What it is, and is not
 
@@ -50,7 +50,7 @@ Three things to know:
 
 - **Set up refuses a standard account.** The app says so before Windows asks anything, so there is no prompt to type an administrator's password into (tested). Sign in as an administrator to set it up. A standard account can then open the app, but cannot start, pause or change anything.
 - **The helper accepts only accounts whose SID begins `S-1-5-21`** (local and Active Directory accounts), by the code. Accounts with another kind of SID are refused; sign-in with a Microsoft Entra account has not been tried.
-- **Two weaknesses are known and open.** The .NET runtime in the helper reads some settings from the person's environment, so another program running as the same person could have its own code loaded when that person approves the prompt (issue 183). Another program of the person's can also end the helper part-way through a change (issue 291).
+- **Two weaknesses were found, and the app's own start of the helper closes both.** The .NET runtime in the helper reads some settings from the person's environment, so another program running as the same person could have its own code loaded when that person approves the prompt (issue 183). Another program of the person's could also end the helper part-way through a change (issue 291). Both are closed by the launcher, `PuddleJumper.Elevated.exe`, which the app starts in place of the helper (tested in the virtual machine). One gap is left: a program of the person's can start the helper directly, without the launcher, and then the helper gets the person's environment. That waits for signing.
 
 ## Network
 
@@ -113,9 +113,9 @@ The removal was run with the app open and sharing set up: it ended the app, and 
 **A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
 
 - There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
-- Removing Puddle Jumper also removes sharing that Chappa'ai set up on the same PC (issue 229).
+- Removing Puddle Jumper takes away only sharing that Puddle Jumper set up. Sharing that Chappa'ai set up on the same PC is left as it is, because the removal checks the sharing's marker and goes on only when the marker says Puddle Jumper made it (issue 229, by the code).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
-- Removal leaves the sign-in value described above, where a person made one (by the code).
+- Removal takes away the sign-in value described above, where a person made one, from every account that is signed in at that moment and whose value starts exactly the installed app. An account that is not signed in then keeps its value (by the code).
 - Not tested: Intune, Configuration Manager, Group Policy deployment, winget, and removal while people are being helped. Issue 294 is where company-style installing and removing is followed.
 - AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\SGC Labs\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
 
@@ -140,7 +140,7 @@ GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). The other software in
 
 ## Signing and hashes
 
-No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is issue 98, and waits for issue 292. A release is planned to carry `SHA256SUMS.txt`; there is none yet. The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
+No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is issue 98, and waits for issue 292. Each release carries `SHA256SUMS.txt`, with the SHA-256 of the installer and, from 0.9.0, of each of the six programs inside it, taken out of the installer itself (the 0.8.0 beta lists the installer and two of the programs). The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
 
 ## Security contact, support and end of life
 
