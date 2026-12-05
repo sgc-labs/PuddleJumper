@@ -62,7 +62,7 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
             if (state.EndsWith("_PENDING", StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.ProxyBusy); }
-            string? image = _service.Config(op.Service)?.ImagePath;
+            string? image = _service.Config(op.Service, ct)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }

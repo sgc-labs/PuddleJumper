@@ -66,7 +66,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             _hasService = await _service.StateAsync(remove.Service, ct).ConfigureAwait(false) is not null;
             if (_hasService)
             {
-                string? image = _service.Config(remove.Service)?.ImagePath;
+                string? image = _service.Config(remove.Service, ct)?.ImagePath;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
             // Chappa'ai sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no

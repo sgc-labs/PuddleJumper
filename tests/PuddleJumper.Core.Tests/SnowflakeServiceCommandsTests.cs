@@ -236,6 +236,14 @@ public sealed class SnowflakeServiceCommandsTests
         _ = Assert.Throws<InvalidOperationException>(() => service.Config("SgcSnowflake"));
         Assert.Equal(0, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));   // "Windows did not say", as before
 
+        // a run cancelled while Windows has not answered is a cancel at once, not a 15 s wait ending as a failure (outside audit of #58)
+        using CancellationTokenSource cancelled = new();
+        SnowflakeService slow = new(pc, (_, _) => Task.CompletedTask, TimeSpan.FromSeconds(30));
+        cancelled.CancelAfter(TimeSpan.FromMilliseconds(100));
+        System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
+        _ = Assert.ThrowsAny<OperationCanceledException>(() => slow.Config("SgcSnowflake", cancelled.Token));
+        Assert.True(took.Elapsed < TimeSpan.FromSeconds(10), took.Elapsed.ToString());
+
         int unobserved = 0;
         void Count(object? sender, UnobservedTaskExceptionEventArgs e) { if (e.Exception.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 1115 }) { _ = Interlocked.Increment(ref unobserved); } }
         TaskScheduler.UnobservedTaskException += Count;

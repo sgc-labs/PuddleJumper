@@ -76,10 +76,11 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     /// service it cannot prove is this proxy's, as it did when sc.exe failed.
     /// </summary>
     /// <exception cref="InvalidOperationException">Windows did not answer in time.</exception>
-    public ServiceConfig? Config(string name)
+    /// <exception cref="OperationCanceledException">The run was cancelled while Windows was answering.</exception>
+    public ServiceConfig? Config(string name, CancellationToken cancel = default)
     {
         string checkedName = SnowflakeServiceCommands.CheckedName(name);
-        try { return Limited(() => sc.Config(checkedName), name, CancellationToken.None); }
+        try { return Limited(() => sc.Config(checkedName), name, cancel); }
         catch (Win32Exception) { return null; }
     }
 

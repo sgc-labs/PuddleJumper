@@ -183,7 +183,7 @@ public sealed class SnowflakeServiceControlTests
             using Stuck query = new(marker);
             Assert.Equal(ControlResult.Failed, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(100)));
             Assert.Equal(ControlResult.Failed, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(100)));
-            Assert.Equal(1, query.Asked);   // the first read is still blocked, so the second probe does not block one more thread on it
+            Assert.Equal(1, query.Asked);   // the first read is still blocked, so the second probe waits on it and does not block one more thread
 
             query.Release.Set();
             await query.Refused.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -210,6 +210,19 @@ public sealed class SnowflakeServiceControlTests
     }
 
     /// <summary>A service query that blocks until released, then refuses with ERROR_SHUTDOWN_IN_PROGRESS.</summary>
+    [Fact]
+    public async Task TwoProbesAtOnceShareOneReadAndNeitherFailsEarly()
+    {
+        // the tray and the window ask on their own: while Windows has not answered, the second waits on the first one's read (outside audit of #58)
+        using Stuck query = new($"shared read {Guid.NewGuid():N}");
+        Task<ControlResult> first = SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(300));
+        Task<ControlResult> second = SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(300));
+        Assert.Equal([ControlResult.Failed, ControlResult.Failed], await Task.WhenAll(first, second));
+        Assert.Equal(1, query.Asked);
+        query.Release.Set();
+        await query.Refused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     private sealed class Stuck(string marker) : IServiceQuery, IDisposable
     {
         private int _asked;

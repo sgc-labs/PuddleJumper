@@ -81,16 +81,28 @@ public static partial class SnowflakeServiceControl
 
     /// <summary>
     /// The probe with the service query and the time limit swapped (a test gives it a stopped, a starting, a missing, a refused and a blocked service,
-    /// so the mapping itself is tested). While a read this query started has not ended, past its time limit, the next probe is Failed at once without
-    /// asking again: the service manager has not answered, and one more thread blocked on it would not help.
+    /// so the mapping itself is tested). A read is shared from the moment it starts: while it has not ended, another probe of the same query (the tray
+    /// and the window ask on their own) waits on that read, within its own time limit, and never blocks one more thread on a service manager that has
+    /// not answered (outside audit of #58).
     /// </summary>
     internal static async Task<ControlResult> ProbeAsync(IServiceQuery query, string service, CancellationToken cancel, TimeSpan? wait = null)
     {
         ArgumentNullException.ThrowIfNull(query);
         CheckName(service);
         cancel.ThrowIfCancellationRequested();
-        if (StillReading.TryGetValue(query, out Task? earlier) && !earlier.IsCompleted) { return ControlResult.Failed; }
-        Task<(ServiceStatus? Status, int? Error)> read = Task.Run(() => Read(query, service), CancellationToken.None);   // off the UI thread: the service manager can be slow to answer
+        Task<(ServiceStatus? Status, int? Error)> read;
+        lock (StillReading)
+        {
+            if (StillReading.TryGetValue(query, out Task<(ServiceStatus? Status, int? Error)>? earlier) && !earlier.IsCompleted)
+            {
+                read = earlier;
+            }
+            else
+            {
+                read = Task.Run(() => Read(query, service), CancellationToken.None);   // off the UI thread: the service manager can be slow to answer
+                StillReading.AddOrUpdate(query, read);
+            }
+        }
         try
         {
             (ServiceStatus? status, int? error) = await read.WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
@@ -101,13 +113,7 @@ public static partial class SnowflakeServiceControl
         }
         catch (TimeoutException)
         {
-            StillReading.AddOrUpdate(query, read);
             return ControlResult.Failed;   // the time limit is a failure; the caller's cancel is theirs to see
-        }
-        catch (OperationCanceledException) when (!read.IsCompleted)
-        {
-            StillReading.AddOrUpdate(query, read);
-            throw;
         }
     }
 
@@ -125,12 +131,20 @@ public static partial class SnowflakeServiceControl
         {
             return (null, e.NativeErrorCode);
         }
+#pragma warning disable CA1031 // a read nobody may be waiting for must end without an exception: any other one is a failure to read
+        catch (Exception)
+        {
+            return (null, UnknownError);
+        }
+#pragma warning restore CA1031
     }
 
     private static readonly WindowsServiceQuery ThisPc = new();
 
-    /// <summary>Each query's read that outlived its probe's wait, until it ends (a hung service manager is one PC's, whatever service was asked about).</summary>
-    private static readonly ConditionalWeakTable<IServiceQuery, Task> StillReading = new();
+    /// <summary>Each query's read in flight, from when it starts until it ends (a hung service manager is one PC's, whatever service was asked about).</summary>
+    private static readonly ConditionalWeakTable<IServiceQuery, Task<(ServiceStatus? Status, int? Error)>> StillReading = new();
+
+    private const int UnknownError = -1;   // not a Windows error number: the read failed some other way
 
     private const int StoppedState = 1;   // SERVICE_STOPPED
 

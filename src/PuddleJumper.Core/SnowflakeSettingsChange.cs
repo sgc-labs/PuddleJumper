@@ -135,7 +135,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         private async Task Check(CancellationToken ct)
         {
             if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-            string? image = _service.Config(op.Service)?.ImagePath;
+            string? image = _service.Config(op.Service, ct)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -227,7 +227,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         {
             if (changes.Enabled is not { } enabled) { return; }
             string wanted = enabled ? "delayed-auto" : "demand";
-            string was = _service.Config(op.Service)?.StartType ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
+            string was = _service.Config(op.Service, ct)?.StartType ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
             if (was == wanted) { return; }
             await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, wanted), "setting whether it starts with Windows", ct).ConfigureAwait(false);
             _typeWas = was;
