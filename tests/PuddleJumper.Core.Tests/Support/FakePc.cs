@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
 using System.Text;
 
 namespace PuddleJumper.Core.Tests;
@@ -8,9 +9,9 @@ namespace PuddleJumper.Core.Tests;
 /// A PC that is not one: a service manager, event log sources, a proxy folder and a proxy that answers, all in memory, each
 /// recording what was asked of it, so an operation is tested without touching the real service list, registry or ProgramData.
 /// </summary>
-internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IProxyRuntime, ISnowflakeExeSource, IProxyConf, IProxyStatus, IPcInventory, ISpeedLimits
+internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFiles, IProxyRuntime, ISnowflakeExeSource, IProxyConf, IProxyStatus, IPcInventory, ISpeedLimits
 {
-    public const string ServiceSid = "S-1-5-80-1111111111-2222222222-3333333333-4444444444-5555555555";
+    public const string ServiceSid = "S-1-5-80-479894517-3654858346-22865776-1590330958-3035178595";   // SgcSnowflake's, as Windows names it (sc showsid SgcSnowflake)
     public const string UserSid = "S-1-5-21-1000000000-2000000000-3000000000-1001";
     public const string Original = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
 
@@ -100,8 +101,23 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
     /// <summary>With <see cref="DeleteExitCode"/>: what sc.exe prints instead of its own failure text (an empty string for one that was ended early).</summary>
     public string? DeleteOutput { get; set; }
 
-    /// <summary>When set, queryex ends with this code and prints this (an sc.exe ended early by another program).</summary>
-    public ScResult? QueryAnswer { get; set; }
+    /// <summary>When set, Windows refuses to say anything about the service, with this error (5: access denied).</summary>
+    public int? QueryRefused { get; set; }
+
+    public ServiceStatus? Status(string name)
+    {
+        Log.Add("service status");
+        if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
+        if (_stopQueriesLeft != 0 && ServiceState == "STOP_PENDING" && --_stopQueriesLeft == 0) { ServiceState = "STOPPED"; }   // a stop that was sent finishes after the set number of questions
+        return ServiceState is null ? null : new ServiceStatus(Code(ServiceState), ServiceState is "RUNNING" or "PAUSED" ? Pid : 0);
+    }
+
+    public ServiceConfig? Config(string name)
+    {
+        Log.Add("service config");
+        if (QueryRefused is { } refused) { throw new Win32Exception(refused); }
+        return ServiceState is null ? null : new ServiceConfig(ImagePath ?? string.Empty, StartCode(), StartType == "delayed-auto");
+    }
 
     public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel)
     {
@@ -110,21 +126,11 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
         if (cmd == FailCommand) { return Task.FromResult(new ScResult(5, "Access is denied.")); }
         switch (cmd)
         {
-            case "queryex":
-                if (QueryAnswer is not null) { return Task.FromResult(QueryAnswer); }
-                if (_stopQueriesLeft != 0 && ServiceState == "STOP_PENDING" && --_stopQueriesLeft == 0) { ServiceState = "STOPPED"; }   // a stop that was sent finishes after the set number of questions
-                return Task.FromResult(ServiceState is null
-                    ? new ScResult(1060, "[SC] EnumQueryServicesStatus:OpenService FAILED 1060:\r\n\r\n" + NoSuchService)
-                    : new ScResult(0, $"SERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : {Code(ServiceState)}  {ServiceState} \r\n        PID                : {(ServiceState is "RUNNING" or "PAUSED" ? Pid : 0)}\r\n"));
             case "create":
                 if (ServiceState is not null) { return Task.FromResult(new ScResult(1073, "exists")); }
                 ServiceState = "STOPPED";
                 ImagePath = args[3];
                 return Task.FromResult(new ScResult(0, "[SC] CreateService SUCCESS"));
-            case "qc":
-                return Task.FromResult(ServiceState is null ? new ScResult(1060, OpenFailed) : new ScResult(0, $"[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: {args[1]}\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : {StartCode()}\r\n        ERROR_CONTROL      : 1   NORMAL\r\n        BINARY_PATH_NAME   : {ImagePath}\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n"));
-            case "showsid":
-                return Task.FromResult(ServiceState is null ? new ScResult(1060, OpenFailed) : new ScResult(0, $"\r\nSERVICE NAME: {args[1]}\r\nSERVICE SID: {ServiceSid}\r\nSTATUS: Active\r\n"));
             case "sdshow":
                 return Task.FromResult(new ScResult(0, "\r\n" + Sddl + "\r\n"));
             case "sdset":
@@ -297,7 +303,17 @@ internal sealed partial class FakePc :IScRunner, IEventSources, IProxyFiles, IPr
         if (SnowflakeConf.TryParse(Encoding.ASCII.GetString(bytes), out SnowflakeSettings? s, out _)) { TookCapKB = (long)s!.CapGB * 1_000_000; }
     }
 
-    private string StartCode() => StartType switch { "delayed-auto" => "2  AUTO_START  (DELAYED)", "auto" => "2  AUTO_START", "disabled" => "4  DISABLED", _ => "3  DEMAND_START" };
+    private int StartCode() => StartType switch { "delayed-auto" or "auto" => 2, "disabled" => 4, _ => 3 };
 
-    private static int Code(string state) => state switch { "STOPPED" => 1, "RUNNING" => 4, "PAUSED" => 7, "STOP_PENDING" => 3, _ => 2 };
+    private static int Code(string state) => state switch
+    {
+        "STOPPED" => 1,
+        "START_PENDING" => 2,
+        "STOP_PENDING" => 3,
+        "RUNNING" => 4,
+        "CONTINUE_PENDING" => 5,
+        "PAUSE_PENDING" => 6,
+        "PAUSED" => 7,
+        _ => throw new ArgumentException($"Not a state Windows has: {state}", nameof(state)),
+    };
 }

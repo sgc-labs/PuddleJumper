@@ -267,18 +267,4 @@ public sealed class SnowflakeRemoveTests
             Assert.DoesNotContain("sc delete", pc.Log);
         }
     }
-
-    [Fact]
-    public void TheCommandLineAndStartTypeAreReadFromScQc()
-    {
-        const string output = "[SC] QueryServiceConfig SUCCESS\r\n\r\nSERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS \r\n        START_TYPE         : 2   AUTO_START  (DELAYED)\r\n        BINARY_PATH_NAME   : \"C:\\a b\\sgc-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"\r\n        SERVICE_START_NAME : NT AUTHORITY\\LocalService\r\n";
-        Assert.Equal("\"C:\\a b\\sgc-snowflake.exe\" -config \"C:\\a b\\snowflake.conf\"", SnowflakeServiceCommands.ParseImagePath(output));
-        Assert.Equal("delayed-auto", SnowflakeServiceCommands.ParseStartType(output));
-        Assert.Equal("auto", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 2   AUTO_START\r\n"));
-        Assert.Equal("demand", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 3   DEMAND_START\r\n"));
-        Assert.Equal("disabled", SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 4   DISABLED\r\n"));
-        Assert.Null(SnowflakeServiceCommands.ParseStartType("        START_TYPE         : 0   BOOT_START\r\n"));
-        Assert.Null(SnowflakeServiceCommands.ParseImagePath("nothing"));
-        Assert.Equal(["qc", "SgcSnowflake"], SnowflakeServiceCommands.QueryConfig("SgcSnowflake"));
-    }
 }

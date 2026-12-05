@@ -27,7 +27,7 @@ public interface IProxyStatus
 /// own status page shows the new file's SHA-256 (it shows it once it has taken the file; a file it refuses leaves the old one's).
 /// Any failure puts back, newest first, what was changed.
 /// </summary>
-/// <param name="sc">sc.exe.</param>
+/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="files">The proxy's folder (checked, never changed here).</param>
 /// <param name="conf">The settings file.</param>
 /// <param name="status">The proxy's status page.</param>
@@ -37,7 +37,7 @@ public interface IProxyStatus
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The proxy's speed limit, when this run may change it.</param>
 /// <param name="logs">What is deleted when a run asks for the logs kept so far to go (<c>deleteLogs</c>); none when this PC has no way to.</param>
-public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
+public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -135,8 +135,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private async Task Check(CancellationToken ct)
         {
             if (await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
-            ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
-            string? image = config.Ok ? SnowflakeServiceCommands.ParseImagePath(config.Output) : null;
+            string? image = _service.Config(op.Service)?.ImagePath;
             if (!string.Equals(image, SnowflakeLayout.ImagePath(op.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (op.Files.FolderProblem(op.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             if (!SnowflakeLayout.MarkerIsFor(op.Files.ReadMarker(op.Root), op.Service)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
@@ -227,9 +226,8 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
         private async Task StartType(CancellationToken ct)
         {
             if (changes.Enabled is not { } enabled) { return; }
-            ScResult config = await op.Sc.RunAsync(SnowflakeServiceCommands.QueryConfig(op.Service), ct).ConfigureAwait(false);
             string wanted = enabled ? "delayed-auto" : "demand";
-            string was = (config.Ok ? SnowflakeServiceCommands.ParseStartType(config.Output) : null) ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
+            string was = _service.Config(op.Service)?.StartType ?? throw new InvalidOperationException("Puddle Jumper's start type could not be read.");
             if (was == wanted) { return; }
             await _service.RunAsync(SnowflakeServiceCommands.StartType(op.Service, wanted), "setting whether it starts with Windows", ct).ConfigureAwait(false);
             _typeWas = was;
@@ -305,7 +303,7 @@ public sealed class SnowflakeSettingsChange(IScRunner sc, IProxyFiles files, IPr
             await _service.StateAsync(op.Service, ct).ConfigureAwait(false) is "RUNNING" or "PAUSED";
     }
 
-    private IScRunner Sc => sc;
+    private IServiceManager Sc => sc;
 
     private IProxyFiles Files => files;
 

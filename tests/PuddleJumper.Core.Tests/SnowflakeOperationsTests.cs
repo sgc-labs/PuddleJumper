@@ -29,7 +29,7 @@ public sealed class SnowflakeOperationsTests
         Assert.True(SnowflakeOperations.UninstallRemoval.Whole < TimeSpan.FromMinutes(1));
         // the job's one wait reaches both seams that wait (the service's stop and the folder's delete): read from the source, because the seams are the real ones
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeOperations.cs"));
-        Assert.Contains("delay => MakeRemove(new ScExe(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true)", source, StringComparison.Ordinal);
+        Assert.Contains("delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true)", source, StringComparison.Ordinal);
     }
 
     [Fact]

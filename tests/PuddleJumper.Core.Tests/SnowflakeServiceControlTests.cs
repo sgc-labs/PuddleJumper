@@ -97,16 +97,18 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Theory]
-    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n", true)]
-    [InlineData("SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 4  RUNNING\r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n", false)]
-    [InlineData("        STATE              : 2  START_PENDING\r\n", false)]    // starting: not stopped, so the grace stays
-    [InlineData("        STATE              : 3  STOP_PENDING\r\n", false)]
-    [InlineData("        STATE              : 7  PAUSED\r\n", false)]
-    [InlineData("", false)]                                                       // nothing readable is not "stopped"
-    [InlineData("something else entirely", false)]
-    public void OnlyStateOneIsStopped(string output, bool stopped)
+    [InlineData(1, ControlResult.NotRunning)]   // SERVICE_STOPPED: the only number that counts as stopped
+    [InlineData(2, ControlResult.Done)]         // starting: not stopped, so the grace stays
+    [InlineData(3, ControlResult.Done)]
+    [InlineData(4, ControlResult.Done)]
+    [InlineData(7, ControlResult.Done)]
+    [InlineData(0, ControlResult.Done)]         // a number Windows does not document is not "stopped"
+    [InlineData(99, ControlResult.Done)]
+    public async Task OnlyStateOneIsStopped(int state, ControlResult expected)
     {
-        Assert.Equal(stopped, SnowflakeServiceControl.IsStopped(output));
+        Answers query = new(new ServiceStatus(state, 0));
+        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None));
+        Assert.Equal(["SgcSnowflake"], query.Asked);
     }
 
     [Fact]
@@ -116,28 +118,119 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
     }
 
-    private const string StoppedOutput = "SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS\r\n        STATE              : 1  STOPPED\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n";
+    [Theory]
+    [InlineData(5, ControlResult.NotAllowed)]      // ERROR_ACCESS_DENIED: this account may not look
+    [InlineData(1115, ControlResult.Failed)]       // ERROR_SHUTDOWN_IN_PROGRESS
+    [InlineData(6, ControlResult.Failed)]
+    public async Task AProbeWindowsRefusesIsNotAllowedOrFailedNeverNotInstalled(int error, ControlResult expected)
+    {
+        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(new Answers(error), "SgcSnowflake", CancellationToken.None));
+    }
 
-    private static Func<string, string, CancellationToken, Task<(ControlResult Result, string Output)>> Prints(int exitCode, string output, List<string>? asked = null) =>
-        (verb, service, _) =>
-        {
-            asked?.Add(verb + " " + service);
-            return Task.FromResult((SnowflakeServiceControl.ResultOf(exitCode), output));
-        };
+    [Fact]
+    public async Task AServiceThatIsNotThereIsNotInstalledForAProbe()
+    {
+        Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(new Answers(null), "SgcSnowflake", CancellationToken.None));
+    }
 
     [Theory]
-    [InlineData(0, StoppedOutput, ControlResult.NotRunning)]                                                    // sc query succeeds for a stopped service: only what it prints says so
-    [InlineData(0, "        STATE              : 4  RUNNING\r\n", ControlResult.Done)]
-    [InlineData(0, "        STATE              : 2  START_PENDING\r\n", ControlResult.Done)]                   // starting: not stopped
-    [InlineData(0, "", ControlResult.Done)]                                                                     // unreadable output is not "stopped"
-    [InlineData(1060, "", ControlResult.NotInstalled)]
-    [InlineData(1060, StoppedOutput, ControlResult.NotInstalled)]                                               // only a successful query can turn into NotRunning
-    [InlineData(5, "", ControlResult.NotAllowed)]
-    public async Task AProbeTurnsWhatScPrintsIntoWhatWindowsSaysAboutTheService(int exitCode, string output, ControlResult expected)
+    [InlineData("")]
+    [InlineData("a b")]
+    [InlineData("a&b")]
+    public async Task AProbeNeverAsksAboutANameThatIsNotAServiceName(string name)
     {
-        List<string> asked = [];
-        Assert.Equal(expected, await SnowflakeServiceControl.ProbeAsync(Prints(exitCode, output, asked), "SgcSnowflake", CancellationToken.None));
-        Assert.Equal(["query SgcSnowflake"], asked);
+        Answers query = new(new ServiceStatus(4, 0));
+        await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.ProbeAsync(query, name, CancellationToken.None));
+        Assert.Empty(query.Asked);
+    }
+
+    /// <summary>A service query that gives one answer, or refuses with one Windows error, and notes each name it was asked about.</summary>
+    private sealed class Answers : IServiceQuery
+    {
+        private readonly ServiceStatus? _status;
+        private readonly int _error;
+
+        public Answers(ServiceStatus? status) => _status = status;
+
+        public Answers(int error) => _error = error;
+
+        public List<string> Asked { get; } = [];
+
+        public ServiceStatus? Status(string name)
+        {
+            lock (Asked) { Asked.Add(name); }
+            return _error != 0 ? throw new System.ComponentModel.Win32Exception(_error) : _status;
+        }
+
+        public ServiceConfig? Config(string name) => throw new InvalidOperationException("a probe reads the state only");
+    }
+
+    [Fact]
+    public async Task AServiceManagerThatAnswersTooLateFailsTheProbeAndItsLateRefusalIsNeverAnUnexpectedError()
+    {
+        // The app counts an unobserved task exception as an unexpected error and shows the tray notice. A read that is still blocked when the time
+        // limit passes, and is then refused (for example 1115 while Windows shuts down), must not end that way.
+        string marker = $"late refusal {Guid.NewGuid():N}";
+        bool unobserved = false;
+        void Seen(object? sender, UnobservedTaskExceptionEventArgs e)
+        {
+            if (e.Exception.Flatten().InnerExceptions.Any(x => x.Message == marker)) { unobserved = true; }
+        }
+
+        TaskScheduler.UnobservedTaskException += Seen;
+        try
+        {
+            using Stuck query = new(marker);
+            Assert.Equal(ControlResult.Failed, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(100)));
+            Assert.Equal(ControlResult.Failed, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(100)));
+            Assert.Equal(1, query.Asked);   // the first read is still blocked, so the second probe does not block one more thread on it
+
+            query.Release.Set();
+            await query.Refused.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            DateTime until = DateTime.UtcNow.AddSeconds(10);
+            while (query.Asked < 2 && DateTime.UtcNow < until)
+            {
+                Assert.Equal(ControlResult.Failed, await SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromSeconds(10)));
+                await Task.Delay(20);
+            }
+
+            Assert.Equal(2, query.Asked);   // once the late read has ended, the next probe asks again
+            for (int i = 0; i < 3; i++)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+
+            Assert.False(unobserved);
+        }
+        finally
+        {
+            TaskScheduler.UnobservedTaskException -= Seen;
+        }
+    }
+
+    /// <summary>A service query that blocks until released, then refuses with ERROR_SHUTDOWN_IN_PROGRESS.</summary>
+    private sealed class Stuck(string marker) : IServiceQuery, IDisposable
+    {
+        private int _asked;
+
+        public ManualResetEventSlim Release { get; } = new();
+
+        public TaskCompletionSource Refused { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public int Asked => Volatile.Read(ref _asked);
+
+        public ServiceStatus? Status(string name)
+        {
+            _ = Interlocked.Increment(ref _asked);
+            Release.Wait();
+            _ = Refused.TrySetResult();
+            throw new System.ComponentModel.Win32Exception(1115, marker);
+        }
+
+        public ServiceConfig? Config(string name) => throw new InvalidOperationException("a probe reads the state only");
+
+        public void Dispose() => Release.Dispose();
     }
 
     [Fact]
@@ -146,5 +239,6 @@ public sealed class SnowflakeServiceControlTests
         using CancellationTokenSource cancel = new();
         await cancel.CancelAsync();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.PauseAsync(NoSuchService, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.ProbeAsync(NoSuchService, cancel.Token));
     }
 }

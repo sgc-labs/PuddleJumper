@@ -266,7 +266,7 @@ public sealed class TrayHostTests
     [Fact]
     public async Task TheTrayAsksWindowsAtMostEveryThirtySecondsOnlyWhileNothingAnswersAndNotOnceItKnowsNothingIsSetUp()
     {
-        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Failed) };          // sc.exe did not answer in time: the only answer that is asked again
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Failed) };          // Windows did not answer in time: the only answer that is asked again
         using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
         Assert.Equal(1, rig.Probes);                                                     // the first ask, at the start
         rig.Clock = rig.Clock.AddSeconds(10);
@@ -307,7 +307,7 @@ public sealed class TrayHostTests
             rig.Clock = rig.Clock.AddMinutes(1);
             await rig.Host.AskAsync();
         }
-        Assert.Equal(1, rig.Probes);                                                     // twenty minutes of polls: no sc.exe each 30 seconds for as long as the tray runs
+        Assert.Equal(1, rig.Probes);                                                     // twenty minutes of polls: no question to Windows each 30 seconds for as long as the tray runs
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());
         rig.Clock = rig.Clock.AddMinutes(1);

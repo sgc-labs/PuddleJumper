@@ -71,7 +71,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up. `sc qc SgcSnowflake` should say `AUTO_START (DELAYED)` (set at setup: `SnowflakeSetup.cs`). In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
+Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
@@ -119,16 +119,16 @@ An old build with sharing set up, then a new build whose sharing program differs
 | Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same; the hash is the installed copy's (`C:\Program Files\PuddleJumper\current\snowflake\sgc-snowflake.exe`) | design 11.2 | |
 | If an update was cut short (hard to do by hand: only if the VM run left one) | Strip says "An update of sharing was cut short, so sharing cannot start until it is finished." with the same button | `SharingRepairText`; design 11.2 | |
 
-## 10. Windows in another language: `sc` output
+## 10. Windows in another language
 
-The app reads `sc` output in English words: `STATE`, `START_TYPE`, `BINARY_PATH_NAME`, `SERVICE SID`, `PID` (`SnowflakeServiceCommands.cs`).
+The app no longer reads any label `sc` prints (#58), because Windows translates them. A service's state, process, start type and command line come from Windows' service functions as numbers (`WindowsServiceQuery` in `ServiceQuery.cs`), and the service's own SID is worked out from its name (`ServiceIdentity`), as Windows does it: checked against `sc showsid` for Spooler, EventLog, TrustedInstaller and SgcSnowflake on an English Windows, and pinned in `ServiceQueryTests`. What the app still takes from `sc` is its exit code, the failure number on its `[SC]` lines (`ScResult`, #291) and the permissions `sc sdshow` prints as SDDL. None of this has been run on a Windows in another language: the steps below are what is left to see.
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Set the display language to a non-English one; in a prompt run `sc query SgcSnowflake`, `sc qc ...`, `sc showsid ...` | Compare the labels with the English ones above | none | |
-| Set up | If `SERVICE SID` is not read, setup throws "The service's own identity could not be read."; what the person sees: not known | `SnowflakeSetup.cs` | |
-| Stop the service, open the window in the first 3 minutes | If `STATE` is not read the service counts as not stopped, so no "Not running" shortcut: "Checking…", then after 15 s "Sharing is not ready yet" with Start sharing | `ProbeAsync` comment; `ProxyStatus` | |
-| Pause, Continue, Settings changes, Remove, Update sharing | Not known. The code also reads `START_TYPE` (a settings change throws "Puddle Jumper's start type could not be read." without it) and `BINARY_PATH_NAME` (removal, update, settings change): record what each does | `SnowflakeSettingsChange.cs`; none for the rest | |
+| Set the display language to a non-English one, sign out and in; set up | Set up finishes as it does in English; the folder `ProgramData\SGC Labs\Snowflake` gives the service's own SID read and execute (in a prompt: `icacls "C:\ProgramData\SGC Labs\Snowflake"` shows `NT SERVICE\SgcSnowflake` with read and execute; the part before the backslash may be translated) | `SnowflakeSetup.cs`; `ServiceIdentity` | |
+| Stop the service (`sc stop SgcSnowflake` as administrator), open the window in the first 3 minutes after Puddle Jumper starts | "Not running" with Start sharing at once, as in English | `SnowflakeServiceControl.ProbeAsync`; `ProxyStatus` | |
+| Pause, Continue, a settings change that switches sharing off and on, Update sharing, Remove sharing but keep the app | Each does what it does in English; record any message that differs. No `sc` command is judged by its words: changes are judged by the exit code and the failure number (`ScResult.Ok`, `Said`), start and stop by the state Windows reports afterwards, and the app's Start, Pause and Continue by the exit code alone | `SnowflakeServiceControl.cs`; `SnowflakeService.cs`; `SnowflakeSettingsChange.cs`; `SnowflakeUpdate.cs`; `SnowflakeRemove.cs` | |
+| With a non-English language set, in a prompt run `sc qc NoSuchService` | Record whether `[SC]` and the failure number (`1060:`) still appear as they do in English; `ScResult` relies on both | `lib\sgc-shared\src\Sgc.Core\ScExe.cs` | |
 
 ## 11. Tray menu and tooltip at 225%, dark
 

@@ -11,7 +11,7 @@ namespace Sgc.Core;
 /// (geoip and geoip6) come from <paramref name="geoIp"/> when it has a pair the proxy can read; without one the proxy is set up all
 /// the same, and counts every country as unknown.
 /// </summary>
-/// <param name="sc">sc.exe.</param>
+/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
 /// <param name="events">The event log sources.</param>
 /// <param name="files">The proxy's folder.</param>
 /// <param name="runtime">Ports and waiting for the proxy.</param>
@@ -25,7 +25,7 @@ namespace Sgc.Core;
 /// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
 /// <param name="limits">The PC's speed limits, or null when none can be made.</param>
 /// <param name="geoIp">Where the country lists come from, or null to set up without them.</param>
-public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
+public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
@@ -130,8 +130,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
             await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
-            ScResult sid = await setup.Sc.RunAsync(SnowflakeServiceCommands.ShowSid(setup.Service), ct).ConfigureAwait(false);
-            _serviceSid = (sid.Ok ? SnowflakeServiceCommands.ParseServiceSid(sid.Output) : null) ?? throw new InvalidOperationException("The service's own identity could not be read.");
+            _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates (issue #58)
         }
 
         private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
@@ -208,7 +207,7 @@ public sealed class SnowflakeSetup(IScRunner sc, IEventSources events, IProxyFil
         }
     }
 
-    private IScRunner Sc => sc;
+    private IServiceManager Sc => sc;
 
     private IEventSources Events => events;
 

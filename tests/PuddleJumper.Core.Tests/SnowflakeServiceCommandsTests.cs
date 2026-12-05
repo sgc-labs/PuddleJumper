@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The sc.exe command lines a Snowflake proxy's service needs, and the readers for what sc.exe prints (issue #38).</summary>
+/// <summary>The sc.exe command lines a Snowflake proxy's service needs (issue #38), how sc.exe's results are judged, and the service's reads (issue #58).</summary>
 public sealed class SnowflakeServiceCommandsTests
 {
     [Fact]
@@ -29,8 +29,6 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.Equal(["stop", n], SnowflakeServiceCommands.Stop(n));
         Assert.Equal(["delete", n], SnowflakeServiceCommands.Delete(n));
         Assert.Equal(["sdshow", n], SnowflakeServiceCommands.SdShow(n));
-        Assert.Equal(["showsid", n], SnowflakeServiceCommands.ShowSid(n));
-        Assert.Equal(["queryex", n], SnowflakeServiceCommands.QueryWithProcess(n));
     }
 
     [Theory]
@@ -49,29 +47,9 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public void TheServiceSidIsReadFromShowsidOutput()
-    {
-        const string output = "\r\nSERVICE NAME: SgcSnowflake\r\nSERVICE SID: S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021\r\nSTATUS: Active\r\n";
-        Assert.Equal("S-1-5-80-152256722-2594839108-4060950785-3309313880-3294824021", SnowflakeServiceCommands.ParseServiceSid(output));
-        Assert.Null(SnowflakeServiceCommands.ParseServiceSid("SERVICE SID: S-1-5-18"));
-        Assert.Null(SnowflakeServiceCommands.ParseServiceSid(""));
-    }
-
-    [Fact]
-    public void TheStateAndProcessAreReadFromQueryexOutput()
-    {
-        const string output = "SERVICE_NAME: SgcSnowflake\r\n        TYPE               : 10  WIN32_OWN_PROCESS  \r\n        STATE              : 4  RUNNING \r\n                                (STOPPABLE, PAUSABLE, ACCEPTS_SHUTDOWN)\r\n        WIN32_EXIT_CODE    : 0  (0x0)\r\n        PID                : 1234\r\n";
-        Assert.Equal("RUNNING", SnowflakeServiceCommands.ParseState(output));
-        Assert.Equal(1234, SnowflakeServiceCommands.ParseProcessId(output));
-        Assert.Equal("PAUSED", SnowflakeServiceCommands.ParseState("        STATE              : 7  PAUSED \r\n"));
-        Assert.Null(SnowflakeServiceCommands.ParseState("nothing here"));
-        Assert.Null(SnowflakeServiceCommands.ParseProcessId("nothing here"));
-    }
-
-    [Fact]
     public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixtyAndPrintsIt()
     {
-        ScResult r = await new ScExe().RunAsync(SnowflakeServiceCommands.QueryWithProcess("PjNoSuch" + Guid.NewGuid().ToString("N")), CancellationToken.None);
+        ScResult r = await new ScExe().RunAsync(["queryex", "PjNoSuch" + Guid.NewGuid().ToString("N")], CancellationToken.None);
         Assert.False(r.Ok);
         Assert.Equal(1060, r.ExitCode);
         Assert.True(r.Said(SnowflakeService.NotFound), r.Output);
@@ -159,7 +137,7 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.NotNull(letter);   // one of them is in every OEM code page these tests run on
         string name = "Pj" + letter + "NoSuch291";
         ScResult r = await new ScExe().RunAsync(["showsid", name], CancellationToken.None);
-        Assert.Contains("NAME: " + name, r.Output, StringComparison.Ordinal);
+        Assert.Contains(name, r.Output, StringComparison.Ordinal);   // the name it was given, whatever word for "name" a translated sc.exe prints before it
     }
 
     [Fact]
@@ -171,10 +149,69 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task AQueryThatEndedWithTwelveSixtyButPrintedNothingIsNotAServiceThatIsGone()
+    public async Task AServiceWindowsWillNotDescribeIsNotAServiceThatIsGone()
     {
-        FakePc pc = new() { ServiceState = "RUNNING", QueryAnswer = new ScResult(SnowflakeService.NotFound, "") };
-        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => new SnowflakeService(pc, (_, _) => Task.CompletedTask).StateAsync("SgcSnowflake", CancellationToken.None));
+        FakePc pc = new() { ServiceState = "RUNNING", QueryRefused = 5 };   // access denied
+        SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
+        InvalidOperationException e = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StateAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Contains("(Windows said 5)", e.Message, StringComparison.Ordinal);
+        Assert.Equal(0, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Null(service.Config("SgcSnowflake"));   // as a failed sc qc was: a service that cannot be proved to be this proxy's
+        _ = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StopAsync("SgcSnowflake", CancellationToken.None));   // nor is it taken as stopped
+        Assert.DoesNotContain("sc stop", pc.Log);
+    }
+
+    [Fact]
+    public async Task AServiceThatIsNotThereHasNoStateNoProcessAndNoConfiguration()
+    {
+        SnowflakeService service = new(new FakePc(), (_, _) => Task.CompletedTask);
+        Assert.Null(await service.StateAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Equal(0, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Null(service.Config("SgcSnowflake"));
+    }
+
+    [Fact]
+    public async Task TheStateAndProcessComeFromWindowsNumbersAndNoScExeIsRunToReadThem()
+    {
+        FakePc pc = new() { ServiceState = "RUNNING", Pid = 1234 };
+        SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
+        Assert.Equal("RUNNING", await service.StateAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Equal(1234, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));
+        pc.ServiceState = "PAUSED";
+        Assert.Equal("PAUSED", await service.StateAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Contains("service status", pc.Log);
+        Assert.DoesNotContain(pc.Log, l => l.StartsWith("sc ", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AStateWindowsDoesNotDocumentIsNotReadAsAnyState()
+    {
+        SnowflakeService service = new(new OneStatus(new ServiceStatus(9, 0)), (_, _) => Task.CompletedTask);
+        InvalidOperationException e = await Assert.ThrowsAsync<InvalidOperationException>(() => service.StateAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Contains("state 9", e.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("Sgc Snowflake")]
+    [InlineData("a\\b")]
+    public async Task AServiceNameThatIsNotPlainIsNeverAskedAbout(string name)
+    {
+        FakePc pc = new() { ServiceState = "RUNNING" };
+        SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
+        _ = await Assert.ThrowsAsync<ArgumentException>(() => service.StateAsync(name, CancellationToken.None));
+        _ = Assert.Throws<ArgumentException>(() => service.Config(name));
+        Assert.Empty(pc.Log);
+    }
+
+    /// <summary>A service manager that gives one status and runs nothing.</summary>
+    private sealed class OneStatus(ServiceStatus status) : IServiceManager
+    {
+        public Task<ScResult> RunAsync(IReadOnlyList<string> args, CancellationToken cancel) => throw new InvalidOperationException("nothing is run");
+
+        public ServiceStatus? Status(string name) => status;
+
+        public ServiceConfig? Config(string name) => null;
     }
 
     [Theory]
