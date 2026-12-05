@@ -5,13 +5,14 @@ or later: see [LICENSE](LICENSE). It also contains other people's work, under th
 licence. This file gives each part's name, version, copyright and licence, and the full licence
 text wherever the licence asks for it to be passed on.
 
-## Not shipped yet
+## What this release contains
 
-Puddle Jumper has not had its first release yet, so nothing listed here is shipped yet. The parts
-below are the ones its build puts in: its programs, its installer, and the Snowflake proxy it runs
-(`snowflake\sgc-snowflake.exe`, with its own notices beside it in `snowflake\THIRD-PARTY-NOTICES.txt`).
-The versions given are the ones checked so far. Before each release, this file is checked again
-against what the build actually contains, and the versions become the ones shipped.
+The parts below are the ones this release puts in: its programs, its installer, and the Snowflake
+proxy it runs (`snowflake\sgc-snowflake.exe`, with its own notices beside it in
+`snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 10,
+System.Management and System.CodeDom 10.0.15, H.NotifyIcon.Wpf 2.4.1, Velopack 1.2.161, Go 1.27.4
+and the Tor Project's proxy library v2.15.4. Before each release, this file is checked again against
+what the build actually contains.
 
 ## What Puddle Jumper ships
 
