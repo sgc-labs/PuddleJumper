@@ -6,6 +6,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using Sgc.Core;
@@ -197,14 +198,42 @@ public sealed class SettingsCloseTests
         (PjSettings w, Run run) = Settings(answer: false);
         w.APeople.Text = "ten";
         Assert.True(w.HasUnsavedChanges);
-        Assert.False(w.AProblem.IsVisible);   // looking is quiet: no message until Save is pressed
+        Assert.NotEqual(Visibility.Visible, w.AProblem.Visibility);   // looking is quiet: no message until Save is pressed (the window is not shown yet, so the property itself is checked)
+        Assert.Equal(0, w.APeople.SelectionLength);                    // and what is typed is not selected to type over
         bool ended = Closed(w, s =>
         {
             PressClose(s);
             _ = Sta.Until(() => run.Asked.Count > 0, TimeSpan.FromSeconds(2));
+            Assert.False(s.AProblem.IsVisible);                        // asking to close said nothing in the strip
+            Assert.NotSame(s.APeople, FocusManager.GetFocusedElement(s));   // nor moved the keyboard to the box
+            Assert.Equal(0, s.APeople.SelectionLength);
         });
         Assert.False(ended);
         Assert.Equal([CloseQuestion], run.Asked);
+    });
+
+    [Fact]
+    public void AYesToDeletingTheLogsIsForgottenWhenTheSaveDoesNotFinish() => Sta.Run(() =>
+    {
+        // logs already off: the button that deletes them asks, the person says yes, then says no to Windows' permission question; nothing in the window differs from what is saved
+        List<string> asked = [];
+        int saves = 0;
+        PjSettings w = new(Now with { KeepLogs = false }, 0)
+        {
+            RunSave = _ => { saves++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, Undone: false), Declined: true)); },
+            RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
+            Confirm = (sentence, yes, no) => { asked.Add($"{sentence}|{yes}|{no}"); return true; },
+        };
+        bool ended = Closed(w, s =>
+        {
+            s.ADeleteLogs.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            Assert.True(Sta.Until(() => saves == 1 && s.ASave.IsEnabled, TimeSpan.FromSeconds(2)));   // the save was tried and is over
+            Assert.True(s.IsVisible);
+            Assert.False(s.HasUnsavedChanges);
+            PressClose(s);
+        });
+        Assert.True(ended);
+        Assert.Equal([$"{PjSettings.DeleteLogsQuestion}|Delete them|Keep them"], asked);   // the close question was not asked
     });
 
     [Fact]

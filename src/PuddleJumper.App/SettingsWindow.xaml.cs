@@ -322,6 +322,7 @@ public partial class SettingsWindow : Window
         _form.PauseOnBattery = APause.IsChecked == true;
         _form.LimitSpeed = ALimitSpeed.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
+        _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
         bool speedOk = TryNumber(ASpeed.Text, out int speed);
         _form.SpeedMbit = speedOk ? speed : 0;
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
