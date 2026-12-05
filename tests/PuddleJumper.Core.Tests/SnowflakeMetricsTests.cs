@@ -547,8 +547,29 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(Day(made), SnowflakeSummary.Figures(r)[1].Label);
         // a time in the future is a clock that was ahead: the period's start, as before
         Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(30)));
+        Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(1).AddMinutes(-1)));
         // with no period start there is no date to give
         Assert.Equal("This period", SinceLabel(null, made));
+    }
+
+    [Fact]
+    public void TotalsMadeAFewHoursAheadOfTheClockGiveThePeriodsStart()
+    {
+        // a clock a few hours ahead when the totals were made (the wrong time zone at set-up) would name a day after counting began,
+        // the next day when those hours cross midnight: no time later than now is named
+        DateTimeOffset start = DateTimeOffset.Now.AddDays(-9);
+        foreach (TimeSpan ahead in new[] { TimeSpan.FromMinutes(5), TimeSpan.FromHours(3), TimeSpan.FromHours(23) })
+        {
+            Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.Add(ahead)));
+        }
+        // read from the page
+        DateTimeOffset made = DateTimeOffset.Now.AddHours(3);
+        string page = With("running", "sgc_snowflake_period_start_seconds 1795000000",
+            $"sgc_snowflake_period_start_seconds {start.ToUnixTimeSeconds()}\nsgc_snowflake_totals_since_seconds {made.ToUnixTimeSeconds()}");
+        Assert.Equal(Day(start), SnowflakeSummary.Figures(SnowflakeMetrics.Parse(page))[1].Label);
+        // a time just gone is named
+        DateTimeOffset gone = DateTimeOffset.Now.AddMinutes(-1);
+        Assert.Equal(Day(gone), SinceLabel(start, gone));
     }
 
     [Fact]

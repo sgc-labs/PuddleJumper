@@ -890,6 +890,145 @@ func TestLedgerSinceFileMissingOrMalformedGivesNoTime(t *testing.T) {
 	}
 }
 
+// Totals made while the clock was ahead get a time later than counting began. Once the
+// clock comes before that time, while the host runs or at its next start, the time is
+// dropped for good and the since-file deleted, so it does not come back when the clock
+// passes it again.
+func TestLedgerSinceDroppedWhenTheClockComesBeforeIt(t *testing.T) {
+	loc := mustZone(t, "Europe/London")
+	ahead := time.Date(2026, 12, 20, 9, 0, 0, 0, loc) // the clock at set-up, 15 days ahead
+	right := time.Date(2026, 12, 5, 9, 30, 0, 0, loc) // the clock put right
+	gone := func(name, path string) {
+		t.Helper()
+		if _, err := os.Stat(SincePath(path)); !errors.Is(err, os.ErrNotExist) {
+			t.Fatalf("%s: the since-file is still there: %v", name, err)
+		}
+	}
+
+	// put right while the host runs
+	path := filepath.Join(t.TempDir(), "state.json")
+	l, err := LoadLedger(path, ahead, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	l.Add(ahead, 300, 200, 2)
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	if l.Since() != ahead.Unix() || readSinceFile(t, path).Created != ahead.Unix() {
+		t.Fatalf("made ahead: since %d", l.Since())
+	}
+	l.Add(right, 10, 0, 1)
+	if l.Since() != 0 {
+		t.Fatalf("clock put right: since %d, want none", l.Since())
+	}
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	gone("put right while running", path)
+	if o := readAsOlderHost(t, path); o.MonthInKB != 310 || o.MonthConn != 3 || o.Day != "2026-12-20" {
+		t.Fatalf("the totals were not kept: %+v", o)
+	}
+	// the clock passes the old time again: still no time, now or at the next start
+	passed := time.Date(2026, 12, 21, 10, 0, 0, 0, loc)
+	if tot, _ := l.Snapshot(passed); l.Since() != 0 || tot.MonthInKB != 310 {
+		t.Fatalf("clock passed the time again: since %d, %+v", l.Since(), tot)
+	}
+	if l2, err := LoadLedger(path, passed, 100, 1); err != nil || l2.Since() != 0 {
+		t.Fatalf("next start after the clock passed the time: since %d, %v", l2.Since(), err)
+	}
+
+	// put right while the host was not running: seen at the next start, the file deleted at once
+	path = filepath.Join(t.TempDir(), "state.json")
+	l, _ = LoadLedger(path, ahead, 100, 1)
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	l3, err := LoadLedger(path, right, 100, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if l3.Since() != 0 {
+		t.Fatalf("start with the clock put right: since %d, want none", l3.Since())
+	}
+	gone("put right while stopped", path)
+	if l4, _ := LoadLedger(path, passed, 100, 1); l4.Since() != 0 {
+		t.Fatalf("start after the clock passed the time: since %d", l4.Since())
+	}
+
+	// a few hours ahead across midnight (the wrong time zone at set-up), put right: the
+	// time would have named the next day
+	path = filepath.Join(t.TempDir(), "state.json")
+	late := time.Date(2026, 12, 6, 1, 0, 0, 0, loc)
+	l, _ = LoadLedger(path, late, 100, 1)
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	l.CapReached(late.Add(-3 * time.Hour))
+	if l.Since() != 0 {
+		t.Fatalf("a few hours ahead: since %d, want none", l.Since())
+	}
+
+	// a time later than the clock is deleted at start even when it does not match the totals
+	state := fmt.Sprintf(`{"version":2,"capDay":1,"periodStart":%d,"monthInKB":700,"monthOutKB":0,"monthConnections":3,"day":"2026-12-04","dayInKB":5,"dayOutKB":0,"dayConnections":1}`,
+		time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
+	since := fmt.Sprintf(`{"version":1,"created":%d,"capDay":1,"periodStart":%d,"day":"2026-12-20"}`, ahead.Unix(), time.Date(2026, 12, 1, 0, 0, 0, 0, loc).Unix())
+	path = writeSinceAndState(t, since, state)
+	if l5, err := LoadLedger(path, right, 100, 1); err != nil || l5.Since() != 0 {
+		t.Fatalf("a since-file ahead of the clock: since %d, %v", l5.Since(), err)
+	}
+	gone("ahead and not matching", path)
+
+	// new totals not yet recorded when the clock comes before them: nothing is recorded
+	path = filepath.Join(t.TempDir(), "state.json")
+	l, _ = LoadLedger(path, ahead, 100, 1)
+	l.CapReached(right)
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	if l.Since() != 0 {
+		t.Fatalf("not yet recorded: since %d", l.Since())
+	}
+	gone("not yet recorded", path)
+
+	// a since-file that cannot be deleted at once is deleted at a later Save; state.json is
+	// written all the same
+	path = filepath.Join(t.TempDir(), "state.json")
+	l, _ = LoadLedger(path, ahead, 100, 1)
+	if err := l.RecordSince(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(SincePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(SincePath(path), "x"), 0o700); err != nil { // a folder that is not empty cannot be removed
+		t.Fatal(err)
+	}
+	l.Add(right, 40, 0, 1)
+	if err := l.Save(path, false); err == nil {
+		t.Fatal("a since-file that could not be deleted: no error")
+	}
+	if o := readAsOlderHost(t, path); o.MonthInKB != 40 {
+		t.Fatalf("state.json not written: %+v", o)
+	}
+	if err := os.RemoveAll(SincePath(path)); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(SincePath(path), []byte(since), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Save(path, false); err != nil {
+		t.Fatal(err)
+	}
+	gone("deleted at a later Save", path)
+	if err := l.Save(path, false); err != nil { // done: nothing more to delete
+		t.Fatal(err)
+	}
+}
+
 // The host records new totals as it starts: state.json and the since-file are both there
 // before anything is counted, and a second start keeps the time.
 func TestNewHostRecordsWhenTheTotalsWereMade(t *testing.T) {

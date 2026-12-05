@@ -121,17 +121,19 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
     /// The second figure is "Since" the later of the period's start and the time the proxy's totals were first made (issue #55): a PC set up on the 5th says
     /// "Since 5 Dec", not the period's "Since 1 Dec", which read as sharing since the 1st. A proxy that does not say when its totals were made (one from before
-    /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start.
+    /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start, and so does a time later than now (a clock that was ahead).
     /// </summary>
     /// <param name="reading">A reading.</param>
     public static IReadOnlyList<Figure> Figures(SnowflakeReading reading)
     {
         ArgumentNullException.ThrowIfNull(reading);
-        DateTimeOffset soon = DateTimeOffset.Now.AddDays(1);   // a time in the future is a clock that was ahead: not shown
+        DateTimeOffset now = DateTimeOffset.Now;
         string since = "This period";
-        if (reading.PeriodStart is { } start && start <= soon)
+        if (reading.PeriodStart is { } start && start <= now.AddDays(1))   // a period start in the future is a clock that was ahead: not shown
         {
-            DateTimeOffset from = reading.TotalsSince is { } made && made > start && made <= soon ? made : start;
+            // a time the totals were made that is later than now is a clock that was ahead then: never named, as it would say counting began on a day
+            // after it did (the proxy also drops it once it sees the clock before it)
+            DateTimeOffset from = reading.TotalsSince is { } made && made > start && made <= now ? made : start;
             since = "Since " + from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
         }
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs

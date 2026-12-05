@@ -100,8 +100,8 @@ public sealed record SnowflakeReading
     public DateTimeOffset? PeriodStart { get; init; }
 
     /// <summary>
-    /// When the proxy's totals were first made (sgc_snowflake_totals_since_seconds): nothing was counted before it. Null when the page does not say: totals an
-    /// older proxy made, or an older proxy (the 0.8.0 beta's has no such line).
+    /// When the proxy's totals were first made (sgc_snowflake_totals_since_seconds): nothing was counted before it, unless the PC's clock was ahead then.
+    /// Null when the page does not say: totals an older proxy made, or an older proxy (the 0.8.0 beta's has no such line).
     /// </summary>
     public DateTimeOffset? TotalsSince { get; init; }
 
