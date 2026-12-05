@@ -21,8 +21,10 @@
 #   which ship together and are not tracked: the notices quote the modules' copyright lines
 #   word for word, e-mail addresses included, which the repository's personal-data check
 #   refuses. SHA256SUMS pins both files' hashes instead. With -Update, or when one is
-#   missing, it writes snowflake\SHA256SUMS and snowflake\LICENSE-snowflake.txt (the Tor
-#   Project's licence for the proxy library); otherwise both must match what is there.
+#   missing, it writes snowflake\SHA256SUMS, snowflake\LICENSE-snowflake.txt (the Tor
+#   Project's licence for the proxy library) and snowflake\SOURCES.sha256 (one hash of the
+#   sources the exe is built from, which a unit test compares with the sources in the
+#   repository, #75); otherwise all three must match what is there.
 #   -Check never writes them: a missing one fails the run before anything is downloaded or
 #   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
 #   cannot be used with -Update. Runs go vet and the unit tests unless -NoTest.
@@ -66,6 +68,7 @@ $work = Join-Path $repo '.build\snowflake'
 $sumsPath = Join-Path $here 'SHA256SUMS'
 $noticesPath = Join-Path $here 'THIRD-PARTY-NOTICES.txt'
 $licencePath = Join-Path $here 'LICENSE-snowflake.txt'
+$sourcesPath = Join-Path $here 'SOURCES.sha256'
 
 $id = [Security.Principal.WindowsIdentity]::GetCurrent()
 $elevated = ([Security.Principal.WindowsPrincipal]$id).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -74,7 +77,7 @@ if ($elevated -and $env:GITHUB_ACTIONS -ne 'true') {
 }
 
 if ($Check) {
-    foreach ($p in $sumsPath, $licencePath) {
+    foreach ($p in $sumsPath, $licencePath, $sourcesPath) {
         if (-not (Test-Path -LiteralPath $p -PathType Leaf)) {
             throw "snowflake\$(Split-Path -Leaf $p) is missing. -Check (the default on GitHub Actions) only compares and never writes it; run with -Update to write it."
         }
@@ -183,6 +186,23 @@ function Read-NoticeText([string]$Path) {
     ($t.TrimEnd("`n") -split "`n") -join "`r`n"
 }
 
+# One SHA-256 over the files that make the exe (#75): host's own .go files other than tests, go.mod
+# and go.sum, in ordinal order of name; for each, its name, a line end, its text with CR LF read as
+# LF, and a NUL, all as UTF-8. SnowflakeSourcesPinTests works it out the same way, so a change to the
+# sources without a rebuild and a new pin fails every local check.
+function Get-SourcesSha256([string]$Dir) {
+    $names = [string[]]@(Get-ChildItem -LiteralPath $Dir -File | ForEach-Object { $_.Name } |
+        Where-Object { ($_.EndsWith('.go', [StringComparison]::Ordinal) -and -not $_.EndsWith('_test.go', [StringComparison]::Ordinal)) -or $_ -ceq 'go.mod' -or $_ -ceq 'go.sum' })
+    [Array]::Sort($names, [StringComparer]::Ordinal)
+    $sb = New-Object Text.StringBuilder
+    foreach ($n in $names) {
+        $t = [IO.File]::ReadAllText((Join-Path $Dir $n), [Text.Encoding]::UTF8).Replace("`r`n", "`n")
+        [void]$sb.Append($n).Append("`n").Append($t).Append([char]0)
+    }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    try { -join ($sha.ComputeHash((New-Object Text.UTF8Encoding($false)).GetBytes($sb.ToString())) | ForEach-Object { $_.ToString('x2') }) } finally { $sha.Dispose() }
+}
+
 # The module cache's folder for a module path or version: capitals become ! and the letter.
 function ConvertTo-ModCachePath([string]$s) {
     [regex]::Replace($s, '[A-Z]', { param($m) '!' + $m.Value.ToLowerInvariant() })
@@ -277,6 +297,7 @@ try {
     Write-Host "Notices: $hn ($($noticesBytes.Length) bytes)"
     Set-PinnedText $sumsPath "$ha  $ExeName`n$hn  THIRD-PARTY-NOTICES.txt`n" "The build's SHA-256s ($ha, $hn)"
     Set-PinnedText $licencePath $n.Licence "The proxy library's licence"
+    Set-PinnedText $sourcesPath "$(Get-SourcesSha256 $hostDir)  host`n" "The hash of the sources in snowflake\host"
     [IO.File]::WriteAllBytes($noticesPath, $noticesBytes)
     Copy-Item -LiteralPath $a -Destination (Join-Path $here $ExeName) -Force
     Write-Host "Wrote snowflake\$ExeName ($la bytes) and snowflake\THIRD-PARTY-NOTICES.txt."

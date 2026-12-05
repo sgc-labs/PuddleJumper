@@ -74,6 +74,7 @@ obj/
 # the soak harness's launcher (issue #10); its results go wherever -Out says, never here
 !/snowflake/soak.ps1
 !/snowflake/SHA256SUMS
+!/snowflake/SOURCES.sha256
 !/snowflake/LICENSE-snowflake.txt
 # a plain `go build` or `go test -c` in the source folder leaves programs there: never tracked
 /snowflake/host/*.exe

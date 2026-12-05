@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Security.Cryptography;
+using System.Text;
+
+namespace PuddleJumper.Core.Tests;
+
+/// <summary>
+/// The pinned proxy program was built from the sources in the repository (#75). snowflake\build.ps1 writes
+/// snowflake\SOURCES.sha256 beside SHA256SUMS: one hash over the files that make sgc-snowflake.exe. A change to
+/// them without a rebuild and a new pin fails here, in every local check, before GitHub's "Snowflake host"
+/// build would. The hash is worked out the same way in build.ps1 (Get-SourcesSha256).
+/// </summary>
+public sealed class SnowflakeSourcesPinTests
+{
+    [Fact]
+    public void ThePinnedProgramWasBuiltFromTheseSources()
+    {
+        string folder = Path.Combine(RepoRoot.Path, "snowflake");
+        string pinned = File.ReadAllText(Path.Combine(folder, "SOURCES.sha256")).Trim();
+        string now = SourcesSha256(Path.Combine(folder, "host")) + "  host";
+        Assert.True(pinned == now,
+            "snowflake\\host changed after sgc-snowflake.exe was pinned. Run snowflake\\build.ps1 -Update, then commit " +
+            "snowflake\\SHA256SUMS and snowflake\\SOURCES.sha256, and put the new hash in SnowflakeOperations.PinnedExeSha256 " +
+            $"and in the tests that name it. Pinned: {pinned}. Now: {now}.");
+    }
+
+    [Fact]
+    public void TheHashTakesInOnlyWhatMakesTheProgram()
+    {
+        using TestFolder dir = new();
+        File.WriteAllText(dir.Combine("main.go"), "package main\n");
+        File.WriteAllText(dir.Combine("go.mod"), "module x\n");
+        string before = SourcesSha256(dir.Path);
+
+        // a test file, a subfolder (test tools) and other files are not part of the program
+        File.WriteAllText(dir.Combine("main_test.go"), "package main\n");
+        File.WriteAllText(dir.Combine("UPSTREAM.txt"), "notes\n");
+        Directory.CreateDirectory(dir.Combine("soak"));
+        File.WriteAllText(dir.Combine("soak", "main.go"), "package main\n");
+        Assert.Equal(before, SourcesSha256(dir.Path));
+
+        // Windows line ends read the same as the repository's
+        File.WriteAllText(dir.Combine("main.go"), "package main\r\n");
+        Assert.Equal(before, SourcesSha256(dir.Path));
+
+        // a change to the program's own files is seen
+        File.WriteAllText(dir.Combine("main.go"), "package main // changed\n");
+        Assert.NotEqual(before, SourcesSha256(dir.Path));
+        File.WriteAllText(dir.Combine("main.go"), "package main\n");
+        File.WriteAllText(dir.Combine("go.sum"), "x v1 h1:\n");
+        Assert.NotEqual(before, SourcesSha256(dir.Path));
+    }
+
+    /// <summary>
+    /// SHA-256, in lower-case hex, of the UTF-8 text made of each file in turn: its name, a line end, its text with
+    /// CR LF read as LF, and a NUL. The files are the folder's own .go files other than tests, go.mod and go.sum, in
+    /// ordinal order of name. build.ps1's Get-SourcesSha256 must give the same answer.
+    /// </summary>
+    internal static string SourcesSha256(string hostFolder)
+    {
+        IEnumerable<string> names = Directory.EnumerateFiles(hostFolder)
+            .Select(f => Path.GetFileName(f))
+            .Where(n => (n.EndsWith(".go", StringComparison.Ordinal) && !n.EndsWith("_test.go", StringComparison.Ordinal)) || n is "go.mod" or "go.sum")
+            .Order(StringComparer.Ordinal);
+        StringBuilder all = new();
+        foreach (string name in names)
+        {
+            all.Append(name).Append('\n')
+               .Append(File.ReadAllText(Path.Combine(hostFolder, name), Encoding.UTF8).Replace("\r\n", "\n", StringComparison.Ordinal))
+               .Append('\0');
+        }
+        return Convert.ToHexStringLower(SHA256.HashData(new UTF8Encoding(false).GetBytes(all.ToString())));
+    }
+}
