@@ -49,6 +49,8 @@
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
     <!-- asInvoker, Windows 10 and 11, and per-monitor DPI awareness (#27; the one file src\app.manifest of the shared library, shared with Chappa'ai and MALP, sgc-labs/Chappaai#195): the SDK's default manifest declares none, which makes WPF system-DPI aware only -->
     <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
+    <!-- The runtime does not read DOTNET_STARTUP_HOOKS for this program (the helper has the same line, Sgc.Elevated.props). The installer's own hooks no longer start it (PjPack), but a start with administrator rights by the person, or by a program of theirs, could still name one. The profiler and DOTNET_GCPath variables are not closed by this (sgc-labs/PuddleJumper#57). -->
+    <StartupHookSupport>false</StartupHookSupport>
   </PropertyGroup>
 
   <!-- what an installer ships, made by `dotnet publish -c Release -p:ReleasePublish=true` (docs\packaging-puddle-jumper.md); a plain build is not affected -->

@@ -73,6 +73,29 @@ public sealed class WindowsInstallerTables : IMsiEditor
     }
 
     /// <inheritdoc />
+    public void Delete(string table, string keyColumn, string key)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(keyColumn);
+        ArgumentNullException.ThrowIfNull(key);
+        if (table.Length == 0 || keyColumn.Length == 0 || key.Length == 0 || !table.All(char.IsAsciiLetterOrDigit) || !keyColumn.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') || !key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) { throw new ArgumentException("A table, column or key that is not plain."); }
+        object? view = null;
+        try
+        {
+            view = Call(_database, "OpenView", $"DELETE FROM `{table}` WHERE `{keyColumn}` = '{key}'");
+            _ = Call(view, "Execute");
+        }
+        finally
+        {
+            if (view is not null)
+            {
+                _ = Call(view, "Close");
+                _ = Marshal.FinalReleaseComObject(view);
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public void Commit() => _ = Call(_database, "Commit");
 
     /// <inheritdoc />

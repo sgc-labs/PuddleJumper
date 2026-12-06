@@ -10,6 +10,9 @@ public interface IMsiEditor : IMsiTables
     /// <summary>Adds one row to a table: the named columns and their values (text or a whole number). Fails when a row with that key is already there.</summary>
     void Insert(string table, params (string Column, object Value)[] row);
 
+    /// <summary>Takes out the rows of a table whose <paramref name="keyColumn"/> is exactly <paramref name="key"/> (none is not a failure). The names are plain: letters, digits and underscores.</summary>
+    void Delete(string table, string keyColumn, string key);
+
     /// <summary>Writes every change made since the MSI was opened.</summary>
     void Commit();
 }
@@ -19,6 +22,8 @@ public interface IMsiEditor : IMsiTables
 /// removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no impersonation), can never
 /// fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete removal and never for an
 /// upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles).
+/// The same step takes out vpk's own install and uninstall hooks (<see cref="HookActions"/>, sgc-labs/PuddleJumper#57): they only start the app with
+/// the person's rights and environment, and the app does nothing in them, so nothing starts the managed app from the MSI any more.
 /// </summary>
 public static class UninstallRemoval
 {
@@ -40,7 +45,14 @@ public static class UninstallRemoval
     /// </summary>
     public const string Condition = "REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE";
 
-    /// <summary>Where it goes in InstallExecuteSequence: after InstallInitialize and before the app's own uninstall hook (3498, 3499) and RemoveFiles (3500).</summary>
+    /// <summary>
+    /// vpk's install and uninstall hooks, each a custom action that sets its data (<c>[INSTALLFOLDER]"[RustMainExeFileName]"[RustAppVersion]</c>) and one that runs Velopack's DLL, which starts
+    /// the main program with the version (sgc-labs/PuddleJumper#57). Read from the 0.8.0 MSI: the install pair at 4003 and 4004 on <c>NOT REMOVE</c>, the uninstall pair at 3498 and 3499 on <c>REMOVE="ALL"</c>.
+    /// The program ends at once in them (<c>InstallHooks</c>), and the shortcuts, the record in Windows' list of apps and the markers come from the MSI's own tables, so nothing is lost by taking them out.
+    /// </summary>
+    public static IReadOnlyList<string> HookActions { get; } = ["SetInstallHookData", "InstallHookDeferred", "SetUninstallHookData", "UninstallHookDeferred"];
+
+    /// <summary>Where it goes in InstallExecuteSequence: after InstallInitialize and before RemoveFiles (3500), where vpk's own uninstall hook (3498, 3499) used to be.</summary>
     public const int Sequence = 3450;
 
     private const string HelperPath = @"current\" + PackFacts.HelperExe;
@@ -88,6 +100,15 @@ public static class UninstallRemoval
             msi.Insert("InstallExecuteSequence", ("Action", ActionName), ("Condition", Condition), ("Sequence", Sequence));
             changed = true;
         }
+        foreach (string hook in HookActions)
+        {
+            if (actions.Any(a => a[0] == hook) || sequence.Any(q => q[0] == hook))
+            {
+                msi.Delete("CustomAction", "Action", hook);
+                msi.Delete("InstallExecuteSequence", "Action", hook);
+                changed = true;
+            }
+        }
         if (changed) { msi.Commit(); }
         return changed;
     }
@@ -134,6 +155,10 @@ public static class UninstallRemoval
             {
                 problems.Add($"{ActionName} is at sequence '{placed[2]}', not {Sequence}, between InstallInitialize and RemoveFiles{(room is null ? string.Empty : " (" + room + ")")}.");
             }
+        }
+        foreach (string hook in HookActions.Where(h => actions.Any(a => a[0] == h) || sequence.Any(q => q[0] == h)))
+        {
+            problems.Add($"{hook} is still in the MSI: vpk's hook would start the program with administrator rights and the person's own environment when the installer is run that way (sgc-labs/PuddleJumper#57).");
         }
         foreach (string[] other in actions.Where(a => a[0] != ActionName && keys.Contains(a[2], StringComparer.Ordinal)))
         {

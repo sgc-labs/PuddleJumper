@@ -507,8 +507,11 @@ internal sealed class FakeMsi : IMsiEditor
             .Add("Property", ("Property", InstallerArt.ConclusionProperty), ("Value", art.Conclusion));
         msi.Add("CustomAction", ("Action", "SetQuietDefaultInstallFolder"), ("Type", "51"), ("Target", "[ProgramFiles64Folder][ApplicationFolderName]"));
         msi.Add("CustomAction", ("Action", "SetInstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
-        msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Type", "51"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
+        msi.Add("CustomAction", ("Action", "InstallHookDeferred"), ("Type", "1089"), ("Source", "RustDll"), ("Target", "InstallHookDeferred"));
+        msi.Add("CustomAction", ("Action", "SetUninstallHookData"), ("Type", "51"), ("Source", "UninstallHookDeferred"), ("Target", "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]"));
         msi.Add("CustomAction", ("Action", "UninstallHookDeferred"), ("Type", "1089"), ("Source", "RustDll"), ("Target", "UninstallHookDeferred"));
+        msi.Add("CustomAction", ("Action", "SetRustCleanupData"), ("Type", "51"), ("Source", "RustCleanup"), ("Target", "[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]"));
+        msi.Add("CustomAction", ("Action", "RustCleanup"), ("Type", "3137"), ("Source", "RustDll"), ("Target", "CleanupDeferred"));
         msi.Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "TARGETDIR"), ("DefaultDir", "b5gpjc8a|Puddle Jumper"));
         msi.Add("Directory", ("Directory", "dCurrent"), ("Directory_Parent", "INSTALLFOLDER"), ("DefaultDir", "current"));
         msi.Add("Directory", ("Directory", "dSnow"), ("Directory_Parent", "dCurrent"), ("DefaultDir", "7joijpop|snowflake"));
@@ -535,7 +538,15 @@ internal sealed class FakeMsi : IMsiEditor
             msi.Add("Registry", ("Registry", "reg" + name), ("Root", "-1"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper"), ("Name", name), ("Value", value), ("Component_", "ArpRegistration"));
         }
         msi.Add("Upgrade", ("UpgradeCode", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}"), ("VersionMax", version + ".0"), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
-        msi.Add("InstallExecuteSequence", ("Action", "UninstallHookDeferred"), ("Condition", "(REMOVE=\"ALL\")"), ("Sequence", "3499"));
+        // vpk's hooks and clean-up, with the conditions and numbers of the 0.8.0 MSI (read on 6 Dec 2026)
+        foreach ((string action, string condition, string number) in new[]
+        {
+            ("SetUninstallHookData", "(REMOVE=\"ALL\")", "3498"), ("UninstallHookDeferred", "(REMOVE=\"ALL\")", "3499"), ("SetRustCleanupData", "(REMOVE=\"ALL\")", "3598"), ("RustCleanup", "(REMOVE=\"ALL\")", "3599"),
+            ("SetInstallHookData", "NOT REMOVE", "4003"), ("InstallHookDeferred", "NOT REMOVE", "4004"),
+        })
+        {
+            msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
+        }
         msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty), ("Sequence", "1401"));
         foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
         {
@@ -586,6 +597,11 @@ internal sealed class FakeMsi : IMsiEditor
             throw new InvalidOperationException("A row with that key is already there.");   // as Windows Installer's own table refuses a second row with the same key
         }
         _ = Add(table, [.. row.Select(c => (c.Column, made[c.Column]))]);
+    }
+
+    public void Delete(string table, string keyColumn, string key)
+    {
+        if (_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)) { _ = rows.RemoveAll(r => r.GetValueOrDefault(keyColumn) == key); }
     }
 
     public void Commit()
@@ -645,7 +661,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(result.Report, l => l.Contains("[ProgramFiles64Folder][ApplicationFolderName]", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
         Assert.Contains(@"  current\PuddleJumper.Elevated.exe", result.Report);   // the helper is beside the app, in the folder the app starts it from
         Assert.Contains(@"  current\snowflake\sgc-snowflake.exe", result.Report);   // and the proxy program where the setup looks for it
-        Assert.Contains(result.Report, l => l.Contains("so that hook runs on an upgrade too", StringComparison.Ordinal));   // why the hook may not remove the proxy
+        Assert.Contains(result.Report, l => l.Contains("A newer MSI replaces an older one: yes", StringComparison.Ordinal));   // why the removal action has the condition it has
         Assert.Contains(result.Report, l => l.Contains("EstimatedSize = 11719 KB", StringComparison.Ordinal));   // the size Windows' list of apps shows (#49)
     }
 
@@ -710,19 +726,34 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AHookThatStartsAnythingButTheMainProgramIsAProblem()
+    public void AnMsiThatNamesAnotherMainProgramIsAProblem()
     {
-        FakeMsi msi = FakeMsi.Real().Set("CustomAction", "Action", "SetUninstallHookData", "Target", "[INSTALLFOLDER]current\\PuddleJumper.Elevated.exe");
-        Assert.Contains(Problems(Release("hook"), msi), p => p.Contains("SetUninstallHookData", StringComparison.Ordinal) && p.Contains("never start the helper", StringComparison.Ordinal));
         FakeMsi other = FakeMsi.Real().Set("Property", "Property", "RustMainExeFileName", "Value", "PuddleJumper.Elevated.exe");
         Assert.Contains(Problems(Release("hook2"), other), p => p.Contains("PuddleJumper.Elevated.exe", StringComparison.Ordinal));
     }
 
-    [Fact]
-    public void AnUninstallHookThatRunsOnSomethingOtherThanARemovalIsAProblemBecauseTheDesignAssumesWhenItRuns()
+    [Theory]
+    [InlineData("SetInstallHookData")]
+    [InlineData("InstallHookDeferred")]
+    [InlineData("SetUninstallHookData")]
+    [InlineData("UninstallHookDeferred")]
+    public void AnMsiThatStillHasOneOfVpksHooksIsAProblemBecauseItStartsTheAppWithTheRightsAndEnvironmentOfWhoeverRunsTheInstaller(string hook)
     {
-        FakeMsi msi = FakeMsi.Real().Set("InstallExecuteSequence", "Action", "UninstallHookDeferred", "Condition", "NOT REMOVE");
-        Assert.Contains(Problems(Release("when"), msi), p => p.Contains("uninstall hook runs on", StringComparison.Ordinal));
+        // as vpk makes it (sgc-labs/PuddleJumper#57), and with the action in only one of the two tables
+        Assert.Contains(Problems(Release("hook-" + hook), FakeMsi.AsVpkMakesIt()), p => p.Contains(hook + " is still in the MSI", StringComparison.Ordinal));
+        FakeMsi onlyRow = FakeMsi.Real().Add("InstallExecuteSequence", ("Action", hook), ("Condition", "NOT REMOVE"), ("Sequence", "4010"));
+        Assert.Contains(Problems(Release("hook-seq-" + hook), onlyRow), p => p.Contains(hook + " is still in the MSI", StringComparison.Ordinal));
+        FakeMsi onlyAction = FakeMsi.Real().Add("CustomAction", ("Action", hook), ("Type", "1089"), ("Source", "RustDll"), ("Target", hook));
+        Assert.Contains(Problems(Release("hook-act-" + hook), onlyAction), p => p.Contains(hook + " is still in the MSI", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheReleaseAsPjPackLeavesItHasNoneOfVpksHooksAndTheReportSaysSoAndSaysWhenVelopacksCleanUpRuns()
+    {
+        Inspection look = ReleaseInspector.Inspect(Release("nohooks"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Assert.Empty(look.Problems);
+        Assert.Contains(look.Report, l => l.Contains("hooks, which only start the app, are not in the MSI", StringComparison.Ordinal));
+        Assert.Contains(look.Report, l => l.Contains("RustCleanup runs when: (REMOVE=\"ALL\")", StringComparison.Ordinal));   // reported, not judged: the virtual machine says whether an upgrade loses the support log
     }
 
     [Fact]

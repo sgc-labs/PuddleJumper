@@ -331,7 +331,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal("false", p["PublishReadyToRun"]);
         Assert.Equal("none", p["DebugType"], ignoreCase: true);
         Assert.Equal("AppLocal", p["AppHostDotNetSearch"]);
-        if (project.Contains("Elevated", StringComparison.Ordinal)) { Assert.Equal("false", p["StartupHookSupport"]); }
+        Assert.Equal("false", p["StartupHookSupport"]);   // neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57)
     }
 
     [Theory]

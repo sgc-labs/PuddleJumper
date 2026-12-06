@@ -33,7 +33,7 @@ public sealed class PjUninstallRemovalTests : IDisposable
         Assert.Equal(3154, UninstallRemoval.ActionType);
         Assert.Equal(Sgc.Core.ElevatedUninstallJob.Argument, UninstallRemoval.ActionTarget);   // what PjPack puts in the MSI is what the helper accepts
         Assert.Equal("REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", UninstallRemoval.Condition);
-        // after InstallInitialize (1500), before the app's own hook (3498, 3499) and RemoveFiles (3500) and InstallFiles (4000), as vpk's own sequence has them
+        // after InstallInitialize (1500), before RemoveFiles (3500) and InstallFiles (4000), where vpk's own uninstall hook (3498, 3499) used to be
         Assert.InRange(UninstallRemoval.Sequence, 1501, 3497);
     }
 
@@ -50,6 +50,38 @@ public sealed class PjUninstallRemovalTests : IDisposable
         string[] placed = msi.Rows("InstallExecuteSequence", "Action", "Condition", "Sequence").Single(r => r[0] == UninstallRemoval.ActionName);
         Assert.Equal([UninstallRemoval.ActionName, "REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", "3450"], placed);
         Assert.Empty(Problems(msi));
+    }
+
+    [Fact]
+    public void ItTakesVpksInstallAndUninstallHooksOutInTheSameCommitAndLeavesTheCleanUpAndEverythingElse()
+    {
+        FakeMsi msi = FakeMsi.AsVpkMakesIt();
+        string[] hooks = ["SetInstallHookData", "InstallHookDeferred", "SetUninstallHookData", "UninstallHookDeferred"];
+        Assert.Equal(hooks, UninstallRemoval.HookActions);
+        Assert.All(hooks, h => Assert.Contains(h, msi.Rows("CustomAction", "Action").Select(r => r[0])));
+        Assert.All(hooks, h => Assert.Contains(h, msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0])));
+        string[] others = [.. msi.Rows("CustomAction", "Action").Select(r => r[0]).Except(hooks)];
+        string[] othersInSequence = [.. msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]).Except(hooks)];
+        Assert.True(UninstallRemoval.Apply(msi));
+        Assert.Equal(1, msi.Commits);
+        Assert.All(hooks, h => Assert.DoesNotContain(h, msi.Rows("CustomAction", "Action").Select(r => r[0])));
+        Assert.All(hooks, h => Assert.DoesNotContain(h, msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0])));
+        Assert.Equal([.. others, UninstallRemoval.ActionName], msi.Rows("CustomAction", "Action").Select(r => r[0]));   // the clean-up, the folder, the rest stay (and the one action is added)
+        Assert.Equal(othersInSequence.Length + 1, msi.Rows("InstallExecuteSequence", "Action").Count);
+        Assert.Contains("RustCleanup", msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]));
+        Assert.Empty(Problems(msi));
+    }
+
+    [Fact]
+    public void AnMsiThatHasTheRemovalActionButStillHasTheHooksIsChangedOnceAndAHookIsAProblemUntilThen()
+    {
+        FakeMsi msi = FakeMsi.AsVpkMakesIt();
+        msi.Insert("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType), ("Source", HelperKey(msi)), ("Target", UninstallRemoval.ActionTarget));
+        msi.Insert("InstallExecuteSequence", ("Action", UninstallRemoval.ActionName), ("Condition", UninstallRemoval.Condition), ("Sequence", UninstallRemoval.Sequence));
+        Assert.Equal(4, Problems(msi).Count(p => p.Contains("is still in the MSI", StringComparison.Ordinal)));
+        Assert.True(UninstallRemoval.Apply(msi));
+        Assert.Empty(Problems(msi));
+        Assert.False(UninstallRemoval.Apply(msi));
     }
 
     [Fact]
@@ -246,6 +278,9 @@ public sealed class PjUninstallRemovalTests : IDisposable
             Assert.Equal(["3154", "--remove-for-uninstall"], [action[1], action[3]]);
             Assert.Equal(["PjRemoveSharingOnUninstall", "REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE", "3450"], after.Rows("InstallExecuteSequence", "Action", "Condition", "Sequence").Single(r => r[0] == UninstallRemoval.ActionName));
             Assert.EndsWith(@"current\PuddleJumper.Elevated.exe", ReleaseInspector.FileKeys(after).Single(f => f.Key == action[2]).Path, StringComparison.Ordinal);
+            Assert.Empty(after.Rows("CustomAction", "Action").Select(r => r[0]).Intersect(UninstallRemoval.HookActions));   // Windows Installer took vpk's hooks out of both tables
+            Assert.Empty(after.Rows("InstallExecuteSequence", "Action").Select(r => r[0]).Intersect(UninstallRemoval.HookActions));
+            Assert.Contains("RustCleanup", after.Rows("InstallExecuteSequence", "Action").Select(r => r[0]));   // and left the clean-up (a virtual machine decides about it)
         }
         Assert.False(UninstallRemoval.PatchFile(copy, p => new WindowsInstallerTables(p, write: true), p => new WindowsInstallerTables(p)));   // a second run finds it and changes nothing
         Assert.Equal(before, Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(original))));

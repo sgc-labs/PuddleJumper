@@ -107,18 +107,12 @@ public static class ReleaseInspector
         Expect(P("ALLUSERS") == "1", "The MSI is not a per-machine installer (ALLUSERS is not 1): it would install in the person's profile, where the helper refuses to run.", problems);
         Expect(P("ProductVersion").StartsWith(version + ".", StringComparison.Ordinal) || P("ProductVersion") == version, $"The MSI's version is '{P("ProductVersion")}', not {version}.", problems);
         Expect(P("ApplicationFolderName") == PackFacts.PackId, $"The MSI's folder name is '{P("ApplicationFolderName")}', not {PackFacts.PackId}.", problems);
-        Expect(P("RustMainExeFileName") == PackFacts.MainExe, $"The MSI runs '{P("RustMainExeFileName")}' when it installs and uninstalls, not {PackFacts.MainExe}.", problems);
+        Expect(P("RustMainExeFileName") == PackFacts.MainExe, $"The MSI names '{P("RustMainExeFileName")}' as the main program, not {PackFacts.MainExe}.", problems);
 
         string[][] actions = [.. msi.Rows("CustomAction", "Action", "Target")];
         string? quiet = actions.FirstOrDefault(a => a[0] == "SetQuietDefaultInstallFolder")?[1];
         report.Add($"Where it installs when no one picks a folder: {quiet}  (that is C:\\Program Files\\{P("ApplicationFolderName")} on a 64-bit PC)");
         Expect(quiet == "[ProgramFiles64Folder][ApplicationFolderName]", $"The MSI's own choice of folder is '{quiet}', not Program Files.", problems);
-        foreach (string hook in new[] { "SetInstallHookData", "SetUninstallHookData" })
-        {
-            string? target = actions.FirstOrDefault(a => a[0] == hook)?[1];
-            report.Add($"  {hook}: {target}");
-            Expect(target == "[INSTALLFOLDER]\"[RustMainExeFileName]\"[RustAppVersion]", $"{hook} does something other than start the main program with the version ('{target}'): the hooks must never start the helper.", problems);
-        }
 
         IReadOnlyList<string> files = FilePaths(msi);
         report.Add("Where the files go (under the install folder):");
@@ -146,12 +140,23 @@ public static class ReleaseInspector
 
         string[][] upgrade = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMax", "ActionProperty")];
         string[][] sequence = [.. msi.Rows("InstallExecuteSequence", "Action", "Condition")];
-        string? uninstallCondition = sequence.FirstOrDefault(s => s[0] == "UninstallHookDeferred")?[1];
         bool replaces = upgrade.Length > 0 && sequence.Any(s => s[0] == "RemoveExistingProducts");
-        report.Add($"The old version's uninstall hook runs when: {uninstallCondition}. A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first, so that hook runs on an upgrade too)" : "no")}.");
+        report.Add($"A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first)" : "no")}.");
         Expect(upgrade.Any(u => string.Equals(u[0], PackFacts.UpgradeCode, StringComparison.OrdinalIgnoreCase)),
             $"The MSI's upgrade code is not {PackFacts.UpgradeCode}: the app's own \"Remove Puddle Jumper\" button finds its package by that code.", problems);
-        Expect(uninstallCondition == "(REMOVE=\"ALL\")", $"The uninstall hook runs on '{uninstallCondition}', which is not what the design assumed.", problems);
+
+        // Nothing in the MSI starts the managed app (sgc-labs/PuddleJumper#57): vpk's install and uninstall hooks would start it with the rights and the environment of whoever runs the installer.
+        // The check is UninstallRemoval.Problems, below; here only what was found.
+        string[][] hooks = [.. actions.Where(a => UninstallRemoval.HookActions.Contains(a[0], StringComparer.Ordinal))];
+        report.Add(hooks.Length == 0
+            ? "vpk's install and uninstall hooks, which only start the app, are not in the MSI: installing, upgrading or removing starts no copy of the app with the rights and the environment of whoever runs the installer."
+            : $"vpk's hooks are still in it: {string.Join(", ", hooks.Select(h => h[0]))}.");
+        string? cleanup = sequence.FirstOrDefault(s => s[0] == "RustCleanup")?[1];
+        if (cleanup is not null)
+        {
+            // Velopack's own clean-up at removal, run by its library as the system. What it deletes has not been read; sgc-labs/PuddleJumper#57 decides in a virtual machine whether an upgrade loses the support log.
+            report.Add($"Velopack's RustCleanup runs when: {cleanup}. A newer MSI replaces an older one by removing it first, so this runs on an upgrade unless the condition says otherwise.");
+        }
 
         // The removal of the proxy when Windows removes the app (issue sgc-labs/Chappaai#222): the one custom action PjPack adds after vpk has made the MSI.
         IReadOnlyList<string> removal = UninstallRemoval.Problems(msi);
