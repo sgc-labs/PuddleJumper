@@ -413,7 +413,7 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (25, 32),
+        ["Remove sharing"] = (28, 32),
         ["Remove Puddle Jumper (package)"] = (34, 42),
         ["Remove Puddle Jumper (installed apps)"] = (44, 40),
         ["Delete the logs (button)"] = (31, 21),

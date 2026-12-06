@@ -247,6 +247,9 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Keep it", remove.No);
         Assert.Contains("disconnected", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
+        // #12: the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
+        Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
+        Assert.StartsWith("Puddle Jumper stays on this PC", remove.More, StringComparison.Ordinal);
         Assert.Contains("removed for Chappa'ai too", remove.More, StringComparison.Ordinal);
         Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
@@ -270,7 +273,6 @@ public sealed class ConfirmWindowTests
         }
         // #12: the line names what is deleted instead of saying "not yours" (the removal deletes the service, its record of what happens, its speed limit
         // and its own folder, SnowflakeRemove, and the app's own install folder: nothing of the person's)
-        Assert.Contains("its program, settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
 
         ConfirmCopy logs = ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere);
         Assert.Equal("Delete the logs?", logs.Question);

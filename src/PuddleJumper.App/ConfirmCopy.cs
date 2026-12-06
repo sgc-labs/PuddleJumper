@@ -44,7 +44,7 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// <summary>Remove sharing but keep the app (Settings, Remove sharing but keep the app).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
-        "Anyone using it is disconnected, and its program, settings, logs and totals are deleted.",
+        "Anyone using it is disconnected, and the sharing program and its settings, logs and totals are deleted.",
         "Puddle Jumper stays on this PC. If the Chappa'ai app set this up, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it");
