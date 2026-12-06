@@ -25,7 +25,8 @@
 # 2. -Ps also runs tests\Test-Chappaai.ps1 (needed when a PowerShell file changed; only Chappa'ai's repository has it);
 # 3. smoke-runs each WPF app that has an exe: it must stay up for 6 seconds, then it is stopped
 #    (-NoSmoke skips this; a second copy of Puddle Jumper must exit by itself);
-# 4. -Push pushes main, then checks that every pushed commit is Verified on GitHub;
+# 4. -Push pushes main, then checks that every pushed commit is Verified on GitHub, clears away finished worktrees and puts any open issue missing from the
+#    roadmap board on it (tools\Add-IssuesToBoard.ps1, sgc-labs/sgc-shared#12; neither can fail the push);
 # 5. -Publish publishes Puddle Jumper as an installer will take it (docs\packaging-puddle-jumper.md) into
 #    .publish-check\ (git ignores it), checks the layout, runs the published app for 6 seconds and the
 #    published helper with a made-up DOTNET_ROOT, then deletes the folder. It needs snowflake\sgc-snowflake.exe
@@ -76,6 +77,12 @@ function Push-Main {
         $powershell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
         & $powershell -NoProfile -ExecutionPolicy Bypass -File $cleaner -Repo $repo 2>&1 | ForEach-Object { "      $_" }
     }
+    # the roadmap board has no workflow that adds new issues, so every open issue missing from it is put on it here (sgc-labs/sgc-shared#12); it never fails the push
+    $board = @((Join-Path $repo 'tools\Add-IssuesToBoard.ps1'), (Join-Path $repo 'lib\sgc-shared\tools\Add-IssuesToBoard.ps1')) | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if ($board) {
+        $powershell = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
+        & $powershell -NoProfile -ExecutionPolicy Bypass -File $board -Repo $repo 2>&1 | ForEach-Object { "      $_" }
+    }
 }
 # all of it but the push on a desktop of its own (tests\Run-Hidden.ps1, sgc-labs/Chappaai#280): the windows the tests and the smoke runs open do not flash on the screen or
 # take the keyboard. -Visible runs it in view.
@@ -105,6 +112,9 @@ $treeAtStart = Get-TreeState $repo
 $counts = ''
 $dotnet = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\dotnet\dotnet.exe'
 if (-not (Test-Path -LiteralPath $dotnet)) { throw "No user-level .NET SDK at $dotnet." }
+# the steps below read what dotnet prints ('Passed!', ' error CS1234', 'Test Run Aborted'), and dotnet prints in the PC's language: on a German
+# Windows it says 'Bestanden!'. Its own setting for the language of its messages keeps them English for this run and the programs it starts (sgc-shared#26)
+$env:DOTNET_CLI_UI_LANGUAGE = 'en-US'
 
 # 0. what GitHub's Build checks before it builds, with no network (sgc-labs/sgc-shared#27): each failed run there is paid for
 $windowsPs = Join-Path ([Environment]::SystemDirectory) 'WindowsPowerShell\v1.0\powershell.exe'
