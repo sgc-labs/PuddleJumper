@@ -40,7 +40,15 @@ public sealed class UnelevatedStartTests
     [InlineData(Limited, false, false, "CarryOn")]        // an administrator's own, limited half: the Start menu
     [InlineData(Limited, false, true, "CarryOn")]
     [InlineData(Full, false, false, "CarryOn")]           // not elevated is never a reason to restart
-    [InlineData(Limited, true, false, "CarryOn")]         // cannot be: a limited token is not elevated
+    [InlineData(Full, false, true, "CarryOn")]
+    [InlineData(Default, false, true, "CarryOn")]
+    [InlineData(Limited, true, false, "SayStillElevated")]   // cannot be (a limited token is not elevated), but elevated is never passed over in silence
+    [InlineData(Limited, true, true, "SayStillElevated")]
+    [InlineData(0, true, false, "SayStillElevated")]      // a type Windows does not have: no restart on a guess, and not silent
+    [InlineData(0, true, true, "SayStillElevated")]
+    [InlineData(4, true, false, "SayStillElevated")]
+    [InlineData(0, false, false, "CarryOn")]
+    [InlineData(4, false, true, "CarryOn")]
     public void DecisionFollowsTheTypeTheFlagAndTheMarker(int type, bool elevated, bool marker, string expected) =>
         Assert.Equal(expected, UnelevatedStart.Decide(type, elevated, marker).ToString());
 

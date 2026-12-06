@@ -77,7 +77,7 @@ internal static class UnelevatedStart
 
     /// <summary>
     /// What the person is told, once, when a copy that was already started again through the desktop's shell is still elevated (the desktop itself
-    /// runs with administrator rights). It gives no advice: opening the program
+    /// runs with administrator rights), or when the token is elevated with an elevation type other than 1 or 2. It gives no advice: opening the program
     /// from the Start menu would give it the same rights again.
     /// </summary>
     internal const string StillElevatedNote = "Puddle Jumper is running with administrator rights and could not start again without them.";
@@ -90,7 +90,7 @@ internal static class UnelevatedStart
         if (!elevated) { return StartDecision.CarryOn; }
         if (elevationType == TypeFull) { return markerPresent ? StartDecision.SayStillElevated : StartDecision.Restart; }   // a copy already restarted once never does it again
         if (elevationType == TypeDefault) { return StartDecision.CarryOn; }   // UAC off or the built-in Administrator: every program runs this way, nothing to restart into and nothing to advise
-        return StartDecision.CarryOn;
+        return StartDecision.SayStillElevated;   // elevated with any other type (3 is never elevated; 0 or 4 are not Windows' values): never silent, and no restart on a guess
     }
 
     /// <summary>The note the person is told once for <paramref name="outcome"/>, or null when there is nothing to say.</summary>
