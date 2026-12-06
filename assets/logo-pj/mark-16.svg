@@ -5,8 +5,8 @@
        ............WCW.
        .........LLWWW..
        ..........WWW...
-       .........WWWL...
-       .........E..L...
+       ..........EWL...
+       ............L...
        ................
        ................
        .BBP............
@@ -24,7 +24,7 @@
     <rect x="14" y="1" width="1" height="1"/>
     <rect x="11" y="2" width="3" height="1"/>
     <rect x="10" y="3" width="3" height="1"/>
-    <rect x="9" y="4" width="3" height="1"/>
+    <rect x="11" y="4" width="1" height="1"/>
   </g>
   <g fill="#24405E">
     <rect x="13" y="1" width="1" height="1"/>
@@ -35,7 +35,7 @@
     <rect x="12" y="5" width="1" height="1"/>
   </g>
   <g fill="#E76624">
-    <rect x="9" y="5" width="1" height="1"/>
+    <rect x="10" y="4" width="1" height="1"/>
   </g>
   <g fill="#338CED">
     <rect x="1" y="8" width="2" height="1"/>

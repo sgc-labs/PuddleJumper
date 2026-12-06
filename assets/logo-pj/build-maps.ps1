@@ -18,11 +18,11 @@
 #          in profile: a short nose; a dark canopy, a two pixel slit on the diagonal just behind the nose and ahead of the
 #          wing roots, with light on every side of it; a slim body; two wings at mid-body that run straight left and
 #          straight down (the large craft's 45 degree sweep, on the diagonal), each a slate leading edge (the left wing's
-#          top row, the lower wing's right column) with light behind it at the root, their tips well ahead of the glow;
+#          top row, the lower wing's right column) with light behind it at the root, their tips ahead of the glow;
 #          and a tail that runs on behind the wings to one orange pixel of engine glow. At 16 the canopy is one pixel, so
-#          that nose and canopy stand two light pixels clear of both wings; the tail ends on the diagonal as a one pixel
-#          wide stub (its last light pixel, on the left wing's side, is the one break in the mirror); and the lower wing
-#          stops level with the glow, so nothing hangs below the craft. Every pixel of the craft touches
+#          that nose and canopy stand two light pixels clear of both wings; the tail ends on the diagonal in the glow
+#          pixel, fully mirror-symmetric; and the lower wing's tip is the only pixel below the body, so no two
+#          stubs end on one row and the craft never reads as standing on feet. Every pixel of the craft touches
 #          another along an edge (Test-Joins below). At least four pixels of empty space lie between the craft and the
 #          ring (Test-Gap below prints them).
 # Every pixel the health dot's cut-out would touch is left empty at 16, 20 and 24 (Test-Cut below proves it).
@@ -38,8 +38,8 @@ $tray = @{
 |............WCW.|
 |.........LLWWW..|
 |..........WWW...|
-|.........WWWL...|
-|.........E..L...|
+|..........EWL...|
+|............L...|
 |................|
 |................|
 |.BBP............|
@@ -113,8 +113,8 @@ $tileArt = @{
 # The mono form, drawn by hand: the ring and the craft in one colour, the surface left out. It is the tray drawing's
 # outline with the changes Compare-Mono below lists: where the ring's wall steps only corner to corner, one pixel is
 # added so the ring is one piece joined along its edges (at 20 and 24 a pixel of the surface; at 16 a pixel just outside
-# the wall, which keeps its inside a clean slot); and at 16 the light pixel behind the lower wing's root is cut, so one
-# pixel of empty space runs between that wing and the body. The canopy is filled, not cut: the
+# the wall, which keeps its inside a clean slot). At 16 the outline needs no cut: each wing tip has one pixel of empty
+# space on its trailing side, one the mirror of the other. The canopy is filled, not cut: the
 # outline (short nose, wings, tail) carries the craft, and a small hole in the body would read as a porthole.
 $mono = @{
 16 = Read-Map @'
@@ -122,8 +122,8 @@ $mono = @{
 |............###.|
 |.........#####..|
 |..........###...|
-|.........##.#...|
-|.........#..#...|
+|..........###...|
+|............#...|
 |................|
 |................|
 |####............|
