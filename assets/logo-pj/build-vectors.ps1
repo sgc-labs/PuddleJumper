@@ -70,7 +70,7 @@ $svg = $head + "  <!-- 48 px: mark.svg with ring stroke 15, leading edges 10, tw
 Set-Content (Join-Path $Dir 'mark-48.svg') $svg -NoNewline
 
 # mark-mono.svg: one colour, no tile, no surface. The canopy is a hole, and a 4 unit line behind each leading edge and
-# across the tail (in front of the glow) are real cut-outs (a mask), so the craft keeps its parts; the ring is its ring.
+# across the tail (in front of the glow) are real cut-outs (a mask), so the craft keeps its parts; the ring is drawn as its wall only.
 $mask = "  <defs>`n    <mask id=`"cuts`" maskUnits=`"userSpaceOnUse`" x=`"0`" y=`"0`" width=`"256`" height=`"256`">`n      <rect width=`"256`" height=`"256`" fill=`"#fff`"/>`n" +
         "      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`" fill=`"#000`"><path d=`"$canopy`"/><path d=`"M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z`"/><rect x=`"-47`" y=`"-9`" width=`"3.5`" height=`"18`"/></g>`n    </mask>`n  </defs>`n"
 $svg = $head + "  <!-- Single colour (currentColor) for high contrast: the ring and the craft; the canopy, the line behind each leading edge and the line in front of the glow are real cut-outs (mask). -->`n" + $mask +
