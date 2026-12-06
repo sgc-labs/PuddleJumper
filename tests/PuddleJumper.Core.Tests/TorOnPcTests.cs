@@ -98,6 +98,17 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void AYesCoversOnlyWhatItsWarningSaid()
+    {
+        Assert.Equal(TorYes.Bridge, TorOnPc.YesTo(TorOnPc.BridgeWarning));
+        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.UnreadableWarning));      // never a yes to a bridge (sgc-labs/PuddleJumper#2)
+        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.FoundAfterAllWarning));
+        Assert.Equal(TorYes.None, TorOnPc.YesTo(TorOnPc.CouldNotCheckWarning));         // never a yes to Tor being here
+        Assert.Equal(TorYes.None, TorOnPc.YesTo(null));
+        Assert.Equal(TorYes.None, TorOnPc.YesTo("something else"));
+    }
+
+    [Fact]
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]
@@ -131,7 +142,7 @@ public sealed class TorOnPcTests
 
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
 
-    private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange, bool accepted = false)
+    private static async Task<(ElevatedResult Result, FakePc Pc)> SetUpAsync(Action<FakePc> arrange, bool accepted = false, bool notCheckedAccepted = false)
     {
         FakePc pc = new();
         arrange(pc);
@@ -142,6 +153,7 @@ public sealed class TorOnPcTests
             ["capGB"] = JsonSerializer.SerializeToElement(0), ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false),
         };
         if (accepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
+        if (notCheckedAccepted) { args["torNotCheckedAccepted"] = JsonSerializer.SerializeToElement(true); }
         ElevatedResult result = await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
         return (result, pc);
     }
@@ -197,6 +209,41 @@ public sealed class TorOnPcTests
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:Tor	orrc", "BridgeRelay 1")), accepted: true);
         Assert.True(r.Done);
         Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    [Theory]
+    [MemberData(nameof(TorFound))]
+    public async Task ASetupGoesAheadBesideAnyTorWhenTheBridgeWarningWasAccepted(string?[] torrcs, ElevatedWhy found)
+    {
+        Assert.True(ElevatedReasons.FoundTor(found));   // without the yes, each of these is refused (above)
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } }, accepted: true);
+        Assert.True(r.Done);
+        Assert.Equal("RUNNING", pc.ServiceState);
+    }
+
+    /// <summary>
+    /// A yes to Tor whose settings could not be read or fully checked covers only that: the helper reads with administrator rights and may read a torrc the app could not, and a bridge it then finds is
+    /// refused with its own kind, so the app asks about the bridge (sgc-labs/PuddleJumper#2: a yes given to an unknown is never taken as a yes to a known bridge).
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(TorFound))]
+    public async Task AYesToTorWhoseSettingsCouldNotBeReadCoversOnlyThatAndNeverABridge(string?[] torrcs, ElevatedWhy found)
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } }, notCheckedAccepted: true);
+        if (found == ElevatedWhy.TorBridgeFound)
+        {
+            Assert.False(r.Done);
+            Assert.True(r.Undone);
+            Assert.Equal(ElevatedWhy.TorBridgeFound, r.Why);
+            Assert.Null(pc.ServiceState);
+            Assert.Null(pc.FolderRoot);
+            Assert.Equal(EventSourceKind.None, pc.Source);
+        }
+        else
+        {
+            Assert.True(r.Done);
+            Assert.Equal("RUNNING", pc.ServiceState);
+        }
     }
 
     [Fact]

@@ -317,11 +317,11 @@ public partial class MainWindow : Window
         {
             if (await StopIfReplacedAsync()) { return; }   // nothing is started that the helper of this copy could not finish
             string? warning = await Task.Run(CheckTor, _closed);   // reads the registry and tor's settings: never on the window's thread
-            _torAccepted = false;
+            _torYes = TorYes.None;
             if (warning is not null)
             {
                 if (!AskYesNo(ConfirmCopy.TorOnThisPc(warning))) { Note(NothingChanged); return; }
-                _torAccepted = warning != TorOnPc.CouldNotCheckWarning;   // a yes to "cannot tell whether Tor is here" is never a yes to Tor being here (sgc-labs/PuddleJumper#2)
+                _torYes = TorOnPc.YesTo(warning);   // a yes to "cannot tell whether Tor is here" is never a yes to Tor being here, and a yes to settings that could not be read is never a yes to a bridge (sgc-labs/PuddleJumper#2)
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
             helper = Helper.Asked;
@@ -334,7 +334,7 @@ public partial class MainWindow : Window
                 catch (InvalidOperationException) { /* no progress window to wait for */ }
                 string found = await WarningForTorFound(outcome.Result.Why);
                 if (!AskYesNo(ConfirmCopy.TorOnThisPc(found))) { Note(NothingChanged); return; }
-                _torAccepted = true;
+                _torYes = TorOnPc.YesTo(found);
                 helper = Helper.Asked;
                 outcome = await RunSetUp(_closed);
                 helper = Helper.Answered;
@@ -443,7 +443,8 @@ public partial class MainWindow : Window
     internal const string AppName = "Puddle Jumper";
 
     /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained (the same ones <see cref="SetupNotice"/> tells the person).</summary>
-    internal static Dictionary<string, JsonElement> SetupArguments(string userSid, bool torWarningAccepted = false)
+    /// <remarks>The person's yes to a warning about Tor is passed on as what it covers (<see cref="TorYes"/>): <c>torWarningAccepted</c> for the bridge warning, <c>torNotCheckedAccepted</c> for Tor whose settings could not be checked, and nothing otherwise.</remarks>
+    internal static Dictionary<string, JsonElement> SetupArguments(string userSid, TorYes tor = TorYes.None)
     {
         Dictionary<string, JsonElement> args = new()
         {
@@ -453,24 +454,29 @@ public partial class MainWindow : Window
         ["capDay"] = JsonSerializer.SerializeToElement(SetupNotice.MonthStartsOnDay),
         ["pauseOnBattery"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnBattery),
         };
-        if (torWarningAccepted) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
+        if (tor == TorYes.Bridge) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
+        else if (tor == TorYes.NotChecked) { args["torNotCheckedAccepted"] = JsonSerializer.SerializeToElement(true); }
         return args;
     }
 
     private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(RealPc.UserSid(), _torAccepted), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(RealPc.UserSid(), _torYes), cancel);
     }
 
-    private bool _torAccepted;
+    private TorYes _torYes;
 
-    /// <summary>Whether the run now going out tells the helper the person saw the warning about Tor being here; a test reads it.</summary>
-    internal bool TorWarningAccepted => _torAccepted;
+    /// <summary>What the run now going out tells the helper the person said yes to about Tor being here; a test reads it.</summary>
+    internal TorYes TorYesPassedOn => _torYes;
 
-    /// <summary>True when the helper stopped for Tor that the person has not been warned about as being here (their yes was to a look that could not be made, or there was no question): the person is asked again.</summary>
+    /// <summary>
+    /// True when the helper stopped for Tor that the person's yes did not cover: their yes was to a look that could not be made, or there was no question, or it was to Tor whose settings could not be
+    /// checked and the helper found a bridge (sgc-labs/PuddleJumper#2). The person is asked again. A yes to the bridge warning covers any Tor, so it is never asked about again.
+    /// </summary>
     private bool FoundTorAfterAll(ElevatedOutcome outcome) =>
-        !_torAccepted && !outcome.Declined && !outcome.Result.Done && ElevatedReasons.FoundTor(outcome.Result.Why);
+        !outcome.Declined && !outcome.Result.Done && ElevatedReasons.FoundTor(outcome.Result.Why)
+        && (_torYes == TorYes.None || (_torYes == TorYes.NotChecked && outcome.Result.Why == ElevatedWhy.TorBridgeFound));
 
     /// <summary>
     /// The warning for the Tor the helper found, picked by the kind of its refusal (sgc-labs/sgc-shared#37): a bridge is named as the app's own look would have named it, and Tor whose settings could not be

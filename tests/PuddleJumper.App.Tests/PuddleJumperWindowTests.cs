@@ -585,39 +585,39 @@ public sealed class PuddleJumperWindowTests
         new(new ElevatedResult(false, ElevatedReasons.Say(why), Undone: true, why), Declined: false);
 
     /// <summary>The helper's refusals for Tor it found, and the warning the question asked again shows for each when the app's own look could not see this PC (sgc-labs/sgc-shared#37).</summary>
-    public static TheoryData<ElevatedWhy, string, int> TorFoundKinds() => new()
+    public static TheoryData<ElevatedWhy, string, int, TorYes> TorFoundKinds() => new()
     {
-        { ElevatedWhy.TorBridgeFound, TorOnPc.BridgeWarning, 1 },               // the bridge named, as the question would have if the check had worked; no second look
-        { ElevatedWhy.TorFoundNotChecked, TorOnPc.FoundAfterAllWarning, 1 },
-        { ElevatedWhy.TorBridgeNotConfirmed, TorOnPc.FoundAfterAllWarning, 2 },  // an older helper does not say what it found: the app looks again, and this look still cannot see
+        { ElevatedWhy.TorBridgeFound, TorOnPc.BridgeWarning, 1, TorYes.Bridge },               // the bridge named, as the question would have if the check had worked; no second look
+        { ElevatedWhy.TorFoundNotChecked, TorOnPc.FoundAfterAllWarning, 1, TorYes.NotChecked },
+        { ElevatedWhy.TorBridgeNotConfirmed, TorOnPc.FoundAfterAllWarning, 2, TorYes.NotChecked },  // an older helper does not say what it found: the app looks again, and this look still cannot see
     };
 
     [Theory]
     [MemberData(nameof(TorFoundKinds))]
-    public void AYesToNotBeingAbleToLookIsNotSentToTheHelperAsAYesToTorAndTheHelperFindingTorAsksAgain(ElevatedWhy why, string warning, int expectedLooks) => Sta.Run(() =>
+    public void AYesToNotBeingAbleToLookIsNotSentToTheHelperAsAYesToTorAndTheHelperFindingTorAsksAgain(ElevatedWhy why, string warning, int expectedLooks, TorYes secondYes) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<ConfirmCopy> asked = [];
-        List<bool> told = [];
-        bool secondYes = false;
+        List<TorYes> told = [];
+        bool yesAgain = false;
         int looks = 0;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => { looks++; return TorOnPc.CouldNotCheckWarning; }, ConfirmSetUp = () => true };
-        w.AskYesNo = t => { asked.Add(t); return asked.Count == 1 || secondYes; };
-        w.RunSetUp = _ => { told.Add(w.TorWarningAccepted); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(why) : Outcome(done: true)); };
+        w.AskYesNo = t => { asked.Add(t); return asked.Count == 1 || yesAgain; };
+        w.RunSetUp = _ => { told.Add(w.TorYesPassedOn); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(why) : Outcome(done: true)); };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
         Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmCopy.TorOnThisPc(warning)], asked);   // asked again, with what the helper found
         Assert.Equal(expectedLooks, looks);
-        Assert.Equal([false], told);                                                  // the yes to "cannot tell" was not passed on as a yes to Tor
+        Assert.Equal([TorYes.None], told);                                            // the yes to "cannot tell" was not passed on as a yes to Tor
         Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
         asked.Clear();
         told.Clear();
-        secondYes = true;
+        yesAgain = true;
         Click(w);
         Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
-        Assert.Equal([false, true], told);                                            // only the yes to the known Tor is passed on
+        Assert.Equal([TorYes.None, secondYes], told);                                 // only the yes to the known Tor is passed on, as what it was a yes to
         w.Close();
     });
 
@@ -673,7 +673,7 @@ public sealed class PuddleJumperWindowTests
         int asked = 0, runs = 0;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]), ConfirmSetUp = () => true };
         w.AskYesNo = _ => { asked++; return true; };
-        w.RunSetUp = _ => { runs++; Assert.True(w.TorWarningAccepted); return Task.FromResult(TorFoundRefusal(why)); };
+        w.RunSetUp = _ => { runs++; Assert.Equal(TorYes.Bridge, w.TorYesPassedOn); return Task.FromResult(TorFoundRefusal(why)); };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -683,10 +683,52 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void TheHelperIsToldOnlyWhenTheWarningWasAccepted()
+    public void AYesToTorWhoseSettingsCouldNotBeReadIsNotAYesToABridgeTheHelperFinds() => Sta.Run(() =>
     {
-        Assert.False(PjWindow.SetupArguments("S-1-5-21-1-2-3-1001").ContainsKey("torWarningAccepted"));
-        Assert.True(PjWindow.SetupArguments("S-1-5-21-1-2-3-1001", torWarningAccepted: true)["torWarningAccepted"].GetBoolean());
+        // sgc-labs/PuddleJumper#2: "A yes given to an unknown is never taken as a yes to a known bridge"; the helper, with administrator rights, can read a torrc the app could not
+        Sta.UseDispatcherContext();
+        List<ConfirmCopy> asked = [];
+        List<TorYes> told = [];
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.UnreadableWarning, ConfirmSetUp = () => true };
+        w.AskYesNo = t => { asked.Add(t); return true; };
+        w.RunSetUp = _ => { told.Add(w.TorYesPassedOn); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(ElevatedWhy.TorBridgeFound) : Outcome(done: true)); };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
+        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmCopy.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // asked again, naming the bridge
+        Assert.Equal([TorYes.NotChecked, TorYes.Bridge], told);                                                                      // and only that yes is passed on as a yes to a bridge
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(ElevatedWhy.TorFoundNotChecked)]
+    [InlineData(ElevatedWhy.TorBridgeNotConfirmed)]
+    public void AYesToTorWhoseSettingsCouldNotBeReadIsNotAskedAboutAgainForTheSameTor(ElevatedWhy why) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int asked = 0, runs = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.UnreadableWarning, ConfirmSetUp = () => true };
+        w.AskYesNo = _ => { asked++; return true; };
+        w.RunSetUp = _ => { runs++; Assert.Equal(TorYes.NotChecked, w.TorYesPassedOn); return Task.FromResult(TorFoundRefusal(why)); };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((1, 1), (asked, runs));   // the person already said yes to what the helper found: no question round and round
+        w.Close();
+    });
+
+    [Fact]
+    public void TheHelperIsToldOnlyWhenTheWarningWasAcceptedAndWhichWarningItWas()
+    {
+        const string Sid = "S-1-5-21-1-2-3-1001";
+        Dictionary<string, System.Text.Json.JsonElement> none =PjWindow.SetupArguments(Sid), notChecked = PjWindow.SetupArguments(Sid, TorYes.NotChecked), bridge = PjWindow.SetupArguments(Sid, TorYes.Bridge);
+        Assert.False(none.ContainsKey("torWarningAccepted") || none.ContainsKey("torNotCheckedAccepted"));
+        Assert.False(notChecked.ContainsKey("torWarningAccepted"));   // never a yes to a bridge
+        Assert.True(notChecked["torNotCheckedAccepted"].GetBoolean());
+        Assert.True(bridge["torWarningAccepted"].GetBoolean());
+        Assert.False(bridge.ContainsKey("torNotCheckedAccepted"));
     }
 
     [Fact]

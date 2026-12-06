@@ -11,6 +11,22 @@ namespace PuddleJumper.Core;
 /// <param name="Exe">The full path of its tor.exe from the service's command line, or empty when that could not be told.</param>
 public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "");
 
+/// <summary>
+/// What a person's yes to a warning about Tor on this PC covers, as the app passes it on to the setup (sgc-labs/PuddleJumper#2): a yes to the bridge warning covers any Tor, a yes to Tor whose settings
+/// could not be read or fully checked covers only that, and a yes to "cannot tell whether Tor is here" covers nothing. A yes to an unknown is never taken as a yes to a known bridge.
+/// </summary>
+public enum TorYes
+{
+    /// <summary>No warning about Tor being here was shown, or the person said yes to <see cref="TorOnPc.CouldNotCheckWarning"/>.</summary>
+    None,
+
+    /// <summary>A yes to <see cref="TorOnPc.UnreadableWarning"/> or <see cref="TorOnPc.FoundAfterAllWarning"/>: sent to the setup as <c>torNotCheckedAccepted</c>.</summary>
+    NotChecked,
+
+    /// <summary>A yes to <see cref="TorOnPc.BridgeWarning"/>: sent to the setup as <c>torWarningAccepted</c>.</summary>
+    Bridge,
+}
+
 /// <summary>What else is on this PC that a new Snowflake proxy must make room for (read from the real PC; replaced by a fake in tests).</summary>
 public interface IPcInventory
 {
@@ -78,6 +94,14 @@ public static partial class TorOnPc
     /// it says Tor is here, and that nothing was changed. A yes to "cannot tell" is not taken as a yes to this (sgc-labs/PuddleJumper#2).
     /// </summary>
     public const string FoundAfterAllWarning = "Puddle Jumper looked again, with permission to see more, and Tor is set up on this PC. Nothing was changed. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
+
+    /// <summary>What a yes to <paramref name="warning"/> covers (<see cref="TorYes"/>); <see cref="TorYes.None"/> for <see cref="CouldNotCheckWarning"/>, null, or any other text.</summary>
+    public static TorYes YesTo(string? warning) => warning switch
+    {
+        BridgeWarning => TorYes.Bridge,
+        UnreadableWarning or FoundAfterAllWarning => TorYes.NotChecked,
+        _ => TorYes.None,
+    };
 
     /// <summary>"bridge" when the torrc makes tor a bridge; "unknown" when that cannot be told (no torrc that could be read, or one that includes others); otherwise empty.</summary>
     public static string BridgeKind(string? text)

@@ -43,7 +43,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted");
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted");
         string userSid = ElevatedArgs.Text(args, "userSid");
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
         SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
@@ -52,11 +52,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
         if (rate is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
-        bool torAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
-        return new Run(this, userSid, settings, rate, torAccepted).Steps();
+        bool bridgeAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
+        bool notCheckedAccepted = args.ContainsKey("torNotCheckedAccepted") && ElevatedArgs.Bool(args, "torNotCheckedAccepted");
+        return new Run(this, userSid, settings, rate, bridgeAccepted, bridgeAccepted || notCheckedAccepted).Steps();
     }
 
-    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit, bool torAccepted)
+    private sealed class Run(SnowflakeSetup setup, string userSid, SnowflakeSettings settings, int rateMbit, bool bridgeAccepted, bool notCheckedAccepted)
     {
         private readonly SnowflakeService _service = new(setup.Sc, setup.Delay);
         private byte[] _exe = [];
@@ -123,10 +124,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             IReadOnlyList<int> proxyPorts;
             try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
             catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }   // WindowsPcInventory's one failure for a services key, list or value it could not read
-            // The app asks first and says yes with torWarningAccepted. Without it, the refusal says what was found, so the app can ask again with the warning that fits (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2).
-            if (!torAccepted && TorOnPc.Warning(tors) is { } warning)
+            // The app asks first and passes on what the yes was to: torWarningAccepted for the bridge warning, which covers any Tor, and torNotCheckedAccepted for Tor whose settings could not be read
+            // or fully checked, which never covers a bridge this look can see (a yes to an unknown is not a yes to a known bridge). Without the yes that fits, the refusal says what was found, so the app can
+            // ask again with the warning that fits (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2).
+            if (TorOnPc.Warning(tors) is { } warning)
             {
-                throw new ElevatedRefusal(warning == TorOnPc.BridgeWarning ? ElevatedWhy.TorBridgeFound : ElevatedWhy.TorFoundNotChecked);
+                bool bridge = warning == TorOnPc.BridgeWarning;
+                if (bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
+                if (!bridge && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
             }
             if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
