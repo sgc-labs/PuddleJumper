@@ -193,7 +193,7 @@ public sealed class TextScaleLayoutTests
                 question.Close();
             }
 
-            PuddleJumper.App.ConfirmWindow closed = new(PjSettings.RemoveQuestion, "Remove sharing", "Keep it");
+            PuddleJumper.App.ConfirmWindow closed = new(PuddleJumper.App.ConfirmCopy.RemoveSharing);
             CheckNothingClipped(closed, where + "Question", scale, theme, workWidth, workHeight);
             closed.Close();
 

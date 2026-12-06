@@ -61,11 +61,11 @@ public partial class MainWindow : Window
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
         ConfirmSetUp = ShowSetupNotice;
-        OfferNewVersion = () => ConfirmWindow.Ask(this, UpdatedWhileOpen.Sentence, UpdatedWhileOpen.Button, "Not now");
+        OfferNewVersion = () => ConfirmWindow.Ask(this, ConfirmCopy.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         ProgressClosed = WhenProgressClosed;
-        ConfirmUpdate = () => ConfirmWindow.Ask(this, SettingsWindow.UpdateSharingQuestion, UpdateButton, "Not now");
+        ConfirmUpdate = () => ConfirmWindow.Ask(this, ConfirmCopy.UpdateSharing);
         RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -316,7 +316,7 @@ public partial class MainWindow : Window
             _torAccepted = false;
             if (warning is not null)
             {
-                if (!AskYesNo(TorQuestion(warning))) { Note(NothingChanged); return; }
+                if (!AskYesNo(ConfirmCopy.TorOnThisPc(warning))) { Note(NothingChanged); return; }
                 _torAccepted = true;
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
@@ -479,19 +479,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Asks a yes-or-no question in an app window (the keyboard is on the no button); a test swaps it.</summary>
-    internal Func<string, bool> AskYesNo { get; set; } = null!;
+    internal Func<ConfirmCopy, bool> AskYesNo { get; set; } = null!;
 
-    private bool AskInWindow(string text) => ConfirmWindow.Ask(this, text, TorYes, TorNo);
-
-    /// <summary>What is asked when Tor is set up on this PC: the warning, whole, then the question.</summary>
-    /// <param name="warning">The warning (<see cref="TorOnPc.Warning"/>).</param>
-    internal static string TorQuestion(string warning) => warning + Environment.NewLine + Environment.NewLine + "Do you want to set it up anyway?";
-
-    /// <summary>The button that sets up anyway.</summary>
-    internal const string TorYes = "Set it up anyway";
-
-    /// <summary>The button that does not.</summary>
-    internal const string TorNo = "Do not set it up";
+    private bool AskInWindow(ConfirmCopy copy) => ConfirmWindow.Ask(this, copy);
 
     /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
@@ -809,9 +799,6 @@ public partial class MainWindow : Window
     }
 
     // ---- a newer sharing program waits (sgc-labs/Chappaai#289): said on the main window, with its one button, not only inside Settings ----
-
-    /// <summary>The button's words, and the question's yes.</summary>
-    internal const string UpdateButton = "Update sharing";
 
     /// <summary>What the main window says while the sharing program in use can be replaced by the one that comes with this version: a line; the cost is in the question.</summary>
     internal const string SharingUpdateLine = "A newer version of sharing is ready.";

@@ -58,7 +58,7 @@ public partial class SettingsWindow : Window
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
-        Confirm = (sentence, yes, no) => ConfirmWindow.Ask(this, sentence, yes, no);
+        Confirm = copy => ConfirmWindow.Ask(this, copy);
         Tell = sentence => ConfirmWindow.Tell(this, sentence);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
@@ -157,17 +157,8 @@ public partial class SettingsWindow : Window
         _personCloses = false;   // asked once for each time they close it
         if (ModalOwner.IsHeld(this)) { e.Cancel = true; return; }
         // Closed by the person with something changed and not saved: they are asked first, and "Go back" leaves the window as it was, changes and all (issue #46).
-        if (person && HasUnsavedChanges && !Confirm(CloseUnsavedQuestion, CloseUnsavedYes, CloseUnsavedNo)) { e.Cancel = true; }
+        if (person && HasUnsavedChanges && !Confirm(ConfirmCopy.CloseUnsaved)) { e.Cancel = true; }
     }
-
-    /// <summary>The question asked when the person closes Settings with something changed and not saved.</summary>
-    internal const string CloseUnsavedQuestion = "Close without saving? What you changed here is not saved.";
-
-    /// <summary>The button that closes Settings and leaves the changes unsaved.</summary>
-    internal const string CloseUnsavedYes = "Close without saving";
-
-    /// <summary>The button that goes back to Settings with the changes still there.</summary>
-    internal const string CloseUnsavedNo = "Go back";
 
     /// <summary>
     /// Whether Save would do something (issue #69): the question follows what Save does, not what is typed. A limit switched on, edited and switched off again, or a number written
@@ -262,8 +253,8 @@ public partial class SettingsWindow : Window
     internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
         (settings, cancel) => Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
 
-    /// <summary>Asks the person a yes-or-no question in an app window (a sentence, what the button that goes ahead says, what the other says; the keyboard is on the other); a test swaps it.</summary>
-    internal Func<string, string, string, bool> Confirm { get; set; }
+    /// <summary>Asks the person a yes-or-no question in an app window (its words, <see cref="ConfirmCopy"/>, buttons included; the keyboard is on the one that changes nothing); a test swaps it.</summary>
+    internal Func<ConfirmCopy, bool> Confirm { get; set; }
 
     private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
 
@@ -539,12 +530,6 @@ public partial class SettingsWindow : Window
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
     internal const string SharingRepairText = "An update of sharing was cut short, so sharing cannot start until it is finished.";
 
-    /// <summary>
-    /// What is asked before the sharing program is replaced: what it costs (a few seconds, people reconnect, a paused sharing runs for up to 30 seconds), and that Windows asks next. The
-    /// helper's limit for a paused proxy is the 30-second start limit (docs/elevated-helper.md).
-    /// </summary>
-    internal const string UpdateSharingQuestion = "Update sharing? It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Your settings and totals are kept. Windows asks for your permission next.";
-
     /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
     private void ShowSharingUpdate(SharingProgramState state)
     {
@@ -570,7 +555,7 @@ public partial class SettingsWindow : Window
     private async Task UpdateSharingAsync()
     {
         if (_busy || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair) || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(UpdateSharingQuestion, "Update sharing", "Not now")) { return; }
+        if (!Confirm(ConfirmCopy.UpdateSharing)) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunHelper(SnowflakeUpdate.OperationName, SharingUpdateArguments(UserSid()));
@@ -621,12 +606,12 @@ public partial class SettingsWindow : Window
         {
             // the button that deletes the logs saves every other change in the window too, and that is said in the question; turning the logs off is not an "other" one: it is why the button is there
             bool saveOthers = _form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs");
-            if (!Confirm(saveOthers ? DeleteLogsAndSaveQuestion : DeleteLogsQuestion, "Delete them", "Keep them")) { return; }
+            if (!Confirm(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem, savesOthers: saveOthers))) { return; }
             _form.DeleteKept = true;
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(DeleteLogsWhenSavingQuestion, "Delete them", ConfirmCopy.KeepWhatIsThere);   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
+            _form.DeleteKept = Confirm(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is null)
@@ -634,7 +619,7 @@ public partial class SettingsWindow : Window
             Close();   // nothing differs: nothing to do
             return;
         }
-        if (_form.Warning is { } warning && !Confirm(warning, "Save the change", "Do not save")) { return; }
+        if (_form.Warning is { } warning && !Confirm(ConfirmCopy.SaveDisconnects(warning, ConfirmCopy.DoNotSave))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunSave(changes);
@@ -646,7 +631,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(RemoveQuestion, "Remove sharing", "Keep it")) { return; }
+        if (!Confirm(ConfirmCopy.RemoveSharing)) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -666,7 +651,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAllAsync()
     {
         if (_busy || UninstallPlan is not { } plan || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(AppUninstall.Question(plan), AppUninstall.YesLabel, AppUninstall.NoLabel)) { return; }
+        if (!Confirm(ConfirmCopy.RemoveApp(plan.Kind))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -796,30 +781,10 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: Puddle Jumper's own log and its record of crashes, and a note of what it did each time Windows asked for your permission. With this off, none are written. Puddle Jumper still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the record for troubleshooting in About will have nothing new in it.";
 
-    /// <summary>What is asked before the logs kept so far are deleted: what goes, what stays, that it cannot be undone and that Windows asks next.</summary>
-    internal const string DeleteLogsQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Windows asks for your permission with the save.";
-
-    /// <summary>
-    /// The same, asked when Save is pressed with logs turned off: both answers go on to save, so it says that turning logs off is saved either way (sgc-labs/Chappaai#286; before, only the "Keep what is there" button said
-    /// that the other changes are saved, and turning logs off is not an other one).
-    /// </summary>
-    internal const string DeleteLogsWhenSavingQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Turning logs off is saved either way. Windows asks for your permission with the save.";
-
-    /// <summary>The same, asked by the button that deletes the logs while other things in the window were changed: they are saved with it, and the person is told so before agreeing.</summary>
-    internal const string DeleteLogsAndSaveQuestion = "Delete the logs kept so far? Puddle Jumper's log and its record of crashes, and its note of what it did, are deleted for good. The totals are not. Your other changes in this window are saved with it. Windows asks for your permission with the save.";
-
-    /// <summary>What Remove asks before it goes ahead: what is deleted, who else it affects and that Windows asks next.</summary>
-    internal const string RemoveQuestion = "Remove sharing from this PC, but keep Puddle Jumper? It stops helping people, anyone it is helping is disconnected, and its files and its totals are deleted. If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.";
-
-    /// <summary>What is asked before the list of countries is added or updated: that sharing stops for a moment and anyone it is helping is disconnected, and that a paused
-    /// sharing runs for up to 30 seconds (the helper starts it and pauses it again once its page answers, within the start limit; #62).</summary>
-    /// <param name="button">What the button says, such as "Update the list of countries".</param>
-    internal static string CountriesQuestion(string button) => $"{button}? If Puddle Jumper is sharing, it stops for a moment and starts again to use the new list, so anyone it is helping at that moment is disconnected. If sharing is paused, it runs for up to 30 seconds before it is paused again.";
-
     private async Task UpdateCountriesAsync()
     {
         if (_busy || _report is not { Fixable: true } report || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(CountriesQuestion(report.ButtonText), "Continue", "Not now")) { return; }
+        if (!Confirm(ConfirmCopy.UpdateCountries(report.ButtonText))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunCountries();

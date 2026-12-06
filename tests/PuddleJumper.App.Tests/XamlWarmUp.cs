@@ -34,7 +34,7 @@ internal static class XamlWarmUp
         Build(new ProgressWindow(), show: true);
         Build(new PuddleJumper.App.MainWindow(), show: false);
         Build(new PuddleJumper.App.AboutWindow(_ => null, Path.GetTempPath(), () => true), show: true);
-        Build(new PuddleJumper.App.ConfirmWindow("Question", "Yes", "No"), show: true);
+        Build(new PuddleJumper.App.ConfirmWindow(new PuddleJumper.App.ConfirmCopy("Question?", string.Empty, string.Empty, "Yes", "No")), show: true);
         Build(new PuddleJumper.App.SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true)), show: false);
         Build(new PuddleJumper.App.SetupNoticeWindow(), show: true);
     });

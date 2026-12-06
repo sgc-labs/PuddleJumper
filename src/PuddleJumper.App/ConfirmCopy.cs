@@ -6,8 +6,8 @@ namespace PuddleJumper.App;
 /// The words of one confirmation, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
 /// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
 /// alone: who is disconnected, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
-/// The long sentences the callers pass (<c>SettingsWindow.RemoveQuestion</c> and the others, which the Settings window's tests and the vocabulary test hold) are
-/// recognised by <see cref="For"/> and shown in these words; a sentence it does not know is shown whole, never cut.
+/// The windows that ask (Settings and the main window) hand a <see cref="ConfirmCopy"/> to the dialog, so the words a test holds are the words on screen, button labels included;
+/// nothing is recognised from a long sentence.
 /// </summary>
 /// <param name="Question">The question, in the one title.</param>
 /// <param name="Line">What happens, in a sentence or two; empty for none.</param>
@@ -22,6 +22,24 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
 
     /// <summary>The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.</summary>
     internal const string KeepWhatIsThere = "Keep what is there";
+
+    /// <summary>The "no" button of the button that deletes the logs: nothing is saved.</summary>
+    internal const string KeepThem = "Keep them";
+
+    /// <summary>The "no" button of the question for a lowered number of people.</summary>
+    internal const string DoNotSave = "Do not save";
+
+    /// <summary>The button that closes Settings and leaves the changes unsaved.</summary>
+    internal const string CloseUnsavedYes = "Close without saving";
+
+    /// <summary>The button that goes back to Settings with the changes still there.</summary>
+    internal const string CloseUnsavedNo = "Go back";
+
+    /// <summary>The button that sets up while Tor is on this PC.</summary>
+    internal const string TorYes = "Set it up anyway";
+
+    /// <summary>The button that does not.</summary>
+    internal const string TorNo = "Do not set it up";
 
     /// <summary>Remove sharing but keep the app (Settings, Remove sharing but keep the app).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
@@ -75,8 +93,8 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         "Close without saving?",
         "What you changed in Settings is not saved.",
         string.Empty,
-        SettingsWindow.CloseUnsavedYes,
-        SettingsWindow.CloseUnsavedNo,
+        CloseUnsavedYes,
+        CloseUnsavedNo,
         "Goes back to Settings. Your changes are still there.");
 
     /// <summary>The app was replaced by an upgrade while it was open: the one thing to do is open the new version.</summary>
@@ -87,7 +105,10 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         UpdatedWhileOpen.Button,
         "Not now");
 
-    /// <summary>Add or update the list of countries; the consequence (sharing stops for a moment) is on the line.</summary>
+    /// <summary>
+    /// Add or update the list of countries; the consequence (sharing stops for a moment) is on the line. A paused sharing runs for up to 30 seconds (the helper starts it and pauses it again
+    /// once its page answers, within the start limit; #62).
+    /// </summary>
     /// <param name="action">What the button in Settings says, such as "Update the list of countries".</param>
     internal static ConfirmCopy UpdateCountries(string action)
     {
@@ -107,55 +128,13 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// <param name="no">What the button that does not save says.</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Save the change?", warning, string.Empty, "Save the change", no);
 
-    /// <summary>The sentence that starts the warning when the number of people at once is lowered (the whole of it is the line; a higher one asks nothing, issue #51).</summary>
-    internal const string CapacityWarningStart = "Lowering how many people can use it at once disconnects anyone using it now.";
-
-    /// <summary>The words that Settings' question for adding or updating the list of countries start with.</summary>
-    private static readonly string[] CountryActions = ["Update the list of countries", "Add the list of countries"];
-
-    /// <summary>The design's words for one of the app's known questions, or null when the sentence is not one of them (see the class remarks).</summary>
-    /// <param name="text">The sentence the caller asks.</param>
-    /// <param name="no">What the caller's button that changes nothing says (kept, since the caller knows what "no" means where it asks).</param>
-    internal static ConfirmCopy? Known(string text, string no)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        if (text == SettingsWindow.RemoveQuestion) { return RemoveSharing with { No = no }; }
-        if (text == SettingsWindow.DeleteLogsQuestion) { return DeleteLogs(no); }
-        if (text == SettingsWindow.DeleteLogsAndSaveQuestion) { return DeleteLogs(no, savesOthers: true); }
-        if (text == SettingsWindow.DeleteLogsWhenSavingQuestion) { return DeleteLogs(no, turnsOff: true); }
-        if (text == SettingsWindow.UpdateSharingQuestion) { return UpdateSharing with { No = no }; }
-        if (text == UpdatedWhileOpen.Sentence) { return OpenNewVersion with { No = no }; }
-        if (text == SettingsWindow.CloseUnsavedQuestion) { return CloseUnsaved with { No = no }; }
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
-        {
-            if (text == AppUninstall.Question(new AppUninstallPlan(kind, null))) { return RemoveApp(kind) with { No = no }; }
-        }
-        if (text.StartsWith(CapacityWarningStart, StringComparison.Ordinal)) { return SaveDisconnects(text, no); }
-        foreach (string action in CountryActions)
-        {
-            if (text.StartsWith(action + "? ", StringComparison.Ordinal) && text.Contains("anyone it is helping at that moment is disconnected", StringComparison.Ordinal))
-            {
-                return UpdateCountries(action) with { No = no };
-            }
-        }
-        return null;
-    }
-
     /// <summary>
-    /// The confirmation's words for the sentence a caller passes: the design's words when it is one of the known questions (<see cref="Known"/>), else the sentence
-    /// split where it has a paragraph (the last paragraph is the question and the rest what happens) and otherwise shown whole.
+    /// Setting up while Tor is on this PC: the warning is the line, shown whole and never cut, and the question is the one title.
     /// </summary>
-    /// <param name="text">The sentence the caller asks.</param>
-    /// <param name="yes">What the button that goes ahead says.</param>
-    /// <param name="no">What the button that changes nothing says.</param>
-    internal static ConfirmCopy For(string text, string yes, string no)
+    /// <param name="warning">The warning (<see cref="TorOnPc.Warning"/>).</param>
+    internal static ConfirmCopy TorOnThisPc(string warning)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(text);
-        ArgumentException.ThrowIfNullOrWhiteSpace(yes);
-        ArgumentException.ThrowIfNullOrWhiteSpace(no);
-        if (Known(text, no) is { } known) { return known; }
-        string[] paragraphs = text.Split(["\r\n\r\n", "\n\n"], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        if (paragraphs.Length > 1) { return new ConfirmCopy(paragraphs[^1], string.Join(" ", paragraphs[..^1]), string.Empty, yes, no); }
-        return text.EndsWith('?') ? new ConfirmCopy(text, string.Empty, string.Empty, yes, no) : new ConfirmCopy(string.Empty, text, string.Empty, yes, no);
+        ArgumentException.ThrowIfNullOrWhiteSpace(warning);
+        return new("Do you want to set it up anyway?", warning, string.Empty, TorYes, TorNo);
     }
 }

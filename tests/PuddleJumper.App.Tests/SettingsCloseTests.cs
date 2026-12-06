@@ -27,7 +27,7 @@ public sealed class SettingsCloseTests
 
     private sealed class Run
     {
-        public List<string> Asked { get; } = [];
+        public List<ConfirmCopy> Asked { get; } = [];
         public List<IReadOnlyDictionary<string, JsonElement>> Saved { get; } = [];
     }
 
@@ -38,12 +38,12 @@ public sealed class SettingsCloseTests
         {
             RunSave = c => { run.Saved.Add(c); return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)); },
             RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
-            Confirm = (sentence, yes, no) => { run.Asked.Add($"{sentence}|{yes}|{no}"); return answer; },
+            Confirm = copy => { run.Asked.Add(copy); return answer; },
         };
         return (w, run);
     }
 
-    private static string CloseQuestion => $"{PjSettings.CloseUnsavedQuestion}|{PjSettings.CloseUnsavedYes}|{PjSettings.CloseUnsavedNo}";
+    private static ConfirmCopy CloseQuestion => ConfirmCopy.CloseUnsaved;
 
     /// <summary>Shows Settings as the app does (a dialog, out of sight), does <paramref name="act"/> once it is drawn, and says whether that closed it (it is closed by the test either way).</summary>
     private static bool Closed(PjSettings w, Action<PjSettings> act)
@@ -153,7 +153,7 @@ public sealed class SettingsCloseTests
         Run run = new();
         PjSettings w = new(NoLimits, 0)
         {
-            Confirm = (sentence, yes, no) => { run.Asked.Add($"{sentence}|{yes}|{no}"); return answer; },
+            Confirm = copy => { run.Asked.Add(copy); return answer; },
         };
         return (w, run);
     }
@@ -217,13 +217,13 @@ public sealed class SettingsCloseTests
     public void AYesToDeletingTheLogsIsForgottenWhenTheSaveDoesNotFinish() => Sta.Run(() =>
     {
         // logs already off: the button that deletes them asks, the person says yes, then says no to Windows' permission question; nothing in the window differs from what is saved
-        List<string> asked = [];
+        List<ConfirmCopy> asked = [];
         int saves = 0;
         PjSettings w = new(Now with { KeepLogs = false }, 0)
         {
             RunSave = _ => { saves++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, null, Undone: false), Declined: true)); },
             RunRemove = () => Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, Undone: false), Declined: false)),
-            Confirm = (sentence, yes, no) => { asked.Add($"{sentence}|{yes}|{no}"); return true; },
+            Confirm = copy => { asked.Add(copy); return true; },
         };
         bool ended = Closed(w, s =>
         {
@@ -234,7 +234,7 @@ public sealed class SettingsCloseTests
             PressClose(s);
         });
         Assert.True(ended);
-        Assert.Equal([$"{PjSettings.DeleteLogsQuestion}|Delete them|Keep them"], asked);   // the close question was not asked
+        Assert.Equal([ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem)], asked);   // the close question was not asked
     });
 
     [Fact]
@@ -253,7 +253,7 @@ public sealed class SettingsCloseTests
     [Fact]
     public void TheQuestionIsShownInTheDesignsWords() => Sta.Run(() =>
     {
-        ConfirmCopy copy = ConfirmCopy.For(PjSettings.CloseUnsavedQuestion, PjSettings.CloseUnsavedYes, PjSettings.CloseUnsavedNo);
+        ConfirmCopy copy = ConfirmCopy.CloseUnsaved;
         Assert.Equal("Close without saving?", copy.Question);
         Assert.Equal("What you changed in Settings is not saved.", copy.Line);
         Assert.Equal("Close without saving", copy.Yes);

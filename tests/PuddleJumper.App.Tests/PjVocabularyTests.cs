@@ -53,21 +53,15 @@ public sealed class PjVocabularyTests
         yield return AppUninstall.CouldNotStart;
         yield return AppUninstall.YesLabel;
         yield return AppUninstall.NoLabel;
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return AppUninstall.Question(new AppUninstallPlan(kind, kind == UninstallKind.Package ? "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}" : null)); }
         yield return AppShell.ClosedToTrayNote;
-        yield return SettingsWindow.RemoveQuestion;
-        yield return SettingsWindow.DeleteLogsQuestion;
         yield return SettingsWindow.LogsNoteText;
         yield return SettingsWindow.SpeedNoteText;
         yield return SettingsWindow.CountsNotShown;
         yield return SettingsWindow.PermissionNotGiven;
-        yield return SettingsWindow.DeleteLogsAndSaveQuestion;
-        yield return SettingsWindow.DeleteLogsWhenSavingQuestion;
         yield return SettingsWindow.SpreadWithoutAmount;
         yield return SettingsWindow.SpeedGuideText;
         yield return SettingsWindow.SharingUpdateText;
         yield return SettingsWindow.SharingRepairText;
-        yield return SettingsWindow.UpdateSharingQuestion;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
@@ -176,7 +170,7 @@ public sealed class PjVocabularyTests
         [
             new MainWindow(),
             new SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0),
-            new ConfirmWindow("Remove sharing?", "Remove sharing", "Keep it"),
+            new ConfirmWindow(ConfirmCopy.RemoveSharing),
             new Sgc.Shell.ProgressWindow("Puddle Jumper"),
             .. ConfirmCopies.All.Select(copy => (System.Windows.Window)new ConfirmWindow(copy)),
         ];

@@ -167,20 +167,22 @@ public sealed class AppUninstallTests
     {
         foreach (AppUninstallPlan plan in new[] { new AppUninstallPlan(UninstallKind.Package, Code), new AppUninstallPlan(UninstallKind.InstalledAppsPage, null) })
         {
-            string said = AppUninstall.Question(plan);
+            ConfirmCopy copy = ConfirmCopy.RemoveApp(plan.Kind);
+            string said = copy.Question + " " + copy.Line + " " + copy.More;
             Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
-            Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);
-            Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
-            Assert.Contains("If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too", said, StringComparison.Ordinal);
+            Assert.Contains("files and totals are deleted", copy.Line, StringComparison.Ordinal);
+            Assert.Contains("Anyone using it is disconnected", copy.Line, StringComparison.Ordinal);
+            Assert.Contains("it is removed for Chappa'ai too", said, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", said, StringComparison.Ordinal);
             Assert.Contains("You can install it and set it up again later", said, StringComparison.Ordinal);
+            Assert.Equal((AppUninstall.YesLabel, AppUninstall.NoLabel), (copy.Yes, copy.No));
             foreach (string jargon in new[] { "service", "msiexec", "MSI", "product code", "helper", "elevat", "uninstall hook" })
             {
                 Assert.DoesNotContain(jargon, said, StringComparison.OrdinalIgnoreCase);
             }
         }
-        Assert.Contains("Then Puddle Jumper closes and Windows removes it", AppUninstall.Question(new AppUninstallPlan(UninstallKind.Package, Code)), StringComparison.Ordinal);
-        Assert.Contains("you press Uninstall beside Puddle Jumper there", AppUninstall.Question(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)), StringComparison.Ordinal);
+        Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmCopy.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
+        Assert.Contains("you press Uninstall beside Puddle Jumper", ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -56,10 +56,11 @@ public sealed partial class SettingsWindowTests
 
         public int Removed { get; set; }
 
-        public List<string> Asked { get; } = [];
+        /// <summary>Each question as the window handed it to the dialog: its words and its two buttons.</summary>
+        public List<ConfirmCopy> Asked { get; } = [];
 
         /// <summary>The two button labels of each question, as "yes|no".</summary>
-        public List<string> Labels { get; } = [];
+        public List<string> Labels => [.. Asked.Select(c => c.Yes + "|" + c.No)];
 
         public bool Yes { get; set; } = true;
 
@@ -143,7 +144,7 @@ public sealed partial class SettingsWindowTests
                 return Result(p, p.HelperDone);
             },
             StartUninstall = plan => { p.Uninstalls.Add(plan); return p.UninstallResult; },
-            Confirm = (sentence, yes, no) => { p.Asked.Add(sentence); p.Labels.Add(yes + "|" + no); return p.Yes; },
+            Confirm = copy => { p.Asked.Add(copy); return p.Yes; },
             ReadCountries = async (settings, _) =>
             {
                 p.Looked.Add(settings);
@@ -290,9 +291,9 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.ADeleteLogs.IsEnabled);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(SettingsWindow.DeleteLogsWhenSavingQuestion, p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
-        Assert.Contains("Turning logs off is saved either way.", p.Asked.Single(), StringComparison.Ordinal);
-        Assert.Equal("Delete them|Keep what is there", p.Labels.Single());
+        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true), p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
+        Assert.Contains("Turning logs off is saved either way.", p.Asked.Single().Line, StringComparison.Ordinal);
+        Assert.Equal("Delete logs|Keep what is there", p.Labels.Single());   // what the window asks is what is on screen
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
         Assert.Equal(["deleteLogs", "keepLogs"], sent.Keys.Order().ToList());
         Assert.False(sent["keepLogs"].GetBoolean());
@@ -348,8 +349,8 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p, Now with { KeepLogs = false });
         Click(w.ADeleteLogs);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(SettingsWindow.DeleteLogsQuestion, p.Asked.Single());   // once, not again for the save
-        Assert.Equal("Delete them|Keep them", p.Labels.Single());
+        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem), p.Asked.Single());   // once, not again for the save
+        Assert.Equal("Delete logs|Keep them", p.Labels.Single());
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
         Assert.False(sent["keepLogs"].GetBoolean());
         Assert.True(sent["deleteLogs"].GetBoolean());
@@ -409,7 +410,7 @@ public sealed partial class SettingsWindowTests
         w.ALimitPeople.IsChecked = true;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.StartsWith("Lowering how many people can use it at once disconnects anyone using it now.", p.Asked[0], StringComparison.Ordinal);
+        Assert.StartsWith("Lowering how many people can use it at once disconnects anyone using it now.", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Empty(p.Saved);
         w.Close();
         // a raise with another change in the same save: still nothing to ask, both are saved
@@ -465,8 +466,8 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Contains("disconnects anyone using it now", p.Asked[0], StringComparison.Ordinal);
-        Assert.NotNull(ConfirmCopy.Known(p.Asked[0], "Do not save"));   // the dialog shows it in the design's words, whole
+        Assert.Contains("disconnects anyone using it now", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Equal(ConfirmCopy.SaveDisconnects(p.Asked[0].Line, ConfirmCopy.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
         w.Close();
@@ -591,11 +592,11 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Click(w.ARemove);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        string said = p.Asked[0];
-        Assert.Equal(SettingsWindow.RemoveQuestion, said);
-        Assert.Contains("its files and its totals are deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("anyone it is helping is disconnected", said, StringComparison.Ordinal);
-        Assert.Contains("If the Chappa'ai app set up the sharing, it is removed for Chappa'ai too", said, StringComparison.Ordinal);   // one name, folder and marker
+        Assert.Equal(ConfirmCopy.RemoveSharing, p.Asked[0]);
+        string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
+        Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
+        Assert.Contains("Anyone using it is disconnected", said, StringComparison.Ordinal);
+        Assert.Contains("it is removed for Chappa'ai too", said, StringComparison.Ordinal);   // one name, folder and marker
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
     });
@@ -629,7 +630,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Equal("Remove Puddle Jumper|Keep it", Assert.Single(p.Labels));
-        Assert.Equal(AppUninstall.Question(Package), p.Asked[0]);
+        Assert.Equal(ConfirmCopy.RemoveApp(Package.Kind), p.Asked[0]);
         Assert.Equal(0, p.Removed);
         Assert.Empty(p.Uninstalls);
         Assert.False(w.Removed);
@@ -839,11 +840,11 @@ public sealed partial class SettingsWindowTests
         Settle(Looked(w));
         Click(w.ACountryButton);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.StartsWith("Update the list of countries? ", p.Asked[0], StringComparison.Ordinal);
-        Assert.Contains("stops for a moment and starts again", p.Asked[0], StringComparison.Ordinal);
-        Assert.Contains("disconnected", p.Asked[0], StringComparison.Ordinal);
-        Assert.Contains("If sharing is paused, it runs for up to 30 seconds before it is paused again.", p.Asked[0], StringComparison.Ordinal);   // #62
-        Assert.Equal("Update the list of countries?", ConfirmCopy.Known(p.Asked[0], "Not now")?.Question);   // the dialog shows it in the design's words
+        Assert.Equal(ConfirmCopy.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
+        Assert.Equal("Update the list of countries?", p.Asked[0].Question);
+        Assert.Contains("stops for a moment and starts again", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("disconnected", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("If sharing is paused, it runs for up to 30 seconds before it is paused again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();

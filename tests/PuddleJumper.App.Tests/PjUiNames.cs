@@ -76,8 +76,8 @@ internal static class PjUiNames
         Add(AppUninstall.YesLabel, pressed: true);
         Add(AppUninstall.NoLabel, pressed: true);
         Add(ConfirmCopy.KeepWhatIsThere, pressed: true);
-        Add(MainWindow.TorYes, pressed: true);
-        Add(MainWindow.TorNo, pressed: true);
+        Add(ConfirmCopy.TorYes, pressed: true);
+        Add(ConfirmCopy.TorNo, pressed: true);
         foreach (ConfirmCopy copy in ConfirmCopies.All.Concat(OtherConfirmCopies()))
         {
             // (the question a confirmation asks is a sentence, not a name: it is not collected)

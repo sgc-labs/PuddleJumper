@@ -507,14 +507,14 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         int runs = 0;
-        string? asked = null;
+        ConfirmCopy? asked = null;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => "A Tor bridge runs here.", AskYesNo = t => { asked = t; return false; }, ConfirmSetUp = () => true, RunSetUp = _ => { runs++; return Task.FromResult(Outcome(done: true)); } };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Contains("A Tor bridge runs here.", asked, StringComparison.Ordinal);
-        Assert.Contains("set it up anyway", asked, StringComparison.Ordinal);
+        Assert.Equal(ConfirmCopy.TorOnThisPc("A Tor bridge runs here."), asked);   // the warning whole, then the question, and the two buttons
+        Assert.Equal("Set it up anyway", asked!.Yes);
         Assert.Equal(0, runs);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
@@ -556,7 +556,7 @@ public sealed class PuddleJumperWindowTests
     {
         Sta.UseDispatcherContext();
         int runs = 0;
-        string? asked = null;
+        ConfirmCopy? asked = null;
         bool yes = false;
         var w = new PjWindow
         {
@@ -571,7 +571,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(PjWindow.TorQuestion(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
+        Assert.Equal(ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
         Assert.Equal(0, runs);                                                  // and a no sets nothing up
         yes = true;
         asked = null;

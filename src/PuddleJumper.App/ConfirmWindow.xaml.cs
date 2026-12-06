@@ -27,15 +27,6 @@ public partial class ConfirmWindow : Window
     /// <summary>What a screen reader says a notice's one button does.</summary>
     internal const string ClosesNoticeHelp = "Closes this message.";
 
-    /// <summary>Builds a question from a sentence (shown in the design's words when it is one of the app's known questions, see <see cref="ConfirmCopy.For"/>).</summary>
-    /// <param name="text">The question, in plain words.</param>
-    /// <param name="yes">What the button that goes ahead says it does.</param>
-    /// <param name="no">What the button that changes nothing says.</param>
-    public ConfirmWindow(string text, string yes, string no)
-        : this(ConfirmCopy.For(text, yes, no))
-    {
-    }
-
     /// <summary>Builds a question from its words.</summary>
     /// <param name="copy">The question, the line, Learn more and the two buttons.</param>
     internal ConfirmWindow(ConfirmCopy copy)
@@ -107,12 +98,10 @@ public partial class ConfirmWindow : Window
 
     /// <summary>Asks the question and returns whether the person chose to go ahead. Closing it any other way is no.</summary>
     /// <param name="owner">The window it belongs to, or null (it is then centred on the screen).</param>
-    /// <param name="text">The question.</param>
-    /// <param name="yes">What the button that goes ahead says.</param>
-    /// <param name="no">What the button that changes nothing says.</param>
-    internal static bool Ask(Window? owner, string text, string yes, string no)
+    /// <param name="copy">The question, its line, Learn more and the two buttons.</param>
+    internal static bool Ask(Window? owner, ConfirmCopy copy)
     {
-        ConfirmWindow w = new(text, yes, no) { Owner = owner is { IsVisible: true } ? owner : null };
+        ConfirmWindow w = new(copy) { Owner = owner is { IsVisible: true } ? owner : null };
         using (ModalOwner.Hold(w.Owner)) { _ = w.ShowDialog(); }   // the window under the question is off while it is up (issue sgc-labs/Chappaai#311)
         return w.Chosen;
     }

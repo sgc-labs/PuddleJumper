@@ -48,7 +48,7 @@ public sealed partial class SettingsWindowTests
             NewSettingsWindow = (_, _) =>
             {
                 SettingsWindow settings = Make(p);
-                settings.Confirm = (sentence, yes, no) => ConfirmWindow.Ask(settings, sentence, yes, no);   // the real question: a window of its own over Settings
+                settings.Confirm = copy => ConfirmWindow.Ask(settings, copy);   // the real question: a window of its own over Settings
                 OutOfSight(settings);
                 made(settings);
                 return settings;
@@ -137,7 +137,7 @@ public sealed partial class SettingsWindowTests
             stillOpen = w.IsVisible;
             question.Close();
         }, () => { Dispatcher.ExitAllFrames(); });
-        bool yes = ConfirmWindow.Ask(w, "Remove sharing from this PC?", "Remove sharing", "Keep it");
+        bool yes = ConfirmWindow.Ask(w, ConfirmCopy.RemoveSharing);
         Assert.False(yes);
         Assert.Equal(["close enabled False, for a screen reader False", "Close cannot be pressed", "Remove cannot be pressed"], seen);
         Assert.Equal(true, stillOpen);                   // Settings did not close under its question
@@ -163,7 +163,7 @@ public sealed partial class SettingsWindowTests
             seen.Add($"About enabled {main.AAbout.IsEnabled}, for a screen reader {PeerOf(main.AAbout).IsEnabled()}");
             question.Close();
         }, () => { Dispatcher.ExitAllFrames(); });
-        bool yes = main.AskYesNo(PjWindow.TorQuestion("Tor is set up on this PC."));
+        bool yes = main.AskYesNo(ConfirmCopy.TorOnThisPc("Tor is set up on this PC."));
         Assert.False(yes);
         Assert.Equal(["About enabled False, for a screen reader False"], seen);
         Assert.True(main.AAbout.IsEnabled);              // and back
