@@ -3,9 +3,10 @@
 # Turns a character pixel map into a crisp SVG: one <rect> per horizontal run, every edge on a whole pixel.
 # U is the ring's surface on a transparent tray: the large mark's translucent blue (#338CED at 28%), so it sits on any
 # taskbar. N is the same surface already laid over the tile (#24405E), for the .ico entries. C is the craft's canopy
-# (the same #24405E) and E its engine glow (the ring's orange), kept apart from N and O so the checks can tell them apart.
+# (the same #24405E, but its own letter so the checks can tell craft from ring) and E its engine glow (#E76624, the only
+# orange in the mark). A letter not listed here is an error.
 param([string]$MapFile, [string]$OutFile, [string]$Comment = '')
-$pal = @{ 'B'='#338CED'; 'O'='#E76624'; 'P'='#8D7988'; 'U'='#338CED" fill-opacity=".28'; 'N'='#24405E'; 'W'='#F2F4F6'; 'D'='#2B3037'
+$pal = @{ 'B'='#338CED'; 'U'='#338CED" fill-opacity=".28'; 'N'='#24405E'; 'W'='#F2F4F6'; 'D'='#2B3037'
           'K'='#1E2227'; 'S'='#A3A9AF'; 'L'='#6B737C'; 'C'='#24405E'; 'E'='#E76624'; '#'='currentColor' }
 $rows = @(Get-Content $MapFile | Where-Object { $_ -match '^\s*\|' } | ForEach-Object { ($_ -replace '^\s*\|','') -replace '\|\s*$','' })
 $n = $rows.Count
