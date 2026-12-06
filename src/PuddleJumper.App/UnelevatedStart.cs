@@ -238,6 +238,10 @@ internal sealed class DesktopShellStarter : IUnelevatedStarter
             if (document is null) { return false; }
             application = ((dynamic)document).Application;
             if (application is null) { return false; }
+            // Explorer, not this process, starts the new copy, so this process's right to bring a window to the front (it was started from the
+            // installer's Finish button) would not pass to it: hand that right to Explorer first, through the object's proxy. Its answer is not
+            // needed: without it the window still opens, only perhaps behind others.
+            _ = CoAllowSetForegroundWindow(application, IntPtr.Zero);
             ((dynamic)application).ShellExecute(program, arguments, workingDirectory, "open", ShowNormal);
             return true;
         }
@@ -249,4 +253,8 @@ internal sealed class DesktopShellStarter : IUnelevatedStarter
             }
         }
     }
+
+    [DllImport("ole32.dll", ExactSpelling = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+    private static extern int CoAllowSetForegroundWindow([MarshalAs(UnmanagedType.IUnknown)] object unknown, IntPtr reserved);
 }
