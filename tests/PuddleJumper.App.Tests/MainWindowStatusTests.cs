@@ -535,28 +535,33 @@ public sealed class MainWindowStatusTests
     [InlineData(150, Looks.Theme.Dark, false)]
     [InlineData(225, Looks.Theme.Light, false)]
     [InlineData(225, Looks.Theme.Dark, true)]
-    public void InARealWindowTheUpdateLineAndButtonAreInSightAboveTheFooterAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
+    public void InARealWindowTheUpdateLineAndButtonAreInTheScrollingPartUnderTheHeadlineAndWholeOnceScrolledToAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable contrast = Contrast.Force(highContrast);
         PjWindow w = Updating(() => SharingProgramState.UpdateReady);
         Looks.UseFluent(w, theme);
-        w.Height = 480;   // a small window: the strip must still be whole, with the footer
+        w.Height = 480;   // a small window (PuddleJumper#21: the card is inside the part that scrolls, so it never takes the room the headline needs)
         Looks.ShowOutOfSight(w);                                      // coming on screen is what makes it look
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Looks.Settle(w);
         string where = percent + "% " + theme + (highContrast ? " high contrast" : string.Empty) + ": ";
         Size client = ((FrameworkElement)w.Content).RenderSize;
-        Assert.False(InsideScroller(w.AUpdateNow), where + "the button scrolls out of sight");
-        foreach (FrameworkElement e in new FrameworkElement[] { w.AUpdate, w.AUpdateText, w.AUpdateNow, w.AAction })
+        Assert.True(InsideScroller(w.AUpdate) && InsideScroller(w.AUpdateNow), where + "the card is not in the part that scrolls");
+        Assert.True(Box(w.AHero, w).Bottom <= Box(w.AUpdate, w).Top + 0.5, where + "the card is not under the headline");
+        w.AUpdate.BringIntoView();
+        w.UpdateLayout();
+        Rect view = Box(w.AScroll, w);
+        foreach (FrameworkElement e in new FrameworkElement[] { w.AUpdate, w.AUpdateText, w.AUpdateNow })
         {
             Rect box = Box(e, w);
-            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, where + e.Name + " is cut off (" + box + " in " + client + ")");
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, where + e.Name + " is cut off once scrolled to (" + box + " in " + view + ")");
         }
-        Assert.True(Box(w.AUpdate, w).Bottom <= Box(w.AAction, w).Top + 0.5, where + "the strip is over the footer");
-        Assert.True(Box(w.AScroll, w).Bottom <= Box(w.AUpdate, w).Top + 0.5, where + "the strip is over what is said");
+        Assert.True(view.Bottom <= Box(w.AUpdated, w).Top + 0.5, where + "the part that scrolls is not over the footer");
         Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, where + "the line is squeezed to nothing");
         Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
+        List<IInputElement> order = Looks.TabStops(w);
+        Assert.True(!order.Contains(w.AAction) || order.IndexOf(w.AUpdateNow) < order.IndexOf(w.AAction), where + "the card's button comes after the footer's");
         w.Close();
     });
 

@@ -30,7 +30,7 @@
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
 
                 <!-- Sharing that is not the program this version comes with: one button puts it right (issue 289). First, under the title, so it is in sight as the window
-                     opens and far from the Remove buttons at the end; the main window says it too, outside its scrolling part. Said as it appears, but the keyboard is not
+                     opens and far from the Remove buttons at the end; the main window says it too, in its own scrolling part, under the headline. Said as it appears, but the keyboard is not
                      taken from where it is. -->
                 <Border x:Name="AUpdate" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
                         Padding="14,10" Margin="0,16,0,0" Visibility="Collapsed">

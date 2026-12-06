@@ -18,9 +18,9 @@ namespace PuddleJumper.App.Tests;
 /// PuddleJumper#21: the main window as small as a person can make it (its MinWidth and MinHeight, which is where a real PC showed the icons and most of the information cut off)
 /// keeps its band with both buttons, the update card and the footer's button whole, in the busiest state there is; the part that scrolls (the headline, the tiles, the countries line) is
 /// at least one headline line tall, and every part is whole once scrolled to. If the minimum were lowered, or the content grown, past what fits, this fails
-/// and says what is cut. With the update card the window does NOT yet meet that (the card takes the room and the part that scrolls is a sliver: 42 px at 100% text, 16 at 150%, 40 at 225%), so
-/// those cases are a known failure, skipped with the reason, until the owner chooses how it is fixed (the card inside the part that scrolls, a compact card, or a library change to the band's wrapped
-/// height); #21 stays open for it. Pictures of the window at its smallest, at 225% text in the dark set and in the high contrast set, and in the light and dark sets at 100%, are written to the test output
+/// and says what is cut. The update card is in the part that scrolls, under the headline (it was outside it, above the footer, and left the part that scrolls a sliver: 42 px at 100% text,
+/// 16 at 150%, 40 at 225%), so it takes no room from the headline and the tiles and is scrolled to with them. Pictures of the window at its smallest, at 225% text in the dark set and in the
+/// high contrast set, and in the light and dark sets at 100%, are written to the test output
 /// (<c>pictures</c> beside the test program), never to the repository.
 /// </summary>
 [Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
@@ -131,7 +131,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Assert.True(view.Height >= line, $"{where}: the part that scrolls is {view.Height:0} tall, less than one line of the headline ({line:0}): the headline and the tiles are not shown");
         Rect hero = Box(w.AHero, w);
         Assert.True(hero.Top + line <= view.Bottom + 0.5, $"{where}: the hero ({hero}) does not start in view of the part that scrolls ({view})");
-        foreach (FrameworkElement part in new FrameworkElement[] { w.AHero, w.AToday, w.ASince, w.ACountries })
+        foreach (FrameworkElement part in updateCard ? new FrameworkElement[] { w.AHero, w.AUpdate, w.AToday, w.ASince, w.ACountries } : [w.AHero, w.AToday, w.ASince, w.ACountries])
         {
             Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
             part.BringIntoView();
@@ -159,8 +159,23 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         Rect since = Box(w.ASince, w);
         Assert.False(today.IntersectsWith(Inflate(since, -1)), $"{where}: the two tiles overlap");
 
-        // the update card (while there is one) and the footer, with their buttons, are whole and below the part that scrolls
-        foreach (FrameworkElement part in (updateCard ? new FrameworkElement[] { w.AUpdate, w.AUpdateNow, w.AUpdated, w.AAction } : [w.AUpdated, w.AAction]))
+        // the update card (while there is one) is in the part that scrolls, takes no room from it, and its line and button are whole once it is scrolled to (PuddleJumper#21)
+        if (updateCard)
+        {
+            Assert.True(InsideScroller(w.AUpdate) && InsideScroller(w.AUpdateNow), $"{where}: the update card is not in the part that scrolls, so it takes room from the headline");
+            w.AUpdate.BringIntoView();
+            w.UpdateLayout();
+            Rect card = Box(w.AUpdate, w);
+            Assert.True(card.Height <= view.Height + 0.5 && card.Top >= view.Top - 0.5 && card.Bottom <= view.Bottom + 0.5, $"{where}: the update card ({card}) cannot be scrolled whole into view ({view})");
+            Assert.True(Box(w.AUpdateNow, w).Right <= card.Right + 0.5 && Box(w.AUpdateText, w).Right <= card.Right + 0.5 && Box(w.AUpdateText, w).Bottom <= card.Bottom + 0.5, $"{where}: the card's line or button is cut off by the card ({card})");
+            Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, $"{where}: the update line has no room");
+            Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());   // the keyboard reaches it
+            w.AScroll.ScrollToTop();
+            w.UpdateLayout();
+        }
+
+        // the footer, with its button, is whole and below the part that scrolls
+        foreach (FrameworkElement part in new FrameworkElement[] { w.AUpdated, w.AAction })
         {
             Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
             Rect box = Box(part, w);
@@ -236,8 +251,8 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     [MemberData(nameof(Sizes))]
     public void AtItsSmallestWithNoUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: false));
 
-    /// <summary>The known failure: with the update card the part that scrolls is a sliver, so the headline and the tiles are not shown (PuddleJumper#21 stays open until the owner chooses the fix).</summary>
-    [Theory(Skip = "Known failure, PuddleJumper#21 (open): with the update card the part that scrolls is 42 px tall at 100% text, 16 at 150% and 40 at 225%, so the headline and the tiles are not shown. Waits for the owner's choice: the card inside the part that scrolls, a compact card, or a library change to the band's wrapped height.")]
+    /// <summary>With the update card (PuddleJumper#21): the card is the first thing in the part that scrolls, so it takes no room from it and is scrolled to with the rest.</summary>
+    [Theory]
     [MemberData(nameof(Sizes))]
     public void AtItsSmallestWithTheUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
 
@@ -270,6 +285,11 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");
             Design.Scenes.Save(picture, Path.Combine(folder, $"main-smallest-{name}.png"));
+            w.AUpdate.BringIntoView();   // and scrolled down to the update card, which is in the part that scrolls
+            w.UpdateLayout();
+            BitmapSource scrolled = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
+            Design.PictureChecks.AssertDrawnAndLegible(w, scrolled, $"smallest-{name}-card");
+            Design.Scenes.Save(scrolled, Path.Combine(folder, $"main-smallest-{name}-card.png"));
             output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
             w.Close();
         }
