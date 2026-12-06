@@ -4,7 +4,7 @@ The tray mark is the app icon without its tile or stars: a slanted ring (seen at
 
 Beside Chappa'ai and MALP the three never read alike at 16 px: Chappa'ai is two hollow round rings joined by a thin span; MALP is a solid blue wedge, an orange zigzag and a square probe; Puddle Jumper is one slanted blue oval and a small white winged craft with no line joining them.
 
-The bottom-right corner holds no mark pixel, so the health dot sits there without touching the ring or the craft. Nothing is clipped at any size: the drawings are made to stay clear of it.
+The bottom-right corner holds no mark pixel, so the health badge sits there without touching the ring or the craft. The badge's white disc covers no pixel of either part at any size: the drawings are made to stay clear of it.
 
 ## Colours
 
@@ -16,8 +16,10 @@ The bottom-right corner holds no mark pixel, so the health dot sits there withou
 | Craft leading edges (`L`) | `#6B737C` | same | 3.4:1 / 4.3:1 |
 | Craft canopy (`C`) | `#24405E` | `#338CED` (`B`) | 9.7:1 against the light body; 3.9:1 against the dark body |
 | Engine glow (`E`) | `#E76624` | same | 4.9:1 / 2.99:1 |
-| Health dot, warn | `#F2B84B` | same | as Chappa'ai |
-| Health dot, problem | `#FF6B6B` | same | as Chappa'ai |
+| Health badge, working (filled circle) | `#2E9E5B` | same | drawn on the badge's white disc, so it does not depend on the taskbar |
+| Health badge, paused (ring) | `#8A8A8A` | same | as above |
+| Health badge, warning (triangle) | `#E09A10` | same | as above |
+| Health badge, problem (diamond) | `#D03B3B` | same | as above |
 
 The ring is one colour in every form: one colour holds better at tray size than a wall that changes colour along its length, and it keeps the ring a single shape. On a light taskbar the blue (3.1:1) sits at the 3:1 minimum for non-text graphics, as Chappa'ai's and MALP's blue does; the glow's orange (2.99:1) is just under it, but it is one pixel of the craft, not a part that has to be read alone. There the dark craft (12.0:1) carries recognition. The surface is only a tint: the ring is the surface's outline, so the mark still reads if the tint is lost. The craft is the brightest thing in the mark on a dark taskbar and the darkest on a light one; its slate leading edges are 4.4:1 against the light body and 2.8:1 against the dark one, so the wings' edges show on both. On a light taskbar the slate is lighter than the dark body, so the leading edges read as lit edges rather than darker ones; that is accepted, as a slate darker than `#2B3037` would vanish against the body. The canopy turns blue there for the same reason: `#24405E` would be 1.25:1 against `#2B3037`.
 
@@ -29,17 +31,17 @@ To tell which taskbar you are on, read `HKCU\Software\Microsoft\Windows\CurrentV
 
 Use the exact pixel maps below at 16, 20 and 24 px (100%, 125% and 150% scaling): one 1 x 1 rectangle per character with `SmoothingMode None`. At other sizes scale the nearest map with nearest-neighbour sampling rather than drawing the vector: the vector's thin ring and narrow gap do not survive a small rasterisation. In high contrast use `mark-mono-N.svg` (`src\map-mono-N.txt`, drawn by hand): the ring and the craft in one colour, no surface. The craft is its tray drawing's outline with the engine glow left out, so nothing trails behind it, and the canopy cut out, so the body reads as a craft with a canopy rather than a plain solid shape. The ring is its own drawing, not the tray ring's outline: a thin flat oval, a one-pixel wall stepping edge to edge round a slot one or two pixels wide, smaller than the tray ring and tucked into the bottom-left corner, so a clearly wider gap lies between ring and craft: five clear pixels at 16 and 20 and seven at 24, against four, three and four in the colour drawings (`Test-MonoGap` and `Test-Gap` in `build-maps.ps1` print them).
 
-**Health dot (unchanged).** Clear a disc of radius 4.4 at (12.2, 12.2) on the 16 grid (multiply by px / 16) with `CompositingMode SourceCopy` and a transparent brush. Then fill a disc of radius 3.1 in amber or red, edged with a pen of width `max(1, 0.9*s)` in ARGB(140, 0x3A, 0x2A, 0x10).
+**Health badge (drawn by the shared tray painter, `TrayIconPainter` in `lib/sgc-shared`).** After the mark's pixels it draws a white disc of radius 4.4 centred at (12, 12) on the 16 grid (multiply by px / 16), smooth-edged, and on it a shape of radius 3.1 in the level's colour: a filled circle for working (`#2E9E5B`), a ring for paused (`#8A8A8A`), a triangle for a warning (`#E09A10`) and a diamond for a problem (`#D03B3B`). In high contrast the disc is the system's window colour and the shape its text colour.
 
-**What the health dot clears.** Nothing. Checked by 8 x 8 supersampling of every pixel of the maps against the r 4.4 x s cut-out at (12.2 s, 12.2 s) (`Test-Cut` in `gen-lib.ps1`, run by `build-maps.ps1`):
+**What the badge's disc covers.** Nothing. Checked by 8 x 8 supersampling of every pixel of the maps against the r 4.4 x s disc at (12 s, 12 s) (`Test-Cut` in `gen-lib.ps1`, run by `build-maps.ps1`); the app's test `TheBadgeNeverTouchesAPixelOfTheMarkAtAnySize` holds the same line in the maps the program carries:
 
-| Size | Mark pixels cleared | Nearest pixel of each part (distance outside the cut-out) |
+| Size | Mark pixels covered | Nearest pixel of each part (distance outside the disc) |
 |---|---|---|
-| 16 | none | ring (6,12) 0.80; craft lower wing's slate pixel (12,6) 0.80 |
-| 20 | none | ring (8,15) 0.75; craft lower wing's swept-back tip (12,9) 0.21 |
-| 24 | none | ring (10,19) 0.73; craft lower wing's swept-back tip (15,11) 0.11 |
+| 16 | none | ring (6,12) 0.60; craft lower wing's light pixel (11,6) 0.60 |
+| 20 | none | ring (8,15) 0.50; craft lower wing's slate pixel (13,8) 0.58 |
+| 24 | none | ring (10,19) 0.47; craft lower wing's slate pixel (16,10) 0.47 |
 
-Coordinates are (x, y). The dot itself (r 3.1) lies a further 1.3 x s inside the cut-out, so even at 24 about two pixels of space stay between the wing tip and the dot. So with a warn or problem dot the mark keeps both its parts, plus the dot in the free corner.
+Coordinates are (x, y). The badge's shape (r 3.1) lies a further 1.3 x s inside the disc, so even at 24 about two pixels of space stay between the craft's nearest pixel and the shape. So with any level's badge the mark keeps both its parts, plus the badge in the free corner.
 
 ## Exact pixels at 16, 20 and 24
 
