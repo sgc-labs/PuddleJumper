@@ -43,8 +43,8 @@ public sealed partial class SettingsWindowTests
         {
             ReadSettings = () => Now,
             ReadSpeedMbit = () => 0,
-            Probe = _ => Task.FromResult(ControlResult.NotInstalled),
-            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Read = _ => Task.FromResult<SnowflakeReading?>(new SnowflakeReading { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true }),   // a proxy that is set up and answering: Settings is offered, as the tray's menu offers it
             NewSettingsWindow = (_, _) =>
             {
                 SettingsWindow settings = Make(p);

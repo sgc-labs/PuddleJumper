@@ -34,8 +34,15 @@ internal static class RefusalFixes
     /// Runs one operation in the helper behind the progress window, with the button for a refusal's fix (the one way every button in the app that
     /// needs the helper goes about it).
     /// </summary>
-    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel) =>
-        ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
+    internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel)
+    {
+        if (TestRun is { } fake) { return fake(operation, args); }
+        RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here (issue #1)
+        return ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
+    }
+
+    /// <summary>What every run of the helper a test starts does instead of starting it, unless the window's own button is swapped; null in the app (issue #1).</summary>
+    internal static Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>>? TestRun { get; set; }
 
     /// <summary>The button that goes with a refusal only installing Puddle Jumper again fixes (a file that comes with it is missing or changed): the page the installer is downloaded from (sgc-labs/Chappaai#250).</summary>
     internal static ElevatedFix InstallAgain { get; } = new(ElevatedFixKind.GetInstaller, DownloadPage);

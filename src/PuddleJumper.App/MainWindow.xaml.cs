@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
-using System.Security.Principal;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -448,16 +447,22 @@ public partial class MainWindow : Window
 
     private Task<ElevatedOutcome> SetUpWithHelper(CancellationToken cancel)
     {
-        using WindowsIdentity me = WindowsIdentity.GetCurrent();
-        string? sid = me.User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(sid ?? string.Empty, _torAccepted), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeSetup.OperationName, SetupArguments(RealPc.UserSid(), _torAccepted), cancel);
     }
 
     private bool _torAccepted;
 
     /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
-    internal Func<string?> CheckTor { get; set; } = () => CheckTorOn(() => new WindowsPcInventory().TorServices());
+    internal Func<string?> CheckTor { get; set; } = () =>
+    {
+        if (TestCheckTor is { } fake) { return fake(); }
+        RealPc.Counts.Reached(RealPcSeam.TorServices);
+        return CheckTorOn(() => new WindowsPcInventory().TorServices());
+    };
+
+    /// <summary>What every window a test builds answers for <see cref="CheckTor"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<string?>? TestCheckTor { get; set; }
 
     /// <summary>
     /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning that the services could not be looked at (<see cref="TorOnPc.CouldNotCheckWarning"/>, which does not say Tor is here), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
@@ -580,7 +585,15 @@ public partial class MainWindow : Window
     private AboutWindow? _about;
 
     /// <summary>The settings the proxy uses, from its settings file (a few hundred bytes; the person may read it), or null.</summary>
-    internal Func<SnowflakeSettings?> ReadSettings { get; set; } = ReadSettingsFile;
+    internal Func<SnowflakeSettings?> ReadSettings { get; set; } = () =>
+    {
+        if (TestReadSettings is { } fake) { return fake(); }
+        RealPc.Counts.Reached(RealPcSeam.SettingsFile);
+        return ReadSettingsFile();
+    };
+
+    /// <summary>What every window a test builds answers for <see cref="ReadSettings"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<SnowflakeSettings?>? TestReadSettings { get; set; }
 
     private static SnowflakeSettings? ReadSettingsFile()
     {
@@ -599,6 +612,8 @@ public partial class MainWindow : Window
     /// <summary>The speed limit now in force, in whole megabits a second (0 for none), or null when it cannot be read; a test swaps it.</summary>
     internal Func<int?> ReadSpeedMbit { get; set; } = () =>
     {
+        if (TestReadSpeedMbit is { } fake) { return fake(); }
+        RealPc.Counts.Reached(RealPcSeam.SpeedLimit);
         try
         {
             SpeedLimit? limit = new WindowsSpeedLimits().Find(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName));
@@ -609,6 +624,9 @@ public partial class MainWindow : Window
             return null;   // not "no limit": the window then says the limit cannot be read
         }
     };
+
+    /// <summary>What every window a test builds answers for <see cref="ReadSpeedMbit"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<int?>? TestReadSpeedMbit { get; set; }
 
     /// <summary>Shows the settings window and says whether the proxy was removed through it; a test swaps it.</summary>
     internal Func<SnowflakeSettings, int?, bool> ShowSettings { get; set; } = null!;
@@ -874,10 +892,8 @@ public partial class MainWindow : Window
 
     private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
     {
-        using WindowsIdentity me = WindowsIdentity.GetCurrent();
-        string? sid = me.User?.Value;
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
-        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(sid ?? string.Empty), cancel);
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeUpdate.OperationName, SettingsWindow.SharingUpdateArguments(RealPc.UserSid()), cancel);
     }
 
     /// <summary>Looks at the sharing program in use, and shows the line and the button while an update is ready or one was cut short, and nothing otherwise. A look already under way is the one waited for.</summary>

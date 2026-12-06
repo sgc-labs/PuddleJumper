@@ -78,9 +78,14 @@ internal static class UpdatedWhileOpen
     /// <summary>What the button does, to a screen reader.</summary>
     internal const string ButtonHelp = "Opens the new version of Puddle Jumper that was installed, and closes this one.";
 
+    /// <summary>What every window a test builds does instead of starting the installed copy, unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Action? TestOpenNew { get; set; }
+
     /// <summary>Opens the installed copy and ends this one; says by itself when the installed copy could not be started.</summary>
     internal static void OpenNew()
     {
+        if (TestOpenNew is { } fake) { fake(); return; }
+        RealPc.Counts.Reached(RealPcSeam.OpenInstalledCopy);
         string launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.LauncherName);
         if (!File.Exists(launcher)) { ConfirmWindow.Tell(null, RefusalFixes.CouldNotOpen); return; }
         _ = App.HandOver(launcher);   // says by itself when the installed copy could not be started

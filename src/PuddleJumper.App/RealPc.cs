@@ -32,6 +32,24 @@ internal enum RealPcSeam
 
     /// <summary>The sharing program installed here (<see cref="SharingProgramReader"/>).</summary>
     SharingProgram,
+
+    /// <summary>The elevated helper, started with Windows' permission question, by Set up, Switch sharing on, Update sharing, Save, Remove or the lists of countries (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
+    ElevatedHelper,
+
+    /// <summary>Who is signed in to Windows (<see cref="RealPc.UserSid"/>), which the helper is told it acts for.</summary>
+    UserAccount,
+
+    /// <summary>Starting the installed copy of the program, the "Open the new version" button (<see cref="UpdatedWhileOpen.OpenNew"/>).</summary>
+    OpenInstalledCopy,
+
+    /// <summary>The proxy's settings file in the program data folder (<see cref="MainWindow.ReadSettings"/>).</summary>
+    SettingsFile,
+
+    /// <summary>The speed limit Windows holds for the proxy (<see cref="MainWindow.ReadSpeedMbit"/>, Windows' management interface).</summary>
+    SpeedLimit,
+
+    /// <summary>The Tor services on this PC, read from the registry and Tor's settings before Set up (<see cref="MainWindow.CheckTor"/>).</summary>
+    TorServices,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>
@@ -54,4 +72,16 @@ internal sealed class RealPcCounts
 internal static class RealPc
 {
     internal static RealPcCounts Counts { get; } = new();
+
+    /// <summary>What every window a test builds answers for <see cref="UserSid"/>; null in the app (issue #1).</summary>
+    internal static Func<string>? TestUserSid { get; set; }
+
+    /// <summary>The account that is signed in to Windows, the one the helper is told it acts for (and the only account it accepts); empty when Windows does not say.</summary>
+    internal static string UserSid()
+    {
+        if (TestUserSid is { } fake) { return fake(); }
+        Counts.Reached(RealPcSeam.UserAccount);
+        using System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent();
+        return me.User?.Value ?? string.Empty;
+    }
 }

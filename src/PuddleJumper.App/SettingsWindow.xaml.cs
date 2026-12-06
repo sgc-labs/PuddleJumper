@@ -2,7 +2,6 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
 using System.Globalization;
-using System.Security.Principal;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Automation;
@@ -244,11 +243,7 @@ public partial class SettingsWindow : Window
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
     /// <summary>The account the app runs as, which is the one the helper is told it acts for (and the only account it accepts); a test swaps it.</summary>
-    internal Func<string> UserSid { get; set; } = () =>
-    {
-        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
-        return identity.User?.Value ?? string.Empty;
-    };
+    internal Func<string> UserSid { get; set; } = RealPc.UserSid;
 
     /// <summary>What the helper is asked to do to update the sharing program: the account it is for, and nothing else.</summary>
     /// <param name="userSid">The account the app runs as.</param>

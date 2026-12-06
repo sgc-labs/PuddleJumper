@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Runtime.CompilerServices;
 using PuddleJumper.Core;
+using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 using Sgc.TestSupport;
@@ -29,12 +30,20 @@ internal static class TestInit
         MainWindow.TestRead = _ => Task.FromResult<SnowflakeReading?>(null);
         MainWindow.TestProbe = async cancel => { await Task.Delay(Timeout.Infinite, cancel); return ControlResult.NotInstalled; };
         // and not on the program file, the lists of countries, the service or the installer of the PC it runs on (PuddleJumper#1): each place a window asks the
-        // PC something has a stand-in here, RealPcFramework fails the run if any was reached for real, and a test that needs another answer sets the window's own
+        // PC something has a stand-in here, RealPcEndOfRun fails the run if any was reached for real, and a test that needs another answer sets the window's own
         ThisProgram.TestCheck = new NeverReplaced();
         MainWindow.TestReadCountsOn = () => false;
         MainWindow.TestRunAction = (_, _) => Task.FromResult(ControlResult.Done);
         SettingsWindow.TestReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(null);
         SettingsWindow.TestStartUninstall = _ => UninstallStart.Failed;
+        // the places that change this PC or wait on its screen: the helper is never started (a test that presses Set up, Save or Remove gets the answer of a person who said no to Windows' question),
+        // nobody is signed in as anyone in particular, the installed copy is never started, and the settings file, the speed limit and the Tor services of this PC are not read
+        RefusalFixes.TestRun = (_, _) => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true), Declined: true));
+        RealPc.TestUserSid = () => "S-1-5-21-1000-2000-3000-1001";
+        UpdatedWhileOpen.TestOpenNew = () => { };
+        MainWindow.TestReadSettings = () => null;
+        MainWindow.TestReadSpeedMbit = () => 0;
+        MainWindow.TestCheckTor = () => null;
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

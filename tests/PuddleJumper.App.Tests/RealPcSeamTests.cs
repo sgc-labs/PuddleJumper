@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Text.Json;
 using PuddleJumper.Core;
 using Sgc.Core;
 
@@ -22,8 +23,17 @@ public sealed class RealPcSeamTests
         RealPcSeam.CountryLists => SettingsWindow.TestReadCountries is not null,
         RealPcSeam.Uninstall => SettingsWindow.TestStartUninstall is not null,
         RealPcSeam.SharingProgram => SharingProgramReader.TestReader is not null,
+        RealPcSeam.ElevatedHelper => RefusalFixes.TestRun is not null,
+        RealPcSeam.UserAccount => RealPc.TestUserSid is not null,
+        RealPcSeam.OpenInstalledCopy => UpdatedWhileOpen.TestOpenNew is not null,
+        RealPcSeam.SettingsFile => MainWindow.TestReadSettings is not null,
+        RealPcSeam.SpeedLimit => MainWindow.TestReadSpeedMbit is not null,
+        RealPcSeam.TorServices => MainWindow.TestCheckTor is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
+
+    /// <summary>How many times any real place was reached so far, by any test; a test compares it before and after what it did itself.</summary>
+    private static int Reached() => RealPc.Counts.Reaches().Sum(r => r.Count);
 
     [Fact]
     public void EveryPlaceAWindowAsksThePcHasAStandInBeforeAnyTestRuns()
@@ -38,6 +48,7 @@ public sealed class RealPcSeamTests
     public void AWindowBuiltWithNothingSetAnswersFromTheStandInsAndReachesNoRealReader() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
+        int before = Reached();
         MainWindow main = new();
         SettingsWindow settings = new(new SnowflakeSettings(7, 1234, 0, 1, false, true), 0);
         try
@@ -58,7 +69,24 @@ public sealed class RealPcSeamTests
             Assert.Equal(UninstallStart.Failed, settings.StartUninstall(null!));
             Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
             Assert.Equal(SharingProgramState.UpToDate, settings.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
-            Assert.Empty(RealPc.Counts.Reaches());   // none was counted: the run's own end asserts the same for every test
+            // every default that would start the elevated helper, read this PC's files, registry or Windows' management interface, ask who is signed in, start the installed copy or put up a window
+            // answers from its stand-in: Windows' permission question is never asked, and nothing is shown or read
+            ElevatedOutcome said = main.RunSetUp(CancellationToken.None).GetAwaiter().GetResult();
+            Assert.True(said.Declined);
+            Assert.True(main.RunSwitchOn(CancellationToken.None).GetAwaiter().GetResult().Declined);
+            Assert.True(main.RunUpdate(CancellationToken.None).GetAwaiter().GetResult().Declined);
+            Assert.Null(main.ReadSettings());
+            Assert.Equal(0, main.ReadSpeedMbit());
+            Assert.Null(main.CheckTor());
+            main.OpenNewVersion();
+            settings.OpenNewVersion();
+            Dictionary<string, JsonElement> none = [];
+            Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);
+            Assert.True(settings.RunRemove().GetAwaiter().GetResult().Declined);
+            Assert.True(settings.RunCountries().GetAwaiter().GetResult().Declined);
+            Assert.True(settings.RunHelper("operation", none).GetAwaiter().GetResult().Declined);
+            Assert.Equal(RealPc.TestUserSid!(), settings.UserSid());
+            Assert.Equal(before, Reached());   // none was counted by this test (the run's own end asserts that none was, in any test)
         }
         finally
         {
