@@ -561,7 +561,13 @@ public sealed class MainWindowStatusTests
         Assert.True(w.AUpdateText.ActualHeight >= w.AUpdateText.FontSize, where + "the line is squeezed to nothing");
         Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());           // the keyboard can reach it
         List<IInputElement> order = Looks.TabStops(w);
-        Assert.True(!order.Contains(w.AAction) || order.IndexOf(w.AUpdateNow) < order.IndexOf(w.AAction), where + "the card's button comes after the footer's");
+        // the keyboard goes in the order the window shows: the band's buttons, the card's button, Learn more's own control, then the footer's button (the card used to come after Learn more,
+        // below the scrolling part). The headline is not a tab stop, and Learn more is a container whose header takes the keyboard, so that is the stop inside it.
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        int learn = order.FindIndex(e => e is DependencyObject d && (d == w.ALearn || w.ALearn.IsAncestorOf(d)));
+        int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.AUpdateNow), learn, order.IndexOf(w.AAction)];
+        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Update sharing, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
         w.Close();
     });
 
