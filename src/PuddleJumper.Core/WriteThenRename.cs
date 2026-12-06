@@ -65,6 +65,7 @@ internal static class WriteThenRename
     /// <param name="securityDescriptor">The new file's owner and permissions (from <see cref="SafeFs.FromSddl"/>), or null to inherit the folder's.</param>
     /// <param name="hooks">For tests.</param>
     /// <exception cref="IOException">The new file was not written as given, or could not take the old one's place.</exception>
+    /// <exception cref="UnsafePathException">The file that took the old one's place is not the one that was written and checked.</exception>
     public static void Replace(SafeNode folder, string name, byte[] bytes, byte[]? securityDescriptor, ReplaceHooks? hooks = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
@@ -75,8 +76,10 @@ internal static class WriteThenRename
         hooks?.After?.Invoke(ReplaceStep.LeftoverGone);
         try
         {
+            string written;
             using (SafeNode file = SafeFs.CreateChild(folder, beside, directory: false, securityDescriptor))
             {
+                written = file.FileId;
                 hooks?.After?.Invoke(ReplaceStep.Made);
                 SafeFs.ReplaceAll(file, bytes);   // writes, and flushes to the disk before it returns
                 hooks?.After?.Invoke(ReplaceStep.Written);
@@ -84,6 +87,10 @@ internal static class WriteThenRename
                 hooks?.After?.Invoke(ReplaceStep.Checked);
             }   // closed: a file that is open cannot be renamed
             Rename(folder, beside, name, hooks);
+            // The file that now has the name must be the one made, written and checked above, not another put at the .new name between the close and the rename.
+            // The folder is administrators' only, so nothing else can do that; this is a second line, not the first.
+            using SafeNode now = SafeFs.OpenChild(folder, name, directory: false);
+            if (!string.Equals(now.FileId, written, StringComparison.Ordinal)) { throw new UnsafePathException($"{name} is not the file that was written and checked; refused."); }
         }
         catch
         {

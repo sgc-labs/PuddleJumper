@@ -197,6 +197,26 @@ public sealed class WriteThenRenameTests
         Assert.Equal(Old, File.ReadAllBytes(temp.Combine(Name)));
     }
 
+    [Fact]
+    public void AFileSwappedInAtTheNewNameAfterTheCheckIsFoundAfterTheRenameAndTheChangeFails()
+    {
+        // The real folder is administrators' only, so nothing can do this there; a test folder stands in for one where something could.
+        using TestFolder temp = new();
+        File.WriteAllBytes(temp.Combine(Name), Old);
+        string beside = temp.Combine(Name + WriteThenRename.Suffix);
+        _ = Assert.Throws<UnsafePathException>(() => Replace(temp.Path, New, new ReplaceHooks
+        {
+            After = step =>
+            {
+                if (step != ReplaceStep.Checked) { return; }
+                File.Move(beside, temp.Combine("checked"));   // the file that was written and checked goes aside
+                File.WriteAllBytes(beside, Newer);               // and another takes its name
+            },
+        }));
+        Assert.False(File.Exists(beside));
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine("checked")));   // the one written and checked never took the name
+    }
+
     // ---- a reader has the old file open
 
     [Fact]
