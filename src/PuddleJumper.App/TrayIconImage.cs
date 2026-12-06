@@ -44,6 +44,7 @@ internal static class TrayIconImage
         };
         Dictionary<char, Color> light = new(dark);
         _ = light.Remove('W');
+        _ = light.Remove('C');                                  // the canopy is 1.25:1 on the light craft: a C in a light map must fail, not show an invisible canopy
         light['D'] = Color.FromRgb(0x2B, 0x30, 0x37);           // the craft on a light taskbar
         Dictionary<char, Color> mono = new() { ['#'] = Colors.Black };   // the painter uses the system's text colour
         return new TrayMarkSet(
