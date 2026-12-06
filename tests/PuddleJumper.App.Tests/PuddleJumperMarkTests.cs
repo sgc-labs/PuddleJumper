@@ -150,7 +150,7 @@ public sealed class PuddleJumperMarkTests
             Assert.Equal(want.GetArea(), shape.Data.GetArea(), 6);
             Assert.Equal(PjMark.Hex((string)paths[i].Attribute("fill")!), ((SolidColorBrush)shape.Fill).Color);
         }
-        // the ship's own outline: a pointed nose at +56, a square tail at -44, wings out to +-36 and an engine glow to -52
+        // the ship's own outline: a pointed nose at +56, a square tail at -44, wings out to +-36 and an engine glow to -50.5
         Rect outline = Geometry.Combine(Geometry.Parse(PjMark.ShipParts[3].Data), Geometry.Parse(PjMark.ShipParts[1].Data), GeometryCombineMode.Union, null).Bounds;
         Assert.Equal(new Rect(-44, -36, 100, 72), outline);
         Assert.Equal(-50.5, Geometry.Parse(PjMark.ShipParts[0].Data).Bounds.Left, 6);   // the glow curves out to -50.5 (its control point is at -52)
