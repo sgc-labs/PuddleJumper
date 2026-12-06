@@ -17,6 +17,9 @@ namespace PuddleJumper.App;
 public partial class App : Application, IDisposable
 {
     private AppShell? _shell;
+
+    /// <summary>True when the program is running with administrator rights and could not start itself again without them (<see cref="UnelevatedStart"/>): it says so once, when it is up.</summary>
+    internal bool SaysRunningElevated { get; init; }
     private UnexpectedErrors? _errors;
 
     /// <inheritdoc />
@@ -42,6 +45,7 @@ public partial class App : Application, IDisposable
             Shutdown));
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
         if (!_shell.Start(e.Args)) { Shutdown(); }   // another copy is running: its tray icon is the one
+        else if (SaysRunningElevated) { _shell.Say(UnelevatedStart.RunningElevatedNote); }
     }
 
     /// <summary>
