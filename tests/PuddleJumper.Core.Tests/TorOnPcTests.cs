@@ -94,7 +94,7 @@ public sealed class TorOnPcTests
         Assert.Contains("Nothing was changed.", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
         Assert.Contains("We recommend you do not set Puddle Jumper up here", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
         Assert.DoesNotContain("relay", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("bridge", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);   // it is shown whether the Tor found is a bridge or one whose settings could not be read in full
+        Assert.DoesNotContain("bridge", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);   // it is shown for TorFoundNotChecked, and for an older helper's TorBridgeNotConfirmed when the app's second look still cannot see a bridge, so it never names one
     }
 
     [Fact]

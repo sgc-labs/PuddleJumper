@@ -90,8 +90,10 @@ public static partial class TorOnPc
     public const string CouldNotCheckWarning = "Puddle Jumper could not look at what is set up on this PC, so it cannot tell whether Tor is here. If it is, and it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
     /// <summary>
-    /// The warning shown when the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, which reads this PC's services with administrator rights, then found Tor and stopped before changing anything:
-    /// it says Tor is here, and that nothing was changed. A yes to "cannot tell" is not taken as a yes to this (sgc-labs/PuddleJumper#2).
+    /// The warning shown when the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, which reads this PC's services with administrator rights, then refused with
+    /// <c>ElevatedWhy.TorFoundNotChecked</c> (Tor whose settings could not be read or fully checked) before changing anything; or when an older helper refused with <c>ElevatedWhy.TorBridgeNotConfirmed</c>,
+    /// which does not say what it found, and the app's second look still cannot see a bridge. It says Tor is here, and that nothing was changed. A bridge the helper finds (<c>ElevatedWhy.TorBridgeFound</c>)
+    /// is asked about with <see cref="BridgeWarning"/> instead. A yes to "cannot tell" is not taken as a yes to this (sgc-labs/PuddleJumper#2).
     /// </summary>
     public const string FoundAfterAllWarning = "Puddle Jumper looked again, with permission to see more, and Tor is set up on this PC. Nothing was changed. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
