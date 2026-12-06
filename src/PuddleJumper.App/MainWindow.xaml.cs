@@ -111,7 +111,7 @@ public partial class MainWindow : Window
             Child = PuddleJumperMark.Create(still: true).Root,
             Stretch = Stretch.Uniform,
         };
-        AutomationProperties.SetName(mark, "Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it");
+        AutomationProperties.SetName(mark, "Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it");
         return mark;
     }
 

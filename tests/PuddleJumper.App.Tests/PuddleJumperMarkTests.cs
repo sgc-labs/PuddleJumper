@@ -37,7 +37,7 @@ public sealed class PuddleJumperMarkTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void BothHaveTheTileSkyRimGateSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
+    public void BothHaveTheTileSkyRimRingSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still);
         Assert.Equal(PjMark.GridSize, m.Root.Width);
@@ -92,7 +92,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void TheGateIsMarkSvgsRingWithItsSurfaceTurned45Degrees() => Sta.Run(() =>
+    public void TheRingIsMarkSvgsRingWithItsSurfaceTurned45Degrees() => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still: true);
         XElement[] ellipses = [.. MarkSvg().Elements(Svg + "ellipse")];
@@ -119,7 +119,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void TheCraftIsMarkSvgsHullUndersideAndBandClippedToTheFarSideOfTheGate() => Sta.Run(() =>
+    public void TheCraftIsMarkSvgsShipPartForPartClippedToTheFarSideOfTheRing() => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still: true);
         XElement far = MarkSvg().Descendants(Svg + "clipPath").Single(c => (string?)c.Attribute("id") == "pj-far");
@@ -135,21 +135,26 @@ public sealed class PuddleJumperMarkTests
         var place = (TransformGroup)body.RenderTransform;
         Assert.Equal(-45, ((RotateTransform)place.Children[0]).Angle);
         Assert.Equal((139.4, 94.6), (((TranslateTransform)place.Children[1]).X, ((TranslateTransform)place.Children[1]).Y));
+        // the ship is six paths and nothing else: engine glow, wings, leading edges, fuselage, nozzle, canopy
         XElement[] paths = [.. group.Elements(Svg + "path")];
-        for (int i = 0; i < 2; i++)
+        Assert.Equal(6, paths.Length);
+        Assert.All(group.Elements(), e => Assert.Equal(Svg + "path", e.Name));
+        Assert.Equal(paths.Length, body.Children.Count);
+        Assert.Equal(paths.Length, PjMark.ShipParts.Length);
+        for (int i = 0; i < paths.Length; i++)
         {
             var shape = (Path)body.Children[i];
+            Assert.Equal((string)paths[i].Attribute("d")!, PjMark.ShipParts[i].Data);
             Geometry want = Geometry.Parse((string)paths[i].Attribute("d")!);
             Assert.Equal(want.Bounds, shape.Data.Bounds);
             Assert.Equal(want.GetArea(), shape.Data.GetArea(), 6);
             Assert.Equal(PjMark.Hex((string)paths[i].Attribute("fill")!), ((SolidColorBrush)shape.Fill).Color);
         }
-        XElement band = group.Element(Svg + "rect")!;
-        var bandShape = (Rectangle)body.Children[2];
-        Assert.Equal((Num(band, "x"), Num(band, "y"), Num(band, "width"), Num(band, "height")), (Canvas.GetLeft(bandShape), Canvas.GetTop(bandShape), bandShape.Width, bandShape.Height));
-        Assert.Equal(PjMark.Hex((string)band.Attribute("fill")!), ((SolidColorBrush)bandShape.Fill).Color);
+        // the ship's own outline: a pointed nose at +56, a square tail at -44, wings out to +-36 and an engine glow to -52
+        Rect outline = Geometry.Combine(Geometry.Parse(PjMark.ShipParts[3].Data), Geometry.Parse(PjMark.ShipParts[1].Data), GeometryCombineMode.Union, null).Bounds;
+        Assert.Equal(new Rect(-44, -36, 100, 72), outline);
+        Assert.Equal(-50.5, Geometry.Parse(PjMark.ShipParts[0].Data).Bounds.Left, 6);   // the glow curves out to -50.5 (its control point is at -52)
     });
-
     [Fact]
     public void TheStillMarkLooksLikeTheAppIcon() => Sta.Run(() =>
     {
@@ -179,7 +184,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void MovingHasTenFlakesFallingBehindTheGateAndInsideTheTile() => Sta.Run(() =>
+    public void MovingHasTenFlakesFallingBehindTheRingAndInsideTheTile() => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still: false);
         Assert.False(m.IsStill);
@@ -189,7 +194,7 @@ public sealed class PuddleJumperMarkTests
         Assert.NotNull(m.Sky.Clip);
         Rect inside = m.Sky.Clip.Bounds;
         Assert.Equal(new Rect(18, 18, 220, 220), inside);          // never outside the tile's rim
-        Assert.False(m.Sky.Clip.FillContains(new Point(80, 154))); // nor through the gate's surface
+        Assert.False(m.Sky.Clip.FillContains(new Point(80, 154))); // nor through the ring's surface
         Assert.False(m.Sky.Clip.FillContains(new Point(95, 169)));
         Assert.True(m.Sky.Clip.FillContains(new Point(150, 60)));
         Assert.True(m.Sky.Clip.FillContains(new Point(200, 200)));
@@ -282,12 +287,12 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void FlakesAreSnowColouredAndTheSkyIsUnderTheGateAndTheCraft() => Sta.Run(() =>
+    public void FlakesAreSnowColouredAndTheSkyIsUnderTheRingAndTheCraft() => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still: false);
         Assert.Equal(PjMark.Hex("#E6EAEE"), ((SolidColorBrush)((Ellipse)((Canvas)((Canvas)m.Sky.Children[0]).Children[0]).Children[0]).Fill).Color);
         Assert.All(PjMark.Flakes, f => Assert.InRange(f.SnowOpacity, 0.3, 0.9));
-        Assert.True(m.Root.Children.IndexOf(m.Sky) < m.Root.Children.IndexOf(m.Glow));   // the sky is under the gate and the craft
+        Assert.True(m.Root.Children.IndexOf(m.Sky) < m.Root.Children.IndexOf(m.Glow));   // the sky is under the ring and the craft
     });
 
     [Fact]
@@ -311,7 +316,7 @@ public sealed class PuddleJumperMarkTests
         Assert.Equal(x[0].Value, x[^1].Value);                      // and the cycle joins up with itself
         Assert.Equal(0, y[0].Value);
         var frames = (DoubleAnimationUsingKeyFrames)m.Cycle.Children[0];
-        Assert.IsType<DiscreteDoubleKeyFrame>(frames.KeyFrames[3]); // gone under the rim: jumps to behind the gate where nothing shows
+        Assert.IsType<DiscreteDoubleKeyFrame>(frames.KeyFrames[3]); // gone under the rim: jumps to behind the ring where nothing shows
         Assert.IsType<SplineDoubleKeyFrame>(frames.KeyFrames[2]);   // eases in as it leaves
         Assert.IsType<SplineDoubleKeyFrame>(frames.KeyFrames[5]);   // and to a stop as it arrives
     });
@@ -319,22 +324,30 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheCraftIsHiddenAtBothEndsOfItsGlideAndWholeAtRest() => Sta.Run(() =>
     {
-        // build-animated.ps1's claims, checked on the real clip: past the rim at +158, behind the gate's plane at -142, whole at rest
+        // build-animated.ps1's claims, checked on the real clip: past the rim at +158, behind the ring's plane at -142, whole at rest
         PjMark m = PjMark.Create(still: false);
         Geometry clip = ((Canvas)m.Root.Children[6]).Clip;
-        Geometry hull = Geometry.Parse("M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z");
+        Geometry hull = Ship();
         double Shown(double d)
         {
             double k = Math.Sqrt(0.5);
             return Geometry.Combine(clip, Combine(hull, d * k, -d * k), GeometryCombineMode.Intersect, null).GetArea();
         }
         double whole = Combine(hull, 0, 0).GetArea();
-        Assert.True(whole > 4000);
+        Assert.True(whole > 3000, whole.ToString(CultureInfo.InvariantCulture));   // the ship is about 3265 square units: fuselage, wings, glow
         Assert.Equal(whole, Shown(0), 0);                           // at rest: all of it shows
         Assert.True(Shown(PjMark.Ahead) < 1, Shown(PjMark.Ahead).ToString(CultureInfo.InvariantCulture));    // past the rim: none
-        Assert.True(Shown(PjMark.Behind) < 1, Shown(PjMark.Behind).ToString(CultureInfo.InvariantCulture));  // behind the gate: none
-        Assert.True(Shown(-60) is > 0 and var part && part < whole);   // part way through the gate's plane: only part of it
+        Assert.True(Shown(PjMark.Behind) < 1, Shown(PjMark.Behind).ToString(CultureInfo.InvariantCulture));  // behind the ring: none
+        Assert.True(Shown(-60) is > 0 and var part && part < whole);   // part way through the ring's plane: only part of it
     });
+
+    /// <summary>The whole ship, every part of it (they overlap), in its own frame.</summary>
+    private static Geometry Ship()
+    {
+        Geometry all = Geometry.Empty;
+        foreach ((string data, _) in PjMark.ShipParts) { all = Geometry.Combine(all, Geometry.Parse(data), GeometryCombineMode.Union, null); }
+        return all;
+    }
 
     private static PathGeometry Combine(Geometry hull, double dx, double dy)
     {

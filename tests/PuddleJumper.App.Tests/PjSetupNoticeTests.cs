@@ -484,7 +484,7 @@ public sealed class PjSetupNoticeTests
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
         UIElement mark = (UIElement)w.AHeader.Mark!;
-        Assert.Null(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(mark));   // no peer: the long sentence about a gate and a craft is not read at the top of a question about consent
+        Assert.Null(System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(mark));   // no peer: the long sentence about a ring and a spaceship is not read at the top of a question about consent
         Assert.DoesNotContain(DrawnTree.Below(mark).OfType<UIElement>(), e => System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) is not null);   // nor anything inside it
         Assert.Equal("Puddle Jumper", w.AHeader.Title);
         w.Close();

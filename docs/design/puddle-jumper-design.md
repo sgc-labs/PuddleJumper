@@ -20,7 +20,7 @@ Calm, capable and kind. The app helps strangers get online, quietly, in the back
 | Is | Is not |
 |---|---|
 | Quiet, with one clear thing to look at | Busy, with every state shouting |
-| Dark band, light page (or dark page): a gate seen from outside | Neon, gradient everywhere, glass |
+| Dark band, light page (or dark page): a ring seen from outside | Neon, gradient everywhere, glass |
 | Plain words a beginner knows | Jargon, "the proxy", "the service", "the host" |
 | Honest: what is shared is one click away, always | Hiding the consent behind friendliness |
 | One slow breath while it works | Spinners, pulsing, anything that asks for attention |

@@ -112,7 +112,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(32)]
     public void TheBadgeNeverTouchesAPixelOfTheMarkAtAnySize(int size)
     {
-        // tray-spec.md: the bottom right holds no mark pixel, so the badge covers nothing of the gate or the craft
+        // tray-spec.md: the bottom right holds no mark pixel, so the badge covers nothing of the ring or the craft
         foreach (TrayMarkLook look in new[] { PjTray.Marks.Dark, PjTray.Marks.Light, PjTray.Marks.HighContrast })
         {
             TrayPixelMap map = look.MapFor(size);
@@ -160,7 +160,7 @@ public sealed class PuddleJumperTrayIconTests
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(16)));
         Assert.True(Near(Colors.White, pixels[(15 * 16) + 12], 16));   // below the badge, inside the disc
         Assert.Equal(0, pixels[0].A);                                  // the top left corner is clear
-        Assert.Equal(0, pixels[(15 * 16)].A);                          // and so is the bottom left, left of the gate
+        Assert.Equal(0, pixels[(15 * 16)].A);                          // and so is the bottom left, left of the ring
     });
 
     [Fact]
@@ -273,7 +273,7 @@ public sealed class PuddleJumperTrayIconTests
         TrayMarkLook look = PjTray.Marks.Dark;
         Assert.Equal(24, look.MapFor(28).Size);
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(28)));
-        HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BPOUWL".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
+        HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BPOUWLCE".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
         for (int y = 0; y < 28; y++)
         {
             for (int x = 0; x < 28; x++)

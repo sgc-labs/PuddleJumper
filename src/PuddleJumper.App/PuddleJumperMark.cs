@@ -15,9 +15,10 @@ namespace PuddleJumper.App;
 /// as assets\logo-pj\build-animated.ps1 moves it in the README's lockup.
 /// </summary>
 /// <remarks>
-/// Moving, the snow falls slowly behind the gate, each flake with its own sway, never in front of the gate's surface and never
-/// outside the tile. Every 12 s the craft glides off towards the top-right, under the tile's rim, and after a short pause the next
-/// slides out of the gate (its surface brightening as it comes through) and rests. The ring, the tile and the rim never move.
+/// Moving, the snow falls slowly behind the ring, each flake with its own sway, never in front of the ring's surface and never
+/// outside the tile. Every 12 s the craft (a small winged ship with a pointed nose, a dark canopy, two swept wings with slate
+/// leading edges and an orange engine glow: mark.svg's) glides off towards the top-right, under the tile's rim, and after a short
+/// pause the next slides out of the ring (its surface brightening as it comes through) and rests. The ring, the tile and the rim never move.
 /// Only transforms and opacities are animated, at 20 frames a second, and nothing at all while the mark is hidden.
 /// </remarks>
 public sealed class PuddleJumperMark
@@ -30,7 +31,7 @@ public sealed class PuddleJumperMark
     /// </summary>
     public const int FrameRate = 20;
 
-    /// <summary>The far side of the gate's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.</summary>
+    /// <summary>The far side of the ring's plane (mark.svg's pj-far): a craft behind the plane is hidden, never over the ring's near half.</summary>
     internal const string FarSide = "M-40 34 L200 274 L340 -106 Z";
 
     /// <summary>The width and height of the mark's grid, as in mark.svg.</summary>
@@ -95,13 +96,13 @@ public sealed class PuddleJumperMark
     /// <summary>Where in its cycles the storyboard was when last hidden, so showing it again carries on from there.</summary>
     internal TimeSpan StoppedAt { get; private set; }
 
-    /// <summary>The stars or snow, clipped to the tile, under the gate.</summary>
+    /// <summary>The stars or snow, clipped to the tile, under the ring.</summary>
     internal Canvas Sky { get; }
 
     /// <summary>The craft's own canvas, which glides.</summary>
     internal Canvas Craft { get; }
 
-    /// <summary>The gate's surface glow, brightened as the craft comes through.</summary>
+    /// <summary>The ring's surface glow, brightened as the craft comes through.</summary>
     internal Path Glow { get; }
 
     /// <summary>The 12 s cycle of the craft and the glow, or null when still.</summary>
@@ -115,7 +116,7 @@ public sealed class PuddleJumperMark
     {
         Canvas root = NewCanvas();
         root.Children.Add(Tile(16, 16, 224, 224, 52, Brush("#1E2227")));
-        Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the gate's surface), under the gate
+        Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the ring's surface), under the ring
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
         // In high contrast the dark tile would have no edge on the window's colour, so the rim is drawn in the text colour: one pixel at the
@@ -134,18 +135,18 @@ public sealed class PuddleJumperMark
             EndPoint = new Point(120, 114),
         };
         ringBrush.Freeze();
-        root.Children.Add(Gate(44.5, 14.5, Brush("#338CED", .28), null, 0));
-        Path glow = Gate(44.5, 14.5, Brush("#8CC2FA"), null, 0);   // the same shape, at no opacity until the craft comes through
+        root.Children.Add(Ring(44.5, 14.5, Brush("#338CED", .28), null, 0));
+        Path glow = Ring(44.5, 14.5, Brush("#8CC2FA"), null, 0);   // the same shape, at no opacity until the craft comes through
         glow.Opacity = 0;
         root.Children.Add(glow);
-        root.Children.Add(Gate(50, 20, null, ringBrush, 11));
+        root.Children.Add(Ring(50, 20, null, ringBrush, 11));
 
         Canvas craft = new() { Width = GridSize, Height = GridSize };   // moves along its path, inside what clips it
         craft.RenderTransform = new TranslateTransform();
         craft.Children.Add(Hull());
         Canvas hull = NewCanvas();   // the clip stays where it is while the craft moves in it
         hull.Children.Add(craft);
-        hull.Clip = Geo(FarSide);   // the far side of the gate's plane: a craft behind it is hidden
+        hull.Clip = Geo(FarSide);   // the far side of the ring's plane: a craft behind it is hidden
         root.Children.Add(hull);
 
         int count = still ? StillStars : Flakes.Count;
@@ -166,7 +167,7 @@ public sealed class PuddleJumperMark
             return new PuddleJumperMark(root, sky, craft, glow, null, null);
         }
 
-        // inside the tile's rim, and not through the gate's surface: a hole a little larger than the surface, under the ring's stroke
+        // inside the tile's rim, and not through the ring's surface: a hole a little larger than the surface, under the ring's stroke
         sky.Clip = Frozen(new CombinedGeometry(
             GeometryCombineMode.Exclude,
             Frozen(new RectangleGeometry(new Rect(18, 18, 220, 220), 50, 50)),
@@ -205,7 +206,7 @@ public sealed class PuddleJumperMark
             }, sway, TranslateX));
         }
 
-        // The craft's 12 s: at rest from 0 to 7, gliding off (easing in) to 8.8, gone under the rim, back behind the gate's plane
+        // The craft's 12 s: at rest from 0 to 7, gliding off (easing in) to 8.8, gone under the rim, back behind the ring's plane
         // at 9, and from 9.5 sliding out (easing to a stop) to rest at 11. The surface brightens as it crosses (from 9.35, most at
         // 9.8) and is back by 11.3. A move of d along the path is d * sqrt(.5) across and as much up.
         ParallelTimeline cycle = new() { Duration = CycleLength, RepeatBehavior = RepeatBehavior.Forever };
@@ -279,8 +280,8 @@ public sealed class PuddleJumperMark
         return e;
     }
 
-    /// <summary>The gate: an ellipse about (80, 154), its long axis turned 45 degrees, filled or as a ring.</summary>
-    private static Path Gate(double rx, double ry, Brush? fill, Brush? stroke, double width)
+    /// <summary>The ring: an ellipse about (80, 154), its long axis turned 45 degrees, filled (its surface) or as a stroke (the ring itself).</summary>
+    private static Path Ring(double rx, double ry, Brush? fill, Brush? stroke, double width)
     {
         Path p = new()
         {
@@ -293,7 +294,22 @@ public sealed class PuddleJumperMark
         return p;
     }
 
-    /// <summary>The craft at rest: a light hull with a slate underside and band, 84 units out along its path from the gate.</summary>
+    /// <summary>
+    /// The ship's parts, in mark.svg's order and in the ship's own frame (nose toward +x): the engine glow behind the tail, the two
+    /// wings, the slate strip along each wing's leading edge, the fuselage (a pointed nose and a square tail), the slate nozzle across
+    /// the tail, and the dark canopy. Path data and fill colour of each.
+    /// </summary>
+    internal static readonly (string Data, string Colour)[] ShipParts =
+    [
+        ("M-44 -6 L-49 -5 Q-52 0 -49 5 L-44 6 Z", "#E76624"),
+        ("M6 -10 L-16 -36 L-28 -36 L-28 -10 Z M6 10 L-16 36 L-28 36 L-28 10 Z", "#F2F4F6"),
+        ("M6 -10 L-16 -36 L-23 -36 L-1 -10 Z M6 10 L-16 36 L-23 36 L-1 10 Z", "#6B737C"),
+        ("M56 0 Q42 -11 26 -12 L-42 -12 L-44 -10 L-44 10 L-42 12 L26 12 Q42 11 56 0 Z", "#F2F4F6"),
+        ("M-44 -8 L-38 -8 L-38 8 L-44 8 Z", "#6B737C"),
+        ("M36 0 Q34 -6.5 23 -6.5 Q12 -6.5 10 0 Q12 6.5 23 6.5 Q34 6.5 36 0 Z", "#24405E"),
+    ];
+
+    /// <summary>The craft at rest: <see cref="ShipParts"/> turned -45 degrees and set at (139.4, 94.6), 84 units out along its path from the ring.</summary>
     private static Canvas Hull()
     {
         Canvas c = NewCanvas();
@@ -302,12 +318,7 @@ public sealed class PuddleJumperMark
         place.Children.Add(new TranslateTransform(139.4, 94.6));
         place.Freeze();
         c.RenderTransform = place;
-        c.Children.Add(new Path { Data = Geo("M-46 -11 Q-46 -23 -34 -23 L30 -23 Q42 -23 46 -12 L52 6 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z"), Fill = Brush("#F2F4F6") });
-        c.Children.Add(new Path { Data = Geo("M-46 8 L53 8 Q54 12 54 15 Q54 23 46 23 L-34 23 Q-46 23 -46 11 Z"), Fill = Brush("#6B737C") });
-        Rectangle band = new() { Width = 7, Height = 31, Fill = Brush("#6B737C") };
-        Canvas.SetLeft(band, -12);
-        Canvas.SetTop(band, -23);
-        c.Children.Add(band);
+        foreach ((string data, string colour) in ShipParts) { c.Children.Add(new Path { Data = Geo(data), Fill = Brush(colour) }); }
         return c;
     }
 

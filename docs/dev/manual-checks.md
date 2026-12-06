@@ -39,7 +39,7 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 | Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
 | Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (commit `842fc2b` made the names the labels; design 11.5 says the same.) | `AboutWindow.xaml` lines 39-50 | |
 | Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
-| Logo | Named "Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it", heard once | `AboutWindow.xaml` line 27 | |
+| Logo | Named "Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", heard once | `AboutWindow.xaml` line 27 | |
 
 ## 4. Text size 100, 150 and 225%, in light, dark and high contrast
 

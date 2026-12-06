@@ -24,8 +24,8 @@ public sealed class PjClaimsTests
         string readme = Readme;
         Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided (sgc-labs/Chappaai#176)
         Assert.DoesNotContain("#173", readme, StringComparison.Ordinal);
-        Assert.DoesNotContain("stars drifting", readme, StringComparison.OrdinalIgnoreCase);   // the moving mark has snow falling behind the gate; stars are only in the still one
-        Assert.Contains("snow falls behind the gate", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("stars drifting", readme, StringComparison.OrdinalIgnoreCase);   // the moving mark has snow falling behind the ring; stars are only in the still one
+        Assert.Contains("snow falls behind the ring", readme, StringComparison.Ordinal);
         Assert.Contains("every 12 seconds the craft glides off", readme, StringComparison.Ordinal);   // PuddleJumperMark.CycleLength
         Assert.Equal(TimeSpan.FromSeconds(12), PuddleJumper.App.PuddleJumperMark.CycleLength);
         Assert.Contains("A beta is out for testing; 0.9.0 will follow.", readme, StringComparison.Ordinal);   // the status line says what is released (a beta, #66); the 0.9.0 commit changes it

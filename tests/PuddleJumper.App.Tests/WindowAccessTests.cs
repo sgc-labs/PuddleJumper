@@ -182,7 +182,7 @@ public sealed class WindowAccessTests
         w.Apply(Running, DateTimeOffset.Now);
         w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
-        Assert.Equal("Puddle Jumper's logo: a gate seen at an angle, with a small craft that has just come out of it", Peer(mark).GetName());
+        Assert.Equal("Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", Peer(mark).GetName());
         Assert.Equal("8 connections, Today, 350 KB", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now (issue #47)
         Assert.Equal("44 connections, This period, 4.6 MB", Peer(w.ASince).GetName());
         w.Close();
