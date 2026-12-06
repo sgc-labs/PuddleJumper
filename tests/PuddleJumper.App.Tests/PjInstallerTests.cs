@@ -512,6 +512,9 @@ internal sealed class FakeMsi : IMsiEditor
         msi.Add("CustomAction", ("Action", "UninstallHookDeferred"), ("Type", "1089"), ("Source", "RustDll"), ("Target", "UninstallHookDeferred"));
         msi.Add("CustomAction", ("Action", "SetRustCleanupData"), ("Type", "51"), ("Source", "RustCleanup"), ("Target", "[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]"));
         msi.Add("CustomAction", ("Action", "RustCleanup"), ("Type", "3137"), ("Source", "RustDll"), ("Target", "CleanupDeferred"));
+        // vpk's start of the app at the Finish button, as the 0.8.0 MSI has it (read on 6 Dec 2026): an immediate action run by the last page, whose box is hidden and set to 1
+        msi.Add("CustomAction", ("Action", "RustLaunchApplication"), ("Type", "65"), ("Source", "RustDll"), ("Target", "LaunchApplication"));
+        msi.Add("ControlEvent", ("Dialog_", "ExitDialog"), ("Control_", "Finish"), ("Event", "DoAction"), ("Argument", "RustLaunchApplication"), ("Condition", "WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed"));
         msi.Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "TARGETDIR"), ("DefaultDir", "b5gpjc8a|Puddle Jumper"));
         msi.Add("Directory", ("Directory", "dCurrent"), ("Directory_Parent", "INSTALLFOLDER"), ("DefaultDir", "current"));
         msi.Add("Directory", ("Directory", "dSnow"), ("Directory_Parent", "dCurrent"), ("DefaultDir", "7joijpop|snowflake"));
@@ -754,6 +757,19 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Empty(look.Problems);
         Assert.Contains(look.Report, l => l.Contains("hooks, which only start the app, are not in the MSI", StringComparison.Ordinal));
         Assert.Contains(look.Report, l => l.Contains("RustCleanup runs when: (REMOVE=\"ALL\")", StringComparison.Ordinal));   // reported, not judged: the virtual machine says whether an upgrade loses the support log
+    }
+
+    [Fact]
+    public void TheReportSaysThatVpksStartOfTheAppAtFinishIsStillInTheMsiAndWhenItRunsAndDoesNotFailTheReleaseForIt()
+    {
+        // sgc-labs/PuddleJumper#57: the hooks are gone but the Finish button still starts the app from the installer's own process; that is reported (a decision for the owner), not judged
+        Inspection look = ReleaseInspector.Inspect(Release("finish-launch"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
+        Assert.Empty(look.Problems);
+        Assert.Contains(look.Report, l => l.Contains("RustLaunchApplication is in the MSI", StringComparison.Ordinal) && l.Contains("type 65", StringComparison.Ordinal)
+            && l.Contains("ExitDialog/Finish (DoAction) when WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed", StringComparison.Ordinal) && l.Contains("not run", StringComparison.Ordinal));
+        Assert.DoesNotContain(look.Report, l => l.Contains("starts no copy", StringComparison.Ordinal));
+        FakeMsi without = FakeMsi.Real().Without("CustomAction", "Action", "RustLaunchApplication").Without("ControlEvent", "Argument", "RustLaunchApplication");
+        Assert.Contains(ReleaseInspector.Inspect(Release("finish-nolaunch"), CurrentVersion.Number, FakeMsi.RepoArt, _ => without).Report, l => l.Contains("is not in the MSI", StringComparison.Ordinal) && l.Contains("RustLaunchApplication", StringComparison.Ordinal));
     }
 
     [Fact]

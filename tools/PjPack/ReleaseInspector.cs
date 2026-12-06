@@ -99,6 +99,9 @@ public static class ReleaseInspector
         Expect(Field("rid") == PackFacts.Runtime, $"The manifest's runtime is '{Field("rid")}', not {PackFacts.Runtime}.", problems);
     }
 
+    /// <summary>vpk's custom action that starts the app from the installer's last page.</summary>
+    private const string LaunchAction = "RustLaunchApplication";
+
     private static void InspectMsi(IMsiTables msi, string version, InstallerArtFiles art, List<string> report, List<string> problems)
     {
         Dictionary<string, string> property = msi.Rows("Property", "Property", "Value").ToDictionary(r => r[0], r => r[1], StringComparer.Ordinal);
@@ -149,8 +152,17 @@ public static class ReleaseInspector
         // The check is UninstallRemoval.Problems, below; here only what was found.
         string[][] hooks = [.. actions.Where(a => UninstallRemoval.HookActions.Contains(a[0], StringComparer.Ordinal))];
         report.Add(hooks.Length == 0
-            ? "vpk's install and uninstall hooks, which only start the app, are not in the MSI: installing, upgrading or removing starts no copy of the app with the rights and the environment of whoever runs the installer."
+            ? "vpk's deferred install and uninstall hooks, which only start the app, are not in the MSI."
             : $"vpk's hooks are still in it: {string.Join(", ", hooks.Select(h => h[0]))}.");
+        // The one start that is left (sgc-labs/PuddleJumper#57): vpk's launch at the Finish button. It is reported, not judged: whether to keep "opens after install" is the owner's decision,
+        // and what the app gets when the installer was started elevated is for the virtual machine to say (docs/packaging-puddle-jumper.md, "What the MSI does").
+        string[][] launches = [.. msi.Rows("CustomAction", "Action", "Type").Where(a => a[0] == LaunchAction)];
+        string[][] launchEvents = [.. msi.Rows("ControlEvent", "Dialog_", "Control_", "Event", "Argument", "Condition").Where(e => e[3] == LaunchAction)];
+        report.Add(launches.Length == 0 && launchEvents.Length == 0
+            ? $"{LaunchAction}, vpk's start of the app at the Finish button, is not in the MSI."
+            : $"{LaunchAction} is in the MSI (custom action: {(launches.Length == 0 ? "none" : string.Join("; ", launches.Select(l => $"type {l[1]}")))}; " +
+              $"run by {(launchEvents.Length == 0 ? "no control event" : string.Join("; ", launchEvents.Select(e => $"{e[0]}/{e[1]} ({e[2]}) when {e[4]}")))}): " +
+              "the app is started at Finish by the installer's own window, with the rights and the environment of that process (not run, not read from Velopack's DLL).");
         string? cleanup = sequence.FirstOrDefault(s => s[0] == "RustCleanup")?[1];
         if (cleanup is not null)
         {
