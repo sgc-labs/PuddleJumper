@@ -123,7 +123,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             IReadOnlyList<int> proxyPorts;
             try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
             catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }   // WindowsPcInventory's one failure for a services key, list or value it could not read
-            if (!torAccepted && TorOnPc.Warning(tors) is not null) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeNotConfirmed); }   // the app asks first and says yes with torWarningAccepted
+            // The app asks first and says yes with torWarningAccepted. Without it, the refusal says what was found, so the app can ask again with the warning that fits (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2).
+            if (!torAccepted && TorOnPc.Warning(tors) is { } warning)
+            {
+                throw new ElevatedRefusal(warning == TorOnPc.BridgeWarning ? ElevatedWhy.TorBridgeFound : ElevatedWhy.TorFoundNotChecked);
+            }
             if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(proxyPorts);

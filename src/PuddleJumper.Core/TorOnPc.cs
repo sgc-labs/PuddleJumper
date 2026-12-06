@@ -55,11 +55,14 @@ public static partial class TorOnPc
         List<TorService> all = [.. services];
         if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
         {
-            return "This PC is set up to give people whose internet is censored a private way into Tor (as a bridge), and that works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
+            return BridgeWarning;
         }
         // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
         return all.Exists(t => BridgeKind(t.Text) == "unknown") ? UnreadableWarning : null;
     }
+
+    /// <summary>The warning for Tor set up as a bridge on this PC: shown when the app's own look finds one, and when the helper finds one after all (<c>ElevatedWhy.TorBridgeFound</c>, sgc-labs/PuddleJumper#2).</summary>
+    public const string BridgeWarning = "This PC is set up to give people whose internet is censored a private way into Tor (as a bridge), and that works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
 
     /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
     public const string UnreadableWarning = "Tor is set up on this PC, and its settings could not be read or fully checked. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";

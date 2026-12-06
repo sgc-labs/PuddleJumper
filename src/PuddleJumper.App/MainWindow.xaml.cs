@@ -329,13 +329,10 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             if (FoundTorAfterAll(outcome))
             {
-                // The helper looked with administrator rights, found Tor, and stopped before changing anything. The person is asked again with what is now known.
+                // The helper looked with administrator rights, found Tor, and stopped before changing anything; the progress window says so. The person is asked again with what is now known.
                 try { await ProgressClosed(); }
                 catch (InvalidOperationException) { /* no progress window to wait for */ }
-                // The first look found nothing, or could not look; the helper, with more rights, found Tor. Look again: when this look names what is there (a bridge), the question says so;
-                // otherwise it says what the helper found. (The progress window above still shows the library's own sentence for this refusal until sgc-labs/sgc-shared#37 gives it a kind.)
-                string? again = await Task.Run(CheckTor, _closed);
-                string found = again is not null && again != TorOnPc.CouldNotCheckWarning ? again : TorOnPc.FoundAfterAllWarning;
+                string found = await WarningForTorFound(outcome.Result.Why);
                 if (!AskYesNo(ConfirmCopy.TorOnThisPc(found))) { Note(NothingChanged); return; }
                 _torAccepted = true;
                 helper = Helper.Asked;
@@ -473,7 +470,21 @@ public partial class MainWindow : Window
 
     /// <summary>True when the helper stopped for Tor that the person has not been warned about as being here (their yes was to a look that could not be made, or there was no question): the person is asked again.</summary>
     private bool FoundTorAfterAll(ElevatedOutcome outcome) =>
-        !_torAccepted && !outcome.Declined && !outcome.Result.Done && outcome.Result.Why == ElevatedWhy.TorBridgeNotConfirmed;
+        !_torAccepted && !outcome.Declined && !outcome.Result.Done && ElevatedReasons.FoundTor(outcome.Result.Why);
+
+    /// <summary>
+    /// The warning for the Tor the helper found, picked by the kind of its refusal (sgc-labs/sgc-shared#37): a bridge is named as the app's own look would have named it, and Tor whose settings could not be
+    /// checked gets <see cref="TorOnPc.FoundAfterAllWarning"/>. A helper from before the kinds refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found: the app then
+    /// looks again itself, so that a bridge it can see now is named, and otherwise uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
+    /// </summary>
+    /// <param name="why">The helper's reason (one that <see cref="ElevatedReasons.FoundTor"/> is true for).</param>
+    private async Task<string> WarningForTorFound(ElevatedWhy why)
+    {
+        if (why == ElevatedWhy.TorBridgeFound) { return TorOnPc.BridgeWarning; }
+        if (why == ElevatedWhy.TorFoundNotChecked) { return TorOnPc.FoundAfterAllWarning; }
+        string? again = await Task.Run(CheckTor, _closed);
+        return again is not null && again != TorOnPc.CouldNotCheckWarning ? again : TorOnPc.FoundAfterAllWarning;
+    }
 
     /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
     internal Func<string?> CheckTor { get; set; } = () =>

@@ -151,9 +151,44 @@ public sealed class TorOnPcTests
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "BridgeRelay 1")));
         Assert.False(r.Done);
-        Assert.Equal(ElevatedWhy.TorBridgeNotConfirmed, r.Why);
+        Assert.Equal(ElevatedWhy.TorBridgeFound, r.Why);   // says what it found, so the app can ask again naming the bridge (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2)
+        Assert.Equal(ElevatedReasons.Say(ElevatedWhy.TorBridgeFound), r.Reason);
+        Assert.True(ElevatedReasons.FoundTor(r.Why));
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
+    }
+
+    /// <summary>The Tor services a setup can find, and the kind of refusal each gives when the person has not said yes to a warning about Tor.</summary>
+    public static TheoryData<string?[], ElevatedWhy> TorFound() => new()
+    {
+        { ["BridgeRelay 1"], ElevatedWhy.TorBridgeFound },
+        { [null], ElevatedWhy.TorFoundNotChecked },                                // no torrc that could be read
+        { [@"%include C:\Tor\more"], ElevatedWhy.TorFoundNotChecked },             // a torrc that includes others, which are not followed
+        { [null, "BridgeRelay 1"], ElevatedWhy.TorBridgeFound },                   // a bridge is named even beside Tor that could not be checked, as the app's own warning names it
+        { ["SocksPort 9050", null], ElevatedWhy.TorFoundNotChecked },
+    };
+
+    [Theory]
+    [MemberData(nameof(TorFound))]
+    public async Task ASetupBesideTorSaysWhichKindOfTorItFoundAndChangesNothing(string?[] torrcs, ElevatedWhy expected)
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } });
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(expected, r.Why);
+        Assert.Equal(ElevatedReasons.Say(expected), r.Reason);
+        Assert.Equal(expected == ElevatedWhy.TorBridgeFound ? TorOnPc.BridgeWarning : TorOnPc.UnreadableWarning, TorOnPc.Warning(pc.Tors));   // the same split as the warning the app shows
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+        Assert.Equal(EventSourceKind.None, pc.Source);
+    }
+
+    [Fact]
+    public async Task ASetupBesideTorThatIsNotABridgeGoesAheadWithoutAQuestion()
+    {
+        (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "SocksPort 9050")));
+        Assert.True(r.Done);
+        Assert.Equal("RUNNING", pc.ServiceState);
     }
 
     [Fact]
@@ -169,6 +204,7 @@ public sealed class TorOnPcTests
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", null)));
         Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.TorFoundNotChecked, r.Why);
         Assert.Null(pc.ServiceState);
     }
 

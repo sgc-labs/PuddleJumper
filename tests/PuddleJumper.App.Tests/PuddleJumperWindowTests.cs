@@ -581,24 +581,35 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    private static ElevatedOutcome TorFoundRefusal() =>
-        new(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.TorBridgeNotConfirmed), Undone: true, ElevatedWhy.TorBridgeNotConfirmed), Declined: false);
+    private static ElevatedOutcome TorFoundRefusal(ElevatedWhy why = ElevatedWhy.TorBridgeNotConfirmed) =>
+        new(new ElevatedResult(false, ElevatedReasons.Say(why), Undone: true, why), Declined: false);
 
-    [Fact]
-    public void AYesToNotBeingAbleToLookIsNotSentToTheHelperAsAYesToTorAndTheHelperFindingTorAsksAgain() => Sta.Run(() =>
+    /// <summary>The helper's refusals for Tor it found, and the warning the question asked again shows for each when the app's own look could not see this PC (sgc-labs/sgc-shared#37).</summary>
+    public static TheoryData<ElevatedWhy, string, int> TorFoundKinds() => new()
+    {
+        { ElevatedWhy.TorBridgeFound, TorOnPc.BridgeWarning, 1 },               // the bridge named, as the question would have if the check had worked; no second look
+        { ElevatedWhy.TorFoundNotChecked, TorOnPc.FoundAfterAllWarning, 1 },
+        { ElevatedWhy.TorBridgeNotConfirmed, TorOnPc.FoundAfterAllWarning, 2 },  // an older helper does not say what it found: the app looks again, and this look still cannot see
+    };
+
+    [Theory]
+    [MemberData(nameof(TorFoundKinds))]
+    public void AYesToNotBeingAbleToLookIsNotSentToTheHelperAsAYesToTorAndTheHelperFindingTorAsksAgain(ElevatedWhy why, string warning, int expectedLooks) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<ConfirmCopy> asked = [];
         List<bool> told = [];
         bool secondYes = false;
-        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.CouldNotCheckWarning, ConfirmSetUp = () => true };
+        int looks = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => { looks++; return TorOnPc.CouldNotCheckWarning; }, ConfirmSetUp = () => true };
         w.AskYesNo = t => { asked.Add(t); return asked.Count == 1 || secondYes; };
-        w.RunSetUp = _ => { told.Add(w.TorWarningAccepted); return Task.FromResult(told.Count == 1 ? TorFoundRefusal() : Outcome(done: true)); };
+        w.RunSetUp = _ => { told.Add(w.TorWarningAccepted); return Task.FromResult(told.Count == 1 ? TorFoundRefusal(why) : Outcome(done: true)); };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmCopy.TorOnThisPc(TorOnPc.FoundAfterAllWarning)], asked);   // asked again, with what the helper found
+        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmCopy.TorOnThisPc(warning)], asked);   // asked again, with what the helper found
+        Assert.Equal(expectedLooks, looks);
         Assert.Equal([false], told);                                                  // the yes to "cannot tell" was not passed on as a yes to Tor
         Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
         asked.Clear();
@@ -611,9 +622,9 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void WhenTheFirstLookSawNoTorAndTheHelperThenFindsABridgeTheQuestionAskedAgainNamesTheBridge() => Sta.Run(() =>
+    public void WhenAnOlderHelperFindsTorAfterTheFirstLookSawNoneTheAppLooksAgainAndTheQuestionNamesTheBridge() => Sta.Run(() =>
     {
-        // sgc-labs/PuddleJumper#2: "with the bridge named, as the question would have if the check had worked"
+        // sgc-labs/PuddleJumper#2: "with the bridge named, as the question would have if the check had worked"; a helper from before sgc-labs/sgc-shared#37 does not say what it found
         Sta.UseDispatcherContext();
         string bridge = TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")])!;
         int looks = 0;
@@ -621,7 +632,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, ConfirmSetUp = () => true };
         w.CheckTor = () => ++looks == 1 ? null : bridge;   // the first look sees nothing; by the second the bridge is there
         w.AskYesNo = t => { asked.Add(t); return false; };
-        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal());
+        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal(ElevatedWhy.TorBridgeNotConfirmed));
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
@@ -633,13 +644,36 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AYesToTorBeingHereIsPassedOnAndAHelperRefusalIsNotAskedAboutAgain() => Sta.Run(() =>
+    public void WhenTheFirstLookSawNoTorAndTheHelperThenFindsABridgeTheQuestionNamesTheBridgeWithoutLookingAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int looks = 0;
+        List<ConfirmCopy> asked = [];
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, ConfirmSetUp = () => true };
+        w.CheckTor = () => { looks++; return null; };   // the app's look sees nothing, then or later
+        w.AskYesNo = t => { asked.Add(t); return false; };
+        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal(ElevatedWhy.TorBridgeFound));
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // the helper's kind names the bridge, though the app could not see it
+        Assert.Equal(1, looks);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(ElevatedWhy.TorBridgeFound)]
+    [InlineData(ElevatedWhy.TorFoundNotChecked)]
+    [InlineData(ElevatedWhy.TorBridgeNotConfirmed)]
+    public void AYesToTorBeingHereIsPassedOnAndAHelperRefusalIsNotAskedAboutAgain(ElevatedWhy why) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int asked = 0, runs = 0;
         var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]), ConfirmSetUp = () => true };
         w.AskYesNo = _ => { asked++; return true; };
-        w.RunSetUp = _ => { runs++; Assert.True(w.TorWarningAccepted); return Task.FromResult(TorFoundRefusal()); };
+        w.RunSetUp = _ => { runs++; Assert.True(w.TorWarningAccepted); return Task.FromResult(TorFoundRefusal(why)); };
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
