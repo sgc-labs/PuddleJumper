@@ -7,6 +7,8 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>The country lists on the real disk, every step through handles that never follow a link. What needs an administrator is skipped, and says so, in an ordinary run.</summary>
 public sealed class ProxyListsWindowsTests
 {
+    private const string ServiceSid = "S-1-5-80-1-2-3-4-5";
+
     private static readonly DateTime Made = new(2026, 11, 13, 4, 47, 8, DateTimeKind.Utc);
 
     private static string AdminParent(TestFolder temp)
@@ -141,6 +143,25 @@ public sealed class ProxyListsWindowsTests
         Assert.Null(AdminOnly.Check(Path.Combine(folder, "geoip6")));
         new ProxyLists().Write(folder, GeoIpLists.V6Name, list[..200_000]);   // and replaced when it is there
         Assert.Equal(200_000, new FileInfo(Path.Combine(folder, "geoip6")).Length);
+        Assert.Null(AdminOnly.Check(Path.Combine(folder, "geoip6")));   // still administrator-only after the replace
+    }
+
+    [ElevatedFact]
+    public void AListThatIsThereIsReplacedWholeAndStaysAdministratorOwnedWithTheFoldersPermissionsSoTheServiceCanStillReadIt()
+    {
+        // sgc-labs/PuddleJumper#7: the bytes alone would pass for a file the proxy can no longer open
+        using TestFolder temp = new();
+        string root = Path.Combine(AdminParent(temp), "proxy");
+        byte[] first = GeoIpTestLists.Make(true, Made);
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
+        string list = Path.Combine(root, "geoip6");
+        string daclBefore = ReplacedFileRights.Dacl(list);
+        Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);
+        byte[] second = first[..200_000];
+        new ProxyLists().Write(root, GeoIpLists.V6Name, second);
+        Assert.Equal(second, File.ReadAllBytes(list));
+        Assert.Equal(["data", "geoip6"], Directory.GetFileSystemEntries(root).Select(Path.GetFileName).Order(StringComparer.Ordinal));   // nothing left beside it but the data folder
+        ReplacedFileRights.AssertUnchangedAndReadableBy(list, daclBefore, ServiceSid);
     }
 
     [NotElevatedFact]

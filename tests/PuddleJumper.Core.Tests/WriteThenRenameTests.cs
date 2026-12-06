@@ -13,6 +13,8 @@ public sealed class WriteThenRenameTests
 {
     private const string Name = "geoip";
 
+    private const string ServiceSid = "S-1-5-80-1-2-3-4-5";
+
     private static byte[] Bytes(char c, int count) => Encoding.ASCII.GetBytes(new string(c, count));
 
     private static readonly byte[] Old = Bytes('o', 9000), New = Bytes('n', 5000), Newer = Bytes('r', 7000);
@@ -207,14 +209,22 @@ public sealed class WriteThenRenameTests
     }
 
     [ElevatedFact]
-    public void ASettingsFileIsReplacedWholeWithNothingLeftBesideIt()
+    public void ASettingsFileIsReplacedWholeWithNothingLeftBesideItAndKeepsAdministratorsAsOwnerAndTheFoldersPermissions()
     {
+        // the real write path (EnablePrivileges, CreateChild with "O:BAG:SY", the rename over the old file) in a folder made as the real one is, with the proxy's service account allowed to read it
         using TestFolder temp = new();
-        File.WriteAllBytes(temp.Combine(SnowflakeLayout.ConfName), Old);
-        new ProxyConfFile().Write(temp.Path, New);
-        Assert.Equal([SnowflakeLayout.ConfName], Snapshot(temp.Path).Keys);
-        Assert.Equal(New, File.ReadAllBytes(temp.Combine(SnowflakeLayout.ConfName)));
-        Assert.Equal(New, new ProxyConfFile().Read(temp.Path));
+        string parent = temp.Combine("admin");
+        AdminOnly.CreateFolder(parent);
+        string root = Path.Combine(parent, "proxy");
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, new Dictionary<string, byte[]> { [SnowflakeLayout.ConfName] = Old });
+        string conf = Path.Combine(root, SnowflakeLayout.ConfName);
+        string daclBefore = ReplacedFileRights.Dacl(conf);
+        Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);   // the starting point is a file the service can read
+        new ProxyConfFile().Write(root, New);
+        Assert.Equal([SnowflakeLayout.ConfName], Snapshot(root).Keys);
+        Assert.Equal(New, File.ReadAllBytes(conf));
+        Assert.Equal(New, new ProxyConfFile().Read(root));
+        ReplacedFileRights.AssertUnchangedAndReadableBy(conf, daclBefore, ServiceSid);
     }
 
     [NotElevatedFact]
