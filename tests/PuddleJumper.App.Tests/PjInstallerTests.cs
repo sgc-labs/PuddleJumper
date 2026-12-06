@@ -37,12 +37,19 @@ public sealed partial class PjInstallHookTests
     [GeneratedRegex(@"\[STAThread\]\s*private static int Main\(string\[\] args\)\s*\{\s*if \(InstallHooks\.Run\(args\)\) \{ return 0; \}", RegexOptions.CultureInvariant)]
     private static partial Regex MainStartsWithTheHook();
 
+    // Issue #73: straight after the hook, the restart as the person, and a copy that restarted ends at once, before the app (and so the lock, the window and the tray icon) exists.
+    [GeneratedRegex(@"if \(InstallHooks\.Run\(args\)\) \{ return 0; \}(?:\s*//[^\n]*)*\s*StartOutcome (\w+) = UnelevatedStart\.Resolve\(args, [^;]*;\s*if \(\1 == StartOutcome\.Ended\) \{ return 0; \}\s*App app = new\(\)", RegexOptions.CultureInvariant)]
+    private static partial Regex MainRestartsAsThePersonBeforeTheApp();
+
     [Fact]
     public void MainRunsTheInstallersStartupCodeBeforeAnythingElseAndTheProjectStartsThere()
     {
         string main = File.ReadAllText(Repo.File("src/PuddleJumper.App/Program.cs"));
         Assert.Matches(MainStartsWithTheHook(), main);   // the first statement: before any window, tray icon, lock or file
         Assert.True(main.IndexOf("InstallHooks.Run", StringComparison.Ordinal) < main.IndexOf("new()", StringComparison.Ordinal));
+        Assert.Matches(MainRestartsAsThePersonBeforeTheApp(), main);   // the hook, then the restart and its end, then the app: nothing in between
+        Assert.Single(Regex.Matches(main, @"UnelevatedStart\.Resolve\("));   // and not a second time, later
+        Assert.Single(Regex.Matches(main, @"new\(\)"));
         XDocument project = XDocument.Load(Repo.File("src/PuddleJumper.App/PuddleJumper.App.csproj"));
         Assert.Equal("PuddleJumper.App.Program", project.Descendants("StartupObject").Single().Value);
     }
