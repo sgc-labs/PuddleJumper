@@ -611,6 +611,28 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void WhenTheFirstLookSawNoTorAndTheHelperThenFindsABridgeTheQuestionAskedAgainNamesTheBridge() => Sta.Run(() =>
+    {
+        // sgc-labs/PuddleJumper#2: "with the bridge named, as the question would have if the check had worked"
+        Sta.UseDispatcherContext();
+        string bridge = TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")])!;
+        int looks = 0;
+        List<ConfirmCopy> asked = [];
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, ConfirmSetUp = () => true };
+        w.CheckTor = () => ++looks == 1 ? null : bridge;   // the first look sees nothing; by the second the bridge is there
+        w.AskYesNo = t => { asked.Add(t); return false; };
+        w.RunSetUp = _ => Task.FromResult(TorFoundRefusal());
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ConfirmCopy.TorOnThisPc(bridge)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
+        Assert.Equal(2, looks);
+        Assert.Equal("Nothing was changed.", w.AHero.Line);
+        w.Close();
+    });
+
+    [Fact]
     public void AYesToTorBeingHereIsPassedOnAndAHelperRefusalIsNotAskedAboutAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

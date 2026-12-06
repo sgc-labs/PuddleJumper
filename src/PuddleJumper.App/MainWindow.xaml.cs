@@ -332,7 +332,11 @@ public partial class MainWindow : Window
                 // The helper looked with administrator rights, found Tor, and stopped before changing anything. The person is asked again with what is now known.
                 try { await ProgressClosed(); }
                 catch (InvalidOperationException) { /* no progress window to wait for */ }
-                if (!AskYesNo(ConfirmCopy.TorOnThisPc(TorOnPc.FoundAfterAllWarning))) { Note(NothingChanged); return; }
+                // The first look found nothing, or could not look; the helper, with more rights, found Tor. Look again: when this look names what is there (a bridge), the question says so;
+                // otherwise it says what the helper found. (The progress window above still shows the library's own sentence for this refusal until sgc-labs/sgc-shared#37 gives it a kind.)
+                string? again = await Task.Run(CheckTor, _closed);
+                string found = again is not null && again != TorOnPc.CouldNotCheckWarning ? again : TorOnPc.FoundAfterAllWarning;
+                if (!AskYesNo(ConfirmCopy.TorOnThisPc(found))) { Note(NothingChanged); return; }
                 _torAccepted = true;
                 helper = Helper.Asked;
                 outcome = await RunSetUp(_closed);
