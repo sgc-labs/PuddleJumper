@@ -26,6 +26,27 @@ public sealed class SnowflakeSourcesPinTests
     }
 
     [Fact]
+    public void TheProxyProgramOpensItsSettingsFileOnlyAtStartAndOnAReloadAndNeverOnATimer()
+    {
+        // sgc-labs/PuddleJumper#7: WriteThenRename replaces snowflake.conf over a file that Go's os.Open holds without delete sharing, which fails until it is closed again. That is
+        // acceptable only because the file is open for the length of one small read, at start and when the service is told to reload; a timer that read it, or a read that kept it open, would
+        // make every settings change fail. docs/elevated-helper.md (F7f) says so and points here.
+        string host = Path.Combine(RepoRoot.Path, "snowflake", "host");
+        string all = string.Join('\n', Directory.GetFiles(host, "*.go").Where(f => !f.EndsWith("_test.go", StringComparison.Ordinal)).Select(File.ReadAllText)).Replace("\r\n", "\n", StringComparison.Ordinal);
+        Assert.Equal(3, System.Text.RegularExpressions.Regex.Count(all, @"readConfigFile\("));   // the definition, NewHost and reload: no other reader of the file
+        string reading = all[all.IndexOf("func readConfigFile(", StringComparison.Ordinal)..];
+        reading = reading[..reading.IndexOf("\n}\n", StringComparison.Ordinal)];
+        Assert.Contains("os.Open(path)", reading, StringComparison.Ordinal);
+        Assert.Contains("defer f.Close()", reading, StringComparison.Ordinal);   // closed when the function returns: after one read of at most maxConfigSize bytes, and the parse
+        Assert.Contains("io.LimitReader(f, maxConfigSize+1)", reading, StringComparison.Ordinal);
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(all, @"h\.reload\(\)"));   // called only for the controller's "reload" command
+        string tick = all[all.IndexOf("func (h *Host) tick()", StringComparison.Ordinal)..];
+        tick = tick[..tick.IndexOf("\n}\n", StringComparison.Ordinal)];
+        Assert.DoesNotContain("reload", tick, StringComparison.OrdinalIgnoreCase);   // the timer's work never reads the file
+        Assert.DoesNotContain("readConfigFile", tick, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheHashTakesInOnlyWhatMakesTheProgram()
     {
         using TestFolder dir = new();
