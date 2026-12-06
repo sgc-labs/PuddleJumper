@@ -2,8 +2,9 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Deleting what Puddle Jumper's side keeps for finding out why something went wrong (issue sgc-labs/Chappaai#202): the proxy's log and crash log in its data

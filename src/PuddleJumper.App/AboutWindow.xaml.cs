@@ -193,7 +193,7 @@ public partial class AboutWindow : Window
     internal Func<string, string?>? LogCheck { get; set; }
 
     /// <summary>True when the person turned logs off in Settings (issue sgc-labs/Chappaai#202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
-    internal Func<bool> LogsAreOff { get; set; } = () => Sgc.Core.SnowflakeLogChoice.TurnedOff(Sgc.Core.SnowflakeProxy.ConfPath);
+    internal Func<bool> LogsAreOff { get; set; } = () => PuddleJumper.Core.SnowflakeLogChoice.TurnedOff(PuddleJumper.Core.SnowflakeProxy.ConfPath);
 
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;

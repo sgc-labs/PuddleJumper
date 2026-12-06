@@ -9,6 +9,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;

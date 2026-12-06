@@ -5,7 +5,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.Shell;
 using PjConfirm = PuddleJumper.App.ConfirmWindow;
 

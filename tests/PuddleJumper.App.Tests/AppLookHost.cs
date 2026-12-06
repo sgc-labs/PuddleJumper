@@ -6,7 +6,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Threading;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.Shell.Design;
 using PjApp = PuddleJumper.App.App;
 using PjMain = PuddleJumper.App.MainWindow;

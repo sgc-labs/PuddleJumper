@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
 using System.Text.RegularExpressions;
+using PuddleJumper.Core;
 using Sgc.Core;
 
 namespace PuddleJumper.App.Tests;

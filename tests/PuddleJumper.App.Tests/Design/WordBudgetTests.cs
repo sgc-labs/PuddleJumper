@@ -4,7 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.Shell.Design;
 
 namespace PuddleJumper.App.Tests.Design;

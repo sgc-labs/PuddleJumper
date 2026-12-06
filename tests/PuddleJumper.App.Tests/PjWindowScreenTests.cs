@@ -81,8 +81,8 @@ public sealed class PjWindowScreenTests
 
     private static PjMain ShownMain(Rect area)
     {
-        PjMain w = new() { Probe = _ => Task.FromResult(Sgc.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
-        w.Apply(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
+        PjMain w = new() { Probe = _ => Task.FromResult(PuddleJumper.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
+        w.Apply(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
         w.Show();
         w.UpdateLayout();
         return w;
@@ -97,11 +97,11 @@ public sealed class PjWindowScreenTests
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
         using IDisposable text = TextScale.Force(percent);
-        PjMain w = new() { Read = _ => Task.FromResult<Sgc.Core.SnowflakeReading?>(null), Probe = _ => Task.FromResult(Sgc.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
-        Sgc.Core.ProxyStatus status = new();
+        PjMain w = new() { Read = _ => Task.FromResult<PuddleJumper.Core.SnowflakeReading?>(null), Probe = _ => Task.FromResult(PuddleJumper.Core.ControlResult.Done), WindowStartupLocation = WindowStartupLocation.Manual, Left = area.Left, Top = area.Top, ShowActivated = false, ShowInTaskbar = false };
+        PuddleJumper.Core.ProxyStatus status = new();
         DateTimeOffset t = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
         _ = status.Observe(null, t, forWindow: true);
-        w.ApplyView(status.Observe(null, t + Sgc.Core.ProxyStatus.WindowPatience, forWindow: true)!);
+        w.ApplyView(status.Observe(null, t + PuddleJumper.Core.ProxyStatus.WindowPatience, forWindow: true)!);
         w.Show();
         w.UpdateLayout();
         Assert.Equal("Sharing is not ready yet", w.AHero.Headline);

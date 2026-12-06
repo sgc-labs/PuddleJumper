@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Globalization;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// What Puddle Jumper is doing, in the three pieces the window and the tray show (docs\design\puddle-jumper-design.md, section 11.1): a headline of at most five

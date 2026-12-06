@@ -2,8 +2,9 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Replaces the sharing program of a proxy that is already set up with the one that comes with this app (issue sgc-labs/Chappaai#233): an upgrade of the app

@@ -6,7 +6,7 @@ using System.Net;
 using System.Net.Sockets;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// The two lists that tell a Snowflake proxy which country an address is in (tor's <c>geoip</c> and <c>geoip6</c>), as they are

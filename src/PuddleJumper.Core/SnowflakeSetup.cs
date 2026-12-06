@@ -2,8 +2,9 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1). Each step is undone, newest

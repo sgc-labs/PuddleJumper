@@ -3,7 +3,7 @@
 using System.Globalization;
 using System.IO;
 using System.Reflection;
-using Sgc.Core;
+using PuddleJumper.Core;
 
 namespace PuddleJumper.App.Tests;
 

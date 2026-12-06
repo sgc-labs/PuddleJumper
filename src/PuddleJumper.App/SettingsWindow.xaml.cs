@@ -10,6 +10,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 

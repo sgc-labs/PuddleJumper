@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.Json;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Takes away a Snowflake proxy Chappa'ai set up (the -Remove of tools\Snowflake-Setup.ps1): its service, its event log source and its

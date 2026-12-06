@@ -3,7 +3,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What a Snowflake proxy's folder says about who may do what (from tools\Snowflake-Setup.ps1), as security descriptor text.</summary>
 public static partial class SnowflakeLayoutRights

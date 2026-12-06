@@ -5,7 +5,7 @@ using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What pausing or continuing the proxy's Windows service came to.</summary>
 public enum ControlResult

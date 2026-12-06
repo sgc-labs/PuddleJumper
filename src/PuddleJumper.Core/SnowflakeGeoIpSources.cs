@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>The country lists in the proxy's folder, so setup and the update can be tested without touching ProgramData.</summary>
 public interface IProxyLists

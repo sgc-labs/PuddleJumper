@@ -2,7 +2,6 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.ComponentModel;
 using System.IO;
-using Sgc.Core;
 using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;

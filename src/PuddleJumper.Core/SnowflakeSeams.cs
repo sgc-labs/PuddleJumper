@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What an Application event log source of a given name is.</summary>
 public enum EventSourceKind

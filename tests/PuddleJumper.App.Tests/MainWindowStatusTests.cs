@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjSettings = PuddleJumper.App.SettingsWindow;

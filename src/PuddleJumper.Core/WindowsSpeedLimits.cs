@@ -3,7 +3,7 @@
 using System.Management;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// The PC's speed limits: Windows QoS policies in the local policy store, through the same management interface Windows' own

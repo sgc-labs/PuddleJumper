@@ -9,6 +9,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;

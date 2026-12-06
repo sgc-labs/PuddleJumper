@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Threading;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;

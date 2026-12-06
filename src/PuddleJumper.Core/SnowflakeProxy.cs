@@ -3,8 +3,9 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Finds the local Snowflake proxy and asks it how it is. The proxy's settings are in a folder only administrators

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-namespace Sgc.Core;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// The sharing program in the proxy's folder, and the two names it has beside itself while it is replaced (<see cref="SnowflakeLayout.NewExeName"/>

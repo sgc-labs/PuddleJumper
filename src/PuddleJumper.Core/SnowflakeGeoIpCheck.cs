@@ -3,7 +3,7 @@
 using System.ComponentModel;
 using System.Security;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// What the app (never elevated) shows about the proxy's country lists: looks at the start of each list in the proxy's folder, asks the

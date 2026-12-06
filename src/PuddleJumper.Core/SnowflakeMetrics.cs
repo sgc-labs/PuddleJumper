@@ -3,7 +3,7 @@
 using System.Text.RegularExpressions;
 using System.Globalization;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What the Snowflake host says it is doing (sgc_snowflake_state).</summary>
 public enum ProxyState

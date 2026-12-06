@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;

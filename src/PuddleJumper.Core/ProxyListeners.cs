@@ -4,7 +4,7 @@ using System.ComponentModel;
 using System.Net;
 using System.Runtime.InteropServices;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>One TCP port something listens on: where, and which process.</summary>
 /// <param name="Address">The address it listens on.</param>

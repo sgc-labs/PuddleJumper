@@ -3,6 +3,7 @@
 using System.IO;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
+using PuddleJumper.Core;
 using Sgc.Core;
 
 namespace PuddleJumper.App.Tests;

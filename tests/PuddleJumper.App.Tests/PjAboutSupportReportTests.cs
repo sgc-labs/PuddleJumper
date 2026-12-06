@@ -385,11 +385,11 @@ public sealed class PjAboutSupportReportTests
     {
         // "Did not stay on", "Not running" and "Something went wrong" each say, behind Learn more, which button to press; it must be the one About has
         string press = "open About and press " + SupportReportFile.ButtonLabel;
-        foreach (Sgc.Core.SnowflakeSummary summary in new[]
+        foreach (PuddleJumper.Core.SnowflakeSummary summary in new[]
         {
-            Sgc.Core.SnowflakeSummary.NotStaying,
-            Sgc.Core.SnowflakeSummary.Of(null),
-            Sgc.Core.SnowflakeSummary.Of(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Error }),
+            PuddleJumper.Core.SnowflakeSummary.NotStaying,
+            PuddleJumper.Core.SnowflakeSummary.Of(null),
+            PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }),
         })
         {
             Assert.Contains(press, summary.More, StringComparison.Ordinal);

@@ -3,6 +3,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Automation.Peers;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;

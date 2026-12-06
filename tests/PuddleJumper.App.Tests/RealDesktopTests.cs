@@ -11,6 +11,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Microsoft.Win32;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;

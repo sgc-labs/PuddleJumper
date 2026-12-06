@@ -3,7 +3,7 @@
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>The settings of a Snowflake proxy, as its snowflake.conf holds them (the same keys and ranges the Go host parses).</summary>
 /// <param name="Capacity">People at once, 0 (no limit) to 200.</param>

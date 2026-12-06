@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-namespace Sgc.Core;
+using Sgc.Core;
+
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// A file read from a place only administrators can change: the file and every folder above it, checked, then opened through a

@@ -3,7 +3,7 @@
 using System.Diagnostics;
 using System.IO;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What is known of a program's file: how long it is, when it was last written and which version it says it is.</summary>
 /// <param name="Length">The file's size in bytes.</param>

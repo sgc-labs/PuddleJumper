@@ -472,7 +472,7 @@ public sealed class PjSetupNoticeTests
         // the three choices it names are the three that Settings shows on a PC with no battery: people, data and speed
         using (BatteryPresence.Force(false))
         {
-            SettingsWindow settings = new(new Sgc.Core.SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
+            SettingsWindow settings = new(new PuddleJumper.Core.SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
             Assert.False(settings.BatteryShown);
             settings.Close();
         }

@@ -6,7 +6,7 @@ using System.Windows.Automation.Peers;
 using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Threading;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.TestSupport;
 using PjWindow = PuddleJumper.App.MainWindow;
 

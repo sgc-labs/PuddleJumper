@@ -3,6 +3,7 @@
 using System.IO;
 using System.IO.Compression;
 using PjPack;
+using PuddleJumper.Core;
 using Sgc.Core;
 
 namespace PuddleJumper.App.Tests;
@@ -96,7 +97,7 @@ public sealed class PjUpgradeSharingTests : IDisposable
     public void TheTrayAndTheStartupMayNotNameItSoNeitherCanStartItUnasked()
     {
         // the main window names it since sgc-labs/Chappaai#289, together with a window test: opening the window runs no helper, its button asks first, and "Not now" runs nothing; the tray and the startup never may
-        const string Unasked = "public partial class W\n{\n    private const string StartedUnaskedAtOpen = Sgc.Core.SnowflakeUpdate.OperationName;\n}\n";
+        const string Unasked = "public partial class W\n{\n    private const string StartedUnaskedAtOpen = PuddleJumper.Core.SnowflakeUpdate.OperationName;\n}\n";
         const string Explained = "// this window never names SnowflakeUpdate.OperationName\n";
         string[] files = [@"src\PuddleJumper.App\SettingsWindow.xaml.cs", @"src\PuddleJumper.App\MainWindow.xaml.cs", @"src\PuddleJumper.App\TrayHost.cs", @"src\PuddleJumper.App\App.xaml.cs"];
         string Read(string f) => f.EndsWith("App.xaml.cs", StringComparison.Ordinal) ? Explained : Unasked;

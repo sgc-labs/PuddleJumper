@@ -17,12 +17,12 @@ namespace PuddleJumper.App.Tests;
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class TextScaleTests
 {
-    private static readonly Sgc.Core.SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+    private static readonly PuddleJumper.Core.SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
 
     private static PjMain ShownMain()
     {
         PjMain w = new();
-        w.Apply(new Sgc.Core.SnowflakeReading { State = Sgc.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
+        w.Apply(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Running, ClientsNow = 3, NatType = "unrestricted", BrokerOk = true, BridgeOk = true, Version = "0.9.0" }, DateTimeOffset.Now);
         return w;
     }
 
@@ -88,7 +88,7 @@ public sealed class TextScaleTests
     public void TheTrayMenuFollowsTheSettingToo() => Sta.Run(() =>
     {
         using PuddleJumper.App.ShellTrayIcon tray = new();
-        tray.SetMenu([new Sgc.Core.TrayMenuItem("Open Puddle Jumper", Sgc.Core.TrayCommand.Open), new Sgc.Core.TrayMenuItem("Close Puddle Jumper", Sgc.Core.TrayCommand.Exit)], _ => { });
+        tray.SetMenu([new PuddleJumper.Core.TrayMenuItem("Open Puddle Jumper", PuddleJumper.Core.TrayCommand.Open), new PuddleJumper.Core.TrayMenuItem("Close Puddle Jumper", PuddleJumper.Core.TrayCommand.Exit)], _ => { });
         ContextMenu menu = tray.Menu!;
         Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize, menu.FontSize);   // 12 at 100%: what WPF gives a menu, so nothing changes for most people
         using (TextScale.Force(150)) { Assert.Equal(PuddleJumper.App.ShellTrayIcon.MenuTextSize * 1.5, menu.FontSize); }

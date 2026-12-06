@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// The sc.exe command lines a Snowflake proxy's service needs (from tools\Snowflake-Setup.ps1), each as the argument list for

@@ -6,6 +6,7 @@ using System.Windows.Controls;
 using System.Windows.Threading;
 using H.NotifyIcon;
 using H.NotifyIcon.Core;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;

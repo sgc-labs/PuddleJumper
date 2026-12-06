@@ -3,7 +3,7 @@
 using System.Reflection;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// The list of the pair of country lists that come with the app: <c>assets\geoip\SHA256SUMS</c>, in the form sha256sum writes it

@@ -3,7 +3,7 @@
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// How a Snowflake proxy is laid out on disk and how Chappa'ai recognises its own (port of Get-SnowflakeImagePath, the sgc-setup.txt marker

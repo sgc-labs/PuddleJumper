@@ -3,6 +3,7 @@
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using Sgc.TestSupport;

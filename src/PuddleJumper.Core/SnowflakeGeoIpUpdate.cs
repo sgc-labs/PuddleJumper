@@ -2,8 +2,9 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Text;
 using System.Text.Json;
+using Sgc.Core;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>
 /// Puts the lists that tell which country each visitor is in (geoip and geoip6) into a proxy that has none, or a newer pair into one

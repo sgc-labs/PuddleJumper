@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>What the window and the tray both show for the proxy at one moment.</summary>
 /// <param name="Reading">The proxy's reading, or null when it did not answer.</param>

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Security.Cryptography;
 
-namespace Sgc.Core;
+namespace PuddleJumper.Core;
 
 /// <summary>Whether the sharing program that is set up is the one that comes with this app.</summary>
 public enum SharingProgramState

@@ -9,6 +9,7 @@ using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.TestSupport;
 using PjSettings = PuddleJumper.App.SettingsWindow;

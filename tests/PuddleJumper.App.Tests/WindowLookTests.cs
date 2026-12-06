@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;

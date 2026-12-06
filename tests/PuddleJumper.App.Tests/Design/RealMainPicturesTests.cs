@@ -4,7 +4,7 @@ using System.Globalization;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 

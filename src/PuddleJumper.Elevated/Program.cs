@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using PuddleJumper.Core;
 using Sgc.Core;
 
 namespace PuddleJumper.Elevated;

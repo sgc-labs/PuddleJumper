@@ -3,7 +3,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
-using Sgc.Core;
+using PuddleJumper.Core;
 using Sgc.Shell;
 using PjAbout = PuddleJumper.App.AboutWindow;
 using PjMain = PuddleJumper.App.MainWindow;

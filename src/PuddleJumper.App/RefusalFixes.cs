@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
 
