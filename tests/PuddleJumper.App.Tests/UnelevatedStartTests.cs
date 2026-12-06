@@ -93,7 +93,13 @@ public sealed class UnelevatedStartTests
         Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), refused, program));
         Assert.Single(refused.Started);
 
-        foreach (Exception fault in new Exception[] { NoDesktop(), new Win32Exception(5), new InvalidCastException(), new System.Reflection.TargetInvocationException(NoDesktop()), new IOException() })
+        foreach (Exception fault in new Exception[]
+        {
+            NoDesktop(), new Win32Exception(5), new InvalidCastException(), new System.Reflection.TargetInvocationException(NoDesktop()), new IOException(),
+            // what the late-bound (dynamic) shell call throws for a member or an argument the shell does not take
+            new Microsoft.CSharp.RuntimeBinder.RuntimeBinderException("no such member"), new ArgumentException("type mismatch"), new MissingMemberException(),
+            new System.Reflection.TargetParameterCountException(), new OverflowException(), new InvalidComObjectException(),
+        })
         {
             FakeStarter broken = new() { Throws = fault };
             Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), broken, program));

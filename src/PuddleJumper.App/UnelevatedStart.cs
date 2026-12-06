@@ -129,9 +129,13 @@ internal static class UnelevatedStart
                 {
                     string folder = Path.GetDirectoryName(program) ?? string.Empty;
                     try { started = starter.TryStart(program, CommandLine([.. args, RestartedMarker]), folder); }
-                    catch (Exception e) when (e is COMException or Win32Exception or InvalidOperationException or InvalidCastException or NotSupportedException or UnauthorizedAccessException or IOException or System.Reflection.TargetInvocationException)
+                    catch (Exception e) when (e is not OutOfMemoryException)
                     {
-                        started = false;   // no shell to ask, or it said no: the program carries on and says so
+                        // No shell to ask, or it said no, in whatever form: COM's own errors, and what the late-bound call throws for a member or
+                        // argument the shell does not take (RuntimeBinderException, ArgumentException, MissingMemberException,
+                        // TargetParameterCountException, OverflowException, InvalidComObjectException). This runs before anything that could report
+                        // an unexpected error exists, so nothing may escape: the program carries on and says so.
+                        started = false;
                     }
                 }
                 return started ? StartOutcome.Ended : StartOutcome.SayRestartFailed;
