@@ -127,12 +127,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // The app asks first and passes on what the yes was to: torWarningAccepted for the bridge warning, which covers any Tor, and torNotCheckedAccepted for Tor whose settings could not be read
             // or fully checked, which never covers a bridge this look can see (a yes to an unknown is not a yes to a known bridge). Without the yes that fits, the refusal says what was found, so the app can
             // ask again with the warning that fits (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2).
-            if (TorOnPc.Warning(tors) is { } warning)
-            {
-                bool bridge = warning == TorOnPc.BridgeWarning;
-                if (bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
-                if (!bridge && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
-            }
+            // Decided from what the torrcs say (TorOnPc.YesNeeded), the same facts the app's warning is chosen from, never from the warning's sentence.
+            TorYes needed = TorOnPc.YesNeeded(tors);
+            if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
+            if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
             if (proxies.Any(s => !string.Equals(s, setup.Service, StringComparison.OrdinalIgnoreCase))) { throw new ElevatedRefusal(ElevatedWhy.OtherProxy); }
             foreach (TorService tor in tors) { taken.AddRange(TorOnPc.Ports(tor.Text)); }
             taken.AddRange(proxyPorts);

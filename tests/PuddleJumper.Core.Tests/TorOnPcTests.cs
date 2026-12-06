@@ -35,6 +35,10 @@ public sealed class TorOnPcTests
         Assert.Null(TorOnPc.Warning([]));
         Assert.Contains("bridge", TorOnPc.Warning([new("Quiet", "a", "ORPort 9001"), new("Bridge", "b", "BridgeRelay 1")]), StringComparison.Ordinal);
         Assert.Contains("could not be read", TorOnPc.Warning([new("Odd", "c", null)]), StringComparison.Ordinal);
+        Assert.Equal(TorYes.None, TorOnPc.YesNeeded([new("Quiet", "a", "ORPort 9001")]));
+        Assert.Equal(TorYes.None, TorOnPc.YesNeeded([]));
+        Assert.Equal(TorYes.Bridge, TorOnPc.YesNeeded([new("Odd", "c", null), new("Bridge", "b", "BridgeRelay 1")]));
+        Assert.Equal(TorYes.NotChecked, TorOnPc.YesNeeded([new("Quiet", "a", "ORPort 9001"), new("Odd", "c", null)]));
         Assert.All([TorOnPc.Warning([new("B", "b", "BridgeRelay 1")]), TorOnPc.Warning([new("O", "c", null)])], s => Assert.DoesNotContain("service", s!, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -178,6 +182,8 @@ public sealed class TorOnPcTests
         { [@"%include C:\Tor\more"], ElevatedWhy.TorFoundNotChecked },             // a torrc that includes others, which are not followed
         { [null, "BridgeRelay 1"], ElevatedWhy.TorBridgeFound },                   // a bridge is named even beside Tor that could not be checked, as the app's own warning names it
         { ["SocksPort 9050", null], ElevatedWhy.TorFoundNotChecked },
+        { [@"%include C:\Tor\more", "BridgeRelay 1"], ElevatedWhy.TorBridgeFound },  // a bridge beside a torrc that includes others
+        { [@"%include C:\Tor\more" + "\nBridgeRelay 1"], ElevatedWhy.TorBridgeFound },  // a torrc that says it is a bridge and also includes others is a bridge
     };
 
     [Theory]
@@ -190,6 +196,7 @@ public sealed class TorOnPcTests
         Assert.Equal(expected, r.Why);
         Assert.Equal(ElevatedReasons.Say(expected), r.Reason);
         Assert.Equal(expected == ElevatedWhy.TorBridgeFound ? TorOnPc.BridgeWarning : TorOnPc.UnreadableWarning, TorOnPc.Warning(pc.Tors));   // the same split as the warning the app shows
+        Assert.Equal(expected == ElevatedWhy.TorBridgeFound ? TorYes.Bridge : TorYes.NotChecked, TorOnPc.YesNeeded(pc.Tors));   // decided from the torrcs, never from the sentence: a bridge never needs only the not-checked yes
         Assert.Null(pc.ServiceState);
         Assert.Null(pc.FolderRoot);
         Assert.Equal(EventSourceKind.None, pc.Source);

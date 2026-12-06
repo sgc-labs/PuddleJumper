@@ -65,16 +65,25 @@ public static partial class TorOnPc
     /// (who set it up and knows the word), and is said in plain words where it is used; the warning for Tor whose settings could not be read or fully checked (no torrc that could be read, or one that includes others) does not use the word at all, since that
     /// person may not know it (sgc-labs/Chappaai#250). Neither says "relay".
     /// </summary>
-    public static string? Warning(IEnumerable<TorService> services)
+    public static string? Warning(IEnumerable<TorService> services) => YesNeeded(services) switch
+    {
+        TorYes.Bridge => BridgeWarning,
+        // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
+        TorYes.NotChecked => UnreadableWarning,
+        _ => null,
+    };
+
+    /// <summary>
+    /// The yes a setup beside these tor services needs, decided from what their torrcs say: <see cref="TorYes.Bridge"/> when one is a bridge (even beside Tor that could not be checked),
+    /// <see cref="TorYes.NotChecked"/> when none is but one cannot be told not to be, and <see cref="TorYes.None"/> otherwise. <see cref="Warning"/> and the helper's own check both decide from this,
+    /// never from the sentence shown, so a bridge is never taken for Tor that could not be checked (sgc-labs/PuddleJumper#2).
+    /// </summary>
+    public static TorYes YesNeeded(IEnumerable<TorService> services)
     {
         ArgumentNullException.ThrowIfNull(services);
-        List<TorService> all = [.. services];
-        if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
-        {
-            return BridgeWarning;
-        }
-        // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
-        return all.Exists(t => BridgeKind(t.Text) == "unknown") ? UnreadableWarning : null;
+        List<string> kinds = [.. services.Select(t => BridgeKind(t.Text))];
+        if (kinds.Contains("bridge")) { return TorYes.Bridge; }
+        return kinds.Contains("unknown") ? TorYes.NotChecked : TorYes.None;
     }
 
     /// <summary>The warning for Tor set up as a bridge on this PC: shown when the app's own look finds one, and when the helper finds one after all (<c>ElevatedWhy.TorBridgeFound</c>, sgc-labs/PuddleJumper#2).</summary>
