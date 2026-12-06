@@ -91,6 +91,10 @@ public sealed class WorkflowSecurityTests
     [Fact]
     public void SnowflakeRunsOnlyTheBuildScriptWithCheck() => Assert.Empty(WorkflowRules.SnowflakeCommandProblems(Read("snowflake.yml")));
 
+    // Chappaai's rule was "no ${{ anywhere in snowflake.yml", not only in a command: this workflow has no use for an expression at all
+    [Fact]
+    public void SnowflakeHasNoExpressionAnywhere() => Assert.DoesNotContain("${{", Read("snowflake.yml"), StringComparison.Ordinal);
+
     [Fact]
     public void SnowflakeRunsWhenItsFolderTheLineEndingsOrItsWorkflowChange() => Assert.Empty(WorkflowRules.SnowflakePathProblems(Read("snowflake.yml")));
 
