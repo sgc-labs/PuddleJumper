@@ -39,7 +39,7 @@ function Get-CutGap([int]$n, [int]$x, [int]$y) {
     [math]::Sqrt(($nx - $cx) * ($nx - $cx) + ($ny - $cy) * ($ny - $cy)) - 4.4 * $s
 }
 # Lists every mark pixel the dot's clear disc touches (tray drawings), and the nearest pixel overall, of the ring
-# (B, P, O, U) and of the craft (W, L, C, E).
+# (B, U) and of the craft (W, D, L, C, E).
 function Test-Cut($g, [string]$name) {
     $n = $g.Count; $hits = @(); $near = @{}
     for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) { $c = [string]$g[$y][$x]; if ($c -ne '.') {
@@ -51,12 +51,12 @@ function Test-Cut($g, [string]$name) {
         $near.all[1], $near.all[0], $near.ring[1], $near.ring[0], $near.craft[1], $near.craft[0]
 }
 
-# The empty space between the ring (B, P, O, U, N) and the craft (W, D, L, C, E): the fewest clear pixels on a
+# The empty space between the ring (B, U, N) and the craft (W, D, L, C, E): the fewest clear pixels on a
 # straight or diagonal line between the two, i.e. the smallest Chebyshev distance less one.
 function Test-Gap($g, [string]$name) {
     $n = $g.Count; $ring = @(); $craft = @()
     for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) { $c = [string]$g[$y][$x]
-        if ('B', 'P', 'O', 'U', 'N' -ccontains $c) { $ring += , @($x, $y) } elseif ('W', 'D', 'L', 'C', 'E' -ccontains $c) { $craft += , @($x, $y) } } }
+        if ('B', 'U', 'N' -ccontains $c) { $ring += , @($x, $y) } elseif ('W', 'D', 'L', 'C', 'E' -ccontains $c) { $craft += , @($x, $y) } } }
     $best = 99; $pair = ''
     foreach ($a in $ring) { foreach ($b in $craft) { $d = [math]::Max([math]::Abs($a[0] - $b[0]), [math]::Abs($a[1] - $b[1])) - 1
         if ($d -lt $best) { $best = $d; $pair = "ring ($($a[0]),$($a[1])), craft ($($b[0]),$($b[1]))" } } }
@@ -64,9 +64,9 @@ function Test-Gap($g, [string]$name) {
 }
 # How each part hangs together: the pieces each part makes when pixels count as joined only along an edge (a corner
 # alone does not join them), and any pixel with no edge-neighbour in its part. The craft (W, D, L, C, E) and the ring
-# (B, P, O, U, N) should each be one piece; in a mono map (#) the ring and the craft make two.
+# (B, U, N) should each be one piece; in a mono map (#) the ring and the craft make two.
 function Test-Joins($g, [string]$name) {
-    $n = $g.Count; $parts = [ordered]@{ ring = 'BPOUN'; craft = 'WDLCE'; mono = '#' }; $out = @()
+    $n = $g.Count; $parts = [ordered]@{ ring = 'BUN'; craft = 'WDLCE'; mono = '#' }; $out = @()
     foreach ($k in $parts.Keys) {
         $set = $parts[$k]; $seen = @{}; $pieces = 0; $lone = @()
         for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) {
@@ -84,12 +84,23 @@ function Test-Joins($g, [string]$name) {
     }
     "{0}: {1}" -f $name, ($out -join '; ')
 }
-# Where a mono map differs from the outline of its tray drawing (every pixel but the surface and the empty ones):
-# pixels added and pixels cut out.
-function Compare-Mono($g, $m, [string]$name) {
-    $n = $g.Count; $add = @(); $cut = @()
-    for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) {
-        $c = [string]$g[$y][$x]; $want = ($c -ne '.' -and $c -ne 'U'); $has = ([string]$m[$y][$x] -eq '#')
-        if ($has -and -not $want) { $add += "($x,$y)" } elseif ($want -and -not $has) { $cut += "($x,$y) $c" } } }
-    "{0}: added {1}; cut {2}" -f $name, $(if ($add) { $add -join ' ' } else { 'none' }), $(if ($cut) { $cut -join ', ' } else { 'none' })
+# The empty space between the two pieces of a mono map (the ring, whose piece holds the bottom-left-most pixel, and the
+# craft): the fewest clear pixels on a straight or diagonal line between them, as Test-Gap.
+function Test-MonoGap($m, [string]$name) {
+    $n = $m.Count; $id = @{}; $k = 0
+    for ($y = 0; $y -lt $n; $y++) { for ($x = 0; $x -lt $n; $x++) { if ([string]$m[$y][$x] -ne '#' -or $id.ContainsKey("$x,$y")) { continue }
+        $k++; $stack = New-Object System.Collections.Stack; $stack.Push(@($x, $y)); $id["$x,$y"] = $k
+        while ($stack.Count) { $p = $stack.Pop()
+            foreach ($d in @(@(1, 0), @(-1, 0), @(0, 1), @(0, -1))) { $xx = $p[0] + $d[0]; $yy = $p[1] + $d[1]
+                if ($xx -ge 0 -and $yy -ge 0 -and $xx -lt $n -and $yy -lt $n -and [string]$m[$yy][$xx] -eq '#' -and -not $id.ContainsKey("$xx,$yy")) {
+                    $id["$xx,$yy"] = $k; $stack.Push(@($xx, $yy)) } } } } }
+    if ($k -ne 2) { return "{0}: {1} pieces, not 2" -f $name, $k }
+    $ringId = 0; $low = 1e9
+    foreach ($key in $id.Keys) { $xy = $key -split ','; $v = [int]$xy[0] - [int]$xy[1]; if ($v -lt $low) { $low = $v; $ringId = $id[$key] } }
+    $ring = @(); $craft = @()
+    foreach ($key in $id.Keys) { $xy = [int[]]($key -split ','); if ($id[$key] -eq $ringId) { $ring += , $xy } else { $craft += , $xy } }
+    $best = 99; $pair = ''
+    foreach ($a in $ring) { foreach ($b in $craft) { $d = [math]::Max([math]::Abs($a[0] - $b[0]), [math]::Abs($a[1] - $b[1])) - 1
+        if ($d -lt $best) { $best = $d; $pair = "ring ($($a[0]),$($a[1])), craft ($($b[0]),$($b[1]))" } } }
+    "{0}: {1} clear pixels between ring and craft ({2})" -f $name, $best, $pair
 }

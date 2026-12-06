@@ -1,56 +1,61 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" shape-rendering="crispEdges">
-  <!-- 16 px tray mark for a dark taskbar: a slanted ring, blue going to orange, with its translucent surface, and a small winged craft (light, dark canopy, slate leading edges, orange engine glow) well out of it, heading for the top-right. Bottom-right kept for the health dot. Not for the .ico (mark-16-tile.svg). -->
+  <!-- 16 px tray mark for a dark taskbar: a slanted blue ring with its translucent surface, and a small winged craft (light, dark canopy, slate leading edges, orange engine glow) out of it, heading for the top-right. Bottom-right kept for the health dot. Not for the .ico (mark-16-tile.svg). -->
   <!-- pixel map:
-       .............WW.
-       ............WCW.
-       .........LLWWW..
-       ..........WWW...
-       ..........EWL...
-       ............L...
+       ............WW..
+       ...........WWWW.
+       ........LLWWCWW.
+       ........WWWCWW..
+       .........WWWW...
+       .........EWWL...
+       ...........WL...
        ................
-       ................
-       .BBP............
-       BUUPO...........
-       BUUUOO..........
-       BBUUUO..........
-       .BUUUUO.........
-       .BBUUUO.........
-       ..BPUUO.........
-       ...POO..........
+       .BBB............
+       BUUBB...........
+       BUUUBB..........
+       BBUUUB..........
+       .BUUUUB.........
+       .BBUUUB.........
+       ..BBUUB.........
+       ...BBB..........
   -->
   <g fill="#F2F4F6">
-    <rect x="13" y="0" width="2" height="1"/>
-    <rect x="12" y="1" width="1" height="1"/>
-    <rect x="14" y="1" width="1" height="1"/>
-    <rect x="11" y="2" width="3" height="1"/>
-    <rect x="10" y="3" width="3" height="1"/>
-    <rect x="11" y="4" width="1" height="1"/>
-  </g>
-  <g fill="#24405E">
-    <rect x="13" y="1" width="1" height="1"/>
+    <rect x="12" y="0" width="2" height="1"/>
+    <rect x="11" y="1" width="4" height="1"/>
+    <rect x="10" y="2" width="2" height="1"/>
+    <rect x="13" y="2" width="2" height="1"/>
+    <rect x="8" y="3" width="3" height="1"/>
+    <rect x="12" y="3" width="2" height="1"/>
+    <rect x="9" y="4" width="4" height="1"/>
+    <rect x="10" y="5" width="2" height="1"/>
+    <rect x="11" y="6" width="1" height="1"/>
   </g>
   <g fill="#6B737C">
-    <rect x="9" y="2" width="2" height="1"/>
-    <rect x="12" y="4" width="1" height="1"/>
+    <rect x="8" y="2" width="2" height="1"/>
     <rect x="12" y="5" width="1" height="1"/>
+    <rect x="12" y="6" width="1" height="1"/>
+  </g>
+  <g fill="#24405E">
+    <rect x="12" y="2" width="1" height="1"/>
+    <rect x="11" y="3" width="1" height="1"/>
   </g>
   <g fill="#E76624">
-    <rect x="10" y="4" width="1" height="1"/>
+    <rect x="9" y="5" width="1" height="1"/>
   </g>
   <g fill="#338CED">
-    <rect x="1" y="8" width="2" height="1"/>
+    <rect x="1" y="8" width="3" height="1"/>
     <rect x="0" y="9" width="1" height="1"/>
+    <rect x="3" y="9" width="2" height="1"/>
     <rect x="0" y="10" width="1" height="1"/>
+    <rect x="4" y="10" width="2" height="1"/>
     <rect x="0" y="11" width="2" height="1"/>
+    <rect x="5" y="11" width="1" height="1"/>
     <rect x="1" y="12" width="1" height="1"/>
+    <rect x="6" y="12" width="1" height="1"/>
     <rect x="1" y="13" width="2" height="1"/>
-    <rect x="2" y="14" width="1" height="1"/>
-  </g>
-  <g fill="#8D7988">
-    <rect x="3" y="8" width="1" height="1"/>
-    <rect x="3" y="9" width="1" height="1"/>
-    <rect x="3" y="14" width="1" height="1"/>
-    <rect x="3" y="15" width="1" height="1"/>
+    <rect x="6" y="13" width="1" height="1"/>
+    <rect x="2" y="14" width="2" height="1"/>
+    <rect x="6" y="14" width="1" height="1"/>
+    <rect x="3" y="15" width="3" height="1"/>
   </g>
   <g fill="#338CED" fill-opacity=".28">
     <rect x="1" y="9" width="2" height="1"/>
@@ -59,14 +64,5 @@
     <rect x="2" y="12" width="4" height="1"/>
     <rect x="3" y="13" width="3" height="1"/>
     <rect x="4" y="14" width="2" height="1"/>
-  </g>
-  <g fill="#E76624">
-    <rect x="4" y="9" width="1" height="1"/>
-    <rect x="4" y="10" width="2" height="1"/>
-    <rect x="5" y="11" width="1" height="1"/>
-    <rect x="6" y="12" width="1" height="1"/>
-    <rect x="6" y="13" width="1" height="1"/>
-    <rect x="6" y="14" width="1" height="1"/>
-    <rect x="4" y="15" width="2" height="1"/>
   </g>
 </svg>

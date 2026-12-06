@@ -273,7 +273,7 @@ public sealed class PuddleJumperTrayIconTests
         TrayMarkLook look = PjTray.Marks.Dark;
         Assert.Equal(24, look.MapFor(28).Size);
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(28)));
-        HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BPOUWLCE".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
+        HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BUWLCE".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
         for (int y = 0; y < 28; y++)
         {
             for (int x = 0; x < 28; x++)
@@ -338,4 +338,365 @@ public sealed class PuddleJumperTrayIconTests
             for (int j = i + 1; j < all.Length; j++) { Assert.False(all[i].SequenceEqual(all[j]), $"levels {i} and {j} draw the same icon"); }
         }
     });
+
+    /// <summary>
+    /// The small maps as redrawn for issue #80, row for row. A map changed in the logo folder fails here until this is changed with it
+    /// (and tray-spec.md's copy), so the three readings the redraw removed cannot come back unseen.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> RedrawnMaps = new()
+    {
+        ["map-16"] = [
+            "............WW..",
+            "...........WWWW.",
+            "........LLWWCWW.",
+            "........WWWCWW..",
+            ".........WWWW...",
+            ".........EWWL...",
+            "...........WL...",
+            "................",
+            ".BBB............",
+            "BUUBB...........",
+            "BUUUBB..........",
+            "BBUUUB..........",
+            ".BUUUUB.........",
+            ".BBUUUB.........",
+            "..BBUUB.........",
+            "...BBB.........."
+        ],
+        ["map-20"] = [
+            "....................",
+            "..............WW....",
+            ".............WWWW...",
+            "............WWCWW...",
+            ".........LLWWCWW....",
+            "........WWWWWWW.....",
+            "..........WWWW......",
+            ".........WWWWL......",
+            ".........EW.WL......",
+            ".BBB........W.......",
+            "BUUBB...............",
+            "BUUUBB..............",
+            "BBUUUBB.............",
+            ".BUUUUBB............",
+            ".BBUUUUB............",
+            "..BUUUUBB...........",
+            "..BBUUUBB...........",
+            "....BUUBB...........",
+            ".....BBB............",
+            "...................."
+        ],
+        ["map-24"] = [
+            "........................",
+            "..................WW....",
+            ".................WWWW...",
+            "................WWCWW...",
+            "...............WWCWW....",
+            "...........LLLWWCWW.....",
+            "..........WWWWWWWW......",
+            ".............WWWW.......",
+            "............WWWWL.......",
+            "............EW.WL.......",
+            "...............WL.......",
+            ".BBBB..........W........",
+            "BUUUBB..................",
+            "BUUUUBB.................",
+            "BBUUUUBB................",
+            ".BUUUUUBB...............",
+            ".BUUUUUUBB..............",
+            ".BBUUUUUUB..............",
+            "..BBUUUUUB..............",
+            "...BBUUUUBB.............",
+            "....BBUUUUB.............",
+            ".....BBUUUB.............",
+            "......BBBB..............",
+            "........................"
+        ],
+        ["map-16-light"] = [
+            "............DD..",
+            "...........DDDD.",
+            "........LLDDBDD.",
+            "........DDDBDD..",
+            ".........DDDD...",
+            ".........EDDL...",
+            "...........DL...",
+            "................",
+            ".BBB............",
+            "BUUBB...........",
+            "BUUUBB..........",
+            "BBUUUB..........",
+            ".BUUUUB.........",
+            ".BBUUUB.........",
+            "..BBUUB.........",
+            "...BBB.........."
+        ],
+        ["map-20-light"] = [
+            "....................",
+            "..............DD....",
+            ".............DDDD...",
+            "............DDBDD...",
+            ".........LLDDBDD....",
+            "........DDDDDDD.....",
+            "..........DDDD......",
+            ".........DDDDL......",
+            ".........ED.DL......",
+            ".BBB........D.......",
+            "BUUBB...............",
+            "BUUUBB..............",
+            "BBUUUBB.............",
+            ".BUUUUBB............",
+            ".BBUUUUB............",
+            "..BUUUUBB...........",
+            "..BBUUUBB...........",
+            "....BUUBB...........",
+            ".....BBB............",
+            "...................."
+        ],
+        ["map-24-light"] = [
+            "........................",
+            "..................DD....",
+            ".................DDDD...",
+            "................DDBDD...",
+            "...............DDBDD....",
+            "...........LLLDDBDD.....",
+            "..........DDDDDDDD......",
+            ".............DDDD.......",
+            "............DDDDL.......",
+            "............ED.DL.......",
+            "...............DL.......",
+            ".BBBB..........D........",
+            "BUUUBB..................",
+            "BUUUUBB.................",
+            "BBUUUUBB................",
+            ".BUUUUUBB...............",
+            ".BUUUUUUBB..............",
+            ".BBUUUUUUB..............",
+            "..BBUUUUUB..............",
+            "...BBUUUUBB.............",
+            "....BBUUUUB.............",
+            ".....BBUUUB.............",
+            "......BBBB..............",
+            "........................"
+        ],
+        ["map-mono-16"] = [
+            "............##..",
+            "...........####.",
+            "........####.##.",
+            "........###.##..",
+            ".........####...",
+            ".........####...",
+            "...........##...",
+            "................",
+            "................",
+            "................",
+            "###.............",
+            "#.##............",
+            "#..##...........",
+            "##..##..........",
+            ".##..#..........",
+            "..####.........."
+        ],
+        ["map-mono-20"] = [
+            "....................",
+            "..............##....",
+            ".............####...",
+            "............##.##...",
+            ".........####.##....",
+            "........#######.....",
+            "..........####......",
+            ".........#####......",
+            "..........#.##......",
+            "............#.......",
+            "....................",
+            "....................",
+            "###.................",
+            "#.##................",
+            "#..##...............",
+            "##..##..............",
+            ".##..##.............",
+            "..##..#.............",
+            "...####.............",
+            "...................."
+        ],
+        ["map-mono-24"] = [
+            "........................",
+            "..................##....",
+            ".................####...",
+            "................##.##...",
+            "...............##.##....",
+            "...........#####.##.....",
+            "..........########......",
+            ".............####.......",
+            "............#####.......",
+            ".............#.##.......",
+            "...............##.......",
+            "...............#........",
+            "........................",
+            "........................",
+            "###.....................",
+            "#.##....................",
+            "#..##...................",
+            "##..##..................",
+            ".##..##.................",
+            "..##..##................",
+            "...##..#................",
+            "....##.#................",
+            ".....###................",
+            "........................"
+        ],
+    };
+
+    private static char[][] Rows(string[] rows) => [.. rows.Select(r => r.ToCharArray())];
+
+    private static List<(int X, int Y)> Where(char[][] g, Func<char, bool> pick)
+    {
+        List<(int, int)> found = [];
+        for (int y = 0; y < g.Length; y++) { for (int x = 0; x < g[y].Length; x++) { if (pick(g[y][x])) { found.Add((x, y)); } } }
+        return found;
+    }
+
+    /// <summary>
+    /// Whether a mark pixel of a size's map belongs to the ring: the ring is tucked into the bottom-left of every map, the craft is up and
+    /// to the right of it (the light taskbar's craft has a blue canopy, so a colour alone does not tell them apart).
+    /// </summary>
+    private static bool InRing(int x, int y, int size) => x < size / 2 && y >= (size / 2) - 1;
+
+    /// <summary>The number of pieces the pixels make when only a shared edge joins two of them.</summary>
+    private static int Pieces(List<(int X, int Y)> pixels)
+    {
+        HashSet<(int, int)> left = [.. pixels];
+        int pieces = 0;
+        while (left.Count > 0)
+        {
+            pieces++;
+            Stack<(int X, int Y)> todo = new([left.First()]);
+            _ = left.Remove(todo.Peek());
+            while (todo.Count > 0)
+            {
+                (int x, int y) = todo.Pop();
+                foreach ((int dx, int dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    if (left.Remove((x + dx, y + dy))) { todo.Push((x + dx, y + dy)); }
+                }
+            }
+        }
+        return pieces;
+    }
+
+    /// <summary>The fewest clear pixels on a straight or diagonal line between two sets of pixels (the smallest Chebyshev distance, less one).</summary>
+    private static int Gap(List<(int X, int Y)> a, List<(int X, int Y)> b) =>
+        a.Min(p => b.Min(q => Math.Max(Math.Abs(p.X - q.X), Math.Abs(p.Y - q.Y)))) - 1;
+
+    [Theory]
+    [InlineData("map-16")]
+    [InlineData("map-20")]
+    [InlineData("map-24")]
+    [InlineData("map-16-light")]
+    [InlineData("map-20-light")]
+    [InlineData("map-24-light")]
+    [InlineData("map-mono-16")]
+    [InlineData("map-mono-20")]
+    [InlineData("map-mono-24")]
+    public void TheSmallMapsAreTheRedrawnOnesRowForRowInTheFolderAndInTheProgram(string name)
+    {
+        string[] want = RedrawnMaps[name];
+        string[] inFolder = [.. File.ReadAllText(Repo.File($"assets/logo-pj/src/{name}.txt")).Split('\n')
+            .Select(r => r.Trim().Trim('|')).Where(r => r.Length > 0)];
+        Assert.Equal(want, inFolder);
+        int size = want.Length;
+        TrayMarkLook look = name.StartsWith("map-mono-", StringComparison.Ordinal) ? PjTray.Marks.HighContrast
+            : name.EndsWith("-light", StringComparison.Ordinal) ? PjTray.Marks.Light : PjTray.Marks.Dark;
+        TrayPixelMap carried = look.MapFor(size);
+        Assert.Equal(size, carried.Size);
+        for (int y = 0; y < size; y++) { Assert.Equal(want[y], string.Concat(Enumerable.Range(0, size).Select(x => carried.At(x, y)))); }
+    }
+
+    [Fact]
+    public void TheRingIsOneBlueAndTheEngineGlowIsTheOnlyOrange()
+    {
+        // issue #80: a ring that goes from blue to orange reads as split. The palette has the one blue, no mauve between and no orange ring.
+        Color blue = Color.FromRgb(0x33, 0x8C, 0xED);
+        Color orange = Color.FromRgb(0xE7, 0x66, 0x24);
+        foreach (TrayMarkLook look in new[] { PjTray.Marks.Dark, PjTray.Marks.Light })
+        {
+            Assert.Equal(blue, look.ColourOf('B'));
+            Assert.Equal(Color.FromArgb(0x47, 0x33, 0x8C, 0xED), look.ColourOf('U'));   // its surface: the same blue at 28%
+            Assert.Equal(orange, look.ColourOf('E'));
+            Assert.Equal(Color.FromRgb(0x6B, 0x73, 0x7C), look.ColourOf('L'));
+            Assert.Throws<KeyNotFoundException>(() => look.ColourOf('P'));   // the mauve where the old ring turned
+            Assert.Throws<KeyNotFoundException>(() => look.ColourOf('O'));   // the old ring's orange side
+        }
+        Assert.Equal(Color.FromRgb(0xF2, 0xF4, 0xF6), PjTray.Marks.Dark.ColourOf('W'));
+        Assert.Equal(Color.FromRgb(0x24, 0x40, 0x5E), PjTray.Marks.Dark.ColourOf('C'));
+        Assert.Equal(Color.FromRgb(0x2B, 0x30, 0x37), PjTray.Marks.Light.ColourOf('D'));
+        foreach ((string name, string[] rows) in RedrawnMaps.Where(m => !m.Key.Contains("mono", StringComparison.Ordinal)))
+        {
+            char[][] g = Rows(rows);
+            Assert.Empty(Where(g, c => c is 'P' or 'O'));
+            List<(int X, int Y)> glow = Where(g, c => c == 'E');
+            Assert.True(glow.Count == 1, $"{name}: one engine glow pixel, not {glow.Count}");
+            // the glow touches the craft along an edge: it is its engine, not a speck
+            (int gx, int gy) = glow[0];
+            Assert.Contains(new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }, d => g[gy + d.Item2][gx + d.Item1] is 'W' or 'D');
+            // every ring pixel (B or U) is blue: nothing of the ring is E, and every E is in the craft's half of the map (above the ring's rows)
+            int n = g.Length;
+            List<(int X, int Y)> ring = [.. Where(g, c => c != '.').Where(p => InRing(p.X, p.Y, n))];
+            Assert.True(glow[0].Y < ring.Min(p => p.Y), $"{name}: the engine glow sits above the whole ring");
+        }
+    }
+
+    [Theory]
+    [InlineData(16, 3)]
+    [InlineData(20, 3)]
+    [InlineData(24, 3)]
+    public void TheSmallCraftIsABluntWideShipThatCannotBeAnArrowAndTheRingIsOnePiece(int size, int minimumGap)
+    {
+        foreach (string name in new[] { $"map-{size}", $"map-{size}-light" })
+        {
+            char[][] g = Rows(RedrawnMaps[name]);
+            List<(int X, int Y)> all = Where(g, c => c != '.');
+            List<(int X, int Y)> ring = [.. all.Where(p => InRing(p.X, p.Y, size))];
+            List<(int X, int Y)> craft = [.. all.Except(ring)];
+            Assert.Equal(1, Pieces(craft));
+            Assert.Equal(1, Pieces(ring));
+            Assert.True(Gap(ring, craft) >= minimumGap, $"{name}: {Gap(ring, craft)} clear pixels between ring and craft");
+            // no single pixel point: the craft's top row and its right column each hold at least two pixels
+            int top = craft.Min(p => p.Y);
+            int right = craft.Max(p => p.X);
+            Assert.True(craft.Count(p => p.Y == top) >= 2, $"{name}: the nose's top row is one pixel, a point");
+            Assert.True(craft.Count(p => p.X == right) >= 2, $"{name}: the nose's right column is one pixel, a point");
+            // a wide body: the craft is at least 7 pixels across each way and has more than 28 pixels
+            Assert.True(craft.Max(p => p.X) - craft.Min(p => p.X) >= 6 && craft.Max(p => p.Y) - craft.Min(p => p.Y) >= 6, name);
+            Assert.True(craft.Count >= 28, $"{name}: {craft.Count} pixels is a thin arrow");
+        }
+        // the canopy is set into the body: every canopy pixel has body (W or D) on all four sides
+        char[][] dark = Rows(RedrawnMaps[$"map-{size}"]);
+        foreach ((int x, int y) in Where(dark, c => c == 'C'))
+        {
+            Assert.All(new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }, d => Assert.True(dark[y + d.Item2][x + d.Item1] is 'W' or 'C', $"map-{size}: the canopy at ({x},{y}) is on the body's edge"));
+        }
+    }
+
+    [Theory]
+    [InlineData(16, 5)]
+    [InlineData(20, 5)]
+    [InlineData(24, 7)]
+    public void TheOneColourMarksHaveAWiderGapAndAThinFlatRing(int size, int minimumGap)
+    {
+        char[][] g = Rows(RedrawnMaps[$"map-mono-{size}"]);
+        List<(int X, int Y)> all = Where(g, c => c == '#');
+        Assert.Equal(2, Pieces(all));   // the ring and the craft, with nothing joining them
+        List<(int X, int Y)> ring = [.. all.Where(p => InRing(p.X, p.Y, size))];
+        List<(int X, int Y)> craft = [.. all.Except(ring)];
+        Assert.Equal(1, Pieces(ring));
+        Assert.Equal(1, Pieces(craft));
+        Assert.True(Gap(ring, craft) >= minimumGap, $"mono {size}: {Gap(ring, craft)} clear pixels between ring and craft");
+        List<(int X, int Y)> colourAll = Where(Rows(RedrawnMaps[$"map-{size}"]), c => c != '.');
+        List<(int X, int Y)> colourRing = [.. colourAll.Where(p => InRing(p.X, p.Y, size))];
+        List<(int X, int Y)> colourCraft = [.. colourAll.Except(colourRing)];
+        Assert.True(Gap(ring, craft) > Gap(colourRing, colourCraft), $"mono {size}: the gap is no wider than the coloured mark's");
+        // a thin ring: a one pixel wall, so few pixels for its size
+        Assert.True(ring.Count <= 3 * size / 2 + 4, $"mono {size}: the ring has {ring.Count} pixels, not a thin line");
+        // no orange and no colour at all: one palette entry, black, which the painter swaps for the system's text colour
+        Assert.Equal(Colors.Black, PjTray.Marks.HighContrast.ColourOf('#'));
+    }
 }

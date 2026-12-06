@@ -7,11 +7,9 @@
 # that are not mirrored and not where the others' are. The mark runs on the family diagonal, bottom-left to top-right,
 # and the bottom-right corner stays clear, as Chappa'ai's and MALP's do.
 #   ring   a ring seen at an angle: an ellipse (rx 50, ry 20, stroke 11) centred at (80,154) and turned 45 degrees, so its
-#          long axis runs top-left to bottom-right, across the path, and its short axis along it. The ring is a gradient
-#          from blue #338CED to orange #E76624; it is set in the ring's own turned frame, from (40,194) to (120,114), so on
-#          screen it runs left to right (blue at x 23, orange at x 137): the left end of the ring is blue, the right end
-#          orange, and the two arcs pass through the mix. Inside the ring, the surface: a flat ellipse in #338CED at 28%,
-#          no ripples.
+#          long axis runs top-left to bottom-right, across the path, and its short axis along it. The ring is one flat
+#          blue #338CED all round (one colour holds better at tray size, and the small maps match it). Inside the ring,
+#          the surface: a flat ellipse in #338CED at 28%, no ripples.
 #   craft  a small winged craft seen from above, centred 84 units out of the ring along the path (at (139.4,94.6)) and
 #          turned -45 degrees, so its nose points at the top-right. In its own frame (nose toward +x): a light #F2F4F6
 #          fuselage 100 long and 24 wide with a pointed nose and a square tail; a dark #24405E canopy bubble set back from
@@ -55,28 +53,31 @@ function Craft([double]$lead, [string]$id) {
     "      <path d=`"$hull`" fill=`"$($C.light)`"/>`n      <path d=`"$nozzle`" fill=`"$($C.slate)`"/>`n" +
     "      <path d=`"$canopy`" fill=`"$($C.glass)`"/>`n    </g>`n  </g>`n"
 }
-$grad = "  <defs>`n    <!-- in the ring's turned frame: on screen it runs left (blue, x 23) to right (orange, x 137) -->`n" +
-        "    <linearGradient id=`"bo`" gradientUnits=`"userSpaceOnUse`" x1=`"40`" y1=`"194`" x2=`"120`" y2=`"114`"><stop offset=`"0`" stop-color=`"$($C.blue)`"/><stop offset=`"1`" stop-color=`"$($C.orange)`"/></linearGradient>`n  </defs>`n"
 $head = "<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 256 256`" width=`"256`" height=`"256`">`n  <title>Puddle Jumper</title>`n"
 
-$svg = $head + "  <!-- A ring seen at an angle, warming from blue to orange along its wall, its surface flat and still; a small winged craft (pointed nose, dark canopy, swept wings with slate leading edges, orange engine glow), well out of it and heading for the top-right. Bottom-right stays clear. -->`n" +
-  $tile + $stars + $grad + (Ring 11 'url(#bo)' "$($C.blue)`" fill-opacity=`".28" 'ring') + (Craft 7 'pj') + "</svg>`n"
+$svg = $head + "  <!-- A ring seen at an angle, one blue all round, its surface flat and still; a small winged craft (pointed nose, dark canopy, swept wings with slate leading edges, orange engine glow), well out of it and heading for the top-right. Bottom-right stays clear. -->`n" +
+  $tile + $stars + (Ring 11 $C.blue "$($C.blue)`" fill-opacity=`".28" 'ring') + (Craft 7 'pj') + "</svg>`n"
 Set-Content (Join-Path $Dir 'mark.svg') $svg -NoNewline
 
 # mark-48.svg: heavier ring (15) and leading edges (10), two stars
 $stars48 = "  <g fill=`"$($C.muted)`"><circle cx=`"56`" cy=`"60`" r=`"4`" fill-opacity=`".7`"/><circle cx=`"150`" cy=`"216`" r=`"3.4`" fill-opacity=`".5`"/></g>`n"
 $svg = $head + "  <!-- 48 px: mark.svg with ring stroke 15, leading edges 10, two stars. -->`n" +
-  $tile + $stars48 + $grad + (Ring 15 'url(#bo)' "$($C.blue)`" fill-opacity=`".28" 'ring') + (Craft 10 'pj') + "</svg>`n"
+  $tile + $stars48 + (Ring 15 $C.blue "$($C.blue)`" fill-opacity=`".28" 'ring') + (Craft 10 'pj') + "</svg>`n"
 Set-Content (Join-Path $Dir 'mark-48.svg') $svg -NoNewline
 
-# mark-mono.svg: one colour, no tile, no surface. The canopy is a hole, and a 4 unit line behind each leading edge and
-# across the tail (in front of the glow) are real cut-outs (a mask), so the craft keeps its parts; the ring is drawn as its wall only.
+# mark-mono.svg: one colour, no tile, no surface. The craft is mark.svg's hull and wings, unchanged; the canopy and a
+# 4 unit line behind each leading edge are real cut-outs (a mask), so the craft keeps its parts. The engine glow is
+# left out, so nothing trails behind the craft. The ring is drawn as a thin, flat wall (rx 48, ry 13, stroke 6) with
+# its centre moved 10 units back along the path, so a clearly wider gap lies between ring and craft than in mark.svg.
+$mrx = 48; $mry = 13; $mw = 6; $mback = 10
+$mcx = $cx - $mback * $k; $mcy = $cy + $mback * $k
 $mask = "  <defs>`n    <mask id=`"cuts`" maskUnits=`"userSpaceOnUse`" x=`"0`" y=`"0`" width=`"256`" height=`"256`">`n      <rect width=`"256`" height=`"256`" fill=`"#fff`"/>`n" +
-        "      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`" fill=`"#000`"><path d=`"$canopy`"/><path d=`"M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z`"/><rect x=`"-47`" y=`"-9`" width=`"3.5`" height=`"18`"/></g>`n    </mask>`n  </defs>`n"
-$svg = $head + "  <!-- Single colour (currentColor) for high contrast: the ring and the craft; the canopy, the line behind each leading edge and the line in front of the glow are real cut-outs (mask). -->`n" + $mask +
-  "  <g fill=`"currentColor`">`n" + ((((Ring 11 'currentColor' '' 'ring').TrimEnd("`n") -replace '(?m)^', '  ') -replace ' id="ring"', '') + "`n") +
-  "    <g mask=`"url(#cuts)`">`n      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`"><path d=`"$glow`"/><path d=`"$wings`"/><path d=`"$hull`"/></g>`n    </g>`n  </g>`n</svg>`n"
-Set-Content (Join-Path $Dir 'mark-mono.svg') ($svg -replace "`n  `$", "`n") -NoNewline
+        "      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`" fill=`"#000`"><path d=`"$canopy`"/><path d=`"M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z`"/></g>`n    </mask>`n  </defs>`n"
+$svg = $head + "  <!-- Single colour (currentColor) for high contrast: a thin flat ring and the craft, well apart; the canopy and the line behind each leading edge are real cut-outs (mask); no engine glow. -->`n" + $mask +
+  "  <g fill=`"currentColor`">`n    <ellipse cx=`"$(F $mcx)`" cy=`"$(F $mcy)`" rx=`"$mrx`" ry=`"$mry`" transform=`"rotate(45 $(F $mcx) $(F $mcy))`" fill=`"none`" stroke=`"currentColor`" stroke-width=`"$mw`"/>`n" +
+  "    <g mask=`"url(#cuts)`">`n      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`"><path d=`"$wings`"/><path d=`"$hull`"/></g>`n    </g>`n  </g>`n</svg>`n"
+Set-Content (Join-Path $Dir 'mark-mono.svg') $svg -NoNewline
+"mono: the craft's tail is {0:0.0} units beyond the ring's outer edge along the path (mark.svg: {1:0.0} to the hull, {2:0.0} to the glow's tip)" -f (($t + $mback - 44) - ($mry + $mw / 2)), (($t - 44) - ($ry + 5.5)), (($t - 50.5) - ($ry + 5.5))
 
 # how close the ring's outer edge comes to the health dot's cut-out (r 70.4 at (195.2,195.2) on this grid): each point of
 # the ellipse moved out 5.5 (half the stroke) along its normal, then turned 45 degrees about the centre

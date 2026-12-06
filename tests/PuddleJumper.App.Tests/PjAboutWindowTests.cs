@@ -275,6 +275,23 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
+    private static readonly bool[] MovingOrStill = [true, false];
+
+    [Fact]
+    public void TheAboutWindowsRingIsOneBlueWhetherTheMarkMovesOrStandsStill() => Sta.Run(() =>
+    {
+        // issue #80: no blue-to-orange gradient on the ring; orange is only the craft's engine glow
+        foreach (bool moving in MovingOrStill)
+        {
+            PjAbout w = Moving(() => !moving);
+            var ring = (System.Windows.Shapes.Path)w.Mark!.Root.Children[5];
+            var stroke = Assert.IsType<System.Windows.Media.SolidColorBrush>(ring.Stroke);
+            Assert.Equal(System.Windows.Media.Color.FromRgb(0x33, 0x8C, 0xED), stroke.Color);
+            Assert.Equal(moving, w.Mark.Story is not null);
+            w.Close();
+        }
+    });
+
     private static List<System.Windows.Media.Color> EdgePixels(PjAbout w)
     {
         // the middle row of the logo across the tile's left edge (the rim is 1 pixel wide at the banner's 96 px picture, about 6 px in):
@@ -320,7 +337,7 @@ public sealed class PjAboutWindowTests
             b.Freeze();
             return b;
         }
-        // a one pixel edge is blended with what is beside it, so a pixel counts as the colour when its strongest channel is much the strongest (the logo's own colours are blue and orange, never this red or this pure blue)
+        // a one pixel edge is blended with what is beside it, so a pixel counts as the colour when its strongest channel is much the strongest (the logo's own colours are its one blue and the orange of the craft's engine glow, never this red or this pure blue)
         static bool IsRed(System.Windows.Media.Color c) => c.R >= 150 && c.G <= 70 && c.B <= 70;
         static bool IsBlue(System.Windows.Media.Color c) => c.B >= 150 && c.R <= 70 && c.G <= 70;
         using (Sgc.Shell.Contrast.Force(true))

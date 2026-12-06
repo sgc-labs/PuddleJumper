@@ -33,14 +33,12 @@ internal static class TrayIconImage
         Color blue = Color.FromRgb(0x33, 0x8C, 0xED);
         Dictionary<char, Color> dark = new()
         {
-            ['B'] = blue,                                       // the ring, blue on its left side
-            ['P'] = Color.FromRgb(0x8D, 0x79, 0x88),            // mauve where it turns
-            ['O'] = Color.FromRgb(0xE7, 0x66, 0x24),            // orange on its right
+            ['B'] = blue,                                       // the ring, one blue all round
             ['U'] = Color.FromArgb(0x47, 0x33, 0x8C, 0xED),     // its surface: the blue at 28%
             ['W'] = Color.FromRgb(0xF2, 0xF4, 0xF6),            // the craft's body and wings
             ['L'] = Color.FromRgb(0x6B, 0x73, 0x7C),            // slate: the leading edge of each wing
             ['C'] = Color.FromRgb(0x24, 0x40, 0x5E),            // its canopy, dark glass (the light taskbar's maps draw the canopy in the ring's blue instead)
-            ['E'] = Color.FromRgb(0xE7, 0x66, 0x24),            // its engine glow, the ring's orange
+            ['E'] = Color.FromRgb(0xE7, 0x66, 0x24),            // its engine glow: the only orange in the mark
         };
         Dictionary<char, Color> light = new(dark);
         _ = light.Remove('W');

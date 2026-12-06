@@ -60,19 +60,15 @@
   <title>Puddle Jumper</title>
   <!-- Puddle Jumper lockup, for light backgrounds, with its motion (build-animated.ps1); still when reduced motion is asked for. Tile left edge 48.38 as Chappa'ai's, right margin 61.42; wordmark ink from y 11.43 to 188.57. -->
   <g transform="translate(35.38 -4) scale(0.8125)">
-  <!-- A ring seen at an angle, warming from blue to orange along its wall, its surface flat and still; a small winged craft (pointed nose, dark canopy, swept wings with slate leading edges, orange engine glow), well out of it and heading for the top-right. Bottom-right stays clear. -->
+  <!-- A ring seen at an angle, one blue all round, its surface flat and still; a small winged craft (pointed nose, dark canopy, swept wings with slate leading edges, orange engine glow), well out of it and heading for the top-right. Bottom-right stays clear. -->
   <rect x="16" y="16" width="224" height="224" rx="52" fill="#1E2227"/>
   <rect x="17" y="17" width="222" height="222" rx="51" fill="none" stroke="#2B3037" stroke-width="2"/>
   <clipPath id="l-pj-in"><rect x="18" y="18" width="220" height="220" rx="50"/></clipPath>
   <mask id="l-pj-hz" maskUnits="userSpaceOnUse" x="0" y="0" width="256" height="256"><rect width="256" height="256" fill="#fff"/><ellipse cx="80" cy="154" rx="46" ry="16" transform="rotate(45 80 154)"/></mask>
   <g class="pj-sky" fill="#A3A9AF" clip-path="url(#l-pj-in)" mask="url(#l-pj-hz)"><g class="pj-f pj-f0"><circle class="pj-w pj-w0" cx="54" cy="60" r="2.6" fill-opacity="0.75"/></g><g class="pj-f pj-f1"><circle class="pj-w pj-w1" cx="122" cy="34" r="1.6" fill-opacity="0.45"/></g><g class="pj-f pj-f2"><circle class="pj-w pj-w2" cx="36" cy="214" r="1.4" fill-opacity="0.35"/></g><g class="pj-f pj-f3"><circle class="pj-w pj-w3" cx="222" cy="128" r="1.4" fill-opacity="0.35"/></g><g class="pj-f pj-f4"><circle class="pj-w pj-w4" cx="140" cy="222" r="2" fill-opacity="0.55"/></g><g class="pj-f pj-f5"><circle class="pj-w pj-w5 pj-x" cx="80" cy="150" r="1.5" fill-opacity="0.7"/></g><g class="pj-f pj-f6"><circle class="pj-w pj-w6 pj-x" cx="100" cy="92" r="1.8" fill-opacity="0.75"/></g><g class="pj-f pj-f7"><circle class="pj-w pj-w7 pj-x" cx="166" cy="40" r="1.4" fill-opacity="0.65"/></g><g class="pj-f pj-f8"><circle class="pj-w pj-w8 pj-x" cx="192" cy="186" r="2" fill-opacity="0.8"/></g><g class="pj-f pj-f9"><circle class="pj-w pj-w9 pj-x" cx="206" cy="70" r="1.6" fill-opacity="0.7"/></g></g>
-  <defs>
-    <!-- in the ring's turned frame: on screen it runs left (blue, x 23) to right (orange, x 137) -->
-    <linearGradient id="l-bo" gradientUnits="userSpaceOnUse" x1="40" y1="194" x2="120" y2="114"><stop offset="0" stop-color="#338CED"/><stop offset="1" stop-color="#E76624"/></linearGradient>
-  </defs>
   <ellipse cx="80" cy="154" rx="44.5" ry="14.5" transform="rotate(45 80 154)" fill="#338CED" fill-opacity=".28"/>
   <ellipse class="pj-glow" cx="80" cy="154" rx="44.5" ry="14.5" transform="rotate(45 80 154)" fill="#8CC2FA"/>
-  <ellipse id="l-ring" cx="80" cy="154" rx="50" ry="20" transform="rotate(45 80 154)" fill="none" stroke="url(#l-bo)" stroke-width="11"/>
+  <ellipse id="l-ring" cx="80" cy="154" rx="50" ry="20" transform="rotate(45 80 154)" fill="none" stroke="#338CED" stroke-width="11"/>
   <clipPath id="l-pj-far"><path d="M-40 34 L200 274 L340 -106 Z"/></clipPath>
   <g class="pj-hull" clip-path="url(#l-pj-in)"><g clip-path="url(#l-pj-far)"><g class="pj-cr"><g class="pj-bob">
     <g transform="translate(139.4 94.6) rotate(-45)">

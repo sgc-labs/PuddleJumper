@@ -895,6 +895,53 @@ public sealed class PjInstallerArtTests
         return b;
     }
 
+    [Theory]
+    [InlineData("dialog")]
+    [InlineData("banner")]
+    public void TheInstallerArtsRingIsMarkSvgsOneBlueAndItsOnlyOrangeIsTheEngineGlow(string name)
+    {
+        // issue #80: the mark is copied from mark.svg into each picture; the ring is the one blue, with no gradient inside the mark's group
+        XNamespace svgNs = "http://www.w3.org/2000/svg";
+        XElement root = XDocument.Load(Repo.File($"assets/logo-pj/installer/{name}.svg")).Root!;
+        XElement ring = root.Descendants(svgNs + "ellipse").Single(e => (string?)e.Attribute("id") == "ring");
+        Assert.Equal("#338CED", (string)ring.Attribute("stroke")!);
+        XElement markGroup = ring.Parent!;
+        Assert.DoesNotContain(markGroup.Descendants(), e => ((string?)e.Attribute("fill") ?? string.Empty).StartsWith("url(", StringComparison.Ordinal)
+            || ((string?)e.Attribute("stroke") ?? string.Empty).StartsWith("url(", StringComparison.Ordinal));
+        XElement[] orange = [.. markGroup.Descendants().Where(e => string.Equals((string?)e.Attribute("fill"), "#E76624", StringComparison.OrdinalIgnoreCase)
+            || string.Equals((string?)e.Attribute("stroke"), "#E76624", StringComparison.OrdinalIgnoreCase))];
+        Assert.Single(orange);   // the engine glow's path
+        Assert.Equal("M-44 -6 L-49 -5 Q-52 0 -49 5 L-44 6 Z", (string)orange[0].Attribute("d")!);
+        // and the mark in the svg is mark.svg's own: its ring ellipse and the ship's paths are the same text
+        XElement mark = XDocument.Load(Repo.File("assets/logo-pj/mark.svg")).Root!;
+        Assert.Equal(mark.Descendants(svgNs + "path").Select(e => (string)e.Attribute("d")!), markGroup.Descendants(svgNs + "path").Select(e => (string)e.Attribute("d")!));
+        Assert.Equal(mark.Descendants(svgNs + "ellipse").Select(e => e.ToString(SaveOptions.DisableFormatting)), markGroup.Descendants(svgNs + "ellipse").Select(e => e.ToString(SaveOptions.DisableFormatting)));
+    }
+
+    [Fact]
+    public void TheDialogPicturesRingIsTheSameBlueAllRoundItsWall()
+    {
+        // the 24-bit BMP itself, not its source: twelve points round the middle of the ring's wall (the mark sits at translate(16.5, 49) scale(.5)) are all #338CED
+        byte[] bmp = FakeMsi.RepoArt.Dialog;
+        int width = BitConverter.ToInt32(bmp, 18);
+        int height = BitConverter.ToInt32(bmp, 22);
+        int start = BitConverter.ToInt32(bmp, 10);
+        int stride = ((width * 3) + 3) & ~3;
+        Assert.True(height > 0);   // stored bottom row first
+        double turn = Math.PI / 4;
+        for (int k = 0; k < 12; k++)
+        {
+            double t = k * Math.PI / 6;
+            double lx = 50 * Math.Cos(t), ly = 20 * Math.Sin(t);
+            double gx = 80 + (lx * Math.Cos(turn)) - (ly * Math.Sin(turn));
+            double gy = 154 + (lx * Math.Sin(turn)) + (ly * Math.Cos(turn));
+            int x = (int)Math.Round(16.5 + (gx * 0.5)), y = (int)Math.Round(49 + (gy * 0.5));
+            int i = start + ((height - 1 - y) * stride) + (x * 3);   // blue, green, red
+            int off = Math.Abs(bmp[i + 2] - 0x33) + Math.Abs(bmp[i + 1] - 0x8C) + Math.Abs(bmp[i] - 0xED);
+            Assert.True(off <= 36, $"the ring at ({x},{y}) is #{bmp[i + 2]:X2}{bmp[i + 1]:X2}{bmp[i]:X2}, not the one blue #338CED");
+        }
+    }
+
     [Fact]
     public void TheRepositorysPicturesAreTheKindAndSizeWindowsInstallerDraws()
     {

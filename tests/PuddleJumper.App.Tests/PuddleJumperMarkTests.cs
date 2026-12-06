@@ -111,11 +111,75 @@ public sealed class PuddleJumperMarkTests
         Assert.Null(ringShape.Fill);
         Assert.Equal(PjMark.Hex("#338CED"), ((SolidColorBrush)surfaceShape.Fill).Color);
         Assert.Equal(Num(surface, "fill-opacity"), surfaceShape.Fill.Opacity, 6);
-        var gradient = (LinearGradientBrush)ringShape.Stroke;
-        XElement stops = MarkSvg().Descendants(Svg + "linearGradient").Single();
-        Assert.Equal((Num(stops, "x1"), Num(stops, "y1"), Num(stops, "x2"), Num(stops, "y2")), (gradient.StartPoint.X, gradient.StartPoint.Y, gradient.EndPoint.X, gradient.EndPoint.Y));
-        Assert.Equal(BrushMappingMode.Absolute, gradient.MappingMode);
-        Assert.Equal(stops.Elements(Svg + "stop").Select(s => PjMark.Hex((string)s.Attribute("stop-color")!)).ToArray(), gradient.GradientStops.Select(s => s.Color).ToArray());
+        // the ring is one blue all round (issue #80): a plain brush of mark.svg's own stroke colour, in both
+        Assert.Equal("#338CED", (string)ring.Attribute("stroke")!);
+        var stroke = Assert.IsType<SolidColorBrush>(ringShape.Stroke);
+        Assert.Equal(PjMark.Hex((string)ring.Attribute("stroke")!), stroke.Color);
+        Assert.Equal(1.0, stroke.Opacity, 6);
+    });
+
+    private static readonly string[] FillAndStroke = ["fill", "stroke"];
+
+    [Fact]
+    public void TheRingHasNoOrangeAndNoGradientInMarkSvgOrInTheDrawing() => Sta.Run(() =>
+    {
+        // issue #80: a ring that went blue to orange read as split. Orange stays only in the craft's engine glow.
+        XElement svg = MarkSvg();
+        Assert.Empty(svg.Descendants(Svg + "linearGradient"));
+        Assert.Empty(svg.Descendants(Svg + "radialGradient"));
+        Assert.DoesNotContain("url(#bo)", svg.ToString(), StringComparison.Ordinal);
+        foreach (XElement e in svg.Elements(Svg + "ellipse"))
+        {
+            foreach (string attribute in FillAndStroke)
+            {
+                string? colour = (string?)e.Attribute(attribute);
+                Assert.True(colour is null || colour is "none" or "#338CED", $"the ring's {attribute} is {colour}, not the one blue");
+            }
+        }
+        // the orange in the whole of mark.svg is the engine glow's path, and nothing else
+        XElement[] orange = [.. svg.Descendants().Where(e => ((string?)e.Attribute("fill") ?? string.Empty).Equals("#E76624", StringComparison.OrdinalIgnoreCase)
+            || ((string?)e.Attribute("stroke") ?? string.Empty).Equals("#E76624", StringComparison.OrdinalIgnoreCase))];
+        Assert.Single(orange);
+        Assert.Equal(PjMark.ShipParts[0].Data, (string)orange[0].Attribute("d")!);
+        // in the drawing: the ring's stroke and the surface's fill are the blue (the surface at its 28%), and the only orange shape is the glow
+        PjMark m = PjMark.Create(still: true);
+        var ringShape = (Path)m.Root.Children[5];
+        var surfaceShape = (Path)m.Root.Children[3];
+        Assert.IsNotType<LinearGradientBrush>(ringShape.Stroke);
+        Assert.Equal(PjMark.Hex("#338CED"), ((SolidColorBrush)ringShape.Stroke).Color);
+        Color orangeColour = PjMark.Hex("#E76624");
+        bool IsOrange(Brush? b) => b is SolidColorBrush s && s.Color == orangeColour;
+        Assert.False(IsOrange(ringShape.Stroke) || IsOrange(ringShape.Fill) || IsOrange(surfaceShape.Fill) || IsOrange(surfaceShape.Stroke));
+        Assert.False(IsOrange(m.Glow.Fill) || IsOrange(m.Glow.Stroke));
+        Assert.DoesNotContain(m.Root.Children.OfType<Path>().Where(p => ReferenceEquals(p, ringShape) || ReferenceEquals(p, surfaceShape) || ReferenceEquals(p, m.Glow)),
+            p => p.Stroke is GradientBrush || p.Fill is GradientBrush);
+        Assert.Single(PjMark.ShipParts, part => part.Colour == "#E76624");   // the engine glow, the only orange part of the craft
+        Assert.Equal("#E76624", PjMark.ShipParts[0].Colour);
+    });
+
+    [Fact]
+    public void TheDrawnRingIsTheSameBlueAllRoundItsWall() => Sta.Run(() =>
+    {
+        // rendered, not only read from the brush: twelve points round the middle of the ring's wall are all #338CED (the ring was blue at one end and orange at the other)
+        PjMark m = PjMark.Create(still: true);
+        m.Root.Measure(new Size(256, 256));
+        m.Root.Arrange(new Rect(0, 0, 256, 256));
+        m.Root.UpdateLayout();
+        RenderTargetBitmap drawn = new(256, 256, 96, 96, PixelFormats.Pbgra32);
+        drawn.Render(m.Root);
+        byte[] px = new byte[256 * 256 * 4];
+        drawn.CopyPixels(px, 256 * 4, 0);
+        double turn = Math.PI / 4;
+        for (int k = 0; k < 12; k++)
+        {
+            double t = k * Math.PI / 6;
+            double lx = 50 * Math.Cos(t), ly = 20 * Math.Sin(t);   // on the wall's centre line, in the ring's own frame
+            int x = (int)Math.Round(80 + (lx * Math.Cos(turn)) - (ly * Math.Sin(turn)));
+            int y = (int)Math.Round(154 + (lx * Math.Sin(turn)) + (ly * Math.Cos(turn)));
+            int i = ((y * 256) + x) * 4;
+            Assert.True(Math.Abs(px[i + 2] - 0x33) <= 6 && Math.Abs(px[i + 1] - 0x8C) <= 6 && Math.Abs(px[i] - 0xED) <= 6,
+                $"the wall at ({x},{y}) is #{px[i + 2]:X2}{px[i + 1]:X2}{px[i]:X2}, not #338CED");
+        }
     });
 
     [Fact]

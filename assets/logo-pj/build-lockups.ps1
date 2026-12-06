@@ -77,7 +77,7 @@ $tileY = 100 - 128 * 0.8125
 
 foreach ($v in @(@('lockup', '#F2F4F6', 'dark', 'd'), @('lockup-light', '#1E2227', 'light', 'l'))) {
     # ids made unique per file, in case two lockups are inlined in one page
-    $b = $body -replace 'id="(bo|ring|pj-far|pj-near)"', "id=`"$($v[3])-`$1`"" -replace 'url\(#(bo|pj-far|pj-near)\)', "url(#$($v[3])-`$1)" -replace 'href="#ring"', "href=`"#$($v[3])-ring`""
+    $b = $body -replace 'id="(ring|pj-far|pj-near)"', "id=`"$($v[3])-`$1`"" -replace 'url\(#(pj-far|pj-near)\)', "url(#$($v[3])-`$1)" -replace 'href="#ring"', "href=`"#$($v[3])-ring`""
     $head = "<svg xmlns=`"http://www.w3.org/2000/svg`" viewBox=`"0 0 640 200`" width=`"640`" height=`"200`">`n  <title>Puddle Jumper</title>`n" +
             "  <!-- Puddle Jumper lockup, for $($v[2]) backgrounds. Tile left edge $(F $left) as Chappa'ai's, right margin $(F (640 - $left - $groupW)); wordmark ink from y $(F $top) to $(F $bottom). -->`n" +
             "  <g transform=`"translate($(F $tileX) $(F $tileY)) scale(0.8125)`">$b</g>`n"

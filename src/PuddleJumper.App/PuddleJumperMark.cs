@@ -128,18 +128,11 @@ public sealed class PuddleJumperMark
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
 
-        LinearGradientBrush ringBrush = new(Hex("#338CED"), Hex("#E76624"), new Point(0, 0), new Point(1, 0))
-        {
-            MappingMode = BrushMappingMode.Absolute,
-            StartPoint = new Point(40, 194),   // in the ring's turned frame: on screen it runs left (blue) to right (orange)
-            EndPoint = new Point(120, 114),
-        };
-        ringBrush.Freeze();
         root.Children.Add(Ring(44.5, 14.5, Brush("#338CED", .28), null, 0));
         Path glow = Ring(44.5, 14.5, Brush("#8CC2FA"), null, 0);   // the same shape, at no opacity until the craft comes through
         glow.Opacity = 0;
         root.Children.Add(glow);
-        root.Children.Add(Ring(50, 20, null, ringBrush, 11));
+        root.Children.Add(Ring(50, 20, null, Brush("#338CED"), 11));   // one blue all round: orange is only the craft's engine glow
 
         Canvas craft = new() { Width = GridSize, Height = GridSize };   // moves along its path, inside what clips it
         craft.RenderTransform = new TranslateTransform();

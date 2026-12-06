@@ -90,4 +90,22 @@ public sealed class DesignGalleryTests
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheTrayMenuDraws(BrandMode mode) => Sta.Run(() => Emit(Tray(mode), mode, "tray"));
+
+    private static readonly double[] MarkSizes = [36.0, 96.0];
+
+    [Fact]
+    public void TheMarkInEveryScenesHeaderAndBannerIsTheOneBlueRingAndTheCraft() => Sta.Run(() =>
+    {
+        // issue #80: the gallery's pictures show the mark as the app draws it: a ring in the one blue, and a craft whose only orange is its engine glow
+        foreach (double size in MarkSizes)
+        {
+            var root = Assert.IsType<Canvas>(Scenes.Mark(size).Child);
+            Assert.Equal(7, root.Children.Count);                                   // tile, sky, rim, surface, glow, ring, craft
+            var ring = Assert.IsType<System.Windows.Shapes.Path>(root.Children[5]);
+            Assert.Equal(PuddleJumperMark.Hex("#338CED"), Assert.IsType<System.Windows.Media.SolidColorBrush>(ring.Stroke).Color);
+            Assert.Equal(PuddleJumperMark.Hex("#338CED"), Assert.IsType<System.Windows.Media.SolidColorBrush>(((System.Windows.Shapes.Path)root.Children[3]).Fill).Color);
+            Assert.Single(PuddleJumperMark.ShipParts, part => part.Colour == "#E76624");
+            Assert.Equal("#E76624", PuddleJumperMark.ShipParts[0].Colour);          // the engine glow
+        }
+    });
 }
