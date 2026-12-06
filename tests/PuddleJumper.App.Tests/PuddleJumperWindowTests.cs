@@ -1069,6 +1069,27 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void SettingsFromTheTrayDoNotOpenWhileTheFirstLookIsStillCheckingOrNothingIsSetUp() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int shown = 0;
+        var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);   // the first look has not answered: the window's own Settings button is not there either
+        Task checking = w.OpenSettingsAsync();                          // the tray's Settings, from a menu that was open when the window began to look
+        Assert.True(checking.IsCompleted);
+        Assert.Equal(0, shown);
+        w.NoteNotInstalled();                                           // nothing is set up: the window offers to set it up, and has no Settings button
+        Task notSetUp = w.OpenSettingsAsync();
+        Assert.True(notSetUp.IsCompleted);
+        Assert.Equal(0, shown);
+        w.Apply(Reading(), Taken);                                      // once sharing is known to be set up the same call opens them
+        Task known = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => known.IsCompleted));
+        Assert.Equal(1, shown);
+        w.Close();
+    });
+
+    [Fact]
     public void SettingsThatFailToOpenAreSaidAndCanBeTriedAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

@@ -512,11 +512,12 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Reads the settings and shows them (the Settings button, and Settings in the tray menu). Does nothing while a button press
-    /// is still working or the settings are already open: the person never gets two.
+    /// is still working or the settings are already open: the person never gets two, and not while the Settings button is not shown (the first look is still
+    /// Checking, or sharing is not set up yet): the window the tray brought forward says what is happening instead (PuddleJumper#21).
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (_acting || _settingsOpen) { return; }
+        if (_acting || _settingsOpen || ASettings.Visibility != Visibility.Visible) { return; }
         try
         {
             SnowflakeSettings? current = ReadSettings();

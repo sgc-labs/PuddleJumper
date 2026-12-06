@@ -1,0 +1,253 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PuddleJumper.Core;
+using Sgc.Shell;
+using Sgc.Shell.Design;
+using Xunit.Abstractions;
+using PjMain = PuddleJumper.App.MainWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// PuddleJumper#21: the main window as small as a person can make it (its MinWidth and MinHeight, which is where a real PC showed the icons and most of the information cut off)
+/// keeps its band with both buttons, the update card and the footer's button whole, in the busiest state there is, and with no update card the start of its hero in view;
+/// the rest (the figures, the countries line) scrolls and every part is whole once scrolled to. If the minimum were lowered, or the content grown, past what fits, this fails
+/// and says what is cut. Pictures of the window at its smallest, at 225% text in the dark set and in the high contrast set, and narrow, are written to the test output
+/// (<c>pictures</c> beside the test program), never to the repository.
+/// </summary>
+[Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
+public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
+{
+    private static readonly DateTimeOffset Taken = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);
+
+    private static readonly SnowflakeReading Running = new()
+    {
+        State = ProxyState.Running,
+        ClientsNow = 3,
+        NatType = "unrestricted",
+        BrokerOk = true,
+        BridgeOk = true,
+        Version = "0.9.0",
+        DayConnections = 5,
+        PeriodConnections = 41,
+        DayKB = 350,
+        PeriodKB = 4600,
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),
+    };
+
+    /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the update card with its button, and the footer's button; the longest headline is a warning's.</summary>
+    private static PjMain Busiest(bool warning, bool updateCard = true)
+    {
+        PjMain w = new() { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(updateCard ? SharingProgramState.UpdateReady : SharingProgramState.UpToDate) };
+        w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
+        w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
+        w.ACountries.Visibility = Visibility.Visible;
+        return w;
+    }
+
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+
+    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
+
+    private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
+    {
+        yield return root;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            foreach (DependencyObject inner in Visuals(VisualTreeHelper.GetChild(root, i))) { yield return inner; }
+        }
+    }
+
+    /// <summary>Puts the window at exactly its minimum size, on a screen far bigger than it, and in a set of colours.</summary>
+    private static void ShowAtItsSmallest(PjMain w, Looks.Theme theme, double? width = null, bool updateCard = true)
+    {
+        Looks.UseFluent(w, theme);
+        w.MaxHeight = double.PositiveInfinity;
+        Looks.ShowOutOfSight(w);
+        if (updateCard)
+        {
+            Assert.True(Sta.Until(() => w.AUpdate.IsVisible), "the update card was not shown");   // the look at the sharing program that every window makes as it opens finds an update ready
+        }
+        w.Width = width ?? w.MinWidth;
+        w.Height = w.MinHeight;
+        w.UpdateLayout();
+    }
+
+    private void CheckWhole(PjMain w, string where, int percent, bool updateCard)
+    {
+        FrameworkElement frame = Frame(w);
+        Size client = frame.RenderSize;
+        Rect view = Box(w.AScroll, w);
+        output.WriteLine($"{where}: window {w.ActualWidth:0}x{w.ActualHeight:0} (minimum {w.MinWidth:0}x{w.MinHeight:0}), client {client.Width:0}x{client.Height:0}, scrolling part {view.Height:0} tall holds {w.AScroll.ExtentHeight:0}");
+        Assert.True(w.ActualWidth <= w.MinWidth + 0.5 && w.ActualHeight <= w.MinHeight + 0.5, $"{where}: the window is not at its minimum ({w.ActualWidth}x{w.ActualHeight})");
+
+        // nothing runs off the side, and nothing outside the scrolling part is cut off below
+        foreach (FrameworkElement e in Visuals(w).OfType<FrameworkElement>().Where(e => e.IsVisible && e is TextBlock or ButtonBase))
+        {
+            Rect box = Box(e, w);
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, $"{where}: {e.GetType().Name} {e.Name} runs off the side ({box} in {client})");
+            if (!InsideScroller(e))
+            {
+                Assert.True(box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, $"{where}: {e.GetType().Name} {e.Name} is cut off at the bottom ({box} in {client})");
+            }
+        }
+
+        // the band: both buttons and the name, side by side or wrapped, all in it and none on another
+        Rect band = Box(w.AHeader, w);
+        Rect settings = Box(w.ASettings, w);
+        Rect about = Box(w.AAbout, w);
+        Assert.True(w.ASettings.IsVisible && w.AAbout.IsVisible, $"{where}: the band's buttons are not both shown");
+        foreach (Rect b in new[] { settings, about })
+        {
+            Assert.True(b.Left >= band.Left - 0.5 && b.Right <= band.Right + 0.5 && b.Top >= band.Top - 0.5 && b.Bottom <= band.Bottom + 0.5, $"{where}: a band button ({b}) is not inside the band ({band})");
+        }
+        Assert.False(settings.IntersectsWith(Inflate(about, -1)), $"{where}: Settings and About overlap");
+        foreach (TextBlock name in Visuals(w.AHeader).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0 && !InsideButton(t)))
+        {
+            Rect n = Box(name, w);
+            Assert.True(n.Left >= band.Left - 0.5 && n.Right <= band.Right + 0.5 && n.Top >= band.Top - 0.5 && n.Bottom <= band.Bottom + 0.5, $"{where}: '{name.Text}' ({n}) is cut off by the band ({band})");
+            Assert.False(n.IntersectsWith(Inflate(settings, -1)) || n.IntersectsWith(Inflate(about, -1)), $"{where}: the name '{name.Text}' is under a band button");
+        }
+        foreach (Image icon in Visuals(w.AHeader).OfType<Image>().Where(i => i.IsVisible))
+        {
+            Rect i = Box(icon, w);
+            Assert.True(i.Left >= band.Left - 0.5 && i.Right <= band.Right + 0.5 && i.Top >= band.Top - 0.5 && i.Bottom <= band.Bottom + 0.5, $"{where}: the mark ({i}) is cut off by the band ({band})");
+        }
+
+        output.WriteLine($"  band {Show(w.AHeader, w)}, hero {Show(w.AHero, w)}, today {Show(w.AToday, w)}, countries {Show(w.ACountries, w)}, update {Show(w.AUpdate, w)}, footer {Show(w.AUpdated, w)}");
+
+        // The minimum is as small as it is so that the window fits the shortest screens, so the figures scroll at it (the scrolling part holds the hero, the tiles and the countries and is a tab stop while it
+        // scrolls): with no update card the hero starts in view, and every part is whole once scrolled to. While an update card is there it takes the room, and the scrolling part is a sliver.
+        if (!updateCard)
+        {
+            Rect hero = Box(w.AHero, w);
+            Assert.True(hero.Top + 24 <= view.Bottom, $"{where}: the hero ({hero}) does not start in view of the part that scrolls ({view})");
+        }
+        foreach (FrameworkElement part in new FrameworkElement[] { w.AHero, w.AToday, w.ASince, w.ACountries })
+        {
+            Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
+            part.BringIntoView();
+            w.UpdateLayout();
+            Rect box = Box(part, w);
+            Assert.True(box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5 || box.Height > view.Height, $"{where}: {part.Name} ({box}) cannot be scrolled whole into view ({view}; it holds {w.AScroll.ExtentHeight})");
+        }
+        w.AScroll.ScrollToTop();
+        w.UpdateLayout();
+        foreach (TextBlock t in Visuals(w.AHero).Concat(Visuals(w.AToday)).Concat(Visuals(w.ASince)).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+        {
+            Rect box = Box(t, w);
+            Assert.True(box.Left >= view.Left - 0.5 && box.Right <= view.Right + 0.5, $"{where}: '{t.Text}' ({box}) runs off the side of the part that scrolls ({view})");
+            Assert.True(t.ActualHeight >= t.FontSize, $"{where}: '{t.Text}' has no room");
+        }
+        Rect today = Box(w.AToday, w);
+        Rect since = Box(w.ASince, w);
+        Assert.False(today.IntersectsWith(Inflate(since, -1)), $"{where}: the two tiles overlap");
+
+        // the update card (while there is one) and the footer, with their buttons, are whole and below the part that scrolls
+        foreach (FrameworkElement part in (updateCard ? new FrameworkElement[] { w.AUpdate, w.AUpdateNow, w.AUpdated, w.AAction } : [w.AUpdated, w.AAction]))
+        {
+            Assert.True(part.IsVisible, $"{where}: {part.Name} is not shown");
+            Rect box = Box(part, w);
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5 && box.Top >= view.Bottom - 0.5 && box.Bottom <= client.Height + 0.5, $"{where}: {part.Name} ({box}) is not whole below the scrolling part ({view}) in {client}");
+        }
+        foreach (ButtonBase b in Visuals(w).OfType<ButtonBase>().Where(b => b.IsVisible))
+        {
+            Rect outer = Box(b, w);
+            foreach (TextBlock t in Visuals(b).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+            {
+                Rect inner = Box(t, w);
+                Assert.True(inner.Left >= outer.Left - 0.5 && inner.Right <= outer.Right + 0.5 && inner.Top >= outer.Top - 0.5 && inner.Bottom <= outer.Bottom + 0.5, $"{where}: '{t.Text}' is cut off by its button ({inner} in {outer})");
+            }
+        }
+    }
+
+    private static string Show(FrameworkElement e, Window w) => e.IsVisible ? $"{Box(e, w).Top:0}..{Box(e, w).Bottom:0}" : "-";
+
+    private static Rect Inflate(Rect r, double by) { r.Inflate(by, by); return r; }
+
+    private static bool InsideButton(DependencyObject e)
+    {
+        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p is ButtonBase) { return true; }
+        }
+        return false;
+    }
+
+    private static bool InsideScroller(DependencyObject e)
+    {
+        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (p is ScrollViewer) { return true; }
+        }
+        return false;
+    }
+
+    public static TheoryData<int, bool, bool> Sizes()
+    {
+        TheoryData<int, bool, bool> data = [];
+        foreach (int percent in new[] { 100, 150, 225 })
+        {
+            data.Add(percent, false, false); data.Add(percent, false, true);
+            data.Add(percent, true, false); data.Add(percent, true, true);
+        }
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(Sizes))]
+    public void AtItsSmallestTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning, bool updateCard) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        // a screen far bigger than the window, so the minimum is the window's own and not the screen's
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        {
+            PjMain w = Busiest(warning, updateCard);
+            ShowAtItsSmallest(w, theme, null, updateCard);
+            CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "update card" : "no update card")}", percent, updateCard);
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void ThePicturesAtItsSmallestAt225PercentInTheDarkAndHighContrastSetsAndNarrowAreDrawn() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string folder = Path.Combine(AppContext.BaseDirectory, "pictures");
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        (string Name, int Percent, BrandMode Mode, double? Width)[] scenes =
+        [
+            ("225-dark", 225, BrandMode.Dark, null),
+            ("225-high-contrast", 225, BrandMode.HighContrast, null),
+            ("narrow-light", 100, BrandMode.Light, null),
+            ("narrow-dark", 100, BrandMode.Dark, null),
+            ("narrow-high-contrast", 100, BrandMode.HighContrast, null),
+        ];
+        foreach ((string name, int percent, BrandMode mode, double? width) in scenes)
+        {
+            using IDisposable size = TextScale.Force(percent);
+            using IDisposable theme = BrandTheme.Force(mode);
+            using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
+            PjMain w = Busiest(warning: true);
+            if (mode == BrandMode.HighContrast)
+            {
+                foreach ((object key, Color colour) in Design.Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+            }
+            ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark, width);
+            if (mode == BrandMode.HighContrast) { w.UpdateLayout(); }
+            BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
+            Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");
+            Design.Scenes.Save(picture, Path.Combine(folder, $"main-smallest-{name}.png"));
+            output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
+            w.Close();
+        }
+    });
+}
