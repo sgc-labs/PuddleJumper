@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
+using System.Globalization;
 using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
@@ -223,11 +224,20 @@ public sealed class ElevatedHelperHardeningTests
     public void AProgramStartedByTheHelperGetsItsBackupRestoreAndOwnershipRightsSwitchedOffAndTheHelperKeepsThem()
     {
         SafeFs.EnablePrivileges();
+        // whoami names the state in the PC's language ("Enabled", "Aktiviert"), so the states are compared with each other; the English words are
+        // checked too where Windows speaks English (sgc-labs/sgc-shared#26)
+        bool english = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
         foreach (string privilege in new[] { "SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege" })
         {
-            Assert.Equal("Enabled", StateOf(privilege, withoutPrivileges: false));   // a plain start would hand them on: this is what the scope prevents
-            Assert.Equal("Disabled", StateOf(privilege, withoutPrivileges: true));
-            Assert.Equal("Enabled", StateOf(privilege, withoutPrivileges: false));   // and the helper has them again straight after
+            string on = StateOf(privilege, withoutPrivileges: false);   // a plain start would hand them on: this is what the scope prevents
+            string off = StateOf(privilege, withoutPrivileges: true);
+            Assert.NotEqual(on, off);
+            Assert.Equal(on, StateOf(privilege, withoutPrivileges: false));   // and the helper has them again straight after
+            if (english)
+            {
+                Assert.Equal("Enabled", on);
+                Assert.Equal("Disabled", off);
+            }
         }
     }
 
