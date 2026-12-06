@@ -21,7 +21,8 @@ public sealed class SignInEntryTests
     [Theory]
     [InlineData(@"D:\Downloads\PuddleJumper.App.exe")]   // a copy someone unzipped
     [InlineData(@"C:\src\PuddleJumper\.publish-check\out\PuddleJumper.App.exe")]   // the check's published copy, deleted afterwards
-    [InlineData(@"C:\src\PuddleJumper\src\PuddleJumper.App\bin\Debug\net10.0-windows\PuddleJumper.App.exe")]   // the check's smoke run
+    [InlineData(@"C:\src\PuddleJumper\src\PuddleJumper.App\bin\Release\net10.0-windows\PuddleJumper.App.exe")]   // the check's smoke run (sgc-shared#35)
+    [InlineData(@"C:\src\PuddleJumper\src\PuddleJumper.App\bin\Debug\net10.0-windows\PuddleJumper.App.exe")]   // a Debug build
     [InlineData(@"C:\Program Files\dotnet\dotnet.exe")]   // run through dotnet.exe: that is the process's program
     [InlineData(@"C:\Program Files\PuddleJumper\Puddle Jumper.exe")]   // the installer's starter, not the app
     [InlineData(@"C:\Program Files\PuddleJumper\current\Other.exe")]
