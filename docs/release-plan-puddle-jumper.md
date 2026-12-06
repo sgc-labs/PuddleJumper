@@ -76,7 +76,10 @@ The code of the last release candidate, with only the version changed, built and
 - After 1.0.0: 1.0.1, 1.0.2 and so on for fixes only, 1.1.0 for the next features.
 - Test builds for the virtual machine have used numbers from 0.9.1 to 0.9.92. A PC that still has one refuses a published version with a lower number, so remove every test build in Settings > Apps before installing a published version.
 
+## Decided
+
+- **Signing: SignPath Foundation** (6 Dec 2026). It is free for open-source projects; Windows shows the publisher as SignPath Foundation. A certificate of our own costs money each year and would not remove Windows' warning for a new download any sooner, since that warning fades with downloads under any certificate. If SignPath does not accept the project, or we change later, a later version can be signed with another certificate: the MSI upgrades by its own product code whoever signed it, and nothing in the code checks for a particular signer. The publisher name people see would change, and Windows' download reputation would start again for the new certificate. SignPath asks for: every release built by GitHub Actions from the repository, each signing approved by a person on the project, two-factor sign-in for everyone on the project, no part that is not open source, and a code signing policy published with the project (written for 0.9.4).
+
 ## What needs a decision
 
-- Signing: SignPath Foundation (free for open-source projects, with Windows showing the publisher as SignPath Foundation) or a certificate of our own, which costs money each year.
 - Whether the installer's Finish page may start the app (#73).
