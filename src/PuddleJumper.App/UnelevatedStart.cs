@@ -55,7 +55,7 @@ internal interface IUnelevatedStarter
 
 /// <summary>
 /// Issue #73: the installer's last page has "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
-/// running <c>msiexec</c> as administrator, or a deployment tool) starts the program with the installer's own full token, measured in a VM
+/// starting the installer elevated, or a deployment tool) starts the program with the installer's own full token, measured in a VM
 /// (TokenElevationType 2, high integrity). The window and the tray menu would then run with administrator rights they never need: the
 /// helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have them. So, first thing at start (before the one-copy lock and any window), a
 /// program whose token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token,
