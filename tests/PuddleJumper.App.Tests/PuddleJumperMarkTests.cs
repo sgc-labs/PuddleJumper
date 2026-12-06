@@ -37,7 +37,7 @@ public sealed class PuddleJumperMarkTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void BothHaveTheTileSkyRimRingSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
+    public void BothHaveTheTileSkyRimSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
     {
         PjMark m = PjMark.Create(still);
         Assert.Equal(PjMark.GridSize, m.Root.Width);
