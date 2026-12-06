@@ -78,17 +78,3 @@ $svg = $head + "  <!-- Single colour (currentColor) for high contrast: a thin fl
   "    <g mask=`"url(#cuts)`">`n      <g transform=`"translate($(F $px) $(F $py)) rotate(-45)`"><path d=`"$wings`"/><path d=`"$hull`"/></g>`n    </g>`n  </g>`n</svg>`n"
 Set-Content (Join-Path $Dir 'mark-mono.svg') $svg -NoNewline
 "mono: the craft's tail is {0:0.0} units beyond the ring's outer edge along the path (mark.svg: {1:0.0} to the hull, {2:0.0} to the glow's tip)" -f (($t + $mback - 44) - ($mry + $mw / 2)), (($t - 44) - ($ry + 5.5)), (($t - 50.5) - ($ry + 5.5))
-
-# how close the ring's outer edge comes to the health dot's cut-out (r 70.4 at (195.2,195.2) on this grid): each point of
-# the ellipse moved out 5.5 (half the stroke) along its normal, then turned 45 degrees about the centre
-$best = 1e9
-for ($i = 0; $i -lt 3600; $i++) { $a = $i / 3600 * 2 * [math]::PI
-    $nx = [math]::Cos($a) / $rx; $ny = [math]::Sin($a) / $ry; $nl = [math]::Sqrt($nx * $nx + $ny * $ny)
-    $ex = $rx * [math]::Cos($a) + 5.5 * $nx / $nl; $ey = $ry * [math]::Sin($a) + 5.5 * $ny / $nl
-    $x = $cx + $ex * $k - $ey * $k; $y = $cy + $ex * $k + $ey * $k
-    $d = [math]::Sqrt(($x - 195.2) * ($x - 195.2) + ($y - 195.2) * ($y - 195.2)) - 70.4; if ($d -lt $best) { $best = $d } }
-"ring's outer edge: {0:0.00} units outside the dot's cut-out" -f $best
-# and how close the craft's lower-right wing tip comes to it
-$tip = 1e9; foreach ($v in @(@(-16, 36), @(-28, 36))) { $wx = $px + ($v[0] * $k + $v[1] * $k); $wy = $py + (-$v[0] * $k + $v[1] * $k)
-    $d = [math]::Sqrt(($wx - 195.2) * ($wx - 195.2) + ($wy - 195.2) * ($wy - 195.2)) - 70.4; if ($d -lt $tip) { $tip = $d } }
-"craft's lower-right wing tip: {0:0.00} units outside the dot's cut-out" -f $tip

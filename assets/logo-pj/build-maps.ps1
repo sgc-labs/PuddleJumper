@@ -19,14 +19,14 @@
 #          across the diagonal from the nose back past the canopy and three wide at the tail; the dark canopy, a slit on
 #          the diagonal set into the body behind the nose (two pixels at 16 and 20, three at 24); two stubby swept
 #          wings behind the canopy, one running left and one running down, each a slate leading edge with light behind
-#          it (two by two at 16 and 20, three by two at 24, and at 20 and 24 one more light pixel at the tip, swept
-#          back); at 20 and 24 each tip stands clear of the tail with a notch behind it, so that it reads as a wing and
-#          not as shading on the body, while at 16 the wings end square beside the tail, since there a notch would leave
-#          the rear as a pair of short stubs rather than one tail; and one orange pixel of engine glow at the tail, on
-#          the diagonal. At 16 the craft sits one pixel in from the right edge, so the .ico tile's rim stays whole.
-#          Each is mirror-symmetric about the diagonal. Every pixel of the
-#          craft touches another along an edge (Test-Joins below), and Test-Gap below prints the empty space between
-#          the craft and the ring.
+#          it (two by two at 16 and 20, three by two at 24); at 20 and 24 each wing's end stands clear of the tail with
+#          a notch behind it, so that it reads as a wing and not as shading on the body, while at 16 the wings end
+#          square beside the tail, since there a notch would leave the rear as a pair of short stubs rather than one
+#          tail; and one orange pixel of engine glow at the tail, on the diagonal. At 16 the craft sits one pixel in from
+#          the right edge, so the .ico tile's rim stays whole. Each is mirror-symmetric about the diagonal. Every pixel
+#          of the craft touches another along an edge (Test-Joins below), and Test-Gap below prints the empty space
+#          between the craft and the ring. Test-Cut prints every pixel the health badge's disc would cover: none, or a
+#          drawing is wrong (the app's test holds the same line).
 param([string]$Dir = $PSScriptRoot)
 . (Join-Path $Dir 'gen-lib.ps1')
 $src = Join-Path $Dir 'src'; New-Item -ItemType Directory -Force $src | Out-Null
@@ -58,11 +58,11 @@ $tray = @{
 |.............WWWW...|
 |............WWCWW...|
 |.........LLWWCWW....|
-|........WWWWWWW.....|
+|.........WWWWWW.....|
 |..........WWWW......|
 |.........WWWWL......|
 |.........EW.WL......|
-|.BBB........W.......|
+|....................|
 |BUUBB...............|
 |BUUUBB..............|
 |BBUUUBB.............|
@@ -81,12 +81,12 @@ $tray = @{
 |................WWCWW...|
 |...............WWCWW....|
 |...........LLLWWCWW.....|
-|..........WWWWWWWW......|
+|...........WWWWWWW......|
 |.............WWWW.......|
 |............WWWWL.......|
 |............EW.WL.......|
 |...............WL.......|
-|.BBBB..........W........|
+|........................|
 |BUUUBB..................|
 |BUUUUBB.................|
 |BBUUUUBB................|
@@ -142,11 +142,11 @@ $mono = @{
 |.............####...|
 |............##.##...|
 |.........####.##....|
-|........#######.....|
+|.........######.....|
 |..........####......|
 |.........#####......|
 |..........#.##......|
-|............#.......|
+|....................|
 |....................|
 |....................|
 |###.................|
@@ -165,12 +165,12 @@ $mono = @{
 |................##.##...|
 |...............##.##....|
 |...........#####.##.....|
-|..........########......|
+|...........#######......|
 |.............####.......|
 |............#####.......|
 |.............#.##.......|
 |...............##.......|
-|...............#........|
+|........................|
 |........................|
 |........................|
 |###.....................|

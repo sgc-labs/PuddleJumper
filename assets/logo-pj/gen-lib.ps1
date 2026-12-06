@@ -24,21 +24,21 @@ function Cut($g, [int[]]$cut) { $n = $g.Count; for ($i = 0; $i -lt $cut.Count; $
     $g[$i][$j] = '.'; $g[$i][$n-1-$j] = '.'; $g[$n-1-$i][$j] = '.'; $g[$n-1-$i][$n-1-$j] = '.' } } }
 function Save($g, [string]$path) { Set-Content -Path $path -Value ($g | ForEach-Object { '|' + (-join $_) + '|' }) }
 
-# Fraction of pixel (x,y) inside the health dot's clear disc (r 4.4 at (12.2,12.2) on the 16 grid), by 8 x 8 supersampling.
+# Fraction of pixel (x,y) inside the health badge's white disc (r 4.4 at (12, 12) on the 16 grid, as TrayIconPainter draws it), by 8 x 8 supersampling.
 function Get-CutCover([int]$n, [int]$x, [int]$y) {
-    $s = $n / 16.0; $cx = 12.2 * $s; $cy = 12.2 * $s; $r = 4.4 * $s; $hit = 0
+    $s = $n / 16.0; $cx = 12.0 * $s; $cy = 12.0 * $s; $r = 4.4 * $s; $hit = 0
     for ($i = 0; $i -lt 8; $i++) { for ($j = 0; $j -lt 8; $j++) {
         $px = $x + ($i + 0.5) / 8; $py = $y + ($j + 0.5) / 8
         if ((($px - $cx) * ($px - $cx) + ($py - $cy) * ($py - $cy)) -lt $r * $r) { $hit++ } } }
     $hit / 64.0
 }
-# Distance from the dot's clear disc to the nearest point of pixel (x,y), in pixels (negative: inside it).
+# Distance from the badge's disc to the nearest point of pixel (x,y), in pixels (negative: inside it).
 function Get-CutGap([int]$n, [int]$x, [int]$y) {
-    $s = $n / 16.0; $cx = 12.2 * $s; $cy = 12.2 * $s
+    $s = $n / 16.0; $cx = 12.0 * $s; $cy = 12.0 * $s
     $nx = [math]::Max([double]$x, [math]::Min($cx, [double]($x + 1))); $ny = [math]::Max([double]$y, [math]::Min($cy, [double]($y + 1)))
     [math]::Sqrt(($nx - $cx) * ($nx - $cx) + ($ny - $cy) * ($ny - $cy)) - 4.4 * $s
 }
-# Lists every mark pixel the dot's clear disc touches (tray drawings), and the nearest pixel overall, of the ring
+# Lists every mark pixel the badge's disc touches (tray drawings), and the nearest pixel overall, of the ring
 # (B, U) and of the craft (W, D, L, C, E).
 function Test-Cut($g, [string]$name) {
     $n = $g.Count; $hits = @(); $near = @{}
