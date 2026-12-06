@@ -346,22 +346,22 @@ public sealed class PuddleJumperTrayIconTests
     private static readonly Dictionary<string, string[]> RedrawnMaps = new()
     {
         ["map-16"] = [
-            "............WW..",
-            "...........WWWW.",
-            "........LLWWCWW.",
-            "........WWWCWW..",
+            "..........WW....",
             ".........WWWW...",
-            ".........EWWL...",
-            "...........WL...",
-            "................",
-            ".BBB............",
+            "........WCCWW...",
+            ".......WWCCW....",
+            ".....LWWWWW.....",
+            "...WWWWWWW......",
+            "......EWW.......",
+            ".......WL.......",
+            ".......W........",
+            ".BB....W........",
+            "BUBB............",
             "BUUBB...........",
-            "BUUUBB..........",
-            "BBUUUB..........",
-            ".BUUUUB.........",
-            ".BBUUUB.........",
-            "..BBUUB.........",
-            "...BBB.........."
+            "BBUUB...........",
+            ".BUUUB..........",
+            ".BBUUB..........",
+            "..BBB..........."
         ],
         ["map-20"] = [
             "....................",
@@ -412,22 +412,22 @@ public sealed class PuddleJumperTrayIconTests
             "........................"
         ],
         ["map-16-light"] = [
-            "............DD..",
-            "...........DDDD.",
-            "........LLDDBDD.",
-            "........DDDBDD..",
+            "..........DD....",
             ".........DDDD...",
-            ".........EDDL...",
-            "...........DL...",
-            "................",
-            ".BBB............",
+            "........DBBDD...",
+            ".......DDBBD....",
+            ".....LDDDDD.....",
+            "...DDDDDDD......",
+            "......EDD.......",
+            ".......DL.......",
+            ".......D........",
+            ".BB....D........",
+            "BUBB............",
             "BUUBB...........",
-            "BUUUBB..........",
-            "BBUUUB..........",
-            ".BUUUUB.........",
-            ".BBUUUB.........",
-            "..BBUUB.........",
-            "...BBB.........."
+            "BBUUB...........",
+            ".BUUUB..........",
+            ".BBUUB..........",
+            "..BBB..........."
         ],
         ["map-20-light"] = [
             "....................",
@@ -478,15 +478,15 @@ public sealed class PuddleJumperTrayIconTests
             "........................"
         ],
         ["map-mono-16"] = [
-            "............##..",
-            "...........####.",
-            "........####.##.",
-            "........###.##..",
+            "..........##....",
             ".........####...",
-            ".........####...",
-            "...........##...",
-            "................",
-            "................",
+            "........##.##...",
+            ".......##.##....",
+            ".....######.....",
+            "....######......",
+            ".......##.......",
+            ".......##.......",
+            ".......#........",
             "................",
             "###.............",
             "#.##............",
@@ -555,10 +555,28 @@ public sealed class PuddleJumperTrayIconTests
     }
 
     /// <summary>
-    /// Whether a mark pixel of a size's map belongs to the ring: the ring is tucked into the bottom-left of every map, the craft is up and
-    /// to the right of it (the light taskbar's craft has a blue canopy, so a colour alone does not tell them apart).
+    /// The ring's pixels among a map's mark pixels: the edge-joined piece that holds the lowest pixel (the leftmost of the lowest row),
+    /// since the ring is tucked into the bottom-left corner and the craft is a separate piece up and to the right of it. A colour alone
+    /// does not tell them apart (the light taskbar's craft has a blue canopy), nor does a fixed corner (at 16 the craft's lower wing
+    /// reaches down past the middle). If the craft touched the ring, the two would be one piece and the craft would come out empty.
     /// </summary>
-    private static bool InRing(int x, int y, int size) => x < size / 2 && y >= (size / 2) - 1;
+    private static List<(int X, int Y)> RingOf(List<(int X, int Y)> all)
+    {
+        HashSet<(int, int)> left = [.. all];
+        (int X, int Y) start = all.OrderByDescending(p => p.Y).ThenBy(p => p.X).First();
+        List<(int X, int Y)> ring = [start];
+        _ = left.Remove(start);
+        Stack<(int X, int Y)> todo = new([start]);
+        while (todo.Count > 0)
+        {
+            (int x, int y) = todo.Pop();
+            foreach ((int dx, int dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            {
+                if (left.Remove((x + dx, y + dy))) { todo.Push((x + dx, y + dy)); ring.Add((x + dx, y + dy)); }
+            }
+        }
+        return ring;
+    }
 
     /// <summary>The number of pieces the pixels make when only a shared edge joins two of them.</summary>
     private static int Pieces(List<(int X, int Y)> pixels)
@@ -638,14 +656,13 @@ public sealed class PuddleJumperTrayIconTests
             (int gx, int gy) = glow[0];
             Assert.Contains(new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }, d => g[gy + d.Item2][gx + d.Item1] is 'W' or 'D');
             // every ring pixel (B or U) is blue: nothing of the ring is E, and every E is in the craft's half of the map (above the ring's rows)
-            int n = g.Length;
-            List<(int X, int Y)> ring = [.. Where(g, c => c != '.').Where(p => InRing(p.X, p.Y, n))];
+            List<(int X, int Y)> ring = RingOf(Where(g, c => c != '.'));
             Assert.True(glow[0].Y < ring.Min(p => p.Y), $"{name}: the engine glow sits above the whole ring");
         }
     }
 
     [Theory]
-    [InlineData(16, 3)]
+    [InlineData(16, 2)]   // at 16 the smaller ring sits close behind the slimmer ship (#80)
     [InlineData(20, 3)]
     [InlineData(24, 3)]
     public void TheSmallCraftIsABluntWideShipThatCannotBeAnArrowAndTheRingIsOnePiece(int size, int minimumGap)
@@ -654,7 +671,7 @@ public sealed class PuddleJumperTrayIconTests
         {
             char[][] g = Rows(RedrawnMaps[name]);
             List<(int X, int Y)> all = Where(g, c => c != '.');
-            List<(int X, int Y)> ring = [.. all.Where(p => InRing(p.X, p.Y, size))];
+            List<(int X, int Y)> ring = RingOf(all);
             List<(int X, int Y)> craft = [.. all.Except(ring)];
             Assert.Equal(1, Pieces(craft));
             Assert.Equal(1, Pieces(ring));
@@ -677,7 +694,7 @@ public sealed class PuddleJumperTrayIconTests
     }
 
     [Theory]
-    [InlineData(16, 5)]
+    [InlineData(16, 3)]
     [InlineData(20, 5)]
     [InlineData(24, 7)]
     public void TheOneColourMarksHaveAWiderGapAndAThinFlatRing(int size, int minimumGap)
@@ -685,13 +702,13 @@ public sealed class PuddleJumperTrayIconTests
         char[][] g = Rows(RedrawnMaps[$"map-mono-{size}"]);
         List<(int X, int Y)> all = Where(g, c => c == '#');
         Assert.Equal(2, Pieces(all));   // the ring and the craft, with nothing joining them
-        List<(int X, int Y)> ring = [.. all.Where(p => InRing(p.X, p.Y, size))];
+        List<(int X, int Y)> ring = RingOf(all);
         List<(int X, int Y)> craft = [.. all.Except(ring)];
         Assert.Equal(1, Pieces(ring));
         Assert.Equal(1, Pieces(craft));
         Assert.True(Gap(ring, craft) >= minimumGap, $"mono {size}: {Gap(ring, craft)} clear pixels between ring and craft");
         List<(int X, int Y)> colourAll = Where(Rows(RedrawnMaps[$"map-{size}"]), c => c != '.');
-        List<(int X, int Y)> colourRing = [.. colourAll.Where(p => InRing(p.X, p.Y, size))];
+        List<(int X, int Y)> colourRing = RingOf(colourAll);
         List<(int X, int Y)> colourCraft = [.. colourAll.Except(colourRing)];
         Assert.True(Gap(ring, craft) > Gap(colourRing, colourCraft), $"mono {size}: the gap is no wider than the coloured mark's");
         // a thin ring: a one pixel wall, so few pixels for its size

@@ -17,12 +17,13 @@
 #          that at tray size it keeps the outline of a craft rather than of a thin arrow: a rounded nose with its corner
 #          pixel left out, so it ends in a short flat edge and never in a single-pixel point; a body five pixels wide
 #          across the diagonal from the nose back past the canopy and three wide at the tail; the dark canopy, a slit on
-#          the diagonal set into the body behind the nose (two pixels at 16 and 20, three at 24); two stubby swept
-#          wings behind the canopy, one running left and one running down, each a slate leading edge with light behind
-#          it (two by two at 16 and 20, three by two at 24); at 20 and 24 each wing's end stands clear of the tail with
-#          a notch behind it, so that it reads as a wing and not as shading on the body, while at 16 the wings end
-#          square beside the tail, since there a notch would leave the rear as a pair of short stubs rather than one
-#          tail; and one orange pixel of engine glow at the tail, on the diagonal. At 16 the craft sits one pixel in from
+#          the diagonal set into the body behind the nose (two pixels at 20, three at 24); two stubby swept wings
+#          behind the canopy, one running left and one running down, each a slate leading edge with light behind it
+#          (two by two at 20, three by two at 24), each wing's end standing clear of the tail with a notch behind it,
+#          so that it reads as a wing and not as shading on the body; and one orange pixel of engine glow at the tail,
+#          on the diagonal. At 16 that stout outline reads as a pin at real size, so the same ship is drawn slimmer: a
+#          two-pixel nose, a two-by-two canopy, long wings swept back from behind it and standing clear of the tail, one
+#          slate pixel on each leading edge, and the glow in the notch between the wings; it sits three pixels in from
 #          the right edge, so the .ico tile's rim stays whole. Each is mirror-symmetric about the diagonal. Every pixel
 #          of the craft touches another along an edge (Test-Joins below), and Test-Gap below prints the empty space
 #          between the craft and the ring. Test-Cut prints every pixel the health badge's disc would cover: none, or a
@@ -35,22 +36,22 @@ $conv = Join-Path $Dir 'pixelmap-to-svg.ps1'
 # ---- tray drawings (no tile, edge to edge) ----
 $tray = @{
 16 = Read-Map @'
-|............WW..|
-|...........WWWW.|
-|........LLWWCWW.|
-|........WWWCWW..|
+|..........WW....|
 |.........WWWW...|
-|.........EWWL...|
-|...........WL...|
-|................|
-|.BBB............|
+|........WCCWW...|
+|.......WWCCW....|
+|.....LWWWWW.....|
+|...WWWWWWW......|
+|......EWW.......|
+|.......WL.......|
+|.......W........|
+|.BB....W........|
+|BUBB............|
 |BUUBB...........|
-|BUUUBB..........|
-|BBUUUB..........|
-|.BUUUUB.........|
-|.BBUUUB.........|
-|..BBUUB.........|
-|...BBB..........|
+|BBUUB...........|
+|.BUUUB..........|
+|.BBUUB..........|
+|..BBB...........|
 '@
 20 = Read-Map @'
 |....................|
@@ -119,15 +120,15 @@ $tileArt = @{
 # drawing. Test-Joins below checks that each is one piece joined along its edges.
 $mono = @{
 16 = Read-Map @'
-|............##..|
-|...........####.|
-|........####.##.|
-|........###.##..|
+|..........##....|
 |.........####...|
-|.........####...|
-|...........##...|
-|................|
-|................|
+|........##.##...|
+|.......##.##....|
+|.....######.....|
+|....######......|
+|.......##.......|
+|.......##.......|
+|.......#........|
 |................|
 |###.............|
 |#.##............|
