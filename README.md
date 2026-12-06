@@ -49,6 +49,15 @@ dotnet build PuddleJumper.sln -c Release -warnaserror
 In a clone you already have, run `git submodule update --init` first. The sharing program is in `snowflake` and is built
 separately with Go: see [docs/release-puddle-jumper.md](docs/release-puddle-jumper.md).
 
+A clone of your own fork looks for the library beside it, under your account, because `.gitmodules` gives its address
+relative to the repository's own. If you have not forked sgc-shared too, point your clone at ours (this changes no file):
+
+```powershell
+git submodule init
+git config submodule.lib/sgc-shared.url https://github.com/sgc-labs/sgc-shared.git
+git submodule update
+```
+
 ## Taking part
 
 [CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (private, please).
