@@ -44,11 +44,16 @@ internal static class ThisProgram
         lock (s_lock) { s_check = check; }
     }
 
+    /// <summary>What a window gets instead of the real check; null in the app. The tests' start-up sets it, so no test depends on the program file on the PC it runs on (issue #1).</summary>
+    internal static IProgramReplaced? TestCheck { get; set; }
+
     /// <summary>The check windows ask. When nothing was remembered at the start (a window in a test host) the program is remembered the first time it is asked for.</summary>
-    internal static ReplacedProgramCheck Check
+    internal static IProgramReplaced Check
     {
         get
         {
+            if (TestCheck is { } fake) { return fake; }
+            RealPc.Counts.Reached(RealPcSeam.ProgramCheck);
             lock (s_lock)
             {
                 s_check ??= new ReplacedProgramCheck(RunningProgram.RememberThisProgram());

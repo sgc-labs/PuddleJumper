@@ -28,8 +28,21 @@ internal static class TestInit
         // window sees in its first moments on a PC that never set it up; a test that needs a state sets Probe or Read itself
         MainWindow.TestRead = _ => Task.FromResult<SnowflakeReading?>(null);
         MainWindow.TestProbe = async cancel => { await Task.Delay(Timeout.Infinite, cancel); return ControlResult.NotInstalled; };
+        // and not on the program file, the lists of countries, the service or the installer of the PC it runs on (PuddleJumper#1): each place a window asks the
+        // PC something has a stand-in here, RealPcFramework fails the run if any was reached for real, and a test that needs another answer sets the window's own
+        ThisProgram.TestCheck = new NeverReplaced();
+        MainWindow.TestReadCountsOn = () => false;
+        MainWindow.TestRunAction = (_, _) => Task.FromResult(ControlResult.Done);
+        SettingsWindow.TestReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(null);
+        SettingsWindow.TestStartUninstall = _ => UninstallStart.Failed;
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
+}
+
+/// <summary>The program on disk is the one that is running: what every window a test builds answers when it asks whether an upgrade replaced it.</summary>
+internal sealed class NeverReplaced : IProgramReplaced
+{
+    public Task<bool> HasBeenReplacedAsync() => Task.FromResult(false);
 }
 
 /// <summary>Tests that change the one process-wide Text size reader run alone, never beside a test that draws a window.</summary>

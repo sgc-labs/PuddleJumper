@@ -181,6 +181,8 @@ public partial class MainWindow : Window
     /// <summary>Whether the proxy counts by country, read from its settings file and the start of its two lists (a few KB); a test swaps it.</summary>
     internal Func<bool> ReadCountsOn { get; set; } = () =>
     {
+        if (TestReadCountsOn is { } fake) { return fake(); }
+        RealPc.Counts.Reached(RealPcSeam.CountsOn);
         try
         {
             SnowflakeSettings? settings = ReadSettingsFile();
@@ -191,6 +193,9 @@ public partial class MainWindow : Window
             return false;   // not known: nothing is shown rather than a guess
         }
     };
+
+    /// <summary>What every window a test builds answers for <see cref="ReadCountsOn"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<bool>? TestReadCountsOn { get; set; }
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
@@ -487,7 +492,12 @@ public partial class MainWindow : Window
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
 
     /// <summary>Whether the proxy's service exists; the real one asks Windows. A test swaps it.</summary>
-    internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel => TestProbe is { } fake ? fake(cancel) : SnowflakeServiceControl.ProbeAsync(cancel: cancel);
+    internal Func<CancellationToken, Task<ControlResult>> Probe { get; set; } = cancel =>
+    {
+        if (TestProbe is { } fake) { return fake(cancel); }
+        RealPc.Counts.Reached(RealPcSeam.ServiceProbe);
+        return SnowflakeServiceControl.ProbeAsync(cancel: cancel);
+    };
 
     /// <summary>
     /// What every window a test builds answers for <see cref="Probe"/> and <see cref="Read"/> unless the test sets its own: null in the app, so the app always asks
@@ -772,12 +782,20 @@ public partial class MainWindow : Window
     private int _noteNumber;
 
     /// <summary>What a button press does to the service; the real one asks Windows. A test swaps it for one that touches nothing.</summary>
-    internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) => action switch
+    internal Func<ControlAction, CancellationToken, Task<ControlResult>> RunAction { get; set; } = (action, cancel) =>
     {
-        ControlAction.Start => SnowflakeServiceControl.StartAsync(cancel: cancel),
-        ControlAction.Pause => SnowflakeServiceControl.PauseAsync(cancel: cancel),
-        _ => SnowflakeServiceControl.ContinueAsync(cancel: cancel),
+        if (TestRunAction is { } fake) { return fake(action, cancel); }
+        RealPc.Counts.Reached(RealPcSeam.ServiceAction);
+        return action switch
+        {
+            ControlAction.Start => SnowflakeServiceControl.StartAsync(cancel: cancel),
+            ControlAction.Pause => SnowflakeServiceControl.PauseAsync(cancel: cancel),
+            _ => SnowflakeServiceControl.ContinueAsync(cancel: cancel),
+        };
     };
+
+    /// <summary>What every window a test builds does for <see cref="RunAction"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<ControlAction, CancellationToken, Task<ControlResult>>? TestRunAction { get; set; }
 
     /// <summary>How long to wait after a press before asking the proxy what it did (the service takes a moment to change its page).</summary>
     internal TimeSpan Settle { get; set; } = TimeSpan.FromMilliseconds(1500);
@@ -938,7 +956,12 @@ public partial class MainWindow : Window
     internal Task PollAsync() => AskAsync();
 
     /// <summary>What a poll reads the proxy with; a test swaps it for an answer of its own.</summary>
-    internal Func<CancellationToken, Task<SnowflakeReading?>> Read { get; set; } = cancel => TestRead is { } fake ? fake(cancel) : SnowflakeProxy.ReadAsync(cancel);
+    internal Func<CancellationToken, Task<SnowflakeReading?>> Read { get; set; } = cancel =>
+    {
+        if (TestRead is { } fake) { return fake(cancel); }
+        RealPc.Counts.Reached(RealPcSeam.ProxyRead);
+        return SnowflakeProxy.ReadAsync(cancel);
+    };
 
     /// <summary>The time the polls count by; a test swaps it to let minutes pass.</summary>
     internal Func<DateTimeOffset> Clock { get; set; } = () => DateTimeOffset.Now;

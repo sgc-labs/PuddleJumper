@@ -213,12 +213,20 @@ public partial class SettingsWindow : Window
     /// <summary>Starts the app's removal as the plan says and, when that is the installer, ends this program; a test swaps it for one that starts nothing.</summary>
     internal Func<AppUninstallPlan, UninstallStart> StartUninstall { get; set; } = plan =>
     {
+        if (TestStartUninstall is { } fake) { return fake(plan); }
+        RealPc.Counts.Reached(RealPcSeam.Uninstall);
         UninstallStart result = UninstallStart.Failed;
         string system = Environment.SystemDirectory;
         // the program ends only when the installer is really going; the person's words for the other results are said by the window
         _ = App.EndWith(() => (result = AppUninstall.Start(plan, system, Process.Start)) == UninstallStart.Started);
         return result;
     };
+
+    /// <summary>What every Settings window a test builds does for <see cref="StartUninstall"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<AppUninstallPlan, UninstallStart>? TestStartUninstall { get; set; }
+
+    /// <summary>What every Settings window a test builds answers for <see cref="ReadCountries"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>>? TestReadCountries { get; set; }
 
     /// <summary>Tells the person something in an app window with one button; a test swaps it.</summary>
     internal Action<string> Tell { get; set; }
@@ -251,7 +259,12 @@ public partial class SettingsWindow : Window
     /// of the app's own copy); null when it could not be looked at. A test swaps it.
     /// </summary>
     internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
-        (settings, cancel) => Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
+        (settings, cancel) =>
+        {
+            if (TestReadCountries is { } fake) { return fake(settings, cancel); }
+            RealPc.Counts.Reached(RealPcSeam.CountryLists);
+            return Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
+        };
 
     /// <summary>Asks the person a yes-or-no question in an app window (its words, <see cref="ConfirmCopy"/>, buttons included; the keyboard is on the one that changes nothing); a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> Confirm { get; set; }

@@ -15,15 +15,13 @@ internal static class SharingProgramReader
     /// <summary>What a window reads instead of the PC; null in the app.</summary>
     internal static Func<CancellationToken, Task<SharingProgramState>>? TestReader { get; set; }
 
-    private static int _realReads;
-
-    /// <summary>How many times the real PC was read; a test asserts it stays 0.</summary>
-    internal static int RealReads => Volatile.Read(ref _realReads);
+    /// <summary>How many times the real PC was read; a test asserts it stays 0 (<see cref="RealPcSeam.SharingProgram"/>).</summary>
+    internal static int RealReads => RealPc.Counts.Of(RealPcSeam.SharingProgram);
 
     internal static Task<SharingProgramState> ReadAsync(CancellationToken cancel)
     {
         if (TestReader is { } fake) { return fake(cancel); }
-        Interlocked.Increment(ref _realReads);
+        RealPc.Counts.Reached(RealPcSeam.SharingProgram);
         try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
     }
