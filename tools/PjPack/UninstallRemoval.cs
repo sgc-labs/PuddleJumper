@@ -10,7 +10,7 @@ public interface IMsiEditor : IMsiTables
     /// <summary>Adds one row to a table: the named columns and their values (text or a whole number). Fails when a row with that key is already there.</summary>
     void Insert(string table, params (string Column, object Value)[] row);
 
-    /// <summary>Takes out the rows of a table whose <paramref name="keyColumn"/> is exactly <paramref name="key"/> (none is not a failure). The names are plain: letters, digits and underscores.</summary>
+    /// <summary>Takes out the rows of a table whose <paramref name="keyColumn"/> is exactly <paramref name="key"/> (none is not a failure). The names are plain: a table's is letters and digits only; a column's and the key are letters, digits and underscores.</summary>
     void Delete(string table, string keyColumn, string key);
 
     /// <summary>Writes every change made since the MSI was opened.</summary>
