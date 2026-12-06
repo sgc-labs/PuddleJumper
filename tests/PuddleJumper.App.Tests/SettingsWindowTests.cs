@@ -190,6 +190,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(w.ASpreadNote, said);   // a screen reader is told what ticking it does
         }
         Assert.Equal("That is about 1 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
+        Assert.Contains("a day you use less does not add to the next", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // issue 12: what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
         w.AGB.Text = "100";   // the figure follows what is typed
         Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
         w.AGB.Text = "1x";    // half-way through typing: no figure, but what happens is still said
@@ -514,7 +515,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = text;
         Click(w.ASave);
         Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
-        Assert.Contains("1 and 200", w.AProblem.Text, StringComparison.Ordinal);
+        Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
         w.Close();
@@ -703,11 +704,11 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheSpeedNoteSaysWhatAMegabitIsAndPromisesNothingItDidNotMeasure() => Sta.Run(() =>
+    public void TheSpeedNoteGivesTheOneConversionAndPromisesNothingItDidNotMeasure() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Contains("A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second.", w.ASpeedNote.Text, StringComparison.Ordinal);
+        Assert.Contains("8 megabits a second is about 1 megabyte a second.", w.ASpeedNote.Text, StringComparison.Ordinal);
         Assert.Contains("We have not yet measured whether it holds everything Puddle Jumper sends", w.ASpeedNote.Text, StringComparison.Ordinal);
         Assert.DoesNotContain("gentle", w.ASpeedNote.Text, StringComparison.Ordinal);   // an opinion with no source
         Assert.DoesNotContain("never the rest", w.ASpeedNote.Text, StringComparison.Ordinal);   // a promise that was not measured
@@ -1169,7 +1170,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(said.Bottom <= save.Top, "the message is not above the buttons: " + said + " and " + save);
         Assert.True(said.Height >= w.AProblem.FontSize, "the message has no room");
         Assert.Equal(w.AProblem.Text, w.AProblem.Text.Trim());
-        Assert.Contains("1 and 200", w.AProblem.Text, StringComparison.Ordinal);
+        Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.AProblemShape.Visibility);   // a shape as well as a colour
         Assert.Equal(Visibility.Collapsed, w.ANoteShape.Visibility);
         w.Close();

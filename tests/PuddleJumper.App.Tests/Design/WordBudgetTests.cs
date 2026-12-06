@@ -365,7 +365,7 @@ public sealed class WordBudgetTests
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons. It is larger than the other windows' because it may not
     /// leave out a fact a person might refuse over, and it is the true number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 90;
+    private const int SetupNoticeBudget = 100;
 
     [Fact]
     public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
@@ -413,9 +413,9 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (26, 32),
-        ["Remove Puddle Jumper (package)"] = (35, 42),
-        ["Remove Puddle Jumper (installed apps)"] = (45, 40),
+        ["Remove sharing"] = (25, 32),
+        ["Remove Puddle Jumper (package)"] = (34, 42),
+        ["Remove Puddle Jumper (installed apps)"] = (44, 40),
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),

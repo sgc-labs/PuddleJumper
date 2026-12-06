@@ -266,9 +266,9 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, countries could not be checked | 61 | 60 | the same |
 | Settings, list of countries old | 61 | 61 | the same |
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 91 | 91 | the same |
-| Setup notice | 90 | 90 | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
+| Setup notice | 100 | 100 | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
 | About | 54 | 54 | "Legal, and what is shared" (153 words, including what Snowflake is) |
-| Remove sharing question | 28 | 26 | Learn more (32 words); the other questions have their own budgets, below |
+| Remove sharing question | 28 | 25 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
 | Progress: failed | 24 | 8 to 24 | a reason of more than 13 words is shown as a short line of at most 13 words that says whether anything was changed and what to do next, and the whole of it is behind Learn more (up to about 35 words); one reason is shown whole however long (below) |
@@ -280,9 +280,9 @@ The questions each have a budget of their own, counted in the real window (the q
 
 | Question | On show | Behind Learn more |
 |---|---|---|
-| Remove sharing | 26 | 32 |
-| Remove Puddle Jumper, the app's own package | 35 | 42 |
-| Remove Puddle Jumper, Windows' list of installed apps | 45 | 40 |
+| Remove sharing | 25 | 32 |
+| Remove Puddle Jumper, the app's own package | 34 | 42 |
+| Remove Puddle Jumper, Windows' list of installed apps | 44 | 40 |
 | Delete the logs (the button) | 31 | 21 |
 | Delete the logs (while turning logs off) | 40 | 21 |
 | Update the list of countries, or add it | 30 | 17 |
@@ -365,6 +365,8 @@ Headline is at most five words; the line is at most eight; the button is the one
 | Error | diamond | Something went wrong | It tries again every 5 minutes. | none | If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you. |
 | Unknown state | diamond | Needs an update | Update Puddle Jumper. | none | This version does not know what Puddle Jumper reported. |
 
+"Something went wrong" has no "Try now" button, on purpose (#12). The host waits five minutes after a run that could not start (`snowflake/host/host.go`, `errorRetry`, kept in `notBefore`), and the only things that clear that wait are the process starting again; its Pause and Continue messages do not touch it, and the service rights the app has (start, stop, pause, continue) can only start it again after a stop, which is a restart of the whole sharing program and disconnects anyone being helped. A button that did that would be Stop then Start, with a question, for a state that mends itself in five minutes; a button that asked the host to try at once needs a change to the host (a "retry" control that clears `notBefore`) and a new sharing program to carry it, which is a decision for the owner, not a change to words. Until then the line says what is true: it tries again every 5 minutes, and About's Save a record for troubleshooting is the one thing to press.
+
 Figures. "Today" and "Since 1 Dec" (the date the period started, or the later date the proxy's totals were first made, so a PC set up on the 5th says "Since 5 Dec" (#55); the period's start when the proxy does not say, as the 0.8.0 beta's does not; "This period" when there is no start) are the tile labels. Each tile shows the number of connections large and, under it, "connections · 350 KB" (the data that passed through, with the unit Windows people know). The number counts the connections open now as well as those that finished, so a tile never shows fewer than the headline's "Helping N people" (#47; the proxy counts a connection only when it ends, so a first person still connected read as "0 connections" beside "Helping 1 person"). When a connection ends, the headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the tiles are one lower. The tile is read as "5 connections, Today, 350 KB", and its help text says "Connections open now and those that finished, and the data that passed through." The footer's "Updated 10:42 AM" is the time of the reading, to the minute, in the clock Windows is set to ("10:42" on a 24-hour clock); never with seconds.
 
 What a button press comes to ("Nothing was changed.", "Sharing is not running right now.", "Use the Windows account that set up sharing.", "Settings did not open. Try again.") is shown for ten seconds in the place of the state's line, in the same place and the same size, and is announced like any change of the statement. Each is eight words or fewer, and `WordBudgetTests` counts them all in every state. When a run of the helper (Set up, Switch sharing on, Update sharing) did not finish, the line is the short line the progress window shows for the run (for example "Nothing was changed. Try again." or "It may be only part done. Try again."), or, when that is more than the line's eight words, only what is true of the PC ("Nothing was changed." or "It may be only part done."); a reason that is itself a line is said as it is. The whole reason the run came back with, in its own plain words, is put first behind Learn more, so it is still in the main window once the progress window is closed (sgc-labs/Chappaai#259). Both stay while the progress window is open and for a minute after it is closed, so they can be read again; every note goes at once when the state it was said about changes (its level or its button), so the reason for a failed Switch on is never left over "Helping 3 people" once the person has fixed it. A note announced twice in a row with the very same words (a second try that fails for the same reason) is announced both times; a note that runs out only puts the state's own line back, and a screen reader is not read the whole statement again for that. While nothing is known yet ("Checking…") a screen reader hears the status "Checking", not the words for a ring. When something unexpected stops a press, the line says "Nothing was changed. Try again." only if the helper was never asked to do anything, and otherwise "It may be only part done. Try again.", because what it did is then not known; the progress window says the same for a run that threw after the helper was asked. Settings says the progress window's short line too, in the strip above its footer, when Save, Remove, Update sharing or the country list did not finish (a refusal of Windows' permission prompt is said in its own words).
@@ -436,8 +438,8 @@ Behind the glyphs (all closed):
 |---|---|
 | Limit people at once | The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one disconnects anyone using it now. |
 | Limit data each month | Sent and received count together. 1 GB is 1,000,000,000 bytes. |
-| Spread it across the month | So the monthly amount is not used up in the first days: each day gets a thirtieth of it. |
-| Limit speed | What a megabit a second is, that the limit is a Windows rule for Puddle Jumper's own program so the rest of the internet is not slowed, and that it has not been measured, so treat it as a guide (the whole `SpeedNoteText`). |
+| Spread it across the month | So the monthly amount is not used up in the first days: each day gets a thirtieth of it, and a day you use less does not add to the next. |
+| Limit speed | That 8 megabits a second is about 1 megabyte a second, that the limit is a Windows rule for Puddle Jumper's own program so the rest of the internet is not slowed, and that it has not been measured, so treat it as a guide (the whole `SpeedNoteText`). |
 | Keep logs | What the logs are and are not, what is lost with them off and what is not (the whole `LogsNoteText`). |
 | Country counts | Whether counts are on and why, the date of the list, that the main window shows the countries once there are some, and what the button does, including that sharing stops for a moment. |
 
@@ -477,10 +479,10 @@ Two strips sit above the footer, outside the scrolling choices, so that neither 
 +----------------------------------------------------+
 ```
 
-On show (four lines, 90 words including the band and the buttons; the words are `SetupNotice.Lines` in `Wording.cs`, read by the window and by the mock-up):
+On show (four lines, 100 words including the band and the buttons; the words are `SetupNotice.Lines` in `Wording.cs`, read by the window and by the mock-up):
 
 1. Set up Puddle Jumper?
-2. People whose internet is censored will connect through this PC.
+2. People whose internet is censored will connect through this PC. Nobody who connects can reach your files through Puddle Jumper.
 3. They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.
 4. Up to 10 people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.
 5. Windows will ask for your permission next.
@@ -534,8 +536,8 @@ Behind "Legal, and what is shared": the copyright and no-warranty line, the "Peo
 | Puddle Jumper                              - [] x   |
 +----------------------------------------------------+
 |  Remove sharing from this PC?                       |  <- Title
-|  Anyone using it is disconnected, and its own files |
-|  and totals are deleted, not yours.                 |
+|  Anyone using it is disconnected, and its program, |
+|  settings, logs and totals are deleted.            |
 |  Learn more v                                       |  <- closed
 +----------------------------------------------------+
 |                    [ Remove sharing ] [ Keep it ]   |  <- the safe one is the main button
@@ -546,14 +548,14 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 
 | Dialog | Question | Line | Learn more | Buttons |
 |---|---|---|---|---|
-| Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its own files and totals are deleted, not yours. | If the Chappa'ai app set this up, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
-| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its own files and totals are deleted, not yours. | If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
+| Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is disconnected, and its program, settings, logs and totals are deleted. | If the Chappa'ai app set this up, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
+| Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is disconnected, and its program, settings, logs and totals are deleted. | If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
 | Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it. When Save was pressed with logs turned off: Turning logs off is saved either way, sgc-labs/Chappaai#286.) | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
 | Update the country lists | Update the list of countries? | If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected. | It adds or updates the list of countries used for counts. If sharing is paused, it runs for up to 30 seconds before it is paused again. Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The others keep the facts of the existing confirmations (what happens, that Windows asks) and say more than before where a person needs it (Delete logs went from about 10 words on show to about 30), so each has a word budget of its own in section 10; the application phase checked each against the existing wording.
 
-As applied (#24), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says), and both say on the line that anyone using it is disconnected and that its own files and totals are deleted, not the person's (#12); Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing). Asked from Save with logs turned off (`SettingsWindow.DeleteLogsWhenSavingQuestion`), both answers go on to save, so its line also says "Turning logs off is saved either way." (sgc-labs/Chappaai#286); the button's question does not say it, since answering "Keep them" there saves nothing; the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a lower number of people at once (a higher one, or no limit, disconnects nobody and asks nothing, #51), and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
+As applied (#24), in `ConfirmCopy` (the real window and the mock-up read the same words, and tests hold every consequence): each real question the code asks is recognised by its existing sentence and shown as question, line, Learn more and two buttons. Where checking against the code changed a row: Remove sharing's Learn more also says that Puddle Jumper stays on this PC; Remove Puddle Jumper has two forms, because what happens second differs (the app's own package: "Then Puddle Jumper closes and Windows removes it"; otherwise Windows' list of installed apps opens and the person presses Uninstall, which the line says), and both say on the line that anyone using it is disconnected and name what is deleted: its program, settings, logs and totals (what the removal takes away, `SnowflakeRemove`), with no "not yours", which made people ask why their files were in question (#12); Delete logs says on its line that the logs are deleted for good, that the totals are not and that the other settings being changed are saved too (Delete logs saves everything that was edited; Windows asks with the save, which is behind Learn more), and its "keep" button is the caller's ("Keep what is there" when turning logs off, because the save still goes ahead, and its help text says so; the other "keep" saves nothing). Asked from Save with logs turned off (`SettingsWindow.DeleteLogsWhenSavingQuestion`), both answers go on to save, so its line also says "Turning logs off is saved either way." (sgc-labs/Chappaai#286); the button's question does not say it, since answering "Keep them" there saves nothing; the country lists question is "Update the list of countries?" or "Add the list of countries?" as the Settings button says, and its line keeps the consequence the old sentence had (sharing stops for a moment, so anyone it is helping is disconnected), since that must not sit behind Learn more; the warning shown before saving a lower number of people at once (a higher one, or no limit, disconnects nobody and asks nothing, #51), and the Tor warning before Set up, are shown whole on the line. A notice (one button) has no question and is shown whole. Each button and the window carry the question and its line as their description for a screen reader (`ConfirmCopy.Spoken`), and the button that keeps things as they are says so ("Changes nothing.", or for the logs "Keeps the logs. Your other changes are still saved.").
 
 ### 11.7 Tray menu, tooltip and notifications
 
@@ -586,7 +588,7 @@ Notifications (each one or two short sentences; Windows draws them, and the ones
 
 ### 11.8 Installer text pages
 
-The installer's pages are plain text pages of a Windows Installer package: they cannot hold a disclosure or a button of ours, so they are held to a smaller budget (90 words) and say only what a person must know before installing. The package's licence page is the licence text and does not change.
+The installer's pages are plain text pages of a Windows Installer package: they cannot hold a disclosure or a button of ours, so they are held to a smaller budget (90 words) and say only what a person must know before installing; the first page also gives the sentence "Nobody who connects can reach your files through Puddle Jumper." that Set up gives (one constant, `SharingNotice.NoFiles`, and `PjInstallerTests` holds the page to it) (#12). The package's licence page is the licence text and does not change.
 
 Readme page (`tools/PjPack/InstallerReadme.txt`), new copy, 78 words:
 

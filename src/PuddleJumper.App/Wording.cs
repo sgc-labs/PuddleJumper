@@ -24,6 +24,13 @@ internal static class SharingNotice
 
     /// <summary>What the About window says: both facts.</summary>
     internal const string Both = Address + " " + Data;
+
+    /// <summary>
+    /// The answer to "can the people I help reach my files?", as strong as the code and no stronger: the sharing program only passes what they send to the Tor Project's Snowflake server
+    /// (it has no way to read this PC's files and nothing in it opens one), so no one who connects is given a way to them through it. Said on Set up and on the installer's first page,
+    /// and a test holds the two the same (issue #12).
+    /// </summary>
+    internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 }
 
 /// <summary>What pausing and continuing do, in the words the buttons and the tray give a screen reader (the facts: <c>docs\proxy-host-facts.md</c>).</summary>
@@ -64,8 +71,8 @@ internal static class SetupNotice
     /// <summary>The window's heading: the question the person answers with Set up or Cancel.</summary>
     internal const string Heading = "Set up Puddle Jumper?";
 
-    /// <summary>The first of the lines always on show: who connects, and through what.</summary>
-    internal const string LineWho = "People whose internet is censored will connect through this PC.";
+    /// <summary>The first of the lines always on show: who connects, through what, and that they cannot reach your files.</summary>
+    internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
 
     /// <summary>
     /// The second line: what they can see, who else learns the address (the Tor Project's servers, and the two helper servers run by Google and BlackBerry), and that the person does not

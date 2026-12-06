@@ -80,7 +80,7 @@ public sealed class AccessibleNamesTests
         {
             foreach (System.Windows.Controls.Primitives.ToggleButton glyph in Looks.Walk(w).OfType<System.Windows.Controls.Primitives.ToggleButton>()) { glyph.IsChecked = true; }
         }));
-        yield return ("settings, with a problem", () => Settings(w => w.Say("Choose between 1 and 200 people at once, or turn the limit off.", isProblem: true)));
+        yield return ("settings, with a problem", () => Settings(w => w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: true)));
         yield return ("settings, with a note", () => Settings(w => w.Say("Saved.", isProblem: false)));
         yield return ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));
         yield return ("about, with a problem", () =>

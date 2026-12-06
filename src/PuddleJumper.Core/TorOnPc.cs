@@ -55,7 +55,7 @@ public static partial class TorOnPc
         List<TorService> all = [.. services];
         if (all.Exists(t => BridgeKind(t.Text) == "bridge"))
         {
-            return "Tor on this PC is set up as a bridge: it gives people whose internet is censored a private way into Tor, and works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
+            return "This PC already gives people whose internet is censored a private way into Tor (it is set up as a bridge), and that works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
         }
         // "Unknown" is also a torrc that was read but includes others, which are not followed: "or fully checked" keeps the sentence true of that too.
         return all.Exists(t => BridgeKind(t.Text) == "unknown") ? UnreadableWarning : null;

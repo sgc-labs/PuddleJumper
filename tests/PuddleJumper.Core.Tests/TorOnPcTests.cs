@@ -43,7 +43,7 @@ public sealed class TorOnPcTests
     {
         // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#32, item 14)
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
-        Assert.StartsWith("Tor on this PC is set up as a bridge: it gives people whose internet is censored a private way into Tor,", bridge, StringComparison.Ordinal);
+        Assert.StartsWith("This PC already gives people whose internet is censored a private way into Tor (it is set up as a bridge),", bridge, StringComparison.Ordinal);
         Assert.DoesNotContain("runs on this PC", bridge, StringComparison.Ordinal);
         string unknown = TorOnPc.Warning([new("O", "c", null)])!;
         Assert.StartsWith("Tor is set up on this PC", unknown, StringComparison.Ordinal);

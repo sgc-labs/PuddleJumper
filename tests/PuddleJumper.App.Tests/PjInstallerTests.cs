@@ -888,6 +888,10 @@ public sealed class PjInstallerArtTests
         // what it is, as the readme says it, and how to leave without installing anything
         Assert.StartsWith("Puddle Jumper lets this PC help people in countries that block the open internet.", art.Welcome, StringComparison.Ordinal);
         Assert.Contains("Cancel to leave without installing anything", art.Welcome, StringComparison.Ordinal);
+        // issue 12: the question a beginner has about the first page, whether the people who connect can reach this PC's files, is answered here in the very sentence Set up gives (one source, so the two cannot drift)
+        Assert.Contains(PuddleJumper.App.SharingNotice.NoFiles, art.Welcome, StringComparison.Ordinal);
+        Assert.Contains(PuddleJumper.App.SharingNotice.NoFiles, PuddleJumper.App.SetupNotice.LineWho, StringComparison.Ordinal);
+        Assert.DoesNotContain("safely", art.Welcome, StringComparison.OrdinalIgnoreCase);   // a claim the code does not make
         // The last page shows after an update too (vpk's condition is "NOT Installed", and the new version is not yet installed then), when sharing may
         // already run and the main button is not Set up: so it says only what is true either way, and names no button.
         Assert.Equal("Open Puddle Jumper to see whether this PC is helping people, and what to do if it is not.", InstallerArt.Words(art.Conclusion));

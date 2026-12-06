@@ -86,7 +86,7 @@ public sealed class SnowflakeSettingsForm
 
     /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
     public string? Problem =>
-        LimitPeople && People is < 1 or > 200 ? "Choose between 1 and 200 people at once, or turn the limit off."
+        LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200, or turn the limit off."
         : LimitMonth && MonthGB is < 1 or > 999999 ? "Choose a monthly amount from 1 GB up, or turn the limit off."
         : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "The month can start on any day from 1 to 28."   // only while its box can be edited
         : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Choose a speed from 1 megabit a second up, or turn the limit off."

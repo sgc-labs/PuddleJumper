@@ -55,7 +55,7 @@ public sealed class ScreenReaderTreeTests
     {
         PjSettings w = new(Now, 0);
         w.AProblem.Visibility = Visibility.Visible;
-        w.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+        w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
         return w;
     }
 
@@ -209,7 +209,7 @@ public sealed class ScreenReaderTreeTests
     {
         PjSettings w = Settings();
         List<Node> peers = PeerTree(w);
-        Node problem = peers.First(n => n.Name.StartsWith("Choose between 1 and 200", StringComparison.Ordinal));
+        Node problem = peers.First(n => n.Name.StartsWith("Type a number from 1 to 200", StringComparison.Ordinal));
         Assert.Equal("Assertive", problem.Live);
         Assert.Contains(peers, n => n.Name == "Settings" && n.Heading == "Level1");
         Assert.Contains(peers, n => n.Name == "Countries" && n.Heading == "Level2");

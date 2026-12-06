@@ -45,7 +45,7 @@ public sealed class RealSettingsPicturesTests
         if (problem)
         {
             w.AProblem.Visibility = Visibility.Visible;
-            w.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
         }
         Looks.ShowOutOfSight(w);
         if (notesOpen)

@@ -118,7 +118,7 @@
                         </DockPanel>
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ASpreadInfoNote}">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
-                            <TextBlock x:Name="ASpreadInfoNote" Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it."
+                            <TextBlock x:Name="ASpreadInfoNote" Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it, and a day you use less does not add to the next."
                                        Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />

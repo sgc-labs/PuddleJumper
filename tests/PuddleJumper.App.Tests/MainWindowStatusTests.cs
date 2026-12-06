@@ -43,6 +43,35 @@ public sealed class MainWindowStatusTests
         Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it (sgc-labs/Chappaai#327)
         main.Close();
     });
+    /// <summary>
+    /// Issue 12: "the window's height changes between states (a state without a second line is shorter)". The window has a fixed height (no SizeToContent), the headline and line sit in the
+    /// part that scrolls and the footer is fixed to the bottom, so no state moves the window or its footer: a state with less to say leaves room, it does not shrink the window. Checked on the
+    /// real window, for every state the sharing program can be in.
+    /// </summary>
+    [Fact]
+    public void TheWindowAndItsFooterStayWhereTheyAreWhateverStateIsShown() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        PjWindow w = new();
+        Looks.ShowOutOfSight(w);
+        w.Apply(Reading(ProxyState.Running), Taken);
+        Looks.Settle(w);
+        double height = w.ActualHeight;
+        double footerTop = w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y;
+        foreach (ProxyState state in Enum.GetValues<ProxyState>())
+        {
+            w.Apply(Reading(state), Taken);
+            Looks.Settle(w);
+            Assert.Equal(height, w.ActualHeight);
+            Assert.Equal(footerTop, w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y);
+        }
+        w.Apply(null, Taken);   // and when nothing could be read
+        Looks.Settle(w);
+        Assert.Equal(height, w.ActualHeight);
+        Assert.Equal(footerTop, w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y);
+        w.Close();
+    });
+
 
     private static void Click(Button button) => button.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
 

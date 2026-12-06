@@ -166,7 +166,7 @@ public sealed class TextScaleLayoutTests
 
             PjSettings settings = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the monthly limit spread, and a speed limit: the lines that say what they do are on show
             settings.AProblem.Visibility = Visibility.Visible;
-            settings.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off.";
+            settings.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
             settings.UninstallPlan = new PuddleJumper.App.AppUninstallPlan(PuddleJumper.App.UninstallKind.InstalledAppsPage, null);   // the installed copy has both removals
             settings.AStale.Visibility = Visibility.Visible;   // the busiest the window gets: an update while it was open, sharing to update, a problem, every note open
             settings.AStaleText.Text = PuddleJumper.App.UpdatedWhileOpen.Sentence;
@@ -319,7 +319,7 @@ public sealed class TextScaleLayoutTests
         Looks.ShowOutOfSight(w);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
-        foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Choose between 1 and 200 people at once, or turn the limit off.", true) })
+        foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Type a number from 1 to 200, or turn the limit off.", true) })
         {
             w.AStrips.ScrollToEnd();   // the person had scrolled the strip down to the update cards
             w.UpdateLayout();
@@ -363,7 +363,7 @@ public sealed class TextScaleLayoutTests
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
         // (1) a message is showing and the person is typing in a box when the notice arrives
-        w.Say("Choose between 1 and 200 people at once, or turn the limit off.", isProblem: true);
+        w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: true);
         _ = w.APeople.Focus();
         w.UpdateLayout();
         Task look = w.CheckProgramAsync();

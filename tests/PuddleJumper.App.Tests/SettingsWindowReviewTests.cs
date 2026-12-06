@@ -53,6 +53,22 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void WithTheCopyReplacedAndNewerSharingReadyOnlyOpenTheNewVersionIsOfferedBecauseTheNewCopyOffersTheUpdateItself() => Sta.Run(() =>
+    {
+        // issue 12: both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update sharing here only stops at the replaced notice
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.UpdateReady };
+        p.Version.Replaced = true;
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads >= 1 && w.AStale.Visibility == Visibility.Visible));
+        Settle(Looked(w));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.Equal(Visibility.Visible, w.AStale.Visibility);
+        w.Close();
+    });
+
+    [Fact]
     public void AReplacedCopyIsSaidWhenTheWindowOpensWithOneButtonThatOpensTheNewVersionAndTheKeyboardIsOnIt() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

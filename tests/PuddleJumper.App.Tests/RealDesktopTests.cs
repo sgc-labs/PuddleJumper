@@ -183,7 +183,7 @@ public sealed class RealDesktopTests
         [
             ("main-running", () => { PjMain w = new(); w.Apply(running, DateTimeOffset.Now); return w; }),
             ("main-not-working", () => { PjMain w = new(); w.Apply(null, DateTimeOffset.Now); return w; }),
-            ("settings", () => { PjSettings w = new(settings, 0); w.AProblem.Visibility = Visibility.Visible; w.AProblem.Text = "Choose between 1 and 200 people at once, or turn the limit off."; return w; }),
+            ("settings", () => { PjSettings w = new(settings, 0); w.AProblem.Visibility = Visibility.Visible; w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off."; return w; }),
             ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true)),
             ("progress", () => { ProgressWindow w = new(); w.End(new ElevatedResult(false, "It could not finish, so nothing was changed.", Undone: true)); return w; }),
         ];

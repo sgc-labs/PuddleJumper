@@ -467,6 +467,7 @@ public partial class SettingsWindow : Window
     {
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
+        AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         // The notice sits below a message that is showing (a message is first in the strip, so it is never left below the fold), so it is scrolled into view: a person who is told only by a screen
         // reader, and sees a message and nothing of the update, is not told the same as one who looks.
@@ -534,7 +535,8 @@ public partial class SettingsWindow : Window
     private void ShowSharingUpdate(SharingProgramState state)
     {
         _sharing = state;
-        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
+        // not while this copy was replaced by an upgrade: "Open the new version" is the one thing to press then, and the new copy offers the update itself (a press here would only stop at that notice)
+        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair && AStale.Visibility != Visibility.Visible;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (offer)
         {
@@ -769,10 +771,10 @@ public partial class SettingsWindow : Window
     internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";
 
     /// <summary>
-    /// What the speed limit is, in plain words: what a megabit is, that it is a Windows rule for the proxy's own program (so the rest of the
+    /// What the speed limit is, in plain words: how a megabit compares with a megabyte, that it is a Windows rule for the proxy's own program (so the rest of the
     /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #38).
     /// </summary>
-    internal const string SpeedNoteText = "A megabit a second is a million bits a second: 8 of them is about 1 megabyte a second. The limit is a Windows rule for Puddle Jumper's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything Puddle Jumper sends, so treat it as a guide.";
+    internal const string SpeedNoteText = "8 megabits a second is about 1 megabyte a second. The limit is a Windows rule for Puddle Jumper's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything Puddle Jumper sends, so treat it as a guide.";
 
     /// <summary>
     /// What the logs are, what is lost with them off and what is not (issue sgc-labs/Chappaai#202). Said only as true as the code: the proxy's log and its record of crashes
