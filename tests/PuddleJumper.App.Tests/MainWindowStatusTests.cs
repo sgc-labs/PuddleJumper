@@ -283,6 +283,43 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    /// <summary>
+    /// Issue 18: the whole reason a run did not finish is on the progress window and, once that is closed, behind Learn more for a minute. After that the way back to it is the record for troubleshooting in About,
+    /// not a Details button: what a person does after a failure is press the same button again (which gives the reason again), or give someone the record, and the reasons that need that say so by the
+    /// button's name. This holds the pieces together on the real window: the reason names the button, the minute ends, About is still on the window and the button it names is in About.
+    /// </summary>
+    [Fact]
+    public void AfterTheMinuteTheReasonIsGoneFromTheWindowAndTheWayBackToItIsTheRecordInAboutWhichTheReasonNames() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string reason = Sgc.Core.ElevatedRunner.NotAllPutBack;
+        Assert.Contains(PuddleJumper.App.SupportReportFile.ButtonLabel + " from About", reason, StringComparison.OrdinalIgnoreCase);
+        TaskCompletionSource closed = new();
+        var w = new PjWindow
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)),
+            Settle = TimeSpan.Zero,
+            RunSwitchOn = _ => Task.FromResult(Failed(reason, undone: false)),
+            ProgressClosed = () => closed.Task,
+        };
+        w.Apply(Reading(ProxyState.Off), Taken);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        closed.SetResult();
+        Assert.True(Sta.Until(() => w.NoteUntil != DateTimeOffset.MaxValue));
+        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddSeconds(40));
+        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);               // a minute from the close: the whole reason, with the way to the record in it
+        w.Apply(Reading(ProxyState.Off), DateTimeOffset.Now.AddMinutes(2));
+        Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal);           // then it is gone from the window, as before
+        Assert.Equal(Visibility.Visible, w.AAbout.Visibility);                               // and About, where the record is saved, is one press away
+        Assert.True(w.AAbout.IsEnabled);
+        Assert.Equal("About", w.AAbout.Content);
+        string about = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
+        Assert.Contains("Content=\"" + PuddleJumper.App.SupportReportFile.ButtonLabel + "\"", about, StringComparison.Ordinal);
+        w.Close();
+    });
+
     [Fact]
     public void TheReasonGoesAtOnceWhenTheStateItWasAboutChanges() => Sta.Run(() =>
     {
