@@ -155,6 +155,7 @@ public sealed class PuddleJumperMarkTests
         Assert.Equal(new Rect(-44, -36, 100, 72), outline);
         Assert.Equal(-50.5, Geometry.Parse(PjMark.ShipParts[0].Data).Bounds.Left, 6);   // the glow curves out to -50.5 (its control point is at -52)
     });
+
     [Fact]
     public void TheStillMarkLooksLikeTheAppIcon() => Sta.Run(() =>
     {
