@@ -47,18 +47,21 @@ internal static class ThisProgram
     /// <summary>What a window gets instead of the real check; null in the app. The tests' start-up sets it, so no test depends on the program file on the PC it runs on (issue #1).</summary>
     internal static IProgramReplaced? TestCheck { get; set; }
 
-    /// <summary>The check windows ask. When nothing was remembered at the start (a window in a test host) the program is remembered the first time it is asked for.</summary>
-    internal static IProgramReplaced Check
+    /// <summary>The check windows ask: the stand-in a test start-up set, else the real one (counted).</summary>
+    internal static IProgramReplaced Check => Choose(TestCheck, () => RealPc.Counts.Reached(RealPcSeam.ProgramCheck));
+
+    /// <summary>
+    /// What <see cref="Check"/> answers: <paramref name="standIn"/> when there is one, else the real check, after <paramref name="reached"/> has said it was reached. When nothing was remembered at the
+    /// start (a window in a test host) the program is remembered the first time it is asked for. Apart from <see cref="Check"/> so a test can see which of the two a given stand-in gets, without a count.
+    /// </summary>
+    internal static IProgramReplaced Choose(IProgramReplaced? standIn, Action reached)
     {
-        get
+        if (standIn is { } fake) { return fake; }
+        reached();
+        lock (s_lock)
         {
-            if (TestCheck is { } fake) { return fake; }
-            RealPc.Counts.Reached(RealPcSeam.ProgramCheck);
-            lock (s_lock)
-            {
-                s_check ??= new ReplacedProgramCheck(RunningProgram.RememberThisProgram());
-                return s_check;
-            }
+            s_check ??= new ReplacedProgramCheck(RunningProgram.RememberThisProgram());
+            return s_check;
         }
     }
 }

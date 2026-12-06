@@ -37,15 +37,26 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Collapsed, w.AStale.Visibility);
     });
 
+    private static readonly string[] WindowsThatAskTheProgramCheck = ["SettingsWindow.xaml.cs", "MainWindow.xaml.cs"];
+
     [Fact]
     public void TheWindowAsksTheRealCheckOfThisProgramByDefaultAndTheAppRemembersTheProgramFirstThing() => Sta.Run(() =>
     {
+        // Both windows take their check from ThisProgram.Check (what the tests' start-up replaces with a stand-in that never finds a replacement), and ThisProgram.Check is the real check
+        // when nothing replaces it. Neither is asked of the real one here: that would count as reaching the PC.
+        foreach (string file in WindowsThatAskTheProgramCheck)
+        {
+            Assert.Contains("internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;", System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/" + file)), StringComparison.Ordinal);
+        }
+        int reached = 0;
+        NeverReplaced standIn = new();
+        Assert.Same(standIn, ThisProgram.Choose(standIn, () => reached++));   // a stand-in is what a window gets, and nothing is counted
+        Assert.Equal(0, reached);
+        Assert.IsType<ReplacedProgramCheck>(ThisProgram.Choose(null, () => reached++));   // nothing replaces it: the real check, counted once
+        Assert.Equal(1, reached);
         SettingsWindow w = new(Now, 0);
-        Assert.Same(ThisProgram.Check, w.ProgramCheck);   // not a stand-in that never finds anything
+        Assert.Same(ThisProgram.TestCheck, w.ProgramCheck);   // the window asked ThisProgram.Check, which is the stand-in the tests set
         w.Close();
-        MainWindow main = new();
-        Assert.Same(ThisProgram.Check, main.ProgramCheck);
-        main.Close();
         string start = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
         int remember = start.IndexOf("ThisProgram.Remember()", StringComparison.Ordinal);
         Assert.True(remember > 0, "the app does not note its program file when it starts");
