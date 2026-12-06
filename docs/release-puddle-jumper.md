@@ -4,6 +4,8 @@ The whole job, in order, from where main is now (4 Dec 2026: the app, the helper
 
 Nothing in this file was run by its author: no download and no administrator step. The installer it describes was packed and read here and run in a Windows 11 evaluation virtual machine (offline, unsigned; the results are in `docs\packaging-puddle-jumper.md`, "What the virtual machine run showed"); what that run did not cover is listed there and below. Commands are exact where the repository already has the thing they call; where a version or a name is still to be chosen it is written `<LIKE THIS>`. Every state below was read from the repository or from the issue named beside it, and `gh issue view <number>` shows the issue.
 
+Which version comes next and what goes in it is in `docs\release-plan-puddle-jumper.md`: every version up to 1.0.0 is a pre-release, and 1.0.0 is the first full, signed release.
+
 ## The 0.8.0 beta (issue #66)
 
 An early test release goes out before 0.9.0, from the same code, so that people can try Puddle Jumper and report problems. Everything in the steps below still applies to 0.9.0. What differs for the beta:

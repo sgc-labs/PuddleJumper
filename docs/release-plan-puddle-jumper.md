@@ -1,0 +1,82 @@
+# Puddle Jumper: the releases from 0.9.0 to 1.0.0
+
+1.0.0 is the first full release: published as a normal release, not a pre-release, and code-signed. Every version before it is a beta, published on GitHub as a pre-release and not signed. This file says what goes in each version and what must be true before it is published. The board's Release field (the SGC Labs roadmap project) holds the same plan issue by issue and is the one to trust where the two differ. How a version is built and published is in `docs\release-puddle-jumper.md`. Planned in #79.
+
+## The versions
+
+| Version | Kind | What it is for |
+|---|---|---|
+| 0.8.0 beta | Pre-release, unsigned | Published on 5 Dec 2026, the first version people could try |
+| 0.9.0 | Pre-release, unsigned | Safe and correct, with the new mark |
+| 0.9.1 | Pre-release, unsigned | Tested for longer, in more situations and with screen readers |
+| 0.9.2 | Pre-release, unsigned | The last two features before 1.0.0 |
+| 0.9.3 | Pre-release, unsigned | The finished look and a setup window of its own |
+| 0.9.4 | Pre-release, **signed** release candidate | Signed, built by GitHub, tried by beginners |
+| **1.0.0** | **Full release, signed** | The last release candidate with only its number changed |
+
+### 0.9.0: safe and correct, with the new mark
+
+Every known fault in what the helper or the installer does as administrator is fixed, the claims are true, and the app wears its new mark.
+
+- The new mark everywhere it appears, with the same motion where the old one moved (the About window, the animated lockups) and in the installer's pictures: #53. It also replaces the tray pictures that blur above 150 percent: sgc-labs/sgc-shared#16.
+- The helper: a yes to an unchecked Tor never covers a bridge found later (#2); its file rewrites cannot be left half written (#7); it works under Windows' administrator protection (#5); a decision on Microsoft Entra ID sign-ins (sgc-labs/sgc-shared#17).
+- The installer: its hooks and its Finish page never start the app as administrator (#57, #73).
+- The security checklist answered point by point with proof (#54).
+- Windows' Text size, high contrast, scaling and the smallest window (#21, #27, #28), and a test that runs the installed app's look and the real tray menu (#19).
+- Checked on the release build: the claims audit again (#32), antivirus scans of the three programs (#3), a written silent install and removal for IT departments (#9), sharing starting by itself after a restart on a clean Windows 10 and 11 (#16). The first app issues (#34, #35, #36) close with these checks.
+
+### 0.9.1: tested for longer, in more situations and with screen readers
+
+- What people report from 0.9.0, fixed.
+- A soak run of several days on the 0.9.0 build, watching memory and handles (#10).
+- More situations in the virtual machine: a sign-in page network, no outgoing UDP, a full disk, sleep on one network and wake on another, and the rest of #11.
+- The setup notice and the questions heard with Narrator and NVDA (#15).
+- Refreshing the country lists from a verified Tor Expert Bundle with one command (#29).
+- After 0.9.0 is out: the application to SignPath Foundation for free code signing, which asks for an unsigned release already published (step 14 of `docs\release-puddle-jumper.md`).
+
+### 0.9.2: the last features before 1.0.0
+
+Each new feature gets a beta of its own before the full release, so nothing new is first seen in 1.0.0.
+
+- Pause sharing while the PC is on a metered connection, such as a phone hotspot (#23).
+- See what was shared over time (#22).
+
+### 0.9.3: the finished look and a setup window of its own
+
+The look comes after the features, so the new windows of 0.9.2 are designed once with the rest.
+
+- The family design on every window (#24) and the windows matched with Chappa'ai's and MALP's (#4).
+- A setup window in the app's look, as the one download, carrying the MSI (#52).
+
+### 0.9.4: the signed release candidate
+
+1.0.0 is published only from a build like this one.
+
+- The three programs made safe to sign (#13) and Velopack's own programs kept unsigned (#6).
+- A release build made by GitHub Actions from the repository, with attestations, and signed through SignPath (steps 12 and 14 of `docs\release-puddle-jumper.md`).
+- The signed installer run again in the virtual machine: install, upgrade from 0.9.3, removal (#31), and the antivirus scans again (#3).
+- A usability test with five beginners on this build (sgc-labs/Chappaai#301).
+- The claims audit on this build, and every line of the notes marked to check either checked or taken out.
+
+If the release candidate needs a change, the change ships as 0.9.5, another release candidate, and so on until one needs none.
+
+### 1.0.0: the full release
+
+The code of the last release candidate, with only the version changed, built and signed the same way and published as a full release. Then, in this order:
+
+- Offer Puddle Jumper to the Tor Project on the Snowflake issue asking for a Windows proxy (#38).
+- List it on winget, AlternativeTo and the awesome-tor list, and ask for a line on the Snowflake page (#76).
+- Make it easy to find in web searches (#78).
+- Close the issue that started the app (#37).
+
+## Numbering
+
+- The MSI takes three numbers only and installs only over a lower one, so every published version gets a new number, never a new suffix (see the beta's notes in `docs\release-puddle-jumper.md`).
+- A fix that cannot wait for the next planned version is published as the next number, and the planned versions after it move up one. The board's Release field is renamed to match.
+- After 1.0.0: 1.0.1, 1.0.2 and so on for fixes only, 1.1.0 for the next features.
+- Test builds for the virtual machine have used numbers from 0.9.1 to 0.9.92. A PC that still has one refuses a published version with a lower number, so remove every test build in Settings > Apps before installing a published version.
+
+## What needs a decision
+
+- Signing: SignPath Foundation (free for open-source projects, with Windows showing the publisher as SignPath Foundation) or a certificate of our own, which costs money each year.
+- Whether the installer's Finish page may start the app (#73).
