@@ -127,7 +127,7 @@ public sealed class RealMainPicturesTests
         {
             MainWindow w = Shown(state, mode);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-            Assert.True(picture.PixelWidth > 300 && picture.PixelHeight > 300, state.Name);
+            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-{Scenes.Slug(mode)}");   // a blank, black or unstyled drawing fails, not only a small one (sgc-labs/sgc-shared#3)
             if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png")); }
             w.Close();
         }
@@ -143,6 +143,7 @@ public sealed class RealMainPicturesTests
             w.MaxHeight = 720;
             w.UpdateLayout();
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
+            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-light");   // what it draws is checked, not only that it draws (sgc-labs/sgc-shared#3)
             if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png")); }
             w.Close();
         }
