@@ -34,7 +34,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **What you get**
 
-- One button, **Set up**, gets it going. Windows asks for your permission first. Puddle Jumper itself never runs as an administrator.
+- One button, **Set up**, gets it going. Windows asks for your permission first. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes.
 - A few words, in the window and in the tray, say what Puddle Jumper is doing; where it helps, the window adds a short line on what to do or what happens next, a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.

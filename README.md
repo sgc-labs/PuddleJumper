@@ -15,7 +15,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## What it does
 
-- **One button to set it up.** Press **Set up**; Windows asks for your permission. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes. (The installer's own steps start the app briefly, and when you remove it from Windows' list of apps that is with administrator rights: [#57](https://github.com/sgc-labs/PuddleJumper/issues/57).)
+- **One button to set it up.** Press **Set up**; Windows asks for your permission. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes. (From 0.9.0 the installer starts the app from none of its own steps; two starts are left, an upgrade from the 0.8.0 beta and the installer's last page, which opens the app as it closes, and whether that start has administrator rights when the installer was run with them has not been checked: [#57](https://github.com/sgc-labs/PuddleJumper/issues/57).)
 - **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed, and pausing on battery.
 - **Keeps going in the background.** Sharing runs as its own Windows service under a low-privilege account, and carries on when
