@@ -88,6 +88,16 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
+    public void TheWarningForTorFoundAfterAllSaysTorIsHereAndNothingWasChangedAndKeepsTheAdvice()
+    {
+        Assert.Contains("Tor is set up on this PC", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
+        Assert.Contains("Nothing was changed.", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
+        Assert.Contains("We recommend you do not set Puddle Jumper up here", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
+        Assert.DoesNotContain("relay", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("bridge", TorOnPc.FoundAfterAllWarning, StringComparison.OrdinalIgnoreCase);   // it is shown whether the Tor found is a bridge or one whose settings could not be read in full
+    }
+
+    [Fact]
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]

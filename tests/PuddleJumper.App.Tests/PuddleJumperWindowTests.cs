@@ -581,6 +581,51 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
+    private static ElevatedOutcome TorFoundRefusal() =>
+        new(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.TorBridgeNotConfirmed), Undone: true, ElevatedWhy.TorBridgeNotConfirmed), Declined: false);
+
+    [Fact]
+    public void AYesToNotBeingAbleToLookIsNotSentToTheHelperAsAYesToTorAndTheHelperFindingTorAsksAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        List<ConfirmCopy> asked = [];
+        List<bool> told = [];
+        bool secondYes = false;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.CouldNotCheckWarning, ConfirmSetUp = () => true };
+        w.AskYesNo = t => { asked.Add(t); return asked.Count == 1 || secondYes; };
+        w.RunSetUp = _ => { told.Add(w.TorWarningAccepted); return Task.FromResult(told.Count == 1 ? TorFoundRefusal() : Outcome(done: true)); };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmCopy.TorOnThisPc(TorOnPc.FoundAfterAllWarning)], asked);   // asked again, with what the helper found
+        Assert.Equal([false], told);                                                  // the yes to "cannot tell" was not passed on as a yes to Tor
+        Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
+        asked.Clear();
+        told.Clear();
+        secondYes = true;
+        Click(w);
+        Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
+        Assert.Equal([false, true], told);                                            // only the yes to the known Tor is passed on
+        w.Close();
+    });
+
+    [Fact]
+    public void AYesToTorBeingHereIsPassedOnAndAHelperRefusalIsNotAskedAboutAgain() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int asked = 0, runs = 0;
+        var w = new PjWindow { Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, CheckTor = () => TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")]), ConfirmSetUp = () => true };
+        w.AskYesNo = _ => { asked++; return true; };
+        w.RunSetUp = _ => { runs++; Assert.True(w.TorWarningAccepted); return Task.FromResult(TorFoundRefusal()); };
+        w.NoteNotInstalled();
+        w.Apply(null, DateTimeOffset.Now);
+        Click(w);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal((1, 1), (asked, runs));
+        w.Close();
+    });
+
     [Fact]
     public void TheHelperIsToldOnlyWhenTheWarningWasAccepted()
     {

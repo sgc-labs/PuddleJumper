@@ -374,6 +374,7 @@ internal static class ConfirmCopies
         new("Tor bridge warning", ConfirmCopy.TorOnThisPc(TorWarning("BridgeRelay 1"))),
         new("Tor unreadable warning", ConfirmCopy.TorOnThisPc(TorWarning(null))),
         new("Tor could not be checked warning", ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning)),
+        new("Tor found after all", ConfirmCopy.TorOnThisPc(TorOnPc.FoundAfterAllWarning)),
     ];
 
     /// <summary>The words of each question.</summary>

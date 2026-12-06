@@ -321,12 +321,23 @@ public partial class MainWindow : Window
             if (warning is not null)
             {
                 if (!AskYesNo(ConfirmCopy.TorOnThisPc(warning))) { Note(NothingChanged); return; }
-                _torAccepted = true;
+                _torAccepted = warning != TorOnPc.CouldNotCheckWarning;   // a yes to "cannot tell whether Tor is here" is never a yes to Tor being here (sgc-labs/PuddleJumper#2)
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
             helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSetUp(_closed);
             helper = Helper.Answered;
+            if (FoundTorAfterAll(outcome))
+            {
+                // The helper looked with administrator rights, found Tor, and stopped before changing anything. The person is asked again with what is now known.
+                try { await ProgressClosed(); }
+                catch (InvalidOperationException) { /* no progress window to wait for */ }
+                if (!AskYesNo(ConfirmCopy.TorOnThisPc(TorOnPc.FoundAfterAllWarning))) { Note(NothingChanged); return; }
+                _torAccepted = true;
+                helper = Helper.Asked;
+                outcome = await RunSetUp(_closed);
+                helper = Helper.Answered;
+            }
             if (outcome.Result.Done) { StartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
@@ -452,6 +463,13 @@ public partial class MainWindow : Window
     }
 
     private bool _torAccepted;
+
+    /// <summary>Whether the run now going out tells the helper the person saw the warning about Tor being here; a test reads it.</summary>
+    internal bool TorWarningAccepted => _torAccepted;
+
+    /// <summary>True when the helper stopped for Tor that the person has not been warned about as being here (their yes was to a look that could not be made, or there was no question): the person is asked again.</summary>
+    private bool FoundTorAfterAll(ElevatedOutcome outcome) =>
+        !_torAccepted && !outcome.Declined && !outcome.Result.Done && outcome.Result.Why == ElevatedWhy.TorBridgeNotConfirmed;
 
     /// <summary>The warning to show before setting up beside Tor, or null; the real one reads this PC. A test swaps it.</summary>
     internal Func<string?> CheckTor { get; set; } = () =>

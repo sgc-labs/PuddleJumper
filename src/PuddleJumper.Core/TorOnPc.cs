@@ -70,6 +70,12 @@ public static partial class TorOnPc
     /// </summary>
     public const string CouldNotCheckWarning = "Puddle Jumper could not look at what is set up on this PC, so it cannot tell whether Tor is here. If it is, and it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
+    /// <summary>
+    /// The warning shown when the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, which reads this PC's services with administrator rights, then found Tor and stopped before changing anything:
+    /// it says Tor is here, and that nothing was changed. A yes to "cannot tell" is not taken as a yes to this (sgc-labs/PuddleJumper#2).
+    /// </summary>
+    public const string FoundAfterAllWarning = "Puddle Jumper looked again, with permission to see more, and Tor is set up on this PC. Nothing was changed. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
+
     /// <summary>"bridge" when the torrc makes tor a bridge; "unknown" when that cannot be told (no torrc that could be read, or one that includes others); otherwise empty.</summary>
     public static string BridgeKind(string? text)
     {

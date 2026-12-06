@@ -428,6 +428,7 @@ public sealed class WordBudgetTests
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
         ["Tor could not be checked warning"] = (92, 0),
+        ["Tor found after all"] = (88, 0),
     };
 
     [Fact]

@@ -104,6 +104,7 @@ public sealed class PjVocabularyTests
         }
         yield return TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? string.Empty;
         yield return TorOnPc.CouldNotCheckWarning;
+        yield return TorOnPc.FoundAfterAllWarning;
     }
 
     [Fact]
