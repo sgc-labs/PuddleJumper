@@ -76,7 +76,7 @@
                                   AutomationProperties.HelpText="When on, you can set the fastest it may send." />
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Top">
                             <TextBox x:Name="ASpeed" Style="{StaticResource ANumber}" Text="20" IsEnabled="False" AutomationProperties.Name="Limit speed, in megabits a second" />
-                            <TextBlock Text="Mbit/s" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
+                            <TextBlock Text="Mbps" Style="{StaticResource Brand.Style.Text.Secondary}" VerticalAlignment="Center" Margin="10,0,6,0" shell:TextScale.Width="44" />
                             <d:InfoGlyphButton x:Name="ASpeedInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit" />
                         </StackPanel>
                     </shell:EdgeRow>
