@@ -13,6 +13,16 @@ network through your PC. You do not need to run a Tor relay, open ports on your 
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
+## Download
+
+Get the installer, `PuddleJumper-win.msi`, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for Windows 10 and 11.
+
+1. Download `PuddleJumper-win.msi` and open it.
+2. Windows may say "Windows protected your PC", because this beta is not signed yet. Choose **More info**, then **Run anyway**.
+3. When it is installed, open Puddle Jumper and press **Set up**.
+
+To remove it, use Settings > Apps.
+
 ## What it does
 
 - **One button to set it up.** Press **Set up**; Windows asks for your permission. While you use it, its window and tray run with your normal rights, and only its helper gets administrator rights, after you say yes. (From 0.9.0 the installer starts the app from none of its own steps; two starts are left, an upgrade from the 0.8.0 beta and the installer's last page, which opens the app as it closes. When the installer was run with administrator rights, that start has them too (seen in a virtual machine), so the app starts itself again with your normal rights and ends the first copy, before it opens a window (seen in a virtual machine: one copy left, with normal rights, its window in front). If it cannot, it carries on and says so once, unless the PC is set to run every program with administrator rights, where it says nothing: [#73](https://github.com/sgc-labs/PuddleJumper/issues/73).)
@@ -35,7 +45,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).
 
-## Build and test
+## Building from source
 
 Needs Windows, and the .NET SDK named in `global.json`. The shared library is a git submodule, so clone with it:
 
