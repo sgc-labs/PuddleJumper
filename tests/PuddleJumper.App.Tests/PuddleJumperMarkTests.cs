@@ -335,7 +335,7 @@ public sealed class PuddleJumperMarkTests
             return Geometry.Combine(clip, Combine(hull, d * k, -d * k), GeometryCombineMode.Intersect, null).GetArea();
         }
         double whole = Combine(hull, 0, 0).GetArea();
-        Assert.True(whole > 3000, whole.ToString(CultureInfo.InvariantCulture));   // the ship is about 3265 square units: fuselage, wings, glow
+        Assert.InRange(whole, 3200, 3330);   // the ship is about 3265 square units: fuselage, wings, glow
         Assert.Equal(whole, Shown(0), 0);                           // at rest: all of it shows
         Assert.True(Shown(PjMark.Ahead) < 1, Shown(PjMark.Ahead).ToString(CultureInfo.InvariantCulture));    // past the rim: none
         Assert.True(Shown(PjMark.Behind) < 1, Shown(PjMark.Behind).ToString(CultureInfo.InvariantCulture));  // behind the ring: none
