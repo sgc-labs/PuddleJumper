@@ -17,7 +17,7 @@ internal static class Program
         // prompt, issue #73): start again as the person through the desktop's shell and end, before the one-copy lock and any window.
         StartOutcome outcome = UnelevatedStart.Resolve(args, UnelevatedStart.ReadToken(), new DesktopShellStarter(), Environment.ProcessPath ?? string.Empty);
         if (outcome == StartOutcome.Ended) { return 0; }
-        App app = new() { SaysRunningElevated = outcome == StartOutcome.CarryOnAndSay };
+        App app = new() { StartNote = UnelevatedStart.NoteFor(outcome) };
         app.InitializeComponent();
         return app.Run();
     }

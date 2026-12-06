@@ -17,8 +17,8 @@ internal enum StartDecision
     /// <summary>Start the program again as the person, through the desktop's own shell, and end this copy.</summary>
     Restart,
 
-    /// <summary>Carry on, and say once that the program is running with administrator rights (it cannot be fixed from here).</summary>
-    CarryOnAndSay,
+    /// <summary>Carry on, and say once that the program is running with administrator rights and could not start again without them (<see cref="UnelevatedStart.StillElevatedNote"/>).</summary>
+    SayStillElevated,
 }
 
 /// <summary>What the start of the program ended up doing (<see cref="UnelevatedStart.Resolve"/>), once the restart, if one was wanted, has been tried.</summary>
@@ -30,8 +30,11 @@ internal enum StartOutcome
     /// <summary>The program was started again as the person: this copy must end at once, before any window, tray icon or lock.</summary>
     Ended,
 
-    /// <summary>Carry on starting, and say once that the program is running with administrator rights.</summary>
-    CarryOnAndSay,
+    /// <summary>The restart was wanted but could not be done: carry on, and say once how to start the program without administrator rights (<see cref="UnelevatedStart.RestartFailedNote"/>).</summary>
+    SayRestartFailed,
+
+    /// <summary>Carry on, and say once that the program is running with administrator rights and could not start again without them (<see cref="UnelevatedStart.StillElevatedNote"/>).</summary>
+    SayStillElevated,
 }
 
 /// <summary>The two facts of the program's token the decision needs.</summary>
@@ -56,15 +59,28 @@ internal interface IUnelevatedStarter
 /// (TokenElevationType 2, high integrity). The window and the tray menu would then run with administrator rights they never need: the
 /// helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have them. So, first thing at start (before the one-copy lock and any window), a
 /// program whose token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token,
-/// and ends. When that cannot be done it carries on and says so once, in <see cref="RunningElevatedNote"/>.
+/// and ends. When that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and
+/// <see cref="StillElevatedNote"/> when a copy that was already started again is still elevated. A token with no limited half (elevation type 1:
+/// UAC off, or the built-in Administrator) carries on and says nothing, because every program on that PC runs that way and the person can change
+/// nothing about it from here.
 /// </summary>
 internal static class UnelevatedStart
 {
     /// <summary>The argument the restarted copy is given. A copy that has it and is still elevated (Explorer itself is elevated) does not restart again.</summary>
     internal const string RestartedMarker = "--restarted-unelevated";
 
-    /// <summary>What the person is told, once, when the program is running with administrator rights and could not be started again without them.</summary>
-    internal const string RunningElevatedNote = "Puddle Jumper is running with administrator rights. Close it from the tray menu, then open it from the Start menu.";
+    /// <summary>
+    /// What the person is told, once, when the restart was wanted and could not be done (no desktop to ask, the shell refused or failed, or no full
+    /// path to this program). The Start menu is the desktop's own, so a copy opened from it has the person's own rights.
+    /// </summary>
+    internal const string RestartFailedNote = "Puddle Jumper is running with administrator rights. Close it from the tray menu, then open it from the Start menu.";
+
+    /// <summary>
+    /// What the person is told, once, when a copy that was already started again through the desktop's shell is still elevated (the desktop itself
+    /// runs with administrator rights). It gives no advice: opening the program
+    /// from the Start menu would give it the same rights again.
+    /// </summary>
+    internal const string StillElevatedNote = "Puddle Jumper is running with administrator rights and could not start again without them.";
 
     private const int TypeDefault = 1, TypeFull = 2;
 
@@ -72,9 +88,18 @@ internal static class UnelevatedStart
     internal static StartDecision Decide(int elevationType, bool elevated, bool markerPresent)
     {
         if (!elevated) { return StartDecision.CarryOn; }
-        if (elevationType == TypeFull) { return markerPresent ? StartDecision.CarryOnAndSay : StartDecision.Restart; }   // a copy already restarted once never does it again
-        return elevationType == TypeDefault ? StartDecision.CarryOnAndSay : StartDecision.CarryOn;   // no split token: there is no limited token to start with
+        if (elevationType == TypeFull) { return markerPresent ? StartDecision.SayStillElevated : StartDecision.Restart; }   // a copy already restarted once never does it again
+        if (elevationType == TypeDefault) { return StartDecision.CarryOn; }   // UAC off or the built-in Administrator: every program runs this way, nothing to restart into and nothing to advise
+        return StartDecision.CarryOn;
     }
+
+    /// <summary>The note the person is told once for <paramref name="outcome"/>, or null when there is nothing to say.</summary>
+    internal static string? NoteFor(StartOutcome outcome) => outcome switch
+    {
+        StartOutcome.SayRestartFailed => RestartFailedNote,
+        StartOutcome.SayStillElevated => StillElevatedNote,
+        _ => null,
+    };
 
     /// <summary>True when <paramref name="args"/> carry <see cref="RestartedMarker"/>.</summary>
     internal static bool HasMarker(IEnumerable<string> args)
@@ -109,9 +134,9 @@ internal static class UnelevatedStart
                         started = false;   // no shell to ask, or it said no: the program carries on and says so
                     }
                 }
-                return started ? StartOutcome.Ended : StartOutcome.CarryOnAndSay;
-            case StartDecision.CarryOnAndSay:
-                return StartOutcome.CarryOnAndSay;
+                return started ? StartOutcome.Ended : StartOutcome.SayRestartFailed;
+            case StartDecision.SayStillElevated:
+                return StartOutcome.SayStillElevated;
             default:
                 return StartOutcome.CarryOn;
         }

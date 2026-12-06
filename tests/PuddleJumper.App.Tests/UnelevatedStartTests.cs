@@ -33,9 +33,9 @@ public sealed class UnelevatedStartTests
 
     [Theory]
     [InlineData(Full, true, false, "Restart")]            // the installer's Finish page from an elevated prompt (measured in a VM)
-    [InlineData(Full, true, true, "CarryOnAndSay")]       // restarted once and still elevated (Explorer itself is elevated): never again
-    [InlineData(Default, true, false, "CarryOnAndSay")]   // UAC off or the built-in Administrator: nothing to restart into
-    [InlineData(Default, true, true, "CarryOnAndSay")]
+    [InlineData(Full, true, true, "SayStillElevated")]    // restarted once and still elevated (Explorer itself is elevated): never again, and no Start-menu advice
+    [InlineData(Default, true, false, "CarryOn")]         // UAC off or the built-in Administrator: every program runs so, nothing to restart into or advise
+    [InlineData(Default, true, true, "CarryOn")]
     [InlineData(Default, false, false, "CarryOn")]        // a standard account: how the program is meant to run
     [InlineData(Limited, false, false, "CarryOn")]        // an administrator's own, limited half: the Start menu
     [InlineData(Limited, false, true, "CarryOn")]
@@ -72,7 +72,8 @@ public sealed class UnelevatedStartTests
     {
         FakeStarter starter = new();
         StartOutcome outcome = UnelevatedStart.Resolve(["--tray", "--Restarted-Unelevated"], new TokenFacts(Full, true), starter, Path.Combine(Path.GetTempPath(), "p.exe"));
-        Assert.Equal(StartOutcome.CarryOnAndSay, outcome);
+        Assert.Equal(StartOutcome.SayStillElevated, outcome);
+        Assert.Equal(UnelevatedStart.StillElevatedNote, UnelevatedStart.NoteFor(outcome));
         Assert.Empty(starter.Started);
     }
 
@@ -81,13 +82,13 @@ public sealed class UnelevatedStartTests
     {
         string program = Path.Combine(Path.GetTempPath(), "p.exe");
         FakeStarter refused = new() { Result = false };
-        Assert.Equal(StartOutcome.CarryOnAndSay, UnelevatedStart.Resolve([], new TokenFacts(Full, true), refused, program));
+        Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), refused, program));
         Assert.Single(refused.Started);
 
         foreach (Exception fault in new Exception[] { NoDesktop(), new Win32Exception(5), new InvalidCastException(), new System.Reflection.TargetInvocationException(NoDesktop()), new IOException() })
         {
             FakeStarter broken = new() { Throws = fault };
-            Assert.Equal(StartOutcome.CarryOnAndSay, UnelevatedStart.Resolve([], new TokenFacts(Full, true), broken, program));
+            Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), broken, program));
         }
     }
 
@@ -97,7 +98,7 @@ public sealed class UnelevatedStartTests
     public void WithNoFullPathToStartThereIsNoRestartAndTheNoteIsSaid(string program)
     {
         FakeStarter starter = new();
-        Assert.Equal(StartOutcome.CarryOnAndSay, UnelevatedStart.Resolve([], new TokenFacts(Full, true), starter, program));
+        Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), starter, program));
         Assert.Empty(starter.Started);
     }
 
@@ -109,7 +110,7 @@ public sealed class UnelevatedStartTests
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], new TokenFacts(Limited, false), starter, program));
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], new TokenFacts(Default, false), starter, program));
         Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], null, starter, program));
-        Assert.Equal(StartOutcome.CarryOnAndSay, UnelevatedStart.Resolve([], new TokenFacts(Default, true), starter, program));
+        Assert.Equal(StartOutcome.CarryOn, UnelevatedStart.Resolve(["--tray"], new TokenFacts(Default, true), starter, program));   // UAC off: said at no start, sign-in starts included
         Assert.Empty(starter.Started);
     }
 
@@ -124,12 +125,28 @@ public sealed class UnelevatedStartTests
         Assert.Equal(expected, UnelevatedStart.CommandLine([arg]));
 
     [Fact]
-    public void TheNoteIsOnePlainSentencePairThatNamesTheStartMenu()
+    public void OnlyAFailedRestartIsToldToUseTheStartMenu()
     {
-        Assert.Contains("administrator rights", UnelevatedStart.RunningElevatedNote, StringComparison.Ordinal);
-        Assert.Contains("Start menu", UnelevatedStart.RunningElevatedNote, StringComparison.Ordinal);
-        Assert.DoesNotContain("gate", UnelevatedStart.RunningElevatedNote, StringComparison.OrdinalIgnoreCase);
+        // The Start menu gives the person's own rights only when the desktop itself is not elevated: true after a failed restart, not for a copy
+        // the desktop already started again with administrator rights.
+        Assert.Contains("administrator rights", UnelevatedStart.RestartFailedNote, StringComparison.Ordinal);
+        Assert.Contains("Start menu", UnelevatedStart.RestartFailedNote, StringComparison.Ordinal);
+        Assert.Contains("administrator rights", UnelevatedStart.StillElevatedNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("Start menu", UnelevatedStart.StillElevatedNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("open it", UnelevatedStart.StillElevatedNote, StringComparison.OrdinalIgnoreCase);
+        foreach (string note in new[] { UnelevatedStart.RestartFailedNote, UnelevatedStart.StillElevatedNote })
+        {
+            Assert.DoesNotContain("gate", note, StringComparison.OrdinalIgnoreCase);
+        }
     }
+
+    [Theory]
+    [InlineData("CarryOn", null)]
+    [InlineData("Ended", null)]
+    [InlineData("SayRestartFailed", UnelevatedStart.RestartFailedNote)]
+    [InlineData("SayStillElevated", UnelevatedStart.StillElevatedNote)]
+    public void EachOutcomeSaysItsOwnNoteOrNothing(string outcome, string? note) =>
+        Assert.Equal(note, UnelevatedStart.NoteFor(Enum.Parse<StartOutcome>(outcome)));
 
     [Fact]
     public void TheTestProcessIsNotElevatedSoReadingTheTokenHereWouldNeverRestartIt()
