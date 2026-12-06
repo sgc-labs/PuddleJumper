@@ -115,6 +115,52 @@ public sealed class WriteThenRenameTests
         Assert.Equal(Newer, File.ReadAllBytes(temp.Combine(Name)));
     }
 
+    // ---- a link planted beside the file
+
+    [SymlinkFact]
+    public void ASymbolicLinkPlantedBesideTheFileIsRemovedAsItselfAndWhatItPointsAtIsLeftAlone()
+    {
+        using TestFolder temp = new();
+        using TestFolder elsewhere = new();
+        string target = elsewhere.Combine("target");
+        File.WriteAllBytes(target, Old);
+        File.CreateSymbolicLink(temp.Combine(Name + WriteThenRename.Suffix), target);
+        Replace(temp.Path, New);
+        Assert.Equal([Name], Snapshot(temp.Path).Keys);   // the link is gone, not written through
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine(Name)));
+        Assert.Null(new FileInfo(temp.Combine(Name)).LinkTarget);   // the new file is a file of its own, not the link renamed
+        Assert.Equal(Old, File.ReadAllBytes(target));
+    }
+
+    [Fact]
+    public void AJunctionPlantedBesideTheFileIsRemovedAsItselfAndTheFolderItPointsAtIsLeftAlone()
+    {
+        using TestFolder temp = new();
+        using TestFolder elsewhere = new();
+        string inside = elsewhere.Combine("kept");
+        File.WriteAllBytes(inside, Old);
+        Host.MakeJunction(temp.Combine(Name + WriteThenRename.Suffix), elsewhere.Path);
+        Replace(temp.Path, New);
+        Assert.Equal([Name], Directory.GetFileSystemEntries(temp.Path).Select(Path.GetFileName));   // the junction is gone
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine(Name)));
+        Assert.Equal(["kept"], Directory.GetFileSystemEntries(elsewhere.Path).Select(Path.GetFileName));   // nothing in the folder it pointed at was deleted or added
+        Assert.Equal(Old, File.ReadAllBytes(inside));
+    }
+
+    [Fact]
+    public void AHardLinkPlantedBesideTheFileIsRemovedAsANameAndTheFileItSharesIsLeftAlone()
+    {
+        using TestFolder temp = new();
+        using TestFolder elsewhere = new();
+        string other = elsewhere.Combine("other");
+        File.WriteAllBytes(other, Old);
+        Host.MakeHardLink(temp.Combine(Name + WriteThenRename.Suffix), other);
+        Replace(temp.Path, New);
+        Assert.Equal([Name], Snapshot(temp.Path).Keys);
+        Assert.Equal(New, File.ReadAllBytes(temp.Combine(Name)));
+        Assert.Equal(Old, File.ReadAllBytes(other));   // never written through the second name
+    }
+
     // ---- a write that fails
 
     [Theory]
@@ -196,6 +242,34 @@ public sealed class WriteThenRenameTests
         using TestFolder temp = new();
         _ = Assert.ThrowsAny<IOException>(() => new ProxyConfFile().Write(temp.Path, Encoding.ASCII.GetBytes("Capacity=10\r\n")));
         Assert.Empty(Snapshot(temp.Path));
+    }
+
+    [SymlinkFact]
+    public void ASettingsFileThatIsASymbolicLinkIsRefusedAndWhatItPointsAtIsLeftAlone()
+    {
+        using TestFolder temp = new();
+        using TestFolder elsewhere = new();
+        string target = elsewhere.Combine("target");
+        File.WriteAllBytes(target, Old);
+        File.CreateSymbolicLink(temp.Combine(SnowflakeLayout.ConfName), target);
+        _ = Assert.Throws<UnsafePathException>(() => new ProxyConfFile().Write(temp.Path, New));   // refused before any privilege is asked for, so this needs no elevation
+        Assert.Equal([SnowflakeLayout.ConfName], Directory.GetFileSystemEntries(temp.Path).Select(Path.GetFileName));   // the link is still there and nothing is beside it
+        Assert.Equal(target, new FileInfo(temp.Combine(SnowflakeLayout.ConfName)).LinkTarget);
+        Assert.Equal(Old, File.ReadAllBytes(target));
+    }
+
+    [Fact]
+    public void ASettingsFileThatIsAHardLinkIsRefusedAndTheFileItSharesIsLeftAlone()
+    {
+        using TestFolder temp = new();
+        using TestFolder elsewhere = new();
+        string other = elsewhere.Combine("other");
+        File.WriteAllBytes(other, Old);
+        Host.MakeHardLink(temp.Combine(SnowflakeLayout.ConfName), other);
+        _ = Assert.Throws<UnsafePathException>(() => new ProxyConfFile().Write(temp.Path, New));
+        Assert.Equal([SnowflakeLayout.ConfName], Snapshot(temp.Path).Keys);
+        Assert.Equal(Old, File.ReadAllBytes(temp.Combine(SnowflakeLayout.ConfName)));
+        Assert.Equal(Old, File.ReadAllBytes(other));
     }
 
     [NotElevatedFact]
