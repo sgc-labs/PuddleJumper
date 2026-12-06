@@ -18,13 +18,18 @@ public sealed class WorkflowSecurityTests
 
     public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml" };
 
-    // the only writes a workflow may ask for: the freshness check opens one issue; the last job of build.yml merges a passing Dependabot test-tool bump
-    private static readonly Dictionary<string, (string[] Top, string[] Job)> AllowedWrites = new()
+    // the only writes a workflow may ask for: the freshness check opens one issue; the merge job of build.yml, and no other job, merges a passing Dependabot test-tool bump
+    private static readonly Dictionary<string, (string[] Top, Dictionary<string, string[]> Jobs)> AllowedWrites = new()
     {
         ["snowflake.yml"] = ([], []),
         ["geoip-freshness.yml"] = (["issues"], []),
-        ["build.yml"] = ([], ["contents", "pull-requests"]),
+        ["build.yml"] = ([], new() { ["merge-test-tools"] = ["contents", "pull-requests"] }),
     };
+
+    private static readonly Dictionary<string, string[]> NoJobWrites = [];
+
+    // the merge job runs only for a pull request that Dependabot itself opened (the actor alone could be a person re-running it)
+    private const string DependabotGuard = "github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'";
 
     [Fact]
     public void TheThreeWorkflowsAreTheOnesChecked()
@@ -47,7 +52,7 @@ public sealed class WorkflowSecurityTests
     public void TheTokenCanOnlyRead(string name)
     {
         string text = Read(name);
-        Assert.Empty(WorkflowRules.TokenProblems(text, AllowedWrites[name].Top, AllowedWrites[name].Job));
+        Assert.Empty(WorkflowRules.TokenProblems(text, AllowedWrites[name].Top, AllowedWrites[name].Jobs));
         Assert.Contains("contents", WorkflowRules.TopLevelPermissions(text).Where(p => p.Value == "read").Select(p => p.Key));
     }
 
@@ -81,6 +86,9 @@ public sealed class WorkflowSecurityTests
     }
 
     [Fact]
+    public void TheMergeJobWaitsForTheBuildAndRunsOnlyForDependabot() => Assert.Empty(WorkflowRules.MergeJobProblems(Read("build.yml"), DependabotGuard));
+
+    [Fact]
     public void SnowflakeRunsOnlyTheBuildScriptWithCheck() => Assert.Empty(WorkflowRules.SnowflakeCommandProblems(Read("snowflake.yml")));
 
     [Fact]
@@ -107,20 +115,83 @@ public sealed class WorkflowSecurityTests
         Assert.Empty(WorkflowRules.UnpinnedActions(Good));
     }
 
+    private static string BuildYml => Read("build.yml").Replace("\r\n", "\n");
+
+    private static string BreakBuild(string from, string to)
+    {
+        Assert.Contains(from, BuildYml);
+        return BuildYml.Replace(from, to);
+    }
+
     [Fact]
     public void AWriteGrantOrALostReadGrantIsSeen()
     {
-        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: write\n"), [], []));
-        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: write\n"), [], []));
-        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: write-all\n"), [], []));
-        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n\n", ""), [], []));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: write\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: write\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: write-all\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n\n", ""), [], NoJobWrites));
         // a write in a job, where a workflow-wide read looks safe
-        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("    timeout-minutes: 45\n", "    timeout-minutes: 45\n    permissions:\n      contents: write\n"), [], []));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("    timeout-minutes: 45\n", "    timeout-minutes: 45\n    permissions:\n      contents: write\n"), [], NoJobWrites));
         // a write that is allowed to this workflow is not a problem, one that is not named is
         string issues = Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: write\n");
-        Assert.Empty(WorkflowRules.TokenProblems(issues, ["issues"], []));
-        Assert.NotEmpty(WorkflowRules.TokenProblems(issues, ["pull-requests"], ["issues"]));
-        Assert.Empty(WorkflowRules.TokenProblems(Good, [], []));
+        Assert.Empty(WorkflowRules.TokenProblems(issues, ["issues"], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(issues, ["pull-requests"], new Dictionary<string, string[]> { ["build"] = ["issues"] }));
+        Assert.Empty(WorkflowRules.TokenProblems(Good, [], NoJobWrites));
+    }
+
+    [Fact]
+    public void ACommentAQuoteOrTheOneLineFormDoesNotHideAGrant()
+    {
+        // a trailing comment, quotes, and the flow form, each at the top of the workflow and in a job
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: write  # needed to merge\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: 'write'\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  \"contents\": \"write\"\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: { contents: write }\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: write-all # x\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: read-all\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: write # open an issue\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("    timeout-minutes: 45\n", "    timeout-minutes: 45\n    permissions:\n      contents: write # x\n"), [], NoJobWrites));
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("    timeout-minutes: 45\n", "    timeout-minutes: 45\n    permissions: { contents: write }\n"), [], NoJobWrites));
+        // a value the rule cannot read is a failure, not a pass
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: ${{ vars.GRANT }}\n"), [], NoJobWrites));
+        // a comment on a read, or a comment line of its own, is fine; the write that is allowed is still allowed with a comment
+        Assert.Empty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  # only reads\n  contents: read # the code\n"), [], NoJobWrites));
+        Assert.Empty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions:\n  contents: read\n  issues: write # open an issue\n"), ["issues"], NoJobWrites));
+        // and a write in the one-line form is a problem even where the write is allowed
+        Assert.NotEmpty(WorkflowRules.TokenProblems(Break("permissions:\n  contents: read\n", "permissions: { contents: read, issues: write }\n"), ["issues"], NoJobWrites));
+    }
+
+    [Fact]
+    public void AWriteInAnyJobButTheMergeJobIsSeen()
+    {
+        string[] writes = AllowedWrites["build.yml"].Top;
+        Dictionary<string, string[]> allowed = AllowedWrites["build.yml"].Jobs;
+        Assert.Empty(WorkflowRules.TokenProblems(BuildYml, writes, allowed));
+        // the same two writes in the build job, which the allowance does not name
+        string inBuild = BreakBuild("  build:\n", "  build:\n    permissions:\n      contents: write\n      pull-requests: write\n");
+        Assert.NotEmpty(WorkflowRules.TokenProblems(inBuild, writes, allowed));
+        // a write the merge job is not allowed
+        Assert.NotEmpty(WorkflowRules.TokenProblems(BreakBuild("      pull-requests: write\n", "      pull-requests: write\n      issues: write\n"), writes, allowed));
+        // a write in the merge job's own steps, outside its permissions block
+        Assert.NotEmpty(WorkflowRules.TokenProblems(BreakBuild("    needs: build\n", "    needs: build\n    env:\n      packages: write\n"), writes, allowed));
+        // and neither job may write for another workflow's allowance
+        Assert.NotEmpty(WorkflowRules.TokenProblems(BuildYml, writes, NoJobWrites));
+    }
+
+    [Fact]
+    public void AMergeJobThatNoLongerWaitsOrWhoseGuardIsWeakerIsSeen()
+    {
+        Assert.Empty(WorkflowRules.MergeJobProblems(BuildYml, DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("    needs: build\n", ""), DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("    needs: build\n", "    needs: []\n"), DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild(" && github.event.pull_request.user.login == 'dependabot[bot]'", ""), DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("github.actor == 'dependabot[bot]'", "github.actor != 'nobody'"), DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("    if: " + DependabotGuard + "\n", ""), DependabotGuard));
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("    if: " + DependabotGuard + "\n", "    if: " + DependabotGuard + " || true\n"), DependabotGuard));
+        // a third job
+        Assert.NotEmpty(WorkflowRules.MergeJobProblems(BuildYml.TrimEnd('\n') + "\n  extra:\n    runs-on: windows-latest\n", DependabotGuard));
+        // a comment after the guard is only a comment
+        Assert.Empty(WorkflowRules.MergeJobProblems(BreakBuild("    needs: build\n", "    needs: build # the tests first\n"), DependabotGuard));
     }
 
     [Fact]
@@ -205,52 +276,132 @@ internal static class WorkflowRules
 
     public static List<string> UnpinnedActions(string text) => [.. Uses(text).Where(u => !Regex.IsMatch(u, @"^[^@\s]+@[0-9a-f]{40}$"))];
 
-    /// <summary>Where the workflow-wide <c>permissions:</c> block is: its first line and the line after its last; (-1, -1) when it is missing or is a single word such as write-all.</summary>
-    private static (int Start, int End) TopLevelBlock(List<string> lines)
+    /// <summary>A line as the permission rules read it: without a trailing comment (a whole-line comment is empty) and without its trailing spaces.</summary>
+    private static string StripComment(string line) => IsCommentOrBlank(line) ? "" : Regex.Replace(line, @"\s+#.*$", "").TrimEnd();
+
+    /// <summary>A line as the permission rules read it: <see cref="StripComment"/>, and without quotes, so <c>contents: 'write'</c> is <c>contents: write</c>.</summary>
+    private static string Clean(string line) => StripComment(line).Replace("'", "").Replace("\"", "");
+
+    /// <summary>Where the workflow-wide <c>permissions:</c> block is, over cleaned lines: its first line and the line after its last; (-1, -1) when it is missing or is written on one line (write-all, { ... }).</summary>
+    private static (int Start, int End) TopLevelBlock(List<string> clean)
     {
-        int at = lines.FindIndex(l => l.StartsWith("permissions:", StringComparison.Ordinal));
-        if (at < 0 || lines[at].Trim() != "permissions:") { return (-1, -1); }
+        int at = clean.FindIndex(l => l.StartsWith("permissions:", StringComparison.Ordinal));
+        if (at < 0 || clean[at] != "permissions:") { return (-1, -1); }
+        return (at, BlockEnd(clean, at));
+    }
+
+    /// <summary>The line after the last line of the block whose key is on line <paramref name="at"/>: the next line that is not blank and not indented deeper.</summary>
+    private static int BlockEnd(List<string> clean, int at)
+    {
         int end = at + 1;
-        while (end < lines.Count && (IsCommentOrBlank(lines[end]) || Indent(lines[end]) > 0)) { end++; }
-        return (at, end);
+        while (end < clean.Count && (clean[end].Trim().Length == 0 || Indent(clean[end]) > Indent(clean[at]))) { end++; }
+        return end;
     }
 
     /// <summary>The workflow-wide <c>permissions:</c> block, key by key.</summary>
     public static Dictionary<string, string> TopLevelPermissions(string text)
     {
         Dictionary<string, string> grants = [];
-        List<string> lines = Lines(text);
-        (int start, int end) = TopLevelBlock(lines);
+        List<string> clean = [.. Lines(text).Select(Clean)];
+        (int start, int end) = TopLevelBlock(clean);
         for (int i = start + 1; start >= 0 && i < end; i++)
         {
-            Match m = Regex.Match(lines[i], @"^\s+([a-z-]+):\s*([a-z]+)\s*$");
+            Match m = Regex.Match(clean[i], @"^\s+([a-z-]+):\s*([a-z]+)$");
             if (m.Success) { grants[m.Groups[1].Value] = m.Groups[2].Value; }
         }
         return grants;
     }
 
+    /// <summary>The names of the jobs, the keys one step in under <c>jobs:</c>.</summary>
+    public static List<string> JobNames(string text)
+    {
+        List<string> clean = [.. Lines(text).Select(StripComment)];
+        int jobs = clean.FindIndex(l => l == "jobs:");
+        if (jobs < 0) { return []; }
+        List<string> names = [];
+        for (int i = jobs + 1; i < clean.Count && (clean[i].Trim().Length == 0 || Indent(clean[i]) > 0); i++)
+        {
+            Match m = Regex.Match(clean[i], @"^  ([A-Za-z0-9_-]+):$");
+            if (m.Success) { names.Add(m.Groups[1].Value); }
+        }
+        return names;
+    }
+
+    /// <summary>The job line <paramref name="at"/> belongs to; null before <c>jobs:</c>.</summary>
+    private static string? JobAt(List<string> clean, int at)
+    {
+        int jobs = clean.FindIndex(l => l == "jobs:");
+        if (jobs < 0 || at <= jobs) { return null; }
+        for (int i = at; i > jobs; i--)
+        {
+            Match m = Regex.Match(clean[i], @"^  ([A-Za-z0-9_-]+):$");
+            if (m.Success) { return m.Groups[1].Value; }
+        }
+        return null;
+    }
+
     /// <summary>
-    /// What is wrong with the token: no workflow-wide block giving contents: read, a workflow-wide write that is not one of <paramref name="topWrites"/>, a one-word grant
-    /// (write-all, read-all) anywhere, or a write in a job's own block that is not one of <paramref name="jobWrites"/>.
+    /// What is wrong with the token. Comments and quotes are ignored, so neither hides a grant. A permissions block must be one plain <c>key: read|write|none</c> per line; a <c>permissions:</c>
+    /// written on one line (write-all, read-all, { contents: write }) is refused anywhere. And: no workflow-wide block giving contents: read; a write in the workflow-wide block that is not one of
+    /// <paramref name="topWrites"/>; a write anywhere else than in a permissions block of a job that may ask for it (<paramref name="jobWrites"/>, by job name: the right write in the wrong job is a problem).
     /// </summary>
-    public static List<string> TokenProblems(string text, string[] topWrites, string[] jobWrites)
+    public static List<string> TokenProblems(string text, string[] topWrites, IReadOnlyDictionary<string, string[]> jobWrites)
     {
         List<string> problems = [];
-        List<string> lines = Lines(text);
+        List<string> clean = [.. Lines(text).Select(Clean)];
         Dictionary<string, string> top = TopLevelPermissions(text);
         if (!top.TryGetValue("contents", out string? contents) || contents != "read") { problems.Add("the workflow-wide permissions do not give contents: read"); }
-        foreach (KeyValuePair<string, string> p in top.Where(p => p.Value != "read" && p.Value != "none" && !(p.Value == "write" && topWrites.Contains(p.Key))))
+        (int start, int end) = TopLevelBlock(clean);
+        List<(int Start, int End)> blocks = [];
+        for (int i = 0; i < clean.Count; i++)
         {
-            problems.Add($"the workflow-wide permissions give {p.Key}: {p.Value}");
+            if (Regex.IsMatch(clean[i], @"^\s*permissions:\s*\S"))
+            {
+                problems.Add($"line {i + 1}: permissions written on one line, not one key per line");
+            }
+            else if (Regex.IsMatch(clean[i], @"^\s*permissions:$"))
+            {
+                int blockEnd = BlockEnd(clean, i);
+                blocks.Add((i, blockEnd));
+                for (int j = i + 1; j < blockEnd; j++)
+                {
+                    if (clean[j].Trim().Length > 0 && !Regex.IsMatch(clean[j], @"^\s+[a-z-]+:\s*(read|write|none)$")) { problems.Add($"line {j + 1}: not a plain key: read, write or none"); }
+                }
+            }
         }
-        (int start, int end) = TopLevelBlock(lines);
-        for (int i = 0; i < lines.Count; i++)
+        for (int i = 0; i < clean.Count; i++)
         {
-            if (IsCommentOrBlank(lines[i])) { continue; }
-            if (Regex.IsMatch(lines[i], @"^\s*permissions:\s*(write-all|read-all)\s*$")) { problems.Add($"line {i + 1}: a one-word grant"); }
-            Match m = Regex.Match(lines[i], @"^\s+([a-z-]+):\s*write\s*$");
-            if (m.Success && !(i > start && i < end) && !jobWrites.Contains(m.Groups[1].Value)) { problems.Add($"line {i + 1}: a write of {m.Groups[1].Value} that this workflow's jobs may not ask for"); }
+            foreach (Match m in Regex.Matches(clean[i], @"([a-z-]+):\s*write\b"))
+            {
+                string key = m.Groups[1].Value;
+                string? job = JobAt(clean, i);
+                bool inTop = start >= 0 && i > start && i < end;
+                bool inBlock = blocks.Any(b => i > b.Start && i < b.End);
+                bool allowed = inTop
+                    ? topWrites.Contains(key)
+                    : inBlock && job is not null && jobWrites.TryGetValue(job, out string[]? mine) && mine.Contains(key);
+                if (!allowed) { problems.Add($"line {i + 1}: a write of {key}{(job is null ? "" : $" in the {job} job")} that this workflow may not ask for"); }
+            }
         }
+        return problems;
+    }
+
+    /// <summary>
+    /// build.yml's merge job (the one job that writes): the workflow has these two jobs and no more, and the merge job runs only after <c>needs: build</c> and only
+    /// when <paramref name="guard"/> is its <c>if:</c>, once each. Its writes are named by <see cref="TokenProblems"/>.
+    /// </summary>
+    public static List<string> MergeJobProblems(string text, string guard)
+    {
+        List<string> problems = [];
+        if (!JobNames(text).Order(StringComparer.Ordinal).SequenceEqual(["build", "merge-test-tools"])) { problems.Add($"the jobs are {string.Join(", ", JobNames(text))}, not build and merge-test-tools"); }
+        List<string> lines = [.. Lines(text).Select(StripComment)];
+        int at = lines.FindIndex(l => l == "  merge-test-tools:");
+        if (at < 0) { problems.Add("there is no merge-test-tools job"); return problems; }
+        int end = at + 1;
+        while (end < lines.Count && (lines[end].Trim().Length == 0 || Indent(lines[end]) > 2)) { end++; }
+        List<string> own = [.. lines.Skip(at + 1).Take(end - at - 1).Where(l => Indent(l) == 4)];
+        if (own.Count(l => l == "    needs: build") != 1 || own.Count(l => l.StartsWith("    needs:", StringComparison.Ordinal)) != 1) { problems.Add("the merge job does not need exactly: build"); }
+        if (own.Count(l => l == "    if: " + guard) != 1 || own.Count(l => l.StartsWith("    if:", StringComparison.Ordinal)) != 1) { problems.Add("the merge job's if: is not the Dependabot guard, once"); }
         return problems;
     }
 
