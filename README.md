@@ -15,7 +15,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-Get the installer, `PuddleJumper-win.msi`, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for Windows 10 and 11.
+Get the installer, `PuddleJumper-win.msi`, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for Windows 11. Windows 10 should work but has not been tested yet ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)).
 
 1. Download `PuddleJumper-win.msi` and open it.
 2. Windows may say "Windows protected your PC", because this beta is not signed yet. Choose **More info**, then **Run anyway**.

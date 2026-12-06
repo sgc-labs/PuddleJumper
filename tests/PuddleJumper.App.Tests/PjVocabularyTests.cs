@@ -84,6 +84,7 @@ public sealed class PjVocabularyTests
         foreach (ControlResult result in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(result); }
         foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
         yield return ElevatedLauncher.LostTouch;
+        yield return ElevatedLauncher.AdministratorProtection;   // #5
         // the main sentence for every state the host can report, and for none
         foreach (ProxyState state in Enum.GetValues<ProxyState>())
         {

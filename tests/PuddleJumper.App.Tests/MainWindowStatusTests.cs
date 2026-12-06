@@ -222,6 +222,7 @@ public sealed class MainWindowStatusTests
         data.Add(ElevatedLauncher.NotProtected, true);
         data.Add(ElevatedLauncher.NotProtectedButInstalled, true);
         data.Add(ElevatedLauncher.NeedsAdministrator, true);
+        data.Add(ElevatedLauncher.AdministratorProtection, true);   // #5
         data.Add(ElevatedLauncher.NoAnswer, true);
         data.Add(ElevatedLauncher.NotTheHelper, true);
         data.Add(ElevatedLauncher.LostTouch, false);
