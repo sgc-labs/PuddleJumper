@@ -337,7 +337,7 @@ public partial class SettingsWindow : Window
             return true;
         }
         string problem = _form.Problem!;
-        Say(problem, isProblem: true);
+        Say(problem, isProblem: false);   // a hint in the note style (a ring, the text colour), not a fault with a diamond: Save is still refused and the keyboard still goes to the box (#12)
         if (OffendingBox(problem) is { } box)
         {
             _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over

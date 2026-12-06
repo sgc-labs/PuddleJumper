@@ -488,7 +488,7 @@ public sealed class WindowAccessTests
         w.AGB.Text = "0";
         Click(w.ASave);
         Assert.Same(w.AGB, Looks.Focused(w));
-        Assert.Contains("monthly amount", w.AProblem.Text, StringComparison.Ordinal);
+        Assert.Contains("amount of 1 GB", w.AProblem.Text, StringComparison.Ordinal);
         w.AGB.Text = "50";
         w.ADay.Text = "40";
         Click(w.ASave);

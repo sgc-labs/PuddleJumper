@@ -1171,8 +1171,8 @@ public sealed partial class SettingsWindowTests
         Assert.True(said.Height >= w.AProblem.FontSize, "the message has no room");
         Assert.Equal(w.AProblem.Text, w.AProblem.Text.Trim());
         Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
-        Assert.Equal(Visibility.Visible, w.AProblemShape.Visibility);   // a shape as well as a colour
-        Assert.Equal(Visibility.Collapsed, w.ANoteShape.Visibility);
+        Assert.Equal(Visibility.Visible, w.ANoteShape.Visibility);   // a hint, with a ring: not the diamond of a fault, though Save is refused (#12)
+        Assert.Equal(Visibility.Collapsed, w.AProblemShape.Visibility);
         w.Close();
     });
 

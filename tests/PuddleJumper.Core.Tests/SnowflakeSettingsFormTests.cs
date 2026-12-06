@@ -24,6 +24,24 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
+    public void EveryMessageAboutANumberTellsThePersonWhatToTypeAndReadsLikeTheOthers()
+    {
+        // #12: the four read as hints ("Type ..."), not as a fault the person caused
+        SnowflakeSettingsForm people = new(Now) { People = 0 };
+        SnowflakeSettingsForm month = new(Now) { LimitMonth = true, MonthGB = 0, MonthStartsOnDay = 1 };
+        SnowflakeSettingsForm day = new(Now) { LimitMonth = true, MonthGB = 5, MonthStartsOnDay = 29 };
+        SnowflakeSettingsForm speed = new(Now) { LimitSpeed = true, SpeedMbit = 0 };
+        Assert.Equal("Type a number from 1 to 200, or turn the limit off.", people.Problem);
+        Assert.Equal("Type an amount of 1 GB or more, or turn the limit off.", month.Problem);
+        Assert.Equal("Type a day from 1 to 28 for the month to start on.", day.Problem);
+        Assert.Equal("Type a speed of 1 megabit a second or more, or turn the limit off.", speed.Problem);
+        foreach (string? sentence in new[] { people.Problem, month.Problem, day.Problem, speed.Problem })
+        {
+            Assert.StartsWith("Type ", sentence, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
     public void LogsAreKeptAsTheyWereAndOnlyAChangeIsSent()
     {
         SnowflakeSettingsForm f = new(Now);
@@ -205,9 +223,9 @@ public sealed class SnowflakeSettingsFormTests
         Assert.Null(f.Problem);
         f.LimitMonth = true;      // on: the box can be edited, so it is checked
         f.MonthGB = 5;
-        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+        Assert.Equal("Type a day from 1 to 28 for the month to start on.", f.Problem);
         f.MonthStartsOnDay = 29;
-        Assert.Equal("The month can start on any day from 1 to 28.", f.Problem);
+        Assert.Equal("Type a day from 1 to 28 for the month to start on.", f.Problem);
     }
 
     [Fact]
