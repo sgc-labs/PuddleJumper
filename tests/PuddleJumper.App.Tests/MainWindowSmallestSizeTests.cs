@@ -251,7 +251,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     [MemberData(nameof(Sizes))]
     public void AtItsSmallestWithNoUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: false));
 
-    /// <summary>With the update card (PuddleJumper#21): the card is the first thing in the part that scrolls, so it takes no room from it and is scrolled to with the rest.</summary>
+    /// <summary>With the update card (PuddleJumper#21): the card is in the part that scrolls, under the headline, so it takes no room from it and is scrolled to with the rest.</summary>
     [Theory]
     [MemberData(nameof(Sizes))]
     public void AtItsSmallestWithTheUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
