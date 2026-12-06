@@ -50,7 +50,7 @@ public sealed class ProxyListsWindowsTests
         Assert.Null(lists.ReadHead(temp.Path, GeoIpLists.V6Name, 8192));
     }
 
-    [Fact]
+    [ElevatedFact]
     public void AListThatIsThereIsReplacedWholeAndTheNewContentIsReadBack()
     {
         using TestFolder temp = new();

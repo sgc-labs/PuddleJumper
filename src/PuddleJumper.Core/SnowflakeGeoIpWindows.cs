@@ -31,7 +31,8 @@ public sealed class AdminOnlyFileReader : IGeoIpFileReader
 
 /// <summary>
 /// The country lists in the proxy's real folder, every step through handles that never follow a link. A list is made with the
-/// folder's permissions (administrators change it; the proxy and the person read it), and a write is read back before it counts.
+/// folder's permissions (administrators change it; the proxy and the person read it). A write goes to a new file beside the list, is read back, and takes
+/// the old list's place in one step (<see cref="WriteThenRename"/>), so a cut leaves the old list or the new one, whole.
 /// </summary>
 public sealed class ProxyLists : IProxyLists
 {
@@ -63,11 +64,9 @@ public sealed class ProxyLists : IProxyLists
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.Length > GeoIpLists.MostBytes) { throw new ArgumentException("Not a country list.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-        SafeNode? existing = OpenOrNull(folder, name, SafeAccess.ReadWrite);
-        if (existing is null) { SafeFs.EnablePrivileges(); }   // setting the owner of a new file needs them; replacing one does not
-        using SafeNode file = existing ?? SafeFs.CreateChild(folder, name, directory: false, SafeFs.FromSddl(FileSddl));
-        SafeFs.ReplaceAll(file, bytes);
-        if (!SafeFs.ReadAll(file, bytes.Length + 1).AsSpan().SequenceEqual(bytes)) { throw new IOException($"{name} was not written as given."); }
+        using (OpenOrNull(folder, name, SafeAccess.None)) { }   // a list that is a link is refused here, not replaced
+        SafeFs.EnablePrivileges();   // setting the owner of the new file needs them
+        WriteThenRename.Replace(folder, name, bytes, SafeFs.FromSddl(FileSddl));   // read back before it takes the old one's place
     }
 
     /// <inheritdoc />

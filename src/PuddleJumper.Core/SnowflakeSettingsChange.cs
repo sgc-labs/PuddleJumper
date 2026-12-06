@@ -12,7 +12,7 @@ public interface IProxyConf
     /// <summary>The file's bytes (at most 8 KB).</summary>
     byte[] Read(string root);
 
-    /// <summary>Replaces the file's whole content.</summary>
+    /// <summary>Replaces the file's whole content: a cut at any moment leaves the old content or the new, never part of each.</summary>
     void Write(string root, byte[] bytes);
 }
 
@@ -327,10 +327,16 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
     private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
 }
 
-/// <summary>The settings file on the real disk, opened once relative to the proxy's folder (never by a path a link could redirect).</summary>
+/// <summary>
+/// The settings file on the real disk, opened once relative to the proxy's folder (never by a path a link could redirect). A write goes to a new
+/// file beside it and takes the old one's place in one step (<see cref="WriteThenRename"/>), so a cut leaves the old file or the new one, whole.
+/// </summary>
 public sealed class ProxyConfFile : IProxyConf
 {
     private const int MostBytes = 8192;
+
+    // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
+    private const string FileSddl = "O:BAG:SY";
 
     /// <inheritdoc />
     public byte[] Read(string root)
@@ -346,8 +352,9 @@ public sealed class ProxyConfFile : IProxyConf
         ArgumentNullException.ThrowIfNull(bytes);
         if (bytes.Length > MostBytes) { throw new ArgumentException("Not a settings file.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-        using SafeNode file = SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false, SafeAccess.ReadWrite);
-        SafeFs.ReplaceAll(file, bytes);
+        using (SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false)) { }   // there, and no link: a file that is missing is not made here
+        SafeFs.EnablePrivileges();   // setting the owner of the new file needs them
+        WriteThenRename.Replace(folder, SnowflakeLayout.ConfName, bytes, SafeFs.FromSddl(FileSddl));
     }
 }
 

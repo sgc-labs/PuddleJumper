@@ -256,7 +256,7 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new();
         Assert.False(folder.HoldsOnlyOurFiles(temp.Combine("none")));   // not there
         Assert.True(folder.HoldsOnlyOurFiles(temp.Path));   // empty: nothing of anyone else's
-        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name }) { _ = temp.MakeFile(name); }
+        foreach (string name in new[] { SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix }) { _ = temp.MakeFile(name); }   // the last three: a write cut short leaves one
         _ = temp.MakeDirectory("data");
         Assert.True(folder.HoldsOnlyOurFiles(temp.Path));
         _ = temp.MakeFile(SnowflakeLayout.MarkerName);
