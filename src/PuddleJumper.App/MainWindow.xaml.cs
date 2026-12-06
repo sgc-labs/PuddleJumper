@@ -169,7 +169,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
-        ASettings.Visibility = _action == ControlAction.SetUp ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up
+        ASettings.Visibility = _action == ControlAction.SetUp || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
     }
 
     /// <summary>
@@ -512,12 +512,25 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Reads the settings and shows them (the Settings button, and Settings in the tray menu). Does nothing while a button press
-    /// is still working or the settings are already open: the person never gets two, and not while the Settings button is not shown (the first look is still
-    /// Checking, or sharing is not set up yet): the window the tray brought forward says what is happening instead (PuddleJumper#21).
+    /// is still working or the settings are already open: the person never gets two. Settings is offered only once sharing is known to be set up, by the same rule as the
+    /// tray's menu (<see cref="SettingsOffered"/>, on the state the tray shares): when nothing is known yet (the window was only just brought forward by the tray, at sign-in) it
+    /// asks once and waits for the answer, and says "Still working" when that is still only Checking; when nothing is set up, the window says so and has its own Set up button (PuddleJumper#21).
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (_acting || _settingsOpen || ASettings.Visibility != Visibility.Visible) { return; }
+        if (_acting || _settingsOpen) { return; }
+        if (!SettingsOffered(out bool unknown))
+        {
+            if (!unknown) { return; }
+            try { await AskAsync(waitIfBusy: true); }
+            catch (OperationCanceledException) { return; }   // the window was closed while it waited
+            if (_acting || _settingsOpen || _closed.IsCancellationRequested) { return; }
+            if (!SettingsOffered(out unknown))
+            {
+                if (unknown) { Note(StillWorking); }
+                return;
+            }
+        }
         try
         {
             SnowflakeSettings? current = ReadSettings();
@@ -544,6 +557,19 @@ public partial class MainWindow : Window
         {
             Note(SettingsNotOpened);   // never an unhandled exception from a button
         }
+    }
+
+    /// <summary>
+    /// Whether Settings is offered now: what is known is a set-up proxy and not still the first look, the tray's own rule (<see cref="TrayModel.Of"/>). What is known is the window's own
+    /// view or the shared one, whichever is newer: a window the tray has only just shown has not looked yet, and the tray's state is the one its menu was drawn from.
+    /// </summary>
+    /// <param name="unknown">True when nothing is known yet or it is still the first look, so a look may change the answer.</param>
+    private bool SettingsOffered(out bool unknown)
+    {
+        ProxyView? shared = _status.Current;
+        ProxyView? view = _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
+        unknown = view is null || view.Summary.IsLooking;
+        return !unknown && view!.Action != ControlAction.SetUp;
     }
 
     private bool _settingsOpen;

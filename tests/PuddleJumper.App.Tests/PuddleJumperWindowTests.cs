@@ -1069,23 +1069,65 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void SettingsFromTheTrayDoNotOpenWhileTheFirstLookIsStillCheckingOrNothingIsSetUp() => Sta.Run(() =>
+    public void SettingsFromTheTrayWhileTheFirstLookIsStillCheckingAsksAndSaysItIsStillWorking() => Sta.Run(() =>
+    {
+        (PjWindow w, _, _) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers: still Checking
+        int shown = 0;
+        w.ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true);
+        w.ReadSpeedMbit = () => 0;
+        w.ShowSettings = (_, _) => { shown++; return false; };
+        Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);   // the first look has not answered: the window's own Settings button is not there either
+        Task checking = w.OpenSettingsAsync();                          // the tray's Settings, from a menu that was open when the window began to look
+        Assert.True(Sta.Until(() => checking.IsCompleted));
+        Assert.Equal(0, shown);
+        Assert.Equal(PjWindow.StillWorking, w.AHero.Line);              // never a menu item that does nothing and says nothing
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsFromTheTrayWhenNothingIsSetUpDoNotOpenAndTheWindowOffersToSetUp() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int shown = 0;
         var w = new PjWindow { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
-        Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);   // the first look has not answered: the window's own Settings button is not there either
-        Task checking = w.OpenSettingsAsync();                          // the tray's Settings, from a menu that was open when the window began to look
-        Assert.True(checking.IsCompleted);
-        Assert.Equal(0, shown);
         w.NoteNotInstalled();                                           // nothing is set up: the window offers to set it up, and has no Settings button
+        w.Apply(null, Taken);
+        Assert.Equal("Set up", w.AAction.Content);
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Task notSetUp = w.OpenSettingsAsync();
-        Assert.True(notSetUp.IsCompleted);
+        Assert.True(Sta.Until(() => notSetUp.IsCompleted));
         Assert.Equal(0, shown);
-        w.Apply(Reading(), Taken);                                      // once sharing is known to be set up the same call opens them
+        w.Apply(Reading(), Taken.AddSeconds(5));                        // once sharing is known to be set up the same call opens them
         Task known = w.OpenSettingsAsync();
         Assert.True(Sta.Until(() => known.IsCompleted));
         Assert.Equal(1, shown);
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsFromTheTrayOpenOnAHiddenWindowWhoseSharedStateAlreadyHoldsARealReading() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ProxyStatus status = new();
+        _ = status.Show(Reading(), Taken);                              // what the tray read at sign-in: the window has not looked itself
+        int shown = 0;
+        var w = new PjWindow(status) { ReadSettings = () => new SnowflakeSettings(7, 1234, 0, 1, false, true), ReadSpeedMbit = () => 0, ShowSettings = (_, _) => { shown++; return false; } };
+        Assert.False(w.IsVisible);
+        Assert.NotEqual(Visibility.Visible, w.ASettings.Visibility);    // its own band has not caught up with the tray's state
+        Task opened = w.OpenSettingsAsync();
+        Assert.True(Sta.Until(() => opened.IsCompleted));
+        Assert.Equal(1, shown);                                         // the tray offered Settings from that state, so it opens
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSettingsButtonGoesWhenTheWindowIsLookingAgain() => Sta.Run(() =>
+    {
+        var w = new PjWindow();
+        w.Apply(Reading(), Taken);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);
+        w.ApplyView(new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, Taken.AddSeconds(5)));
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);     // Checking offers no Settings, as the tray's menu does not
         w.Close();
     });
 
