@@ -114,8 +114,10 @@ $tileArt = @{
 }
 # The mono form, drawn by hand: the ring and the craft in one colour, the surface left out. The craft is its tray
 # drawing's outline with the glow left out, so nothing trails behind it, and the canopy cut out, so the body reads as a
-# craft with a canopy rather than as a plain solid shape. The ring is its own drawing, not the tray ring's outline: a
-# thin flat oval (a one-pixel wall stepping edge to edge, a one- or two-pixel slot inside), smaller than the tray ring
+# craft with a canopy rather than as a plain solid shape. At 16 each wing is a pixel shorter, so the gap stays three,
+# and only the canopy's two pixels on the diagonal are cut out, so the nose stays joined to the body. The ring is its
+# own drawing, not the tray ring's outline: a thin flat oval (a one-pixel wall stepping edge to edge, a one- or
+# two-pixel slot inside), smaller than the tray ring
 # and set further into the bottom-left corner, so a clearly wider gap lies between ring and craft than in the tray
 # drawing. Test-Joins below checks that each is one piece joined along its edges.
 $mono = @{

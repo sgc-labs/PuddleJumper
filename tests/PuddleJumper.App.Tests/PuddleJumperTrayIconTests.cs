@@ -657,6 +657,7 @@ public sealed class PuddleJumperTrayIconTests
             Assert.Contains(new[] { (1, 0), (-1, 0), (0, 1), (0, -1) }, d => g[gy + d.Item2][gx + d.Item1] is 'W' or 'D');
             // every ring pixel (B or U) is blue: nothing of the ring is E, and every E is in the craft's half of the map (above the ring's rows)
             List<(int X, int Y)> ring = RingOf(Where(g, c => c != '.'));
+            Assert.All(ring, p => Assert.True(g[p.Y][p.X] is 'B' or 'U', $"{name}: ({p.X},{p.Y}) of the ring is not blue"));
             Assert.True(glow[0].Y < ring.Min(p => p.Y), $"{name}: the engine glow sits above the whole ring");
         }
     }
@@ -681,7 +682,7 @@ public sealed class PuddleJumperTrayIconTests
             int right = craft.Max(p => p.X);
             Assert.True(craft.Count(p => p.Y == top) >= 2, $"{name}: the nose's top row is one pixel, a point");
             Assert.True(craft.Count(p => p.X == right) >= 2, $"{name}: the nose's right column is one pixel, a point");
-            // a wide body: the craft is at least 7 pixels across each way and has more than 28 pixels
+            // a craft, not an arrow: at least 7 pixels across each way and 28 pixels or more (16 is slimmer than 20 and 24, but still a craft)
             Assert.True(craft.Max(p => p.X) - craft.Min(p => p.X) >= 6 && craft.Max(p => p.Y) - craft.Min(p => p.Y) >= 6, name);
             Assert.True(craft.Count >= 28, $"{name}: {craft.Count} pixels is a thin arrow");
         }
