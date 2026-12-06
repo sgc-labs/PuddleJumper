@@ -222,7 +222,28 @@ public sealed class SnowflakeSetupTests
     {
         { "capacity", -1 }, { "capacity", 201 }, { "capGB", 1_000_000 }, { "capacity", "ten" }, { "capGB", -1 }, { "capDay", 0 }, { "capDay", 29 },
         { "pauseOnBattery", 1 }, { "userSid", "S-1-5-18" }, { "userSid", "S-1-5-21-1-2-3-4\n" }, { "userSid", "" }, { "userSid", 5 },
+        // A yes to a warning about Tor is true or false and nothing else: text, a number or null is never read as a yes (sgc-labs/PuddleJumper#2).
+        { "torNotCheckedAccepted", "true" }, { "torNotCheckedAccepted", 1 }, { "torNotCheckedAccepted", null },
+        { "torWarningAccepted", "true" }, { "torWarningAccepted", 1 }, { "torWarningAccepted", null },
     };
+
+    /// <summary>A yes sent as false is no yes: the setup still refuses beside the Tor it was about, with the kind it found, before anything changes.</summary>
+    [Theory]
+    [InlineData("torNotCheckedAccepted", null, ElevatedWhy.TorFoundNotChecked)]       // Tor whose torrc could not be read
+    [InlineData("torWarningAccepted", null, ElevatedWhy.TorFoundNotChecked)]
+    [InlineData("torWarningAccepted", "BridgeRelay 1", ElevatedWhy.TorBridgeFound)]
+    [InlineData("torNotCheckedAccepted", "BridgeRelay 1", ElevatedWhy.TorBridgeFound)]
+    public async Task AYesToTorSentAsFalseIsNoYes(string key, string? torrc, ElevatedWhy expected)
+    {
+        FakePc pc = new();
+        pc.Tors.Add(new("tor", @"C:\Tor\torrc", torrc));
+        (ElevatedResult r, _) = await RunAsync(pc, Args(a => a[key] = false));
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Equal(expected, r.Why);
+        Assert.DoesNotContain("sc create", pc.Log);
+        AssertPcAsFound(pc);
+    }
 
     [Theory]
     [MemberData(nameof(BadArguments))]
