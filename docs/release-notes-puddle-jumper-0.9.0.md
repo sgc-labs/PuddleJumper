@@ -165,4 +165,4 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | One proxy per PC, named for SGC Labs | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
 | Licence and source | `LICENSE`; `AboutWindow` (`LicenceOnline`, `SourceOnline`, `NoticesOnline`); `THIRD-PARTY-NOTICES.md` |
-| Puddle Jumper has a new picture: a small spaceship that has just come out of a ring (the 0.8.0 beta had the old mark) | sgc-labs/PuddleJumper#53: `assets\logo-pj` (the icon, `mark.svg`, the tray's pixel maps), drawn in the window and About by `PjMark` |
+| Puddle Jumper has a new picture: a small spaceship that has just come out of a ring (the 0.8.0 beta had the old mark) | sgc-labs/PuddleJumper#53: `assets\logo-pj` (the icon, `mark.svg`, the tray's pixel maps), drawn in the windows by `src\PuddleJumper.App\PuddleJumperMark.cs` |
