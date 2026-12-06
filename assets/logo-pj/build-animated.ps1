@@ -3,7 +3,7 @@
 # Builds lockup-animated.svg and lockup-light-animated.svg from lockup.svg and lockup-light.svg: the
 # same pictures, with Puddle Jumper's motion (issue #37) in CSS, for the README. The faint stars
 # become gently falling snow; every 12 s the craft glides off towards the top-right, past the tile's
-# rim, and after a short pause the next slides out of the gate (its surface brightening as it comes
+# rim, and after a short pause the next slides out of the ring (its surface brightening as it comes
 # through) and hovers at its resting place, with one slow, slight bob. With reduced motion asked for,
 # it is the still lockup. Reads and writes in its own folder. Run after build-lockups.ps1.
 # A renderer that reads the CSS but runs no animation draws the still lockup, to within the
@@ -48,9 +48,9 @@ for ($i = 0; $i -lt $flakes.Count; $i++) {
 }
 
 # The craft: d is its distance along the path (towards the top-right, 45 degrees) from where the
-# still mark has it, 84 units out from the gate's centre. At d -142 its nose (54 ahead of its centre)
-# is behind the gate's plane, so the still's clip hides all of it. At d 158 its tail (46 behind) is
-# past the inside of the tile's rim, which clips it (the hull's last corner is under the rim by d 149), so
+# still mark has it, 84 units out from the ring's centre. At d -142 its nose (56 ahead of its centre)
+# is behind the ring's plane, so the still's clip hides all of it. At d 158 its engine glow (52 behind) and
+# wing tips are past the inside of the tile's rim, which clips them (the last of it is under the rim by d 153), so
 # it needs no fade at either end. The 12 s cycle, in its own time c (the page's time t is c - 3, so
 # t 0 is at rest, as the still): c 0-0.5 hidden, 0.5-2.0 sliding out (easing to a stop), 2.0-10.0
 # at rest (one slow bob of 0.6 units up and back from 4.0 to 8.0, under half a pixel at 640 wide),
@@ -86,13 +86,13 @@ foreach ($name in 'lockup', 'lockup-light') {
     $craftClose = "    </g>`n  </g>`n</g>`n"
     if (-not $pre -or -not $starsOld.Success -or -not $src.Contains($surface) -or -not $src.Contains($craftOpen) -or ([regex]::Matches($src, [regex]::Escape($craftClose))).Count -ne 1) { throw "$name.svg is not laid out as build-lockups.ps1 writes it" }
     # the inside of the tile's rim: the snow and the departing craft pass under the rim, never over the
-    # background; and the gate's surface: the snow passes behind it, not through it (the mask's hole is
+    # background; and the ring's surface: the snow passes behind it, not through it (the mask's hole is
     # a little larger than the surface, under the ring's stroke, so no flake's edge shows at its rim)
     $out = $src.Replace($starsOld.Value, "  <clipPath id=`"$pre-pj-in`"><rect x=`"18`" y=`"18`" width=`"220`" height=`"220`" rx=`"50`"/></clipPath>`n" +
         "  <mask id=`"$pre-pj-hz`" maskUnits=`"userSpaceOnUse`" x=`"0`" y=`"0`" width=`"256`" height=`"256`"><rect width=`"256`" height=`"256`" fill=`"#fff`"/><ellipse cx=`"80`" cy=`"154`" rx=`"46`" ry=`"16`" transform=`"rotate(45 80 154)`"/></mask>`n" +
         "  <g class=`"pj-sky`" fill=`"#A3A9AF`" clip-path=`"url(#$pre-pj-in)`" mask=`"url(#$pre-pj-hz)`">$($dots.ToString())</g>`n")
     $out = $out.Replace($surface, $surface + $surface.Replace('<ellipse ', '<ellipse class="pj-glow" ').Replace('fill="#338CED" fill-opacity=".28"', 'fill="#8CC2FA"'))
-    # the gate's plane stays fixed while the craft moves inside it
+    # the ring's plane stays fixed while the craft moves inside it
     $out = $out.Replace($craftOpen, "  <g class=`"pj-hull`" clip-path=`"url(#$pre-pj-in)`"><g clip-path=`"url(#$pre-pj-far)`"><g class=`"pj-cr`"><g class=`"pj-bob`">`n    <g transform=`"translate(139.4 94.6) rotate(-45)`">`n")
     $out = $out.Replace($craftClose, "    </g>`n  </g></g></g></g>`n</g>`n")
     $out = $out -replace '(<svg [^>]*>\n)', ('$1' + $styles + "`n")
