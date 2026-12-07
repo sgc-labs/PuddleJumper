@@ -62,6 +62,10 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.SpeedGuideText;
         yield return SettingsWindow.SharingUpdateText;
         yield return SettingsWindow.SharingRepairText;
+        yield return MainWindow.SharingUpdateLine;
+        yield return MainWindow.SharingRepairLine;
+        yield return MainWindow.SharingUpdateHelp;
+        yield return MainWindow.SharingRepairHelp;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
@@ -129,16 +133,23 @@ public sealed class PjVocabularyTests
         Assert.True(checkedCount > 60, "the list of sentences is not the list it was meant to be");
     }
 
+    /// <summary>What names the program being updated (#102): the card, the strip, the button and its help, and the question. "Sharing" stays the word for the state.</summary>
+    private static readonly string[] UpdateOfSnowflake =
+    [
+        MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
+        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmCopy.UpdateSharing.Question, ConfirmCopy.UpdateSharing.Yes,
+    ];
+
     [Fact]
-    public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIs()
+    public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIsAndWhereItIsUpdated()
     {
-        // allowed: the setup notice, and About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server); nowhere in a window's own controls
+        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program (#102)
         foreach ((string file, string value) in XamlTexts())
         {
-            if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml") { continue; }
+            if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml" || UpdateOfSnowflake.Contains(value)) { continue; }
             Assert.False(value.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{file}: \"{value}\"");
         }
-        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs];
+        string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs, .. UpdateOfSnowflake];
         foreach (string sentence in Sentences())
         {
             if (sentence.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
@@ -166,8 +177,10 @@ public sealed class PjVocabularyTests
     }
 
     [Fact]
-    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeAndAboutSaysItOnlyBehindItsSmallPrint() => Sta.Run(() =>
+    public void NoWindowButAboutAndTheSetupNoticeSaysSnowflakeButForItsUpdateAndAboutSaysItOnlyBehindItsSmallPrint() => Sta.Run(() =>
     {
+        // the update's words may be part of a longer text (a question's accessible name holds its line): what is left once they are taken out must not say it
+        static string Rest(string text) => UpdateOfSnowflake.OrderByDescending(u => u.Length).Aggregate(text, (t, u) => t.Replace(u, string.Empty, StringComparison.Ordinal));
         System.Windows.Window[] others =
         [
             new MainWindow(),
@@ -178,7 +191,7 @@ public sealed class PjVocabularyTests
         ];
         foreach (System.Windows.Window w in others)
         {
-            foreach (string text in WindowTexts(w)) { Assert.False(text.Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{w.GetType().Name}: {text}"); }
+            foreach (string text in WindowTexts(w)) { Assert.False(Rest(text).Contains("Snowflake", StringComparison.OrdinalIgnoreCase), $"{w.GetType().Name}: {text}"); }
             w.Close();
         }
         AboutWindow about = new(_ => null, Path.GetTempPath(), () => true);

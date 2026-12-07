@@ -188,7 +188,7 @@ public sealed class HostGoldenPageTests
     [Fact]
     public void ThePageOfAnOlderProgramWithoutTheLineStillGivesThePeriodsStart()
     {
-        // the 0.8.0 beta's program writes no such line, and 0.9.0 still drives it until Update sharing is pressed
+        // the 0.8.0 beta's program writes no such line, and 0.9.0 still drives it until Update Snowflake is pressed
         string beta = string.Join('\n', Page("running").Split('\n').Where(l => !l.Contains("sgc_snowflake_totals_since_seconds", StringComparison.Ordinal)));
         Assert.DoesNotContain("totals_since", beta, StringComparison.Ordinal);
         SnowflakeReading r = SnowflakeMetrics.Parse(beta);

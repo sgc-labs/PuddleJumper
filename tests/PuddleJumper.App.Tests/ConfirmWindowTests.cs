@@ -295,7 +295,7 @@ public sealed class ConfirmWindowTests
         Assert.Contains("The totals are not", turnsOff.Line, StringComparison.Ordinal);
 
         ConfirmCopy updateSharing = ConfirmCopy.UpdateSharing;
-        Assert.Equal("Update sharing", updateSharing.Yes);
+        Assert.Equal("Update Snowflake", updateSharing.Yes);
         Assert.Contains("anyone Puddle Jumper is helping reconnects", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line
         Assert.Contains("up to 30 seconds", updateSharing.Line, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", updateSharing.More, StringComparison.Ordinal);
@@ -365,7 +365,7 @@ internal static class ConfirmCopies
         new("Delete the logs (button)", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem)),
         new("Delete the logs (turning logs off)", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true)),
         new("Delete the logs (button, other changes saved with it)", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem, savesOthers: true)),
-        new("Update sharing", ConfirmCopy.UpdateSharing),
+        new("Update Snowflake", ConfirmCopy.UpdateSharing),
         new("Open the new version", ConfirmCopy.OpenNewVersion),
         new("Close Settings without saving", ConfirmCopy.CloseUnsaved),
         new("Update the list of countries", ConfirmCopy.UpdateCountries("Update the list of countries")),

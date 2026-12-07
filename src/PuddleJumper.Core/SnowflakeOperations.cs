@@ -8,7 +8,7 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\ChappaaiSnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "3a3be2b6a49bc3e716f881991fa60831b84a7683fa752002b246c051648e9b10";
+    public const string PinnedExeSha256 = "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,

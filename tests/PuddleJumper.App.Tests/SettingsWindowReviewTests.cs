@@ -66,7 +66,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void WithTheCopyReplacedAndNewerSharingReadyOnlyOpenTheNewVersionIsOfferedBecauseTheNewCopyOffersTheUpdateItself() => Sta.Run(() =>
     {
-        // issue 12: both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update sharing here only stops at the replaced notice
+        // issue 12: both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update Snowflake here only stops at the replaced notice
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady };
         p.Version.Replaced = true;
@@ -109,7 +109,7 @@ public sealed partial class SettingsWindowTests
     [InlineData("Remove Puddle Jumper")]
     [InlineData("Delete logs")]
     [InlineData("Countries")]
-    [InlineData("Update sharing")]
+    [InlineData("Update Snowflake")]
     public void WithTheCopyReplacedNoChangeIsStartedNothingIsAskedAndTheKeyboardGoesToTheButtonThatFixesIt(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -128,7 +128,7 @@ public sealed partial class SettingsWindowTests
                 case "Remove": Click(w.ARemove); break;
                 case "Remove Puddle Jumper": w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); Click(w.ARemoveAll); break;
                 case "Delete logs": w.AKeepLogs.IsChecked = false; Click(w.ADeleteLogs); break;
-                case "Update sharing": Click(w.AUpdateNow); break;
+                case "Update Snowflake": Click(w.AUpdateNow); break;
                 default: Click(w.ACountryButton); break;
             }
             Assert.True(Sta.Until(() => w.AStale.Visibility == Visibility.Visible));
@@ -207,7 +207,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.SharingReads == 1));
         Settle(Looked(w));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.DoesNotContain(Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible), b => b.Content as string == "Update sharing");
+        Assert.DoesNotContain(Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible), b => b.Content as string == "Update Snowflake");
         w.Close();
     });
 
@@ -227,8 +227,8 @@ public sealed partial class SettingsWindowTests
             Assert.Equal(text, w.AUpdateText.Text);
             Assert.DoesNotContain(w.AUpdateText, said);   // what the window opens with is read with it (issue #245's rule, as the country lists keep it), not announced over it
         }
-        Assert.Equal("Update sharing", w.AUpdateNow.Content);
-        Assert.Equal("Update sharing", AccessName(w.AUpdateNow));
+        Assert.Equal("Update Snowflake", w.AUpdateNow.Content);
+        Assert.Equal("Update Snowflake", AccessName(w.AUpdateNow));
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         string help = HelpOf(w.AUpdateNow);
         if (state == SharingProgramState.NeedsRepair)
@@ -243,7 +243,7 @@ public sealed partial class SettingsWindowTests
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (sgc-labs/Chappaai#289); the main window says it outside its scrolling part
-        Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update sharing");
+        Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake");
         Assert.Contains("a few seconds", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
         Assert.Contains("reconnects", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
         w.Close();
@@ -262,12 +262,12 @@ public sealed partial class SettingsWindowTests
         ConfirmCopy copy = p.Asked.Single();
         string asked = copy.Spoken + " " + copy.More;
         Assert.Equal(ConfirmCopy.UpdateSharing, copy);
-        Assert.Equal("Update sharing|Not now", p.Labels.Single());
+        Assert.Equal("Update Snowflake|Not now", p.Labels.Single());
         foreach (string fact in UpdateFacts)
         {
             Assert.Contains(fact, asked, StringComparison.Ordinal);
         }
-        Assert.Equal("Update sharing?", copy.Question);
+        Assert.Equal("Update Snowflake?", copy.Question);
         Assert.Contains("few seconds", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
         Assert.Contains("reconnects", copy.Line, StringComparison.Ordinal);
         Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);

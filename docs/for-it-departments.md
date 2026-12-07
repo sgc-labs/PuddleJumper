@@ -133,7 +133,7 @@ The removal ends every running copy of the installed app, in every session and u
 
 ## Updates
 
-There is no update check and no automatic update. To update, install the newer MSI over the older one. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update sharing** in Settings or in the main window (tested).
+There is no update check and no automatic update. To update, install the newer MSI over the older one. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update Snowflake** in Settings or in the main window (tested).
 
 ## Limits, and who may change them
 

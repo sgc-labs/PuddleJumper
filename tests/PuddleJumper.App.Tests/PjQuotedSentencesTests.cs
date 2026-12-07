@@ -439,7 +439,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void ThePlansHighContrastCheckNamesTheQuestionWindowNotOnlySomeOfItsQuestions()
     {
-        // the question window asks more than the removals: the Tor question, Save the change?, Update sharing?, Delete the logs?, the countries and Open the new version?
+        // the question window asks more than the removals: the Tor question, Save the change?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
         Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
         string check = LinesOf("docs/release-puddle-jumper.md").Single(l => l.StartsWith("- **High contrast switched while running**", StringComparison.Ordinal));
         Assert.Contains("the question window with any of its questions", check, StringComparison.Ordinal);

@@ -289,7 +289,7 @@ try {
     Write-Host "Build 2: $hb ($lb bytes)"
     if ($ha -cne $hb -or $la -ne $lb) { throw 'The two builds differ: the build is not reproducible. Nothing was written.' }
     $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($a)
-    if ($vi.FileDescription -cne 'Puddle Jumper sharing' -or $vi.CompanyName -cne 'SGC Labs' -or $vi.OriginalFilename -cne $ExeName -or $vi.FileVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+    if ($vi.FileDescription -cne 'Tor Snowflake, run by Puddle Jumper' -or $vi.CompanyName -cne 'SGC Labs' -or $vi.OriginalFilename -cne $ExeName -or $vi.FileVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
         throw "The exe's version information is missing or wrong ('$($vi.FileDescription)', '$($vi.CompanyName)', '$($vi.FileVersion)'). Nothing was written."
     }
     Write-Host "Version information: $($vi.FileDescription), $($vi.FileVersion)"

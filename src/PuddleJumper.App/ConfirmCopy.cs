@@ -80,12 +80,12 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
         keep,
         keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.");
 
-    /// <summary>Put the newer sharing program in place (Settings, Update sharing): what the person must know before agreeing is on the line.</summary>
+    /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
-        "Update sharing?",
+        "Update Snowflake?",
         "It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again.",
         "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
-        "Update sharing",
+        "Update Snowflake",
         "Not now");
 
     /// <summary>Close Settings with something changed and not saved (issue #46): "no" goes back to the window, changes and all.</summary>

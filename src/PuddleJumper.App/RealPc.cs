@@ -33,7 +33,7 @@ internal enum RealPcSeam
     /// <summary>The sharing program installed here (<see cref="SharingProgramReader"/>).</summary>
     SharingProgram,
 
-    /// <summary>The elevated helper, started with Windows' permission question, by Set up, Switch sharing on, Update sharing, Save, Remove or the lists of countries (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
+    /// <summary>The elevated helper, started with Windows' permission question, by Set up, Switch sharing on, Update Snowflake, Save, Remove or the lists of countries (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
     ElevatedHelper,
 
     /// <summary>Who is signed in to Windows (<see cref="RealPc.UserSid"/>), which the helper is told it acts for.</summary>

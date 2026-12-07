@@ -38,7 +38,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - A few words, in the window and in the tray, say what Puddle Jumper is doing; where it helps, the window adds a short line on what to do or what happens next, a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
-- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and, on a PC that has a battery, pausing while it runs on battery. A button, **Update sharing**, shows in Settings and in the main window only when the sharing program needs updating.
+- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and, on a PC that has a battery, pausing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper...** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app...** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
@@ -108,7 +108,7 @@ The long description repeats the release notes, so the sources are in the table 
 | Fact | Source |
 |---|---|
 | "Fixed jobs ... add or update the list of countries ... update the sharing program" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip, update; `PjQuotedSentencesTests` counts them); the country lists ship in the install (`docs\decisions.md`, sgc-labs/Chappaai#178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
-| Settings: 1 to 200, monthly limit, speed limit, battery; Update sharing only when needed | `SnowflakeSettingsForm.cs`; `SettingsWindow.ShowSharingUpdate` |
+| Settings: 1 to 200, monthly limit, speed limit, battery; Update Snowflake only when needed | `SnowflakeSettingsForm.cs`; `SettingsWindow.ShowSharingUpdate` |
 | Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.SnowflakeText` and the `ANotAffiliated` line of `AboutWindow.xaml` (behind Legal, and what is shared); `docs\decisions.md` |
 | Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |

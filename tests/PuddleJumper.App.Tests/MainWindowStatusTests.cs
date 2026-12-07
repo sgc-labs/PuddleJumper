@@ -392,7 +392,7 @@ public sealed class MainWindowStatusTests
         {
             Assert.Equal(line, w.AUpdateText.Text);
             Assert.InRange(Words(line), 1, 8);
-            Assert.Equal("Update sharing", w.AUpdateNow.Content);
+            Assert.Equal("Update Snowflake", w.AUpdateNow.Content);
             Assert.Contains("Windows asks your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         }
@@ -568,7 +568,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal(Visibility.Visible, w.AAction.Visibility);
         int learn = order.FindIndex(e => e is DependencyObject d && (d == w.ALearn || w.ALearn.IsAncestorOf(d)));
         int[] at = [order.IndexOf(w.AAbout), order.IndexOf(w.AUpdateNow), learn, order.IndexOf(w.AAction)];
-        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Update sharing, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
+        Assert.True(at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3], where + "the tab order is not the band, Update Snowflake, Learn more, the footer's button (places " + string.Join(", ", at) + ")");
         w.Close();
     });
 
@@ -613,12 +613,12 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Looks.Settle(w);
         Rect update = Box(w.AUpdate, w), view = Box(w.AScroll, w);
-        Assert.True(update.Top >= view.Top - 0.5 && update.Bottom <= view.Bottom + 0.5, percent + "%: Update sharing is not in sight as Settings opens (" + update + " in " + view + ")");
-        Assert.True(update.Bottom < Box(w.ALimitPeople, w).Top, "Update sharing is not above the choices");
-        Assert.True(update.Bottom < Box(w.ARemove, w).Top, "Update sharing is not above Remove sharing");
+        Assert.True(update.Top >= view.Top - 0.5 && update.Bottom <= view.Bottom + 0.5, percent + "%: Update Snowflake is not in sight as Settings opens (" + update + " in " + view + ")");
+        Assert.True(update.Bottom < Box(w.ALimitPeople, w).Top, "Update Snowflake is not above the choices");
+        Assert.True(update.Bottom < Box(w.ARemove, w).Top, "Update Snowflake is not above Remove sharing");
         Assert.Contains(w.AUpdateNow, Looks.TabStops(w).OfType<Button>());                    // the keyboard reaches it
         List<Button> order = [.. Looks.Walk(w).OfType<Button>()];                                // and Tab, which goes in this order, comes to it before the Remove buttons
-        Assert.True(order.IndexOf(w.AUpdateNow) < order.IndexOf(w.ARemove), "Update sharing comes after the Remove buttons");
+        Assert.True(order.IndexOf(w.AUpdateNow) < order.IndexOf(w.ARemove), "Update Snowflake comes after the Remove buttons");
         w.Close();
     });
 }

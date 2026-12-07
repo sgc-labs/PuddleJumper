@@ -422,7 +422,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The strip is scrolled to its top for a new message. When the keyboard is on a button lower in the strip (Update sharing, Open the new version) and that button is now scrolled out of sight,
+    /// The strip is scrolled to its top for a new message. When the keyboard is on a button lower in the strip (Update Snowflake, Open the new version) and that button is now scrolled out of sight,
     /// the keyboard goes to the message instead (it is a box a person can reach, and it is in sight), so it is never somewhere that cannot be seen; Tab then goes on to the buttons, which
     /// scroll into view as they get it. When both fit, nothing moves.
     /// </summary>
@@ -578,7 +578,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of sharing is ready. Updating takes a few seconds, and anyone Puddle Jumper is helping reconnects.";
+    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Updating takes a few seconds, and anyone Puddle Jumper is helping reconnects.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll inside it, so the choices always have room: two fifths of the tallest the window may be.</summary>
     internal const double StripsShare = 0.4;
@@ -589,7 +589,7 @@ public partial class SettingsWindow : Window
     internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairText = "An update of sharing was cut short, so sharing cannot start until it is finished.";
+    internal const string SharingRepairText = "An update of Snowflake was cut short, so sharing cannot start until it is finished.";
 
     /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
     private void ShowSharingUpdate(SharingProgramState state)

@@ -47,7 +47,7 @@
                             <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
                                        AutomationProperties.LiveSetting="Polite" />
                             <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
-                            <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing" Click="OnUpdateSharing" />
+                            <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake" Click="OnUpdateSharing" />
                         </shell:EdgeRow>
                     </Grid>
                 </Border>

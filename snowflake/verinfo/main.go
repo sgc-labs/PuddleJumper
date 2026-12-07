@@ -35,7 +35,7 @@ const (
 var details = [][2]string{
 	{version.CompanyName, "SGC Labs"},
 	{version.ProductName, "Puddle Jumper"},
-	{version.FileDescription, "Puddle Jumper sharing"},
+	{version.FileDescription, "Tor Snowflake, run by Puddle Jumper"},
 	{version.LegalCopyright, "Copyright (C) 2026 SGC Labs contributors"},
 	{version.OriginalFilename, "sgc-snowflake.exe"},
 	{version.InternalName, "sgc-snowflake"},

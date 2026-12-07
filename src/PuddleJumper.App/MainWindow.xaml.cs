@@ -903,16 +903,16 @@ public partial class MainWindow : Window
     // ---- a newer sharing program waits (sgc-labs/Chappaai#289): said on the main window, with its one button, not only inside Settings ----
 
     /// <summary>What the main window says while the sharing program in use can be replaced by the one that comes with this version: a line; the cost is in the question.</summary>
-    internal const string SharingUpdateLine = "A newer version of sharing is ready.";
+    internal const string SharingUpdateLine = "A newer version of Snowflake is ready.";
 
     /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
-    internal const string SharingRepairLine = "Sharing cannot start: its update was cut short.";
+    internal const string SharingRepairLine = "Sharing cannot start: Snowflake's update was cut short.";
 
-    /// <summary>What the Update sharing button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces the sharing program with the newer one. Anyone being helped reconnects. Asks first, and Windows asks your permission.";
+    /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
+    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped reconnects. Asks first, and Windows asks your permission.";
 
     /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairHelp = "Finishes the cut-short update of the sharing program. Asks first, and Windows asks your permission.";
+    internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks your permission.";
 
     /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
     internal const string SharingUpToDate = "Sharing is up to date.";
@@ -926,7 +926,7 @@ public partial class MainWindow : Window
     /// <summary>Asks the person whether to update sharing (the question Settings asks), true for yes; a test swaps it.</summary>
     internal Func<bool> ConfirmUpdate { get; set; } = null!;
 
-    /// <summary>What the Update sharing button does once the person said yes; a test swaps it for one that touches nothing.</summary>
+    /// <summary>What the Update Snowflake button does once the person said yes; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunUpdate { get; set; } = null!;
 
     private Task<ElevatedOutcome> UpdateWithHelper(CancellationToken cancel)
@@ -977,7 +977,7 @@ public partial class MainWindow : Window
     private async void OnUpdateSharing(object sender, RoutedEventArgs e) => await UpdateSharingAsync();
 
     /// <summary>
-    /// The Update sharing button: the question Settings asks, then the helper's update with the progress window up, then a second look, so the line and the button go only once the
+    /// The Update Snowflake button: the question Settings asks, then the helper's update with the progress window up, then a second look, so the line and the button go only once the
     /// program in use is the new one. One thing at a time: nothing else can be pressed meanwhile, and it does nothing while something else is working.
     /// </summary>
     internal async Task UpdateSharingAsync()

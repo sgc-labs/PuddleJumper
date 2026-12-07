@@ -306,7 +306,7 @@ public sealed class PjPackPlanTests : IDisposable
         if (!File.Exists(exe)) { return; }   // built by snowflake\build.ps1, which checks the same; not tracked
         Assert.True(PackPlan.HasOurVersionInfo(exe));
         FileVersionInfo info = FileVersionInfo.GetVersionInfo(exe);
-        Assert.Equal("Puddle Jumper sharing", info.FileDescription);
+        Assert.Equal("Tor Snowflake, run by Puddle Jumper", info.FileDescription);
         Assert.Equal("sgc-snowflake.exe", info.OriginalFilename);
     }
 

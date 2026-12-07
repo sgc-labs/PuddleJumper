@@ -37,8 +37,8 @@
                     <shell:EdgeRow Gap="10">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing"
-                                AutomationProperties.HelpText="Replaces the sharing program with the newer one. Anyone being helped reconnects. Asks first, and Windows asks your permission." />
+                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake"
+                                AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped reconnects. Asks first, and Windows asks your permission." />
                     </shell:EdgeRow>
                 </Border>
 
