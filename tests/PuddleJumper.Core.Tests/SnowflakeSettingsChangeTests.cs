@@ -367,7 +367,20 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal(SnowflakeSettingsChange.DeleteLogsStep, steps[^1].Say);
         Assert.True(steps[^1].Irreversible);
         Assert.Equal("Deleting the logs kept so far", SnowflakeSettingsChange.DeleteLogsStep);
-        Assert.Equal(6, Change(pc).Plan(Args(("keepLogs", false))).Count);   // without the request, no step for it
+        Assert.Equal(4, Change(pc).Plan(Args(("keepLogs", false))).Count);   // without the request, no step for it
+    }
+
+    [Fact]
+    public async Task OnlyWhatTheSaveChangesIsSaidInTheProgressWindow()
+    {
+        // #32: a save of the number of people is not told "Setting how fast it can send" or "Setting whether it starts with Windows", which it does not do
+        FakePc pc = await WithProxyAsync();
+        string[] Say(params (string, object)[] args) => [.. Change(pc).Plan(Args(args)).Select(s => s.Say)];
+        string[] people = Say(("capacity", 20));
+        Assert.DoesNotContain("Setting how fast it can send", people);
+        Assert.DoesNotContain("Setting whether it starts with Windows", people);
+        Assert.Equal("Making Puddle Jumper use them", people[^1]);
+        Assert.Contains("Setting whether it starts with Windows", Say(("enabled", false)));
     }
 
     [Fact]

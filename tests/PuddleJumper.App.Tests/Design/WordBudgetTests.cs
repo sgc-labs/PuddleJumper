@@ -420,6 +420,7 @@ public sealed class WordBudgetTests
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
         ["Update Snowflake"] = (36, 27),
+        ["Finish updating Snowflake"] = (22, 6),
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (30, 33),

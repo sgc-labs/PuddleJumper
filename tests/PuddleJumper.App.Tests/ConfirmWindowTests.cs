@@ -366,6 +366,7 @@ internal static class ConfirmCopies
         new("Delete the logs (turning logs off)", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true)),
         new("Delete the logs (button, other changes saved with it)", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem, savesOthers: true)),
         new("Update Snowflake", ConfirmCopy.UpdateSharing),
+        new("Finish updating Snowflake", ConfirmCopy.FinishUpdate),
         new("Open the new version", ConfirmCopy.OpenNewVersion),
         new("Close Settings without saving", ConfirmCopy.CloseUnsaved),
         new("Update the list of countries", ConfirmCopy.UpdateCountries("Update the list of countries")),

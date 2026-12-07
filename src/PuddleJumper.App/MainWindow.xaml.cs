@@ -64,7 +64,7 @@ public partial class MainWindow : Window
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         ProgressClosed = WhenProgressClosed;
-        ConfirmUpdate = () => ConfirmWindow.Ask(this, ConfirmCopy.UpdateSharing);
+        ConfirmUpdate = () => ConfirmWindow.Ask(this, _sharing == SharingProgramState.NeedsRepair ? ConfirmCopy.FinishUpdate : ConfirmCopy.UpdateSharing);
         RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;

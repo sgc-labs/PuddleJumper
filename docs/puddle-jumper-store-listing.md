@@ -38,7 +38,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - A few words, in the window and in the tray, say what Puddle Jumper is doing; where it helps, the window adds a short line on what to do or what happens next, a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
-- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit, and, on a PC that has a battery, pausing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
+- Settings for how many people at once (1 to 200), a monthly data limit, a speed limit (not on Windows Home), and, on a PC that has a battery, pausing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper...** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app...** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
@@ -55,7 +55,7 @@ Sharing runs as its own Windows service under a low-privilege account. The part 
 
 **This version**
 
-A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; a PC with Smart App Control switched on will block it). It needs an administrator account to set up. It has been tested on Windows 11, 64-bit. `[fill from the real-PC checks]`
+A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; a PC with Smart App Control switched on will block it). It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 and Windows 11 Home.
 
 **Free software**
 
@@ -114,7 +114,7 @@ The long description repeats the release notes, so the sources are in the table 
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
 | Free software, GPL-3.0-or-later | `LICENSE`; sgc-labs/Chappaai#96 |
-| Repository private; Microsoft Store not planned; GitHub first | sgc-labs/Chappaai#97, sgc-labs/Chappaai#143 |
+| Repository public since 5 Dec 2026; Microsoft Store not planned; GitHub first | sgc-labs/Chappaai#97, sgc-labs/Chappaai#143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |
 | Names Puddle Jumper, MALP and Chappa'ai (sgc-labs/Chappaai#318) stay; no "Stargate" | `docs\decisions.md` line 6 (sgc-labs/Chappaai#176) |
 | The sentences about the Tor Project's endorsement are "Not made by the Tor Project" (short description), "is not made by the Tor Project" and "is not made, endorsed or supported by the Tor Project" (long description); nothing says more | No agreement with the Tor Project is recorded anywhere in the repository; `PjQuotedSentencesTests` keeps all three and keeps "official" out |

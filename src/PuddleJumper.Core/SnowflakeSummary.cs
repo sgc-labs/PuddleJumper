@@ -22,7 +22,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private const string SupportMore = "If this keeps happening, open About and press Save a record for troubleshooting.";
 
-    private const string ServerDidNotAnswer = "A Tor Project server did not answer. This usually clears by itself.";
+    private const string ServerDidNotAnswer = "A Tor Project server did not answer as expected. This usually clears by itself.";
 
     private const string NoNewPeople = "New people cannot connect just now.";
 

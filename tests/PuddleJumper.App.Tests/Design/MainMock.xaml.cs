@@ -41,7 +41,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
-        "A Tor Project server did not answer. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection.");
+        "A Tor Project server did not answer as expected. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", null, true,

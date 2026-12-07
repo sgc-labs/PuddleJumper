@@ -137,7 +137,7 @@ public sealed class PjVocabularyTests
     private static readonly string[] UpdateOfSnowflake =
     [
         MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
-        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmCopy.UpdateSharing.Question, ConfirmCopy.UpdateSharing.Yes,
+        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmCopy.UpdateSharing.Question, ConfirmCopy.UpdateSharing.Yes, ConfirmCopy.FinishUpdate.Question,
     ];
 
     [Fact]

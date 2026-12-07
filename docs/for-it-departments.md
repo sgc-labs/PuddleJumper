@@ -11,7 +11,7 @@ Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer 
 - It carries other people's internet traffic on the connection it is installed on. If your rules do not allow that, see "How to block it".
 - It is not a VPN, and does not send the PC's own traffic anywhere.
 - It is not a Tor relay or exit. The PC connects to the Tor Project's Snowflake servers, not to the websites people visit.
-- It is for 64-bit Windows. Only Windows 11 has been tried. .NET comes inside it.
+- It is for 64-bit Windows. It was tried on Windows 11, and in virtual machines on Windows 10 and Windows 11 Home. .NET comes inside it.
 - It has no accounts, no analytics and no central management: no Group Policy template, no remote control, no reporting.
 
 ## What is installed, and where

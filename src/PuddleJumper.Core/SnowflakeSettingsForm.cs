@@ -87,9 +87,9 @@ public sealed class SnowflakeSettingsForm
     /// <summary>A sentence on what is wrong with the choices, or null when they can be saved.</summary>
     public string? Problem =>
         LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200, or turn the limit off."
-        : LimitMonth && MonthGB is < 1 or > 999999 ? "Type an amount of 1 GB or more, or turn the limit off."
+        : LimitMonth && MonthGB is < 1 or > 999999 ? "Type an amount from 1 to 999999 GB, or turn the limit off."
         : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28 for the month to start on."   // only while its box can be edited
-        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Type a speed of 1 megabit a second or more, or turn the limit off."
+        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Type a speed from 1 to 10000 megabits a second, or turn the limit off."
         : null;
 
     /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>

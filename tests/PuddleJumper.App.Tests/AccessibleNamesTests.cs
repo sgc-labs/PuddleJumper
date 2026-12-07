@@ -116,6 +116,7 @@ public sealed class AccessibleNamesTests
         yield return ("delete logs, turning logs off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, savesOthers: true));
         yield return ("delete logs, save with logs turned off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));
         yield return ("update sharing", ConfirmCopy.UpdateSharing);
+        yield return ("finish updating", ConfirmCopy.FinishUpdate);
         yield return ("open the new version", ConfirmCopy.OpenNewVersion);
         yield return ("close without saving", ConfirmCopy.CloseUnsaved);
         yield return ("update the list of countries", ConfirmCopy.UpdateCountries("Update the list of countries"));

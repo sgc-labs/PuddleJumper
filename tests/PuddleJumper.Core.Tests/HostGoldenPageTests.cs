@@ -100,7 +100,7 @@ public sealed class HostGoldenPageTests
     public void TheRealPageGivesTheSentenceThePersonSeesWithNamesNotLetters()
     {
         string s = CountryNames.Sentence(SnowflakeMetrics.Parse(Page("countries")).Countries);
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
+        Assert.Equal("Since sharing last started, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
         Assert.DoesNotContain("??", s, StringComparison.Ordinal);
         Assert.DoesNotContain("IR", s, StringComparison.Ordinal);
     }

@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 // needs on show and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
-    private static readonly string[] UpdateFacts = ["a few seconds", "reconnects", "paused, it runs for up to 30 seconds before it is paused again", "Windows asks for your permission next"];
+    private static readonly string[] UpdateFacts = ["under a minute", "reconnects", "paused, it runs for up to 30 seconds before it is paused again", "Windows asks for your permission next"];
 
     private static string AccessName(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
@@ -244,7 +244,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (sgc-labs/Chappaai#289); the main window says it outside its scrolling part
         Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake");
-        Assert.Contains("a few seconds", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
+        Assert.Contains("under a minute", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
         Assert.Contains("reconnects", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);
         w.Close();
     });
@@ -268,7 +268,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(fact, asked, StringComparison.Ordinal);
         }
         Assert.Equal("Update Snowflake?", copy.Question);
-        Assert.Contains("few seconds", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
+        Assert.Contains("under a minute", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
         Assert.Contains("reconnects", copy.Line, StringComparison.Ordinal);
         Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);
         Assert.Contains("paused again", copy.Line, StringComparison.Ordinal);

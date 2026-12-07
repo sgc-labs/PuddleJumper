@@ -78,13 +78,13 @@ public sealed class CountryNamesTests
 
     [Fact]
     public void OneCountryIsNamed() =>
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 1 country: Iran.", CountryNames.Sentence([C("IR", 12)]));
+        Assert.Equal("Since sharing last started, connections have come from 1 country: Iran.", CountryNames.Sentence([C("IR", 12)]));
 
     [Fact]
     public void TwoOrThreeCountriesAreAllNamedBiggestFirstWithAnAnd()
     {
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 2 countries: Russia and Iran.", CountryNames.Sentence([C("IR", 4), C("RU", 9)]));
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 3 countries: China, Iran and the United States.", CountryNames.Sentence([C("US", 1), C("IR", 4), C("CN", 9)]));
+        Assert.Equal("Since sharing last started, connections have come from 2 countries: Russia and Iran.", CountryNames.Sentence([C("IR", 4), C("RU", 9)]));
+        Assert.Equal("Since sharing last started, connections have come from 3 countries: China, Iran and the United States.", CountryNames.Sentence([C("US", 1), C("IR", 4), C("CN", 9)]));
     }
 
     [Fact]
@@ -92,18 +92,18 @@ public sealed class CountryNamesTests
     {
         List<CountryCount> twelve = [C("IR", 50), C("RU", 40), C("CN", 30), .. Others.Select(c => C(c, 1))];
         Assert.Equal(12, twelve.Count);
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 12 countries, most from Iran, Russia and China.", CountryNames.Sentence(twelve));
+        Assert.Equal("Since sharing last started, connections have come from 12 countries, most from Iran, Russia and China.", CountryNames.Sentence(twelve));
     }
 
     [Fact]
     public void EqualCountsAreOrderedByNameSoTheSentenceDoesNotShuffle() =>
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 5 countries, most from China, Egypt and Iran.", CountryNames.Sentence([C("IR", 2), C("EG", 2), C("CN", 2), C("RU", 1), C("TM", 1)]));
+        Assert.Equal("Since sharing last started, connections have come from 5 countries, most from China, Egypt and Iran.", CountryNames.Sentence([C("IR", 2), C("EG", 2), C("CN", 2), C("RU", 1), C("TM", 1)]));
 
     [Fact]
     public void ConnectionsOfUnknownCountryAreSaidAndNeverHiddenOrCountedAsACountry()
     {
-        Assert.Equal("Since Puddle Jumper last started up, connections have come from 1 country: Iran. Some came from places that are not known.", CountryNames.Sentence([C("IR", 3), C("??", 90)]));
-        Assert.Equal("Since Puddle Jumper last started up, connections have come in, but where they came from is not known.", CountryNames.Sentence([C("??", 90)]));
+        Assert.Equal("Since sharing last started, connections have come from 1 country: Iran. Some came from places that are not known.", CountryNames.Sentence([C("IR", 3), C("??", 90)]));
+        Assert.Equal("Since sharing last started, connections have come in, but where they came from is not known.", CountryNames.Sentence([C("??", 90)]));
     }
 
     [Fact]
@@ -132,7 +132,7 @@ public sealed class CountryNamesTests
         {
             Assert.DoesNotContain(jargon, s, StringComparison.OrdinalIgnoreCase);   // the proxy counts ended connections, not people (docs\proxy-host-facts.md)
         }
-        Assert.Contains("Since Puddle Jumper last started up", s, StringComparison.Ordinal);   // true: its counter is in memory (host.go: one upstream metrics set per process), not the month's
+        Assert.Contains("Since sharing last started", s, StringComparison.Ordinal);   // true: its counter is in memory (the sharing program's, not the window's) (host.go: one upstream metrics set per process), not the month's
     }
 
     // ---- the names ----

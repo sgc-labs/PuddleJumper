@@ -32,9 +32,14 @@ public sealed class SnowflakeSettingsFormTests
         SnowflakeSettingsForm day = new(Now) { LimitMonth = true, MonthGB = 5, MonthStartsOnDay = 29 };
         SnowflakeSettingsForm speed = new(Now) { LimitSpeed = true, SpeedMbit = 0 };
         Assert.Equal("Type a number from 1 to 200, or turn the limit off.", people.Problem);
-        Assert.Equal("Type an amount of 1 GB or more, or turn the limit off.", month.Problem);
+        Assert.Equal("Type an amount from 1 to 999999 GB, or turn the limit off.", month.Problem);
         Assert.Equal("Type a day from 1 to 28 for the month to start on.", day.Problem);
-        Assert.Equal("Type a speed of 1 megabit a second or more, or turn the limit off.", speed.Problem);
+        Assert.Equal("Type a speed from 1 to 10000 megabits a second, or turn the limit off.", speed.Problem);
+        // the sentence says the range the check holds, top included: a number over it is told the same, not "1 or more", which it already is
+        Assert.Contains($"to {SnowflakeProxy.MostMbit} ", speed.Problem, StringComparison.Ordinal);
+        Assert.Equal(speed.Problem, new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MostMbit + 1 }.Problem);
+        Assert.Equal(month.Problem, new SnowflakeSettingsForm(Now) { LimitMonth = true, MonthGB = 1000000, MonthStartsOnDay = 1 }.Problem);
+        Assert.Null(new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MostMbit }.Problem);
         foreach (string? sentence in new[] { people.Problem, month.Problem, day.Problem, speed.Problem })
         {
             Assert.StartsWith("Type ", sentence, StringComparison.Ordinal);

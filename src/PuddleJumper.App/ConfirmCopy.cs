@@ -83,8 +83,16 @@ internal sealed record ConfirmCopy(string Question, string Line, string More, st
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again.",
+        "It takes under a minute, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again.",
         "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Update Snowflake",
+        "Not now");
+
+    /// <summary>Finish an update that was cut short (the same button, the same operation): nobody is being helped then, since sharing cannot start until it is finished.</summary>
+    internal static ConfirmCopy FinishUpdate { get; } = new(
+        "Finish updating Snowflake?",
+        "Sharing cannot start until it is finished. Your settings and totals are kept.",
+        "Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
 

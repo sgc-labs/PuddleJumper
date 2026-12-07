@@ -117,10 +117,11 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 new("Checking this is your Puddle Jumper", Check, Checks: true),
                 new("Waiting for Puddle Jumper to be ready", Settle, Checks: true),
                 new("Saving your settings", Save, Restore),
-                new("Setting how fast it can send", Limit, UndoLimit),
-                new("Setting whether it starts with Windows", StartType, UndoStartType),
-                new("Making Puddle Jumper use them", Apply, UndoApply),
             ];
+            // only what this save changes is said in the progress window: the two steps below do nothing at all for a save that leaves them as they are (#32)
+            if (changes.RateMbit is not null) { steps.Add(new("Setting how fast it can send", Limit, UndoLimit)); }
+            if (changes.Enabled is not null) { steps.Add(new("Setting whether it starts with Windows", StartType, UndoStartType)); }
+            steps.Add(new("Making Puddle Jumper use them", Apply, UndoApply));
             // Last: only once the proxy has taken the new file does it let go of its logs, and nothing is deleted from a run that failed before then.
             // Not put back (there is nothing to put back): a run cut short after it began says it could not be finished, and the same button finishes it.
             if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
