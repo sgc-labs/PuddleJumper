@@ -520,6 +520,8 @@ internal sealed class FakeMsi : IMsiEditor
         msi.Add("CustomAction", ("Action", "UninstallHookDeferred"), ("Type", "1089"), ("Source", "RustDll"), ("Target", "UninstallHookDeferred"));
         msi.Add("CustomAction", ("Action", "SetRustCleanupData"), ("Type", "51"), ("Source", "RustCleanup"), ("Target", "[INSTALLFOLDER]\"[RustAppId]\"[TempFolder]"));
         msi.Add("CustomAction", ("Action", "RustCleanup"), ("Type", "3137"), ("Source", "RustDll"), ("Target", "CleanupDeferred"));
+        msi.Add("CustomAction", ("Action", "SetPatchChannelData"), ("Type", "51"), ("Source", "PatchChannelDeferred"), ("Target", "[OriginalDatabase]\"[INSTALLFOLDER]"));   // read from the 0.9.99 MSI (#96)
+        msi.Add("CustomAction", ("Action", "PatchChannelDeferred"), ("Type", "3137"), ("Source", "RustDll"), ("Target", "PatchChannelDeferred"));
         // vpk's start of the app at the Finish button, as the 0.8.0 MSI has it (read on 6 Dec 2026): an immediate action run by the last page, whose box is hidden and set to 1
         msi.Add("CustomAction", ("Action", "RustLaunchApplication"), ("Type", "65"), ("Source", "RustDll"), ("Target", "LaunchApplication"));
         msi.Add("ControlEvent", ("Dialog_", "ExitDialog"), ("Control_", "Finish"), ("Event", "DoAction"), ("Argument", "RustLaunchApplication"), ("Condition", "WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 and NOT Installed"));
@@ -553,7 +555,7 @@ internal sealed class FakeMsi : IMsiEditor
         foreach ((string action, string condition, string number) in new[]
         {
             ("SetUninstallHookData", "(REMOVE=\"ALL\")", "3498"), ("UninstallHookDeferred", "(REMOVE=\"ALL\")", "3499"), ("SetRustCleanupData", "(REMOVE=\"ALL\")", "3598"), ("RustCleanup", "(REMOVE=\"ALL\")", "3599"),
-            ("SetInstallHookData", "NOT REMOVE", "4003"), ("InstallHookDeferred", "NOT REMOVE", "4004"),
+            ("SetInstallHookData", "NOT REMOVE", "4003"), ("InstallHookDeferred", "NOT REMOVE", "4004"), ("SetPatchChannelData", "NOT REMOVE", "4001"), ("PatchChannelDeferred", "NOT REMOVE", "4002"),
         })
         {
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));

@@ -60,13 +60,13 @@ public sealed class PjUninstallRemovalTests : IDisposable
         Assert.Equal(hooks, UninstallRemoval.HookActions);
         Assert.All(hooks, h => Assert.Contains(h, msi.Rows("CustomAction", "Action").Select(r => r[0])));
         Assert.All(hooks, h => Assert.Contains(h, msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0])));
-        string[] others = [.. msi.Rows("CustomAction", "Action").Select(r => r[0]).Except(hooks)];
-        string[] othersInSequence = [.. msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]).Except(hooks)];
+        string[] others = [.. msi.Rows("CustomAction", "Action").Select(r => r[0]).Except(hooks).Except(UninstallRemoval.ChannelActions)];
+        string[] othersInSequence = [.. msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]).Except(hooks).Except(UninstallRemoval.ChannelActions)];
         Assert.True(UninstallRemoval.Apply(msi));
         Assert.Equal(1, msi.Commits);
         Assert.All(hooks, h => Assert.DoesNotContain(h, msi.Rows("CustomAction", "Action").Select(r => r[0])));
         Assert.All(hooks, h => Assert.DoesNotContain(h, msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0])));
-        Assert.Equal([.. others, UninstallRemoval.ActionName], msi.Rows("CustomAction", "Action").Select(r => r[0]));   // the clean-up, the folder, the rest stay (and the one action is added)
+        Assert.Equal([.. others.Append(UninstallRemoval.ActionName).Order(StringComparer.Ordinal)], msi.Rows("CustomAction", "Action").Select(r => r[0]).Order(StringComparer.Ordinal));   // the clean-up, the folder, the rest stay (and the one action is added)
         Assert.Equal(othersInSequence.Length + 1, msi.Rows("InstallExecuteSequence", "Action").Count);
         Assert.Contains("RustCleanup", msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]));
         Assert.Empty(Problems(msi));
@@ -78,10 +78,56 @@ public sealed class PjUninstallRemovalTests : IDisposable
         FakeMsi msi = FakeMsi.AsVpkMakesIt();
         msi.Insert("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType), ("Source", HelperKey(msi)), ("Target", UninstallRemoval.ActionTarget));
         msi.Insert("InstallExecuteSequence", ("Action", UninstallRemoval.ActionName), ("Condition", UninstallRemoval.Condition), ("Sequence", UninstallRemoval.Sequence));
-        Assert.Equal(4, Problems(msi).Count(p => p.Contains("is still in the MSI", StringComparison.Ordinal)));
+        Assert.Equal(6, Problems(msi).Count(p => p.Contains("is still in the MSI", StringComparison.Ordinal)));   // vpk's four hook rows and its two channel rows (#96)
         Assert.True(UninstallRemoval.Apply(msi));
         Assert.Empty(Problems(msi));
         Assert.False(UninstallRemoval.Apply(msi));
+    }
+
+    // #96: vpk's cleanup runs as the system on every complete removal and was given the person's own TEMP, where it deletes velopack_<id>; its channel patch
+    // reads the installer's path as the system for a channel Puddle Jumper does not have. The cleanup keeps its other two parts; the channel pair goes.
+    [Fact]
+    public void NoActionRunningAsTheSystemIsGivenAFolderThePersonDecides()
+    {
+        FakeMsi msi = FakeMsi.AsVpkMakesIt();
+        Assert.Equal(["SetPatchChannelData", "PatchChannelDeferred"], UninstallRemoval.ChannelActions);
+        Assert.Equal("[INSTALLFOLDER]\"[RustAppId]", UninstallRemoval.CleanupData);
+        string[] found = [.. UninstallRemoval.PersonPathProblems([.. msi.Rows("CustomAction", "Action", "Type", "Source", "Target")])];
+        Assert.Equal(2, found.Length);
+        Assert.Contains(found, p => p.StartsWith("SetRustCleanupData gives RustCleanup, which runs as the system, [TempFolder]", StringComparison.Ordinal));
+        Assert.Contains(found, p => p.StartsWith("SetPatchChannelData gives PatchChannelDeferred, which runs as the system, [OriginalDatabase]", StringComparison.Ordinal));
+        Assert.True(UninstallRemoval.Apply(msi));
+        Assert.Equal(1, msi.Commits);
+        string[][] actions = [.. msi.Rows("CustomAction", "Action", "Type", "Source", "Target")];
+        Assert.Equal(["SetRustCleanupData", "51", "RustCleanup", "[INSTALLFOLDER]\"[RustAppId]"], actions.Single(a => a[0] == "SetRustCleanupData"));
+        Assert.Contains(actions, a => a[0] == "RustCleanup");   // the cleanup still clears the install folder
+        Assert.All(UninstallRemoval.ChannelActions, c => Assert.DoesNotContain(c, actions.Select(a => a[0])));
+        Assert.All(UninstallRemoval.ChannelActions, c => Assert.DoesNotContain(c, msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0])));
+        Assert.Contains("SetRustCleanupData", msi.Rows("InstallExecuteSequence", "Action").Select(r => r[0]));
+        Assert.Empty(UninstallRemoval.PersonPathProblems(actions));
+        Assert.Empty(Problems(msi));
+        Assert.False(UninstallRemoval.Apply(msi));
+    }
+
+    [Theory]
+    [InlineData("[%TEMP]\\x", 51)]
+    [InlineData("[LocalAppDataFolder]x", 51)]
+    [InlineData("[AppDataFolder]x", 51)]
+    [InlineData("[%USERPROFILE]", 51)]
+    [InlineData("[PersonalFolder]x", 51)]
+    [InlineData("[%ANYTHING]\\x", 51)]
+    [InlineData("[TempFolder]x", 51 + 64)]   // a setter with a flag (continue on error) is still a setter
+    [InlineData("[TempFolder]x", 51 + 256)]
+    public void AnyOtherSystemActionGivenAPersonsFolderIsAProblem(string target, int setterType)
+    {
+        FakeMsi msi = FakeMsi.AsVpkMakesIt();
+        Assert.True(UninstallRemoval.Apply(msi));
+        msi.Insert("CustomAction", ("Action", "SetOther"), ("Type", setterType), ("Source", "OtherDeferred"), ("Target", target));
+        msi.Insert("CustomAction", ("Action", "OtherDeferred"), ("Type", 1 + 1024 + 2048), ("Source", "RustDll"), ("Target", "Other"));
+        Assert.Contains(Problems(msi), p => p.StartsWith("SetOther gives OtherDeferred, which runs as the system", StringComparison.Ordinal));
+        msi.Delete("CustomAction", "Action", "OtherDeferred");
+        msi.Insert("CustomAction", ("Action", "OtherDeferred"), ("Type", 1 + 1024), ("Source", "RustDll"), ("Target", "Other"));   // impersonated: the person's own rights
+        Assert.Empty(Problems(msi));
     }
 
     [Fact]

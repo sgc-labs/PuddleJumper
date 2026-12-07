@@ -58,6 +58,28 @@ public static class UninstallRemoval
     /// </summary>
     public static IReadOnlyList<string> HookActions { get; } = ["SetInstallHookData", "InstallHookDeferred", "SetUninstallHookData", "UninstallHookDeferred"];
 
+    /// <summary>
+    /// vpk's channel patch (sgc-labs/PuddleJumper#96): run as the system on install, upgrade and repair, it reads <c>[OriginalDatabase]</c> and rewrites
+    /// <c>current\sq.version</c>'s update channel. Puddle Jumper has no updater and no channel, so the pair comes out.
+    /// </summary>
+    public static IReadOnlyList<string> ChannelActions { get; } = ["SetPatchChannelData", "PatchChannelDeferred"];
+
+    /// <summary>The action that sets the data of vpk's cleanup, which runs as the system on every complete removal, an upgrade's included.</summary>
+    public const string CleanupDataAction = "SetRustCleanupData";
+
+    /// <summary>
+    /// What the cleanup is given (sgc-labs/PuddleJumper#96): the install folder and the app's id, without vpk's third part, <c>[TempFolder]</c>. Given that,
+    /// Velopack 1.2.161's <c>CleanupDeferred</c> also deletes <c>velopack_&lt;id&gt;</c> in the person's own TEMP as the system, and the person sets where
+    /// TEMP is. With no third part it skips that and still deletes the install folder and the system account's own <c>LOCALAPPDATA\&lt;id&gt;</c>.
+    /// </summary>
+    public const string CleanupData = "[INSTALLFOLDER]\"[RustAppId]";
+
+    /// <summary>
+    /// Folders the person running the installer decides, which no action running as the system may be given (sgc-labs/PuddleJumper#96). <c>[%</c> is any
+    /// environment variable: a setter runs in the installing person's process, so every one of them is theirs.
+    /// </summary>
+    public static IReadOnlyList<string> PersonPaths { get; } = ["[TempFolder]", "[LocalAppDataFolder]", "[AppDataFolder]", "[PersonalFolder]", "[DesktopFolder]", "[OriginalDatabase]", "[%"];
+
     /// <summary>Where it goes in InstallExecuteSequence: after InstallInitialize and before RemoveFiles (3500), where vpk's own uninstall hook (3498, 3499) used to be.</summary>
     public const int Sequence = 3450;
 
@@ -106,14 +128,20 @@ public static class UninstallRemoval
             msi.Insert("InstallExecuteSequence", ("Action", ActionName), ("Condition", Condition), ("Sequence", Sequence));
             changed = true;
         }
-        foreach (string hook in HookActions)
+        foreach (string drop in HookActions.Concat(ChannelActions))
         {
-            if (actions.Any(a => a[0] == hook) || sequence.Any(q => q[0] == hook))
+            if (actions.Any(a => a[0] == drop) || sequence.Any(q => q[0] == drop))
             {
-                msi.Delete("CustomAction", "Action", hook);
-                msi.Delete("InstallExecuteSequence", "Action", hook);
+                msi.Delete("CustomAction", "Action", drop);
+                msi.Delete("InstallExecuteSequence", "Action", drop);
                 changed = true;
             }
+        }
+        if (actions.FirstOrDefault(a => a[0] == CleanupDataAction) is { } cleanup && cleanup[3] != CleanupData)
+        {
+            msi.Delete("CustomAction", "Action", CleanupDataAction);
+            msi.Insert("CustomAction", ("Action", CleanupDataAction), ("Type", int.Parse(cleanup[1], NumberStyles.None, CultureInfo.InvariantCulture)), ("Source", cleanup[2]), ("Target", CleanupData));
+            changed = true;
         }
         if (changed) { msi.Commit(); }
         return changed;
@@ -170,7 +198,35 @@ public static class UninstallRemoval
         {
             problems.Add($"{other[0]} also starts the helper: only {ActionName} may.");
         }
+        foreach (string channel in ChannelActions.Where(c => actions.Any(a => a[0] == c) || sequence.Any(q => q[0] == c)))
+        {
+            problems.Add($"{channel} is still in the MSI: it reads the installer's own path as the system and changes the installed files, for an update channel Puddle Jumper does not have (sgc-labs/PuddleJumper#96).");
+        }
+        if (actions.FirstOrDefault(a => a[0] == CleanupDataAction) is { } cleanup && cleanup[3] != CleanupData)
+        {
+            problems.Add($"{CleanupDataAction} gives vpk's cleanup '{cleanup[3]}', not {CleanupData}: with a third part it deletes in that folder as the system (sgc-labs/PuddleJumper#96).");
+        }
+        problems.AddRange(PersonPathProblems(actions));
         return problems;
+    }
+
+    /// <summary>
+    /// Every action that runs as the system (deferred, no impersonation) and is given, by the type-51 action that sets its data, a folder the person decides
+    /// (<see cref="PersonPaths"/>), each as a sentence (sgc-labs/PuddleJumper#96). The data of a deferred action is the property of its own name, which a
+    /// type-51 action sets: its Source is the deferred action's name and its Target the value.
+    /// </summary>
+    public static IEnumerable<string> PersonPathProblems(string[][] actions)
+    {
+        ArgumentNullException.ThrowIfNull(actions);
+        foreach (string[] system in actions.Where(a => int.TryParse(a[1], NumberStyles.None, CultureInfo.InvariantCulture, out int type) && (type & 1024) != 0 && (type & 2048) != 0))
+        {
+            // 51 is the base type (the low six bits); the flags above it (continue on error, run once, ...) do not change what it sets
+            foreach (string[] setter in actions.Where(a => int.TryParse(a[1], NumberStyles.None, CultureInfo.InvariantCulture, out int t) && (t & 63) == 51 && a[2] == system[0]))
+            {
+                string? path = PersonPaths.FirstOrDefault(p => setter[3].Contains(p, StringComparison.OrdinalIgnoreCase));
+                if (path is not null) { yield return $"{setter[0]} gives {system[0]}, which runs as the system, {path}: a folder the person decides (sgc-labs/PuddleJumper#96)."; }
+            }
+        }
     }
 
     /// <summary>Adds the action to an MSI file, on a copy that is checked before it replaces the original (<see cref="MsiPatch.PatchFile"/>).</summary>
