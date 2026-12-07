@@ -77,6 +77,8 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
         AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
         ASpeedUnknown.Text = _home ? SpeedHomeText : SpeedUnknownText;
+        // Tab skips a greyed-out switch, so its "i" says it too (heard on Narrator, #28)
+        if (!SpeedUsable) { AutomationProperties.SetHelpText(ASpeedInfo, AutomationProperties.GetHelpText(ASpeedInfo) + " " + ASpeedUnknown.Text); }
         // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue sgc-labs/Chappaai#253)
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();

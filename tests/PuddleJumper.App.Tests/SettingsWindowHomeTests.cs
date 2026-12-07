@@ -22,6 +22,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Visible, w.ASpeedUnknown.Visibility);   // said on show, not only behind the "i"
         Assert.StartsWith("Not available on Windows Home", SettingsWindow.SpeedHomeText, StringComparison.Ordinal);
         Assert.Contains(SettingsWindow.SpeedHomeText, HelpOf(w.ALimitSpeed), StringComparison.Ordinal);   // and to a screen reader that reaches the switch
+        Assert.EndsWith(SettingsWindow.SpeedHomeText, HelpOf(w.ASpeedInfo), StringComparison.Ordinal);   // Tab skips the greyed switch and lands on its "i"
         Assert.Equal(Visibility.Collapsed, w.ASpeedGuide.Visibility);
         Assert.False(w.HasUnsavedChanges);   // the switch shown off is not a change from the limit Home keeps
         w.Close();

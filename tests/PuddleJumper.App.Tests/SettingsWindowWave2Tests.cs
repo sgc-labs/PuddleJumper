@@ -43,6 +43,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains(SettingsWindow.SpeedUnknownText, HelpOf(w.ALimitSpeed), StringComparison.Ordinal);
         Assert.Equal(SettingsWindow.SpeedUnknownText, w.ASpeedUnknown.Text);
         Assert.False(w.ALimitSpeed.IsEnabled);
+        Assert.EndsWith(SettingsWindow.SpeedUnknownText, HelpOf(w.ASpeedInfo), StringComparison.Ordinal);   // Tab skips the greyed switch and lands on its "i"
         SettingsWindow known = Make(new Probe(), null, speed: 0);
         Assert.DoesNotContain(SettingsWindow.SpeedUnknownText, HelpOf(known.ALimitSpeed), StringComparison.Ordinal);
         w.Close();
