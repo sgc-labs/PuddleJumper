@@ -27,11 +27,6 @@ internal sealed class TrayHost : ITrayHost
     private SummaryLevel? _level;
     private TrayLook _look;
     private readonly Func<DateTimeOffset> _now;
-    private readonly bool _canStartWithWindows;
-
-    /// <summary>Said when this copy may not own the sign-in entry (#68): not the installed one, or one that cannot tell where its program is.</summary>
-    internal const string NotThisCopy = "Only Puddle Jumper as installed on this PC can start by itself when you sign in.";
-    private bool _startsWithWindows;
     private bool _asking;
     private bool _acting;
     private DateTimeOffset _probedAt = DateTimeOffset.MinValue;
@@ -47,12 +42,7 @@ internal sealed class TrayHost : ITrayHost
         (_status, _parts, _actions) = (status, parts, actions);
         _now = parts.Now ?? (() => DateTimeOffset.Now);
         _look = parts.Look();
-        // Only the installed copy offers Start-with-Windows (SignInEntry.Owns, #68); any other copy leaves it alone. Its tick is read here, when
-        // the menu opens and after a change, never at each poll (it is the person's registry, and nothing about it changes by itself).
-        _canStartWithWindows = parts.CanStartWithWindows?.Invoke() ?? true;
-        _startsWithWindows = _canStartWithWindows && ReadStartsWithWindows();
         parts.Icon.Clicked += OnClicked;
-        parts.Icon.MenuOpening += OnMenuOpening;
         _status.Changed += Apply;
         _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (sgc-labs/Chappaai#228)
         parts.Icon.Show();
@@ -100,7 +90,6 @@ internal sealed class TrayHost : ITrayHost
             case TrayCommand.Settings: Do(_actions.Settings); return;
             case TrayCommand.About: Do(_actions.About); return;
             case TrayCommand.Exit: Do(_actions.Exit); return;
-            case TrayCommand.StartWithWindows: ToggleStartWithWindows(); return;
             case TrayCommand.SwitchOn:
                 // the window does it (it has the progress window and asks Windows); a menu that was open while sharing changed offers it no more: nothing then
                 if (_status.Current?.Action == ControlAction.SwitchOn && _actions.SwitchOn is { } switchOn) { Do(switchOn); }
@@ -183,7 +172,6 @@ internal sealed class TrayHost : ITrayHost
         _disposed = true;
         _status.Changed -= Apply;
         _parts.Icon.Clicked -= OnClicked;
-        _parts.Icon.MenuOpening -= OnMenuOpening;
         _parts.Timer.Tick -= OnTick;
         _parts.Timer.Stop();
         _stop.Cancel();
@@ -211,31 +199,14 @@ internal sealed class TrayHost : ITrayHost
         if (!_actions.WindowOpen()) { _ = AskAsync(); }   // while the window is open it asks, faster
     }
 
-    /// <summary>The menu is about to open: its tick is made true to Windows now (the person may have changed it in Windows' Startup apps).</summary>
-    private void OnMenuOpening()
-    {
-        if (_disposed || !_canStartWithWindows) { return; }
-        bool now = ReadStartsWithWindows();
-        if (now == _startsWithWindows) { return; }
-        _startsWithWindows = now;
-        Redraw();
-    }
-
-    /// <summary>Draws the menu again, even if its entries are the same (a tick may have been flipped by the click that is being handled).</summary>
-    private void Redraw()
-    {
-        _menuKey = string.Empty;
-        if (_view is { } view) { Apply(view); }
-    }
-
     private void Apply(ProxyView view)
     {
         if (_disposed) { return; }
         try
         {
             _view = view;
-            TrayModel model = TrayModel.Of(view.Summary, view.Action, _startsWithWindows);
-            IReadOnlyList<TrayMenuItem> menu = _canStartWithWindows ? model.Menu : [.. model.Menu.Where(m => m.Command != TrayCommand.StartWithWindows)];
+            TrayModel model = TrayModel.Of(view.Summary, view.Action);
+            IReadOnlyList<TrayMenuItem> menu = model.Menu;
             // Only what changed is touched: each icon update is a call to the shell, and a menu that is open must not be swapped under the person.
             if (model.Tooltip != _tooltip)
             {
@@ -248,7 +219,7 @@ internal sealed class TrayHost : ITrayHost
                 _parts.Icon.SetIcon(image);
                 _level = model.Level;
             }
-            string key = string.Join('|', menu.Select(m => m.Command + (m.Checked ? "+" : string.Empty)));
+            string key = string.Join('|', menu.Select(m => m.Command));
             if (key == _menuKey) { return; }
             _menuKey = key;
             _parts.Icon.SetMenu(menu, command => _ = RunAsync(command));
@@ -257,42 +228,5 @@ internal sealed class TrayHost : ITrayHost
         {
             // the tray is a convenience: a failure drawing it must not end the app
         }
-    }
-
-    private bool ReadStartsWithWindows()
-    {
-        try { return _parts.StartsWithWindows(); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException) { return false; }
-    }
-
-    private void ToggleStartWithWindows()
-    {
-        if (!_canStartWithWindows)
-        {
-            Say(NotThisCopy);   // the choice is not offered; only a stale click gets here
-            return;
-        }
-        bool turnOn = !ReadStartsWithWindows();
-        try
-        {
-            _parts.SetStartsWithWindows(turnOn);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
-        {
-            Say("Windows would not let Puddle Jumper change that.");
-            _startsWithWindows = ReadStartsWithWindows();
-            Redraw();   // the click flipped the tick on screen: put it back to what is true
-            return;
-        }
-        catch (ArgumentException)
-        {
-            Say("Puddle Jumper cannot tell where its program is, so it cannot start by itself.");
-            _startsWithWindows = ReadStartsWithWindows();
-            Redraw();
-            return;
-        }
-        Say(turnOn ? "Puddle Jumper will start in the tray when you sign in to Windows." : "Puddle Jumper will not start by itself any more.");
-        _startsWithWindows = ReadStartsWithWindows();   // what Windows now says, which may differ (its own Startup apps switch)
-        Redraw();   // with its tick
     }
 }

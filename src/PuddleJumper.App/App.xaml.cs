@@ -39,7 +39,7 @@ public partial class App : Application, IDisposable
         _shell = new AppShell(new ShellParts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),
-            actions => new TrayHost(proxy, TrayParts.Real(startup, exe, ownsSignIn), actions),
+            actions => new TrayHost(proxy, TrayParts.Real(), actions),
             changed => new LookWatcher(Dispatcher, changed),
             () => { if (ownsSignIn) { startup.Refresh(exe, SignInEntry.ProgramName); } },
             Shutdown));

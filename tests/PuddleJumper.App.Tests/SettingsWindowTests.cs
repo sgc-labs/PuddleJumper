@@ -66,6 +66,12 @@ public sealed partial class SettingsWindowTests
 
         public bool Closed { get; set; }
 
+        /// <summary>Each value Save wrote to the sign-in entry.</summary>
+        public List<bool> SignInWrites { get; } = [];
+
+        /// <summary>What writing the sign-in entry throws; null when it works.</summary>
+        public Exception? SignInThrows { get; set; }
+
         /// <summary>What a run of the helper that does not finish came to (null: the sentence "no", put back).</summary>
         public ElevatedResult? Failure { get; set; }
 
@@ -125,10 +131,11 @@ public sealed partial class SettingsWindowTests
         public TaskCompletionSource? HoldHelper { get; set; }
     }
 
-    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false)
+    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false, bool? signIn = false)
     {
-        SettingsWindow w = new(settings ?? Now, speed, home)
+        SettingsWindow w = new(settings ?? Now, speed, home, signIn)
         {
+            WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } p.SignInWrites.Add(on); },
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = sentence => p.Told.Add(sentence),

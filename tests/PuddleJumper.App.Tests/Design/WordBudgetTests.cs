@@ -261,7 +261,7 @@ public sealed class WordBudgetTests
     {
         Sta.UseDispatcherContext();
         using IDisposable power = BatteryPresence.Force(battery);   // read as the window is made: "Pause on battery" is there only on a PC that has a battery
-        SettingsWindow w = new(settings, speed)
+        SettingsWindow w = new(settings, speed, signIn: installed ? false : null)
         {
             ProgramCheck = new NeverReplaced(),
             ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate),
@@ -281,11 +281,11 @@ public sealed class WordBudgetTests
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window is 60, which the usual state is
-    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 91.
+    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 97.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 52, "current", true },
-        { "usual, installed copy", true, false, false, 55, "current", true },
+        { "usual, installed copy", true, false, false, 61, "current", true },
         { "usual, no battery", false, false, false, 49, "current", false },
         { "speed unreadable", false, false, true, 62, "current", true },
         { "spread ticked", false, true, false, 68, "current", true },
@@ -293,8 +293,8 @@ public sealed class WordBudgetTests
         { "country button", false, false, false, 58, "missing", true },
         { "countries could not be checked", false, false, false, 60, "none", true },
         { "list of countries old", false, false, false, 61, "old", true },
-        { "everything at once", true, true, false, 91, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 89, "none", true },
+        { "everything at once", true, true, false, 97, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 95, "none", true },
     };
 
     [Theory]

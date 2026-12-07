@@ -136,6 +136,7 @@ public sealed class PjQuotedSentencesTests
             ["Stargate"] = "a word that is never used",
             ["Windows protected your PC"] = "SmartScreen",
             ["unknown publisher"] = "what Windows' own permission question says about an unsigned program",
+            ["Start when I sign in to Windows"] = "0.8.0's tray menu entry, which 0.9.0 moved into Settings as Start when I sign in (#95)",
             ["standalone (not browser-based)"] = "the Tor Project's README",
             ["i"] = "the small button of a setting",
         },
@@ -379,7 +380,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Not running")]
     [InlineData("Sharing is not set up yet.")]
     [InlineData("Nothing is wrong, and nothing needs changing.")]
-    [InlineData("Start when I sign in to Windows")]
+    [InlineData("Start when I sign in")]
     [InlineData("Remove Puddle Jumper...")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC, such as Downloads.")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC")]

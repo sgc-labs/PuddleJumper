@@ -28,9 +28,6 @@ public enum TrayCommand
     /// <summary>Show the About window.</summary>
     About,
 
-    /// <summary>Switch Puddle Jumper starting when the person signs in to Windows on or off.</summary>
-    StartWithWindows,
-
     /// <summary>Close Puddle Jumper itself (the proxy keeps its own state).</summary>
     Exit,
 }
@@ -38,8 +35,7 @@ public enum TrayCommand
 /// <summary>One entry of the tray menu.</summary>
 /// <param name="Text">What the person reads.</param>
 /// <param name="Command">What it does.</param>
-/// <param name="Checked">Whether it is a choice that is on now (shown with a tick).</param>
-public sealed record TrayMenuItem(string Text, TrayCommand Command, bool Checked = false);
+public sealed record TrayMenuItem(string Text, TrayCommand Command);
 
 /// <summary>
 /// What the tray icon shows for a summary: the tooltip (Windows cuts a tray tooltip at 127 characters), the level for
@@ -54,7 +50,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
     public const int MostTooltipCharacters = 127;
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
-    public static TrayModel Of(SnowflakeSummary summary, ControlAction action, bool startsWithWindows = false)
+    public static TrayModel Of(SnowflakeSummary summary, ControlAction action)
     {
         ArgumentNullException.ThrowIfNull(summary);
         List<TrayMenuItem> menu = [new("Open Puddle Jumper", TrayCommand.Open)];
@@ -68,7 +64,6 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
         if (action != ControlAction.SetUp && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
-        menu.Add(new("Start when I sign in to Windows", TrayCommand.StartWithWindows, startsWithWindows));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
         // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is. It is also the icon's name for a screen
         // reader, so every state's reads the same way: no state ends in a stop or an ellipsis ("Checking…" in the window is "Checking" here) (sgc-labs/Chappaai#312).

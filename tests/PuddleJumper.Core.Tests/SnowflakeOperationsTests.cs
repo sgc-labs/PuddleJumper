@@ -54,6 +54,8 @@ public sealed class SnowflakeOperationsTests
         string app = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "App.xaml.cs"));
         Assert.Contains("StartWithWindows startup = new(SnowflakeOperations.StartEntryName);", app, StringComparison.Ordinal);
         Assert.Single(Regex.Matches(app, @"new StartWithWindows\(|StartWithWindows \w+ = new\("));   // the one switch the app makes
+        string settings = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App", "SignInStart.cs"));
+        Assert.Contains("StartWithWindows Entry => new(SnowflakeOperations.StartEntryName);", settings, StringComparison.Ordinal);   // Settings' switch writes the same value (#95)
     }
 
     [Fact]

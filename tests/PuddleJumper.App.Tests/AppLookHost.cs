@@ -78,7 +78,7 @@ internal static class AppLookHost
     }
 
     /// <summary>The tray's entries as TrayHost gives them while sharing is off (the same each time, so <c>SetMenu</c> keeps the menu it has, as it does for TrayHost).</summary>
-    private static IReadOnlyList<TrayMenuItem> Entries() => TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start, startsWithWindows: true).Menu;
+    private static IReadOnlyList<TrayMenuItem> Entries() => TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Menu;
 
     /// <summary>
     /// What a context menu's first opening does to it, without opening it (an open menu takes the mouse): it makes the popup the menu lives in from then on and puts

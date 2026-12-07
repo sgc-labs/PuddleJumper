@@ -153,6 +153,15 @@
                     </StackPanel>
                 </ContentControl>
 
+                <!-- only the installed copy offers it (#68, #95): any other copy hides the heading and the card -->
+                <TextBlock x:Name="ASignInTitle" Text="Windows" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
+                    <Grid Margin="20,6">
+                        <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Start when I sign in" VerticalAlignment="Center"
+                                  AutomationProperties.HelpText="Opens in the tray, not as a window." />
+                    </Grid>
+                </ContentControl>
+
                 <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>

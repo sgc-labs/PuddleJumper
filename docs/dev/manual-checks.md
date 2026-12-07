@@ -71,7 +71,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. In the tray menu tick "Start when I sign in to Windows", restart, sign in, and note the time.
+Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. In Settings switch on "Start when I sign in" and press Save, restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
@@ -134,7 +134,7 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text and tick grow with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", "Start when I sign in to Windows" with a tick, "Close Puddle Jumper" | design 11.7; `TrayModel`; commit `2d9f56a` | |
+| Right-click the tray icon | Our own menu in the card surface, 12 px radius, dark; text grows with the size; entries: "Open Puddle Jumper", the state's one action (Start sharing, Pause sharing, Continue sharing or Switch sharing on), "Settings" (not while Checking, nor before set up), "About Puddle Jumper", a line, "Close Puddle Jumper" | design 11.7; `TrayModel`; commit `2d9f56a` | |
 | With the tray menu already opened once, switch Windows from light to dark (Settings, Personalization, Colors, Choose your mode) and back, then right-click the tray icon | The menu is dark in dark and light in light, as the main window is, with no restart; in high contrast it wears Windows' colours | `ShellTrayIcon.RefreshLook`; sgc-labs/Chappaai#309 | |
 | Right-click the tray icon about half a second after Puddle Jumper starts, then again after 5 seconds | The menu opens each time with the entries of the state (not only the tooltip); the first one, if still open when the first reading arrives, is not swapped under you and the next right-click has the state's entries | `ShellTrayIcon.SetMenu` (waits while open, applies at close or at the next right-click); sgc-labs/Chappaai#312 | |
 | With the tray menu open, switch Windows from light to dark (or the reverse) | The open menu stays open and takes the new colours without flicker or closing | `ShellTrayIcon.RefreshLook`; sgc-labs/Chappaai#309 | |

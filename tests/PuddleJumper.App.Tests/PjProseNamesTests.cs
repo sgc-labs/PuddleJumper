@@ -60,6 +60,22 @@ public sealed class PjProseNamesTests
     [
     ];
 
+    /// <summary>
+    /// Names a published version's notes use that a later version renamed or moved: those notes describe the app as it was released and are not edited after. Each is its file, the
+    /// name and its line, so a new use elsewhere still fails; the test below fails when one is no longer there.
+    /// </summary>
+    private static readonly (string File, string Name, int Line, string Now)[] Retired =
+    [
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 83, "Start when I sign in, in Settings (#95)"),
+    ];
+
+    [Fact]
+    public void EveryRetiredNameIsStillInItsPublishedNotesOnItsLine()
+    {
+        List<UiNameScan.Hit> hits = HitsInTheDocuments();
+        Assert.All(Retired, r => Assert.Contains(hits, h => h.File == r.File && h.Name == r.Name && h.Line == r.Line));
+    }
+
     /// <summary>The listed documents that are not there and are not optional.</summary>
     private static string[] MissingRequired(IEnumerable<Document> documents, Func<string, bool> exists, bool chappaaiIsHere) =>
         [.. documents.Where(d => !d.Optional && (chappaaiIsHere || !d.ChappaaiOwn) && !exists(d.Path)).Select(d => d.Path)];
@@ -103,7 +119,9 @@ public sealed class PjProseNamesTests
     [Fact]
     public void EveryButtonTheDocumentsTellAPersonToPressIsOneTheAppHas()
     {
-        string[] problems = [.. HitsInTheDocuments().Where(h => !Known.Any(k => k.File == h.File && k.Name == h.Name && k.Line == h.Line)).Select(h => h.ToString())];
+        string[] problems = [.. HitsInTheDocuments()
+            .Where(h => !Known.Any(k => k.File == h.File && k.Name == h.Name && k.Line == h.Line) && !Retired.Any(r => r.File == h.File && r.Name == h.Name && r.Line == h.Line))
+            .Select(h => h.ToString())];
         Assert.True(problems.Length == 0, "Names in the documents that the app does not have (fix the document, or the app's name if the document is right):\n" + string.Join("\n", problems));
     }
 
@@ -156,7 +174,7 @@ public sealed class PjProseNamesTests
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Pause sharing", "Continue sharing", "Switch sharing on", "Update sharing", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing but keep the app", "Keep it", "Exactly what is shared", "Legal, and what is shared",
-            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper", "Open Puddle Jumper",
+            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Countries", "Privacy",
         })
         {
@@ -175,7 +193,7 @@ public sealed class PjProseNamesTests
             PuddleJumper.App.SupportReportFile.ButtonLabel, "Set up", "Cancel", "Save", "Close", "Settings", "About", "Licence", "Source code", "Other software", "Learn more",
             "Start sharing", "Pause sharing", "Continue sharing", "Switch sharing on", "Update sharing", "Open the new version", "Keep logs", "Delete logs",
             "Remove Puddle Jumper", "Remove sharing but keep the app", "Keep it", "Exactly what is shared", "Legal, and what is shared", "Fix it",
-            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Start when I sign in to Windows", "Close Puddle Jumper", "Open Puddle Jumper",
+            "Add the list of countries", "Update the list of countries", "About Puddle Jumper", "Close Puddle Jumper", "Open Puddle Jumper",
             "Limit people at once", "Spread it across the month", "Pause on battery", "Limit data each month", "Limit speed",
         })
         {
@@ -283,7 +301,7 @@ public sealed class PjProseNamesTests
 
     private static readonly IReadOnlySet<string> FakeButtons = new HashSet<string>(StringComparer.Ordinal)
     {
-        "Set up", "Cancel", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Start when I sign in to Windows", "Keep it",
+        "Set up", "Cancel", "Save a record for troubleshooting", "Keep logs", "Remove Puddle Jumper", "Start sharing", "Pause sharing", "Keep it",
     };
 
     private static IReadOnlyList<string> NamesNotAButton(string document) => [.. UiNameScan.Scan("fake.md", document, Fake, false, FakeButtons).Hits.Select(h => h.Name)];

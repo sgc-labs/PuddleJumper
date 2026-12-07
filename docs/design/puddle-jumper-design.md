@@ -208,7 +208,7 @@ Rules:
 
 ## 8. Icons
 
-Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise (`Brand.Font.Icon`). Icons are used for four things only: the info glyph (U+E946), the disclosure chevron, the title bar's own buttons (Windows draws them) and the tray menu's tick. Every icon has an accessible name on its control; none stands alone. The four state shapes are drawn as vector shapes, not font glyphs, so they never depend on a font. The app's mark is the app's own picture and is drawn once, in the band.
+Segoe Fluent Icons where Windows has it, Segoe MDL2 Assets otherwise (`Brand.Font.Icon`). Icons are used for three things only: the info glyph (U+E946), the disclosure chevron and the title bar's own buttons (Windows draws them). Every icon has an accessible name on its control; none stands alone. The four state shapes are drawn as vector shapes, not font glyphs, so they never depend on a font. The app's mark is the app's own picture and is drawn once, in the band.
 
 ## 9. Components
 
@@ -258,14 +258,14 @@ The main window's rows are counted on the real window, with real readings (the p
 | Main, warning, stricter network | 34 | 33 | Learn more (54 words) |
 | Main, warning, retry time and stricter network | 34 | 33 | Learn more (61 words) |
 | Main, problem | 30 | 30 | Learn more (21 words) |
-| Settings, usual | 60 | 52 (55 for the installed copy, which has a second removal button) | an info glyph beside each of six settings (about 190 words, the speed and logs notes being the longest) |
+| Settings, usual | 60 | 52 (61 for the installed copy, which has a second removal button and Start when I sign in) | an info glyph beside each of six settings (about 190 words, the speed and logs notes being the longest) |
 | Settings, speed could not be read | 62 | 62 | the same |
 | Settings, spread ticked | 68 | 68 | the same |
 | Settings, speed limit on | 63 | 63 | the same |
 | Settings, list of countries missing (the button shows) | 58 | 58 | the same |
 | Settings, countries could not be checked | 61 | 60 | the same |
 | Settings, list of countries old | 61 | 61 | the same |
-| Settings, all of it at once (installed copy, spread, speed limit, list old) | 91 | 91 | the same |
+| Settings, all of it at once (installed copy, spread, speed limit, list old) | 97 | 97 | the same |
 | Setup notice | 100 | 100 | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
 | About | 54 | 54 | "Legal, and what is shared" (153 words, including what Snowflake is) |
 | Remove sharing question | 28 | 28 | Learn more (32 words); the other questions have their own budgets, below |
@@ -395,6 +395,8 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 |  |------------------------------------------------| |
 |  | [on ] Pause on battery                           | |  <- only when Windows reports a battery
 |  +------------------------------------------------+ |
+|  Windows                                            |  <- only in the installed copy (#68)
+|  | [off] Start when I sign in                       |
 |  Privacy                                            |
 |  | [on ] Keep logs                               (i)|
 |  |       Delete logs…                               |
@@ -416,7 +418,7 @@ Every box is named by its visible label first, so a screen reader and a voice co
 
 A name is a label, not a sentence: nothing a person operates has an accessible name that ends in a full stop, a question mark, an exclamation mark or an ellipsis, so that a name is the words alone. The three buttons that show "…" to say a question follows (Delete logs, Remove sharing but keep the app, Remove Puddle Jumper) keep it on the screen and are named without it. What the 0.9.8 test in the virtual machine recorded is that a listing of the Settings window through UI Automation (a dump and a tab walk) gave those names with a trailing "." and that nothing was heard with a screen reader; the character at the end of the button's label is "…", so the "." in the listing is probably that character shown by the tool, which was not checked by its character code. A pass with Narrator or NVDA is still to be made, to hear whether the old names sounded wrong and the new ones do not, and the re-run of the listing should print the last character's code. A line of text (a status, a dialog's question and its line) is read as it is written and keeps its punctuation: a dialog's question is a heading, and it keeps its question mark. The line that says what went wrong or what was done (Settings' and About's) is the read-only text box the rules ask for, so it can be selected and copied from, but it is a `StatusText`: it reports itself to a screen reader as text (class name `StatusText`, not `TextBox`, which a script that finds the box by class has to know), with a live setting and its words as its name, and not as a field to type in (a plain read-only text box is an Edit to a reader; tests read the control type through the automation peer). The trade-off: the peer has no Value or Text pattern, so a screen-reader user cannot review the line by character or hear what is selected in it; the box is still a tab stop and Ctrl+C copies the selection (About's line holds the address a person may want to copy), but a reader announces no selection. If the Narrator and NVDA pass shows that copying cannot be done by ear, the Text pattern can be given back, which makes it an Edit to a reader again. `AccessibleNamesTests` walks every window in every state it has, and every question, through the automation peers, and fails for any name that is not a line of text and ends like a sentence.
 
-Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbps; Pause on battery (only on a PC with a battery, see below); Privacy; Keep logs; Delete logs…; Countries; Counting which countries people connect from. (or Not counting which countries people connect from., Checking the list of countries…, or Could not check the list of countries.: a fact, not a setting, so no On or Off, #50); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Close; Save.
+Exact copy on show: Settings (title); Limits; Limit people at once, people; Limit data each month, GB, Month starts on day, Spread it across the month; Limit speed, Mbps; Pause on battery (only on a PC with a battery, see below); Windows; Start when I sign in (only in the installed copy; Save writes it without Windows' permission question, #95); Privacy; Keep logs; Delete logs…; Countries; Counting which countries people connect from. (or Not counting which countries people connect from., Checking the list of countries…, or Could not check the list of countries.: a fact, not a setting, so no On or Off, #50); Remove; Remove sharing but keep the app…; Remove Puddle Jumper…; Close; Save.
 
 The footer says Close, not Cancel (#46): a person who opened Settings to look, or to press a removal button, has nothing to cancel. Close leaves without saving. When Save would change something (#69), closing it with Close, Esc, the title bar's X or Alt+F4 first asks "Close without saving?", says under it that what was changed in Settings is not saved, and offers the buttons "Close without saving" and "Go back" (Go back leaves the window as it was, changes and all). The question follows what Save would do, not what is typed: a change typed back to what it was, a limit switched on, edited and off again, or the same number written another way (`010` for `10`) saves nothing and asks nothing, while a number typed in wrong still asks (Save would refuse it). The window closing itself, after a save or a removal or with the app, asks nothing. `SettingsCloseTests` holds each of these.
 
@@ -571,7 +573,6 @@ As applied (#24), in `ConfirmCopy` (the real window and the mock-up read the sam
 |  Settings                    |     Continue sharing or Switch sharing on (no Settings while checking)
 |  About Puddle Jumper         |
 |  ---------------------------- |
-|  [x] Start when I sign in to Windows
 |  Close Puddle Jumper         |
 +------------------------------+
 ```
@@ -583,8 +584,6 @@ Notifications (each one or two short sentences; Windows draws them, and the ones
 | When | Text |
 |---|---|
 | Closed to the tray | Still here in the tray. Sharing carries on. Close it from the tray menu. |
-| Start with Windows on | Puddle Jumper will start in the tray when you sign in to Windows. |
-| Start with Windows off | Puddle Jumper will not start by itself any more. |
 | Not the account that set it up | Use the Windows account that set up sharing. |
 | Not set up | Sharing is not set up yet. |
 | Not running | Sharing is not running right now. |

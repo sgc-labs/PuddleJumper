@@ -31,6 +31,9 @@ public partial class SettingsWindow : Window
     /// <summary>True on Windows Home, which never applies a speed limit (issue #93).</summary>
     private readonly bool _home;
 
+    /// <summary>Whether Puddle Jumper started at sign-in as the window opened, or since the last save; null when this copy does not offer it (#95).</summary>
+    private bool? _signIn;
+
     /// <summary>
     /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
     /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
@@ -52,7 +55,8 @@ public partial class SettingsWindow : Window
     /// <param name="current">The settings the proxy uses now.</param>
     /// <param name="speedMbit">The speed limit Windows holds now, in megabits a second (0 for none), or null when it could not be read.</param>
     /// <param name="homeEdition">True on Windows Home, which never applies a speed limit (issue #93): the switch is off, cannot be used, and says why.</param>
-    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false)
+    /// <param name="signIn">Whether Puddle Jumper starts when the person signs in; null when this copy does not offer it (#95).</param>
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false, bool? signIn = null)
     {
         ArgumentNullException.ThrowIfNull(current);
         _settings = current;
@@ -60,6 +64,7 @@ public partial class SettingsWindow : Window
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
         _home = homeEdition;
+        _signIn = signIn;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
@@ -93,6 +98,8 @@ public partial class SettingsWindow : Window
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
         AKeepLogs.IsChecked = _form.KeepLogs;
+        ASignIn.IsChecked = _signIn == true;
+        ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
         ALogsNote.Text = LogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
         ASpeedGuide.Text = SpeedGuideText;
@@ -103,7 +110,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
-        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs })
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs, ASignIn })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
@@ -172,7 +179,30 @@ public partial class SettingsWindow : Window
     /// another way (<c>010</c> for <c>10</c>), saves nothing, so it asks nothing. A number that is not one still asks: Save would refuse it, and the person is leaving it unsaid.
     /// The form is read without a message and without moving the keyboard: closing is not saving.
     /// </summary>
-    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null;
+    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null || SignInChanged;
+
+    /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
+    private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
+
+    /// <summary>Writes the person's Run entry (#95); a test swaps it.</summary>
+    internal Action<bool> WriteSignIn { get; init; } = SignInStart.Write;
+
+    /// <summary>Said when Windows refuses to change the sign-in entry.</summary>
+    internal const string SignInRefused = "Windows would not let Puddle Jumper change that.";
+
+    /// <summary>Saves the sign-in switch, which needs no permission; false (with the reason said) when Windows refused.</summary>
+    private bool SaveSignIn()
+    {
+        bool on = ASignIn.IsChecked == true;
+        try { WriteSignIn(on); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException)
+        {
+            Say(SignInRefused, isProblem: true);
+            return false;
+        }
+        _signIn = on;
+        return true;
+    }
 
     /// <summary>The title bar's X, Alt+F4 and the window menu's Close all come as the window's "close" command: the person is closing it themself.</summary>
     private IntPtr SeeTitleBarClose(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -646,12 +676,13 @@ public partial class SettingsWindow : Window
             _form.DeleteKept = Confirm(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
+        if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmCopy.SaveDisconnects(warning, ConfirmCopy.DoNotSave))) { return; }
+        if (SignInChanged && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first
         if (changes is null)
         {
-            Close();   // nothing differs: nothing to do
+            Close();   // nothing else differs: nothing more to do
             return;
         }
-        if (_form.Warning is { } warning && !Confirm(ConfirmCopy.SaveDisconnects(warning, ConfirmCopy.DoNotSave))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunSave(changes);

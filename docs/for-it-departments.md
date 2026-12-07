@@ -40,7 +40,7 @@ Installing starts no sharing and makes no service, scheduled task, firewall rule
 | Firewall rules | none (tested after set-up) |
 | Scheduled tasks | none |
 
-If a person ticks **Start when I sign in to Windows** in the tray menu, the app writes one value, `PuddleJumper`, in that person's own `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Only the installed copy (`Program Files\PuddleJumper\current`) offers that choice or changes that value; a copy run from anywhere else leaves it alone.
+If a person switches on **Start when I sign in** in Settings, the app writes one value, `PuddleJumper`, in that person's own `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Only the installed copy (`Program Files\PuddleJumper\current`) offers that choice or changes that value; a copy run from anywhere else leaves it alone.
 
 ## The elevated helper
 

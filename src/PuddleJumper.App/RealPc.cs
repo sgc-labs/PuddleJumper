@@ -53,6 +53,9 @@ internal enum RealPcSeam
 
     /// <summary>Which edition of Windows this is, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home cannot hold a speed limit (issue #93).</summary>
     WindowsEdition,
+
+    /// <summary>The person's Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>, #95).</summary>
+    SignInStart,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>

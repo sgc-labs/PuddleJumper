@@ -20,9 +20,6 @@ internal interface ITrayIcon : IDisposable
     /// <summary>Raised when the person clicks the icon.</summary>
     event Action? Clicked;
 
-    /// <summary>Raised just before the menu opens, so what it shows can be brought up to date (and nothing is read while it is shut).</summary>
-    event Action? MenuOpening;
-
     /// <summary>Puts the icon in the tray.</summary>
     void Show();
 
@@ -71,10 +68,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="Control">Starts, pauses or continues the proxy's service.</param>
 /// <param name="Look">What the icon has to be drawn for now.</param>
 /// <param name="MakeIcon">Draws the icon for a level.</param>
-/// <param name="StartsWithWindows">Whether Puddle Jumper starts when the person signs in.</param>
-/// <param name="SetStartsWithWindows">Turns that on or off.</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
-/// <param name="CanStartWithWindows">Whether this copy is the installed one (<see cref="SignInEntry.Owns"/>, #68), so the choice can be offered at all (null: it can).</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 /// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
 internal sealed record TrayParts(
@@ -84,10 +78,7 @@ internal sealed record TrayParts(
     Func<ControlAction, CancellationToken, Task<ControlResult>> Control,
     Func<TrayLook> Look,
     Func<SummaryLevel, TrayLook, System.Drawing.Icon> MakeIcon,
-    Func<bool> StartsWithWindows,
-    Action<bool> SetStartsWithWindows,
     TimeSpan Settle,
-    Func<bool>? CanStartWithWindows = null,
     Func<DateTimeOffset>? Now = null,
     Func<CancellationToken, Task<ControlResult>>? Probe = null)
 {
@@ -97,11 +88,8 @@ internal sealed record TrayParts(
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
 
-    /// <summary>The real parts: the tray library's icon, a dispatcher timer, the proxy's status page and service, Windows' look, the Run key.</summary>
-    /// <param name="startup">The sign-in entry.</param>
-    /// <param name="exePath">The program this copy runs as.</param>
-    /// <param name="ownsSignIn">Whether this copy is the installed one (<see cref="SignInEntry.Owns"/>): any other copy does not offer the sign-in choice (#68).</param>
-    internal static TrayParts Real(StartWithWindows startup, string exePath, bool ownsSignIn) => new(
+    /// <summary>The real parts: the tray library's icon, a dispatcher timer, the proxy's status page and service, Windows' look.</summary>
+    internal static TrayParts Real() => new(
         new ShellTrayIcon(),
         new DispatcherTrayTimer(PollEvery),
         SnowflakeProxy.ReadAsync,
@@ -113,10 +101,7 @@ internal sealed record TrayParts(
         },
         TrayLook.Current,
         TrayIconImage.RenderIcon,
-        startup.IsOn,
-        on => startup.Set(on, exePath),
         TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
-        () => ownsSignIn,   // only the installed copy: another may be deleted afterwards, leaving the entry starting nothing (#68)
         null,
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel));
 }
@@ -147,7 +132,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
             // A right-click again means the menu that was open is gone. If its "closed" was never told to us (IsOpen left true), the entries that waited for it go in now, before this
             // menu opens, so a stale "open" can never keep the first entries for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
-            MenuOpening?.Invoke();
         };
         // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
         _following = BrandTheme.FollowWhile(null, RefreshLook);
@@ -214,9 +198,6 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <inheritdoc />
     public event Action? Clicked;
 
-    /// <inheritdoc />
-    public event Action? MenuOpening;
-
     /// <summary>What a screen reader says after an entry's name: one plain sentence on what choosing it does.</summary>
     internal static string HelpFor(TrayCommand command) => command switch
     {
@@ -227,15 +208,11 @@ internal sealed class ShellTrayIcon : ITrayIcon
         TrayCommand.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
         TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
-        TrayCommand.StartWithWindows => "When ticked, Puddle Jumper starts in the tray when you sign in to Windows.",
         _ => "Closes Puddle Jumper. Sharing carries on as it was.",
     };
 
     /// <summary>The size of the tray menu's text at Windows' default Text size, in points: WPF's own default for a menu.</summary>
     internal const double MenuTextSize = 12;
-
-    /// <summary>True for the one choice that is on or off, which a screen reader must hear as a tick box, not a plain entry.</summary>
-    internal static bool IsSwitch(TrayCommand command) => command == TrayCommand.StartWithWindows;
 
     /// <summary>The menu now set, or null.</summary>
     internal ContextMenu? Menu => _icon.ContextMenu;
@@ -285,17 +262,14 @@ internal sealed class ShellTrayIcon : ITrayIcon
         Apply(items, force: false);
     }
 
-    /// <summary>Puts <paramref name="items"/> in the menu: in place when only a tick changed, as a new menu when the entries did, and, unless <paramref name="force"/>, not at all while the held menu is open.</summary>
+    /// <summary>Puts <paramref name="items"/> in the menu: as a new menu when the entries changed, and, unless <paramref name="force"/>, not at all while the held menu is open.</summary>
     private void Apply(IReadOnlyList<TrayMenuItem> items, bool force)
     {
         if (_icon.ContextMenu is { } shown)
         {
             if (SameEntries(shown, items))
             {
-                // Only a tick changed: it is updated where it stands, so a menu that is open (or about to open) is never swapped.
                 _waiting = null;   // the entries are what is shown again: nothing is left to put in when it closes
-                MenuItem[] entries = [.. shown.Items.OfType<MenuItem>()];
-                for (int i = 0; i < items.Count; i++) { entries[i].IsChecked = items[i].Checked; }
                 return;
             }
             if (shown.IsOpen && !force)
@@ -317,9 +291,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
         TextScale.SetFontSize(menu, MenuTextSize);   // the menu is its own popup, so it does not take the window's size: it follows Windows' Text size itself
         foreach (TrayMenuItem item in items)
         {
-            if (item.Command == TrayCommand.StartWithWindows) { _ = menu.Items.Add(NewSeparator()); }   // the choices about the window and sharing, then the one about Windows, then Close
-            // A tick box must be one for a screen reader too: IsCheckable is what makes WPF report it as a switch with a state.
-            MenuItem entry = new() { Header = item.Text, IsCheckable = IsSwitch(item.Command), IsChecked = item.Checked, Tag = item.Command };
+            if (item.Command == TrayCommand.Exit && menu.Items.Count > 0) { _ = menu.Items.Add(NewSeparator()); }   // the choices about the window and sharing, then Close
+            MenuItem entry = new() { Header = item.Text, Tag = item.Command };
             entry.SetResourceReference(FrameworkElement.StyleProperty, ItemStyle);
             AutomationProperties.SetHelpText(entry, HelpFor(item.Command));
             TrayCommand command = item.Command;

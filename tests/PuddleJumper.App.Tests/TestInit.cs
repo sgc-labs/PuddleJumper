@@ -45,6 +45,8 @@ internal static class TestInit
         MainWindow.TestReadSpeedMbit = () => 0;
         MainWindow.TestCheckTor = () => null;
         RealPc.TestHomeEdition = () => false;
+        SignInStart.TestRead = () => false;
+        SignInStart.TestWrite = _ => { };
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

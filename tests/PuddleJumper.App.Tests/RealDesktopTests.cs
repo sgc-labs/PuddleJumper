@@ -274,12 +274,11 @@ public sealed class RealDesktopTests
         {
             tray.SetMenu(
             [
-                new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open, false),
-                new TrayMenuItem("Pause", TrayCommand.Pause, false),
-                new TrayMenuItem("Settings", TrayCommand.Settings, false),
-                new TrayMenuItem("About", TrayCommand.About, false),
-                new TrayMenuItem("Start with Windows", TrayCommand.StartWithWindows, true),
-                new TrayMenuItem("Close Puddle Jumper", TrayCommand.Exit, false),
+                new TrayMenuItem("Open Puddle Jumper", TrayCommand.Open),
+                new TrayMenuItem("Pause", TrayCommand.Pause),
+                new TrayMenuItem("Settings", TrayCommand.Settings),
+                new TrayMenuItem("About", TrayCommand.About),
+                new TrayMenuItem("Close Puddle Jumper", TrayCommand.Exit),
             ],
             _ => { });
             ContextMenu menu = tray.Menu!;
