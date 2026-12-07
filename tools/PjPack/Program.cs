@@ -104,7 +104,11 @@ public static class Program
             Console.WriteLine(sized
                 ? $"Added {AppsListSize.ValueName} to {PackFacts.MsiName}'s record in Windows' list of apps: Settings > Apps should show its size (issue #49)."
                 : $"{PackFacts.MsiName} already had {AppsListSize.ValueName}.");
-            if (changed || sized) { Console.WriteLine("Sign the MSI after this, never before."); }
+            bool checks = WindowsUpdatesCheck.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
+            Console.WriteLine(checks
+                ? $"Added the Windows updates check to {PackFacts.MsiName}: it stops on a Windows 10 (builds {WindowsUpdatesCheck.FirstBuild} to {WindowsUpdatesCheck.LastBuild}) whose update number is below {WindowsUpdatesCheck.FirstFixedUpdate} and says to install Windows updates (issue #92)."
+                : $"{PackFacts.MsiName} already had the Windows updates check.");
+            if (changed || sized || checks) { Console.WriteLine("Sign the MSI after this, never before."); }
             return null;
         }
         catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)

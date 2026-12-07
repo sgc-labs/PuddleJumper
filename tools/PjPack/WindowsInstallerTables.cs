@@ -43,7 +43,7 @@ public sealed class WindowsInstallerTables : IMsiEditor
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(row);
-        if (row.Length == 0 || !table.All(char.IsAsciiLetterOrDigit) || row.Any(c => c.Column.Length == 0 || !c.Column.All(c1 => char.IsAsciiLetterOrDigit(c1) || c1 == '_'))) { throw new ArgumentException("A table or column name that is not plain."); }
+        if (row.Length == 0 || !Plain(table) || row.Any(c => c.Column.Length == 0 || !c.Column.All(c1 => char.IsAsciiLetterOrDigit(c1) || c1 == '_'))) { throw new ArgumentException("A table or column name that is not plain."); }
         string columns = string.Join(',', row.Select(c => "`" + c.Column + "`")), marks = string.Join(',', row.Select(_ => "?"));
         object? view = null, record = null;
         try
@@ -78,7 +78,7 @@ public sealed class WindowsInstallerTables : IMsiEditor
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(keyColumn);
         ArgumentNullException.ThrowIfNull(key);
-        if (table.Length == 0 || keyColumn.Length == 0 || key.Length == 0 || !table.All(char.IsAsciiLetterOrDigit) || !keyColumn.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') || !key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) { throw new ArgumentException("A table, column or key that is not plain."); }
+        if (table.Length == 0 || keyColumn.Length == 0 || key.Length == 0 || !Plain(table) || !keyColumn.All(c => char.IsAsciiLetterOrDigit(c) || c == '_') || !key.All(c => char.IsAsciiLetterOrDigit(c) || c == '_')) { throw new ArgumentException("A table, column or key that is not plain."); }
         object? view = null;
         try
         {
@@ -99,11 +99,44 @@ public sealed class WindowsInstallerTables : IMsiEditor
     public void Commit() => _ = Call(_database, "Commit");
 
     /// <inheritdoc />
+    public bool HasTable(string table)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        if (!Plain(table)) { throw new ArgumentException("A table name that is not plain."); }
+        return TableIsThere(table);
+    }
+
+    /// <summary>A table's name as these queries take it: letters, digits and underscores (Windows Installer's own tables, such as _Validation, start with one).</summary>
+    private static bool Plain(string table) => table.Length > 0 && table.All(c => char.IsAsciiLetterOrDigit(c) || c == '_');
+
+    /// <inheritdoc />
+    public void CreateTable(string table, string columns)
+    {
+        ArgumentNullException.ThrowIfNull(table);
+        ArgumentNullException.ThrowIfNull(columns);
+        if (table.Length == 0 || !table.All(char.IsAsciiLetterOrDigit) || columns.Length == 0 || columns.Any(char.IsControl)) { throw new ArgumentException("A table name or columns that are not plain."); }
+        object? view = null;
+        try
+        {
+            view = Call(_database, "OpenView", $"CREATE TABLE `{table}` ({columns})");
+            _ = Call(view, "Execute");
+        }
+        finally
+        {
+            if (view is not null)
+            {
+                _ = Call(view, "Close");
+                _ = Marshal.FinalReleaseComObject(view);
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public IReadOnlyList<string[]> Rows(string table, params string[] columns)
     {
         ArgumentNullException.ThrowIfNull(table);
         ArgumentNullException.ThrowIfNull(columns);
-        if (!table.All(char.IsAsciiLetterOrDigit) || columns.Any(c => !c.All(c1 => char.IsAsciiLetterOrDigit(c1) || c1 == '_'))) { throw new ArgumentException("A table or column name that is not plain."); }
+        if (!Plain(table) || columns.Any(c => !c.All(c1 => char.IsAsciiLetterOrDigit(c1) || c1 == '_'))) { throw new ArgumentException("A table or column name that is not plain."); }
         string list = columns.Length == 0 ? "*" : string.Join(',', columns.Select(c => "`" + c + "`"));
         object? view = null;
         bool executed = false;

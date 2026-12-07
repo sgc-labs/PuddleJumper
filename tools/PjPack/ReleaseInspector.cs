@@ -186,6 +186,14 @@ public static class ReleaseInspector
             report.Add($"Windows' list of apps shows a size: {AppsListSize.ValueName} = {AppsListSize.Kilobytes(msi)} KB (the installed files), written with the rest of the record in {AppsListSize.Component}.");
         }
 
+        // The refusal of a Windows 10 missing its updates (issue #92), where the app would close at start: the search and launch condition PjPack adds after vpk.
+        IReadOnlyList<string> updates = WindowsUpdatesCheck.Problems(msi);
+        problems.AddRange(updates);
+        if (updates.Count == 0)
+        {
+            report.Add($"The installer stops on a Windows 10 (builds {WindowsUpdatesCheck.FirstBuild} to {WindowsUpdatesCheck.LastBuild}, read from the registry) whose update number is below {WindowsUpdatesCheck.FirstFixedUpdate}, in its pages and in a silent install, and says: {WindowsUpdatesCheck.Message}");
+        }
+
         // Puddle Jumper's own look in the installer's pages (issue #26), instead of Windows Installer's grey ones.
         IReadOnlyList<string> look = InstallerArt.Problems(msi, art);
         problems.AddRange(look);

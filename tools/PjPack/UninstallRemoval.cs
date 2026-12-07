@@ -15,6 +15,12 @@ public interface IMsiEditor : IMsiTables
 
     /// <summary>Writes every change made since the MSI was opened.</summary>
     void Commit();
+
+    /// <summary>Whether the MSI has this table, with rows or without (a table it does not have reads as no rows, so <see cref="IMsiTables.Rows"/> cannot tell).</summary>
+    bool HasTable(string table);
+
+    /// <summary>Makes a table the MSI does not have: its columns and primary key as Windows Installer's CREATE TABLE takes them (only PjPack's own definitions are passed).</summary>
+    void CreateTable(string table, string columns);
 }
 
 /// <summary>

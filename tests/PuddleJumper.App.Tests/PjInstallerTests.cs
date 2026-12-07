@@ -487,6 +487,7 @@ internal sealed class FakeMsi : IMsiEditor
         FakeMsi msi = AsVpkMakesIt(version);
         _ = UninstallRemoval.Apply(msi);
         _ = AppsListSize.Apply(msi);
+        _ = WindowsUpdatesCheck.Apply(msi);
         msi.Commits = 0;
         return msi;
     }
@@ -558,6 +559,20 @@ internal sealed class FakeMsi : IMsiEditor
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
         }
         msi.Add("InstallExecuteSequence", ("Action", "RemoveExistingProducts"), ("Condition", string.Empty), ("Sequence", "1401"));
+        // the start of both sequences and the one launch condition, as the 0.9.95 MSI has them (read on 7 Dec 2026): AppSearch only in the pages' sequence, and no AppSearch, Signature or DrLocator table
+        foreach ((string action, string condition, string number) in new[]
+        {
+            ("FindRelatedProducts", "", "25"), ("RustSetLocaleStrings", "", "47"), ("RustEarlyBootstrap", "NOT REMOVE AND RustRuntimeDependencies", "48"), ("PrepareDlg", "", "49"), ("AppSearch", "", "50"), ("LaunchConditions", "", "100"),
+        })
+        {
+            msi.Add("InstallUISequence", ("Action", action), ("Condition", condition), ("Sequence", number));
+        }
+        msi.Add("InstallExecuteSequence", ("Action", "FindRelatedProducts"), ("Condition", string.Empty), ("Sequence", "25"));
+        msi.Add("InstallExecuteSequence", ("Action", "LaunchConditions"), ("Condition", string.Empty), ("Sequence", "100"));
+        msi.Add("LaunchCondition", ("Condition", "NOT WIX_DOWNGRADE_DETECTED"), ("Description", "A newer version of [ProductName] is already installed."));
+        // the MSI's _Validation table, which describes only the tables it has (two of the LaunchCondition table's rows stand for all of them)
+        msi.Add("_Validation", ("Table", "LaunchCondition"), ("Column", "Description"), ("Nullable", "N"), ("Category", "Formatted"), ("Description", "Localizable text to display when condition fails and install must abort."));
+        msi.Add("_Validation", ("Table", "LaunchCondition"), ("Column", "Condition"), ("Nullable", "N"), ("Category", "Condition"), ("Description", "Expression which must evaluate to TRUE in order for install to commence."));
         foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
         {
             msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", string.Empty), ("Sequence", number));
@@ -569,6 +584,13 @@ internal sealed class FakeMsi : IMsiEditor
     {
         if (!_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)) { _tables[table] = rows = []; }
         rows.Add(row.ToDictionary(c => c.Column, c => c.Value, StringComparer.Ordinal));
+        return this;
+    }
+
+    /// <summary>Takes a whole table out, as an MSI that never had it.</summary>
+    public FakeMsi WithoutTable(string table)
+    {
+        _ = _tables.Remove(table);
         return this;
     }
 
@@ -598,15 +620,33 @@ internal sealed class FakeMsi : IMsiEditor
             ? [.. rows.Select(r => columns.Select(c => r.GetValueOrDefault(c, string.Empty)).ToArray())]
             : [];
 
+    /// <summary>The primary key of each table PjPack adds to whose key is not its first column alone (as Windows Installer's schema has them).</summary>
+    private static readonly Dictionary<string, string[]> Keys = new(StringComparer.Ordinal)
+    {
+        ["_Validation"] = ["Table", "Column"], ["AppSearch"] = ["Property", "Signature_"],
+    };
+
     public void Insert(string table, params (string Column, object Value)[] row)
     {
         Dictionary<string, string> made = row.ToDictionary(c => c.Column, c => Convert.ToString(c.Value, System.Globalization.CultureInfo.InvariantCulture)!, StringComparer.Ordinal);
-        string key = row[0].Column;   // each table PjPack adds to (CustomAction, InstallExecuteSequence, Registry) has its first column as its key
-        if (_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows) && rows.Any(r => r.GetValueOrDefault(key) == made[key]))
+        string[] key = Keys.GetValueOrDefault(table) ?? [row[0].Column];   // the others PjPack adds to (CustomAction, the sequences, Registry, RegLocator, LaunchCondition) are keyed by their first column
+        if (!_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)) { throw new InvalidOperationException($"The MSI has no {table} table."); }   // as Windows Installer refuses a row for a table that is not there
+        if (rows.Any(r => key.All(k => r.GetValueOrDefault(k, string.Empty) == made.GetValueOrDefault(k, string.Empty))))
         {
             throw new InvalidOperationException("A row with that key is already there.");   // as Windows Installer's own table refuses a second row with the same key
         }
         _ = Add(table, [.. row.Select(c => (c.Column, made[c.Column]))]);
+    }
+
+    /// <summary>The tables made by <see cref="CreateTable"/>, with the columns they were made with.</summary>
+    public Dictionary<string, string> Created { get; } = new(StringComparer.Ordinal);
+
+    public bool HasTable(string table) => _tables.ContainsKey(table);
+
+    public void CreateTable(string table, string columns)
+    {
+        if (!_tables.TryAdd(table, [])) { throw new InvalidOperationException($"The MSI already has a {table} table."); }
+        Created[table] = columns;
     }
 
     public void Delete(string table, string keyColumn, string key)
