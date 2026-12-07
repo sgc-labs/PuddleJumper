@@ -3,7 +3,8 @@
 # Invoke-VirusTotal.ps1 - the release's antivirus check on VirusTotal (issue #3): each file is looked up by its SHA-256, uploaded only if VirusTotal does
 # not have it, waited for until its analysis is "completed", and every engine that flags it is listed. With -Comment, each file's page gets one comment
 # saying what the file is and where it comes from (not again if it already has that comment). With -Rescan, a file VirusTotal already has is scanned again
-# (its Reanalyse), so the verdicts are today's: use it for a release, and after an antivirus company has answered a false-positive report.
+# (its Reanalyse), so the verdicts are today's: use it for a release, and after an antivirus company has answered a false-positive report. The free
+# API's rescans can wait in VirusTotal's queue for hours: one still waiting after -WaitMinutes shows the file's last scan, and the Scanned column says when.
 # Only release files: an upload is shared with the security companies, so test builds stay off VirusTotal.
 # VirusTotal does not remove detections: each company is asked itself (contacts: https://docs.virustotal.com/docs/contributors).
 # The API key is read from the user environment variable VT_API_KEY and is never printed or written anywhere. Set it once, in PowerShell 7:
@@ -90,17 +91,23 @@ try {
             else { Write-Host "$($f.Name): VirusTotal has it" }
         }
         else { $analysis = Send-File $f; Write-Host "$($f.Name): uploaded ($([Math]::Round($f.Length / 1MB, 1)) MB)" }
-        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis }
+        [pscustomobject]@{ File = $f; Sha = $sha; Analysis = $analysis; Known = [bool]$known }
     }
 
+    # An upload must finish: there is no earlier scan to show. A rescan may not (the free API's reanalyses can wait in the queue for hours):
+    # then the file's last finished scan is shown, with its date.
     $deadline = (Get-Date).AddMinutes($WaitMinutes)
     foreach ($w in @($work | Where-Object Analysis)) {
         do {
             $a = Invoke-Vt GET "$api/analyses/$($w.Analysis)"
             $status = $a.data.attributes.status
-            if ($status -ne 'completed' -and (Get-Date) -gt $deadline) { throw "The analysis of $($w.File.Name) was still '$status' after $WaitMinutes minutes." }
+            if ($status -ne 'completed' -and (Get-Date) -gt $deadline) {
+                if (-not $w.Known) { throw "The analysis of $($w.File.Name) was still '$status' after $WaitMinutes minutes." }
+                Write-Host "$($w.File.Name): the new scan is still '$status'; its last scan is shown" -ForegroundColor Yellow
+                break
+            }
         } while ($status -ne 'completed')
-        Write-Host "$($w.File.Name): analysed"
+        if ($status -eq 'completed') { Write-Host "$($w.File.Name): analysed" }
     }
 
     $flagged = $false
@@ -111,7 +118,8 @@ try {
         $engines = @($attr.last_analysis_results.PSObject.Properties).Count
         $by = ''
         if ($flags.Count -gt 0) { $by = $flags -join '; ' }
-        "| ``$($w.File.Name)`` | $($flags.Count) of $engines | $by | [report](https://www.virustotal.com/gui/file/$($w.Sha)) |"
+        $scanned = [DateTimeOffset]::FromUnixTimeSeconds([long]$attr.last_analysis_date).UtcDateTime.ToString('d MMM yyyy HH:mm') + ' UTC'
+        "| ``$($w.File.Name)`` | $($flags.Count) of $engines | $by | $scanned | [report](https://www.virustotal.com/gui/file/$($w.Sha)) |"
         if ($Comment) {
             $part = 'The installer of'
             if ($w.File.Extension -ne '.msi') { $role = $roles[$w.File.Name]; if (-not $role) { $role = 'a program' }; $part = "$($w.File.Name): $role, part of" }
@@ -126,7 +134,7 @@ try {
             }
         }
     }
-    $report = @("VirusTotal, $((Get-Date).ToString('d MMM yyyy'))", '', '| File | Flagged | By | |', '|---|---|---|---|') + $rows
+    $report = @("VirusTotal, $((Get-Date).ToString('d MMM yyyy'))", '', '| File | Flagged | By | Scanned | |', '|---|---|---|---|---|') + $rows
     $report | ForEach-Object { Write-Host $_ }
     if ($Out) { [IO.File]::WriteAllText([IO.Path]::GetFullPath($Out), (($report -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false)) }
     if ($flagged) { exit 2 }
