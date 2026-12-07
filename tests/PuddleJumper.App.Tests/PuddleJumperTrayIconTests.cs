@@ -155,6 +155,36 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
+    public void ThePausedRingReadsAsASolidDarkLineOnTheWhiteDiscAtEverySize() => Sta.Run(() =>
+    {
+        // #103: a thin #8A8A8A ring (3.4 to 1 on white, lightened further by smoothing) was a faint blur on a light taskbar, where the disc does not stand out
+        Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 6, "the ring's colour is over 6 to 1 on the disc");
+        foreach (int size in Sizes)
+        {
+            foreach (bool light in Bools)
+            {
+                Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Paused, Look(size, light)));
+                int strong = 0;
+                double best = 1;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        if (DistanceToBadge(x, y, size) > 4.4) { continue; }   // on the disc
+                        Color c = pixels[(y * size) + x];
+                        if (c.A != 255) { continue; }
+                        double ratio = Looks.Ratio(c, Colors.White);
+                        if (ratio >= 3) { strong++; }
+                        best = Math.Max(best, ratio);
+                    }
+                }
+                Assert.True(best >= 4.5, $"{size} px, light {light}: the ring's darkest pixel is only {best:0.0} to 1 on white");
+                Assert.True(strong >= 10 * size * size / 256, $"{size} px, light {light}: only {strong} pixels of the ring are 3 to 1 or more on white");
+            }
+        }
+    });
+
+    [Fact]
     public void TheDiscIsWhiteAroundTheBadgeAndClearBeyondIt() => Sta.Run(() =>
     {
         Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(16)));

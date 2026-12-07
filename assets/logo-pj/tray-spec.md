@@ -17,7 +17,7 @@ The bottom-right corner holds no mark pixel, so the health badge sits there with
 | Craft canopy (`C`) | `#24405E` | `#338CED` (`B`) | 9.7:1 against the light body; 3.9:1 against the dark body |
 | Engine glow (`E`) | `#E76624` | same | 4.9:1 / 2.99:1 |
 | Health badge, working (filled circle) | `#2E9E5B` | same | drawn on the badge's white disc, so it does not depend on the taskbar |
-| Health badge, paused (ring) | `#8A8A8A` | same | as above |
+| Health badge, paused (ring) | `#5F5F5F` | same | as above; 6.4:1 on the disc, and the ring 1.6 wide on the 16 grid, so it reads on a light taskbar (#103) |
 | Health badge, warning (triangle) | `#E09A10` | same | as above |
 | Health badge, problem (diamond) | `#D03B3B` | same | as above |
 
@@ -31,7 +31,7 @@ To tell which taskbar you are on, read `HKCU\Software\Microsoft\Windows\CurrentV
 
 Use the exact pixel maps below at 16, 20 and 24 px (100%, 125% and 150% scaling): one 1 x 1 rectangle per character with `SmoothingMode None`. At other sizes scale the nearest map with nearest-neighbour sampling rather than drawing the vector: the vector's thin ring and narrow gap do not survive a small rasterisation. In high contrast use `mark-mono-N.svg` (`src\map-mono-N.txt`, drawn by hand): the ring and the craft in one colour, no surface. The craft is its tray drawing's outline with the engine glow left out, so nothing trails behind it, and the canopy cut out, so the body reads as a craft with a canopy rather than a plain solid shape. At 16 each wing is a pixel shorter, so the gap stays three, and only the canopy's two pixels on the diagonal are cut out, so the nose stays joined to the body. The ring is its own drawing, not the tray ring's outline: a thin flat oval, a one-pixel wall stepping edge to edge round a slot one or two pixels wide, smaller than the tray ring and tucked into the bottom-left corner, so a clearly wider gap lies between ring and craft: three clear pixels at 16, five at 20 and seven at 24, against two, three and four in the colour drawings (`Test-MonoGap` and `Test-Gap` in `build-maps.ps1` print them).
 
-**Health badge (drawn by the shared tray painter, `TrayIconPainter` in `lib/sgc-shared`).** After the mark's pixels it draws a white disc of radius 4.4 centred at (12, 12) on the 16 grid (multiply by px / 16), smooth-edged, and on it a shape of radius 3.1 in the level's colour: a filled circle for working (`#2E9E5B`), a ring for paused (`#8A8A8A`), a triangle for a warning (`#E09A10`) and a diamond for a problem (`#D03B3B`). In high contrast the disc is the system's window colour and the shape its text colour.
+**Health badge (drawn by the shared tray painter, `TrayIconPainter` in `lib/sgc-shared`).** After the mark's pixels it draws a white disc of radius 4.4 centred at (12, 12) on the 16 grid (multiply by px / 16), smooth-edged, and on it a shape of radius 3.1 in the level's colour: a filled circle for working (`#2E9E5B`), a ring 1.6 wide for paused (`#5F5F5F`), a triangle for a warning (`#E09A10`) and a diamond for a problem (`#D03B3B`). In high contrast the disc is the system's window colour and the shape its text colour.
 
 **What the badge's disc covers.** Nothing. Checked by 8 x 8 supersampling of every pixel of the maps against the r 4.4 x s disc at (12 s, 12 s) (`Test-Cut` in `gen-lib.ps1`, run by `build-maps.ps1`); the app's test `TheBadgeNeverTouchesAPixelOfTheMarkAtAnySize` holds the same line in the maps the program carries:
 

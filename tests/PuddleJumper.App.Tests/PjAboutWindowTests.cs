@@ -584,7 +584,7 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         (IntPtr Window, int Attribute, int Value, int Result)[] mine = [.. set.Where(s => s.Window == handle)];
-        Assert.Equal(4, mine.Length);                       // dark mode, caption, text and border
+        Assert.Equal(5, mine.Length);                       // dark mode, caption, text and border, and no small icon or title drawn (#104)
         Assert.All(mine, s => Assert.Equal(0, s.Result));   // what Windows answered: S_OK for each, so the numbers are attributes it knows
         w.Close();
     });
