@@ -115,6 +115,7 @@ public sealed class PjQuotedSentencesTests
         ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
         {
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
+            ["Puddle Jumper needs the latest Windows updates"] = "the installer's words, not the app's (PjPack's WindowsUpdatesCheck.Message, checked below)",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
             ["What the MSI does"] = "a section of the packaging page",
             ["the proxy"] = "a word the app does not say",
@@ -298,6 +299,7 @@ public sealed class PjQuotedSentencesTests
         Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
         Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
         Assert.Contains(NotTheApps["docs/release-puddle-jumper.md"].Keys.Single(k => k.StartsWith("Early", StringComparison.Ordinal)), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
+        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), PjPack.WindowsUpdatesCheck.Message, StringComparison.Ordinal);   // the installer still says it (#92)
     }
 
     [Fact]
