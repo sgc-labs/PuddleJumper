@@ -17,10 +17,11 @@ public sealed class SnowflakeSourcesPinTests
     public void ThePinnedProgramWasBuiltFromTheseSources()
     {
         string folder = Path.Combine(RepoRoot.Path, "snowflake");
-        string pinned = File.ReadAllText(Path.Combine(folder, "SOURCES.sha256")).Trim();
-        string now = SourcesSha256(Path.Combine(folder, "host")) + "  host";
+        string pinned = File.ReadAllText(Path.Combine(folder, "SOURCES.sha256")).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
+        // the program's own sources, and the generator of its version information (#99)
+        string now = SourcesSha256(Path.Combine(folder, "host")) + "  host\n" + SourcesSha256(Path.Combine(folder, "verinfo")) + "  verinfo";
         Assert.True(pinned == now,
-            "snowflake\\host changed after sgc-snowflake.exe was pinned. Run snowflake\\build.ps1 -Update, then commit " +
+            "snowflake\\host or snowflake\\verinfo changed after sgc-snowflake.exe was pinned. Run snowflake\\build.ps1 -Update, then commit " +
             "snowflake\\SHA256SUMS and snowflake\\SOURCES.sha256, and put the new hash in SnowflakeOperations.PinnedExeSha256 " +
             $"and in the tests that name it. Pinned: {pinned}. Now: {now}.");
     }

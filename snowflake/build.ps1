@@ -16,15 +16,20 @@
 # - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
 #   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
 #   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
+# - Version information (issue #99): before each build, the generator in snowflake\verinfo (its
+#   own module, pinned the same way) writes host\rsrc_windows_amd64.syso, which go build links
+#   in; the script deletes it afterwards. The version is the program's own: the Snowflake
+#   version in host\go.mod, then hostVersion from host.go. The exe must then say "Puddle Jumper
+#   sharing".
 # - Writes snowflake\sgc-snowflake.exe and snowflake\THIRD-PARTY-NOTICES.txt (the licence
 #   and notice files of Go and of every module in the exe, as `go version -m` lists them),
 #   which ship together and are not tracked: the notices quote the modules' copyright lines
 #   word for word, e-mail addresses included, which the repository's personal-data check
 #   refuses. SHA256SUMS pins both files' hashes instead. With -Update, or when one is
 #   missing, it writes snowflake\SHA256SUMS, snowflake\LICENSE-snowflake.txt (the Tor
-#   Project's licence for the proxy library) and snowflake\SOURCES.sha256 (one hash of the
-#   sources the exe is built from, which a unit test compares with the sources in the
-#   repository, #75); otherwise all three must match what is there.
+#   Project's licence for the proxy library) and snowflake\SOURCES.sha256 (hashes of the
+#   sources the exe is built from, one for host and one for verinfo, which a unit test
+#   compares with the sources in the repository, #75); otherwise all three must match what is there.
 #   -Check never writes them: a missing one fails the run before anything is downloaded or
 #   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
 #   cannot be used with -Update. Runs go vet and the unit tests unless -NoTest.
@@ -64,6 +69,8 @@ $SnowflakeModule = 'gitlab.torproject.org/tpo/anti-censorship/pluggable-transpor
 $here = $PSScriptRoot
 $repo = [IO.Path]::GetFullPath((Join-Path $here '..'))
 $hostDir = Join-Path $here 'host'
+$verinfoDir = Join-Path $here 'verinfo'
+$sysoPath = Join-Path $hostDir 'rsrc_windows_amd64.syso'
 $work = Join-Path $repo '.build\snowflake'
 $sumsPath = Join-Path $here 'SHA256SUMS'
 $noticesPath = Join-Path $here 'THIRD-PARTY-NOTICES.txt'
@@ -160,8 +167,8 @@ function Restore-Env {
     foreach ($k in @($saved.Keys)) { [Environment]::SetEnvironmentVariable($k, $saved[$k], 'Process') }
 }
 
-function Invoke-Go([string]$Go, [string[]]$GoArgs) {
-    Push-Location -LiteralPath $hostDir
+function Invoke-Go([string]$Go, [string[]]$GoArgs, [string]$Dir = $hostDir) {
+    Push-Location -LiteralPath $Dir
     try {
         & $Go @GoArgs | Out-Host
         if ($LASTEXITCODE -ne 0) { throw "go $($GoArgs -join ' ') failed (exit $LASTEXITCODE)." }
@@ -175,6 +182,8 @@ function Invoke-Build([string]$Go, [int]$N) {
     Set-BuildEnv $dir
     $out = Join-Path $dir $ExeName
     Write-Host "Build $N (empty caches in $dir)..."
+    if (Test-Path -LiteralPath $sysoPath) { Remove-Item -LiteralPath $sysoPath -Force }
+    Invoke-Go $Go @('run', '.', '-host', $hostDir) $verinfoDir
     Invoke-Go $Go @('build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w -buildid=', '-o', $out, '.')
     $out
 }
@@ -279,6 +288,11 @@ try {
     Write-Host "Build 1: $ha ($la bytes)"
     Write-Host "Build 2: $hb ($lb bytes)"
     if ($ha -cne $hb -or $la -ne $lb) { throw 'The two builds differ: the build is not reproducible. Nothing was written.' }
+    $vi = [Diagnostics.FileVersionInfo]::GetVersionInfo($a)
+    if ($vi.FileDescription -cne 'Puddle Jumper sharing' -or $vi.CompanyName -cne 'SGC Labs' -or $vi.OriginalFilename -cne $ExeName -or $vi.FileVersion -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+        throw "The exe's version information is missing or wrong ('$($vi.FileDescription)', '$($vi.CompanyName)', '$($vi.FileVersion)'). Nothing was written."
+    }
+    Write-Host "Version information: $($vi.FileDescription), $($vi.FileVersion)"
 
     if (-not $NoTest) {
         Set-BuildEnv (Join-Path $work 'run1')
@@ -287,6 +301,8 @@ try {
         Write-Host 'go vet and the unit tests...'
         Invoke-Go $go @('vet', './...')
         Invoke-Go $go @('test', '-count=1', './...')
+        Invoke-Go $go @('vet', '.') $verinfoDir
+        Invoke-Go $go @('test', '-count=1', '.') $verinfoDir
     }
 
     Set-BuildEnv (Join-Path $work 'run1')
@@ -297,10 +313,11 @@ try {
     Write-Host "Notices: $hn ($($noticesBytes.Length) bytes)"
     Set-PinnedText $sumsPath "$ha  $ExeName`n$hn  THIRD-PARTY-NOTICES.txt`n" "The build's SHA-256s ($ha, $hn)"
     Set-PinnedText $licencePath $n.Licence "The proxy library's licence"
-    Set-PinnedText $sourcesPath "$(Get-SourcesSha256 $hostDir)  host`n" "The hash of the sources in snowflake\host"
+    Set-PinnedText $sourcesPath "$(Get-SourcesSha256 $hostDir)  host`n$(Get-SourcesSha256 $verinfoDir)  verinfo`n" "The hashes of the sources in snowflake\host and snowflake\verinfo"
     [IO.File]::WriteAllBytes($noticesPath, $noticesBytes)
     Copy-Item -LiteralPath $a -Destination (Join-Path $here $ExeName) -Force
     Write-Host "Wrote snowflake\$ExeName ($la bytes) and snowflake\THIRD-PARTY-NOTICES.txt."
 } finally {
+    if (Test-Path -LiteralPath $sysoPath) { Remove-Item -LiteralPath $sysoPath -Force }
     Restore-Env
 }

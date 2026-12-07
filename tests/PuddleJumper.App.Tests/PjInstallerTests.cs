@@ -275,13 +275,40 @@ public sealed class PjPackPlanTests : IDisposable
         {
             string path = Path.Combine(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            File.WriteAllText(path, "stand-in for " + file);
+            // a program stands in as a copy of the app's own build, which has our version information (#99)
+            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path); }
+            else { File.WriteAllText(path, "stand-in for " + file); }
         }
         return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "staging"), Repo.Root);
     }
 
     [Fact]
     public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead() => Assert.Empty(PackPlan.Problems(Request()));
+
+    [Theory]
+    [InlineData(@"snowflake\sgc-snowflake.exe")]
+    [InlineData(PackFacts.HelperProgram)]
+    [InlineData("extra.exe")]
+    public void AProgramWithoutOurVersionInformationIsNotPacked(string file)
+    {
+        PackRequest request = Request("no-version-" + Path.GetFileNameWithoutExtension(file));
+        File.WriteAllText(Path.Combine(request.PublishDir, file), "a program with no version information");
+        Assert.Equal($"{file} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).", Assert.Single(PackPlan.Problems(request)));
+
+        File.Copy(Path.Combine(Path.GetDirectoryName(typeof(PjPackPlanTests).Assembly.Location)!, "xunit.core.dll"), Path.Combine(request.PublishDir, file), overwrite: true);   // someone else's version information
+        Assert.Single(PackPlan.Problems(request));
+    }
+
+    [Fact]
+    public void TheBuiltSharingProgramHasOurVersionInformation()
+    {
+        string exe = Repo.File("snowflake/sgc-snowflake.exe");
+        if (!File.Exists(exe)) { return; }   // built by snowflake\build.ps1, which checks the same; not tracked
+        Assert.True(PackPlan.HasOurVersionInfo(exe));
+        FileVersionInfo info = FileVersionInfo.GetVersionInfo(exe);
+        Assert.Equal("Puddle Jumper sharing", info.FileDescription);
+        Assert.Equal("sgc-snowflake.exe", info.OriginalFilename);
+    }
 
     [Theory]
     [InlineData("0.9.0", true)]

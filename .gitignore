@@ -72,6 +72,9 @@ obj/
 /snowflake/*
 !/snowflake/host/
 !/snowflake/host/**
+# the version-information generator (issue #99); the object it writes into host is deleted after each build
+!/snowflake/verinfo/
+!/snowflake/verinfo/**
 !/snowflake/build.ps1
 # the soak harness's launcher (issue #10); its results go wherever -Out says, never here
 !/snowflake/soak.ps1
@@ -81,6 +84,8 @@ obj/
 # a plain `go build` or `go test -c` in the source folder leaves programs there: never tracked
 /snowflake/host/*.exe
 /snowflake/host/*.test
+/snowflake/host/*.syso
+/snowflake/verinfo/*.exe
 
 !/.githooks/
 /.githooks/*

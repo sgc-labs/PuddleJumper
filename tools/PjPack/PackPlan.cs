@@ -164,6 +164,10 @@ public static partial class PackPlan
             string name = Path.GetFileName(entry), relative = Path.GetRelativePath(request.PublishDir, entry);
             if (new FileInfo(entry).Attributes.HasFlag(FileAttributes.ReparsePoint)) { problems.Add($"{relative} is a link: an installed layout holds no links."); }
             else if (HasForbiddenName(name)) { problems.Add($"{relative} must not be in the layout (symbols, scripts and the installer's own programs are never shipped)."); }
+            else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !HasOurVersionInfo(entry))
+            {
+                problems.Add($"{relative} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).");
+            }
         }
         string app = Path.Combine(request.PublishDir, PackFacts.MainExe);
         if (File.Exists(app) && FileVersionOf(app) is { } built && !BuiltAs(built, request.Version))
@@ -254,4 +258,12 @@ public static partial class PackPlan
         built == version || (built.StartsWith(version, StringComparison.Ordinal) && built.Length > version.Length && built[version.Length] is '.' or '+' or '-');
 
     private static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
+
+    /// <summary>Whether a shipped program says who made it, what it is and its version, as Properties and Task Manager show them (#99).</summary>
+    public static bool HasOurVersionInfo(string path)
+    {
+        FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);
+        return info.CompanyName == PackFacts.Authors && info.ProductName == PackFacts.Title
+            && !string.IsNullOrWhiteSpace(info.FileDescription) && !string.IsNullOrWhiteSpace(info.FileVersion);
+    }
 }

@@ -26,6 +26,14 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
+  # the generator of the proxy program's version information (issue #99): a build tool, nothing of it is in the program
+  - package-ecosystem: "gomod"
+    directory: "/snowflake/verinfo"
+    schedule:
+      interval: "monthly"
+    groups:
+      verinfo-modules:
+        patterns: ["*"]
   # the proxy host's Go modules (the Snowflake proxy, issue #38)
   - package-ecosystem: "gomod"
     directory: "/snowflake/host"
