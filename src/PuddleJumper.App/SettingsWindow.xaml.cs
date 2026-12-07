@@ -589,7 +589,7 @@ public partial class SettingsWindow : Window
     internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairText = "An update of Snowflake was cut short, so sharing cannot start until it is finished.";
+    internal const string SharingRepairText = MainWindow.SharingRepairLine + " Update Snowflake finishes it.";
 
     /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
     private void ShowSharingUpdate(SharingProgramState state)

@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 // needs on show and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
-    private static readonly string[] UpdateFacts = ["under a minute", "reconnects", "paused, it runs for up to 30 seconds before it is paused again", "Windows asks for your permission next"];
+    private static readonly string[] UpdateFacts = ["under a minute", "reconnects", "Paused sharing runs for up to 30 seconds, then pauses again", "Windows asks for your permission next"];
 
     private static string AccessName(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
@@ -271,7 +271,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("under a minute", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
         Assert.Contains("reconnects", copy.Line, StringComparison.Ordinal);
         Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);
-        Assert.Contains("paused again", copy.Line, StringComparison.Ordinal);
+        Assert.Contains("pauses again", copy.Line, StringComparison.Ordinal);
         Assert.Empty(p.HelperRuns);
         Assert.True(w.AUpdateNow.IsEnabled && w.ASave.IsEnabled);
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);   // still offered

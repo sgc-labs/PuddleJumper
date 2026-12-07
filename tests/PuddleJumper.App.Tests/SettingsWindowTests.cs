@@ -852,7 +852,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment and starts again", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Contains("disconnected", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("If sharing is paused, it runs for up to 30 seconds before it is paused again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
+        Assert.Contains("Paused sharing runs for up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();

@@ -9,7 +9,7 @@
 Tor Project's volunteer network: while it is running, people in countries that block the open internet can connect to the Tor
 network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-**Is it safe for me?** Nobody browses from your internet address. Your PC passes on encrypted traffic to the Tor Project's Snowflake bridge and nowhere else, so the sites people visit see a Tor address, not yours. Puddle Jumper cannot see what they do, and they cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake volunteer, your internet address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's).
+**Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. Puddle Jumper cannot see what they do, and they cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's).
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical set-up. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
@@ -19,23 +19,23 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-Get the installer, `PuddleJumper-<version>-win.msi`, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for Windows 11 or Windows 10 (64-bit). On Windows 10, install the latest Windows updates first: without them Puddle Jumper cannot start, so the installer says so and stops ([#92](https://github.com/sgc-labs/PuddleJumper/issues/92)). Windows 10 has so far been tried only in a virtual machine ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)). On Windows Home the speed limit is not available ([#93](https://github.com/sgc-labs/PuddleJumper/issues/93)); Windows Home has so far been tried only in a virtual machine. Windows in S mode runs only apps from the Microsoft Store, so Puddle Jumper cannot run there.
+Get the installer (a `.msi` file) from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows 11 and Windows 10. On Windows 10, install the latest Windows updates first, or the installer stops ([#92](https://github.com/sgc-labs/PuddleJumper/issues/92)). Windows Home has no speed limit ([#93](https://github.com/sgc-labs/PuddleJumper/issues/93)), and Windows in S mode cannot run it. Windows 10 and Windows Home have so far been tried only in virtual machines ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)).
 
 1. Download the `.msi` file and open it.
-2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. With Smart App Control on, Windows does not offer that.
+2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. With Smart App Control on, Windows does not offer that, and this version cannot be installed.
 3. When it is installed, open Puddle Jumper and press **Set up**.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons** (Windows 10: **Select which icons appear on the taskbar**).
 
-To remove it, use Settings > Apps.
+To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Settings > Apps.
 
 For IT departments: silent install and removal commands, exit codes and what is installed are in [Puddle Jumper for IT departments](docs/for-it-departments.md).
 
 ## What it does
 
-- **One button to set it up.** Press **Set up**; Windows asks for your permission. Its window and tray run with your normal rights; only its helper gets administrator rights, after you say yes.
+- **One button to set it up.** Press **Set up**, then say yes when Windows asks for your permission.
 - **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery.
-- **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It runs with few rights on
+- **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. The sharing program runs with few rights on
   your PC.
 - **One button to remove it**, with everything it set up.
 
