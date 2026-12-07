@@ -194,7 +194,7 @@ public sealed class AppShellTests
         Assert.False(rig.Window.Close());            // not closed: cancelled
         Assert.False(rig.Window.IsVisible);          // hidden
         Assert.Equal([AppShell.ClosedToTrayNote], rig.Tray.Said);
-        Assert.Equal("Still here, by the clock or under ^. Sharing carries on. Right-click it to close.", AppShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
+        Assert.Equal("Still here, by the clock or under ^. Sharing isn't affected. Right-click it to close.", AppShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
         Assert.Contains("Right-click it to close", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // a beginner is told once how to quit, and never again
         Assert.Contains("by the clock or under ^", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // and where the icon is: Windows 11 starts a new one hidden under ^ (#86)
         Assert.DoesNotContain("tray", AppShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);   // a word a beginner may not know
