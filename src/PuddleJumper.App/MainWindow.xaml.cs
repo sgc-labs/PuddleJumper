@@ -695,7 +695,7 @@ public partial class MainWindow : Window
     };
 
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
-    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed);
+    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, RealPc.HomeEdition());
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {

@@ -50,6 +50,9 @@ internal enum RealPcSeam
 
     /// <summary>The Tor services on this PC, read from the registry and Tor's settings before Set up (<see cref="MainWindow.CheckTor"/>).</summary>
     TorServices,
+
+    /// <summary>Which edition of Windows this is, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home cannot hold a speed limit (issue #93).</summary>
+    WindowsEdition,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>
@@ -83,5 +86,24 @@ internal static class RealPc
         Counts.Reached(RealPcSeam.UserAccount);
         using System.Security.Principal.WindowsIdentity me = System.Security.Principal.WindowsIdentity.GetCurrent();
         return me.User?.Value ?? string.Empty;
+    }
+
+    /// <summary>What every window a test builds answers for <see cref="HomeEdition"/>; null in the app (issue #1).</summary>
+    internal static Func<bool>? TestHomeEdition { get; set; }
+
+    /// <summary>True on Windows Home, which keeps a speed limit but never applies it (issue #93); false on any other edition and when Windows does not say.</summary>
+    internal static bool HomeEdition()
+    {
+        if (TestHomeEdition is { } fake) { return fake(); }
+        Counts.Reached(RealPcSeam.WindowsEdition);
+        try
+        {
+            using Microsoft.Win32.RegistryKey? key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion");
+            return Core.WindowsEdition.IsHome(key?.GetValue("EditionID") as string);
+        }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException)
+        {
+            return false;   // not known: the switch stays as it is everywhere else
+        }
     }
 }

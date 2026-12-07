@@ -125,9 +125,9 @@ public sealed partial class SettingsWindowTests
         public TaskCompletionSource? HoldHelper { get; set; }
     }
 
-    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0)
+    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false)
     {
-        SettingsWindow w = new(settings ?? Now, speed)
+        SettingsWindow w = new(settings ?? Now, speed, home)
         {
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },

@@ -28,6 +28,9 @@ public partial class SettingsWindow : Window
     private bool _busy;
     private readonly bool _speedKnown;
 
+    /// <summary>True on Windows Home, which never applies a speed limit (issue #93).</summary>
+    private readonly bool _home;
+
     /// <summary>
     /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
     /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
@@ -47,13 +50,16 @@ public partial class SettingsWindow : Window
 
     /// <summary>Creates the window on the settings now in use.</summary>
     /// <param name="current">The settings the proxy uses now.</param>
-    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0)
+    /// <param name="speedMbit">The speed limit Windows holds now, in megabits a second (0 for none), or null when it could not be read.</param>
+    /// <param name="homeEdition">True on Windows Home, which never applies a speed limit (issue #93): the switch is off, cannot be used, and says why.</param>
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false)
     {
         ArgumentNullException.ThrowIfNull(current);
         _settings = current;
         _form = new SnowflakeSettingsForm(current, speedMbit ?? 0);
         _originalDay = _form.MonthStartsOnDay;
         _speedKnown = speedMbit is not null;
+        _home = homeEdition;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
@@ -69,8 +75,8 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // a fact a person needs to use a switch or a box well is in its help text too, not only in the line that is shown while it applies (design rule 8): a screen reader that tabs to it hears it
         AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
-        AutomationProperties.SetHelpText(ALimitSpeed, "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
-        ASpeedUnknown.Text = SpeedUnknownText;
+        AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
+        ASpeedUnknown.Text = _home ? SpeedHomeText : SpeedUnknownText;
         // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue sgc-labs/Chappaai#253)
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
@@ -81,7 +87,7 @@ public partial class SettingsWindow : Window
         AGB.Text = _form.MonthGB.ToString(CultureInfo.CurrentCulture);
         ADay.Text = _form.MonthStartsOnDay.ToString(CultureInfo.CurrentCulture);
         ASpread.IsChecked = _form.SpreadMonth;
-        ALimitSpeed.IsChecked = _form.LimitSpeed;
+        ALimitSpeed.IsChecked = !_home && _form.LimitSpeed;   // a limit Windows Home keeps does nothing there, so it is not shown as on
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
         AKeepLogs.IsChecked = _form.KeepLogs;
@@ -273,11 +279,11 @@ public partial class SettingsWindow : Window
         ADay.IsEnabled = ALimitMonth.IsChecked == true;
         ASpread.IsEnabled = ALimitMonth.IsChecked == true;
         ShowSpreadNote();
-        ASpeed.IsEnabled = _speedKnown && ALimitSpeed.IsChecked == true;
-        ALimitSpeed.IsEnabled = _speedKnown;
+        ASpeed.IsEnabled = SpeedUsable && ALimitSpeed.IsChecked == true;
+        ALimitSpeed.IsEnabled = SpeedUsable;
         ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
-        ASpeedUnknown.Visibility = _speedKnown ? Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why
-        ASpeedGuide.Visibility = _speedKnown && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
+        ASpeedUnknown.Visibility = SpeedUsable ? Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
+        ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
     }
 
     /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
@@ -313,6 +319,15 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
+    /// <summary>
+    /// Said under the speed limit, which is off and greyed out, on Windows Home (issue #93): Home keeps the Windows rule the limit is made of but never applies it, so the
+    /// switch cannot be used there. Shown whenever the window is open, not behind the "i", and read to a screen reader with the switch.
+    /// </summary>
+    internal const string SpeedHomeText = "Not available on Windows Home, which cannot limit how fast Puddle Jumper sends.";
+
+    /// <summary>Whether the speed limit can be changed here: Windows can hold it on this PC (not Home) and it was read as the window opened.</summary>
+    private bool SpeedUsable => _speedKnown && !_home;
+
     /// <summary>Takes what is typed into the form, saying nothing and moving nothing; false when a number is not one (the form then has a problem).</summary>
     private bool ReadFormQuietly()
     {
@@ -320,11 +335,16 @@ public partial class SettingsWindow : Window
         _form.LimitMonth = ALimitMonth.IsChecked == true;
         _form.SpreadMonth = ASpread.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
-        _form.LimitSpeed = ALimitSpeed.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
         _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
-        bool speedOk = TryNumber(ASpeed.Text, out int speed);
-        _form.SpeedMbit = speedOk ? speed : 0;
+        // On Windows Home the limit is not the person's to change: the form keeps what Windows holds, so Save never asks for a limit there and the window
+        // never thinks the switch was changed (issue #93). A limit Home already keeps is left as it is: it does nothing there.
+        if (!_home)
+        {
+            _form.LimitSpeed = ALimitSpeed.IsChecked == true;
+            bool speedOk = TryNumber(ASpeed.Text, out int speed);
+            _form.SpeedMbit = speedOk ? speed : 0;
+        }
         // A box that is switched off keeps its number; a number that is not a number is a problem only where it matters.
         bool peopleOk = TryNumber(APeople.Text, out int people);
         bool gbOk = TryNumber(AGB.Text, out int gb);

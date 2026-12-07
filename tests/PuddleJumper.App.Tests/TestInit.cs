@@ -37,13 +37,14 @@ internal static class TestInit
         SettingsWindow.TestReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(null);
         SettingsWindow.TestStartUninstall = _ => UninstallStart.Failed;
         // the places that change this PC or wait on its screen: the helper is never started (a test that presses Set up, Save or Remove gets the answer of a person who said no to Windows' question),
-        // nobody is signed in as anyone in particular, the installed copy is never started, and the settings file, the speed limit and the Tor services of this PC are not read
+        // nobody is signed in as anyone in particular, the installed copy is never started, and the settings file, the speed limit, the Tor services and the edition of Windows of this PC are not read
         RefusalFixes.TestRun = (_, _) => Task.FromResult(new ElevatedOutcome(new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true), Declined: true));
         RealPc.TestUserSid = () => "S-1-5-21-1000-2000-3000-1001";
         UpdatedWhileOpen.TestOpenNew = () => { };
         MainWindow.TestReadSettings = () => null;
         MainWindow.TestReadSpeedMbit = () => 0;
         MainWindow.TestCheckTor = () => null;
+        RealPc.TestHomeEdition = () => false;
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

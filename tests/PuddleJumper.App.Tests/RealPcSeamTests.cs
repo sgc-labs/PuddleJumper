@@ -29,6 +29,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.SettingsFile => MainWindow.TestReadSettings is not null,
         RealPcSeam.SpeedLimit => MainWindow.TestReadSpeedMbit is not null,
         RealPcSeam.TorServices => MainWindow.TestCheckTor is not null,
+        RealPcSeam.WindowsEdition => RealPc.TestHomeEdition is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
 
