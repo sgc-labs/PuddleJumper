@@ -323,7 +323,7 @@ public partial class SettingsWindow : Window
     /// Said under the speed limit, which is off and greyed out, on Windows Home (issue #93): Home keeps the Windows rule the limit is made of but never applies it, so the
     /// switch cannot be used there. Shown whenever the window is open, not behind the "i", and read to a screen reader with the switch.
     /// </summary>
-    internal const string SpeedHomeText = "Not available on Windows Home, which cannot limit how fast Puddle Jumper sends.";
+    internal const string SpeedHomeText = "Not available on Windows Home.";
 
     /// <summary>Whether the speed limit can be changed here: Windows can hold it on this PC (not Home) and it was read as the window opened.</summary>
     private bool SpeedUsable => _speedKnown && !_home;

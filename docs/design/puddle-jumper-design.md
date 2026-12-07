@@ -425,7 +425,7 @@ Lines on show only while they apply (rule 6 in section 10), each in the row it i
 | Line | When |
 |---|---|
 | Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
-| Not available on Windows Home, which cannot limit how fast Puddle Jumper sends. | on Windows Home (#93): the speed switch is off and greyed out beside it, and Save never asks for a limit |
+| Not available on Windows Home. | on Windows Home (#93): the speed switch is off and greyed out beside it, and Save never asks for a limit |
 | Treat this limit as a guide: it has not been measured. | the speed limit is on |
 | That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After a thirtieth of the monthly amount is used, it stops until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
 | Close and reopen Settings to try again. | the countries could not be checked |
