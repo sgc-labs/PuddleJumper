@@ -276,7 +276,7 @@ public sealed class PjPackPlanTests : IDisposable
             string path = Path.Combine(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // a program stands in as a copy of the app's own build, which has our version information (#99)
-            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path); }
+            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
             else { File.WriteAllText(path, "stand-in for " + file); }
         }
         return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "staging"), Repo.Root);
