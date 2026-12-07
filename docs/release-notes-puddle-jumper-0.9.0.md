@@ -10,7 +10,7 @@
 
 Puddle Jumper lets people in countries that block the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-Nobody browses from your address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake code, the standalone kind, as a Windows app.
+Nobody browses from your internet address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake code, the standalone kind, as a Windows app.
 
 ### Install
 
@@ -55,7 +55,7 @@ Checked against the code, with the detail the short text leaves out; the table b
 
 Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It makes your PC a Tor Snowflake volunteer, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
-Nobody browses the web from your address: what passes through goes only to the Tor Project's Snowflake server, which passes it into the Tor network, so the sites people visit see a Tor address, not yours. Puddle Jumper runs the Tor Project's own standalone Snowflake code, which the Tor Project offers for the command line, Docker and packages, made into a Windows app: one button to set up, sharing that starts with Windows, a window, limits and one-button removal. Tor's browser extension, another way to help, runs inside your browser.
+Nobody browses the web from your internet address: what passes through goes only to the Tor Project's Snowflake server, which passes it into the Tor network, so the sites people visit see a Tor address, not yours. Puddle Jumper runs the Tor Project's own standalone Snowflake code, which the Tor Project offers for the command line, Docker and packages, made into a Windows app: one button to set up, sharing that starts with Windows, a window, limits and one-button removal. Tor's browser extension, another way to help, runs inside your browser.
 
 Puddle Jumper is free software (GNU General Public License, version 3 or later). It is not made or endorsed by the Tor Project, which owns the name Tor.
 
@@ -135,7 +135,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Sentence or fact | Source |
 |---|---|
 | What Puddle Jumper is (the opening sentence); no ports, relay or browser needed | `src\PuddleJumper.App\README.md` (opening); `Wording.cs` `SharingNotice.What` (the same sentence in the window shown before Set up; About says a shorter one, `AboutWindow.Sentence`); the Tor Project's proxy README ("standalone (not browser-based)", `proxy/README.md` in the library) |
-| Nobody browses from your address; sites see a Tor address (#91) | The relay must match `snowflake.torproject.net$` over TLS, and private addresses are refused (`host.go`, `RelayDomainNamePattern`; `checkIsRelayURLAcceptable` in the library's `proxy/lib/snowflake.go`, v2.15.4); the bridge passes it into the Tor network |
+| Nobody browses from your internet address; sites see a Tor address (#91) | The relay must match `snowflake.torproject.net$` over TLS, and private addresses are refused (`host.go`, `RelayDomainNamePattern`; `checkIsRelayURLAcceptable` in the library's `proxy/lib/snowflake.go`, v2.15.4); the bridge passes it into the Tor network |
 | The Tor Project's own standalone proxy, as a Windows app; how Tor offers it; the extension runs in the browser (#91) | `go.mod` (`snowflake/v2` v2.15.4, `proxy/lib`, `DefaultProxyType = "standalone"`); community.torproject.org/relay/setup/snowflake/standalone/ (Docker, from source, Debian package, Ansible, FreeBSD) and .../browser/ (read 7 Dec 2026); sharing starts with Windows: `SnowflakeSettingsChange.cs` (`delayed-auto`) |
 | Where to report; security privately | `SECURITY.md`; private vulnerability reporting is on (`gh api repos/sgc-labs/PuddleJumper/private-vulnerability-reporting` gave `enabled: true` on 6 Dec 2026) |
 | Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml` `ASnowflake` (`AboutWindow.SnowflakeText`) and `ANotAffiliated`, behind Legal, and what is shared; `docs\decisions.md` |
