@@ -285,7 +285,9 @@ The questions each have a budget of their own, counted in the real window (the q
 | Remove Puddle Jumper, Windows' list of installed apps | 44 | 40 |
 | Delete the logs (the button) | 31 | 21 |
 | Delete the logs (while turning logs off) | 40 | 21 |
-| Update the list of countries, or add it | 30 | 17 |
+| Update the list of countries, or add it | 30 | 28 |
+| Update Snowflake | 31 | 27 |
+| Finish updating Snowflake (an update was cut short) | 22 | 6 |
 | Lowered number of people at once (a higher one asks nothing, #51) | 32 | none (the warning is shown whole) |
 | Tor is set up here as a bridge (the warning is shown whole) | 67 | none |
 | Tor is set up here and its settings could not be read or fully checked (shown whole) | 85 | none |
