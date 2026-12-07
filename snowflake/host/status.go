@@ -97,11 +97,14 @@ func (s *Status) clientsNow() int64 {
 }
 
 // clearClients sets people now to 0 when a run is stopped or ends by itself: its clients
-// are being dropped, and their close events are no longer counted.
-func (s *Status) clearClients() {
+// are being dropped, and their close events are no longer counted. It returns how many there
+// were.
+func (s *Status) clearClients() int64 {
 	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := max(0, s.connected-s.over)
 	s.connected, s.over = 0, 0
-	s.mu.Unlock()
+	return n
 }
 
 func (s *Status) setSettings(sum string) {

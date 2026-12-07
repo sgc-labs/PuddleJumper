@@ -279,6 +279,67 @@ func TestHostPeopleNowClearedWhenRunEnds(t *testing.T) {
 	}
 }
 
+// Today never dips (PJ#83): a connection that ends is in neither people now nor a report until
+// the next report, so the ledger holds it as pending, and the day's and the period's counts the
+// metrics page shows (with people now, the app's Today) stay level through the end, the report,
+// a stop and the run's last report. A run retired without its last report gives its pending back.
+func TestHostTodayNeverDipsWhenAConnectionEnds(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.runEv = make(chan runEvent, 4)
+	today := func(want int64, when string) {
+		t.Helper()
+		tot, _ := h.ledger.Shown(now)
+		if got := tot.DayConn + h.status.clientsNow(); got != want || tot.MonthConn != tot.DayConn {
+			t.Fatalf("%s: Today %d (day %d, period %d, people now %d), want %d", when, got, tot.DayConn, tot.MonthConn, h.status.clientsNow(), want)
+		}
+	}
+	stats := func(lis *runListener, conns int) {
+		lis.OnNewSnowflakeEvent(event.EventOnProxyStats{ConnectionCount: conns, InboundUnit: "KB", OutboundUnit: "KB"})
+	}
+	h.status.newRun()
+	lis := &runListener{h: h, gen: 1}
+	h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true}
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	today(2, "two people")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	today(2, "one ended, before the report")
+	stats(lis, 1)
+	today(2, "after the report")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	today(4, "two more")
+	h.detach(h.cur) // the run is told to stop: its people are dropped
+	h.cur.stopped = true
+	today(4, "stopped, before its last report")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{}) // their close events, after the stop
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	today(4, "their close events")
+	stats(lis, 3) // the run's last report counts them
+	today(4, "after the last report")
+	if tot, _ := h.ledger.Snapshot(now); tot.DayConn != 4 || h.ledger.pending != 0 || !lis.retired {
+		t.Fatalf("after the last report: day %d, pending %d, retired %v; want 4, 0 and retired", tot.DayConn, h.ledger.pending, lis.retired)
+	}
+
+	// a run whose last report never comes: retired by the tick, its pending given back
+	h.status.newRun()
+	lis2 := &runListener{h: h, gen: 2}
+	h.cur = &proxyRun{gen: 2, lis: lis2, stoppable: true}
+	lis2.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	lis2.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	today(5, "a second run's connection ended")
+	h.detach(h.cur)
+	lis2.mu.Lock()
+	lis2.retire() // what the tick does two report intervals after the stop
+	lis2.mu.Unlock()
+	stats(lis2, 1) // too late: not counted
+	if tot, _ := h.ledger.Shown(now); tot.DayConn != 4 || h.ledger.pending != 0 {
+		t.Fatalf("after retiring a run with no last report: day %d, pending %d; want 4 and 0", tot.DayConn, h.ledger.pending)
+	}
+}
+
 // People at once (issue sgc-labs/PuddleJumper#51): a smaller limit restarts the run at once (the
 // library cannot drop only the people over it); a larger one, or no limit, waits until nobody is
 // connected, so nobody is dropped to let more people in. Compared with the run's own limit, not

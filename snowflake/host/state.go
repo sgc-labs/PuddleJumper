@@ -163,6 +163,33 @@ type Ledger struct {
 	since     int64
 	made      *sinceRecord
 	dropSince bool
+	// pending: connections that have ended but are not in a traffic report yet (issue
+	// PJ#83). Ended adds them, Add takes them away as the report counts them, both under mu,
+	// so Shown's day and period counts never fall while the day and period stay the same.
+	// Never saved.
+	pending int64
+}
+
+// Ended counts n connections that ended (or, negative, takes back a run's leftover when it
+// is retired) until a traffic report counts them.
+func (l *Ledger) Ended(n int64) {
+	l.mu.Lock()
+	l.pending += n
+	l.mu.Unlock()
+}
+
+// Shown is Snapshot with the pending connections in the day's and the period's counts:
+// what the metrics page shows.
+func (l *Ledger) Shown(now time.Time) (Totals, int64) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.roll(now)
+	t := l.t
+	if l.pending > 0 {
+		t.DayConn += l.pending
+		t.MonthConn += l.pending
+	}
+	return t, l.capKB
 }
 
 // DailyShareKB is the day's allowance when a monthly cap of monthKB is spread across the
@@ -245,6 +272,7 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 	l.t.DayInKB += inKB
 	l.t.DayOutKB += outKB
 	l.t.DayConn += conns
+	l.pending -= conns // the report counts them now
 	if inKB != 0 || outKB != 0 || conns != 0 {
 		l.dirty = true
 	}

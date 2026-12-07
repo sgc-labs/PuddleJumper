@@ -153,6 +153,20 @@ type runListener struct {
 	mu      sync.Mutex
 	stopped bool // the run was told to stop: its client events no longer count
 	retired bool // its last traffic report has arrived: nothing more counts
+	// pending: this run's share of the ledger's connections that ended but are not in a
+	// report yet (PJ#83); given back when the run is retired, so a report that never came
+	// cannot leave it in the counts
+	pending int64
+}
+
+// retire ends the run's counting and takes back what it still had pending. Caller holds mu.
+func (l *runListener) retire() {
+	if l.retired {
+		return
+	}
+	l.h.ledger.Ended(-l.pending)
+	l.pending = 0
+	l.retired = true
 }
 
 func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
@@ -178,22 +192,35 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 		// counted under the listener's lock, so an event cannot land after detach has
 		// set people now to 0
 		l.mu.Lock()
-		if !l.stopped {
+		if !l.stopped && !l.retired {
 			h.status.clientEvent(connected)
+			if !connected {
+				// in neither people now nor a report until the next report: counted here
+				// so today's count does not dip (PJ#83)
+				h.ledger.Ended(1)
+				l.pending++
+			}
 		}
 		l.mu.Unlock()
 	case event.EventOnProxyStats:
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		if l.retired {
+			return
+		}
 		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
-			h.ledger.Add(h.now(), ev.InboundBytes, ev.OutboundBytes, int64(ev.ConnectionCount))
+			conns := int64(ev.ConnectionCount)
+			h.ledger.Add(h.now(), ev.InboundBytes, ev.OutboundBytes, conns)
+			if conns > 0 && ev.InboundBytes >= 0 && ev.OutboundBytes >= 0 { // as Add counts them
+				l.pending -= conns
+			}
 			h.hourIn.Add(ev.InboundBytes)
 			h.hourOut.Add(ev.OutboundBytes)
-			h.hourConn.Add(int64(ev.ConnectionCount))
+			h.hourConn.Add(conns)
 		}
 		if stopped {
 			// the report after the stop carries the run's last traffic; nothing follows
-			l.mu.Lock()
-			l.retired = true
-			l.mu.Unlock()
+			l.retire()
 		}
 	}
 }
@@ -460,7 +487,7 @@ func (h *Host) tick() {
 			continue
 		}
 		r.lis.mu.Lock()
-		r.lis.retired = true
+		r.lis.retire()
 		r.lis.mu.Unlock()
 		r.disp.RemoveSnowflakeEventListener(r.lis)
 		r.disp.RemoveSnowflakeEventListener(r.em)
@@ -714,7 +741,12 @@ func (h *Host) stopRun(r *proxyRun) {
 func (h *Host) detach(r *proxyRun) {
 	r.lis.mu.Lock()
 	r.lis.stopped = true
-	h.status.clearClients()
+	if n := h.status.clearClients(); n > 0 && !r.lis.retired {
+		// the people dropped end now: their connections stay in the counts until the
+		// run's last report counts them (PJ#83)
+		h.ledger.Ended(n)
+		r.lis.pending += n
+	}
 	r.lis.mu.Unlock()
 }
 
