@@ -9,6 +9,10 @@
 Tor Project's volunteer network: while it is running, people in countries that block the open internet can connect to the Tor
 network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
+**Is it safe for me?** Nobody browses from your address. Your PC passes on encrypted traffic to the Tor Project's Snowflake bridge and nowhere else, so the sites people visit see a Tor address, not yours. Puddle Jumper cannot see what they do, and they cannot reach your files or your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake proxy, your address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell it its own address (Google's and BlackBerry's).
+
+**Why not Tor's own Snowflake?** This is Tor's Snowflake proxy: Puddle Jumper runs the Tor Project's standalone proxy code. Their browser extension runs inside your browser, and their standalone proxy is set up from the command line, with Docker or from a package. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
+
 > Status: early development. A beta (0.8.0), an early version for testing, is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases); 0.9.0 will follow.
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project.
