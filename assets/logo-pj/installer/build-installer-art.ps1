@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 SGC Labs contributors
 # Renders dialog.svg and banner.svg to the 24-bit BMPs the MSI's pages use (dialog.bmp 493 x 312, banner.bmp 493 x 58), with headless Edge at scale 1.
 # Run from anywhere: powershell -NoProfile -ExecutionPolicy Bypass -File assets\logo-pj\installer\build-installer-art.ps1
 $ErrorActionPreference = 'Stop'
