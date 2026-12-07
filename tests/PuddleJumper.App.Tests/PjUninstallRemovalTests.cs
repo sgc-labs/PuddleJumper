@@ -185,7 +185,7 @@ public sealed class PjUninstallRemovalTests : IDisposable
             using StreamWriter nuspec = new(zip.CreateEntry("PuddleJumper.nuspec").Open());
             nuspec.Write($"<package><metadata><id>PuddleJumper</id><version>{CurrentVersion.Number}</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
         }
-        File.WriteAllText(Path.Combine(folder, PackFacts.MsiName), "an MSI");
+        File.WriteAllText(Path.Combine(folder, PackFacts.MsiName(CurrentVersion.Number)), "an MSI");
         Inspection good = ReleaseInspector.Inspect(folder, CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real());
         Assert.Empty(good.Problems);
         Assert.Contains(good.Report, l => l.Contains("also removes sharing", StringComparison.Ordinal) && l.Contains("an upgrade or a repair does not run it", StringComparison.Ordinal));
@@ -248,8 +248,8 @@ public sealed class PjUninstallRemovalTests : IDisposable
 
     private static string? RealMsi()
     {
-        string path = Repo.File("dist/PuddleJumper/releases/" + PackFacts.MsiName);
-        return File.Exists(path) ? path : null;
+        string dir = Repo.File("dist/PuddleJumper/releases");   // the newest packed MSI, its version in its name (#87)
+        return Directory.Exists(dir) ? Directory.GetFiles(dir, "PuddleJumper-*-win.msi").Order(StringComparer.Ordinal).LastOrDefault() : null;
     }
 
     private sealed class OnARealMsiFactAttribute : FactAttribute

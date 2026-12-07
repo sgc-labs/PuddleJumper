@@ -37,7 +37,7 @@ public sealed class PjUpgradeSharingTests : IDisposable
             using StreamWriter nuspec = new(zip.CreateEntry("PuddleJumper.nuspec").Open());
             nuspec.Write("<package><metadata><id>PuddleJumper</id><version>0.9.1</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
         }
-        File.WriteAllText(Path.Combine(_scratch, PackFacts.MsiName), "an MSI");
+        File.WriteAllText(Path.Combine(_scratch, PackFacts.MsiName("0.9.1")), "an MSI");
         return _scratch;
     }
 

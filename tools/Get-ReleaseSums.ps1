@@ -3,7 +3,7 @@
 # Makes SHA256SUMS.txt for a release (issue #74): the SHA-256 of the installer, then of each of the six programs inside it, each taken out of
 # the installer's own cabinet, then of any other file given (LICENSE, THIRD-PARTY-NOTICES.md). So anyone whose antivirus holds one program back
 # can check that very file against the release.
-#   .\tools\Get-ReleaseSums.ps1 -Msi dist\PuddleJumper\releases\PuddleJumper-win.msi -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt
+#   .\tools\Get-ReleaseSums.ps1 -Msi dist\PuddleJumper\releases\PuddleJumper-0.9.0-win.msi -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt
 #
 # How: Windows Installer's own administrative extraction (msiexec /a) writes out the files the installer would install, into a folder made for this
 # run, and installs nothing: no service, no registry value, no Start menu entry, and no administrator rights are asked for. The folder is removed

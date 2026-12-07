@@ -12,7 +12,7 @@ Puddle Jumper lets people in countries that block the internet reach the Tor net
 
 ### Install
 
-1. Download `PuddleJumper-win.msi` below and run it. `[to check on the signed release build: the installer was run in a virtual machine and, from Settings > Apps, once on a real PC, unsigned]`
+1. Download `PuddleJumper-0.9.0-win.msi` below and run it. `[to check on the signed release build: the installer was run in a virtual machine and, from Settings > Apps, once on a real PC, unsigned]`
 2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account. `[to check on a real PC: a standard account was refused in the virtual machine]`
 
@@ -41,7 +41,7 @@ Install 0.9.0 over it. Then press **Update sharing** in Settings. Until you do, 
 
 ### Check the download (optional)
 
-If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` in PowerShell. The result must match `SHA256SUMS.txt` below. `[add the values]`
+If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumper-0.9.0-win.msi"` in PowerShell. The result must match `SHA256SUMS.txt` below. `[add the values]`
 
 Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
@@ -61,7 +61,7 @@ Report problems on the issues page of this project (https://github.com/sgc-labs/
 
 ### Installing it
 
-Download `PuddleJumper-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page says what Puddle Jumper is for, and the last where to see whether it is sharing. To update, install the next release's file over this one. Removing Puddle Jumper stops sharing and removes its settings too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check on the signed release build: the installer and the removal were run in a virtual machine and, from Settings > Apps, once on a real PC, unsigned; an upgrade only in the virtual machine (docs\packaging-puddle-jumper.md)]`
+Download `PuddleJumper-0.9.0-win.msi` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows may ask for permission first. The first page says what Puddle Jumper is for, and the last where to see whether it is sharing. To update, install the next release's file over this one. Removing Puddle Jumper stops sharing and removes its settings too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button. `[to check on the signed release build: the installer and the removal were run in a virtual machine and, from Settings > Apps, once on a real PC, unsigned; an upgrade only in the virtual machine (docs\packaging-puddle-jumper.md)]`
 
 ### What it does
 
@@ -118,7 +118,7 @@ What its window and tray contact: only the sharing on your own PC. It opens a we
 
 ### Check the download
 
-The SHA-256 of `PuddleJumper-win.msi`, and of each of the six programs inside it, is in `SHA256SUMS.txt` on this page, so if your antivirus holds one of them back you can check that file. In PowerShell, if you saved the file in Downloads: `Get-FileHash "$HOME\Downloads\PuddleJumper-win.msi"` (it gives the SHA-256 unless told otherwise). `[add the values]`
+The SHA-256 of `PuddleJumper-0.9.0-win.msi`, and of each of the six programs inside it, is in `SHA256SUMS.txt` on this page, so if your antivirus holds one of them back you can check that file. In PowerShell, if you saved the file in Downloads: `Get-FileHash "$HOME\Downloads\PuddleJumper-0.9.0-win.msi"` (it gives the SHA-256 unless told otherwise). `[add the values]`
 
 ### Licence and source
 

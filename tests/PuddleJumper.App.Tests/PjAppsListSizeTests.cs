@@ -164,8 +164,8 @@ public sealed class PjAppsListSizeTests : IDisposable
 
     private static string? RealMsi()
     {
-        string path = Repo.File("dist/PuddleJumper/releases/" + PackFacts.MsiName);
-        return File.Exists(path) ? path : null;
+        string dir = Repo.File("dist/PuddleJumper/releases");   // the newest packed MSI, its version in its name (#87)
+        return Directory.Exists(dir) ? Directory.GetFiles(dir, "PuddleJumper-*-win.msi").Order(StringComparer.Ordinal).LastOrDefault() : null;
     }
 
     private sealed class OnARealMsiFactAttribute : FactAttribute

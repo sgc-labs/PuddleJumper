@@ -690,7 +690,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
             Entry(zip, "PuddleJumper.nuspec", $"<package><metadata><id>PuddleJumper</id><version>{version}</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
             if (extra is not null) { Entry(zip, extra, "x"); }
         }
-        File.WriteAllText(Path.Combine(folder, PackFacts.MsiName), "an MSI");
+        File.WriteAllText(Path.Combine(folder, PackFacts.MsiName(version)), "an MSI");
         if (setup) { File.WriteAllText(Path.Combine(folder, PackFacts.SetupName), "a Setup"); }
         return folder;
     }
@@ -880,9 +880,19 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(Problems(Release("version", version: "0.0.2"), FakeMsi.Real("0.0.2")), p => p.Contains("not in the release folder", StringComparison.Ordinal));
         Assert.Contains(Problems(Release("msiversion"), FakeMsi.Real("0.0.1")), p => p.Contains("MSI's version", StringComparison.Ordinal));
         string folder = Release("nomsi");
-        File.Delete(Path.Combine(folder, PackFacts.MsiName));
-        Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.Contains(PackFacts.MsiName, StringComparison.Ordinal));
+        File.Delete(Path.Combine(folder, PackFacts.MsiName(CurrentVersion.Number)));
+        Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.Contains(PackFacts.MsiName(CurrentVersion.Number), StringComparison.Ordinal));
         Assert.Contains(ReleaseInspector.Inspect(Path.Combine(_scratch, "not-there"), CurrentVersion.Number, FakeMsi.RepoArt, _ => FakeMsi.Real()).Problems, p => p.Contains("not there", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheInstallerHasItsVersionInItsNameAndNoUnversionedCopyIsLeft()
+    {
+        Assert.Equal("PuddleJumper-0.9.0-win.msi", PackFacts.MsiName("0.9.0"));   // #87: two downloads can be told apart
+        string folder = Release("unversioned");
+        Assert.Empty(Problems(folder, FakeMsi.Real()));
+        File.WriteAllText(Path.Combine(folder, PackFacts.VpkMsiName), "vpk's MSI");
+        Assert.Contains(Problems(folder, FakeMsi.Real()), p => p.StartsWith(PackFacts.VpkMsiName + " is here", StringComparison.Ordinal));
     }
 
     [Fact]

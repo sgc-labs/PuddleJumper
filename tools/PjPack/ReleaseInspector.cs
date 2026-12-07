@@ -51,7 +51,7 @@ public static class ReleaseInspector
         {
             report.Add($"  {file.Name}  {file.Length:N0} bytes");
         }
-        string msiPath = Path.Combine(outputDir, PackFacts.MsiName), packagePath = Path.Combine(outputDir, PackFacts.PackageName(version));
+        string msiPath = Path.Combine(outputDir, PackFacts.MsiName(version)), packagePath = Path.Combine(outputDir, PackFacts.PackageName(version));
         if (File.Exists(Path.Combine(outputDir, PackFacts.SetupName)))
         {
             problems.Add($"{PackFacts.SetupName} is here: it installs for one person only (in their profile), where the elevated helper refuses to run. It must never be published; delete it.");
@@ -60,15 +60,19 @@ public static class ReleaseInspector
         {
             problems.Add("A Portable.zip is here: unzipped anywhere a person can write, the app cannot set up a proxy. It must never be published.");
         }
+        if (File.Exists(Path.Combine(outputDir, PackFacts.VpkMsiName)))
+        {
+            problems.Add($"{PackFacts.VpkMsiName} is here, with no version in its name: only {PackFacts.MsiName(version)} is published. Delete it.");
+        }
         if (File.Exists(packagePath)) { InspectPackage(packagePath, version, report, problems); }
         else { problems.Add($"{PackFacts.PackageName(version)} is not in the release folder."); }
         if (File.Exists(msiPath))
         {
-            report.Add($"The installer to publish: {PackFacts.MsiName}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(msiPath)))}");
+            report.Add($"The installer to publish: {PackFacts.MsiName(version)}, SHA-256 {Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(msiPath)))}");
             using IMsiTables msi = openMsi(msiPath);
             InspectMsi(msi, version, art, report, problems);
         }
-        else { problems.Add($"{PackFacts.MsiName} is not in the release folder."); }
+        else { problems.Add($"{PackFacts.MsiName(version)} is not in the release folder."); }
         return new Inspection(report, problems);
     }
 

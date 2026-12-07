@@ -12,7 +12,7 @@ dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArti
 dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-The first line restores `vpk` 1.2.161 from `.config\dotnet-tools.json` (nuget.org, or this PC's NuGet cache). The second publishes the layout below. The third packs it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish` and `--out` change what it reads and writes; the version is the one in `Directory.Build.props`). The release files are then in `dist\PuddleJumper\releases`; **only `PuddleJumper-win.msi` is published** (`PjPack` deletes Setup.exe and never makes Portable.zip; why is below).
+The first line restores `vpk` 1.2.161 from `.config\dotnet-tools.json` (nuget.org, or this PC's NuGet cache). The second publishes the layout below. The third packs it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish` and `--out` change what it reads and writes; the version is the one in `Directory.Build.props`). The release files are then in `dist\PuddleJumper\releases`; **only `PuddleJumper-<version>-win.msi` is published (the version in its name, #87)** (`PjPack` deletes Setup.exe and never makes Portable.zip; why is below).
 
 Give `ArtifactsPath` a full path, as above: a relative one is resolved from each project's own folder, which leaves a `dist` folder with generated `.cs` files inside `src\Sgc.Core`, `src\PuddleJumper.Core` and the others, and the next build then fails on duplicate attributes. (Found when this page's earlier command, which was relative, was run.)
 
@@ -29,7 +29,7 @@ Give `ArtifactsPath` a full path, as above: a relative one is resolved from each
 | No symbols, English resources only | Nothing installed names the folder it was built in. | `Directory.Build.props`, same |
 | The helper is built with the app and put in the same folder | One publish makes the whole layout. | `src\PuddleJumper.Publish.targets` |
 
-Sizes (measured): the folder is 117 MB on disk (the app 58.5 MB, the helper 38.0 MB, WPF's native files 8.2 MB, the proxy program 17.6 MB, licences). Without compression it is about 225 MB (app 124 MB, helper 74.5 MB). Compression's effect on start-up time was not measured. The packed release (measured, 0.9.0): `PuddleJumper-win.msi` 99,889,152 bytes, the package `PuddleJumper-0.9.0-full.nupkg` 99,590,970 bytes; Setup.exe (deleted) was 107 MB. vpk took about 20 seconds.
+Sizes (measured): the folder is 117 MB on disk (the app 58.5 MB, the helper 38.0 MB, WPF's native files 8.2 MB, the proxy program 17.6 MB, licences). Without compression it is about 225 MB (app 124 MB, helper 74.5 MB). Compression's effect on start-up time was not measured. The packed release (measured, 0.9.0): `PuddleJumper-0.9.0-win.msi` 99,889,152 bytes, the package `PuddleJumper-0.9.0-full.nupkg` 99,590,970 bytes; Setup.exe (deleted) was 107 MB. vpk took about 20 seconds.
 
 ## The install layout
 

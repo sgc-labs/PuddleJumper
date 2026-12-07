@@ -76,7 +76,13 @@ public static class Program
         if (File.Exists(setup))
         {
             File.Delete(setup);
-            Console.WriteLine($"Deleted {PackFacts.SetupName}: it installs for one person only, in their profile, where the helper refuses to run. Only {PackFacts.MsiName} is published.");
+            Console.WriteLine($"Deleted {PackFacts.SetupName}: it installs for one person only, in their profile, where the helper refuses to run. Only {PackFacts.MsiName(request.Version)} is published.");
+        }
+        string made = Path.Combine(request.OutputDir, PackFacts.VpkMsiName);
+        if (File.Exists(made))
+        {
+            File.Move(made, Path.Combine(request.OutputDir, PackFacts.MsiName(request.Version)), overwrite: true);   // the version in the name (#87): two downloads can be told apart
+            Console.WriteLine($"Renamed {PackFacts.VpkMsiName} to {PackFacts.MsiName(request.Version)}.");
         }
         return Patch(request) ?? Inspect(request);
     }
@@ -88,26 +94,26 @@ public static class Program
     /// </summary>
     private static int? Patch(PackRequest request)
     {
-        string msi = Path.Combine(request.OutputDir, PackFacts.MsiName);
+        string msi = Path.Combine(request.OutputDir, PackFacts.MsiName(request.Version));
         if (!File.Exists(msi))
         {
-            Console.Error.WriteLine($"Not patched: {PackFacts.MsiName} is not in {request.OutputDir}.");
+            Console.Error.WriteLine($"Not patched: {PackFacts.MsiName(request.Version)} is not in {request.OutputDir}.");
             return 2;
         }
         try
         {
             bool changed = UninstallRemoval.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
             Console.WriteLine(changed
-                ? $"Added {UninstallRemoval.ActionName} to {PackFacts.MsiName}: removing Puddle Jumper from Windows' list of apps now removes sharing too."
-                : $"{PackFacts.MsiName} already had {UninstallRemoval.ActionName}.");
+                ? $"Added {UninstallRemoval.ActionName} to {PackFacts.MsiName(request.Version)}: removing Puddle Jumper from Windows' list of apps now removes sharing too."
+                : $"{PackFacts.MsiName(request.Version)} already had {UninstallRemoval.ActionName}.");
             bool sized = AppsListSize.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
             Console.WriteLine(sized
-                ? $"Added {AppsListSize.ValueName} to {PackFacts.MsiName}'s record in Windows' list of apps: Settings > Apps should show its size (issue #49)."
-                : $"{PackFacts.MsiName} already had {AppsListSize.ValueName}.");
+                ? $"Added {AppsListSize.ValueName} to {PackFacts.MsiName(request.Version)}'s record in Windows' list of apps: Settings > Apps should show its size (issue #49)."
+                : $"{PackFacts.MsiName(request.Version)} already had {AppsListSize.ValueName}.");
             bool checks = WindowsUpdatesCheck.PatchFile(msi, path => new WindowsInstallerTables(path, write: true), path => new WindowsInstallerTables(path));
             Console.WriteLine(checks
-                ? $"Added the Windows updates check to {PackFacts.MsiName}: it stops on a Windows 10 (builds {WindowsUpdatesCheck.FirstBuild} to {WindowsUpdatesCheck.LastBuild}) whose update number is below {WindowsUpdatesCheck.FirstFixedUpdate} and says to install Windows updates (issue #92)."
-                : $"{PackFacts.MsiName} already had the Windows updates check.");
+                ? $"Added the Windows updates check to {PackFacts.MsiName(request.Version)}: it stops on a Windows 10 (builds {WindowsUpdatesCheck.FirstBuild} to {WindowsUpdatesCheck.LastBuild}) whose update number is below {WindowsUpdatesCheck.FirstFixedUpdate} and says to install Windows updates (issue #92)."
+                : $"{PackFacts.MsiName(request.Version)} already had the Windows updates check.");
             if (changed || sized || checks) { Console.WriteLine("Sign the MSI after this, never before."); }
             return null;
         }

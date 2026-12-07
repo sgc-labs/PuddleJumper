@@ -16,7 +16,7 @@ Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer 
 
 ## What is installed, and where
 
-The installer is one file, `PuddleJumper-win.msi`, for everyone who uses the PC. It makes:
+The installer is one file, `PuddleJumper-<version>-win.msi` (for example `PuddleJumper-0.9.0-win.msi`), for everyone who uses the PC. It makes:
 
 | What | Where |
 |---|---|
@@ -102,7 +102,7 @@ Any signed-in user can read these; only administrators (and, for `data`, the ser
 Run in virtual machines as the system account, as a deployment tool runs them: Windows 11 Enterprise 26H2 and Windows 10 Pro 22H2, unsigned builds, 6 and 7 Dec 2026 (issue 9). The basic forms are:
 
 ```
-msiexec /i PuddleJumper-win.msi /qn /norestart
+msiexec /i PuddleJumper-0.9.0-win.msi /qn /norestart
 msiexec /x {product code} /qn /norestart
 ```
 

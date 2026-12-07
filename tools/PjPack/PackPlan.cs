@@ -70,8 +70,11 @@ public static class PackFacts
     /// <summary>The text of the installer's last page, above the box that opens the app.</summary>
     public const string ConclusionPath = @"tools\PjPack\InstallerConclusion.txt";
 
-    /// <summary>The file vpk makes for the MSI: it names the package and the channel (<c>win</c>).</summary>
-    public const string MsiName = PackId + "-win.msi";
+    /// <summary>The file vpk makes for the MSI: it names the package and the channel (<c>win</c>), not the version.</summary>
+    public const string VpkMsiName = PackId + "-win.msi";
+
+    /// <summary>The MSI as it is published, with its version in the name (#87): the packer renames vpk's file to this straight away.</summary>
+    public static string MsiName(string version) => $"{PackId}-{version}-win.msi";
 
     /// <summary>The per-user installer vpk makes whatever is asked: not published, because the helper refuses to run from where it installs.</summary>
     public const string SetupName = PackId + "-win-Setup.exe";
