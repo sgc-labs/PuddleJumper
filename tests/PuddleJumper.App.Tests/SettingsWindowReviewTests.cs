@@ -345,7 +345,7 @@ public sealed partial class SettingsWindowTests
         { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Try again." },
         { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try again." },
         { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try again." },
-        { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This app cannot work with Windows' administrator protection." },   // #5: no prompt, nothing to try
+        { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // #5: no prompt, nothing to try
         { ElevatedReasons.Say(ElevatedWhy.Busy), true, ElevatedWhy.Busy, "Nothing was changed. Wait for the other change, then try again." },
         { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the folder." },
         { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // never shortened: another program answered
