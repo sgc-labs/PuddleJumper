@@ -115,6 +115,7 @@ public sealed class PjQuotedSentencesTests
         ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
         {
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
+            ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
             ["Puddle Jumper needs the latest Windows updates"] = "the installer's words, not the app's (PjPack's WindowsUpdatesCheck.Message, checked below)",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
             ["What the MSI does"] = "a section of the packaging page",
