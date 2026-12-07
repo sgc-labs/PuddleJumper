@@ -127,7 +127,7 @@ The removal ends every running copy of the installed app, in every session and u
 - Removing Puddle Jumper takes away only sharing that Puddle Jumper set up. Sharing that Chappa'ai set up on the same PC is left as it is, because the removal checks the sharing's marker and goes on only when the marker says Puddle Jumper made it (issue 229, by the code).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
 - Removal takes away the sign-in value described above, where a person made one, from every account that is signed in at that moment and whose value starts exactly the installed app. An account that is not signed in then keeps its value (by the code).
-- Not tested: Intune, Configuration Manager, Group Policy deployment, and removal while people are being helped.
+- Not tested: Intune, Configuration Manager, Group Policy deployment, and removal while people are being helped. These wait until someone asks for them.
 - winget: not run. The test machine's winget (1.6) could not open its sources, as the system or as the person. For an app it did not install, winget runs the quiet removal command in the Apps entry, which is the `msiexec /x` above. Issue 294 is where company-style installing and removing is followed.
 - AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\SGC Labs\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
 
