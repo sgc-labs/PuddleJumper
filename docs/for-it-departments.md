@@ -99,16 +99,26 @@ Any signed-in user can read these; only administrators (and, for `data`, the ser
 
 ## Installing and removing without questions
 
-A silent install, and a silent removal by the system account, were run in the virtual machine and ended with exit code 0. The basic forms are:
+Run in virtual machines as the system account, as a deployment tool runs them: Windows 11 Enterprise 26H2 and Windows 10 Pro 22H2, unsigned builds, 6 and 7 Dec 2026 (issue 9). The basic forms are:
 
 ```
-msiexec /i PuddleJumper-win.msi /qn
-msiexec /x {product code} /qn
+msiexec /i PuddleJumper-win.msi /qn /norestart
+msiexec /x {product code} /qn /norestart
 ```
+
+| Run | Exit code | Time |
+|---|---|---|
+| Install | 0 | 1 to 5 s |
+| Upgrade over an older version, the app open or closed | 0 | 1 to 5 s |
+| The same version again | 0 | under 1 s |
+| An older version over a newer one | 1603 | under 1 s |
+| Removal by file or by product code: sharing set up or running, the app open or closed | 0 | 1 to 6 s |
+
+No window or question appeared in the signed-in session in any run, and a removal left nothing of Puddle Jumper's. The 1603 is the refusal to go back: the log says "A newer version of Puddle Jumper is already installed." Windows Installer's other codes: 3010, done but files in use are replaced at the next restart (not seen); 1641, it restarted the PC (seen once, below).
 
 The product code is in the `QuietUninstallString` of `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper`, which holds the whole quiet removal command (in PowerShell, use `-LiteralPath`, since the name has a colon). Windows Installer can also find it from the upgrade code above.
 
-The removal was run with the app open and sharing set up: it ended the app, and the sharing, its files and the program folder were gone in about 3 seconds. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
+The removal ends every running copy of the installed app, in every session and under any account (by the code; a copy open under a second account has not been tried), then removes sharing, its files and the program folder. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
 
 **A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
 
@@ -117,7 +127,8 @@ The removal was run with the app open and sharing set up: it ended the app, and 
 - Removing Puddle Jumper takes away only sharing that Puddle Jumper set up. Sharing that Chappa'ai set up on the same PC is left as it is, because the removal checks the sharing's marker and goes on only when the marker says Puddle Jumper made it (issue 229, by the code).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
 - Removal takes away the sign-in value described above, where a person made one, from every account that is signed in at that moment and whose value starts exactly the installed app. An account that is not signed in then keeps its value (by the code).
-- Not tested: Intune, Configuration Manager, Group Policy deployment, winget, and removal while people are being helped. Issue 294 is where company-style installing and removing is followed.
+- Not tested: Intune, Configuration Manager, Group Policy deployment, and removal while people are being helped.
+- winget: not run. The test machine's winget (1.6) could not open its sources, as the system or as the person. For an app it did not install, winget runs the quiet removal command in the Apps entry, which is the `msiexec /x` above. Issue 294 is where company-style installing and removing is followed.
 - AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\SGC Labs\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
 
 ## Updates
