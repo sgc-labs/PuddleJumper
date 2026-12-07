@@ -70,7 +70,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// </summary>
     public static SnowflakeSummary NotRunningYet { get; } = new(SummaryLevel.Problem, "Not running", "Start it to share again.")
     {
-        More = "If Windows has only just started, sharing may start by itself in a minute or two. Start sharing starts it now.",
+        More = "If Windows has only just started, sharing may start by itself in a few minutes. Start sharing starts it now.",
     };
 
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
