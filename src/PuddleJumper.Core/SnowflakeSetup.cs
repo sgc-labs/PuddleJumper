@@ -26,8 +26,10 @@ namespace PuddleJumper.Core;
 /// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
 /// <param name="limits">The PC's speed limits, or null when none can be made.</param>
 /// <param name="geoIp">Where the country lists come from, or null to set up without them.</param>
+/// <param name="blocks">The PC's home network blocks, or null to make none (issue #107).</param>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
-    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
+    IHomeNetworkBlocks? blocks = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
@@ -36,6 +38,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
 
     private const string DisplayName = "SGC Labs Snowflake proxy";
+
+    /// <summary>The step that makes the home network block (issue #107); the update makes it with the same words for a proxy set up before there was one.</summary>
+    internal const string BlockStep = "Keeping it off your home network";
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -64,7 +69,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _parentExisted = true;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -74,6 +79,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Setting up its record of what happens", MakeSource, UndoSource),
             new("Putting its files in their own folder", MakeFolder, UndoFolder),
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
+            .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             new("Letting you start and pause it", GrantUser),
             new("Starting sharing", Start, ct => _service.StopAsync(setup.Service, ct)),
         ];
@@ -86,6 +92,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
+            // A home network block for this proxy's program is left from a removal cut short, and is made again; one of the name for another program is not this setup's to replace.
+            if (setup.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(setup.Service)) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             try { _exe = setup.Exe.Read(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
             if (!SnowflakeLayout.IsPinned(_exe, setup.PinnedSha256)) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }
@@ -202,6 +210,21 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             return Task.CompletedTask;
         }
 
+        private Task MakeBlock(CancellationToken ct)
+        {
+            string name = SnowflakeProxy.HomeNetworkBlockName(setup.Service);
+            _blockMade = true;   // before the calls: a rule half-made by a failure is still taken away
+            setup.Blocks!.Remove(name);   // only one left by a removal cut short, for this program (Check refuses any other)
+            setup.Blocks.Create(name, Path.Combine(setup.Root, SnowflakeLayout.ExeName));
+            return Task.CompletedTask;
+        }
+
+        private Task UndoBlock(CancellationToken ct)
+        {
+            if (_blockMade) { setup.Blocks!.Remove(SnowflakeProxy.HomeNetworkBlockName(setup.Service)); }
+            return Task.CompletedTask;
+        }
+
         private async Task GrantUser(CancellationToken ct)
         {
             ScResult shown = await setup.Sc.RunAsync(SnowflakeServiceCommands.SdShow(setup.Service), ct).ConfigureAwait(false);
@@ -237,11 +260,15 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     private IGeoIpSource? GeoIp => geoIp;
 
+    private IHomeNetworkBlocks? Blocks => blocks;
+
     private ISnowflakeExeSource Exe => exe;
 
     private string PinnedSha256 => pinnedSha256;
 
     private string Root => root;
+
+    private bool IsOurExe(string path) => string.Equals(path, Path.Combine(root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);
 
     private string Service => service;
 

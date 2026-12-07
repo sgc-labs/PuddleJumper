@@ -23,6 +23,18 @@ public static class SnowflakeProxy
     /// <summary>The name of the speed limit for a service: each service its own, so a test never touches the real one's.</summary>
     public static string SpeedLimitName(string service) => "SgcLabs-" + service;
 
+    /// <summary>The name of the firewall rule that keeps a service's program off the home network (issue #107): each service its own, like the speed limit.</summary>
+    public static string HomeNetworkBlockName(string service) => "SgcLabs-" + service + "-HomeNetwork";
+
+    /// <summary>
+    /// Where the sharing program may never send (issue #107), in Windows Firewall's own words: the subnets this PC is on (LocalSubnet, which takes in a home
+    /// network's public IPv6 subnet when Windows is told it is on-link, but not other subnets of the home, nor the rest of one Windows was given a single address
+    /// in), "this network" (0.0.0.0/8), the private ranges of IPv4 (RFC 1918), link-local, shared address space (RFC 6598, used by some VPNs that join home
+    /// devices), multicast and broadcast (how devices on a network find each other), and IPv6's unique local, old site-local, link-local, multicast and local-use
+    /// NAT64 (RFC 8215) ranges. The people it helps are reached at public addresses, so none of them is lost.
+    /// </summary>
+    public const string HomeNetworkAddresses = "LocalSubnet,0.0.0.0/8,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,169.254.0.0/16,100.64.0.0/10,224.0.0.0/4,255.255.255.255,fc00::/7,fec0::/10,fe80::/10,ff00::/8,64:ff9b:1::/48";
+
     /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
     internal const int MostConfBytes = 4096, MostPageBytes = 1 << 20;
 

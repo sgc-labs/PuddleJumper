@@ -42,7 +42,7 @@ public static class SnowflakeOperations
     /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue sgc-labs/Chappaai#229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
-        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), delay, onlyPuddleJumpers: true),
+        delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, onlyPuddleJumpers: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
         startEntry: StartEntryName);
@@ -51,8 +51,8 @@ public static class SnowflakeOperations
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
-    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
-        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, onlyPuddleJumpers: onlyPuddleJumpers);
+    private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>
+        new(sc, events, files, SnowflakeProxy.RootPath, delay: delay, limits: limits, onlyPuddleJumpers: onlyPuddleJumpers, blocks: blocks);
 
     /// <summary>The allowlist, keyed by operation name.</summary>
     /// <param name="appFolder">The folder the helper runs from (its own, already checked admin-only).</param>
@@ -63,15 +63,16 @@ public static class SnowflakeOperations
         ProxyFolder files = new();
         string root = SnowflakeProxy.RootPath;
         WindowsSpeedLimits limits = new();
+        WindowsHomeNetworkBlocks blocks = new();
         WindowsPcInventory inventory = new();
         IGeoIpSource geoIp = GeoIpSource(appFolder, inventory);
         IElevatedOperation[] operations =
         [
-            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp),
-            MakeRemove(sc, events, files, limits),
+            new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks),
+            MakeRemove(sc, events, files, limits, blocks),
             new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder)),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
-            new SnowflakeUpdate(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
+            new SnowflakeUpdate(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks),
         ];
         return operations.ToDictionary(o => o.Name, StringComparer.Ordinal);
     }

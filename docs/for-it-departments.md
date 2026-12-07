@@ -37,7 +37,7 @@ Installing starts no sharing and makes no service, scheduled task, firewall rule
 | Who may start, stop and pause it | administrators, as for any service, and the one account that pressed Set up. That account may not change how the service is configured |
 | Event log source | `SgcSnowflake`, in the Application log |
 | Speed limit | only if one is chosen: a Windows QoS policy, `SgcLabs-SgcSnowflake`, for that one program |
-| Firewall rules | none (tested after set-up) |
+| Firewall rule | one, `SgcLabs-SgcSnowflake-HomeNetwork` in the group "Puddle Jumper": outbound, block, every protocol and every profile, for that one program, to the PC's own subnets (`LocalSubnet`), 0.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 100.64.0.0/10, 224.0.0.0/4, 255.255.255.255, fc00::/7, fec0::/10, fe80::/10, ff00::/8 and 64:ff9b:1::/48 (`SnowflakeProxy.HomeNetworkAddresses`, #107). It allows nothing. **Update Snowflake** adds it to a set-up made by an earlier version; removal takes it away |
 | Scheduled tasks | none |
 
 If a person switches on **Start when I sign in** in Settings, the app writes one value, `PuddleJumper`, in that person's own `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Only the installed copy (`Program Files\PuddleJumper\current`) offers that choice or changes that value; a copy run from anywhere else leaves it alone.
@@ -54,7 +54,7 @@ Three things to know:
 
 ## Network
 
-**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall is left as it is.
+**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
 
 **Outbound.** These are all the hosts the code names:
 
@@ -78,7 +78,16 @@ They can see the public network address of the PC, and so can the Tor Project's 
 
 They cannot choose where their traffic goes. By the code, the sharing program copies it to a Snowflake server and nowhere else. It refuses a server whose name does not end in `snowflake.torproject.net`, a connection without TLS, and a private address given as the server. Nothing in it opens the PC's files or runs a command for them. The PC's private addresses are taken out of what is sent to them.
 
-One limit of that: to set up a connection, the Snowflake library sends small UDP connection checks to the addresses the other side offers, and nothing on the PC takes private addresses out of that list. So a check could be sent to an address on your own network. This is from reading the code; it has not been tried. A network segment of its own is the cautious place for such a PC.
+To set up a connection, the Snowflake library sends small UDP connection checks to the addresses the other side offers, and the library does not take private addresses out of that list. So the set-up adds a Windows Firewall rule (above) that blocks the sharing program from sending anything to the PC's own subnets and to private, link-local, shared (100.64.0.0/10), multicast and broadcast addresses, IPv6 included. In a virtual machine, a copy of curl under the same rule was refused at once by Windows when sending to the gateway and to `fe80::1`, and still reached public websites. Names are looked up by Windows' DNS Client service, not by the program, so the rule does not stop that (with that service turned off, lookups sent to a DNS server on the home network would be blocked, and sharing would not work).
+
+What the rule does not cover:
+- It works only while Windows Firewall is on. A third-party firewall that turns Windows Firewall off, or a group policy that stops Windows using rules made on the PC (local rule merging off), leaves it without effect. A Windows Firewall rule set to override block rules, or another program's own filters, can let traffic through.
+- Windows Firewall does not filter traffic from the PC to itself (`127.0.0.1`, `::1`, or any of the PC's own addresses), so services on the PC itself are not covered by it.
+- Public IPv6 addresses of home devices on another subnet of the home, or on the same one when Windows was given a single address and not told the subnet, are not in `LocalSubnet`.
+- A device on the home network that the router forwards a port to can still be reached through the home's own public address (hairpin NAT).
+- Addresses outside the ranges above that a home network or a VPN uses.
+
+A network segment of its own remains the cautious place for such a PC.
 
 The person at the PC sees counts (connections, finished and open now; data; countries), not who is connected or what passes through.
 

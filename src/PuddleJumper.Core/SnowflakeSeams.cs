@@ -106,3 +106,19 @@ public interface ISpeedLimits
     /// <summary>Removes the limit of this name made on this PC.</summary>
     void Remove(string name);
 }
+
+/// <summary>
+/// The PC's home network blocks: Windows Firewall rules, made on this PC, that stop one program sending anything to the home network
+/// (<see cref="SnowflakeProxy.HomeNetworkAddresses"/>), by name.
+/// </summary>
+public interface IHomeNetworkBlocks
+{
+    /// <summary>The program the rule of this name is for (empty for a rule for every program), or null when there is none.</summary>
+    string? Find(string name);
+
+    /// <summary>Makes a rule of this name for this program; fails when one of this name exists.</summary>
+    void Create(string name, string exePath);
+
+    /// <summary>Removes every rule of this name.</summary>
+    void Remove(string name);
+}

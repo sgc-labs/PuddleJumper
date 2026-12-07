@@ -14,7 +14,7 @@ namespace PuddleJumper.Core;
 /// not that one (when it is, nothing is changed). The service is stopped for a moment (the people connected at that moment are dropped),
 /// the new program is put in place beside the old one and swapped in with two renames in the proxy's folder, the service is started and must
 /// answer, and only then is the old program taken away. The settings, the totals, the permissions, the speed limit and whether it
-/// starts with Windows are not touched; a proxy that was paused is paused again; a proxy that was stopped stays stopped (the new program
+/// starts with Windows are not touched (a proxy set up before there was a home network block, issue #107, is given one, which stays when the rest is put back); a proxy that was paused is paused again; a proxy that was stopped stays stopped (the new program
 /// is first run the next time it is started). The country lists that come with the app are put in at the same stop when
 /// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure puts back, newest first, what was changed, and starts the old program again.
 /// A run cut short (power, a kill) is finished by the next one: a folder with the program missing and the old one beside it has it put
@@ -40,8 +40,9 @@ namespace PuddleJumper.Core;
 /// <param name="root">The proxy's folder.</param>
 /// <param name="service">The service's name.</param>
 /// <param name="delay">Waits (replaceable in tests).</param>
+/// <param name="blocks">The PC's home network blocks, or null to leave them (issue #107).</param>
 public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyProgram program, ISnowflakeExeSource installed, string pinnedSha256,
-    IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null) : IElevatedOperation
+    IProxyLists lists, IGeoIpSource? geoIp, IProxyRuntime runtime, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, IHomeNetworkBlocks? blocks = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.UpdateOperationName;
@@ -91,6 +92,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             new("Looking for a newer list of countries", Find, Checks: true),
             new("Stopping sharing for a moment, if needed", Stop, UndoStop),
             new("Replacing the sharing program", Swap, UndoSwap),
+            .. op.Blocks is not null ? (ElevatedStep[])[new(SnowflakeSetup.BlockStep, Block)] : [],   // once the program is in its place (a run cut short has it missing until the swap) and before it starts
             new("Saving the list of countries", Save, UndoSave),
             new("Telling Puddle Jumper to use it", Flags, UndoFlags),
             new("Starting sharing again, if it was running", Start, UndoStart),
@@ -156,6 +158,17 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 _lists = false;
             }
+        }
+
+        /// <summary>
+        /// Gives a proxy set up before there was a home network block its block (issue #107). One that is there is left as it is, and so is a rule of the name
+        /// for another program (the update is not held up by it, and the removal leaves it too). No undo: the proxy is the same one when a later step fails.
+        /// </summary>
+        private Task Block(CancellationToken ct)
+        {
+            string name = SnowflakeProxy.HomeNetworkBlockName(op.Service);
+            if (op.Blocks!.Find(name) is null) { op.Blocks.Create(name, Path.Combine(op.Root, SnowflakeLayout.ExeName)); }
+            return Task.CompletedTask;
         }
 
         private async Task Stop(CancellationToken ct)
@@ -321,6 +334,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
     private IProxyLists Lists => lists;
 
     private IGeoIpSource? GeoIp => geoIp;
+
+    private IHomeNetworkBlocks? Blocks => blocks;
 
     private IProxyRuntime Runtime => runtime;
 

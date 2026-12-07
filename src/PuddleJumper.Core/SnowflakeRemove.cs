@@ -21,7 +21,9 @@ namespace PuddleJumper.Core;
 /// True for a removal nobody was asked about (the installer's, issue sgc-labs/Chappaai#229): a proxy is removed only when its marker proves Puddle Jumper set it up
 /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
 /// </param>
-public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false) : IElevatedOperation
+/// <param name="blocks">The PC's home network blocks, or null to leave them (issue #107).</param>
+public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false,
+    IHomeNetworkBlocks? blocks = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.RemoveOperationName;
@@ -40,7 +42,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
     private sealed class Run(SnowflakeRemove remove)
     {
         private readonly SnowflakeService _service = new(remove.Sc, remove.Delay);
-        private bool _hasRoot, _hasService, _hasSource, _hasLimit;
+        private bool _hasRoot, _hasService, _hasSource, _hasLimit, _hasBlock;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -49,6 +51,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             new("Removing its record of what happens", RemoveSource, Irreversible: true),
             new("Removing its speed limit", RemoveLimit, Irreversible: true),
             new("Removing its files", RemoveFolder, Irreversible: true),
+            .. remove.Blocks is not null ? (ElevatedStep[])[new("Removing its home network block", RemoveBlock, Irreversible: true)] : [],   // last: lifted only once the program is gone
         ];
 
         private async Task Check(CancellationToken ct)
@@ -79,6 +82,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 _hasLimit = true;
             }
+            _hasBlock = string.Equals(FindBlock(), Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase);   // a rule of the name for another program is left as it is
             _hasSource = remove.Events.KindOf(remove.Service) == EventSourceKind.Own;   // another program's source of this name is never counted or removed
         }
 
@@ -93,6 +97,30 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         private Task RemoveLimit(CancellationToken ct)
         {
             if (_hasLimit) { remove.Limits!.Remove(SnowflakeProxy.SpeedLimitName(remove.Service)); }
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// The program the home network block is for, or null. Windows Firewall's own service not answering is read as no block: the rule stops nothing
+        /// once the program is gone, and a removal is never held up by it.
+        /// </summary>
+        private string? FindBlock()
+        {
+            try { return remove.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(remove.Service)); }
+            catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e)) { return null; }
+        }
+
+        /// <summary>Takes the block away; Windows Firewall failing here is let go for the same reason as in <see cref="FindBlock"/>, so the files are still removed.</summary>
+        private Task RemoveBlock(CancellationToken ct)
+        {
+            try
+            {
+                if (_hasBlock) { remove.Blocks!.Remove(SnowflakeProxy.HomeNetworkBlockName(remove.Service)); }
+            }
+            catch (Exception e) when (WindowsHomeNetworkBlocks.IsFirewallFailure(e))
+            {
+                // left in Windows Firewall: it names a program that is gone
+            }
             return Task.CompletedTask;
         }
 
@@ -118,4 +146,6 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
     private ISpeedLimits? Limits => limits;
 
     private bool OnlyPuddleJumpers => onlyPuddleJumpers;
+
+    private IHomeNetworkBlocks? Blocks => blocks;
 }
