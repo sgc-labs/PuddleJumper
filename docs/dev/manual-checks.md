@@ -141,4 +141,4 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 | Menu on a small or second screen | Fits and stays usable: not known, record | none | |
 | Hover the icon | "Puddle Jumper - " and the headline, at most 127 characters; drawn by Windows, so whether it grows: not known | `TrayModel.Fit`; design 11.7 | |
 | Narrator on the icon | Named by the current tooltip only, not two joined: seen in a VM's accessibility tree, Narrator not run | design 11.7 | |
-| Close the window | Windows notification "Still here in the tray. Sharing carries on. Close it from the tray menu."; how Windows draws it at 225%: not known | `AppShell.cs` | |
+| Close the window | Windows notification "Still here, by the clock or under ^. Sharing carries on. Right-click it to close."; how Windows draws it at 225%: not known | `AppShell.cs` | |

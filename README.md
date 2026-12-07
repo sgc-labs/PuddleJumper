@@ -20,6 +20,7 @@ Get the installer, `PuddleJumper-<version>-win.msi`, from the [Releases page](ht
 1. Download the `.msi` file and open it.
 2. Windows may say "Windows protected your PC", because this beta is not signed yet. Choose **More info**, then **Run anyway**.
 3. When it is installed, open Puddle Jumper and press **Set up**.
+4. Its icon is by the clock. If you can't see it, press **^** there. To keep it in view, turn Puddle Jumper on in Settings > Personalisation > Taskbar > **Other system tray icons** (Windows 10: **Select which icons appear on the taskbar**).
 
 To remove it, use Settings > Apps.
 

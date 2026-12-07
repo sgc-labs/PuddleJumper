@@ -583,7 +583,7 @@ Notifications (each one or two short sentences; Windows draws them, and the ones
 
 | When | Text |
 |---|---|
-| Closed to the tray | Still here in the tray. Sharing carries on. Close it from the tray menu. |
+| Closed to the tray | Still here, by the clock or under ^. Sharing carries on. Right-click it to close. |
 | Not the account that set it up | Use the Windows account that set up sharing. |
 | Not set up | Sharing is not set up yet. |
 | Not running | Sharing is not running right now. |
