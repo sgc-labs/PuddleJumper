@@ -76,7 +76,7 @@ public partial class SettingsWindow : Window
         SizeChanged += (_, _) => LimitStrips();
         Loaded += (_, _) => LimitStrips();
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
-        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up. 1 GB is 1,000,000,000 bytes, and what is sent and what is received count together.");
+        AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
         // a fact a person needs to use a switch or a box well is in its help text too, not only in the line that is shown while it applies (design rule 8): a screen reader that tabs to it hears it
         AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);

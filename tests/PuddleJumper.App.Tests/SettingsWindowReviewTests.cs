@@ -239,10 +239,7 @@ public sealed partial class SettingsWindowTests
         else
         {
             Assert.Equal(PuddleJumper.App.MainWindow.SharingUpdateHelp, help);
-            Assert.Contains("a few seconds", help, StringComparison.Ordinal);
-            Assert.Contains("reconnects", help, StringComparison.Ordinal);
-            Assert.Contains("up to 30 seconds", help, StringComparison.Ordinal);
-            Assert.Contains("paused again", help, StringComparison.Ordinal);
+            Assert.Contains("reconnects", help, StringComparison.Ordinal);   // the cost; how long, and what a paused one does, are on the line on show (#32)
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (sgc-labs/Chappaai#289); the main window says it outside its scrolling part

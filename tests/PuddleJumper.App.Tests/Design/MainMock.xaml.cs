@@ -88,6 +88,6 @@ public partial class MainMock : UserControl
     {
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
-        _ => "Stops sharing, and disconnects anyone Puddle Jumper is helping now, until you press Continue sharing or this PC restarts.",
+        _ => "Stops sharing until you continue or restart this PC. Anyone being helped is disconnected.",
     };
 }

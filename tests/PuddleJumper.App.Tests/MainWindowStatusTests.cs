@@ -472,7 +472,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Assert.StartsWith("Sharing cannot start", w.AUpdateText.Text, StringComparison.Ordinal);   // what it means for the person, on the line itself
         string help = System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow);
-        Assert.Contains("Sharing cannot start until it is finished.", help, StringComparison.Ordinal);
+        Assert.Contains("Finishes the cut-short update", help, StringComparison.Ordinal);   // why sharing waits is the line on show (#32)
         Assert.DoesNotContain("newer sharing program", help, StringComparison.Ordinal);            // not the help of an update that is merely ready
         state = SharingProgramState.UpdateReady;
         Wait(w.CheckSharingAsync());

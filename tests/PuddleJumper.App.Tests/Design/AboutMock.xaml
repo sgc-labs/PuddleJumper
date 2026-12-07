@@ -23,15 +23,15 @@
                        TextAlignment="Center" HorizontalAlignment="Center" />
             <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
                 <Button x:Name="ALicence" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Licence" Margin="2,0"
-                        AutomationProperties.HelpText="Opens the GNU General Public License, version 3 or later, in Notepad, or on the GNU website if the file is not beside the program." />
+                        AutomationProperties.HelpText="Opens the licence, GNU GPL version 3 or later." />
                 <Button x:Name="ASource" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Source code" Margin="2,0"
-                        AutomationProperties.HelpText="Opens the page where Puddle Jumper's source code is kept, in your web browser." />
+                        AutomationProperties.HelpText="Opens the source code page in your browser." />
                 <Button x:Name="ANotices" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Other software" Margin="2,0"
-                        AutomationProperties.HelpText="Opens the list of the other software Puddle Jumper uses, and its licences, in Notepad, or on GitHub if the file is not beside the program." />
+                        AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
             </WrapPanel>
             <Button x:Name="AReport" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Save a record for troubleshooting" HorizontalAlignment="Center" Margin="0,8,0,0"
                     AutomationProperties.Name="Save a record for troubleshooting"
-                    AutomationProperties.HelpText="Asks where to save a text file of what Puddle Jumper changed on this PC, and when, to give to someone helping you. Nothing is sent. It has no folders, account or computer names or addresses in it." />
+                    AutomationProperties.HelpText="Saves a text file of what Puddle Jumper changed on this PC, for someone helping you. Nothing is sent." />
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent." />
             <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">

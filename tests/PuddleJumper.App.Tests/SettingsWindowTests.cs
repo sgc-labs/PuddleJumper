@@ -729,7 +729,7 @@ public sealed partial class SettingsWindowTests
         Assert.Contains("1,000,000,000 bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // behind the "i", not on show
         Assert.Contains("count together", w.AMonthNote.Text, StringComparison.Ordinal);
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
-        Assert.Contains("1 GB is 1,000,000,000 bytes", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB), StringComparison.Ordinal);   // KB is 1000 bytes in the host
+        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (#32: what, not why)
         w.Close();
     });
 

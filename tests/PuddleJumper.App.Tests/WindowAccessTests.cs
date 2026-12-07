@@ -194,7 +194,7 @@ public sealed class WindowAccessTests
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         Assert.Equal("Pause sharing", Peer(w.AAction).GetName());
-        Assert.Contains("until you press Continue sharing", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Contains("until you continue", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Start sharing", Peer(w.AAction).GetName());
         Assert.Equal("Turns sharing on.", AutomationProperties.GetHelpText(w.AAction));

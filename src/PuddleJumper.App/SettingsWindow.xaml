@@ -38,7 +38,7 @@
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite" />
                         <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update sharing"
-                                AutomationProperties.HelpText="Puts the newer sharing program that comes with this version in place of the one in use. It takes a few seconds, and anyone Puddle Jumper is helping reconnects. If sharing is paused, it runs for up to 30 seconds before it is paused again. Asks you to confirm, and Windows asks your permission." />
+                                AutomationProperties.HelpText="Replaces the sharing program with the newer one. Anyone being helped reconnects. Asks first, and Windows asks your permission." />
                     </shell:EdgeRow>
                 </Border>
 
@@ -72,7 +72,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ALimitMonth" Style="{DynamicResource Brand.Style.Switch}" Content="Limit data each month" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, you can set the most data it uses each month, sent and received together, and the day the month starts." />
+                                      AutomationProperties.HelpText="When on, you can set the most data each month." />
                             <TextBox x:Name="AGB" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit data each month, in gigabytes, sent and received together" />
                             <TextBlock Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="52" Margin="10,0,6,0" VerticalAlignment="Center" />
@@ -105,7 +105,7 @@
                             <DockPanel Grid.ColumnSpan="3">
                                 <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                                 <CheckBox x:Name="ASpread" Style="{DynamicResource Brand.Style.Switch}" Content="Spread it across the month" VerticalAlignment="Center"
-                                          AutomationProperties.HelpText="When on, it also stops for the rest of the day once it has used a thirtieth of the monthly amount, and starts again at midnight, so it does not use up the whole month in the first days." />
+                                          AutomationProperties.HelpText="When on, it stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight." />
                             </DockPanel>
                             <d:InfoGlyphButton x:Name="ASpreadInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
@@ -148,7 +148,7 @@
                         <!-- only on a PC that has a battery (issue 253): hiding the switch never changes what is saved, and the divider above it goes with it -->
                         <Grid x:Name="APauseRow" Margin="20,6">
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, Puddle Jumper pauses while this PC is running on battery, and carries on when it is plugged in." />
+                                      AutomationProperties.HelpText="When on, it pauses on battery and carries on when plugged in." />
                         </Grid>
                     </StackPanel>
                 </ContentControl>
@@ -173,7 +173,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="AKeepLogs" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Keep logs" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, Puddle Jumper keeps short notes for working out why something went wrong. Turn it off and none are written." />
+                                      AutomationProperties.HelpText="When on, it keeps short logs on this PC." />
                             <d:InfoGlyphButton x:Name="ALogsInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About logs"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
@@ -182,7 +182,7 @@
                         <DockPanel Margin="6,-2,20,10" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
-                                    AutomationProperties.HelpText="Only while Keep logs is off. Asks you to confirm, then saves your other changes in this window as well, and deletes the logs kept so far. Windows asks your permission first." />
+                                    AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Asks first, and Windows asks your permission." />
                         </DockPanel>
                     </StackPanel>
                 </ContentControl>
@@ -215,7 +215,7 @@
                         </StackPanel>
                         <!-- a button for the fix, there only while there is one -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="6,-2,20,10" Visibility="Collapsed"
-                                AutomationProperties.HelpText="Asks you to confirm, then adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, so anyone it is helping is disconnected. Windows asks your permission first." />
+                                AutomationProperties.HelpText="Adds or updates the list of countries. Sharing stops for a moment, so anyone being helped is disconnected. Asks first, and Windows asks your permission." />
                     </StackPanel>
                 </ContentControl>
 
@@ -224,10 +224,10 @@
                 <WrapPanel>
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,12,12"
                             AutomationProperties.Name="Remove sharing but keep the app"
-                            AutomationProperties.HelpText="Asks you to confirm, then stops sharing and removes Puddle Jumper's files and settings from this PC. The app stays. Windows asks your permission first." />
+                            AutomationProperties.HelpText="Stops sharing and removes its files and settings. The app stays. Asks first, and Windows asks your permission." />
                     <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" Margin="0,0,12,12" Visibility="Collapsed"
                             AutomationProperties.Name="Remove Puddle Jumper"
-                            AutomationProperties.HelpText="Asks you to confirm, then stops sharing, removes Puddle Jumper's files and settings from this PC, and then removes the app. Windows asks your permission for each step." />
+                            AutomationProperties.HelpText="Removes sharing, its files and settings, then the app. Asks first, and Windows asks your permission." />
                 </WrapPanel>
             </StackPanel>
         </ScrollViewer>
@@ -270,9 +270,9 @@
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
                 <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,2,10,2"
-                        AutomationProperties.HelpText="Closes this window. If you changed something and did not save it, it asks first." />
+                        AutomationProperties.HelpText="Closes this window. Asks first if a change is not saved." />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True" Margin="0,2,0,2"
-                        AutomationProperties.HelpText="Saves your changes. If something changed, Windows asks your permission first." />
+                        AutomationProperties.HelpText="Saves your changes. Windows may ask your permission." />
             </WrapPanel>
         </Border>
     </Grid>

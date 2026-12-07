@@ -319,7 +319,7 @@ public sealed class PjAboutSupportReportTests
             Assert.Equal("Save a record for troubleshooting", w.AReport.Content);
             Assert.Equal("Save a record for troubleshooting", AutomationProperties.GetName(w.AReport));
             string help = AutomationProperties.GetHelpText(w.AReport);
-            Assert.Contains("no folders, account or computer names or addresses", help, StringComparison.Ordinal);
+            Assert.Contains("Nothing is sent.", help, StringComparison.Ordinal);   // what the file holds is said when it is saved (SupportReportFile.Saved)
             Assert.Contains("Nothing is sent", help, StringComparison.Ordinal);
             Assert.Equal(SupportReportFile.WhatItIs, w.AReportAbout.Text);
             Assert.DoesNotContain("support report", w.AReport.Content + help + w.AReportAbout.Text, StringComparison.OrdinalIgnoreCase);

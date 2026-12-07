@@ -77,7 +77,7 @@ public sealed class SettingsCloseTests
         (PjSettings w, _) = Settings(answer: true);
         Assert.Equal("Close", w.AClose.Content);
         Assert.True(w.AClose.IsCancel && !w.AClose.IsDefault);   // Esc still closes; Enter still saves
-        Assert.Equal("Closes this window. If you changed something and did not save it, it asks first.", AutomationProperties.GetHelpText(w.AClose));
+        Assert.Equal("Closes this window. Asks first if a change is not saved.", AutomationProperties.GetHelpText(w.AClose));
         w.Close();
     });
 
