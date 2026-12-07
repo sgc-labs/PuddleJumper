@@ -215,9 +215,16 @@ internal sealed class TrayHost : ITrayHost
             }
             if (model.Level != _level)
             {
-                if (!_icons.TryGetValue(model.Level, out System.Drawing.Icon? image)) { _icons[model.Level] = image = _parts.MakeIcon(model.Level, _look); }
-                _parts.Icon.SetIcon(image);
-                _level = model.Level;
+                try
+                {
+                    if (!_icons.TryGetValue(model.Level, out System.Drawing.Icon? image)) { _icons[model.Level] = image = _parts.MakeIcon(model.Level, _look); }
+                    _parts.Icon.SetIcon(image);
+                    _level = model.Level;
+                }
+                catch (Exception)
+                {
+                    // the icon is tried again at the next reading; the menu below still follows what is offered now (#101)
+                }
             }
             string key = string.Join('|', menu.Select(m => m.Command));
             if (key == _menuKey) { return; }

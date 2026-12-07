@@ -41,6 +41,22 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    public void AnIconSetBeforeIsStillUsableAfterAnotherAndCanBeSetAgain() => Sta.Run(() =>
+    {
+        // The tray library disposes the icon it held when given another, and the tray keeps one icon per state and sets them again (#101): handed its own, a state shown
+        // before came back as a disposed icon, the set failed, and the icon and the menu stayed as they were.
+        using ShellTrayIcon icon = new();   // never shown: no icon is put in the real tray
+        using System.Drawing.Icon good = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
+        using System.Drawing.Icon paused = (System.Drawing.Icon)System.Drawing.SystemIcons.Information.Clone();
+        icon.SetIcon(good);
+        icon.SetIcon(paused);
+        icon.SetIcon(good);
+        Assert.NotEqual(IntPtr.Zero, good.Handle);     // Handle throws once an icon is disposed
+        Assert.NotEqual(IntPtr.Zero, paused.Handle);
+        Assert.NotSame(good, icon.Taskbar.Icon);       // the library holds a copy of its own
+    });
+
+    [Fact]
     public void TheTooltipIsHeldUntilTheIconIsInTheTrayNotGivenToItWhenItIsAdded() => Sta.Run(() =>
     {
         // Windows says a tray button as the tooltip it was ADDED with plus the current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"). So the

@@ -589,6 +589,10 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);
         await host.AskAsync();
         Assert.True(rig.Icon.Shown);
+        Assert.Contains("Pause sharing", rig.Icon.MenuText);   // the menu still follows what is offered (#101)
+        _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
+        Assert.Contains("Continue sharing", rig.Icon.MenuText);
+        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
     }
 
     [Fact]

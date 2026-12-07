@@ -251,7 +251,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     }
 
     /// <inheritdoc />
-    public void SetIcon(System.Drawing.Icon icon) => _icon.Icon = icon;
+    /// <remarks>The library disposes the icon it held when given another, and the caller sets the same icons again (#101): it gets a copy of its own.</remarks>
+    public void SetIcon(System.Drawing.Icon icon) => _icon.Icon = (System.Drawing.Icon)icon.Clone();
 
     /// <inheritdoc />
     public void SetMenu(IReadOnlyList<TrayMenuItem> items, Action<TrayCommand> choose)
