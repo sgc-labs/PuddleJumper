@@ -296,22 +296,49 @@ public sealed class PuddleJumperTrayIconTests
         Assert.Equal(now.Size, icon.Width);
     });
 
-    [Fact]
-    public void ForAnySizeBetweenTheMapsTheNearestMapIsScaledWithNoBlur() => Sta.Run(() =>
+    [Theory]
+    [InlineData(32)]
+    [InlineData(48)]
+    public void AtAWholeMultipleOfAMapEveryPixelIsStillAPaletteColour(int size) => Sta.Run(() =>
     {
-        // 28 px (175% scaling) is no multiple of a map: the 24 map is taken pixel for nearest pixel, so every pixel is still a palette colour
+        // 32 and 48 (200%, 300%): each map pixel becomes a hard square, with no blur
         TrayMarkLook look = PjTray.Marks.Dark;
-        Assert.Equal(24, look.MapFor(28).Size);
-        Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(28)));
+        Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(size)));
         HashSet<Color> allowed = [Color.FromArgb(0, 0, 0, 0), .. "BUWLCE".Select(c => Expected(look, c)), Colors.White, PjTray.DotColour(SummaryLevel.Good)];
-        for (int y = 0; y < 28; y++)
+        for (int y = 0; y < size; y++)
         {
-            for (int x = 0; x < 28; x++)
+            for (int x = 0; x < size; x++)
             {
-                if (DistanceToBadge(x, y, 28) < DiscRadius + 0.7) { continue; }
-                Assert.Contains(pixels[(y * 28) + x], allowed);
+                if (DistanceToBadge(x, y, size) < DiscRadius + 0.7) { continue; }
+                Assert.Contains(pixels[(y * size) + x], allowed);
             }
         }
+    });
+
+    [Theory]
+    [InlineData(28)]
+    [InlineData(36)]
+    public void BetweenTheMapsTheMarkKeepsAllItsInkAndNoMore(int size) => Sta.Run(() =>
+    {
+        // 28 and 36 (175%, 225%) are no multiple of a map: each pixel takes its share of the 24 map's pixels (sgc-labs/sgc-shared#16), so the mark has the
+        // same ink for its size as at 24, where nearest-neighbour doubled some columns and not others
+        Assert.Equal(24, PjTray.Marks.Dark.MapFor(size).Size);
+        double Ink(int at)
+        {
+            Color[] pixels = Pixels(PjTray.Render(SummaryLevel.Good, Look(at)));
+            double sum = 0;
+            for (int y = 0; y < at; y++)
+            {
+                for (int x = 0; x < at; x++)
+                {
+                    if (DistanceToBadge(x, y, at) < DiscRadius + 0.7) { continue; }
+                    sum += pixels[(y * at) + x].A / 255.0;
+                }
+            }
+            return sum / (at * at);
+        }
+        double want = Ink(24), got = Ink(size);
+        Assert.True(Math.Abs(got - want) < 0.03 * want, $"{size} px: {got:0.0000} of each pixel inked, against {want:0.0000} at 24");
     });
 
     [Theory]
