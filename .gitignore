@@ -110,3 +110,10 @@ obj/
 !/.gitmodules
 !/lib/
 !/tools/Sync-Shared.ps1
+
+# the family rules for every agent session (sgc-labs/sgc-shared#46)
+!/AGENTS.md
+!/CLAUDE.md
+# independent audits: screenshots are made again for each run, and reports can describe weaknesses not fixed yet, so neither is committed
+/docs/audit/reports/
+/docs/audit/screenshots/
