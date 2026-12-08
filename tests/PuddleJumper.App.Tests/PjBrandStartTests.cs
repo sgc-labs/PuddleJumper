@@ -19,7 +19,7 @@ public sealed class PjBrandStartTests
     {
         Assert.Contains("pack://application:,,,/Sgc.Shell;component/Design/Brand.xaml", Read("src/PuddleJumper.App/App.xaml"), StringComparison.Ordinal);
         string start = Read("src/PuddleJumper.App/App.xaml.cs");
-        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(start, @"BrandTheme\.Follow\(Resources\)"));   // once: each call would listen to Windows again
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(start, @"BrandTheme\.FollowWhile\(Resources\)"));   // once: each call would listen to Windows again; FollowWhile, so the app lets go of Windows' events when it ends
         Assert.True(start.IndexOf("BrandTheme.Follow", StringComparison.Ordinal) < start.IndexOf("new AppShell", StringComparison.Ordinal), "the look is in place before the first window is made");
     }
 
