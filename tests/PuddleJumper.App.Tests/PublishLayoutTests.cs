@@ -204,6 +204,16 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         {
             string name = Path.GetFileName(file);
             if (name is App or Helper or HelperProgram or "LICENSE" or "THIRD-PARTY-NOTICES.md" or "THIRD-PARTY-NOTICES-dotnet.txt") { continue; }
+            // .NET 11's WPF made these two mixed code, which cannot load from inside the single file (dotnet/wpf#11842): they stay beside the app,
+            // Microsoft's own and only these, until sgc-labs/sgc-shared#44 takes them back in. Only WPF asks for them, and the helper has no WPF.
+            if (name is "DirectWriteForwarder.dll" or "System.Printing.dll")
+            {
+                FileVersionInfo version = FileVersionInfo.GetVersionInfo(file);   // the runtime pack's file: product .NET, Microsoft's copyright (its company field is empty)
+                Assert.Equal(".NET", version.ProductName);
+                Assert.Contains("Microsoft Corporation", version.LegalCopyright ?? string.Empty, StringComparison.Ordinal);
+                Assert.True(IsManaged(file), name + " is WPF's managed file");
+                continue;
+            }
             // what else may be there is native code WPF cannot carry inside the single file; a managed .dll beside a program would be code
             // the helper loads from its folder, and no symbols, settings or dependency lists belong in an install
             Assert.True(name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !IsManaged(file), $"{name} should not be in the install folder");
