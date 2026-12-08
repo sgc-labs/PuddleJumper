@@ -951,7 +951,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains("\r\n", art.Welcome, StringComparison.Ordinal);   // .gitattributes: *.txt is CR LF
         FakeMsi lf = FakeMsi.Real().Set("Property", "Property", InstallerArt.WelcomeProperty, "Value", art.Welcome.Replace("\r\n", "\n", StringComparison.Ordinal).TrimEnd('\n'));
         Assert.Empty(InstallerArt.Problems(lf, art));
-        FakeMsi oneWordLess = FakeMsi.Real().Set("Property", "Property", InstallerArt.WelcomeProperty, "Value", art.Welcome.Replace("Press Next", "Press", StringComparison.Ordinal));
+        FakeMsi oneWordLess = FakeMsi.Real().Set("Property", "Property", InstallerArt.WelcomeProperty, "Value", art.Welcome.Replace("help people", "help", StringComparison.Ordinal));
         Assert.NotEmpty(InstallerArt.Problems(oneWordLess, art));
     }
 }
@@ -1065,9 +1065,9 @@ public sealed class PjInstallerArtTests
         InstallerArtFiles art = FakeMsi.RepoArt;
         Assert.Null(InstallerArt.TextProblem("welcome", art.Welcome));
         Assert.Null(InstallerArt.TextProblem("conclusion", art.Conclusion));
-        // what it is, as the readme says it, and how to leave without installing anything
+        // what it is, as the readme says it, and how to leave without installing anything (naming no Next: DESIGN_SYSTEM section 10, #120)
         Assert.StartsWith("Puddle Jumper lets this PC help people in countries that block the open internet.", art.Welcome, StringComparison.Ordinal);
-        Assert.Contains("Cancel to leave without installing anything", art.Welcome, StringComparison.Ordinal);
+        Assert.Contains("Cancel leaves without installing anything.", art.Welcome, StringComparison.Ordinal);
         // issue 12: the question a beginner has about the first page, whether the people who connect can reach this PC's files, is answered here in the very sentence Set up gives (one source, so the two cannot drift)
         Assert.Contains(PuddleJumper.App.SharingNotice.NoFiles, art.Welcome, StringComparison.Ordinal);
         Assert.Contains(PuddleJumper.App.SharingNotice.NoFiles, PuddleJumper.App.SetupNotice.LineWho, StringComparison.Ordinal);

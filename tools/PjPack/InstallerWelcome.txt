@@ -1,3 +1,3 @@
 Puddle Jumper lets this PC help people in countries that block the open internet. Nobody who connects can reach your files through Puddle Jumper.
 
-Press Next to continue, or Cancel to leave without installing anything.
+Cancel leaves without installing anything.

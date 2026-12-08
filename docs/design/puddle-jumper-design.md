@@ -596,17 +596,27 @@ Notifications (each one or two short sentences; Windows draws them, and the ones
 
 The installer's pages are plain text pages of a Windows Installer package: they cannot hold a disclosure or a button of ours, so they are held to a smaller budget (90 words) and say only what a person must know before installing; the first page also gives the sentence "Nobody who connects can reach your files through Puddle Jumper." that Set up gives (one constant, `SharingNotice.NoFiles`, and `PjInstallerTests` holds the page to it) (#12). What makes the sentence true is in `docs\proxy-host-facts.md`, "What the people who connect can reach": the library only copies bytes between the person and the Tor Project's relay (`datachannelHandler`, `copyLoop`), opens no file, and the host opens only its own. The package's licence page is the licence text and does not change.
 
-Readme page (`tools/PjPack/InstallerReadme.txt`), new copy, 78 words:
+These are the stock pages DESIGN_SYSTEM §10 allows only until the family's setup window replaces them (#109). Their words, as the package carries them (`DesignDocumentTests` holds each quote below to its file):
 
-> Puddle Jumper shares a little of this PC's internet with people whose own is censored.
->
-> This installs it for everyone who uses this PC. Windows may ask for permission first.
->
-> Sharing runs by itself in the background once you set it up, even when Puddle Jumper is closed. Uninstalling Puddle Jumper does not stop or remove it.
->
-> To remove both, open Puddle Jumper, press Settings, then Remove Puddle Jumper. If you uninstalled it already, install it again first.
+Welcome page (`tools/PjPack/InstallerWelcome.txt`):
 
-It keeps the one thing that must not be lost: uninstalling the app leaves sharing running, and how to remove both. The longer "or remove sharing first" route is left out because Settings offers it by name; the release notes keep it.
+> Puddle Jumper lets this PC help people in countries that block the open internet. Nobody who connects can reach your files through Puddle Jumper.
+>
+> Cancel leaves without installing anything.
+
+Readme page (`tools/PjPack/InstallerReadme.txt`):
+
+> Puddle Jumper lets you help people in countries that block the open internet: while it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.
+>
+> This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.
+>
+> Removing Puddle Jumper later also removes the sharing it set up.
+
+Last page (`tools/PjPack/InstallerConclusion.txt`):
+
+> Open Puddle Jumper to see whether this PC is helping people, and what to do if it is not.
+
+Since 0.9.0 removing Puddle Jumper, from the app or from Windows' list of apps, also removes the sharing it set up, so the pages no longer explain a second removal.
 
 ### 11.9 Windows on the screen
 

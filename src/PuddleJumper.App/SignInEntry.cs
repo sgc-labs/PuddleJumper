@@ -6,7 +6,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// Which copy of Puddle Jumper may own the sign-in entry (#68): only the installed one, <c>Program Files\PuddleJumper\current\PuddleJumper.App.exe</c>.
-/// Any other copy (a build, a test run, a copy in Downloads) neither offers the tray's "Start when I sign in to Windows" nor points an entry that is
+/// Any other copy (a build, a test run, a copy in Downloads) neither offers Settings' "Start when I sign in" nor points an entry that is
 /// already there at itself: such a copy may be deleted afterwards, leaving the entry starting nothing, and the removal from Windows' list of apps takes
 /// away only an entry naming the installed program (sgc-labs/Chappaai#310).
 /// </summary>

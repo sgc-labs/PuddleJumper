@@ -24,7 +24,6 @@
                     <MenuItem x:Name="ASettings" Header="Settings" Style="{StaticResource Brand.Style.MenuItem}" />
                     <MenuItem x:Name="AAbout" Header="About Puddle Jumper" Style="{StaticResource Brand.Style.MenuItem}" />
                     <Separator Style="{StaticResource Brand.Style.MenuSeparator}" />
-                    <MenuItem x:Name="AStartup" Header="Start when I sign in to Windows" IsCheckable="True" IsChecked="True" Style="{StaticResource Brand.Style.MenuItem}" />
                     <MenuItem x:Name="AExit" Header="Close Puddle Jumper" Style="{StaticResource Brand.Style.MenuItem}" />
                 </StackPanel>
             </Border>

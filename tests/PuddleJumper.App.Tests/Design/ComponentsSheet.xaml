@@ -108,7 +108,7 @@
                     <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="12" Padding="0,6" VerticalAlignment="Top">
                         <StackPanel Width="190">
                             <MenuItem Header="Pause sharing" Style="{StaticResource Brand.Style.MenuItem}" />
-                            <MenuItem Header="Start with Windows" IsCheckable="True" IsChecked="True" Style="{StaticResource Brand.Style.MenuItem}" />
+                            <MenuItem Header="Start when I sign in" IsCheckable="True" IsChecked="True" Style="{StaticResource Brand.Style.MenuItem}" />
                         </StackPanel>
                     </Border>
                     <Grid Margin="28,6,0,0" VerticalAlignment="Top" Width="120" Height="44">
