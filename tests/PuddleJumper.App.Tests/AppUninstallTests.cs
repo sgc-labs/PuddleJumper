@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using PjPack;
 using PuddleJumper.App;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
@@ -167,7 +168,7 @@ public sealed class AppUninstallTests
     {
         foreach (AppUninstallPlan plan in new[] { new AppUninstallPlan(UninstallKind.Package, Code), new AppUninstallPlan(UninstallKind.InstalledAppsPage, null) })
         {
-            ConfirmCopy copy = ConfirmCopy.RemoveApp(plan.Kind);
+            ConfirmCopy copy = ConfirmWords.RemoveApp(plan.Kind);
             string said = copy.Question + " " + copy.Line + " " + copy.More;
             Assert.StartsWith("Remove Puddle Jumper from this PC?", said, StringComparison.Ordinal);
             Assert.Contains("settings, logs and totals are deleted", copy.Line, StringComparison.Ordinal);
@@ -181,8 +182,8 @@ public sealed class AppUninstallTests
                 Assert.DoesNotContain(jargon, said, StringComparison.OrdinalIgnoreCase);
             }
         }
-        Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmCopy.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
-        Assert.Contains("you press Uninstall beside Puddle Jumper", ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);
+        Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmWords.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
+        Assert.Contains("you press Uninstall beside Puddle Jumper", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);
     }
 
     [Fact]

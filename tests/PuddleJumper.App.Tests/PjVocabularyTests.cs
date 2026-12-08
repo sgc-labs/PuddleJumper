@@ -4,6 +4,7 @@ using System.IO;
 using System.Text.RegularExpressions;
 using PuddleJumper.Core;
 using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
@@ -69,7 +70,7 @@ public sealed class PjVocabularyTests
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmCopy.UpdateSharing, ConfirmCopy.OpenNewVersion, ConfirmCopy.CloseUnsaved, ConfirmCopy.DeleteLogs("Keep them", savesOthers: true), ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -137,7 +138,7 @@ public sealed class PjVocabularyTests
     private static readonly string[] UpdateOfSnowflake =
     [
         MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
-        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmCopy.UpdateSharing.Question, ConfirmCopy.UpdateSharing.Yes, ConfirmCopy.FinishUpdate.Question,
+        SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
     ];
 
     [Fact]
@@ -187,9 +188,9 @@ public sealed class PjVocabularyTests
         [
             new MainWindow(),
             new SettingsWindow(new SnowflakeSettings(10, 12345, 0, 1, true, true), 0),
-            new ConfirmWindow(ConfirmCopy.RemoveSharing),
+            new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing),
             new Sgc.Shell.ProgressWindow("Puddle Jumper"),
-            .. ConfirmCopies.All.Select(copy => (System.Windows.Window)new ConfirmWindow(copy)),
+            .. ConfirmCopies.All.Select(copy => (System.Windows.Window)new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, copy)),
         ];
         foreach (System.Windows.Window w in others)
         {

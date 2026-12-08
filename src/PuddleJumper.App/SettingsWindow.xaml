@@ -89,7 +89,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <DockPanel VerticalAlignment="Center">
-                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
+                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                                 <TextBlock x:Name="ADayLabel" Text="Month starts on day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
                             </DockPanel>
                             <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
@@ -103,7 +103,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <DockPanel Grid.ColumnSpan="3">
-                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
+                                <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                                 <CheckBox x:Name="ASpread" Style="{DynamicResource Brand.Style.Switch}" Content="Spread it across the month" VerticalAlignment="Center"
                                           AutomationProperties.HelpText="When on, it stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight." />
                             </DockPanel>
@@ -113,11 +113,11 @@
                         <!-- what a day's share is and what happens at it, said on show while "Spread it across the month" is ticked (it follows the typing): a person ticking it
                              must see that it stops sharing for the day, not find it behind the "i" -->
                         <DockPanel Margin="20,0,20,6" Visibility="{Binding Visibility, ElementName=ASpreadNote}">
-                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ASpreadNote" Style="{DynamicResource Brand.Style.Text.Body}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ASpreadInfoNote}">
-                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ASpreadInfoNote" Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it, and a day you use less does not add to the next."
                                        Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
@@ -178,9 +178,9 @@
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
                         <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
-                        <!-- the button's own padding is fixed (14), so its box starts that much before the switch's words, at any text size -->
-                        <DockPanel Margin="6,-2,20,10" HorizontalAlignment="Left">
-                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
+                        <!-- the button's own padding is fixed (16), so its box starts that much before the switch's words, at any text size -->
+                        <DockPanel Margin="4,-2,20,10" HorizontalAlignment="Left">
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks your permission." />
                         </DockPanel>
@@ -248,7 +248,7 @@
                     <Polygon x:Name="AProblemShape" Points="9,1 17,9 9,17 1,9" Fill="{DynamicResource Brand.Problem}" Stroke="{DynamicResource Brand.Problem}" StrokeThickness="1" />
                     <Ellipse x:Name="ANoteShape" Width="16" Height="16" Stroke="{DynamicResource Brand.Paused}" StrokeThickness="3" Visibility="Collapsed" />
                 </Grid>
-                <app:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
+                <shell:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
                          Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
                          AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"

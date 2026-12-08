@@ -3,6 +3,7 @@
 using System.Windows;
 using System.Windows.Controls;
 using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests.Design;
 
@@ -107,7 +108,7 @@ public partial class ConfirmMock : UserControl
     public ConfirmMock()
     {
         InitializeComponent();
-        ConfirmCopy copy = ConfirmCopy.RemoveSharing;   // the real dialog's words, so the picture can never drift from the app
+        ConfirmCopy copy = ConfirmWords.RemoveSharing;   // the real dialog's words, so the picture can never drift from the app
         AQuestion.Text = copy.Question;
         AText.Text = copy.Line;
         AMoreText.Text = copy.More;

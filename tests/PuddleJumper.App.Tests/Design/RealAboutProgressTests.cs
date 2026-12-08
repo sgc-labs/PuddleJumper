@@ -312,7 +312,7 @@ public sealed class RealAboutProgressTests
             Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow()), hideTitle: true),
             Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true), hideTitle: true),
             Cell(mode, "About Puddle Jumper", Shot(mode, About), hideTitle: true),
-            Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(ConfirmCopy.RemoveSharing)), hideTitle: false),
+            Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing)), hideTitle: false),
             Cell(mode, "Puddle Jumper", Shot(mode, Working), hideTitle: false),
             Cell(mode, "Puddle Jumper: Done", Shot(mode, Done), hideTitle: false),
             Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed()), hideTitle: false),

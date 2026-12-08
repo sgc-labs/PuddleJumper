@@ -59,16 +59,16 @@ public sealed class DialogWindowPictureTests
     public void TheRealConfirmationsDrawInEverySet(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(mode);
-        Draw(new ConfirmWindow(ConfirmCopy.RemoveSharing), mode, "real-confirm");
-        ConfirmWindow open = new(ConfirmCopy.RemoveApp(UninstallKind.Package));
+        Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), mode, "real-confirm");
+        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp(UninstallKind.Package));
         open.AMore.IsExpanded = true;
         Draw(open, mode, "real-confirm-remove-app-open");
-        Draw(ConfirmWindow.Notice(AppUninstall.PressUninstall), mode, "real-confirm-notice");
-        Draw(new ConfirmWindow(ConfirmCopy.UpdateCountries("Update the list of countries")), mode, "real-confirm-countries");
+        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.PressUninstall), mode, "real-confirm-notice");
+        Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.UpdateCountries("Update the list of countries")), mode, "real-confirm-countries");
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)   // and every question the app really asks, with its Learn more closed and then open
         {
-            Draw(new ConfirmWindow(q.Copy), mode, "real-confirm-" + FileName(q.Name));
-            ConfirmWindow all = new(q.Copy);
+            Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, q.Copy), mode, "real-confirm-" + FileName(q.Name));
+            ConfirmWindow all = new(PuddleJumper.App.MainWindow.AppName, q.Copy);
             all.AMore.IsExpanded = true;
             Draw(all, mode, "real-confirm-" + FileName(q.Name) + "-open");
         }
@@ -83,7 +83,7 @@ public sealed class DialogWindowPictureTests
         notice.AExact.IsExpanded = true;
         Draw(notice, BrandMode.Light, "real-setup-notice-small");
         ConfirmCopies.Real tor = ConfirmCopies.Questions.First(q => q.Name == "Tor unreadable warning");
-        ConfirmWindow warning = new(tor.Copy) { MaxHeight = 240 };
+        ConfirmWindow warning = new(PuddleJumper.App.MainWindow.AppName, tor.Copy) { MaxHeight = 240 };
         Draw(warning, BrandMode.Light, "real-confirm-small");
         SetupNoticeWindow again = new() { MaxHeight = 320 };
         again.AExact.IsExpanded = true;
@@ -99,7 +99,7 @@ public sealed class DialogWindowPictureTests
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
         Draw(new SetupNoticeWindow(), BrandMode.Light, "real-setup-notice-225", 225);
-        ConfirmWindow open = new(ConfirmCopy.RemoveApp(UninstallKind.Package));
+        ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp(UninstallKind.Package));
         open.AMore.IsExpanded = true;
         Draw(open, BrandMode.Light, "real-confirm-225", 225);
     });

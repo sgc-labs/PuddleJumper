@@ -10,6 +10,7 @@ using PuddleJumper.Core;
 using Sgc.Shell.Design;
 using PjApp = PuddleJumper.App.App;
 using PjMain = PuddleJumper.App.MainWindow;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
@@ -122,7 +123,6 @@ internal static class AppLookHost
             // every key the code names, styles and colours alike (Settings sets the warning's colour by its key); a file name such as "Brand.xaml" is not a key
             foreach (Match m in Regex.Matches(File.ReadAllText(file), "\"(Brand\\.[A-Za-z][\\w.]*)\"").Where(m => !m.Groups[1].Value.EndsWith(".xaml", StringComparison.Ordinal))) { inCode.Add(m.Groups[1].Value); }
         }
-        Assert.Contains("Brand.Style.Window", inCode);
         Assert.Contains("Brand.Style.ContextMenu", inCode);
         Assert.Contains("Brand.DangerText", inCode);   // SettingsWindow.xaml.cs sets the problem line's colour by its key: the pattern reaches colours, not only styles
         named.UnionWith(inCode);

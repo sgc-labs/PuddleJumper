@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using PuddleJumper.Core;
 using Sgc.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
@@ -75,9 +76,9 @@ internal static class PjUiNames
         Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens
         Add(AppUninstall.YesLabel, pressed: true);
         Add(AppUninstall.NoLabel, pressed: true);
-        Add(ConfirmCopy.KeepWhatIsThere, pressed: true);
-        Add(ConfirmCopy.TorYes, pressed: true);
-        Add(ConfirmCopy.TorNo, pressed: true);
+        Add(ConfirmWords.KeepWhatIsThere, pressed: true);
+        Add(ConfirmWords.TorYes, pressed: true);
+        Add(ConfirmWords.TorNo, pressed: true);
         foreach (ConfirmCopy copy in ConfirmCopies.All.Concat(OtherConfirmCopies()))
         {
             // (the question a confirmation asks is a sentence, not a name: it is not collected)
@@ -111,18 +112,18 @@ internal static class PjUiNames
     /// <summary>Confirmations the real call sites build with an argument, so <c>ConfirmCopies.All</c> (one per call site) may not hold each of their words.</summary>
     private static IEnumerable<ConfirmCopy> OtherConfirmCopies() =>
     [
-        ConfirmCopy.RemoveSharing,
-        ConfirmCopy.RemoveApp(UninstallKind.Package),
-        ConfirmCopy.RemoveApp(UninstallKind.InstalledAppsPage),
-        ConfirmCopy.DeleteLogs("Keep them"),
-        ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, savesOthers: true),
-        ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true),
-        ConfirmCopy.UpdateSharing,
-        ConfirmCopy.FinishUpdate,
-        ConfirmCopy.OpenNewVersion,
-        ConfirmCopy.CloseUnsaved,
-        ConfirmCopy.UpdateCountries("Update the list of countries"),
-        ConfirmCopy.UpdateCountries("Add the list of countries"),
-        ConfirmCopy.SaveDisconnects("x", "Do not save"),
+        ConfirmWords.RemoveSharing,
+        ConfirmWords.RemoveApp(UninstallKind.Package),
+        ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage),
+        ConfirmWords.DeleteLogs("Keep them"),
+        ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true),
+        ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
+        ConfirmWords.UpdateSharing,
+        ConfirmWords.FinishUpdate,
+        ConfirmWords.OpenNewVersion,
+        ConfirmWords.CloseUnsaved,
+        ConfirmWords.UpdateCountries("Update the list of countries"),
+        ConfirmWords.UpdateCountries("Add the list of countries"),
+        ConfirmWords.SaveDisconnects("x", "Do not save"),
     ];
 }

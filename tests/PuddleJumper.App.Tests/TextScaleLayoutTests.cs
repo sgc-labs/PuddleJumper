@@ -187,13 +187,13 @@ public sealed class TextScaleLayoutTests
 
             foreach (ConfirmCopy copy in ConfirmCopies.All)
             {
-                PuddleJumper.App.ConfirmWindow question = new(copy);
+                Sgc.Shell.ConfirmWindow question = new(PuddleJumper.App.MainWindow.AppName, copy);
                 question.AMore.IsExpanded = true;   // the longest it ever is: everything is open
                 CheckNothingClipped(question, where + "Question " + copy.Question + " open", scale, theme, workWidth, workHeight);
                 question.Close();
             }
 
-            PuddleJumper.App.ConfirmWindow closed = new(PuddleJumper.App.ConfirmCopy.RemoveSharing);
+            Sgc.Shell.ConfirmWindow closed = new(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.ConfirmWords.RemoveSharing);
             CheckNothingClipped(closed, where + "Question", scale, theme, workWidth, workHeight);
             closed.Close();
 
@@ -206,7 +206,7 @@ public sealed class TextScaleLayoutTests
             CheckNothingClipped(setupOpen, where + "Setup notice, exactly what is shared open", scale, theme, workWidth, workHeight);
             setupOpen.Close();
 
-            PuddleJumper.App.ConfirmWindow notice = PuddleJumper.App.ConfirmWindow.Notice(PuddleJumper.App.RefusalFixes.CouldNotOpen);
+            Sgc.Shell.ConfirmWindow notice = Sgc.Shell.ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.RefusalFixes.CouldNotOpen);
             CheckNothingClipped(notice, where + "Notice", scale, theme, workWidth, workHeight);
             notice.Close();
 

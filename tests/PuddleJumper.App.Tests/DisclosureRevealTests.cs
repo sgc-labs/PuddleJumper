@@ -128,7 +128,7 @@ public sealed class DisclosureRevealTests
     {
         using IDisposable size = TextScale.Force(percent);
         ConfirmCopy longest = ConfirmCopies.All.Where(c => !string.IsNullOrWhiteSpace(c.More)).OrderByDescending(c => c.More.Length).First();
-        ConfirmWindow w = new(longest);
+        ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, longest);
         OnASmallScreen(w, theme);
         Check($"Question, {percent}% text, {theme}, keyboard on the header {keyboardOnHeader}", w, w.AScroll, w.AMore, w.AMoreText, keyboardOnHeader);
         w.Close();

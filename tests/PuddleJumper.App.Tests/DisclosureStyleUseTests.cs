@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
 using System.Text.RegularExpressions;
+using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
@@ -35,7 +36,7 @@ public sealed partial class DisclosureStyleUseTests
         List<string> wrong = [];
         int seen = 0;
         string separator = Path.DirectorySeparatorChar.ToString();
-        foreach (string file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.xaml", SearchOption.AllDirectories))
+        foreach (string file in new[] { Path.Combine(root, "src"), Repo.Src("Sgc.Shell") }.SelectMany(dir => Directory.EnumerateFiles(dir, "*.xaml", SearchOption.AllDirectories)))   // the app's windows and the library's (the question window is the library's)
         {
             if (file.Contains(separator + "obj" + separator, StringComparison.Ordinal) || file.Contains(separator + "bin" + separator, StringComparison.Ordinal)) { continue; }
             foreach (string name in UsersOfTheStyle(File.ReadAllText(file)))

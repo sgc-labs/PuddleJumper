@@ -13,6 +13,7 @@ using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.TestSupport;
 using PjSettings = PuddleJumper.App.SettingsWindow;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
@@ -43,7 +44,7 @@ public sealed class SettingsCloseTests
         return (w, run);
     }
 
-    private static ConfirmCopy CloseQuestion => ConfirmCopy.CloseUnsaved;
+    private static ConfirmCopy CloseQuestion => ConfirmWords.CloseUnsaved;
 
     /// <summary>Shows Settings as the app does (a dialog, out of sight), does <paramref name="act"/> once it is drawn, and says whether that closed it (it is closed by the test either way).</summary>
     private static bool Closed(PjSettings w, Action<PjSettings> act)
@@ -234,7 +235,7 @@ public sealed class SettingsCloseTests
             PressClose(s);
         });
         Assert.True(ended);
-        Assert.Equal([ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem)], asked);   // the close question was not asked
+        Assert.Equal([ConfirmWords.DeleteLogs(ConfirmWords.KeepThem)], asked);   // the close question was not asked
     });
 
     [Fact]
@@ -253,7 +254,7 @@ public sealed class SettingsCloseTests
     [Fact]
     public void TheQuestionIsShownInTheDesignsWords() => Sta.Run(() =>
     {
-        ConfirmCopy copy = ConfirmCopy.CloseUnsaved;
+        ConfirmCopy copy = ConfirmWords.CloseUnsaved;
         Assert.Equal("Close without saving?", copy.Question);
         Assert.Equal("What you changed in Settings is not saved.", copy.Line);
         Assert.Equal("Close without saving", copy.Yes);

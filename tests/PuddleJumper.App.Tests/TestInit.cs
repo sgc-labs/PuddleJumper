@@ -19,6 +19,7 @@ internal static class TestInit
     [ModuleInitializer]
     internal static void Init()
     {
+        AppIdentity.Name = MainWindow.AppName;   // the library's sentences name the app, as Program.Main sets it
         TextScale.Reader = () => 100;
         ScrollAccess.TestScreenOf = ScreenLimits.ScreenOf;   // the screen a window out of sight is on, and, with SGC_EMULATE_SMALL_SCREEN=1, the runner's (Sgc.TestSupport's ScreenLimits)
         ScreenLimits.MadeUpScreenInUse = () => ScrollAccess.MadeUpWorkAreaInUse;   // a window on a made-up screen can be as big as it

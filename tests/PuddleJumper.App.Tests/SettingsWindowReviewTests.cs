@@ -261,7 +261,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         ConfirmCopy copy = p.Asked.Single();
         string asked = copy.Spoken + " " + copy.More;
-        Assert.Equal(ConfirmCopy.UpdateSharing, copy);
+        Assert.Equal(ConfirmWords.UpdateSharing, copy);
         Assert.Equal("Update Snowflake|Not now", p.Labels.Single());
         foreach (string fact in UpdateFacts)
         {
@@ -512,7 +512,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow a = Make(plain, Now with { KeepLogs = false });
         Click(a.ADeleteLogs);
         Assert.True(Sta.Until(() => plain.Closed));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem), plain.Asked.Single());
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), plain.Asked.Single());
         Assert.DoesNotContain("other changes", plain.Asked.Single().Line, StringComparison.Ordinal);
 
         Probe more = new();
@@ -520,7 +520,7 @@ public sealed partial class SettingsWindowTests
         b.APause.IsChecked = false;   // another change in the window (one that drops nobody, so no other question is asked)
         Click(b.ADeleteLogs);
         Assert.True(Sta.Until(() => more.Asked.Count == 1));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem, savesOthers: true), more.Asked.Single());
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: true), more.Asked.Single());
         Assert.Contains("Your other changes in this window are saved with it.", more.Asked.Single().Line, StringComparison.Ordinal);   // on the line, not behind Learn more
         Assert.True(Sta.Until(() => more.Closed));
         Assert.Equal(["deleteLogs", "keepLogs", "pauseOnBattery"], more.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());   // and the other change is saved, as the question said
@@ -537,7 +537,7 @@ public sealed partial class SettingsWindowTests
         w.AKeepLogs.IsChecked = false;
         Click(w.ADeleteLogs);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem), p.Asked.Single());
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), p.Asked.Single());
         Assert.Equal(["deleteLogs", "keepLogs"], p.Saved.Single().Keys.Order(StringComparer.Ordinal).ToList());
     });
 
@@ -574,7 +574,7 @@ public sealed partial class SettingsWindowTests
         w.APause.IsChecked = false;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true), p.Asked.Single());
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true), p.Asked.Single());
     });
 
     [Fact]

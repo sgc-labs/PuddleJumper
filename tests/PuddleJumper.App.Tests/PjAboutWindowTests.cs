@@ -550,14 +550,14 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void OnWindowsThatCannotColourATitleBarTheBannerDoesNotSayTheNameAgain() => Sta.Run(() =>
+    public void OnWindowsThatCannotColourATitleBarTheBannerStillSaysTheNameOnce() => Sta.Run(() =>
     {
-        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10 (sgc-labs/Chappaai#249): the title bar shows "About Puddle Jumper"
+        using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10: above a band the title bar draws no title and no icon on every Windows (DESIGN_SYSTEM.md section 5), so the band says the name once
         PjAbout w = About();
-        Assert.Equal("About Puddle Jumper", w.Title);
+        Assert.Equal("About Puddle Jumper", w.Title);   // the window's name, for the taskbar and a screen reader, though the title bar does not draw it
         Looks.ShowOutOfSight(w);
         System.Windows.Controls.TextBlock name = Assert.IsType<System.Windows.Controls.TextBlock>(w.ABanner.Template.FindName("AName", w.ABanner));
-        Assert.Equal(Visibility.Collapsed, name.Visibility);
+        Assert.Equal(Visibility.Visible, name.Visibility);
         Assert.True(w.AMark.IsVisible);   // the mark stays
         w.Close();
     });

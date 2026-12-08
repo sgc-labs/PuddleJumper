@@ -158,7 +158,7 @@ public sealed class PuddleJumperTrayIconTests
     public void ThePausedRingReadsAsASolidDarkLineOnTheWhiteDiscAtEverySize() => Sta.Run(() =>
     {
         // #103: a thin #8A8A8A ring (3.4 to 1 on white, lightened further by smoothing) was a faint blur on a light taskbar, where the disc does not stand out
-        Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 6, "the ring's colour is over 6 to 1 on the disc");
+        Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 5.5, "the ring's colour is over 5.5 to 1 on the disc");   // the family's Paused colour, #5B6675 (sgc-labs/sgc-shared#49), is 5.8 to 1 on white
         foreach (int size in Sizes)
         {
             foreach (bool light in Bools)

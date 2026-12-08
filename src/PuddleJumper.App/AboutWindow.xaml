@@ -55,7 +55,7 @@
                     <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen
                          reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out, and it is announced as text, not as a field to type in
                          (StatusText). -->
-                    <app:StatusText x:Name="AProblem" IsReadOnly="True" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
+                    <shell:StatusText x:Name="AProblem" IsReadOnly="True" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0" FontWeight="SemiBold"
                              Foreground="{DynamicResource Brand.DangerText}"
                              BorderThickness="0" Background="Transparent" Padding="0"
                              AutomationProperties.LiveSetting="Assertive"

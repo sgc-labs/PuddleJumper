@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
 using PuddleJumper.Core;
+using Sgc.Shell;
 
 namespace PuddleJumper.App;
 
@@ -87,7 +88,7 @@ internal static class UpdatedWhileOpen
         if (TestOpenNew is { } fake) { fake(); return; }
         RealPc.Counts.Reached(RealPcSeam.OpenInstalledCopy);
         string launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.LauncherName);
-        if (!File.Exists(launcher)) { ConfirmWindow.Tell(null, RefusalFixes.CouldNotOpen); return; }
+        if (!File.Exists(launcher)) { ConfirmWindow.Tell(MainWindow.AppName, null, RefusalFixes.CouldNotOpen); return; }
         _ = App.HandOver(launcher);   // says by itself when the installed copy could not be started
     }
 }

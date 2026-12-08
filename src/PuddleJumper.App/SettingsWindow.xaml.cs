@@ -68,8 +68,8 @@ public partial class SettingsWindow : Window
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
-        Confirm = copy => ConfirmWindow.Ask(this, copy);
-        Tell = sentence => ConfirmWindow.Tell(this, sentence);
+        Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);
+        Tell = sentence => ConfirmWindow.Tell(MainWindow.AppName, this, sentence);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
         ScrollAccess.KeyboardReachable(AStrips, "Settings, messages, scrolling");
@@ -171,7 +171,7 @@ public partial class SettingsWindow : Window
         _personCloses = false;   // asked once for each time they close it
         if (ModalOwner.IsHeld(this)) { e.Cancel = true; return; }
         // Closed by the person with something changed and not saved: they are asked first, and "Go back" leaves the window as it was, changes and all (issue #46).
-        if (person && HasUnsavedChanges && !Confirm(ConfirmCopy.CloseUnsaved)) { e.Cancel = true; }
+        if (person && HasUnsavedChanges && !Confirm(ConfirmWords.CloseUnsaved)) { e.Cancel = true; }
     }
 
     /// <summary>
@@ -617,7 +617,7 @@ public partial class SettingsWindow : Window
     private async Task UpdateSharingAsync()
     {
         if (_busy || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair) || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(_sharing == SharingProgramState.NeedsRepair ? ConfirmCopy.FinishUpdate : ConfirmCopy.UpdateSharing)) { return; }
+        if (!Confirm(_sharing == SharingProgramState.NeedsRepair ? ConfirmWords.FinishUpdate : ConfirmWords.UpdateSharing)) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunHelper(SnowflakeUpdate.OperationName, SharingUpdateArguments(UserSid()));
@@ -668,15 +668,15 @@ public partial class SettingsWindow : Window
         {
             // the button that deletes the logs saves every other change in the window too, and that is said in the question; turning the logs off is not an "other" one: it is why the button is there
             bool saveOthers = _form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs");
-            if (!Confirm(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem, savesOthers: saveOthers))) { return; }
+            if (!Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: saveOthers))) { return; }
             _form.DeleteKept = true;
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
+            _form.DeleteKept = Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
-        if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmCopy.SaveDisconnects(warning, ConfirmCopy.DoNotSave))) { return; }
+        if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave))) { return; }
         if (SignInChanged && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first
         if (changes is null)
         {
@@ -694,7 +694,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAsync()
     {
         if (_busy || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmCopy.RemoveSharing)) { return; }
+        if (!Confirm(ConfirmWords.RemoveSharing)) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -714,7 +714,7 @@ public partial class SettingsWindow : Window
     private async Task RemoveAllAsync()
     {
         if (_busy || UninstallPlan is not { } plan || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmCopy.RemoveApp(plan.Kind))) { return; }
+        if (!Confirm(ConfirmWords.RemoveApp(plan.Kind))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunRemove();
@@ -847,7 +847,7 @@ public partial class SettingsWindow : Window
     private async Task UpdateCountriesAsync()
     {
         if (_busy || _report is not { Fixable: true } report || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(ConfirmCopy.UpdateCountries(report.ButtonText))) { return; }
+        if (!Confirm(ConfirmWords.UpdateCountries(report.ButtonText))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunCountries();

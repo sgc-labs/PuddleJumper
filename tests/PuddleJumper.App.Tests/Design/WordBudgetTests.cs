@@ -6,6 +6,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Shell.Design;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests.Design;
 
@@ -393,9 +394,9 @@ public sealed class WordBudgetTests
     });
 
     /// <summary>A real confirmation counted as it opens: the question, one line and the buttons, with Learn more closed.</summary>
-    private static (int Shown, int Behind) RealConfirm(PuddleJumper.App.ConfirmCopy copy)
+    private static (int Shown, int Behind) RealConfirm(Sgc.Shell.ConfirmCopy copy)
     {
-        PuddleJumper.App.ConfirmWindow w = new(copy);
+        Sgc.Shell.ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, copy);
         Looks.ShowOutOfSight(w);
         FrameworkElement content = (FrameworkElement)w.Content;
         int shown = Words(content);

@@ -80,7 +80,7 @@ public sealed class TextScaleTests
         yield return ("Settings", () => new PjSettings(Now, 0));
         yield return ("About", () => new PjAbout(_ => null, System.IO.Path.GetTempPath(), () => true));
         yield return ("Progress", () => new ProgressWindow());
-        yield return ("Question", () => new PuddleJumper.App.ConfirmWindow(PuddleJumper.App.ConfirmCopy.RemoveSharing));
+        yield return ("Question", () => new Sgc.Shell.ConfirmWindow(PuddleJumper.App.MainWindow.AppName, PuddleJumper.App.ConfirmWords.RemoveSharing));
         yield return ("Setup notice", () => new PuddleJumper.App.SetupNoticeWindow());
     }
 

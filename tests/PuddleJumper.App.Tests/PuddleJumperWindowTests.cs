@@ -513,7 +513,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ConfirmCopy.TorOnThisPc("A Tor bridge runs here."), asked);   // the warning whole, then the question, and the two buttons
+        Assert.Equal(ConfirmWords.TorOnThisPc("A Tor bridge runs here."), asked);   // the warning whole, then the question, and the two buttons
         Assert.Equal("Set it up anyway", asked!.Yes);
         Assert.Equal(0, runs);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
@@ -571,7 +571,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal(ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
+        Assert.Equal(ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), asked);   // it asked (before: it went straight to the helper, which refused, and the person was sent round again)
         Assert.Equal(0, runs);                                                  // and a no sets nothing up
         yes = true;
         asked = null;
@@ -608,7 +608,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmCopy.TorOnThisPc(warning)], asked);   // asked again, with what the helper found
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.CouldNotCheckWarning), ConfirmWords.TorOnThisPc(warning)], asked);   // asked again, with what the helper found
         Assert.Equal(expectedLooks, looks);
         Assert.Equal([TorYes.None], told);                                            // the yes to "cannot tell" was not passed on as a yes to Tor
         Assert.Equal("Nothing was changed.", w.AHero.Line);                           // and a no to the second question sets nothing up
@@ -637,7 +637,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmCopy.TorOnThisPc(bridge)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
+        Assert.Equal([ConfirmWords.TorOnThisPc(bridge)], asked);   // asked once, naming what is there, and never with the sentence that cannot say what the helper found
         Assert.Equal(2, looks);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
@@ -657,7 +657,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => !w.IsActing));
-        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // the helper's kind names the bridge, though the app could not see it
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // the helper's kind names the bridge, though the app could not see it
         Assert.Equal(1, looks);
         Assert.Equal("Nothing was changed.", w.AHero.Line);
         w.Close();
@@ -696,7 +696,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, DateTimeOffset.Now);
         Click(w);
         Assert.True(Sta.Until(() => told.Count == 2 && !w.IsActing));
-        Assert.Equal([ConfirmCopy.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmCopy.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // asked again, naming the bridge
+        Assert.Equal([ConfirmWords.TorOnThisPc(TorOnPc.UnreadableWarning), ConfirmWords.TorOnThisPc(TorOnPc.BridgeWarning)], asked);   // asked again, naming the bridge
         Assert.Equal([TorYes.NotChecked, TorYes.Bridge], told);                                                                      // and only that yes is passed on as a yes to a bridge
         w.Close();
     });

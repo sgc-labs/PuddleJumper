@@ -94,7 +94,7 @@ public sealed class DisclosureOneNameTests
     public void LearnMoreInAQuestionIsOneButton() => Sta.Run(() =>
     {
         ConfirmCopy withMore = ConfirmCopies.All.First(c => !string.IsNullOrWhiteSpace(c.More));
-        ConfirmWindow w = new(withMore);
+        ConfirmWindow w = new(PuddleJumper.App.MainWindow.AppName, withMore);
         ShowAndOpenAndClose(w, w.AMore, "Learn more");
     });
 }

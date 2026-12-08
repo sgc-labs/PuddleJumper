@@ -25,6 +25,7 @@ public partial class App : Application, IDisposable
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
+        AppIdentity.Name = SupportReportFile.AppName;   // the library's sentences name the app they are in, and the library does not know which that is
         ThisProgram.Remember();   // first of all: the file this copy runs from, as it is now, so a window can tell later that an upgrade replaced it (sgc-labs/Chappaai#225)
         base.OnStartup(e);
         // The last resort (sgc-labs/Chappaai#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
@@ -58,7 +59,7 @@ public partial class App : Application, IDisposable
     {
         if (Current is not App { _shell: { } shell }) { return false; }
         bool done = shell.HandOver(() => RefusalFixes.StartInstalledCopy(launcher));
-        if (!done) { ConfirmWindow.Tell(null, RefusalFixes.CouldNotOpen); }
+        if (!done) { ConfirmWindow.Tell(SupportReportFile.AppName, null, RefusalFixes.CouldNotOpen); }
         return done;
     }
 

@@ -5,6 +5,7 @@ using System.Windows;
 using System.Windows.Media;
 using Sgc.Shell.Design;
 using PjMain = PuddleJumper.App.MainWindow;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 

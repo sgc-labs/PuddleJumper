@@ -299,7 +299,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.ADeleteLogs.IsEnabled);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true), p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true), p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
         Assert.Contains("Turning logs off is saved either way.", p.Asked.Single().Line, StringComparison.Ordinal);
         Assert.Equal("Delete logs|Keep what is there", p.Labels.Single());   // what the window asks is what is on screen
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
@@ -357,7 +357,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p, Now with { KeepLogs = false });
         Click(w.ADeleteLogs);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(ConfirmCopy.DeleteLogs(ConfirmCopy.KeepThem), p.Asked.Single());   // once, not again for the save
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem), p.Asked.Single());   // once, not again for the save
         Assert.Equal("Delete logs|Keep them", p.Labels.Single());
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
         Assert.False(sent["keepLogs"].GetBoolean());
@@ -475,7 +475,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Contains("disconnects anyone using it now", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Equal(ConfirmCopy.SaveDisconnects(p.Asked[0].Line, ConfirmCopy.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
+        Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line, ConfirmWords.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
         w.Close();
@@ -600,7 +600,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Click(w.ARemove);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal(ConfirmCopy.RemoveSharing, p.Asked[0]);
+        Assert.Equal(ConfirmWords.RemoveSharing, p.Asked[0]);
         string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
         Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
         Assert.Contains("Anyone using it is disconnected", said, StringComparison.Ordinal);
@@ -638,7 +638,7 @@ public sealed partial class SettingsWindowTests
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Equal("Remove Puddle Jumper|Keep it", Assert.Single(p.Labels));
-        Assert.Equal(ConfirmCopy.RemoveApp(Package.Kind), p.Asked[0]);
+        Assert.Equal(ConfirmWords.RemoveApp(Package.Kind), p.Asked[0]);
         Assert.Equal(0, p.Removed);
         Assert.Empty(p.Uninstalls);
         Assert.False(w.Removed);
@@ -848,7 +848,7 @@ public sealed partial class SettingsWindowTests
         Settle(Looked(w));
         Click(w.ACountryButton);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal(ConfirmCopy.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
+        Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment and starts again", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Contains("disconnected", p.Asked[0].Line, StringComparison.Ordinal);

@@ -19,13 +19,6 @@ namespace PuddleJumper.App.Tests;
 /// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="AppShell"/> that can be tried without touching the real tray (issue #35).</summary>
 public sealed class TrayShellTests
 {
-    private static Delegate[] ParameterListeners()
-    {
-        FieldInfo? f = typeof(SystemParameters).GetField(nameof(SystemParameters.StaticPropertyChanged), BindingFlags.NonPublic | BindingFlags.Static);
-        Assert.NotNull(f);
-        return (f.GetValue(null) as Delegate)?.GetInvocationList() ?? [];
-    }
-
     [Fact]
     public void TheRealMenuHasAnEntryForEachChoiceAndRunsTheCommandOnAClick() => Sta.Run(() =>
     {
@@ -228,36 +221,6 @@ public sealed class TrayShellTests
         Assert.False(timer.IsEnabled);
         int after = ticks;
         Assert.False(Sta.Until(() => ticks > after + 1, TimeSpan.FromSeconds(2)));   // stopped: no more
-    });
-
-    [Fact]
-    [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
-    public void TheLookWatcherCallsBackAtOnceAndOnceMoreAfterTheColoursSettle() => Sta.Run(() =>
-    {
-        int calls = 0;
-        using LookWatcher watcher = new(System.Windows.Threading.Dispatcher.CurrentDispatcher, () => calls++);
-        Delegate[] mine = [.. ParameterListeners().Where(d => ReferenceEquals(d.Target, watcher))];
-        Assert.Single(mine);
-        _ = mine[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.ClientAreaAnimation)));   // not one it follows
-        Assert.False(Sta.Until(() => calls > 0, TimeSpan.FromSeconds(2)));
-        _ = mine[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.HighContrast)));
-        Assert.True(Sta.Until(() => calls == 1));
-        Assert.True(Sta.Until(() => calls == 2));   // a second later: the system's colours settle after the message
-        Assert.False(Sta.Until(() => calls > 2, TimeSpan.FromSeconds(2)));
-    });
-
-    [Fact]
-    public void TheLookWatcherStopsListeningAndNeverCallsBackAfterDispose() => Sta.Run(() =>
-    {
-        int calls = 0;
-        LookWatcher watcher = new(System.Windows.Threading.Dispatcher.CurrentDispatcher, () => calls++);
-        Delegate[] before = [.. ParameterListeners().Where(d => ReferenceEquals(d.Target, watcher))];
-        Assert.Single(before);
-        _ = before[0].DynamicInvoke(null, new PropertyChangedEventArgs(nameof(SystemParameters.HighContrast)));
-        watcher.Dispose();                           // with its call-backs still waiting
-        Assert.DoesNotContain(ParameterListeners(), d => ReferenceEquals(d.Target, watcher));
-        Assert.False(Sta.Until(() => calls > 0, TimeSpan.FromSeconds(2)));
-        watcher.Dispose();                           // twice is harmless
     });
 
     [Fact]

@@ -1,25 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using Sgc.Shell;
+
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The words of one confirmation, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
+/// Puddle Jumper's own confirmations, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
 /// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
 /// alone: who is disconnected, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
 /// The windows that ask (Settings and the main window) hand a <see cref="ConfirmCopy"/> to the dialog, so the words a test holds are the words on screen, button labels included;
 /// nothing is recognised from a long sentence.
 /// </summary>
-/// <param name="Question">The question, in the one title.</param>
-/// <param name="Line">What happens, in a sentence or two; empty for none.</param>
-/// <param name="More">What is behind Learn more; empty for no Learn more.</param>
-/// <param name="Yes">What the button that goes ahead says it does.</param>
-/// <param name="No">What the button that changes nothing says.</param>
-/// <param name="NoHelp">What a screen reader says the "no" button does, when that is not "Changes nothing." (the button that keeps the logs while the rest is still saved).</param>
-internal sealed record ConfirmCopy(string Question, string Line, string More, string Yes, string No, string? NoHelp = null)
+internal static class ConfirmWords
 {
-    /// <summary>What a screen reader is given as the window's description, and the question's name: the question and its line, so that what is being agreed to is heard before a button is pressed.</summary>
-    internal string Spoken => string.Join(" ", new[] { Question, Line }.Where(part => !string.IsNullOrWhiteSpace(part)));
-
     /// <summary>The "no" button's label while a person turns logs off and says they keep the logs: the save of everything else still goes ahead.</summary>
     internal const string KeepWhatIsThere = "Keep what is there";
 

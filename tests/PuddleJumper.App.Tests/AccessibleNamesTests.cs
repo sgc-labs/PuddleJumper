@@ -103,25 +103,25 @@ public sealed class AccessibleNamesTests
             w.End(new ElevatedResult(false, "It could not finish, so nothing was changed.", Undone: true));
             return w;
         });
-        foreach ((string name, ConfirmCopy copy) in Questions()) { yield return ("confirm: " + name, () => new ConfirmWindow(copy)); }
-        yield return ("confirm: a notice", () => ConfirmWindow.Notice("Nothing was changed."));
+        foreach ((string name, ConfirmCopy copy) in Questions()) { yield return ("confirm: " + name, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, copy)); }
+        yield return ("confirm: a notice", () => ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, "Nothing was changed."));
     }
 
     /// <summary>Every question the app asks (each <see cref="ConfirmCopy"/>), with both ways the buttons can be worded where the code has two.</summary>
     private static IEnumerable<(string Name, ConfirmCopy Copy)> Questions()
     {
-        yield return ("remove sharing", ConfirmCopy.RemoveSharing);
-        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return ("remove the app, " + kind, ConfirmCopy.RemoveApp(kind)); }
-        yield return ("delete logs, keep", ConfirmCopy.DeleteLogs("Keep them"));
-        yield return ("delete logs, turning logs off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, savesOthers: true));
-        yield return ("delete logs, save with logs turned off", ConfirmCopy.DeleteLogs(ConfirmCopy.KeepWhatIsThere, turnsOff: true));
-        yield return ("update sharing", ConfirmCopy.UpdateSharing);
-        yield return ("finish updating", ConfirmCopy.FinishUpdate);
-        yield return ("open the new version", ConfirmCopy.OpenNewVersion);
-        yield return ("close without saving", ConfirmCopy.CloseUnsaved);
-        yield return ("update the list of countries", ConfirmCopy.UpdateCountries("Update the list of countries"));
-        yield return ("add the list of countries", ConfirmCopy.UpdateCountries("Add the list of countries"));
-        yield return ("save the change", ConfirmCopy.SaveDisconnects("Lowering how many people can use it at once disconnects anyone using it now. It is saved when you press Save.", "Do not save"));
+        yield return ("remove sharing", ConfirmWords.RemoveSharing);
+        foreach (UninstallKind kind in Enum.GetValues<UninstallKind>()) { yield return ("remove the app, " + kind, ConfirmWords.RemoveApp(kind)); }
+        yield return ("delete logs, keep", ConfirmWords.DeleteLogs("Keep them"));
+        yield return ("delete logs, turning logs off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, savesOthers: true));
+        yield return ("delete logs, save with logs turned off", ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));
+        yield return ("update sharing", ConfirmWords.UpdateSharing);
+        yield return ("finish updating", ConfirmWords.FinishUpdate);
+        yield return ("open the new version", ConfirmWords.OpenNewVersion);
+        yield return ("close without saving", ConfirmWords.CloseUnsaved);
+        yield return ("update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries"));
+        yield return ("add the list of countries", ConfirmWords.UpdateCountries("Add the list of countries"));
+        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once disconnects anyone using it now. It is saved when you press Save.", "Do not save"));
     }
 
     private static void Collect(string window, AutomationPeer? peer, string path, List<string> bad, ref int seen)

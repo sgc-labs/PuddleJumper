@@ -60,11 +60,11 @@ public partial class MainWindow : Window
         RunSetUp = SetUpWithHelper;
         RunSwitchOn = SwitchOnWithHelper;
         ConfirmSetUp = ShowSetupNotice;
-        OfferNewVersion = () => ConfirmWindow.Ask(this, ConfirmCopy.OpenNewVersion);
+        OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
         ProgressClosed = WhenProgressClosed;
-        ConfirmUpdate = () => ConfirmWindow.Ask(this, _sharing == SharingProgramState.NeedsRepair ? ConfirmCopy.FinishUpdate : ConfirmCopy.UpdateSharing);
+        ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, _sharing == SharingProgramState.NeedsRepair ? ConfirmWords.FinishUpdate : ConfirmWords.UpdateSharing);
         RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -320,7 +320,7 @@ public partial class MainWindow : Window
             _torYes = TorYes.None;
             if (warning is not null)
             {
-                if (!AskYesNo(ConfirmCopy.TorOnThisPc(warning))) { Note(NothingChanged); return; }
+                if (!AskYesNo(ConfirmWords.TorOnThisPc(warning))) { Note(NothingChanged); return; }
                 _torYes = TorOnPc.YesTo(warning);   // a yes to "cannot tell whether Tor is here" is never a yes to Tor being here, and a yes to settings that could not be read is never a yes to a bridge (sgc-labs/PuddleJumper#2)
             }
             if (!ConfirmSetUp()) { Note(NothingChanged); return; }   // what it shares, with whom and how it starts, said before anything is asked of Windows
@@ -333,7 +333,7 @@ public partial class MainWindow : Window
                 try { await ProgressClosed(); }
                 catch (InvalidOperationException) { /* no progress window to wait for */ }
                 string found = await WarningForTorFound(outcome.Result.Why);
-                if (!AskYesNo(ConfirmCopy.TorOnThisPc(found))) { Note(NothingChanged); return; }
+                if (!AskYesNo(ConfirmWords.TorOnThisPc(found))) { Note(NothingChanged); return; }
                 _torYes = TorOnPc.YesTo(found);
                 helper = Helper.Asked;
                 outcome = await RunSetUp(_closed);
@@ -530,7 +530,7 @@ public partial class MainWindow : Window
     /// <summary>Asks a yes-or-no question in an app window (the keyboard is on the no button); a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> AskYesNo { get; set; } = null!;
 
-    private bool AskInWindow(ConfirmCopy copy) => ConfirmWindow.Ask(this, copy);
+    private bool AskInWindow(ConfirmCopy copy) => ConfirmWindow.Ask(AppName, this, copy);
 
     /// <summary>What the Set up button does; a test swaps it for one that touches nothing.</summary>
     internal Func<CancellationToken, Task<ElevatedOutcome>> RunSetUp { get; set; } = null!;
