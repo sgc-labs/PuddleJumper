@@ -83,7 +83,5 @@ The code of the last release candidate, with only the version changed, built the
 - **When to apply to SignPath** (8 Dec 2026): once Puddle Jumper has a public footprint (published releases, the Tor Project offer, listings), not straight after 0.9.0. SignPath has told new projects with little sign of use to apply again later (#110).
 - **The installer** (8 Dec 2026): WiX v7 instead of Velopack, with a setup window of its own, both in 0.9.0 (#109, #52).
 - **The Tor Project offer** (8 Dec 2026): made after 0.9.0 is published, unsigned. No case was found of the Tor Project signing another developer's program, so signing from them is not expected. A build anyone can repeat byte for byte lets them check ours without a signature.
-
-## What needs a decision
-
-- Whether the installer's Finish page may start the app (#73).
+- **The installer's Finish page may start the app** (6 Dec 2026, #73): the app is started without administrator rights, through Windows' own shell.
+- **The mark** (8 Dec 2026): the one from #53 and #80 is final.
