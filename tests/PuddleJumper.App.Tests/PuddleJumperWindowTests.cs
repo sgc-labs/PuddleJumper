@@ -82,7 +82,7 @@ public sealed class PuddleJumperWindowTests
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
         Poll(w);
         Assert.Equal("Checking…", w.AHero.Headline);
-        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);   // nothing to press while it is only a moment
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);   // nothing to press while it is only a moment
         pass(TimeSpan.FromSeconds(10));
         Poll(w);
         Assert.Equal("Checking…", w.AHero.Headline);
@@ -121,7 +121,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         Assert.Equal("Starting up", w.AHero.Headline);
         Assert.NotEqual("Did not stay on", w.AHero.Headline);
-        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Did not stay on", w.AHero.Headline);              // up for three minutes and silent: it did not come up
@@ -154,7 +154,7 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromSeconds(5));                                  // one poll on, not thirty seconds
         Poll(w);
         Assert.Equal("Checking…", w.AHero.Headline);
-        Assert.Equal(System.Windows.Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         w.Probe = _ => Task.FromResult(ControlResult.NotRunning);
         pass(TimeSpan.FromSeconds(31));
         Poll(w);
@@ -348,7 +348,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(state), Taken);
-        Assert.Equal(label is null ? Visibility.Collapsed : Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(label is null ? Visibility.Hidden : Visibility.Visible, w.AAction.Visibility);
         if (label is not null) { Assert.Equal(label, w.AAction.Content); }
         Assert.True(w.AAction.IsEnabled);
         w.Close();
@@ -373,7 +373,7 @@ public sealed class PuddleJumperWindowTests
         w.NoteStartAccepted(Taken);
         w.Apply(null, Taken.AddSeconds(5));
         Assert.Equal("Starting up", w.AHero.Headline);
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
         w.Apply(null, Taken.AddSeconds(31));
         Assert.Equal("Did not stay on", w.AHero.Headline);
         Assert.Equal("Start sharing", w.AAction.Content);

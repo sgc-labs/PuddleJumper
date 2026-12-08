@@ -78,8 +78,8 @@ public sealed class MainWindowStatusTests
         {
             w.Apply(Reading(state), Taken);
             Looks.Settle(w);
-            Assert.Equal(height, w.ActualHeight);
-            Assert.Equal(footerTop, w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y);
+            Assert.True(height == w.ActualHeight, $"{state}: the window is {w.ActualHeight} high, not {height}");
+            Assert.True(footerTop == w.AUpdated.TranslatePoint(new System.Windows.Point(0, 0), w).Y, $"{state}: the footer moved");
         }
         w.Apply(null, Taken);   // and when nothing could be read
         Looks.Settle(w);
@@ -162,7 +162,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w.AAction);
         Assert.Equal("Starting up", w.AHero.Headline);              // at once: not "Not running" while Windows is starting the service
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);   // and nothing to press twice
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // and nothing to press twice
         pass(TimeSpan.FromSeconds(5));
         Poll(w);                                                    // a poll meanwhile, and Windows asked again: still "stopped", as it read before it took the press
         Assert.Equal("Starting up", w.AHero.Headline);
@@ -190,7 +190,7 @@ public sealed class MainWindowStatusTests
         held.SetResult(ControlResult.Refused);                       // the window's own press is turned away
         Assert.True(Sta.Until(() => w.AHero.Line == SnowflakeServiceControl.Sentence(ControlResult.Refused)));
         Assert.Equal("Starting up", w.AHero.Headline);               // the tray's press still waits: not "Not running" with a Start to press again
-        Assert.Equal(Visibility.Collapsed, w.AAction.Visibility);
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
         Assert.Equal("Starting up", status.Current!.Summary.Headline);
         w.Close();
     });

@@ -31,7 +31,7 @@
         <!-- What it says scrolls if the window is small or the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it
              (Tab, then the arrow and Page keys). -->
         <ScrollViewer x:Name="AScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel Margin="28,24,28,20">
+            <StackPanel Margin="28,24,28,16">
                 <!-- The state as a shape as well as a colour (circle: working, ring: not helping right now, triangle: warning, diamond: not working), a headline
                      and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
                 <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
@@ -41,9 +41,9 @@
                      while an update is ready or one was cut short. Said as it appears, but the keyboard is not taken from where it is. The row is held in a grid inside the card so the
                      footer stays the one bar whose child is the row itself. -->
                 <Border x:Name="AUpdate" Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8"
-                        Padding="14,10" Margin="0,20,0,0" Visibility="Collapsed">
+                        Padding="16,12" Margin="0,16,0,0" Visibility="Collapsed">
                     <Grid>
-                        <shell:EdgeRow Gap="10">
+                        <shell:EdgeRow Gap="12">
                             <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
                                        AutomationProperties.LiveSetting="Polite" />
                             <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
@@ -52,14 +52,15 @@
                     </Grid>
                 </Border>
 
-                <Grid x:Name="AFigures" Margin="0,20,0,0" Visibility="Collapsed">
+                <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}" Margin="0,0,6,0"
+                    <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
                                 AutomationProperties.HelpText="Connections open now and those that finished, and the data that passed through." />
-                    <d:StatTile x:Name="ASince" Grid.Column="1" Style="{DynamicResource Brand.Style.Stat}" Margin="6,0,0,0"
+                    <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
                                 AutomationProperties.HelpText="Connections open now and those that finished, and the data that passed through." />
                 </Grid>
 
@@ -77,9 +78,9 @@
         <!-- When it was looked at, and the one action the state offers: on one line while they fit; when a longer label or bigger text leaves no room the
              button goes on the line below, still at the end, and wraps: nothing runs off the window. -->
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
-            <shell:EdgeRow Gap="10">
+            <shell:EdgeRow Gap="8">
                 <TextBlock x:Name="AUpdated" Style="{DynamicResource Brand.Style.Text.Caption}" VerticalAlignment="Center" />
-                <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Collapsed" Click="OnAction" />
+                <Button x:Name="AAction" Style="{DynamicResource Brand.Style.Button.Primary}" Visibility="Hidden" Click="OnAction" />
             </shell:EdgeRow>
         </Border>
     </Grid>

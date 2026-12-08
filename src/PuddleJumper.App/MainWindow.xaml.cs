@@ -141,7 +141,7 @@ public partial class MainWindow : Window
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
         AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Updated " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
-        AAction.Visibility = _action == ControlAction.None ? Visibility.Collapsed : Visibility.Visible;
+        AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         AAction.Content = _action switch
         {
             ControlAction.Start => "Start sharing",
