@@ -121,6 +121,7 @@ public partial class MainWindow : Window
 
     internal void ApplyView(ProxyView view)
     {
+        ProxyView? before = _shown;
         _shown = view;
         SnowflakeReading? reading = view.Reading;
         SnowflakeSummary summary = view.Summary;
@@ -134,6 +135,9 @@ public partial class MainWindow : Window
         // The line going back to the state's own, with the state itself unchanged, is not news: the screen reader was told the note, and the state before it.
         bool quiet = noteEnded && AHero.Level == summary.Level && AHero.Headline == summary.Headline;
         ShowSummary(summary, noted ? _note : summary.Line, quiet, noted ? _noteMore : string.Empty);
+        // the signature moment (DESIGN_SYSTEM.md section 9.3): sharing has just connected while this window showed it paused or not working; never for the state the window
+        // opened on, nor for one it was still checking (that state was already reached). The hero plays it only where it can be seen and Windows allows motion.
+        if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
         ShowFigures(reading);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;

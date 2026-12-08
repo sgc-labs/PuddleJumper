@@ -211,6 +211,34 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
+    public void TheRingLocksInWhenSharingConnectsWhileTheWindowIsOpenAndNotForTheStateItOpensOn() => Sta.Run(() =>
+    {
+        // the signature moment (DESIGN_SYSTEM.md section 9.3, sgc-labs/sgc-shared#51): played once when a paused or failed sharing connects, never for a state already reached
+        using IDisposable motion = MotionPreference.Force(still: false);   // Windows allows motion, whatever this PC says
+        PjMain w = Shown();
+        Looks.ShowOutOfSight(w);
+        try
+        {
+            System.Windows.Shapes.Shape ring = (System.Windows.Shapes.Shape)Part(w, "AEmblemRing");
+            w.Apply(Running, DateTimeOffset.Now);   // the first state the window shows: already working
+            w.UpdateLayout();
+            Assert.False(Dashed(ring), "the state it opens on is not played");
+            w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
+            w.Apply(Running, DateTimeOffset.Now);   // continued: sharing connects again while the window is open
+            w.UpdateLayout();
+            Assert.True(Dashed(ring));   // drawn round as it locks in
+            Assert.True(Sta.Until(() => !Dashed(ring)), "and it ends as the still ring");
+            w.Apply(Running with { BrokerOk = false }, DateTimeOffset.Now);
+            w.Apply(Running, DateTimeOffset.Now);   // a warning clearing is not a connection: it was working all along
+            Assert.False(Dashed(ring));
+        }
+        finally { w.Close(); }
+    });
+
+    /// <summary>Whether the ring is drawn as a dash going round (it locks in), not whole (a ring with no dash has an empty list or none).</summary>
+    private static bool Dashed(System.Windows.Shapes.Shape ring) => ring.StrokeDashArray is { Count: > 0 };
+
+    [Fact]
     public void WhenHighContrastIsSwitchedWhileTheWindowIsOpenItsTitleBarAndMarkAreDrawnAgain() => Sta.Run(() =>
     {
         PjMain w = new();

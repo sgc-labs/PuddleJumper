@@ -122,9 +122,9 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderHover` #2B3037 / #2B3037 | a header link, hovered | 12.05 | 12.05 | 4.5 |
 | `AccentText` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | quiet buttons, Learn more and the info glyph, hovered | 5.48 | 7.97 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Well` #E9EDF2 / #0F1215 | removal buttons, hovered | 5.45 | 8.45 | 4.5 |
-| `Text` #14181D / #F2F4F6 | `Border` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
-| `AccentText` #165CB8 / #6AADF5 | `Border` #D9DFE6 / #2D333B | quiet button label, pressed | 4.80 | 5.40 | 4.5 |
-| `DangerText` #B42828 / #FF8D8D | `Border` #D9DFE6 / #2D333B | removal button label, pressed | 4.78 | 5.73 | 4.5 |
+| `Text` #14181D / #F2F4F6 | `Pressed` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
+| `AccentText` #165CB8 / #6AADF5 | `Pressed` #D9DFE6 / #2D333B | quiet button label, pressed | 4.80 | 5.40 | 4.5 |
+| `DangerText` #B42828 / #FF8D8D | `Pressed` #D9DFE6 / #2D333B | removal button label, pressed | 4.78 | 5.73 | 4.5 |
 | `Accent` #1B66C9 / #4C9AF2 | `Window` #F3F5F8 / #14171B | primary button and switch on the window | 5.07 | 6.17 | 3 |
 | `Accent` #1B66C9 / #4C9AF2 | `Card` #FFFFFF / #1D2127 | primary button and switch on a card | 5.54 | 5.55 | 3 |
 | `AccentHover` #1757AE / #6AADF5 | `Window` #F3F5F8 / #14171B | primary button on the window, hovered | 6.39 | 7.63 | 3 |
