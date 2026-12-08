@@ -7,23 +7,26 @@
 | Version | Kind | What it is for |
 |---|---|---|
 | 0.8.0 beta | Pre-release, unsigned | Published on 5 Dec 2026, the first version people could try |
-| 0.9.0 | Pre-release, unsigned | Safe and correct, with the new mark |
+| 0.9.0 | Pre-release, unsigned | Safe and correct, with the new mark and a setup window of its own |
 | 0.9.1 | Pre-release, unsigned | Tested for longer, in more situations and with screen readers |
 | 0.9.2 | Pre-release, unsigned | The last two features before 1.0.0 |
-| 0.9.3 | Pre-release, unsigned | The finished look and a setup window of its own |
+| 0.9.3 | Pre-release, unsigned | The finished look |
 | 0.9.4 | Pre-release, **signed** release candidate | Signed, built by GitHub, tried by beginners |
 | **1.0.0** | **Full release, signed** | The last release candidate with only its number changed |
 
-### 0.9.0: safe and correct, with the new mark
+### 0.9.0: safe and correct, with the new mark and a setup window of its own
 
 Every known fault in what the helper or the installer does as administrator is fixed, the claims are true, and the app wears its new mark.
 
+- The installer built with WiX instead of Velopack, so no Velopack program ships (#109), and a setup window in the app's look as the one download, carrying the MSI (#52, sgc-labs/sgc-shared#42).
 - The new mark everywhere it appears, with the same motion where the old one moved (the About window, the animated lockups) and in the installer's pictures: #53. It also replaces the tray pictures that blur above 150 percent: sgc-labs/sgc-shared#16.
 - The helper: a yes to an unchecked Tor never covers a bridge found later (#2); its file rewrites cannot be left half written (#7); it works under Windows' administrator protection (#5); a decision on Microsoft Entra ID sign-ins (sgc-labs/sgc-shared#17).
 - The installer: its hooks and its Finish page never start the app as administrator (#57, #73).
 - The security checklist answered point by point with proof (#54).
 - Windows' Text size, high contrast, scaling and the smallest window (#21, #27, #28), and a test that runs the installed app's look and the real tray menu (#19).
 - Checked on the release build: the claims audit again (#32), antivirus scans of the three programs (#3), a written silent install and removal for IT departments (#9), sharing starting by itself after a restart on a clean Windows 10 and 11 (#16). The first app issues (#34, #35, #36) close with these checks.
+- What a person with Smart App Control on sees, found in the virtual machine and said plainly in the notes (#113).
+- After it is published: the email to the Tor Project's anti-censorship team, and once they have answered, the offer on the Snowflake issue asking for a Windows proxy (#38). Unsigned: the offer does not wait for signing.
 
 ### 0.9.1: tested for longer, in more situations and with screen readers
 
@@ -32,7 +35,6 @@ Every known fault in what the helper or the installer does as administrator is f
 - More situations in the virtual machine: a sign-in page network, no outgoing UDP, a full disk, sleep on one network and wake on another, and the rest of #11.
 - The setup notice and the questions heard with Narrator and NVDA (#15).
 - Refreshing the country lists from a verified Tor Expert Bundle with one command (#29).
-- After 0.9.0 is out: the application to SignPath Foundation for free code signing, which asks for an unsigned release already published (step 14 of `docs\release-puddle-jumper.md`).
 
 ### 0.9.2: the last features before 1.0.0
 
@@ -41,18 +43,17 @@ Each new feature gets a beta of its own before the full release, so nothing new 
 - Pause sharing while the PC is on a metered connection, such as a phone hotspot (#23).
 - See what was shared over time (#22).
 
-### 0.9.3: the finished look and a setup window of its own
+### 0.9.3: the finished look
 
 The look comes after the features, so the new windows of 0.9.2 are designed once with the rest.
 
 - The family design on every window (#24) and the windows matched with Chappa'ai's and MALP's (#4).
-- A setup window in the app's look, as the one download, carrying the MSI (#52).
 
 ### 0.9.4: the signed release candidate
 
 1.0.0 is published only from a build like this one.
 
-- The three programs made safe to sign (#13) and Velopack's own programs kept unsigned (#6).
+- The three programs made safe to sign (#13).
 - A release build made by GitHub Actions from the repository, with attestations, and signed through SignPath (steps 12 and 14 of `docs\release-puddle-jumper.md`).
 - The signed installer run again in the virtual machine: install, upgrade from 0.9.3, removal (#31), and the antivirus scans again (#3).
 - A usability test with five beginners on this build (sgc-labs/Chappaai#301).
@@ -64,7 +65,6 @@ If the release candidate needs a change, the change ships as 0.9.5, another rele
 
 The code of the last release candidate, with only the version changed, built and signed the same way and published as a full release. Then, in this order:
 
-- Offer Puddle Jumper to the Tor Project on the Snowflake issue asking for a Windows proxy (#38).
 - List it on winget, AlternativeTo and the awesome-tor list, and ask for a line on the Snowflake page (#76).
 - Make it easy to find in web searches (#78).
 - Close the issue that started the app (#37).
@@ -79,6 +79,9 @@ The code of the last release candidate, with only the version changed, built and
 ## Decided
 
 - **Signing: SignPath Foundation** (6 Dec 2026). It is free for open-source projects; Windows shows the publisher as SignPath Foundation. A certificate of our own costs money each year and would not remove Windows' warning for a new download any sooner, since that warning fades with downloads under any certificate. If SignPath does not accept the project, or we change later, a later version can be signed with another certificate: the MSI upgrades by its own product code whoever signed it, and nothing in the code checks for a particular signer. The publisher name people see would change, and Windows' download reputation would start again for the new certificate. SignPath asks for: every release built by GitHub Actions from the repository, each signing approved by a person on the project, two-factor sign-in for everyone on the project, no part that is not open source, and a code signing policy published with the project (written for 0.9.4).
+- **When to apply to SignPath** (8 Dec 2026): once Puddle Jumper has a public footprint (published releases, the Tor Project offer, listings), not straight after 0.9.0. SignPath has told new projects with little sign of use to apply again later (#110).
+- **The installer** (8 Dec 2026): WiX v7 instead of Velopack, with a setup window of its own, both in 0.9.0 (#109, #52).
+- **The Tor Project offer** (8 Dec 2026): made after 0.9.0 is published, unsigned. No case was found of the Tor Project signing another developer's program, so signing from them is not expected. A build anyone can repeat byte for byte lets them check ours without a signature.
 
 ## What needs a decision
 
