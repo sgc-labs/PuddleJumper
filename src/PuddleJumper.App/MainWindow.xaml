@@ -64,10 +64,10 @@
                 </Grid>
 
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
-                <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,14,0,0" Visibility="Collapsed" />
+                <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,12,0,0" Visibility="Collapsed" />
 
-                <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. -->
-                <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0" Visibility="Collapsed"
+                <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. Centred under the centred hero, as About's small print is under its banner (issue 119). -->
+                <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalAlignment="Center" Visibility="Collapsed"
                           AutomationProperties.Name="Learn more">
                     <TextBlock x:Name="ADetails" Style="{DynamicResource Brand.Style.Text.Secondary}" />
                 </d:Disclosure>

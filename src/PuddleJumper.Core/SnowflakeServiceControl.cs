@@ -181,7 +181,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => "Sharing cannot do that in its current state.",
-        _ => "Windows did not take that. Try again.",
+        _ => "Windows did not take that, so try again.",
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>

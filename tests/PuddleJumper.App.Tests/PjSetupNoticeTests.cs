@@ -22,7 +22,7 @@ public sealed class PjSetupNoticeTests
         "passes through this PC to the Tor Project's Snowflake server, and nowhere else", "does not show it to you",
         "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
-        "press Pause sharing", "press Remove Puddle Jumper", "Windows will ask for your permission next.",
+        "press Pause sharing", "press Remove Puddle Jumper",
     ];
 
     /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
@@ -94,13 +94,14 @@ public sealed class PjSetupNoticeTests
         Assert.Equal(SetupNotice.Shared.Select(item => item.Text), Shown(w).Take(3));
         Assert.Contains(SetupNotice.Defaults, all, StringComparison.Ordinal);     // the four choices it starts with, and that Settings changes them
         Assert.Contains(SetupNotice.StartsWithWindows, all, StringComparison.Ordinal);   // that it starts by itself, and how to stop it and remove it
-        Assert.Contains(SetupNotice.Next, all, StringComparison.Ordinal);         // that Windows asks next
+        Assert.DoesNotContain(SetupNotice.Next, all, StringComparison.Ordinal);   // that Windows asks next is the notice's own last line, on show: not said again behind it (#119)
         // and the parts of those facts a person acts on
         foreach (string part in Acted)
         {
             Assert.Contains(part, all, StringComparison.Ordinal);
         }
-        Assert.Equal(7, w.AParagraphs.Children.Count);                            // the three lines of what is shared, then the four paragraphs: nothing dropped, nothing merged
+        Assert.Equal(SetupNotice.Next, SetupNotice.Lines[^1]);                   // it is there once, where it is seen
+        Assert.Equal(6, w.AParagraphs.Children.Count);                            // the three lines of what is shared, then the three paragraphs: nothing dropped, nothing merged
         w.Close();
     });
 
@@ -464,7 +465,7 @@ public sealed class PjSetupNoticeTests
             string account = Disclosure(without);
             Assert.DoesNotContain("battery", account, StringComparison.OrdinalIgnoreCase);                // nothing about a battery on a PC with none
             Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
-            Assert.Equal(7, without.AParagraphs.Children.Count);                                         // the same seven, one of them shorter
+            Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();

@@ -160,7 +160,7 @@ internal static class SetupNotice
     /// <summary>The paragraphs, top to bottom.</summary>
     internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported());
 
-    /// <summary>The paragraphs for a PC with or without a battery: the three lines of what is shared, then what Puddle Jumper is, the choices it starts with, that it starts with Windows, and what comes next.</summary>
+    /// <summary>The paragraphs for a PC with or without a battery: the three lines of what is shared, then what Puddle Jumper is, the choices it starts with and that it starts with Windows. What comes next is the notice's own last line (<see cref="LineNext"/>), on show above, so it is not said twice (#119).</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery), StartsWithWindows, Next];
+    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery), StartsWithWindows];
 }

@@ -172,6 +172,30 @@ public sealed partial class SettingsWindowTests
         return w;
     }
 
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void TheRemovalButtonsAreOneWidthOnOneEdgeAndTheDayBoxIsOnTheNumberColumn(int percent) => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 13 #7, #119: the two removals were stacked at different widths, and every number box shares one left edge (section 4)
+        using (TextScale.Force(percent))
+        {
+            SettingsWindow w = Make(new Probe());
+            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy: both buttons
+            Looks.ShowOutOfSight(w);
+            w.ALimitMonth.IsChecked = true;
+            Looks.Settle(w);
+            Assert.Equal(Visibility.Visible, w.ARemoveAll.Visibility);
+            double Left(FrameworkElement e) => e.TranslatePoint(new Point(0, 0), w).X;
+            Assert.InRange(w.ARemove.ActualWidth - w.ARemoveAll.ActualWidth, -0.5, 0.5);
+            Assert.InRange(Left(w.ARemove) - Left(w.ARemoveAll), -0.5, 0.5);
+            Assert.True(w.ARemoveAll.TranslatePoint(new Point(0, 0), w).Y > w.ARemove.TranslatePoint(new Point(0, 0), w).Y, "one above the other");
+            Assert.InRange(Left(w.ADay) - Left(w.AGB), -0.5, 0.5);
+            Assert.InRange(Left(w.AGB) - Left(w.APeople), -0.5, 0.5);
+            w.Close();
+        }
+    });
+
     [Fact]
     public void ALongFormThePersonCanGrowHasAMinimumAndOpensAtItsDesignedWidth() => Sta.Run(() =>
     {
@@ -1293,17 +1317,17 @@ public sealed partial class SettingsWindowTests
     [InlineData(100, false)]
     [InlineData(100, true)]
     [InlineData(225, false)]
-    public void TheTwoRemoveButtonsNeverTouchSideBySideOrStacked(int percent, bool wide) => Sta.Run(() =>
+    public void TheTwoRemoveButtonsAreStackedAtOneWidthAndNeverTouch(int percent, bool wide) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         SettingsWindow w = Make(new Probe());
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-        if (wide) { w.Width = 1100; }   // room for both on one line
+        if (wide) { w.Width = 1100; }   // room for both on one line, which they do not take: one above the other at every width, one width (#119)
         Looks.ShowOutOfSight(w);
         Rect keep = InClient(w.ARemove, w), all = InClient(w.ARemoveAll, w);
-        bool stacked = all.Top >= keep.Bottom - 0.5;
-        Assert.Equal(!wide, stacked);   // the window really is narrow in one case and wide in the other
-        double gap = stacked ? all.Top - keep.Bottom : all.Left - keep.Right;
+        Assert.True(all.Top >= keep.Bottom - 0.5, "one above the other");
+        Assert.InRange(keep.Width - all.Width, -0.5, 0.5);
+        double gap = all.Top - keep.Bottom;
         Assert.True(gap >= 8, $"the buttons are {gap} apart ({keep} and {all})");
         w.Close();
     });

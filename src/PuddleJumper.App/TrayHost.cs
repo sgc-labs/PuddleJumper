@@ -190,7 +190,7 @@ internal sealed class TrayHost : ITrayHost
         try { action(); }
         catch (Exception e) when (e is not OutOfMemoryException)
         {
-            Say("Puddle Jumper could not do that. Try again in a moment.");
+            Say("Puddle Jumper could not do that, so try again in a moment.");
         }
     }
 

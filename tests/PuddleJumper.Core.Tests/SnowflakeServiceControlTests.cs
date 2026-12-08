@@ -66,7 +66,7 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
         Assert.Equal("Sharing is not running right now.", SnowflakeServiceControl.Sentence(ControlResult.NotRunning));
         Assert.Equal("Sharing cannot do that in its current state.", SnowflakeServiceControl.Sentence(ControlResult.Refused));
-        Assert.Equal("Windows did not take that. Try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
+        Assert.Equal("Windows did not take that, so try again.", SnowflakeServiceControl.Sentence(ControlResult.Failed));
         foreach (ControlResult r in Enum.GetValues<ControlResult>())
         {
             Assert.DoesNotContain("proxy", SnowflakeServiceControl.Sentence(r), StringComparison.OrdinalIgnoreCase);

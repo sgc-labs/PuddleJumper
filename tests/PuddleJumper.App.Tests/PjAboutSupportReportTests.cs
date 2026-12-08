@@ -413,17 +413,20 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void WhereTheMainWindowSendsAPersonForTheRecordItNamesTheButtonThatAboutHas()
     {
-        // "Did not stay on", "Not running" and "Something went wrong" each say, behind Learn more, which button to press; it must be the one About has
+        // "Did not stay on" and "Not running" each say, behind Learn more, which button to press; it must be the one About has
         string press = "open About and press " + SupportReportFile.ButtonLabel;
         foreach (PuddleJumper.Core.SnowflakeSummary summary in new[]
         {
             PuddleJumper.Core.SnowflakeSummary.NotStaying,
             PuddleJumper.Core.SnowflakeSummary.Of(null),
-            PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }),
         })
         {
             Assert.Contains(press, summary.More, StringComparison.Ordinal);
             Assert.DoesNotContain("support report", summary.More, StringComparison.OrdinalIgnoreCase);
         }
+        // "Something went wrong" has the button in its own footer (#119), so it sends the person to that one, by the same name
+        string error = PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }).More;
+        Assert.Contains("press " + SupportReportFile.ButtonLabel, error, StringComparison.Ordinal);
+        Assert.DoesNotContain("open About", error, StringComparison.Ordinal);
     }
 }

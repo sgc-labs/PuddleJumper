@@ -343,7 +343,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedOnBattery, null)]
     [InlineData(ProxyState.PausedByCap, null)]
     [InlineData(ProxyState.Off, "Switch sharing on")]
-    [InlineData(ProxyState.Error, null)]
+    [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button (#119)
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -816,7 +816,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
         Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);
         Assert.Contains("press Remove Puddle Jumper", all, StringComparison.Ordinal);
-        Assert.Contains("Windows will ask for your permission next.", all, StringComparison.Ordinal);
+        Assert.Contains("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);   // on show, once (#119)
         Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
         Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);

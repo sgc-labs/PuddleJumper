@@ -220,15 +220,15 @@
                 </ContentControl>
 
                 <TextBlock Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
-                <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. The gap between them is the same side by side and stacked. -->
-                <WrapPanel>
-                    <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,12,12"
+                <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. One above the other, each as wide as the wider, at every text size (issue 119). -->
+                <StackPanel x:Name="ARemovals" HorizontalAlignment="Left">
+                    <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,0,12"
                             AutomationProperties.Name="Remove sharing but keep the app"
                             AutomationProperties.HelpText="Stops sharing and removes its files and settings. The app stays. Asks first, and Windows asks your permission." />
-                    <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" Margin="0,0,12,12" Visibility="Collapsed"
+                    <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" Margin="0,0,0,12" Visibility="Collapsed"
                             AutomationProperties.Name="Remove Puddle Jumper"
                             AutomationProperties.HelpText="Removes sharing, its files and settings, then the app. Asks first, and Windows asks your permission." />
-                </WrapPanel>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
 

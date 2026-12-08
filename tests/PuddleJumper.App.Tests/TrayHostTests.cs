@@ -446,7 +446,7 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build();
         rig.ActionThrows = new InvalidOperationException("no window");
         await rig.Host.RunAsync(TrayCommand.About);
-        Assert.Equal("Puddle Jumper could not do that. Try again in a moment.", Assert.Single(rig.Icon.Notes));
+        Assert.Equal("Puddle Jumper could not do that, so try again in a moment.", Assert.Single(rig.Icon.Notes));
         rig.Icon.Click();
         Assert.Equal(2, rig.Icon.Notes.Count);   // a click on the icon likewise
     }

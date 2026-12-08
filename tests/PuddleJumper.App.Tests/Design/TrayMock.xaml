@@ -37,7 +37,7 @@
             <Border Background="{DynamicResource Brand.Card}" BorderBrush="{DynamicResource Brand.BorderControl}" BorderThickness="1" CornerRadius="8" Padding="14,12">
                 <StackPanel>
                     <TextBlock Text="Puddle Jumper" Style="{StaticResource Brand.Style.Text.Body}" FontWeight="SemiBold" />
-                    <TextBlock x:Name="ANote" Text="Still here, by the clock or under ^. Sharing isn't affected. Right-click it to close." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,2,0,0" />
+                    <TextBlock x:Name="ANote" Text="Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
         </StackPanel>

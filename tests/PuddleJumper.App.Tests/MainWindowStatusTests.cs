@@ -49,6 +49,22 @@ public sealed class MainWindowStatusTests
     /// real window, for every state the sharing program can be in.
     /// </summary>
     [Fact]
+    public void LearnMoreIsCentredUnderTheCentredHero() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 13 #8, #119: a left-aligned Learn more under a centred headline read as belonging to nothing
+        Sta.UseDispatcherContext();
+        PjWindow w = new();
+        Looks.ShowOutOfSight(w);
+        w.Apply(Reading(ProxyState.Error), Taken);   // a state with something to explain
+        Looks.Settle(w);
+        Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        double Centre(FrameworkElement e) => e.TranslatePoint(new System.Windows.Point(e.ActualWidth / 2, 0), w).X;
+        Assert.InRange(Centre(w.ALearn) - Centre(w.AHero), -1, 1);
+        Assert.True(w.ALearn.ActualWidth < w.AHero.ActualWidth, "Learn more is as wide as its header, not stretched across the window");
+        w.Close();
+    });
+
+    [Fact]
     public void TheWindowAndItsFooterStayWhereTheyAreWhateverStateIsShown() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
