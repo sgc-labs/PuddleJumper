@@ -842,7 +842,7 @@ public partial class SettingsWindow : Window
     /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
     /// monthly limit counts from, are kept either way.
     /// </summary>
-    internal const string LogsNoteText = "Logs are short notes for working out why something went wrong: Puddle Jumper's own log and its record of crashes, and a note of what it did each time Windows asked for your permission. With this off, none are written. Puddle Jumper still helps people, its totals still add up and your limits still work. What you lose is a record to look at if something goes wrong, so the record for troubleshooting in About will have nothing new in it.";
+    internal const string LogsNoteText = "Logs are short notes for working out what went wrong: Puddle Jumper's log, its record of crashes and a note of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the record for troubleshooting in About gets nothing new. Delete logs works once this is off.";
 
     private async Task UpdateCountriesAsync()
     {

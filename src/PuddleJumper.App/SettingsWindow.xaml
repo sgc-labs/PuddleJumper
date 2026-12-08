@@ -182,7 +182,7 @@
                         <DockPanel Margin="6,-2,20,10" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,14,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
-                                    AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Asks first, and Windows asks your permission." />
+                                    AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks your permission." />
                         </DockPanel>
                     </StackPanel>
                 </ContentControl>
