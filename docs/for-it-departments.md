@@ -2,7 +2,7 @@
 
 For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
 
-Written for version 0.9.0, which is not out yet. The 0.8.0 beta was released on 5 Dec 2026 as a pre-release, and this page describes the code that becomes 0.9.0. **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
+Written for version 0.9.0, which is not out yet. 0.9.0 is installed with a setup .exe built with WiX instead of the Velopack MSI described here (#109): the installer, its files, the quiet commands and the allow list on this page are rewritten from that build. The 0.8.0 beta was released on 5 Dec 2026 as a pre-release, and this page describes the code that becomes 0.9.0. **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
 
 ## What it is, and is not
 
@@ -161,7 +161,7 @@ GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). The other software in
 
 ## Signing and hashes
 
-No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is issue 98, and waits for issue 292. Each release carries `SHA256SUMS.txt`, with the SHA-256 of the installer and, from 0.9.0, of each of the six programs inside it, taken out of the installer itself (the 0.8.0 beta lists the installer and two of the programs). The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
+No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is through the SignPath Foundation, applied for once Puddle Jumper has a public footprint (#110); releases do not wait for it. Each release carries `SHA256SUMS.txt`, with the SHA-256 of the installer and, from 0.9.0, of each of the six programs inside it, taken out of the installer itself (the 0.8.0 beta lists the installer and two of the programs). The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
 
 ## Security contact, support and end of life
 
