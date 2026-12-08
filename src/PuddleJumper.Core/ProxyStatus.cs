@@ -20,7 +20,7 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
-    /// starting (Windows started it itself, or the press found it so: sc.exe's 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
+    /// starting (Windows started it itself, or the press found it so: Windows' 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
     /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows only whether the service is there (sgc-labs/Chappaai#282), not whether it is stopped, but it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);

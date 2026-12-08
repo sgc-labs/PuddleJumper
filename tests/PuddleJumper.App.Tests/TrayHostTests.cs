@@ -330,7 +330,7 @@ public sealed class TrayHostTests
         rig.Control = (_, _) => held.Task;
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         Task pressed = rig.Host.RunAsync(TrayCommand.Start);
-        Assert.Equal("Puddle Jumper - Starting up", rig.Icon.ToolTips[^1]);   // while sc.exe works, Windows is already starting it
+        Assert.Equal("Puddle Jumper - Starting up", rig.Icon.ToolTips[^1]);   // while the press waits for its answer, Windows is already starting it
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);            // and Start is not offered twice
         await rig.Host.AskAsync();                                            // a poll meanwhile, with no answer
         Assert.Equal("Puddle Jumper - Starting up", rig.Icon.ToolTips[^1]);

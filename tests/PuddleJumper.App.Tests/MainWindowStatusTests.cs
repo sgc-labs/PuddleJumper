@@ -111,7 +111,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void StartSharingSaysStartingUpFromThePressWhileWindowsIsStillTakingIt() => Sta.Run(() =>
     {
-        TaskCompletionSource<ControlResult> held = new();   // sc.exe has not answered yet
+        TaskCompletionSource<ControlResult> held = new();   // Windows has not answered yet
         (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => held.Task);
         Poll(w);
         Assert.Equal("Not running", w.AHero.Headline);

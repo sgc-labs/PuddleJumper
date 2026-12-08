@@ -53,10 +53,9 @@ public enum ControlAction
 
 /// <summary>
 /// Start, Pause and Continue for the proxy's service, with the rights Chappa'ai's setup gives the person: start, stop, pause and
-/// continue, and nothing that changes how the service is set up. It runs System32's sc.exe by its full path (never a
-/// name looked up through PATH, which an account can change) with the service name checked first, and judges it by its exit code. The probe
-/// reads the service's state from Windows' own service functions instead (<see cref="WindowsServiceQuery"/>), because the words sc.exe prints
-/// are translated on a Windows in another language (issue #58).
+/// continue, and nothing that changes how the service is set up. It asks Windows' own service functions directly
+/// (<see cref="ServiceControlCalls"/>, #120), with the service name checked first, and judges the answer by Windows' error number; the probe reads
+/// the service's state through the same functions (<see cref="WindowsServiceQuery"/>), never from words a Windows in another language translates (#58).
 /// </summary>
 public static partial class SnowflakeServiceControl
 {
@@ -159,13 +158,13 @@ public static partial class SnowflakeServiceControl
     private const int AccessDenied = 5;   // ERROR_ACCESS_DENIED
 
     /// <summary>Starts the service.</summary>
-    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("start", service, cancel);
+    public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Start, service, cancel);
 
     /// <summary>Pauses the service.</summary>
-    public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("pause", service, cancel);
+    public static Task<ControlResult> PauseAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Pause, service, cancel);
 
     /// <summary>Continues a paused service.</summary>
-    public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync("continue", service, cancel);
+    public static Task<ControlResult> ContinueAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Continue, service, cancel);
 
     /// <summary>One plain sentence on a result, for the window (where it takes the place of the hero's line, so at most eight words) and the tray's notification; empty for <see cref="ControlResult.Done"/>.</summary>
     public static string Sentence(ControlResult result) => result switch
@@ -178,8 +177,8 @@ public static partial class SnowflakeServiceControl
         _ => "Windows did not take that. Try again.",
     };
 
-    /// <summary>sc.exe's exit code (a Windows error number) as a result.</summary>
-    internal static ControlResult ResultOf(int exitCode) => exitCode switch
+    /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
+    internal static ControlResult ResultOf(int error) => error switch
     {
         0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
@@ -195,42 +194,22 @@ public static partial class SnowflakeServiceControl
         if (!ServiceNamePattern().IsMatch(service)) { throw new ArgumentException($"Not a service name: '{service}'.", nameof(service)); }
     }
 
-    private static async Task<ControlResult> RunAsync(string verb, string service, CancellationToken cancel)
+    /// <summary>
+    /// Asks Windows' service manager on a worker thread (it can be slow to answer) and waits at most <see cref="Wait"/>. A call still going after
+    /// that is left to end on its own: it holds one thread and two handles, which it closes when Windows answers.
+    /// </summary>
+    internal static async Task<ControlResult> RunAsync(ServiceRequest request, string service, CancellationToken cancel, TimeSpan? wait = null)
     {
         CheckName(service);
-        ProcessStartInfo start = new(Path.Combine(Environment.SystemDirectory, "sc.exe"))
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-        };
-        start.ArgumentList.Add(verb);
-        start.ArgumentList.Add(service);
+        cancel.ThrowIfCancellationRequested();
+        Task<int> call = Task.Run(() => ServiceControlCalls.Send(service, request), CancellationToken.None);
         try
         {
-            using Process process = await Task.Run(() => Process.Start(start), CancellationToken.None).ConfigureAwait(false) ?? throw new InvalidOperationException("sc.exe did not start.");   // off the UI thread: starting a process can stall
-            using CancellationTokenSource limit = CancellationTokenSource.CreateLinkedTokenSource(cancel);
-            limit.CancelAfter(Wait);
-            try
-            {
-                Task<string> output = process.StandardOutput.ReadToEndAsync(limit.Token);   // both pipes drained, so a full one can never hold it; what they say is not read
-                Task<string> errors = process.StandardError.ReadToEndAsync(limit.Token);
-                await process.WaitForExitAsync(limit.Token).ConfigureAwait(false);
-                _ = await output.ConfigureAwait(false);
-                _ = await errors.ConfigureAwait(false);
-                return ResultOf(process.ExitCode);
-            }
-            catch (OperationCanceledException)
-            {
-                try { process.Kill(); } catch (Exception e) when (e is InvalidOperationException or Win32Exception) { }
-                cancel.ThrowIfCancellationRequested();   // the caller's cancel is theirs to see; the time limit is a failure
-                return ControlResult.Failed;
-            }
+            return ResultOf(await call.WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false));
         }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException)
+        catch (TimeoutException)
         {
-            return ControlResult.Failed;
+            return ControlResult.Failed;   // the time limit is a failure; the caller's cancel is theirs to see
         }
     }
 

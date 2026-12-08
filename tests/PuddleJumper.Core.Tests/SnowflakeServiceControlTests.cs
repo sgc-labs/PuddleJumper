@@ -17,7 +17,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
     [InlineData(1, ControlResult.Failed)]
     [InlineData(-1, ControlResult.Failed)]
-    public void ScsExitCodeIsTheResult(int exit, ControlResult expected)
+    public void WindowsErrorNumberIsTheResult(int exit, ControlResult expected)
     {
         Assert.Equal(expected, SnowflakeServiceControl.ResultOf(exit));
     }
@@ -81,7 +81,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData("a\"b")]
     [InlineData("..\\x")]
     [InlineData("a\nb")]
-    public async Task ANameThatIsNotAServiceNameNeverReachesScExe(string name)
+    public async Task ANameThatIsNotAServiceNameNeverReachesWindows(string name)
     {
         await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.StartAsync(name));
         await Assert.ThrowsAsync<ArgumentException>(() => SnowflakeServiceControl.PauseAsync(name));
@@ -94,6 +94,24 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.StartAsync(NoSuchService));
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.PauseAsync(NoSuchService));
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ContinueAsync(NoSuchService));
+    }
+
+    [Fact]
+    public async Task ACancelBeforeTheCallIsTheCallersToSee()
+    {
+        using CancellationTokenSource gone = new();
+        await gone.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeServiceControl.StartAsync(NoSuchService, gone.Token));
+    }
+
+    [Fact]
+    public void StartPauseAndContinueAskWindowsDirectlyAndStartNoProgram()
+    {
+        // issue #120: the same service functions the status check uses, judged by Windows' error number; no child process
+        string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs"));
+        Assert.DoesNotContain("Process", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("sc.exe", source, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ServiceControlCalls.Send", source, StringComparison.Ordinal);
     }
 
     [Theory]

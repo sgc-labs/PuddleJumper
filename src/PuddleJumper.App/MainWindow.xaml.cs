@@ -269,7 +269,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
         ProxyView? before = _shown;
         bool pressing = action == ControlAction.Start;
-        // Starting up from the press itself (sgc-labs/Chappaai#288): sc.exe and the wait after it take a few seconds, and Windows is starting the service all that time.
+        // Starting up from the press itself (sgc-labs/Chappaai#288): Windows' answer and the wait after it take a few seconds, and Windows is starting the service all that time.
         if (pressing) { ApplyView(_status.NoteStartPressed(Clock())); }
         try
         {
@@ -722,7 +722,7 @@ public partial class MainWindow : Window
     internal static IEnumerable<string> AllNotes =>
         Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate]);
 
-    /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when sc.exe says so (a test calls it without a press).</summary>
+    /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
 
     /// <summary>
