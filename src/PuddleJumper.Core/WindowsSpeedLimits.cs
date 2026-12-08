@@ -61,7 +61,8 @@ public sealed partial class WindowsSpeedLimits : ISpeedLimits
         ManagementScope scope = Connect();
         using ManagementObjectSearcher searcher = new(scope, new ObjectQuery($"SELECT * FROM {Class} WHERE Name = '{name}'"));   // the name is a checked plain name: nothing to escape
         ManagementObject? found = null;
-        foreach (ManagementBaseObject candidate in searcher.Get())
+        using ManagementObjectCollection all = searcher.Get();
+        foreach (ManagementBaseObject candidate in all)
         {
             ManagementObject policy = (ManagementObject)candidate;
             string id = (string?)policy["InstanceID"] ?? string.Empty;

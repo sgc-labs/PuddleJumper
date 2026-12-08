@@ -402,7 +402,8 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
             {
                 foreach (Regex re in built)
                 {
-                    if (re.IsMatch(text)) { found.Add($"{Path.GetFileName(file)}: names {re.Match(text).Value}"); }
+                    Match m = re.Match(text);
+                    if (m.Success) { found.Add($"{Path.GetFileName(file)}: names {m.Value}"); }
                 }
             }
         }

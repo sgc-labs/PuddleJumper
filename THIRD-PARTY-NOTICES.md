@@ -9,8 +9,8 @@ text wherever the licence asks for it to be passed on.
 
 The parts below are the ones this release puts in: its programs, its installer, and the Snowflake
 proxy it runs (`snowflake\sgc-snowflake.exe`, with its own notices beside it in
-`snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 10,
-System.Management and System.CodeDom 10.0.15, H.NotifyIcon.Wpf 2.4.1, Velopack 1.2.161, Go 1.27.4
+`snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 11,
+System.Management and System.CodeDom 11.0.0, H.NotifyIcon.Wpf 2.4.1, Velopack 1.2.161, Go 1.27.4
 and the Tor Project's proxy library v2.15.4. Before each release, this file is checked again against
 what the build actually contains.
 
@@ -31,7 +31,7 @@ what the build actually contains.
 
 ### .NET runtime and WPF
 
-- **Version:** .NET 10, the version the release is built with. It is inside `PuddleJumper.App.exe` and
+- **Version:** .NET 11, the version the release is built with. It is inside `PuddleJumper.App.exe` and
   `PuddleJumper.Elevated.Helper.exe`, so nothing has to be installed first.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors
 - **Licence:** MIT. The runtime (dotnet/runtime) and WPF (dotnet/wpf) use the same text:
@@ -67,7 +67,7 @@ the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES
 
 ### System.Management and System.CodeDom
 
-- **Version:** 10.0.15 (both), from NuGet; they are packed into `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`. Used to read and change this PC's own
+- **Version:** 11.0.0 (both), from NuGet; they are packed into `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`. Used to read and change this PC's own
   speed limits (Windows QoS policies) through Windows' management interface.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors (the packages say © Microsoft Corporation)
 - **Licence:** MIT, the same text as the .NET runtime above (both are built from dotnet/runtime).
