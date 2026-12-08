@@ -49,6 +49,12 @@ public enum ControlAction
 
     /// <summary>Switch the proxy on again: it is there and answering, but its settings say it is off (needs Windows' permission, as Set up does).</summary>
     SwitchOn,
+
+    /// <summary>
+    /// Save a record for troubleshooting: the proxy reports an error and tries again by itself, so what is left for the person is the record to give to whoever helps them
+    /// (DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; #119). The window's own; the tray offers it through Open.
+    /// </summary>
+    SaveRecord,
 }
 
 /// <summary>
@@ -61,12 +67,13 @@ public static partial class SnowflakeServiceControl
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
-    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it, Switch on when its settings say it is off.</summary>
+    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it, Switch on when its settings say it is off, Save a record when it reports an error.</summary>
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Pause,
         ProxyState.PausedByUser => ControlAction.Continue,
         ProxyState.Off => ControlAction.SwitchOn,
+        ProxyState.Error => ControlAction.SaveRecord,
         _ => ControlAction.None,
     };
 

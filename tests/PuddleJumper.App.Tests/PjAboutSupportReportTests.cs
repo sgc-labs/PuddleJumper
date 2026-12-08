@@ -74,6 +74,36 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
+    public void OpenedForTheProblemsButtonAboutSavesTheRecordOnceItShows() => Sta.Run(() =>
+    {
+        // #119: the main window's button for an error opens About with the save started, so the person is offered where to save it at once
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            PlaceLog(dir, Log);
+            List<string> offered = [];
+            PjAbout w = new(_ => null, dir, () => true)
+            {
+                SavesReportWhenShown = true,
+                ChooseFile = name => { offered.Add(name); return null; },   // they cancel: nothing written, nothing said
+                LogCheck = _ => null,
+                LogsAreOff = () => false,
+                WindowStartupLocation = WindowStartupLocation.Manual,
+                Left = -20000,
+                Top = -20000,
+                ShowActivated = false,
+                ShowInTaskbar = false,
+            };
+            w.Show();
+            Assert.True(Sta.Until(() => offered.Count == 1 && w.AReport.IsEnabled));
+            Assert.Equal(["Puddle Jumper record for troubleshooting.txt"], offered);
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
+    [Fact]
     public void WithALogTheReportIsSavedWhereThePersonChoosesAndTheyAreToldSo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

@@ -44,8 +44,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         "A Tor Project server did not answer as expected. This usually clears by itself. If it does not clear within an hour, check this PC's internet connection.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
-    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", null, true,
-        "If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you.");
+    public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a record for troubleshooting", true,
+        "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
     /// <summary>The seven states the pictures show.</summary>
     public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Limited, Helping, Paused, Warning, Problem];
@@ -88,6 +88,7 @@ public partial class MainMock : UserControl
     {
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
+        "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
         _ => "Stops sharing until you continue or restart this PC. Anyone being helped is disconnected.",
     };
 }

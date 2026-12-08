@@ -101,7 +101,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
             {
-                More = "If this keeps happening, open About and press Save a record for troubleshooting, then give the file to whoever is helping you.",
+                More = "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.",
             },
             _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
         };

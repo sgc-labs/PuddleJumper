@@ -69,7 +69,7 @@ public sealed class WordBudgetTests
     [InlineData("helping", 26)]
     [InlineData("paused", 30)]
     [InlineData("warning", 34)]
-    [InlineData("problem", 30)]
+    [InlineData("problem", 35)]   // 30 until its footer had the record's button (#119)
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -164,7 +164,7 @@ public sealed class WordBudgetTests
     [InlineData("warning, helping", 34)]
     [InlineData("warning, limited", 34)]
     [InlineData("warning, tries again", 34)]
-    [InlineData("problem", 30)]
+    [InlineData("problem", 35)]   // 30 until its footer had the record's button (#119)
     public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -202,7 +202,7 @@ public sealed class WordBudgetTests
         Dictionary<string, int> budget = new()
         {
             ["not set up"] = 18, ["ready"] = 31, ["limited"] = 33, ["helping"] = 26, ["helping, limited"] = 33, ["paused"] = 30,
-            ["warning"] = 34, ["warning, helping"] = 34, ["warning, limited"] = 34, ["warning, tries again"] = 34, ["problem"] = 30,
+            ["warning"] = 34, ["warning, helping"] = 34, ["warning, limited"] = 34, ["warning, tries again"] = 34, ["problem"] = 35,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

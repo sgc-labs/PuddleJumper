@@ -109,6 +109,22 @@ public sealed class MainWindowStatusTests
     }
 
     [Fact]
+    public void AnErrorOffersTheRecordForTroubleshootingInTheFooterAndThePressOpensItsSave() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; the error retries by itself, so the button is the record its Learn more names (#119)
+        int saves = 0;
+        var w = new PjWindow { SaveRecord = () => saves++ };
+        w.Apply(Reading(ProxyState.Error), Taken);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Save a record for troubleshooting", w.AAction.Content);
+        Assert.Equal("Save a record for troubleshooting", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Contains("press Save a record for troubleshooting", SnowflakeSummary.Of(Reading(ProxyState.Error)).More, StringComparison.Ordinal);
+        Click(w.AAction);
+        Assert.Equal(1, saves);
+        w.Close();
+    });
+
+    [Fact]
     public void ANoteIsTimedByTheWindowsOwnClock() => Sta.Run(() =>
     {
         // #120: every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock

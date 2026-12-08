@@ -198,7 +198,22 @@ public partial class AboutWindow : Window
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
-    private async void OnReport(object sender, RoutedEventArgs e)
+    private async void OnReport(object sender, RoutedEventArgs e) => await SaveReportSafelyAsync();
+
+    /// <summary>True when the record is to be saved as soon as the window shows: the main window's button for a problem opens About for it (#119).</summary>
+    internal bool SavesReportWhenShown { get; init; }
+
+    /// <inheritdoc />
+    protected override void OnContentRendered(EventArgs e)
+    {
+        base.OnContentRendered(e);
+        if (!SavesReportWhenShown) { return; }
+        AReport.BringIntoView();   // what the save came to is said beside the button, so it is in view
+        _ = SaveReportSafelyAsync();
+    }
+
+    /// <summary>Saves the record as its button does; what it came to is said beside the button, and nothing is ever thrown.</summary>
+    internal async Task SaveReportSafelyAsync()
     {
         try { await SaveReportAsync(); }
         catch (Exception)

@@ -63,6 +63,7 @@ public partial class MainWindow : Window
         OfferNewVersion = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.OpenNewVersion);
         ShowSettings = ShowSettingsWindow;
         ShowAbout = ShowAboutWindow;
+        SaveRecord = () => OpenAbout(saveReport: true);
         ProgressClosed = WhenProgressClosed;
         ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, _sharing == SharingProgramState.NeedsRepair ? ConfirmWords.FinishUpdate : ConfirmWords.UpdateSharing);
         RunUpdate = UpdateWithHelper;
@@ -147,6 +148,7 @@ public partial class MainWindow : Window
             ControlAction.Continue => "Continue sharing",
             ControlAction.SetUp => "Set up",
             ControlAction.SwitchOn => "Switch sharing on",
+            ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -155,6 +157,7 @@ public partial class MainWindow : Window
             ControlAction.Continue => "Continue sharing",
             ControlAction.SetUp => "Set up Puddle Jumper on this PC",
             ControlAction.SwitchOn => "Switch sharing on",
+            ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -163,6 +166,7 @@ public partial class MainWindow : Window
             ControlAction.Continue => PauseNotes.ContinueHelp,
             ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first.",
             ControlAction.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
+            ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -264,6 +268,7 @@ public partial class MainWindow : Window
         if (_acting || action == ControlAction.None) { return; }
         if (action == ControlAction.SetUp) { await SetUpAsync(); return; }
         if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
+        if (action == ControlAction.SaveRecord) { SaveRecord(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -675,15 +680,21 @@ public partial class MainWindow : Window
 
     private void OnAbout(object sender, RoutedEventArgs e) => ShowAbout();
 
-    private void ShowAboutWindow()
+    /// <summary>Opens About and saves the record for troubleshooting there (the button a problem offers, #119); a test swaps it.</summary>
+    internal Action SaveRecord { get; set; }
+
+    private void ShowAboutWindow() => OpenAbout(saveReport: false);
+
+    private void OpenAbout(bool saveReport)
     {
         if (_about is { } open)
         {
             if (open.WindowState == WindowState.Minimized) { open.WindowState = WindowState.Normal; }
             _ = open.Activate();   // already open (the tray's About, pressed again): bring it forward, never a second
+            if (saveReport) { _ = open.SaveReportSafelyAsync(); }
             return;
         }
-        _about = new AboutWindow { Owner = this };
+        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport };
         try { _ = ShowModal(_about); }
         finally { _about = null; }
     }

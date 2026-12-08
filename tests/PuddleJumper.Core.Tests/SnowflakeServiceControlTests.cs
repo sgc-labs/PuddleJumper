@@ -29,7 +29,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
     [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
-    [InlineData(ProxyState.Error, ControlAction.None)]
+    [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button (#119): the record to give to whoever helps
     [InlineData(ProxyState.Unknown, ControlAction.None)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
     {

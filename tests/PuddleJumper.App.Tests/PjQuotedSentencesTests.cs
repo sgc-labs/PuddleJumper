@@ -415,9 +415,9 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void TheListingAndTheNotesPromiseAButtonOnlyWhenThereIsOne()
     {
-        // Something went wrong, Paused on battery, Paused for now and Needs an update offer no button
+        // Paused on battery, Paused for now and Needs an update offer no button; Something went wrong offers the record for troubleshooting (#119)
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
-        Assert.Contains(ProxyState.Error, none);
+        Assert.DoesNotContain(ProxyState.Error, none);
         Assert.Contains(ProxyState.Unknown, none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
         string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
