@@ -106,7 +106,7 @@ What these do not prove: Windows drops a refused UDP datagram without telling th
 
 ## Runs so far
 
-None yet is a soak: the runs of days at 10 and 50 people, and the quiet, silent and flapping ones, are still to do. The first runs, of 20 minutes, were trials of the harness on 4 Dec 2026, on the program `943a34ad...` (the pinned build), with a cycle of 2m30s and a reading every 15 s so that each phase came round eight times. On those settings the checker can only give a trial's reading (`-Settle 2m30s`): the floors of seven blocks of 2m30s, not hours. The floors below are from the checker as it is now. (The 10- and 50-person mixed runs' `inside.json` was written by an earlier build of the harness, which wrote `ran` as a number, so checking them again also reports that file as unreadable.)
+One soak so far, of 8 hours at 10 people (below); the runs of days at 10 and 50 people, and the quiet, silent and flapping ones, are still to do. The first runs, of 20 minutes, were trials of the harness on 4 Dec 2026, on the program `943a34ad...` (the pinned build), with a cycle of 2m30s and a reading every 15 s so that each phase came round eight times. On those settings the checker can only give a trial's reading (`-Settle 2m30s`): the floors of seven blocks of 2m30s, not hours. The floors below are from the checker as it is now. (The 10- and 50-person mixed runs' `inside.json` was written by an earlier build of the harness, which wrote `ran` as a number, so checking them again also reports that file as unreadable.)
 
 | Run | People at once while busy (median, most) | Connections | Private MB, floors of the 7 blocks, first and last | Handles, same | Goroutines, same | Threads, same | Off loopback | Program ended by itself |
 |---|---|---|---|---|---|---|---|---|
@@ -117,3 +117,13 @@ None yet is a soak: the runs of days at 10 and 50 people, and the quiet, silent 
 What they show: the harness runs the pinned program in the container, the program served 300 to 900 connections in 20 minutes without a crash, a recycle or a reading lost, and stopped cleanly when asked; Windows' tables never showed a TCP connection or listening port off loopback, and the people's sockets never had a packet to refuse. At 50 people the mixed cycle of 2m30s never filled up (a median of 21): the program takes at most one new person a second (the test broker asks for a poll every second, the library's shortest interval), and each quiet or down twelfth empties it. With the shipped cycle of an hour each busy stretch lasts 5 to 20 minutes, and the busy 50-person run had a median of 47 at once and at most 50.
 
 What they do not show: anything about days. The thread floor of the 50-person mixed run rose from 39 to 91 in the 17.5 minutes judged, which the checker's rule calls a climb, and its handle floor rose from 721 to 1,034 at the same time (Go keeps every thread it starts, each with a few handles); the 10-person run's floors rose less, and the 50-person busy run's did not rise. Threads that Go starts while the program fills up for the first time and then keeps would look the same; it is a lead for the long runs, not a finding.
+
+### 8 hours at 10 people, mixed (8 to 9 Dec 2026, issue #112)
+
+The program `18817669...` (the module updates of #112), with the shipped cycle of an hour and a reading a minute: 480 readings over 7 h 59 min, judged on the floors of seven blocks of an hour after the first hour (`soak.ps1 -Check`: steady, nothing climbs).
+
+| People at once while busy (median, most) | Connections | Private MB, floors first and last | Handles, same | Goroutines, same | Threads, same | Off loopback | Program ended by itself |
+|---|---|---|---|---|---|---|---|
+| 10, 10 | 3,726 opened, 1,443 MB through the relay | 94.0, 95.3 | 364, 376 (z 2.21, steady) | 13, 13 | 29, 30 | 0 of 581,000 TCP rows | no (1 start, 0 recycles) |
+
+Of the 3,726 connections, 2,527 left, 952 vanished, 239 were ended by the program, 346 never connected on purpose and 581 had no answer; none failed to open and none got nothing back. The goroutine floor was 13 in every hour judged, and the handle and thread floors rose by 12 and 1 over the 7 hours, where the 20-minute trials left that question open.
