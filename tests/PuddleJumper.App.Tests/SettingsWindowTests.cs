@@ -72,6 +72,9 @@ public sealed partial class SettingsWindowTests
         /// <summary>What writing the sign-in entry throws; null when it works.</summary>
         public Exception? SignInThrows { get; set; }
 
+        /// <summary>When set, writing the sign-in entry works this many times and then throws an access refusal (Windows refusing to put it back).</summary>
+        public int? SignInWritesBeforeRefusal { get; set; }
+
         /// <summary>What a run of the helper that does not finish came to (null: the sentence "no", put back).</summary>
         public ElevatedResult? Failure { get; set; }
 
@@ -135,7 +138,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = new(settings ?? Now, speed, home, signIn)
         {
-            WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } p.SignInWrites.Add(on); },
+            WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = sentence => p.Told.Add(sentence),

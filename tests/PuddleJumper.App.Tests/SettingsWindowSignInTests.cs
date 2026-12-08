@@ -103,4 +103,42 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.HasUnsavedChanges);
         w.Close();
     });
+
+    [Theory]
+    [InlineData(true)]    // the person said no to Windows' permission question
+    [InlineData(false)]   // the helper ran and did not finish
+    public void ASaveThatDoesNotGoThroughPutsTheSignInChoiceBackSoNothingWasChanged(bool declined) => Sta.Run(() =>
+    {
+        // #118: "nothing was changed" is said, so the sign-in entry written first is written back as it was
+        Sta.UseDispatcherContext();
+        Probe p = new() { Declined = declined, SaveDone = false };
+        SettingsWindow w = Make(p, signIn: false);
+        w.ASignIn.IsChecked = true;
+        w.APeople.Text = "20";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal([true, false], p.SignInWrites);   // saved, then put back: Windows holds what it held before
+        Assert.False(p.Closed);
+        Assert.True(w.ASignIn.IsChecked);               // the person's choice stays on show, unsaved, as every other edit does
+        Assert.True(w.HasUnsavedChanges);
+        if (declined) { Assert.Equal(SettingsWindow.PermissionNotGiven, w.AProblem.Text); }
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenWindowsWillNotPutTheSignInChoiceBackTheWindowSaysThatIsWhatChanged() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Declined = true, SaveDone = false, SignInWritesBeforeRefusal = 1 };
+        SettingsWindow w = Make(p, signIn: false);
+        w.ASignIn.IsChecked = true;
+        w.APeople.Text = "20";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal([true], p.SignInWrites);   // the one write that went through
+        Assert.Equal(SettingsWindow.OnlySignInChanged, w.AProblem.Text);
+        Assert.DoesNotContain("nothing was changed", w.AProblem.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.InRange(w.AProblem.Text.Split(' ').Length, 1, 8);
+        w.Close();
+    });
 }

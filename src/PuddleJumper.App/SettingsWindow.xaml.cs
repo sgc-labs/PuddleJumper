@@ -677,7 +677,8 @@ public partial class SettingsWindow : Window
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave))) { return; }
-        if (SignInChanged && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first
+        bool? signInWas = SignInChanged ? _signIn : null;
+        if (signInWas is not null && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first, and a refusal of it stops the rest
         if (changes is null)
         {
             Close();   // nothing else differs: nothing more to do
@@ -686,9 +687,26 @@ public partial class SettingsWindow : Window
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunSave(changes);
-            if (outcome.Result.Done) { Close(); }
-            else { SayNotDone(outcome); }
+            if (outcome.Result.Done) { Close(); return; }
+            bool putBack = signInWas is not { } was || PutSignInBack(was);   // the window says nothing was changed: so the sign-in choice is as it was too (#118)
+            SayNotDone(outcome);
+            if (!putBack) { Say(OnlySignInChanged, isProblem: true); }   // Windows would not even put it back: say exactly what did change
         });
+    }
+
+    /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
+    internal const string OnlySignInChanged = "Only Start when I sign in was changed.";
+
+    /// <summary>
+    /// Writes the sign-in entry back as it was before a save that did not go through; the switch keeps the person's choice, unsaved, as every other edit
+    /// does. False when Windows refused, and then the entry stays as saved.
+    /// </summary>
+    private bool PutSignInBack(bool was)
+    {
+        try { WriteSignIn(was); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException) { return false; }
+        _signIn = was;
+        return true;
     }
 
     private async Task RemoveAsync()
