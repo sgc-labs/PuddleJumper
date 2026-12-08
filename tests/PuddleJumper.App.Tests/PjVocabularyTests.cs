@@ -152,7 +152,9 @@ public sealed class PjVocabularyTests
         string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs, .. UpdateOfSnowflake];
         foreach (string sentence in Sentences())
         {
-            if (sentence.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
+            // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence (#32)
+            string words = sentence.Replace(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), string.Empty, StringComparison.Ordinal);
+            if (words.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
         }
         Assert.Contains("Snowflake", SharingNotice.What, StringComparison.Ordinal);
         Assert.Contains("Snowflake", AboutWindow.SnowflakeText, StringComparison.Ordinal);
