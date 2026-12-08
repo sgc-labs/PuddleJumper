@@ -202,7 +202,7 @@ public sealed partial class WindowLookTests
             w.Apply(Running with { State = state }, DateTimeOffset.Now);
             w.UpdateLayout();
             Assert.Equal([shape], [.. shapes.Where(s => Part(w, s).IsVisible)]);   // exactly one shape, so the state is not the colour alone
-            Assert.Equal(state == ProxyState.Running, Part(w, "AGate").IsVisible);
+            Assert.Equal(state == ProxyState.Running, Part(w, "AEmblemRing").IsVisible);
         }
         w.Apply(Running with { BrokerOk = false }, DateTimeOffset.Now);   // people are connected but a Tor Project server did not answer: working, with a warning
         w.UpdateLayout();

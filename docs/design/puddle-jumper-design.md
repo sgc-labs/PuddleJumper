@@ -8,7 +8,7 @@ The words and numbers here are not a second copy of anything. The colours and pa
 
 The windows were stock Fluent with no brand colour, a plain header, and a paragraph of explanation under every control. They read as generic and wordy. The design language below fixes both with one idea each:
 
-- **Brand.** A calm, dark brand band at the top of every window, the logo's own blue and orange used once (a thin line under the band, a ring on the "working" emblem) and nowhere else, one large statement per window, and everything else quiet.
+- **Brand.** A calm, dark brand band at the top of every window, the logo's own blue and orange used once (a thin line under the band) and nowhere else, the "working" emblem's ring in blue alone, one large statement per window, and everything else quiet.
 - **Words.** Every window has a hard budget of words on show. Anything that explains goes behind a closed "Learn more" or an info glyph. The setup notice keeps its consent and its honesty: four short lines on show (every fact a person might refuse over), the full account one click away.
 
 The built-in Fluent theme is only the base the controls are drawn on. Every control that matters is restyled, so nothing here depends on it.
@@ -28,7 +28,7 @@ Calm, capable and kind. The app helps strangers get online, quietly, in the back
 Signature elements, used the same way in every window:
 
 1. **The band.** The brand surface (`#1E2227` in light and dark), the app's mark and name on the left, the app's own links on the right, and a 3 px line along its bottom edge that runs from the logo's blue (`#338CED`) to its orange (`#E76624`).
-2. **The emblem.** A disc with a shape in it (the state is a shape as well as a colour) inside a thin ring in the same two brand colours when it is working. It is the only large graphic in a window.
+2. **The emblem.** A disc with a shape in it (the state is a shape as well as a colour) inside a thin ring in the logo's blue when it is working: one colour, never blue to orange, since a split ring reads as another well-known pair of rings (sgc-labs/sgc-shared#39). It is the only large graphic in a window.
 3. **The page.** A pale cool grey (light) or near black (dark) with white or slightly raised cards, so the band and the emblem are the only strong things.
 4. **The banner** (About only): the band made large, with the mark, the name, the version and a few faint stars, which is the one place decoration is allowed.
 
@@ -82,7 +82,7 @@ Notes:
 - **Text.** `Text` for what a person reads, `TextSecondary` for notes and units, `TextDisabled` only for things that are off (it is exempt from contrast, as WCAG allows for disabled controls, and is never the only way to tell something is off).
 - **Two text accents.** `AccentText` (quiet buttons and Learn more) and `DangerText` (the removal buttons) are separate from the fills `Accent` and `Problem` because text needs 4.5 to 1 and a fill needs 3 to 1: the text versions are darker in light and lighter in dark.
 - **State.** `Good`, `Paused`, `Warning` and `Problem` are the four states. They are never the only signal: each has its own shape (circle, ring, triangle, diamond) and a word. The `*Tint` tokens are the faint halo behind the emblem and are decoration only.
-- **The brand pair.** `Blue` and `Orange` are the logo's colours and `Hairline` is the gradient between them. They are used for the line under the band, the ring on the working emblem and the progress bar's fill, and for nothing else.
+- **The brand pair.** `Blue` and `Orange` are the logo's colours and `Hairline` is the gradient between them. The gradient is used for the line under the band and the progress bar's fill, and for nothing else; the ring on the working emblem is `Blue` alone (sgc-labs/sgc-shared#39).
 - **Stars.** `Star` is the faint dots on the About banner.
 
 ### High contrast
