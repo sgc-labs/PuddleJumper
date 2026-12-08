@@ -1,6 +1,6 @@
 # Puddle Jumper: the releases from 0.9.0 to 1.0.0
 
-1.0.0 is the first full release: published as a normal release, not a pre-release, and code-signed. Every version before it is a beta, published on GitHub as a pre-release and not signed. This file says what goes in each version and what must be true before it is published. The board's Release field (the SGC Labs roadmap project) holds the same plan issue by issue and is the one to trust where the two differ. How a version is built and published is in `docs\release-puddle-jumper.md`. Planned in #79.
+1.0.0 is the first full release: published as a normal release, not a pre-release. Signing does not hold it back: a version is code-signed once SignPath has accepted the project, whichever version that is. Every version before it is a beta, published on GitHub as a pre-release and not signed. This file says what goes in each version and what must be true before it is published. The board's Release field (the SGC Labs roadmap project) holds the same plan issue by issue and is the one to trust where the two differ. How a version is built and published is in `docs\release-puddle-jumper.md`. Planned in #79.
 
 ## The versions
 
@@ -11,8 +11,8 @@
 | 0.9.1 | Pre-release, unsigned | Tested for longer, in more situations and with screen readers |
 | 0.9.2 | Pre-release, unsigned | The last two features before 1.0.0 |
 | 0.9.3 | Pre-release, unsigned | The finished look |
-| 0.9.4 | Pre-release, **signed** release candidate | Signed, built by GitHub, tried by beginners |
-| **1.0.0** | **Full release, signed** | The last release candidate with only its number changed |
+| 0.9.4 | Pre-release, release candidate | Built by GitHub, tried by beginners |
+| **1.0.0** | **Full release** | The last release candidate with only its number changed |
 
 ### 0.9.0: safe and correct, with the new mark and a setup window of its own
 
@@ -49,13 +49,13 @@ The look comes after the features, so the new windows of 0.9.2 are designed once
 
 - The family design on every window (#24) and the windows matched with Chappa'ai's and MALP's (#4).
 
-### 0.9.4: the signed release candidate
+### 0.9.4: the release candidate
 
 1.0.0 is published only from a build like this one.
 
 - The three programs made safe to sign (#13).
-- A release build made by GitHub Actions from the repository, with attestations, and signed through SignPath (steps 12 and 14 of `docs\release-puddle-jumper.md`).
-- The signed installer run again in the virtual machine: install, upgrade from 0.9.3, removal (#31), and the antivirus scans again (#3).
+- A release build made by GitHub Actions from the repository, with attestations, and signed through SignPath if the project has been accepted by then (steps 12 and 14 of `docs\release-puddle-jumper.md`).
+- The release build's installer run again in the virtual machine: install, upgrade from 0.9.3, removal (#31), and the antivirus scans again (#3).
 - A usability test with five beginners on this build (sgc-labs/Chappaai#301).
 - The claims audit on this build, and every line of the notes marked to check either checked or taken out.
 
@@ -63,7 +63,7 @@ If the release candidate needs a change, the change ships as 0.9.5, another rele
 
 ### 1.0.0: the full release
 
-The code of the last release candidate, with only the version changed, built and signed the same way and published as a full release. Then, in this order:
+The code of the last release candidate, with only the version changed, built the same way (signed only if the release candidate was) and published as a full release. Then, in this order:
 
 - List it on winget, AlternativeTo and the awesome-tor list, and ask for a line on the Snowflake page (#76).
 - Make it easy to find in web searches (#78).
@@ -79,6 +79,7 @@ The code of the last release candidate, with only the version changed, built and
 ## Decided
 
 - **Signing: SignPath Foundation** (6 Dec 2026). It is free for open-source projects; Windows shows the publisher as SignPath Foundation. A certificate of our own costs money each year and would not remove Windows' warning for a new download any sooner, since that warning fades with downloads under any certificate. If SignPath does not accept the project, or we change later, a later version can be signed with another certificate: the MSI upgrades by its own product code whoever signed it, and nothing in the code checks for a particular signer. The publisher name people see would change, and Windows' download reputation would start again for the new certificate. SignPath asks for: every release built by GitHub Actions from the repository, each signing approved by a person on the project, two-factor sign-in for everyone on the project, no part that is not open source, and a code signing policy published with the project (written for 0.9.4).
+- **Signing does not hold back 1.0.0** (8 Dec 2026): 1.0.0 is released when it is ready, signed or not. The first signed version is the first one built after SignPath accepts the project.
 - **When to apply to SignPath** (8 Dec 2026): once Puddle Jumper has a public footprint (published releases, the Tor Project offer, listings), not straight after 0.9.0. SignPath has told new projects with little sign of use to apply again later (#110).
 - **The installer** (8 Dec 2026): WiX v7 instead of Velopack, with a setup window of its own, both in 0.9.0 (#109, #52).
 - **The Tor Project offer** (8 Dec 2026): made after 0.9.0 is published, unsigned. No case was found of the Tor Project signing another developer's program, so signing from them is not expected. A build anyone can repeat byte for byte lets them check ours without a signature.
