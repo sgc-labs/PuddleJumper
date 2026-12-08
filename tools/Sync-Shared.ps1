@@ -21,6 +21,7 @@ $files = @(
     'docs/review-checklist.md',
     '.claude/agents/strict-reviewer.md',
     '.claude/commands/quality-loop.md',
+    '.claude/commands/release-gate.md',
     'tests/check.ps1',
     'tests/Run-Hidden.ps1',
     'tests/Run-InContainer.ps1',

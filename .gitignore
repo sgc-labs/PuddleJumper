@@ -31,6 +31,7 @@
 
 !/tools/
 /tools/*
+!/tools/Update-AuditScreens.ps1
 !/tools/Test-PersonalData.ps1
 !/tools/Get-GoLicences.ps1
 !/tools/Get-ReleaseSums.ps1
@@ -100,6 +101,7 @@ obj/
 !/.claude/commands/
 /.claude/commands/*
 !/.claude/commands/quality-loop.md
+!/.claude/commands/release-gate.md
 !/tests/Run-InContainer.ps1
 
 # the shared library, a git submodule (docs/repo-split-plan.md), and the script that keeps this repository's copies of its files equal to the library's
