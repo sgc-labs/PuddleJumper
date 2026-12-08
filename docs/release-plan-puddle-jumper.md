@@ -27,7 +27,7 @@ Every known fault in what the helper or the installer does as administrator is f
 - Windows' Text size, high contrast, scaling and the smallest window (#21, #27, #28), and a test that runs the installed app's look and the real tray menu (#19).
 - Checked on the release build: the claims audit again (#32), antivirus checks of the setup .exe and every program in it, including what they do when run (#3), a written silent install and removal for IT departments (#9), sharing starting by itself after a restart on a clean Windows 10 and 11 (#16). The first app issues (#34, #35, #36) close with these checks.
 - What a person with Smart App Control on sees, found in the virtual machine and said plainly in the notes (#113).
-- After it is published: the email to the Tor Project's anti-censorship team, and once they have answered, the offer on the Snowflake issue asking for a Windows proxy (#38). Unsigned: the offer does not wait for signing.
+- After it is published: the email to the Tor Project's anti-censorship team (#38). The public offer waits for 0.9.1.
 
 ### 0.9.1: tested for longer, in more situations and with screen readers
 
@@ -38,6 +38,7 @@ Every known fault in what the helper or the installer does as administrator is f
 - Refreshing the country lists from a verified Tor Expert Bundle with one command (#29).
 - Tell people when a newer version is out: on by default, notify only (#111).
 - NuGet packages restored from lock files (#116).
+- After it is published: the offer on the Snowflake issue asking for a Windows proxy, unsigned, once the anti-censorship team has answered the email (#38). It waits for this version so that people who install from it hear about fixes (#111), and the long soak (#10) and the safety questions (#89) are done first.
 
 ### 0.9.2: the last features before 1.0.0
 
@@ -85,6 +86,6 @@ The code of the last release candidate, with only the version changed, built the
 - **Signing does not hold back 1.0.0** (8 Dec 2026): 1.0.0 is released when it is ready, signed or not. The first signed version is the first one built after SignPath accepts the project.
 - **When to apply to SignPath** (8 Dec 2026): once Puddle Jumper has a public footprint (published releases, the Tor Project offer, listings), not straight after 0.9.0. SignPath has told new projects with little sign of use to apply again later (#110).
 - **The installer** (8 Dec 2026): WiX v7 instead of Velopack, with a setup window of its own, both in 0.9.0 (#109, #52).
-- **The Tor Project offer** (8 Dec 2026): made after 0.9.0 is published, unsigned. No case was found of the Tor Project signing another developer's program, so signing from them is not expected. The proxy program is built so anyone can repeat it byte for byte, so they can check that part against its source without a signature; the app, the helper and the setup .exe are not reproducible yet (sgc-labs/Chappaai#300).
+- **The Tor Project offer** (8 Dec 2026): the email after 0.9.0 is published; the public offer after 0.9.1, unsigned. No case was found of the Tor Project signing another developer's program, so signing from them is not expected. The proxy program is built so anyone can repeat it byte for byte, so they can check that part against its source without a signature; the app, the helper and the setup .exe are not reproducible yet (sgc-labs/Chappaai#300).
 - **The installer's Finish page may start the app** (6 Dec 2026, #73): the app is started without administrator rights, through Windows' own shell.
 - **The mark** (8 Dec 2026): the one from #53 and #80 is final.
