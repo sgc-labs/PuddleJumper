@@ -31,7 +31,7 @@ import (
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "1"
+	hostVersion     = "2"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic

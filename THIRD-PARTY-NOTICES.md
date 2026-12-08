@@ -1349,7 +1349,7 @@ Notes on the list:
 
 <!-- go-licences:begin (made by tools\Get-GoLicences.ps1; do not edit by hand) -->
 
-Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 39 Go modules and Go itself, in 41 rows. Each licence was recognised from its own licence file. A text used by more than one row is printed once. The main module, `sgc-snowflake` (devel), is this project's own code under this project's licence, so it is not listed.
+Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 40 Go modules and Go itself, in 42 rows. Each licence was recognised from its own licence file. A text used by more than one row is printed once. The main module, `sgc-snowflake` (devel), is this project's own code under this project's licence, so it is not listed.
 
 | Component | Version | Licence | Copyright, as its licence or NOTICE file gives it | Text |
 |---|---|---|---|---|
@@ -1357,27 +1357,28 @@ Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 39 Go mod
 | `github.com/beorn7/perks` | v1.0.1 | MIT | Copyright (C) 2013 Blake Mizerany | [G2](#g2) |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | Copyright (c) 2016 Caleb Spare | [G3](#g3) |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | Copyright (c) 2009,2014 Google Inc. All rights reserved. | [G4](#g4) |
-| `github.com/gorilla/websocket` | v1.5.3 | BSD-2-Clause | Copyright (c) 2013 The Gorilla WebSocket Authors. All rights reserved. | [G5](#g5) |
+| `github.com/gorilla/websocket` | v1.5.4-0.20240701034025-d67f41855da4 | BSD-2-Clause | Copyright (c) 2013 The Gorilla WebSocket Authors. All rights reserved. | [G5](#g5) |
 | `github.com/miekg/dns` | v1.1.72 | BSD-3-Clause | Copyright (c) 2009, The Go Authors. Extensions copyright (c) 2011, Miek Gieben. | [G6](#g6) |
 | `github.com/munnerz/goautoneg` | v0.0.0-20191010083416-a7dc8b61c822 | BSD-3-Clause | Copyright (c) 2011, Open Knowledge Foundation Ltd. | [G7](#g7) |
 | `github.com/patrickmn/go-cache` | v2.1.0+incompatible | MIT | Copyright (c) 2012-2017 Patrick Mylund Nielsen and the go-cache contributors | [G8](#g8) |
 | `github.com/pion/datachannel` | v1.6.2 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
 | `github.com/pion/dtls/v3` | v3.1.14 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/ice/v4` | v4.4.1 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/interceptor` | v0.1.47 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/ice/v4` | v4.4.2 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/interceptor` | v0.1.48 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
 | `github.com/pion/logging` | v0.2.4 | MIT | Copyright (c) 2023 The Pion community &lt;https://pion.ly&gt; | [G10](#g10) |
-| `github.com/pion/mdns/v2` | v2.1.0 | MIT | Copyright (c) 2018 (as written: no holder named) | [G11](#g11) |
+| `github.com/pion/mdns/v2` | v2.2.0 | MIT | Copyright (c) 2018 (as written: no holder named) | [G11](#g11) |
 | `github.com/pion/randutil` | v0.1.0 | MIT | Copyright (c) 2020 Pion | [G12](#g12) |
-| `github.com/pion/rtcp` | v1.2.17 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/rtp` | v1.10.5 | MIT | Copyright (c) &lt;year&gt; &lt;copyright holders&gt; (as written: the template was not filled in) | [G13](#g13) |
+| `github.com/pion/rtcp` | v1.2.20 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/rtp` | v1.10.6 | MIT | Copyright (c) &lt;year&gt; &lt;copyright holders&gt; (as written: the template was not filled in) | [G13](#g13) |
 | `github.com/pion/sctp` | v1.11.1 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/sdp/v3` | v3.0.19 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/sdp/v3` | v3.0.20 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
 | `github.com/pion/srtp/v3` | v3.0.13 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/stun/v3` | v3.1.6 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/transport/v4` | v4.1.0 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/stun/v3` | v3.1.7 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/stun/v4` | v4.0.0 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/transport/v4` | v4.1.3 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
 | `github.com/pion/transport/v5` | v5.0.0 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/turn/v5` | v5.0.12 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
-| `github.com/pion/webrtc/v4` | v4.2.18 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/turn/v5` | v5.1.0 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
+| `github.com/pion/webrtc/v4` | v4.2.20 | MIT | Copyright (c) 2026 The Pion community &lt;https://pion.ly&gt; | [G9](#g9) |
 | `github.com/prometheus/client_golang` | v1.25.0 | Apache-2.0, with a NOTICE | Copyright 2012-2015 The Prometheus Authors<br>Copyright 2013-2015 Blake Mizerany, Björn Rabenstein<br>Copyright 2010 The Go Authors | [G14](#g14) |
 | `github.com/prometheus/client_golang/internal/github.com/golang/gddo` | v1.25.0 | BSD-3-Clause | Copyright (c) 2013 The Go Authors. All rights reserved. | [G15](#g15) |
 | `github.com/prometheus/client_model` | v0.6.3 | Apache-2.0, with a NOTICE | Copyright 2012-2015 The Prometheus Authors | [G14](#g14) |
@@ -1389,8 +1390,8 @@ Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 39 Go mod
 | `github.com/wlynxg/anet` | v0.0.5 | BSD-3-Clause | Copyright (c) 2023, wlynxg | [G20](#g20) |
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil` | v0.0.0-20250815012447-418f76dcf315 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2024, The Tor Project, Inc | [G21](#g21) |
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2` | v2.15.4 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2020, The Tor Project, Inc | [G22](#g22) |
-| `golang.org/x/crypto` | v0.59.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
-| `golang.org/x/net` | v0.62.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
+| `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
+| `golang.org/x/net` | v0.63.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/time` | v0.15.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | Copyright (c) 2018 The Go Authors. All rights reserved. | [G23](#g23) |
@@ -1695,7 +1696,7 @@ THE SOFTWARE.
 
 #### G9
 
-MIT, the text used by: `github.com/pion/datachannel`, `github.com/pion/dtls/v3`, `github.com/pion/ice/v4`, `github.com/pion/interceptor`, `github.com/pion/rtcp`, `github.com/pion/sctp`, `github.com/pion/sdp/v3`, `github.com/pion/srtp/v3`, `github.com/pion/stun/v3`, `github.com/pion/transport/v4`, `github.com/pion/transport/v5`, `github.com/pion/turn/v5`, `github.com/pion/webrtc/v4`.
+MIT, the text used by: `github.com/pion/datachannel`, `github.com/pion/dtls/v3`, `github.com/pion/ice/v4`, `github.com/pion/interceptor`, `github.com/pion/rtcp`, `github.com/pion/sctp`, `github.com/pion/sdp/v3`, `github.com/pion/srtp/v3`, `github.com/pion/stun/v3`, `github.com/pion/stun/v4`, `github.com/pion/transport/v4`, `github.com/pion/transport/v5`, `github.com/pion/turn/v5`, `github.com/pion/webrtc/v4`.
 
 <pre>
 MIT License

@@ -7,8 +7,8 @@ namespace PuddleJumper.Core;
 /// <summary>The operations Puddle Jumper's elevated helper may do, on the real PC: the whole allowlist, and nothing else.</summary>
 public static class SnowflakeOperations
 {
-    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit (tools\ChappaaiSnowflake.ps1 holds the same value until that script goes).</summary>
-    public const string PinnedExeSha256 = "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1";
+    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit: snowflake\build.ps1 -Update writes the same value to snowflake\SHA256SUMS, and a test keeps the two equal.</summary>
+    public const string PinnedExeSha256 = "18817669ddd5693a8eb47f319ce0ef48662b3c96657e3562cb00d523e6e149c3";
 
     /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
