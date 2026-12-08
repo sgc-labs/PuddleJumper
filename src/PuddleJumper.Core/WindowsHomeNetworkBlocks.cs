@@ -29,12 +29,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
     public string? Find(string name)
     {
         CheckName(name);
-        dynamic policy = Policy();
-        string? app;
-        try { app = (string?)policy.Rules.Item(name).ApplicationName; }
-        catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
-        // A rule of the name for every program has no program: it is there, and it is not ours. One saved from Windows Firewall's window may name the folder as %ProgramData%.
-        return app is null ? string.Empty : Environment.ExpandEnvironmentVariables(app);
+        using Store store = new();
+        return Find(store, name);
     }
 
     /// <inheritdoc />
@@ -46,29 +42,89 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         {
             throw new ArgumentException("The program's path is not a plain full path on this PC.", nameof(exePath));   // no UNC or \\?\ path, no '..', no '/'
         }
-        if (Find(name) is not null) { throw new InvalidOperationException("A home network block of this name exists already."); }
-        dynamic rule = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule", throwOnError: true)!)!;
-        rule.Name = name;
-        rule.Description = Description;
-        rule.ApplicationName = exePath;
-        rule.Protocol = AnyProtocol;
-        rule.Direction = Outbound;
-        rule.Action = Block;
-        rule.Profiles = AllProfiles;
-        rule.RemoteAddresses = SnowflakeProxy.HomeNetworkAddresses;
-        rule.Grouping = "Puddle Jumper";
-        rule.Enabled = true;
-        Policy().Rules.Add(rule);
+        using Store store = new();
+        if (Find(store, name) is not null) { throw new InvalidOperationException("A home network block of this name exists already."); }
+        object rule = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FWRule", throwOnError: true)!)!;
+        try
+        {
+            dynamic r = rule;
+            r.Name = name;
+            r.Description = Description;
+            r.ApplicationName = exePath;
+            r.Protocol = AnyProtocol;
+            r.Direction = Outbound;
+            r.Action = Block;
+            r.Profiles = AllProfiles;
+            r.RemoteAddresses = SnowflakeProxy.HomeNetworkAddresses;
+            r.Grouping = "Puddle Jumper";
+            r.Enabled = true;
+            store.Rules.Add(rule);
+        }
+        finally
+        {
+            Release(rule);
+        }
     }
 
     /// <inheritdoc />
     public void Remove(string name)
     {
         CheckName(name);
-        for (int i = 0; i < 16 && Find(name) is not null; i++) { Policy().Rules.Remove(name); }   // a rule of the same name made twice goes too; bounded, so a store that will not let go never hangs the helper
+        using Store store = new();
+        for (int i = 0; i < 16 && Find(store, name) is not null; i++) { store.Rules.Remove(name); }   // a rule of the same name made twice goes too; bounded, so a store that will not let go never hangs the helper
     }
 
-    private static dynamic Policy() => Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
+    private static string? Find(Store store, string name)
+    {
+        object? rule = null;
+        try
+        {
+            try { rule = store.Rules.Item(name); }
+            catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
+            string? app = (string?)((dynamic)rule!).ApplicationName;
+            // A rule of the name for every program has no program: it is there, and it is not ours. One saved from Windows Firewall's window may name the folder as %ProgramData%.
+            return app is null ? string.Empty : Environment.ExpandEnvironmentVariables(app);
+        }
+        finally
+        {
+            Release(rule);
+        }
+    }
+
+    /// <summary>Lets go of a Windows Firewall object at once, rather than whenever the garbage collector next runs (#120).</summary>
+    private static void Release(object? com)
+    {
+        if (com is not null && Marshal.IsComObject(com)) { _ = Marshal.ReleaseComObject(com); }
+    }
+
+    /// <summary>Windows Firewall's policy and its rules, made once for a call and let go when it ends (#120).</summary>
+    private sealed class Store : IDisposable
+    {
+        private readonly object _policy;
+        private readonly object _rules;
+
+        public Store()
+        {
+            _policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
+            try
+            {
+                _rules = ((dynamic)_policy).Rules;
+            }
+            catch
+            {
+                Release(_policy);
+                throw;
+            }
+        }
+
+        public dynamic Rules => _rules;
+
+        public void Dispose()
+        {
+            Release(_rules);
+            Release(_policy);
+        }
+    }
 
     private static void CheckName(string name)
     {
