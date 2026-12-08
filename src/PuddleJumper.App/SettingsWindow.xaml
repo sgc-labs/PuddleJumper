@@ -6,7 +6,7 @@
         xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="480" SizeToContent="Height" MinWidth="380" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:TextScale.Grows="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (issue 230, docs\design\puddle-jumper-design.md section 11.2): cards of switches and number boxes in one column, no sentence on show (each is behind
          the small "i" of its setting), the removals as quiet danger buttons in their own section, and Cancel and Save in a footer that is always in view. The choices

@@ -170,6 +170,17 @@ public sealed partial class SettingsWindowTests
     }
 
     [Fact]
+    public void ALongFormThePersonCanGrowHasAMinimumAndOpensAtItsDesignedWidth() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 5: a long form can be resized, with a sensible minimum, and its content reflows rather than clipping (#120)
+        SettingsWindow w = Make(new Probe());
+        Assert.Equal(ResizeMode.CanResize, w.ResizeMode);
+        Assert.True(w.MinWidth >= 380 && w.MinHeight >= 260, "Settings needs a minimum a person cannot shrink it below");
+        Assert.Equal(ScrollBarVisibility.Disabled, w.AScroll.HorizontalScrollBarVisibility);   // narrower reflows, never scrolls sideways
+        w.Close();
+    });
+
+    [Fact]
     public void ItShowsTheSettingsInUseAndTheNumberBoxesFollowTheirSwitches() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());

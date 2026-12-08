@@ -154,6 +154,17 @@ public sealed class AppShellTests
     }
 
     [Fact]
+    public void WhenTheOtherCopyWillNotStartAndAThirdTookTheLockThisOneEndsRatherThanRunUnlocked()
+    {
+        using Rig rig = new();
+        Assert.True(rig.Shell.Start([]));
+        rig.OnAcquire = () => rig.AnotherCopyRuns = true;   // a third copy took the lock while this one had let go of it
+        Assert.True(rig.Shell.HandOver(() => false));
+        Assert.Equal(1, rig.ShutdownCalls);   // the third copy was asked to show itself; this one never runs without the lock
+        Assert.True(rig.Shell.IsExiting);
+    }
+
+    [Fact]
     public void ASecondCopyMakesNothingAndTheAppEnds()
     {
         using Rig rig = new() { AnotherCopyRuns = true };
