@@ -21,6 +21,7 @@ public partial class App : Application, IDisposable
     /// <summary>What to say once, when the program is up, about it running with administrator rights (<see cref="UnelevatedStart.NoteFor"/>), or null for nothing.</summary>
     internal string? StartNote { get; init; }
     private UnexpectedErrors? _errors;
+    private IDisposable? _look;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -32,7 +33,7 @@ public partial class App : Application, IDisposable
         // in a test host; taken off again in OnExit.
         _errors = UnexpectedErrors.Install(Dispatcher, text => _shell?.Say(text));
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
-        BrandTheme.Follow(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
+        _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
@@ -78,11 +79,13 @@ public partial class App : Application, IDisposable
         base.OnExit(e);
     }
 
-    /// <summary>Removes the tray icon and lets go of the one-copy lock.</summary>
+    /// <summary>Removes the tray icon, lets go of the one-copy lock and stops following Windows' colours.</summary>
     public void Dispose()
     {
         _errors?.Dispose();
         _errors = null;
+        _look?.Dispose();   // stops following Windows' colours (#120)
+        _look = null;
         _shell?.Dispose();
         _shell = null;
         GC.SuppressFinalize(this);

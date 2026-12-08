@@ -339,7 +339,7 @@ public partial class MainWindow : Window
                 outcome = await RunSetUp(_closed);
                 helper = Helper.Answered;
             }
-            if (outcome.Result.Done) { StartAccepted(DateTimeOffset.Now); }   // set up and started: "starting up" until it answers
+            if (outcome.Result.Done) { StartAccepted(Clock()); }   // set up and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
@@ -379,7 +379,7 @@ public partial class MainWindow : Window
             helper = Helper.Asked;
             ElevatedOutcome outcome = await RunSwitchOn(_closed);
             helper = Helper.Answered;
-            if (outcome.Result.Done) { StartAccepted(DateTimeOffset.Now); }   // on again and started: "starting up" until it answers
+            if (outcome.Result.Done) { StartAccepted(Clock()); }   // on again and started: "starting up" until it answers
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
@@ -786,7 +786,7 @@ public partial class MainWindow : Window
     /// <summary>The failure note said as number <paramref name="kept"/> stays for <see cref="FailureNoteFor"/> from now, unless another note has taken its place.</summary>
     private void KeepFailureFor(int kept)
     {
-        if (kept == _noteNumber && _note.Length > 0) { _noteUntil = DateTimeOffset.Now + FailureNoteFor; }
+        if (kept == _noteNumber && _note.Length > 0) { _noteUntil = Clock() + FailureNoteFor; }
     }
 
     /// <summary>
@@ -851,7 +851,7 @@ public partial class MainWindow : Window
         _noteNumber++;
         _note = text;
         _noteMore = text.Length == 0 ? string.Empty : why;
-        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : keep == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : DateTimeOffset.Now + (keep ?? NoteFor);
+        _noteUntil = text.Length == 0 ? DateTimeOffset.MinValue : keep == Timeout.InfiniteTimeSpan ? DateTimeOffset.MaxValue : Clock() + (keep ?? NoteFor);
         _noteLevel = AHero.Level;   // what it was said about: it goes when this changes
         _noteAction = _action;
         ShowMore(_shown?.Summary ?? SnowflakeSummary.Looking, _noteMore);   // the reason behind Learn more at once too (or gone with the note), with the state that is on show
@@ -1066,9 +1066,9 @@ public partial class MainWindow : Window
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: the usual Start button stays */ }
             }
-            if (reading is not null && DateTimeOffset.Now - _countsAt > CountsEvery)
+            if (reading is not null && Clock() - _countsAt > CountsEvery)
             {
-                _countsAt = DateTimeOffset.Now;   // off the window's thread: it reads the settings file and the start of two lists
+                _countsAt = Clock();   // off the window's thread: it reads the settings file and the start of two lists
                 try { CountsOn = await Task.Run(ReadCountsOn, _closed); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { CountsOn = false; }

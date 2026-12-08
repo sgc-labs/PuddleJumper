@@ -109,6 +109,18 @@ public sealed class MainWindowStatusTests
     }
 
     [Fact]
+    public void ANoteIsTimedByTheWindowsOwnClock() => Sta.Run(() =>
+    {
+        // #120: every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock
+        (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        pass(TimeSpan.FromDays(400));   // far from the PC's own time, so a mix of the two shows
+        DateTimeOffset now = w.Clock();
+        w.Note("A note.");
+        Assert.Equal(now + TimeSpan.FromSeconds(10), w.NoteUntil);
+        w.Close();
+    });
+
+    [Fact]
     public void StartSharingSaysStartingUpFromThePressWhileWindowsIsStillTakingIt() => Sta.Run(() =>
     {
         TaskCompletionSource<ControlResult> held = new();   // Windows has not answered yet
