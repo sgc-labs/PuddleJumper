@@ -50,7 +50,6 @@ internal sealed record ProxyInputs(string[] Args, string ExeSha256, string Notic
 public sealed class PublishFixture : IDisposable
 {
     private readonly Lazy<string> _shipped;
-    private readonly Lazy<string> _uncompressed;
 
     public PublishFixture()
     {
@@ -67,7 +66,6 @@ public sealed class PublishFixture : IDisposable
         Directory.CreateDirectory(Scratch);
         Inputs = MakeInputs(Scratch);
         _shipped = new Lazy<string>(() => Publish("shipped"), LazyThreadSafetyMode.ExecutionAndPublication);
-        _uncompressed = new Lazy<string>(() => Publish("uncompressed", "-p:EnableCompressionInSingleFile=false"), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     private string Root { get; }
@@ -80,9 +78,6 @@ public sealed class PublishFixture : IDisposable
 
     /// <summary>The publish folder made exactly as the release is.</summary>
     public string Shipped => _shipped.Value;
-
-    /// <summary>The same publish without compression, so the code inside the single files can be read (compressed, it cannot be searched).</summary>
-    public string Uncompressed => _uncompressed.Value;
 
     /// <summary>One shared set of build files, so every publish after the first only compiles what it must.</summary>
     internal string Artifacts => Path.Combine(Scratch, "artifacts");
@@ -150,7 +145,8 @@ public sealed class PublishFixture : IDisposable
 
 /// <summary>
 /// Puddle Jumper's install layout, as <c>dotnet publish -c Release -p:ReleasePublish=true</c> makes it (docs\packaging-puddle-jumper.md,
-/// issues sgc-labs/sgc-shared#6 and sgc-labs/Chappaai#179): the app and its elevated helper each with .NET inside, the one proxy program the code pins, and every licence. These
+/// issues sgc-labs/sgc-shared#6 and sgc-labs/Chappaai#179): the app and its elevated helper sharing one copy of .NET in the install folder (#130), the one proxy
+/// program the code pins, and every licence. These
 /// tests run the real publish on the real projects, so a change to a project that breaks the layout fails here and not in the installer.
 /// </summary>
 [Trait("Tier", "Slow")]   // real publishes, about 50 seconds: the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
@@ -193,34 +189,92 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         if (fixture.Inputs.Real) { Assert.Equal(SnowflakeOperations.PinnedExeSha256, shipped); }
     }
 
-    [Fact]
-    public void NothingIsLooseButTheTwoProgramsTheirLicencesAndWpfsNativeFiles()
+    /// <summary>The two programs' own dependency lists, which the .NET host reads to know which files of the folder each may load.</summary>
+    private static readonly string[] DependencyLists = ["PuddleJumper.App.deps.json", "PuddleJumper.Elevated.deps.json"];
+
+    /// <summary>Every file a program's dependency list names (its code, the runtime's and the libraries'), by the name it has in the flat install folder.</summary>
+    internal static HashSet<string> NamedBy(string depsJson)
     {
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(depsJson));
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty target in doc.RootElement.GetProperty("targets").EnumerateObject())
+        {
+            foreach (JsonProperty library in target.Value.EnumerateObject())
+            {
+                foreach (string kind in new[] { "runtime", "native", "resources" })
+                {
+                    if (library.Value.TryGetProperty(kind, out JsonElement files))
+                    {
+                        foreach (JsonProperty file in files.EnumerateObject()) { names.Add(Path.GetFileName(file.Name)); }
+                    }
+                }
+            }
+        }
+        return names;
+    }
+
+    [Fact]
+    public void EveryFileIsOneAProgramsDependencyListNamesOrAProgramOrLicenceOfOurs()
+    {
+        // one shared copy of .NET (#130): the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file
+        // no dependency list names is never loaded by .NET, so it would only be code or data no one asked for in a folder an administrator's program runs from
         string layout = fixture.Shipped;
         string[] top = [.. Directory.EnumerateFileSystemEntries(layout).Select(Path.GetFileName)!];
         Assert.Contains("snowflake", top);
         Assert.All(Directory.EnumerateDirectories(layout), d => Assert.Equal("snowflake", Path.GetFileName(d)));
-        foreach (string file in Directory.EnumerateFiles(layout))
+        HashSet<string> named = new(StringComparer.OrdinalIgnoreCase)
         {
-            string name = Path.GetFileName(file);
-            if (name is App or Helper or HelperProgram or "LICENSE" or "THIRD-PARTY-NOTICES.md" or "THIRD-PARTY-NOTICES-dotnet.txt") { continue; }
-            // .NET 11's WPF made these two mixed code, which cannot load from inside the single file (dotnet/wpf#11842): they stay beside the app,
-            // Microsoft's own and only these, until sgc-labs/sgc-shared#44 takes them back in. Only WPF asks for them, and the helper has no WPF.
-            if (name is "DirectWriteForwarder.dll" or "System.Printing.dll")
-            {
-                FileVersionInfo version = FileVersionInfo.GetVersionInfo(file);   // the runtime pack's file: product .NET, Microsoft's copyright (its company field is empty)
-                Assert.Equal(".NET", version.ProductName);
-                Assert.Contains("Microsoft Corporation", version.LegalCopyright ?? string.Empty, StringComparison.Ordinal);
-                Assert.True(IsManaged(file), name + " is WPF's managed file");
-                continue;
-            }
-            // what else may be there is native code WPF cannot carry inside the single file; a managed .dll beside a program would be code
-            // the helper loads from its folder, and no symbols, settings or dependency lists belong in an install
-            Assert.True(name.EndsWith(".dll", StringComparison.OrdinalIgnoreCase) && !IsManaged(file), $"{name} should not be in the install folder");
+            App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt",
+            "PuddleJumper.App.runtimeconfig.json", "PuddleJumper.Elevated.runtimeconfig.json",
+        };
+        foreach (string list in DependencyLists)
+        {
+            named.Add(list);
+            named.UnionWith(NamedBy(Path.Combine(layout, list)));
+        }
+        string[] stray = [.. Directory.EnumerateFiles(layout).Select(Path.GetFileName).Where(n => !named.Contains(n!))!];
+        Assert.True(stray.Length == 0, "not named by either program's dependency list: " + string.Join(", ", stray));
+        // and the other way: a file a dependency list names and the folder lacks is one the .NET host would look for somewhere else
+        foreach (string list in DependencyLists)
+        {
+            string[] missing = [.. NamedBy(Path.Combine(layout, list)).Where(n => !File.Exists(Path.Combine(layout, n)))];
+            Assert.True(missing.Length == 0, list + " names files the folder does not have: " + string.Join(", ", missing));
         }
         Assert.Empty(Directory.EnumerateFiles(layout, "*.pdb", SearchOption.AllDirectories));
-        Assert.Empty(Directory.EnumerateFiles(layout, "*.json", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(layout, "*.config", SearchOption.AllDirectories));
+        Assert.False(File.Exists(Path.Combine(layout, "createdump.exe")));   // a program the runtime starts only to write a crash dump (Release.Publish.props)
+        Assert.Equal(4, Directory.EnumerateFiles(layout, "*.json").Count());   // each program's dependency list and runtime settings, nothing else
+    }
+
+    [Fact]
+    public void TheTwoFilesTheHelperTakesFromWpfAreSafeForIt()
+    {
+        // WPF's runtime pack has its own WindowsBase.dll and System.CodeDom.dll, and the app's copies are the ones in the folder (PuddleJumper.Publish.targets)
+        string layout = fixture.Shipped;
+        using JsonDocument helperDeps = JsonDocument.Parse(File.ReadAllText(Path.Combine(layout, "PuddleJumper.Elevated.deps.json")));
+        // System.CodeDom.dll: what System.Management needs, the same library at the same version the helper was published with, from the same .NET release
+        JsonElement wanted = helperDeps.RootElement.GetProperty("targets").EnumerateObject().Single(t => t.Name.EndsWith("/win-x64", StringComparison.Ordinal)).Value.EnumerateObject()
+            .Where(l => l.Value.TryGetProperty("runtime", out JsonElement r) && r.EnumerateObject().Any(f => Path.GetFileName(f.Name) == "System.CodeDom.dll"))
+            .Select(l => l.Value.GetProperty("runtime").EnumerateObject().First(f => Path.GetFileName(f.Name) == "System.CodeDom.dll").Value)
+            .Single();
+        string codeDom = Path.Combine(layout, "System.CodeDom.dll");
+        Assert.Equal(wanted.GetProperty("assemblyVersion").GetString(), System.Reflection.AssemblyName.GetAssemblyName(codeDom).Version!.ToString());
+        Assert.Equal(wanted.GetProperty("fileVersion").GetString(), FileVersionInfo.GetVersionInfo(codeDom).FileVersion);
+        // WindowsBase.dll: nothing the helper can load refers to it (every managed file its dependency list names, as they are in the folder)
+        string[] refersToWindowsBase = [.. NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json"))
+            .Select(n => Path.Combine(layout, n))
+            .Where(f => File.Exists(f) && IsManaged(f) && !Path.GetFileName(f).Equals("WindowsBase.dll", StringComparison.OrdinalIgnoreCase))
+            .Where(f => References(f).Contains("WindowsBase"))
+            .Select(Path.GetFileName)!];
+        Assert.True(refersToWindowsBase.Length == 0, "the helper could load WindowsBase.dll through: " + string.Join(", ", refersToWindowsBase));
+    }
+
+    private static HashSet<string> References(string file)
+    {
+        using FileStream stream = File.OpenRead(file);
+        using PEReader pe = new(stream);
+        System.Reflection.Metadata.MetadataReader md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+        return [.. md.AssemblyReferences.Select(h => md.GetString(md.GetAssemblyReference(h).Name))];
     }
 
     [Fact]
@@ -242,7 +296,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         string[] names = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs").SelectMany(f => HelperName().Matches(File.ReadAllText(f)).Select(m => m.Value))];
         Assert.NotEmpty(names);
         Assert.All(names, n => Assert.Equal(Helper, n));
-        // the app builds the helper's path from its own folder (AppContext.BaseDirectory, which is the folder of a single-file program)
+        // the app builds the helper's path from its own folder (AppContext.BaseDirectory, the program's folder)
         Assert.All(Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains(Helper, StringComparison.Ordinal)),
             f => Assert.Contains("AppContext.BaseDirectory", File.ReadAllText(f), StringComparison.Ordinal));
         // and the helper, run from there, looks for the proxy program and the lists beside itself
@@ -294,16 +348,25 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Empty(Directory.EnumerateFileSystemEntries(extract));
     }
 
-    [Fact]
-    public void TheHelperIsOneFileWithTheRuntimeInsideAndNoFileSaysWhereToFindDotNet()
+    [Theory]
+    [InlineData("PuddleJumper.App.runtimeconfig.json")]
+    [InlineData("PuddleJumper.Elevated.runtimeconfig.json")]
+    public void BothProgramsCarryDotNetInTheirFolderAndLookForNoOther(string settings)
     {
         string layout = fixture.Shipped;
-        Assert.True(new FileInfo(Path.Combine(layout, HelperProgram)).Length > 20 * 1024 * 1024, "the helper is too small to hold .NET");
-        // a framework-dependent program is next to these two files, which name the .NET it looks for
-        Assert.False(File.Exists(Path.Combine(layout, "PuddleJumper.Elevated.runtimeconfig.json")));
-        Assert.False(File.Exists(Path.Combine(layout, "PuddleJumper.Elevated.deps.json")));
-        Assert.False(File.Exists(Path.Combine(layout, "PuddleJumper.App.runtimeconfig.json")));
-        Assert.False(File.Exists(Path.Combine(layout, "hostfxr.dll")));
+        // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet)
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(layout, settings)));
+        JsonElement options = doc.RootElement.GetProperty("runtimeOptions");
+        Assert.True(options.TryGetProperty("includedFrameworks", out JsonElement included), settings + " does not name an included .NET");
+        Assert.Contains(included.EnumerateArray(), f => f.GetProperty("name").GetString() == "Microsoft.NETCore.App");
+        Assert.False(options.TryGetProperty("framework", out _), settings + " asks for a .NET installed elsewhere");
+        Assert.False(options.TryGetProperty("frameworks", out _), settings + " asks for a .NET installed elsewhere");
+        // neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57): the switch now lives in this file, which only administrators can change
+        Assert.False(options.GetProperty("configProperties").GetProperty("System.StartupHookProvider.IsSupported").GetBoolean());
+        foreach (string runtime in new[] { "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "System.Private.CoreLib.dll" })
+        {
+            Assert.True(File.Exists(Path.Combine(layout, runtime)), runtime + " is not beside the programs");
+        }
     }
 
     [Fact]
@@ -328,15 +391,15 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Theory]
     [InlineData("src/PuddleJumper.App/PuddleJumper.App.csproj")]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj")]
-    public void AReleasePublishIsSelfContainedSingleFileCompressedAndNotTrimmed(string project)
+    public void AReleasePublishIsSelfContainedSharesOneRuntimeAndIsNotTrimmed(string project)
     {
         Dictionary<string, string> p = Dotnet.Evaluate(project, releasePublish: true,
-            "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "EnableCompressionInSingleFile", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch");
+            "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "SgcSharedRuntimeLayout", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch");
         Assert.Equal("win-x64", p["RuntimeIdentifier"]);
         Assert.Equal("true", p["SelfContained"]);
-        Assert.Equal("true", p["PublishSingleFile"]);
-        Assert.Equal("true", p["EnableCompressionInSingleFile"]);
-        Assert.Equal("false", p["IncludeNativeLibrariesForSelfExtract"]);   // never unpacked into a folder the environment can name
+        Assert.Equal("true", p["SgcSharedRuntimeLayout"]);   // the app and the helper share one copy of .NET (#130)
+        Assert.Equal("false", p["PublishSingleFile"]);
+        Assert.Equal("false", p["IncludeNativeLibrariesForSelfExtract"]);   // nothing is ever unpacked into a folder the environment can name
         Assert.Equal("false", p["PublishTrimmed"]);
         Assert.Equal("false", p["PublishReadyToRun"]);
         Assert.Equal("none", p["DebugType"], ignoreCase: true);
@@ -397,11 +460,10 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void NothingPublishedNamesAUserFolderOrTheFolderItWasBuiltIn()
     {
-        string layout = fixture.Uncompressed;
-        // not compressed, the code inside the single files can be searched: prove the search sees it before trusting that it found nothing
-        string helperText = Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, HelperProgram)));
-        Assert.Contains("SnowflakeOperations", helperText, StringComparison.Ordinal);
-        Assert.Contains("PuddleJumper.App", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, App))), StringComparison.Ordinal);
+        string layout = fixture.Shipped;
+        // every file is loose and uncompressed, so the code can be searched: prove the search sees it before trusting that it found nothing
+        Assert.Contains("SnowflakeOperations", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, "PuddleJumper.Core.dll"))), StringComparison.Ordinal);
+        Assert.Contains("PuddleJumper.App", Encoding.Latin1.GetString(File.ReadAllBytes(Path.Combine(layout, "PuddleJumper.App.dll"))), StringComparison.Ordinal);
         Regex[] built = [BuildOutputCheck.ProfilePattern(Repo.Root)!, BuildOutputCheck.ProfilePattern(fixture.Scratch)!];
         List<string> found = [];
         foreach (string file in Directory.EnumerateFiles(layout, "*", SearchOption.AllDirectories))
@@ -472,6 +534,37 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     // ---- the launcher in front of the helper (sgc-labs/Chappaai#183) ----
+
+    [Theory]
+    [InlineData("--depsfile", "other.deps.json")]
+    [InlineData("--runtimeconfig", "other.runtimeconfig.json")]
+    [InlineData("--additionalprobingpath", "")]
+    public void TheLauncherStartsNoHelperOnALineThatGivesTheDotNetHostOptions(string option, string file)
+    {
+        if (!fixture.Inputs.RealLauncher) { return; }   // the stand-in launcher is not the one under test
+        // the .NET host takes these from the front of the helper's command line, before any of the helper's code runs (#130): from a folder the
+        // person can write, .NET and its settings would come from there; the launcher passes the helper only a line that starts with its own first word
+        string rogue = Path.Combine(fixture.Scratch, "rogue-" + option.TrimStart('-'));
+        Directory.CreateDirectory(rogue);
+        string value = file.Length == 0 ? rogue : Path.Combine(rogue, file);
+        if (file.Length != 0) { File.Copy(Path.Combine(fixture.Shipped, "PuddleJumper.Elevated" + file[5..]), value, overwrite: true); }
+        string[] line = [option, value, "--pipe", Guid.NewGuid().ToString("N"), "--op", "snowflake-setup"];
+        Assert.Equal(3, Run(Path.Combine(fixture.Shipped, Helper), line));   // the launcher's own "started nothing"
+        Assert.Equal(2, Run(Path.Combine(fixture.Shipped, Helper), [.. line.Skip(2)]));   // and the same line without the option is the helper's refusal
+
+        int Run(string program, string[] args)
+        {
+            ProcessStartInfo start = new(program) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = fixture.Scratch };
+            foreach (string a in args) { start.ArgumentList.Add(a); }
+            using Process process = Process.Start(start)!;
+            if (!process.WaitForExit(30000))
+            {
+                process.Kill(entireProcessTree: true);
+                Assert.Fail(program + " did not end by itself");
+            }
+            return process.ExitCode;
+        }
+    }
 
     [Fact]
     public void TheLauncherStartsTheRealHelperWithoutTheEnvironmentItWasStartedWith()

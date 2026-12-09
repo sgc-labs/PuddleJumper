@@ -514,4 +514,9 @@ public sealed class TextScaleLayoutTests
 
     [Fact]
     public void TheProgramUsesTheSharedManifestFile() => ProgramManifest.AssertUsesTheSharedManifestFile("PuddleJumper.App");
+
+    // the setup window ships its .NET Framework 4.8 build (#130), where Windows tells the program its version only when its manifest names Windows 10:
+    // without it, BrandTitleBar would see Windows 8 and leave the title bar light. One unconditional manifest, the shared one, for both builds
+    [Fact]
+    public void TheSetupWindowUsesTheSharedManifestFile() => ProgramManifest.AssertUsesTheSharedManifestFile("PuddleJumper.Setup");
 }

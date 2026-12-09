@@ -7,10 +7,11 @@
        helper (ElevatedEntry) refuse to go on when the folder or any folder above it can be changed by anyone else.
 
          <install folder>\
-           PuddleJumper.App.exe          the app, with .NET inside (see Release.Publish.props); a few WPF native files sit beside it
+           PuddleJumper.App.exe          the app; it and the helper share one copy of .NET, loose files beside them (#130, SgcSharedRuntimeLayout in
+                                         Release.Publish.props), each with its own .deps.json and .runtimeconfig.json
            PuddleJumper.Elevated.exe     the elevated launcher (src\Sgc.Launcher, issue sgc-labs/Chappaai#183): the app starts it from here by this name, and it
                                          starts the helper beside it with a clean environment
-           PuddleJumper.Elevated.Helper.exe           the elevated helper, with .NET inside
+           PuddleJumper.Elevated.Helper.exe           the elevated helper, on the same copy of .NET
            snowflake\sgc-snowflake.exe             the one proxy program this version may install (SHA-256 pinned: snowflake\SHA256SUMS
                                                       and SnowflakeOperations.PinnedExeSha256)
            snowflake\THIRD-PARTY-NOTICES.txt          its licences, which must go with it
@@ -148,6 +149,11 @@
       <_PjHelperFile Include="$(_PjHelperStage)**" />
       <_PjHelperNew Include="@(_PjHelperFile)" Condition="!Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
       <_PjHelperShared Include="@(_PjHelperFile)" Condition="Exists('$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+      <!-- The one runtime both share (#130): WPF's runtime pack carries its own WindowsBase.dll and System.CodeDom.dll, and the app's copies stay.
+           System.CodeDom.dll is the same library at the same version as the helper's (System.Management's package), from the same .NET release, only
+           precompiled; WindowsBase.dll is one nothing the helper runs references. PublishLayoutTests.TheTwoFilesTheHelperTakesFromWpfAreSafeForIt checks both.
+           Every other file both have must still be the same file. -->
+      <_PjHelperShared Remove="@(_PjHelperShared)" Condition="'%(Filename)%(Extension)' == 'WindowsBase.dll' Or '%(Filename)%(Extension)' == 'System.CodeDom.dll'" />
     </ItemGroup>
     <Copy SourceFiles="@(_PjHelperNew)" DestinationFiles="@(_PjHelperNew->'$(_PjPublishDir)%(RecursiveDir)%(Filename)%(Extension)')" />
     <!-- the app and the helper carry the same runtime, so a file both have (one of the runtime's own native files) must be the same file: never one that replaces the other's -->

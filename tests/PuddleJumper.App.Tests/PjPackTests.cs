@@ -208,7 +208,8 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Equal(PackPlan.MsiDir(request), Value(msi, "-o"));
 
         Assert.Equal(["publish", Path.Combine(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
-        Assert.Equal("true", Property(window, "ReleasePublish"));   // published as the app is: self-contained, one file, version-stamped (src\Release.Publish.props)
+        Assert.Equal("true", Property(window, "ReleasePublish"));   // published for an installer: no symbols (Directory.Build.props)
+        Assert.Equal("net48", Value(window, "-f"));   // the .NET Framework 4.8 build, which Windows has built in, so the setup program carries no .NET (#130)
         Assert.Equal(PackPlan.SetupWindowDir(request), Value(window, "-o"));
 
         Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.BundleProject)], setup.Take(2));

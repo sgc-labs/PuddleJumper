@@ -30,8 +30,8 @@ what the build actually contains.
 
 ### .NET runtime and WPF
 
-- **Version:** .NET 11, the version the release is built with. It is inside `PuddleJumper.App.exe` and
-  `PuddleJumper.Elevated.Helper.exe`, so nothing has to be installed first.
+- **Version:** .NET 11, the version the release is built with. One copy of it is installed beside
+  `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`, which both use it, so nothing has to be installed first.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors
 - **Licence:** MIT. The runtime (dotnet/runtime) and WPF (dotnet/wpf) use the same text:
 
@@ -143,7 +143,8 @@ SOFTWARE.
   setup window inside it. The setup window, `PuddleJumper.Setup.exe`, is ours, and runs beside two files of WiX's that it uses, each
   a file of its own: `WixToolset.BootstrapperApplicationApi.dll` and `mbanative.dll`. Our setup window's source carries an
   additional permission under section 7 of the GNU GPL version 3 for that combination (`src\PuddleJumper.Setup\Program.cs`).
-  The setup window carries its own copy of the [.NET runtime and WPF](#net-runtime-and-wpf), so nothing has to be installed first.
+  The setup window runs on .NET Framework 4.8, which is part of Windows, so it carries no copy of the
+  [.NET runtime and WPF](#net-runtime-and-wpf).
   The MSI and the installed app contain nothing of WiX's.
 
 <pre>

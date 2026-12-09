@@ -3,7 +3,13 @@
   <!-- Puddle Jumper's setup program (#109): the window inside the setup .exe (installer\Bundle.wxs), the family's setup window (sgc-shared's Sgc.Setup) with
        Puddle Jumper's name, mark and words. Burn, WiX's engine, starts it; it never runs on its own. It links WixToolset.BootstrapperApplicationApi (MS-RL), so
        every source file compiled into it carries the GPLv3 section 7 permission (PjSetupLicenceTests). -->
+  <!-- Built twice from one source (#130, sgc-labs/sgc-shared#60). The setup program ships the .NET Framework 4.8 build, which Windows 10 2004 and later and
+       Windows 11 have built in, so the setup program carries no .NET of its own: a 64-bit program (WiX's 64-bit mbanative.dll beside it), framework-dependent
+       on the Windows-installed .NET Framework. The .NET 11 build is what the tests (PuddleJumper.App.Tests) run against. -->
   <PropertyGroup>
+    <!-- Directory.Build.props names one framework; a project with two names none, or MSBuild builds only that one -->
+    <TargetFramework></TargetFramework>
+    <TargetFrameworks>net11.0-windows;net48</TargetFrameworks>
     <OutputType>WinExe</OutputType>
     <UseWPF>true</UseWPF>
     <AssemblyTitle>Puddle Jumper setup</AssemblyTitle>
@@ -14,6 +20,17 @@
          src/Sgc.Setup/Sgc.Setup.csproj says more) -->
     <AcceptEula>wix7</AcceptEula>
   </PropertyGroup>
+
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48'">
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
+    <!-- the family's few newer calls, for 4.8 only (sgc-shared's Sgc.Shell compiles the same file) -->
+    <Compile Include="$(SgcRoot)src\Sgc.Shell\Compat\Net48.cs" Link="Compat\Net48.cs" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="$(SgcRoot)src\Sgc.Setup\Sgc.Setup.csproj" />
@@ -29,7 +46,8 @@
     <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
   </ItemGroup>
 
-  <!-- published as the app is: self-contained, one file, the native files beside it, WiX's API library a file of its own (Release.Publish.props) -->
-  <Import Project="$(SgcRoot)src\Release.Publish.props" />
+  <!-- The .NET 11 build, if ever published, is published as the app is (Release.Publish.props). The 4.8 build is not self-contained: it is published to a
+       folder as built, with no symbols (-p:ReleasePublish=true, Directory.Build.props), and WiX's API library and mbanative.dll as files beside it. -->
+  <Import Project="$(SgcRoot)src\Release.Publish.props" Condition="'$(TargetFramework)' != 'net48'" />
 
 </Project>

@@ -58,6 +58,9 @@ public static class PackFacts
     /// <summary>The setup window's project.</summary>
     public const string SetupWindowProject = @"src\PuddleJumper.Setup\PuddleJumper.Setup.csproj";
 
+    /// <summary>The build of the setup window the setup program carries: .NET Framework 4.8, which Windows has built in, so it carries no .NET (#130).</summary>
+    public const string SetupWindowFramework = "net48";
+
     /// <summary>The program's icon, from this app's own folder of assets (the setup program's too).</summary>
     public const string IconPath = @"assets\logo-pj\PuddleJumper.ico";
 
@@ -216,7 +219,7 @@ public static partial class PackPlan
             ]),
             new PackStep($"the setup window, {PackFacts.SetupWindow}",
             [
-                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "--nologo", "--disable-build-servers",
+                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "-f", PackFacts.SetupWindowFramework, "--nologo", "--disable-build-servers",
                 "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
             ]),
             new PackStep($"the setup program, {PackFacts.SetupName(request.Version)}",

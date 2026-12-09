@@ -10,7 +10,6 @@
 // permission to convey the resulting work. Corresponding Source for a non-source form of
 // such a combination shall include the source code for the parts of those libraries used
 // as well as that of the covered work.
-using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -334,11 +333,12 @@ public sealed class PuddleJumperMark
         return b;
     }
 
-    /// <summary>A colour from '#RRGGBB'.</summary>
-    internal static Color Hex(string hex) => Color.FromRgb(
-        byte.Parse(hex.AsSpan(1, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
-        byte.Parse(hex.AsSpan(3, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture),
-        byte.Parse(hex.AsSpan(5, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture));
+    /// <summary>A colour from '#RRGGBB'. Read as one number, which builds the same for the app (.NET 11) and the setup window (.NET Framework 4.8, sgc-labs/PuddleJumper#130).</summary>
+    internal static Color Hex(string hex)
+    {
+        uint rgb = Convert.ToUInt32(hex.Substring(1, 6), 16);   // base 16 is culture-free; no span form, so the same call builds for both
+        return Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+    }
 
     private static T Frozen<T>(T f) where T : Freezable
     {

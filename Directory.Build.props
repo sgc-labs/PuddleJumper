@@ -47,4 +47,10 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
+  <!-- The app and its elevated helper share one copy of .NET in the install folder instead of each carrying its own (#130; the library's
+       src\Release.Publish.props). Set here, read before either project's own body and so before the import that reads it, because a helper's
+       project holds no property of its own (the library's ElevatedHelperProject test). -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.App' Or '$(MSBuildProjectName)' == 'PuddleJumper.Elevated'">
+    <SgcSharedRuntimeLayout>true</SgcSharedRuntimeLayout>
+  </PropertyGroup>
 </Project>
