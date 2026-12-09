@@ -27,7 +27,8 @@
             <Exclude Files="$(var.Publish)\PuddleJumper.App.exe" />
             <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
           </Files>
-          <!-- the helper makes current\support (its lock) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100) -->
+          <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100).
+               These rows match only what is there when the removal's script is written: the lock the removal's own helper makes later, it deletes itself (#135, sgc-labs/sgc-shared#67). -->
           <Directory Id="SupportFolder" Name="support">
             <Component Id="SupportCleanup" Guid="*">
               <RemoveFile Id="SupportFiles" Name="*" On="uninstall" />

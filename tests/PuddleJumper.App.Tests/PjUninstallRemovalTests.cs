@@ -42,6 +42,26 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
+    public void TheHelpersSupportFolderIsRemovedWithWhatWasInItAndTheRemovalsOwnLockIsTheHelpersToDelete()
+    {
+        // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
+        // they remove a log or lock from an earlier run; the lock the removal's own helper makes, after that, is deleted by the helper (HelperLock.RemoveFiles).
+        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
+        System.Text.RegularExpressions.Match folder = System.Text.RegularExpressions.Regex.Match(package,
+            "<Directory Id=\"SupportFolder\" Name=\"(?<name>[^\"]+)\">(?<body>.*?)</Directory>", System.Text.RegularExpressions.RegexOptions.Singleline);
+        Assert.True(folder.Success, "installer/Package.wxs has no SupportFolder");
+        Assert.Equal(Sgc.Core.SupportLogStore.FolderName, folder.Groups["name"].Value);   // the folder the helper keeps its lock and log in
+        string body = folder.Groups["body"].Value;
+        Assert.Contains("<RemoveFile Id=\"SupportFiles\" Name=\"*\" On=\"uninstall\" />", body, StringComparison.Ordinal);
+        Assert.Contains("<RemoveFolder Id=\"SupportFolder\" On=\"uninstall\" />", body, StringComparison.Ordinal);
+        Assert.Contains("<Directory Id=\"SupportFolder\"", package[package.IndexOf("<Directory Id=\"CurrentFolder\"", StringComparison.Ordinal)..], StringComparison.Ordinal);   // in the helper's own folder, current
+
+        // what the helper deletes is what it makes there, and no other name: never the log, which only the MSI's rows remove
+        Assert.Equal("helper.lock", Sgc.Core.HelperLock.FileName);
+        Assert.Equal("support.lock", Sgc.Core.SupportLogStore.GuardName);
+    }
+
+    [Fact]
     public void AnMsiWithoutItFailsThePackBecauseUninstallingFromWindowsListWouldLeaveSharingRunning()
     {
         FakeMsi without = FakeMsi.Real().Without("CustomAction", "Action", UninstallRemoval.ActionName).Without("InstallExecuteSequence", "Action", UninstallRemoval.ActionName);
