@@ -268,12 +268,12 @@
 
         <!-- Close and Save, always in view -->
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
-            <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,8,0"
+            <shell:ButtonRow>
+                <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True"
                         AutomationProperties.HelpText="Closes this window. Asks first if a change is not saved." />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
                         AutomationProperties.HelpText="Saves your changes. Windows may ask your permission." />
-            </WrapPanel>
+            </shell:ButtonRow>
         </Border>
     </Grid>
 </Window>

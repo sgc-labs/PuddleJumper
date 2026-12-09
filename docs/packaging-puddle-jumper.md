@@ -7,11 +7,12 @@ Written 2 Dec 2026, and rewritten for WiX on 9 Dec 2026 against the .NET 11 SDK 
 ## One command, and the order of a release
 
 ```
+if (Test-Path dist\PuddleJumper\publish) { Remove-Item -Recurse -Force dist\PuddleJumper\publish }
 dotnet publish src\PuddleJumper.App -c Release -p:ReleasePublish=true -p:UseArtifactsOutput=true "-p:ArtifactsPath=$PWD\dist\PuddleJumper\artifacts" -o dist\PuddleJumper\publish
 dotnet run -c Release --project tools\PjPack -- pack
 ```
 
-The first line publishes the layout below. The second builds the setup program from it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish`, `--out` and `--work` change what it reads and writes; the version is the one in `Directory.Build.props`). The release folder, `dist\PuddleJumper\releases`, then holds one file, **`PuddleJumperSetup-<version>.exe`, the only file of the installer that is published (the version in its name, #87)**.
+The first line empties the publish folder, the second publishes the layout below into it, and the third builds the setup program from it and checks the result without installing it (`tools\PjPack`; `--version`, `--publish`, `--out` and `--work` change what it reads and writes; the version is the one in `Directory.Build.props`). The release folder, `dist\PuddleJumper\releases`, then holds one file, **`PuddleJumperSetup-<version>.exe`, the only file of the installer that is published (the version in its name, #87)**.
 
 Give `ArtifactsPath` a full path, as above: a relative one is resolved from each project's own folder, which leaves a `dist` folder with generated `.cs` files inside `src\Sgc.Core`, `src\PuddleJumper.Core` and the others, and the next build then fails on duplicate attributes. (Found when this page's earlier command, which was relative, was run.)
 
@@ -178,6 +179,7 @@ None of the setup program has been installed yet: everything above is from its s
 - A standard account, and an administrator with UAC: who is asked what.
 - With the 0.8.0 beta installed: the setup refuses and its button opens the list of apps.
 - Windows 10 without its updates: the refusal, and with them: the app starts.
+- Windows 10 LTSC 1809 without the .NET Framework 4.8 update: by the window, Windows' own message and nothing installed; quietly, nothing installed and the exit code it ends with, to be written into `docs\for-it-departments.md`.
 - winget's silent install and removal.
 
 ### What the virtual machine run showed (the 0.8.0 beta's Velopack MSI; #31, sgc-labs/Chappaai#222, #25, sgc-labs/Chappaai#227, sgc-labs/Chappaai#228)
@@ -204,7 +206,7 @@ Windows 11 Enterprise evaluation 26H2, offline, unsigned, a checkpoint before ea
 dotnet run -c Release --project tools\PjPack -- pack [--version x.y.z] [--publish <folder>] [--out <folder>] [--work <folder>]
 ```
 
-`PjPack pack` checks the publish folder and the repository's files, then gives .NET's command line three commands (`PackPlan.Steps`, `PjPackPlanTests` checks each argument), each with `-c Release --nologo --disable-build-servers`:
+`PjPack pack` checks the publish folder and the repository's files. The publish folder must be exactly what a release publish makes (`PackPlan.RuntimeLayoutProblems`): both programs' files and .NET's own host and core beside them; runtime settings that name that .NET and none on the PC, with startup hooks off; every file the dependency lists name; nothing else (a file left from an earlier publish is refused, so publish into an emptied folder); and no `createdump.exe`. Then it gives .NET's command line three commands (`PackPlan.Steps`, `PjPackPlanTests` checks each argument), each with `-c Release --nologo --disable-build-servers`:
 
 1. `dotnet build installer\PuddleJumper.Package.wixproj -p:PjVersion=<version> -p:PjPublish=<publish folder>`: the MSI.
 2. `dotnet publish src\PuddleJumper.Setup\PuddleJumper.Setup.csproj -f net48 -p:ReleasePublish=true`: the setup window, its .NET Framework 4.8 build (#130).

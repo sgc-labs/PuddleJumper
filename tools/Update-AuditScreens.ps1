@@ -46,7 +46,7 @@ $controls = @($pictures | Where-Object { $_.Name -like 'components-*' })
 $windows = @($pictures | Where-Object { $_.Name -notlike 'components-*' })
 $index = @(
     '# Rendered pictures', '',
-    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s smallest-size test) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size.', '',
+    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s smallest-size test) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size. A name with -open has Learn more open. High contrast is drawn with a stand-in for Windows'' "High contrast black" theme.', '',
     '## The real windows and tray menu', '',
     ($windows | ForEach-Object { "- $($_.Name)" }), '',
     '## The controls', '',

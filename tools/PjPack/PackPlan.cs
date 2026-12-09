@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
 using System.Globalization;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
@@ -70,6 +71,19 @@ public static class PackFacts
     /// <summary>The setup program the bundle project makes for a version (its OutputName), with the version in the name (#87): the one file that is published.</summary>
     public static string SetupName(string version) => $"PuddleJumperSetup-{version}.exe";
 
+    /// <summary>
+    /// The two .NET programs, by the name of their .dll, dependency list (.deps.json) and runtime settings (.runtimeconfig.json). The helper's .exe alone is
+    /// renamed (<see cref="HelperProgram"/>) when the launcher takes its place, so its other files keep this name (sgc-shared's Launcher.targets).
+    /// </summary>
+    public static IReadOnlyList<string> DotNetPrograms { get; } = ["PuddleJumper.App", "PuddleJumper.Elevated"];
+
+    /// <summary>.NET's own host and core, beside the programs since they share one self-contained copy of .NET (#130): without them neither program starts.</summary>
+    public static IReadOnlyList<string> RuntimeFiles { get; } = ["hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "System.Private.CoreLib.dll"];
+
+    /// <summary>The files of the shared .NET layout the publish folder must hold: each program's three and .NET's own four (<see cref="PackPlan.RuntimeLayoutProblems"/>).</summary>
+    public static IReadOnlyList<string> RuntimeLayoutFiles { get; } =
+        [.. DotNetPrograms.SelectMany(p => new[] { p + ".dll", p + ".deps.json", p + ".runtimeconfig.json" }), .. RuntimeFiles];
+
     /// <summary>The files the publish folder must hold (relative to it) for the app to work once installed.</summary>
     public static IReadOnlyList<string> LayoutFiles { get; } =
     [
@@ -82,7 +96,18 @@ public static class PackFacts
         "LICENSE",
         "THIRD-PARTY-NOTICES.md",
         "THIRD-PARTY-NOTICES-dotnet.txt",
+        .. RuntimeLayoutFiles,
     ];
+
+    /// <summary>Tor's country lists and their notice, beside the proxy program only when the repository pins a pair (src\PuddleJumper.Publish.targets): allowed, not required.</summary>
+    public static IReadOnlyList<string> CountryListFiles { get; } = [@"snowflake\geoip", @"snowflake\geoip6", @"snowflake\geoip-NOTICE.txt"];
+
+    /// <summary>The program .NET starts only to write a crash dump; a release publish leaves it out (sgc-shared's Release.Publish.props, SgcLeaveOutCreateDump).</summary>
+    public const string CreateDumpExe = "createdump.exe";
+
+    /// <summary>What <see cref="CreateDumpExe"/> is and why it is never shipped, as the checks say it.</summary>
+    public const string CreateDumpIs =
+        "the program .NET starts to write a crash dump where a variable of the environment names, which Release.Publish.props leaves out so the helper, running as administrator, never does";
 }
 
 /// <summary>One run of the packer.</summary>
@@ -159,15 +184,17 @@ public static partial class PackPlan
             problems.Add($"The publish folder is not there: {request.PublishDir}. Make it with the publish command in docs\\packaging-puddle-jumper.md.");
             return problems;
         }
-        foreach (string file in PackFacts.LayoutFiles)
+        foreach (string file in PackFacts.LayoutFiles.Except(PackFacts.RuntimeLayoutFiles, StringComparer.OrdinalIgnoreCase))   // those, RuntimeLayoutProblems requires
         {
             string path = Path.Combine(request.PublishDir, file);
             if (!File.Exists(path)) { problems.Add($"The publish folder has no {file}."); }
         }
+        problems.AddRange(RuntimeLayoutProblems(request.PublishDir));
         foreach (string entry in Directory.EnumerateFileSystemEntries(request.PublishDir, "*", SearchOption.AllDirectories))
         {
             string name = Path.GetFileName(entry), relative = Path.GetRelativePath(request.PublishDir, entry);
             if (new FileInfo(entry).Attributes.HasFlag(FileAttributes.ReparsePoint)) { problems.Add($"{relative} is a link: an installed layout holds no links."); }
+            else if (name.Equals(PackFacts.CreateDumpExe, StringComparison.OrdinalIgnoreCase)) { problems.Add($"{relative} must not be in the layout: it is {PackFacts.CreateDumpIs}."); }
             else if (HasForbiddenName(name)) { problems.Add($"{relative} must not be in the layout (symbols, scripts and installer programs are never shipped)."); }
             else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !HasOurVersionInfo(entry))
             {
@@ -181,6 +208,127 @@ public static partial class PackPlan
         }
         return problems;
     }
+
+    /// <summary>
+    /// What is wrong with the shared .NET the two programs run on, each as one plain sentence; empty when the folder is what a release publish makes (#130). The
+    /// folder is published by hand, so nothing here is taken on trust: each program's .dll, dependency list and runtime settings and .NET's own host and core
+    /// are there (<see cref="PackFacts.RuntimeLayoutFiles"/>); each runtime settings file names the .NET beside it and none on the PC, and turns startup hooks
+    /// off (<see cref="RuntimeSettingsProblems"/>); every file a dependency list names is there, as the .NET host would otherwise look for it elsewhere; and
+    /// nothing else is, so a folder holding files left from an earlier publish, or put there by hand, is refused. PublishLayoutTests runs it on a real publish.
+    /// </summary>
+    public static IReadOnlyList<string> RuntimeLayoutProblems(string publishDir)
+    {
+        ArgumentNullException.ThrowIfNull(publishDir);
+        List<string> problems = [];
+        foreach (string file in PackFacts.RuntimeLayoutFiles.Where(f => !File.Exists(Path.Combine(publishDir, f))))
+        {
+            problems.Add($"The publish folder has no {file}.");
+        }
+        // the files that belong: the layout's own (each top-level one, and those in its folders) and every file a program's dependency list names
+        HashSet<string> belong = new(PackFacts.LayoutFiles.Concat(PackFacts.CountryListFiles), StringComparer.OrdinalIgnoreCase);
+        bool listsRead = true;
+        foreach (string program in PackFacts.DotNetPrograms)
+        {
+            string settings = Path.Combine(publishDir, program + ".runtimeconfig.json");
+            if (File.Exists(settings)) { problems.AddRange(RuntimeSettingsProblems(settings)); }
+            string list = program + ".deps.json", listPath = Path.Combine(publishDir, list);
+            if (!File.Exists(listPath)) { listsRead = false; continue; }
+            HashSet<string> named;
+            try { named = NamedBy(listPath); }
+            catch (JsonException e) { problems.Add($"{list} is not a dependency list .NET can read: {e.Message}"); listsRead = false; continue; }
+            catch (InvalidDataException e) { problems.Add($"{list} is not a dependency list .NET can read: {e.Message}"); listsRead = false; continue; }
+            belong.UnionWith(named);
+            string[] missing = [.. named.Where(n => !File.Exists(Path.Combine(publishDir, n)) && !PackFacts.RuntimeLayoutFiles.Contains(n, StringComparer.OrdinalIgnoreCase)).Order(StringComparer.OrdinalIgnoreCase)];
+            if (missing.Length > 0) { problems.Add($"{list} names files the publish folder does not have, which the program would look for elsewhere: {Few(missing)}. Publish again into an emptied folder."); }
+        }
+        if (!listsRead) { return problems; }   // without both lists, which files belong cannot be told
+        HashSet<string> folders = new(belong.Select(f => Path.GetDirectoryName(f)).OfType<string>().Where(d => d.Length > 0), StringComparer.OrdinalIgnoreCase);
+        foreach (string entry in Directory.EnumerateFileSystemEntries(publishDir).Order(StringComparer.OrdinalIgnoreCase))
+        {
+            string name = Path.GetFileName(entry);
+            if (Directory.Exists(entry) && folders.Contains(name))
+            {
+                // the layout's own folder (snowflake\): its known files, and no folder inside it
+                foreach (string inner in Directory.EnumerateFileSystemEntries(entry).Order(StringComparer.OrdinalIgnoreCase))
+                {
+                    string relative = Path.Combine(name, Path.GetFileName(inner));
+                    if (Directory.Exists(inner) || !belong.Contains(relative)) { problems.Add(Stray(relative)); }
+                }
+            }
+            else if (Directory.Exists(entry) || !belong.Contains(name)) { problems.Add(Stray(name)); }
+        }
+        return problems;
+
+        static string Stray(string relative) =>
+            $"{relative} is not part of the layout: no program's dependency list names it, so it is left from an earlier publish or was put there by hand. Publish into an emptied folder.";
+    }
+
+    /// <summary>
+    /// What is wrong with a program's runtime settings (its .runtimeconfig.json, as the .NET host reads it), each as one plain sentence: they must name the
+    /// .NET included beside the program (<c>includedFrameworks</c> with Microsoft.NETCore.App, which a self-contained publish writes) and no .NET to look for
+    /// on the PC (<c>framework</c> or <c>frameworks</c>, which a framework-dependent one writes), and turn startup hooks off, so DOTNET_STARTUP_HOOKS loads
+    /// nothing into the helper before its own code (#57).
+    /// </summary>
+    public static IReadOnlyList<string> RuntimeSettingsProblems(string path)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        string file = Path.GetFileName(path);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(File.ReadAllText(path)); }
+        catch (JsonException e) { return [$"{file} is not a runtime settings file .NET can read: {e.Message}"]; }
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("runtimeOptions", out JsonElement options) || options.ValueKind != JsonValueKind.Object)
+            {
+                return [$"{file} has no runtimeOptions: it is not the runtime settings a release publish writes."];
+            }
+            List<string> problems = [];
+            bool included = options.TryGetProperty("includedFrameworks", out JsonElement frameworks) && frameworks.ValueKind == JsonValueKind.Array
+                && frameworks.EnumerateArray().Any(f => f.ValueKind == JsonValueKind.Object && f.TryGetProperty("name", out JsonElement n) && n.ValueKind == JsonValueKind.String && n.GetString() == "Microsoft.NETCore.App");
+            if (!included) { problems.Add($"{file} does not name the .NET included beside the program (includedFrameworks, Microsoft.NETCore.App): publish self-contained, with the command in docs\\packaging-puddle-jumper.md."); }
+            if (options.TryGetProperty("framework", out _) || options.TryGetProperty("frameworks", out _))
+            {
+                problems.Add($"{file} asks for a .NET installed on the PC (framework or frameworks): the program would load .NET from wherever the PC says. Publish self-contained, with the command in docs\\packaging-puddle-jumper.md.");
+            }
+            bool hooksOff = options.TryGetProperty("configProperties", out JsonElement config) && config.ValueKind == JsonValueKind.Object
+                && config.TryGetProperty("System.StartupHookProvider.IsSupported", out JsonElement hooks) && hooks.ValueKind == JsonValueKind.False;
+            if (!hooksOff) { problems.Add($"{file} does not turn startup hooks off (System.StartupHookProvider.IsSupported false): DOTNET_STARTUP_HOOKS could load a library into the program before its own code."); }
+            return problems;
+        }
+    }
+
+    /// <summary>
+    /// Every file a program's dependency list (.deps.json) names, its code's, the runtime's and the libraries', by the name it has in the flat install folder
+    /// (the <c>runtime</c>, <c>native</c> and <c>resources</c> files of each library of each target). Throws <see cref="JsonException"/> for a file that is not
+    /// JSON and <see cref="InvalidDataException"/> for one that is not shaped as a dependency list.
+    /// </summary>
+    public static HashSet<string> NamedBy(string depsJson)
+    {
+        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(depsJson));
+        if (doc.RootElement.ValueKind != JsonValueKind.Object || !doc.RootElement.TryGetProperty("targets", out JsonElement targets) || targets.ValueKind != JsonValueKind.Object)
+        {
+            throw new InvalidDataException("it has no targets.");
+        }
+        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        foreach (JsonProperty target in targets.EnumerateObject().Where(t => t.Value.ValueKind == JsonValueKind.Object))
+        {
+            foreach (JsonProperty library in target.Value.EnumerateObject().Where(l => l.Value.ValueKind == JsonValueKind.Object))
+            {
+                foreach (string kind in new[] { "runtime", "native", "resources" })
+                {
+                    if (library.Value.TryGetProperty(kind, out JsonElement files) && files.ValueKind == JsonValueKind.Object)
+                    {
+                        foreach (JsonProperty file in files.EnumerateObject()) { names.Add(Path.GetFileName(file.Name)); }
+                    }
+                }
+            }
+        }
+        return names;
+    }
+
+    // a list of names short enough to read in one sentence
+    private static string Few(string[] names, int most = 10) =>
+        names.Length <= most ? string.Join(", ", names) : string.Join(", ", names.Take(most)) + $" and {names.Length - most} more";
 
     /// <summary>Where the MSI is built.</summary>
     public static string MsiDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "msi");
@@ -245,7 +393,8 @@ public static partial class PackPlan
         || name.EndsWith(".vbs", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Update.exe", StringComparison.OrdinalIgnoreCase)
-        || name.Equals("Squirrel.exe", StringComparison.OrdinalIgnoreCase);
+        || name.Equals("Squirrel.exe", StringComparison.OrdinalIgnoreCase)
+        || name.Equals(PackFacts.CreateDumpExe, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Whether a program's product version (<c>0.8.0-beta+abc123</c>, <c>0.9.0+abc123</c> or <c>0.9.0.0</c>) is the version being packed.</summary>
     public static bool BuiltAs(string built, string version) =>
@@ -268,10 +417,11 @@ public static partial class PackPlan
             System.Reflection.Metadata.MemberReference ctor = md.GetMemberReference((System.Reflection.Metadata.MemberReferenceHandle)a.Constructor);
             if (ctor.Parent.Kind != System.Reflection.Metadata.HandleKind.TypeReference) { continue; }
             System.Reflection.Metadata.TypeReference type = md.GetTypeReference((System.Reflection.Metadata.TypeReferenceHandle)ctor.Parent);
-            if (md.GetString(type.Name) != "TargetFrameworkAttribute") { continue; }
+            if (md.GetString(type.Namespace) != "System.Runtime.Versioning" || md.GetString(type.Name) != "TargetFrameworkAttribute") { continue; }
             System.Reflection.Metadata.BlobReader blob = md.GetBlobReader(a.Value);
-            _ = blob.ReadUInt16();   // the prolog, 0x0001
-            return blob.ReadSerializedString() ?? string.Empty;
+            if (blob.RemainingBytes < 2 || blob.ReadUInt16() != 0x0001) { return string.Empty; }   // a custom attribute's value starts with the prolog 0x0001 (ECMA-335 II.23.3)
+            try { return blob.ReadSerializedString() ?? string.Empty; }
+            catch (BadImageFormatException) { return string.Empty; }   // a string that runs past the blob
         }
         return string.Empty;
     }

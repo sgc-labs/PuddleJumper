@@ -29,13 +29,23 @@ public sealed class PjPackPlanTests : IDisposable
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             // a program stands in as a copy of the app's own build, which has our version information (#99)
             if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
+            else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
+            else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
             else { File.WriteAllText(path, "stand-in for " + file); }
         }
         return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "work"), Repo.Root);
     }
 
     [Fact]
-    public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead() => Assert.Empty(PackPlan.Problems(Request()));
+    public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead()
+    {
+        PackRequest request = Request();
+        Assert.Empty(PackPlan.Problems(request));
+        Assert.Empty(PackPlan.RuntimeLayoutProblems(request.PublishDir));
+        // Tor's country lists are allowed beside the proxy program, not required
+        foreach (string list in PackFacts.CountryListFiles) { File.WriteAllText(Path.Combine(request.PublishDir, list), "a list"); }
+        Assert.Empty(PackPlan.Problems(request));
+    }
 
     [Theory]
     [InlineData(@"snowflake\sgc-snowflake.exe")]
@@ -45,10 +55,121 @@ public sealed class PjPackPlanTests : IDisposable
     {
         PackRequest request = Request("no-version-" + Path.GetFileNameWithoutExtension(file));
         File.WriteAllText(Path.Combine(request.PublishDir, file), "a program with no version information");
-        Assert.Equal($"{file} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).", Assert.Single(PackPlan.Problems(request)));
+        string noVersion = $"{file} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).";
+        // a program that is not part of the layout is refused for that as well
+        string[] expected = file == "extra.exe" ? [FakeLayout.Stray(file), noVersion] : [noVersion];
+        Assert.Equal(expected, PackPlan.Problems(request));
 
         File.Copy(Path.Combine(Path.GetDirectoryName(typeof(PjPackPlanTests).Assembly.Location)!, "xunit.core.dll"), Path.Combine(request.PublishDir, file), overwrite: true);   // someone else's version information
-        Assert.Single(PackPlan.Problems(request));
+        Assert.Equal(expected.Length, PackPlan.Problems(request).Count);
+    }
+
+    // ---- the shared .NET beside the two programs (#130) ----
+
+    [Theory]
+    [InlineData("framework")]
+    [InlineData("frameworks")]
+    public void AFrameworkDependentPublishIsRefused(string shape)
+    {
+        PackRequest request = Request("framework-dependent-" + shape);
+        string settings = PackFacts.DotNetPrograms[1] + ".runtimeconfig.json";
+        File.WriteAllText(Path.Combine(request.PublishDir, settings), FakeLayout.FrameworkDependentSettings(shape == "frameworks"));
+        Assert.Equal(
+            [
+                $"{settings} does not name the .NET included beside the program (includedFrameworks, Microsoft.NETCore.App): publish self-contained, with the command in docs\\packaging-puddle-jumper.md.",
+                $"{settings} asks for a .NET installed on the PC (framework or frameworks): the program would load .NET from wherever the PC says. Publish self-contained, with the command in docs\\packaging-puddle-jumper.md.",
+            ], PackPlan.Problems(request));
+    }
+
+    [Theory]
+    [InlineData("true")]
+    [InlineData("\"false\"")]
+    [InlineData(null)]
+    public void RuntimeSettingsThatLeaveStartupHooksOnAreRefused(string? value)
+    {
+        PackRequest request = Request("hooks-" + (value?.Trim('"') ?? "unset") + (value?.StartsWith('"') == true ? "-text" : string.Empty));
+        string settings = PackFacts.DotNetPrograms[0] + ".runtimeconfig.json";
+        File.WriteAllText(Path.Combine(request.PublishDir, settings), FakeLayout.SelfContainedSettings(value));
+        Assert.Equal(
+            $"{settings} does not turn startup hooks off (System.StartupHookProvider.IsSupported false): DOTNET_STARTUP_HOOKS could load a library into the program before its own code.",
+            Assert.Single(PackPlan.Problems(request)));
+    }
+
+    [Fact]
+    public void RuntimeSettingsOrADependencyListThatIsNotOneIsRefused()
+    {
+        PackRequest request = Request("not-json");
+        string settings = PackFacts.DotNetPrograms[0] + ".runtimeconfig.json", list = PackFacts.DotNetPrograms[1] + ".deps.json";
+        File.WriteAllText(Path.Combine(request.PublishDir, settings), "{ not json");
+        File.WriteAllText(Path.Combine(request.PublishDir, list), "{}");
+        IReadOnlyList<string> problems = PackPlan.Problems(request);
+        Assert.Equal(2, problems.Count);
+        Assert.StartsWith(settings + " is not a runtime settings file .NET can read: ", problems[0], StringComparison.Ordinal);
+        Assert.Equal(list + " is not a dependency list .NET can read: it has no targets.", problems[1]);
+        File.WriteAllText(Path.Combine(request.PublishDir, settings), "{}");
+        Assert.Contains(settings + " has no runtimeOptions: it is not the runtime settings a release publish writes.", PackPlan.Problems(request));
+    }
+
+    [Fact]
+    public void AMissingRuntimeFileIsSaidOnceAndRefused()
+    {
+        PackRequest request = Request("no-coreclr");
+        File.Delete(Path.Combine(request.PublishDir, "coreclr.dll"));
+        // once, though both dependency lists name it too
+        Assert.Equal("The publish folder has no coreclr.dll.", Assert.Single(PackPlan.Problems(request)));
+    }
+
+    [Fact]
+    public void AFileADependencyListNamesAndTheFolderLacksIsRefused()
+    {
+        PackRequest request = Request("named-missing");
+        string list = PackFacts.DotNetPrograms[0] + ".deps.json";
+        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], "System.Runtime.dll", "Microsoft.Win32.Primitives.dll"));
+        Assert.Equal(
+            $"{list} names files the publish folder does not have, which the program would look for elsewhere: Microsoft.Win32.Primitives.dll, System.Runtime.dll. Publish again into an emptied folder.",
+            Assert.Single(PackPlan.Problems(request)));
+        // a long list is cut short
+        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0], [.. Enumerable.Range(10, 15).Select(n => $"Lib{n}.dll")]));
+        Assert.EndsWith(": Lib10.dll, Lib11.dll, Lib12.dll, Lib13.dll, Lib14.dll, Lib15.dll, Lib16.dll, Lib17.dll, Lib18.dll, Lib19.dll and 5 more. Publish again into an emptied folder.", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("PuddleJumper.App.Old.dll", "PuddleJumper.App.Old.dll")]
+    [InlineData("old.runtimeconfig.json", "old.runtimeconfig.json")]
+    [InlineData(@"snowflake\tor.exe.old", @"snowflake\tor.exe.old")]
+    [InlineData(@"de\PresentationCore.resources.dll", "de")]
+    [InlineData(@"snowflake\data\state.json", @"snowflake\data")]
+    public void AFileOrFolderNoProgramNeedsIsRefusedSoAFolderLeftFromAnEarlierPublishIsNeverPacked(string file, string said)
+    {
+        PackRequest request = Request("stray-" + Path.GetFileName(file));
+        string path = Path.Combine(request.PublishDir, file);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "left from an earlier publish");
+        Assert.Equal(FakeLayout.Stray(said), Assert.Single(PackPlan.Problems(request)));
+    }
+
+    [Fact]
+    public void TheCrashDumpProgramIsRefusedAndSaysWhatItIs()
+    {
+        PackRequest request = Request("createdump");
+        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(request.PublishDir, PackFacts.CreateDumpExe));
+        IReadOnlyList<string> problems = PackPlan.Problems(request);
+        Assert.Contains($"{PackFacts.CreateDumpExe} must not be in the layout: it is {PackFacts.CreateDumpIs}.", problems);
+        Assert.Contains("crash dump", PackFacts.CreateDumpIs, StringComparison.Ordinal);
+        Assert.Contains("Release.Publish.props", PackFacts.CreateDumpIs, StringComparison.Ordinal);
+        Assert.Contains(FakeLayout.Stray(PackFacts.CreateDumpExe), problems);   // and no dependency list names it
+        Assert.Equal(2, problems.Count);
+    }
+
+    [Fact]
+    public void TheHelpersFilesKeepTheirNameWhenItsProgramIsRenamedForTheLauncher()
+    {
+        // Launcher.targets renames only <helper>.exe to <helper>.Helper.exe; its .dll, .deps.json and .runtimeconfig.json keep the project's name
+        string launcher = File.ReadAllText(Repo.LibraryFile("src/Sgc.Launcher/Launcher.targets"));
+        Assert.Contains("DestinationFiles=\"$(SgcHelperStage)$(SgcHelperName).Helper.exe\"", launcher, StringComparison.Ordinal);
+        Assert.Equal(PackFacts.HelperExe, PackFacts.DotNetPrograms[1] + ".exe");
+        Assert.Equal(PackFacts.HelperProgram, PackFacts.DotNetPrograms[1] + ".Helper.exe");
+        Assert.Equal(PackFacts.MainExe, PackFacts.DotNetPrograms[0] + ".exe");
     }
 
     [Fact]
@@ -299,6 +420,71 @@ public sealed class PjPackPlanTests : IDisposable
 }
 
 /// <summary>
+/// Stand-ins for the shared .NET layout's two kinds of JSON, shaped as a release publish writes them (read on 9 Dec 2026 from a publish of this repository:
+/// PuddleJumper.Elevated.runtimeconfig.json and .deps.json), with only what the checks read.
+/// </summary>
+internal static class FakeLayout
+{
+    /// <summary>A self-contained program's runtime settings; <paramref name="hooks"/> is the JSON of System.StartupHookProvider.IsSupported, or null to leave it out.</summary>
+    public static string SelfContainedSettings(string? hooks = "false") =>
+        $$"""
+        {
+          "runtimeOptions": {
+            "tfm": "net11.0",
+            "includedFrameworks": [
+              { "name": "Microsoft.NETCore.App", "version": "11.0.0" },
+              { "name": "Microsoft.WindowsDesktop.App", "version": "11.0.0" }
+            ],
+            "configProperties": {
+              "System.Globalization.Invariant": false{{(hooks is null ? string.Empty : ",\n      \"System.StartupHookProvider.IsSupported\": " + hooks)}}
+            }
+          }
+        }
+        """;
+
+    /// <summary>What a framework-dependent publish (<c>--self-contained false</c>) writes instead: the .NET to look for on the PC, as one framework or several.</summary>
+    public static string FrameworkDependentSettings(bool several) =>
+        $$"""
+        {
+          "runtimeOptions": {
+            "tfm": "net11.0",
+            {{(several
+                ? "\"frameworks\": [ { \"name\": \"Microsoft.NETCore.App\", \"version\": \"11.0.0\" }, { \"name\": \"Microsoft.WindowsDesktop.App\", \"version\": \"11.0.0\" } ],"
+                : "\"framework\": { \"name\": \"Microsoft.NETCore.App\", \"version\": \"11.0.0\" },")}}
+            "configProperties": { "System.StartupHookProvider.IsSupported": false }
+          }
+        }
+        """;
+
+    /// <summary>A program's dependency list naming its own .dll and .NET's host and core (as the runtime pack's runtime and native files), and any other files given.</summary>
+    public static string DependencyList(string program, params string[] more)
+    {
+        static string Files(IEnumerable<string> names) => string.Join(", ", names.Select(n => $"\"{n}\": {{ \"fileVersion\": \"11.0.26.53018\" }}"));
+        return $$"""
+            {
+              "runtimeTarget": { "name": ".NETCoreApp,Version=v11.0/win-x64", "signature": "" },
+              "compilationOptions": {},
+              "targets": {
+                ".NETCoreApp,Version=v11.0": {},
+                ".NETCoreApp,Version=v11.0/win-x64": {
+                  "{{program}}/0.9.0": { "dependencies": { "runtimepack.Microsoft.NETCore.App.Runtime.win-x64": "11.0.0" }, "runtime": { "{{program}}.dll": {} } },
+                  "runtimepack.Microsoft.NETCore.App.Runtime.win-x64/11.0.0": {
+                    "runtime": { {{Files(["System.Private.CoreLib.dll", .. more])}} },
+                    "native": { {{Files(["coreclr.dll", "hostfxr.dll", "hostpolicy.dll"])}} }
+                  }
+                }
+              },
+              "libraries": {}
+            }
+            """;
+    }
+
+    /// <summary>What the packer says of a file or folder that is not part of the layout.</summary>
+    public static string Stray(string relative) =>
+        $"{relative} is not part of the layout: no program's dependency list names it, so it is left from an earlier publish or was put there by hand. Publish into an emptied folder.";
+}
+
+/// <summary>
 /// Fake MSI tables carrying what the real one holds (read on 9 Dec 2026 from the MSI WiX 7.0.1 made from installer\Package.wxs; the version is the
 /// repository's own unless a test says another), so the checks can be tested by changing one thing at a time.
 /// </summary>
@@ -527,6 +713,20 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(MsiProblems(FakeMsi.Real().Without("File", "File", "HelperExe")), p => p.Contains($"does not put {PackFacts.HelperExe}", StringComparison.Ordinal));
         FakeMsi pdb = FakeMsi.Real().Add("File", ("File", "pdb"), ("Component_", "c0"), ("FileName", "PuddleJumper.App.pdb"));
         Assert.Contains(MsiProblems(pdb), p => p.Contains("PuddleJumper.App.pdb", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiWithoutTheSharedDotNetOrWithTheCrashDumpProgramIsAProblem()
+    {
+        // each file of the shared .NET layout (#130) is one the MSI must put in current\, as the program files are
+        foreach (string file in PackFacts.RuntimeLayoutFiles)
+        {
+            Assert.Contains(file, PackFacts.LayoutFiles);
+            FakeMsi without = FakeMsi.Real().Without("File", "FileName", "short" + PackFacts.LayoutFiles.ToList().IndexOf(file) + "|" + file);
+            Assert.Equal($"The MSI does not put {file} in current\\.", Assert.Single(MsiProblems(without)));
+        }
+        FakeMsi dump = FakeMsi.Real().Add("File", ("File", "dump"), ("Component_", "c0"), ("FileName", "x1|" + PackFacts.CreateDumpExe));
+        Assert.Equal($"The MSI installs current\\{PackFacts.CreateDumpExe}: {PackFacts.CreateDumpIs}.", Assert.Single(MsiProblems(dump)));
     }
 
     [Theory]

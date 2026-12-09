@@ -89,7 +89,7 @@ public sealed partial class PjSetupWordingTests
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier! }
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);

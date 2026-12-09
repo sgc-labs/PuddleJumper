@@ -274,6 +274,10 @@ public static class ReleaseInspector
         {
             problems.Add($"The MSI installs {unwanted}: symbols and the old installer's programs are never shipped.");
         }
+        foreach (string dump in files.Where(f => Path.GetFileName(f).Equals(PackFacts.CreateDumpExe, StringComparison.OrdinalIgnoreCase)))
+        {
+            problems.Add($"The MSI installs {dump}: {PackFacts.CreateDumpIs}.");
+        }
 
         foreach (string table in new[] { "ServiceInstall", "ServiceControl", "LockPermissions", "MsiLockPermissionsEx", "Environment", "Extension", "ODBCDriver" })
         {

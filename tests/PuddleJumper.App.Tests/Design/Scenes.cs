@@ -17,17 +17,7 @@ namespace PuddleJumper.App.Tests.Design;
 internal static class Scenes
 {
     /// <summary>The colours Windows' "High contrast black" theme gives (what the system colour keys hold there).</summary>
-    internal static readonly (object Key, Color Colour)[] HighContrastBlack =
-    [
-        (SystemColors.WindowColorKey, Colors.Black),
-        (SystemColors.WindowTextColorKey, Colors.White),
-        (SystemColors.GrayTextColorKey, Color.FromRgb(0x3F, 0xF2, 0x3F)),
-        (SystemColors.HighlightColorKey, Color.FromRgb(0x1A, 0xEB, 0xFF)),
-        (SystemColors.HighlightTextColorKey, Colors.Black),
-        (SystemColors.HotTrackColorKey, Color.FromRgb(0xFF, 0xFF, 0x00)),
-        (SystemColors.ControlColorKey, Colors.Black),
-        (SystemColors.ControlTextColorKey, Colors.White),
-    ];
+    internal static readonly (object Key, Color Colour)[] HighContrastBlack = [.. Sgc.TestSupport.ContrastStandIn.HighContrastBlack.Select(e => (e.Key, e.Value))];   // the family's one table
 
     /// <summary>What shows behind a window in a picture (Windows' desktop): a mid tone in light, near black in dark, black in high contrast.</summary>
     internal static Color Backdrop(BrandMode mode) => mode switch
@@ -69,12 +59,20 @@ internal static class Scenes
         _ = sheet.Children.Add(root);
         // drawn in a window, off the screen, so its controls are loaded as in an app: a control the window never loads keeps its template's resting values
         // (a switch that is on kept its track clear: the template's Opacity="0" outranks the on state set while the template was built, BrandMotion.Go)
-        Window holder = new() { Content = sheet, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -32000, Top = -32000 };
+        // the sheet sits on a canvas, which gives it all the room it asks for: Windows keeps a window no taller than about the screen, so a sheet that was the
+        // window's own content was cut at the screen's height
+        Canvas room = new();
+        _ = room.Children.Add(sheet);
+        Window holder = new() { Content = room, Width = 200, Height = 200, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -32000, Top = -32000 };
         try
         {
             holder.Show();
             holder.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);   // Loaded is raised at this priority
             sheet.UpdateLayout();
+            if (sheet.ActualHeight < sheet.DesiredSize.Height - 0.5 || sheet.ActualWidth < sheet.DesiredSize.Width - 0.5)
+            {
+                throw new InvalidOperationException($"the picture's sheet was laid out at {sheet.ActualWidth}x{sheet.ActualHeight}, smaller than the {sheet.DesiredSize} it asks for: it would be cut");
+            }
             RenderTargetBitmap bitmap = new((int)Math.Ceiling(sheet.ActualWidth * scale), (int)Math.Ceiling(sheet.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
             bitmap.Render(sheet);
             bitmap.Freeze();

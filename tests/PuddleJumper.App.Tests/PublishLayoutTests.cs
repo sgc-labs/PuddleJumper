@@ -189,57 +189,24 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         if (fixture.Inputs.Real) { Assert.Equal(SnowflakeOperations.PinnedExeSha256, shipped); }
     }
 
-    /// <summary>The two programs' own dependency lists, which the .NET host reads to know which files of the folder each may load.</summary>
-    private static readonly string[] DependencyLists = ["PuddleJumper.App.deps.json", "PuddleJumper.Elevated.deps.json"];
-
-    /// <summary>Every file a program's dependency list names (its code, the runtime's and the libraries'), by the name it has in the flat install folder.</summary>
-    internal static HashSet<string> NamedBy(string depsJson)
-    {
-        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(depsJson));
-        HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
-        foreach (JsonProperty target in doc.RootElement.GetProperty("targets").EnumerateObject())
-        {
-            foreach (JsonProperty library in target.Value.EnumerateObject())
-            {
-                foreach (string kind in new[] { "runtime", "native", "resources" })
-                {
-                    if (library.Value.TryGetProperty(kind, out JsonElement files))
-                    {
-                        foreach (JsonProperty file in files.EnumerateObject()) { names.Add(Path.GetFileName(file.Name)); }
-                    }
-                }
-            }
-        }
-        return names;
-    }
-
     [Fact]
     public void EveryFileIsOneAProgramsDependencyListNamesOrAProgramOrLicenceOfOurs()
     {
         // one shared copy of .NET (#130): the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file
-        // no dependency list names is never loaded by .NET, so it would only be code or data no one asked for in a folder an administrator's program runs from
+        // no dependency list names is never loaded by .NET, so it would only be code or data no one asked for in a folder an administrator's program runs from.
+        // The packer refuses a folder that is not so (PackPlan.RuntimeLayoutProblems): a real publish passes that one check
         string layout = fixture.Shipped;
-        string[] top = [.. Directory.EnumerateFileSystemEntries(layout).Select(Path.GetFileName)!];
-        Assert.Contains("snowflake", top);
-        Assert.All(Directory.EnumerateDirectories(layout), d => Assert.Equal("snowflake", Path.GetFileName(d)));
-        HashSet<string> named = new(StringComparer.OrdinalIgnoreCase)
-        {
-            App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt",
-            "PuddleJumper.App.runtimeconfig.json", "PuddleJumper.Elevated.runtimeconfig.json",
-        };
-        foreach (string list in DependencyLists)
-        {
-            named.Add(list);
-            named.UnionWith(NamedBy(Path.Combine(layout, list)));
-        }
-        string[] stray = [.. Directory.EnumerateFiles(layout).Select(Path.GetFileName).Where(n => !named.Contains(n!))!];
-        Assert.True(stray.Length == 0, "not named by either program's dependency list: " + string.Join(", ", stray));
-        // and the other way: a file a dependency list names and the folder lacks is one the .NET host would look for somewhere else
-        foreach (string list in DependencyLists)
-        {
-            string[] missing = [.. NamedBy(Path.Combine(layout, list)).Where(n => !File.Exists(Path.Combine(layout, n)))];
-            Assert.True(missing.Length == 0, list + " names files the folder does not have: " + string.Join(", ", missing));
-        }
+        IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeLayoutProblems(layout);
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        // and the check had something to look at: the dependency lists name the runtime, WPF and our own code
+        HashSet<string> named = PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.App.deps.json"));
+        Assert.True(named.Count > 100, $"the app's dependency list names only {named.Count} files");
+        Assert.Contains("coreclr.dll", named);
+        Assert.Contains("PresentationFramework.dll", named);
+        Assert.Contains("PuddleJumper.App.dll", named);
+        Assert.Contains("PuddleJumper.Elevated.dll", PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json")));
+        // what the publish recipe leaves out
+        Assert.Equal("snowflake", Path.GetFileName(Assert.Single(Directory.EnumerateDirectories(layout))));
         Assert.Empty(Directory.EnumerateFiles(layout, "*.pdb", SearchOption.AllDirectories));
         Assert.Empty(Directory.EnumerateFiles(layout, "*.config", SearchOption.AllDirectories));
         Assert.False(File.Exists(Path.Combine(layout, "createdump.exe")));   // a program the runtime starts only to write a crash dump (Release.Publish.props)
@@ -261,7 +228,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(wanted.GetProperty("assemblyVersion").GetString(), System.Reflection.AssemblyName.GetAssemblyName(codeDom).Version!.ToString());
         Assert.Equal(wanted.GetProperty("fileVersion").GetString(), FileVersionInfo.GetVersionInfo(codeDom).FileVersion);
         // WindowsBase.dll: nothing the helper can load refers to it (every managed file its dependency list names, as they are in the folder)
-        string[] refersToWindowsBase = [.. NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json"))
+        string[] refersToWindowsBase = [.. PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json"))
             .Select(n => Path.Combine(layout, n))
             .Where(f => File.Exists(f) && IsManaged(f) && !Path.GetFileName(f).Equals("WindowsBase.dll", StringComparison.OrdinalIgnoreCase))
             .Where(f => References(f).Contains("WindowsBase"))
@@ -402,16 +369,13 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void BothProgramsCarryDotNetInTheirFolderAndLookForNoOther(string settings)
     {
         string layout = fixture.Shipped;
-        // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet)
-        using JsonDocument doc = JsonDocument.Parse(File.ReadAllText(Path.Combine(layout, settings)));
-        JsonElement options = doc.RootElement.GetProperty("runtimeOptions");
-        Assert.True(options.TryGetProperty("includedFrameworks", out JsonElement included), settings + " does not name an included .NET");
-        Assert.Contains(included.EnumerateArray(), f => f.GetProperty("name").GetString() == "Microsoft.NETCore.App");
-        Assert.False(options.TryGetProperty("framework", out _), settings + " asks for a .NET installed elsewhere");
-        Assert.False(options.TryGetProperty("frameworks", out _), settings + " asks for a .NET installed elsewhere");
-        // neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57): the switch now lives in this file, which only administrators can change
-        Assert.False(options.GetProperty("configProperties").GetProperty("System.StartupHookProvider.IsSupported").GetBoolean());
-        foreach (string runtime in new[] { "hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "System.Private.CoreLib.dll" })
+        // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet);
+        // and neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57): the switch now lives in this file, which only administrators can change.
+        // The packer refuses runtime settings that are not so (PackPlan.RuntimeSettingsProblems): the real publish's pass that one check
+        IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeSettingsProblems(Path.Combine(layout, settings));
+        Assert.True(problems.Count == 0, string.Join("\n", problems));
+        Assert.Contains(settings, PjPack.PackFacts.LayoutFiles);
+        foreach (string runtime in PjPack.PackFacts.RuntimeFiles)
         {
             Assert.True(File.Exists(Path.Combine(layout, runtime)), runtime + " is not beside the programs");
         }
