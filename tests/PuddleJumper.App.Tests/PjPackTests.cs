@@ -792,11 +792,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     /// <summary>The setup window as the build made it for .NET Framework 4.8, with the files it runs with (ReleaseInspector.SetupWindowFiles).</summary>
     private static void CopyRealWindow(string into)
     {
-        string[] builds = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.Setup/bin"), PackFacts.SetupWindow, SearchOption.AllDirectories)
-            .Where(f => f.Contains(Path.DirectorySeparatorChar + "net48" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-            .OrderByDescending(File.GetLastWriteTimeUtc)];
-        Assert.True(builds.Length > 0, "no .NET Framework 4.8 build of the setup window: build the solution first");
-        string from = Path.GetDirectoryName(builds[0])!;
+        string from = Path.GetDirectoryName(BuiltOutput.Find(Repo.File("src/PuddleJumper.Setup/bin"), PackFacts.SetupWindow, "net48"))!;   // this configuration's, not a publish folder's
         Directory.CreateDirectory(into);
         foreach (string file in ReleaseInspector.SetupWindowFiles) { File.Copy(Path.Combine(from, file), Path.Combine(into, file), overwrite: true); }
     }

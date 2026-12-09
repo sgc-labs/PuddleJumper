@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Diagnostics;
 using System.IO;
+using Xunit.Sdk;
 
 namespace PuddleJumper.App.Tests;
 
@@ -11,19 +12,37 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class PjSetupNet48Tests
 {
-    private static string Newest(string folder, string name, string mustContain)
+    [Fact]
+    public void TheBuildItRunsIsThisConfigurationsAndNeverAPublishFolders()
     {
-        string[] found = [.. Directory.EnumerateFiles(folder, name, SearchOption.AllDirectories)
-            .Where(f => f.Contains(mustContain, StringComparison.Ordinal)).OrderByDescending(File.GetLastWriteTimeUtc)];
-        Assert.True(found.Length > 0, $"no {name} under {folder}: build the solution first (tests\\check.ps1 does)");
-        return found[0];
+        string bin = Path.Combine(Path.GetTempPath(), "pj-built-" + Guid.NewGuid().ToString("N"));
+        string other = BuiltOutput.Configuration == "Debug" ? "Release" : "Debug";
+        try
+        {
+            // no bin at all (a clean tree): the test says to build first, as a failed check and not a DirectoryNotFoundException
+            XunitException none = Assert.ThrowsAny<XunitException>(() => BuiltOutput.Find(bin, "Setup.exe", "net48"));
+            Assert.Contains("build the solution first", none.Message, StringComparison.Ordinal);
+            string mine = Path.Combine(bin, BuiltOutput.Configuration, "net48", "win-x64", "Setup.exe");
+            string[] newer = [Path.Combine(bin, other, "net48", "win-x64", "Setup.exe"), Path.Combine(bin, BuiltOutput.Configuration, "net48", "win-x64", "publish", "Setup.exe"),
+                Path.Combine(bin, BuiltOutput.Configuration, "net11.0-windows", "Setup.exe")];
+            foreach (string f in newer.Prepend(mine)) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, "a build"); }
+            File.SetLastWriteTimeUtc(mine, DateTime.UtcNow.AddHours(-1));
+            foreach (string f in newer) { File.SetLastWriteTimeUtc(f, DateTime.UtcNow); }   // each newer, and none of them the one to run
+            Assert.Equal(mine, BuiltOutput.Find(bin, "Setup.exe", "net48"));
+            File.Delete(mine);
+            Assert.ThrowsAny<XunitException>(() => BuiltOutput.Find(bin, "Setup.exe", "net48"));   // only the other configuration's or a publish folder's: not used
+        }
+        finally
+        {
+            if (Directory.Exists(bin)) { Directory.Delete(bin, recursive: true); }
+        }
     }
 
     [Fact]
     public async Task TheShippedSetupWindowRunsOnDotNetFramework48WithPuddleJumpersWords()
     {
-        string runner = Newest(Repo.LibraryFile("tests/Sgc.Setup.Net48Run/bin"), "Sgc.Setup.Net48Run.exe", Path.DirectorySeparatorChar + "net48");
-        string setup = Newest(Repo.File("src/PuddleJumper.Setup/bin"), "PuddleJumper.Setup.exe", Path.DirectorySeparatorChar + "net48" + Path.DirectorySeparatorChar);
+        string runner = BuiltOutput.Find(Repo.LibraryFile("tests/Sgc.Setup.Net48Run/bin"), "Sgc.Setup.Net48Run.exe", "net48");
+        string setup = BuiltOutput.Find(Repo.File("src/PuddleJumper.Setup/bin"), "PuddleJumper.Setup.exe", "net48");
         ProcessStartInfo start = new(runner) { UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true };
         foreach (string a in new[] { "--app", setup, "PuddleJumper.Setup.SetupWording" }) { start.ArgumentList.Add(a); }
         using Process run = Process.Start(start)!;
