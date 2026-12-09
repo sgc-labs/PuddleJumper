@@ -888,8 +888,8 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
-        Assert.Contains("stops for a moment and starts again", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("disconnected", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("carries on after a short pause", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
         Assert.Contains("Paused sharing runs for up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again

@@ -38,7 +38,7 @@
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite" />
                         <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake"
-                                AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped reconnects. Asks first, and Windows asks your permission." />
+                                AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission." />
                     </shell:EdgeRow>
                 </Border>
 
@@ -210,12 +210,12 @@
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                             <TextBlock x:Name="ACountryNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,4,0,0" Visibility="Collapsed" />
-                            <TextBlock x:Name="ACountryHelp" Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, so anyone it is helping is disconnected. Windows asks for your permission first." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                            <TextBlock x:Name="ACountryHelp" Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, and anyone it is helping carries on after a short pause. Windows asks for your permission first." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                        Margin="0,4,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <!-- a button for the fix, there only while there is one -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="4,0,20,8" Visibility="Collapsed"
-                                AutomationProperties.HelpText="Adds or updates the list of countries. Sharing stops for a moment, so anyone being helped is disconnected. Asks first, and Windows asks your permission." />
+                                AutomationProperties.HelpText="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped carries on after a short pause. Asks first, and Windows asks your permission." />
                     </StackPanel>
                 </ContentControl>
 

@@ -56,6 +56,13 @@
 !/tests/PuddleJumper.Core.Tests/**
 !/tests/PuddleJumper.App.Tests/
 !/tests/PuddleJumper.App.Tests/**
+# the handover test of Update Snowflake (#125): its source and module files only, never a built program or results
+!/tests/snowflake-handover/
+/tests/snowflake-handover/*
+!/tests/snowflake-handover/main.go
+!/tests/snowflake-handover/go.mod
+!/tests/snowflake-handover/go.sum
+!/tests/snowflake-handover/README.md
 
 # the .exe (issue sgc-labs/Chappaai#40): the solution and its projects; build output never
 !/PuddleJumper.sln

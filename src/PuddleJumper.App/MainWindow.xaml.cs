@@ -924,7 +924,7 @@ public partial class MainWindow : Window
     internal const string SharingRepairLine = "Sharing cannot start: Snowflake's update was cut short.";
 
     /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped reconnects. Asks first, and Windows asks your permission.";
+    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission.";
 
     /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
     internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks your permission.";

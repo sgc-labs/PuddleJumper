@@ -578,7 +578,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Updating takes under a minute, and anyone Puddle Jumper is helping reconnects.";
+    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping carries on after a short pause.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll inside it, so the choices always have room: two fifths of the tallest the window may be.</summary>
     internal const double StripsShare = 0.4;

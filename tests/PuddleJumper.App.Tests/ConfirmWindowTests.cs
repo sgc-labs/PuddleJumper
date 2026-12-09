@@ -163,7 +163,7 @@ public sealed class ConfirmWindowTests
 
         ConfirmCopy updateSharing = ConfirmWords.UpdateSharing;
         Assert.Equal("Update Snowflake", updateSharing.Yes);
-        Assert.Contains("anyone Puddle Jumper is helping reconnects", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line
+        Assert.Contains("Anyone Puddle Jumper is helping carries on after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line (#125)
         Assert.Contains("up to 30 seconds", updateSharing.Line, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", updateSharing.More, StringComparison.Ordinal);
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
@@ -174,7 +174,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Update", update.Yes);
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.Contains("disconnected", update.Line, StringComparison.Ordinal);
+        Assert.Contains("carries on after a short pause", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
         Assert.Contains("Paused sharing runs for up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does (#62), behind Learn more for the word budget
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);

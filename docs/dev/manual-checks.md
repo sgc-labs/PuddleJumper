@@ -113,9 +113,9 @@ An old build with sharing set up, then a new build whose sharing program differs
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Install the new build over the old one, by hand and once with `/qn`; look at the hash and the service's process before opening the app | Both unchanged: an upgrade never updates the sharing program (sgc-labs/Chappaai#233) | `docs\packaging-puddle-jumper.md`, "An upgrade and the sharing program" | |
-| Open Settings | Strip: "A newer version of Snowflake is ready. Updating takes under a minute, and anyone Puddle Jumper is helping reconnects." and one button "Update Snowflake" | `SettingsWindow.xaml.cs` `SharingUpdateText` | |
+| Open Settings | Strip: "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping carries on after a short pause." and one button "Update Snowflake" | `SettingsWindow.xaml.cs` `SharingUpdateText` | |
 | Main window | A card in the scrolling part, under the headline: "A newer version of Snowflake is ready." and one button "Update Snowflake"; it is said as it appears, and the keyboard stays where it was (sgc-labs/Chappaai#289) | `MainWindow.xaml.cs` `ShowSharingUpdate`, `SharingUpdateLine` | |
-| Press Update Snowflake | The question says it takes seconds, people reconnect, a paused sharing runs up to 30 s before it is paused again, settings and totals are kept, Windows asks next; buttons "Update Snowflake" and "Not now" | `ConfirmCopy.UpdateSharing` | |
+| Press Update Snowflake | The question says sharing stops while it updates, people being helped carry on after a short pause ("They are moved to another volunteer." behind Learn more), a paused sharing runs up to 30 s before it is paused again, settings and totals are kept, Windows asks next; buttons "Update Snowflake" and "Not now" | `ConfirmCopy.UpdateSharing` | |
 | Allow it | Progress window; sharing stops and starts; the strip goes and "Sharing is up to date." shows above the footer; totals and settings the same; the hash is the installed copy's (`C:\Program Files\PuddleJumper\current\snowflake\sgc-snowflake.exe`) | design 11.2 | |
 | If an update was cut short (hard to do by hand: only if the VM run left one) | Strip says "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it." with the same button | `SharingRepairText`; design 11.2 | |
 

@@ -7,7 +7,7 @@ namespace PuddleJumper.App;
 /// <summary>
 /// Puddle Jumper's own confirmations, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
 /// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
-/// alone: who is disconnected, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
+/// alone: who is disconnected or paused, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
 /// The windows that ask (Settings and the main window) hand a <see cref="ConfirmCopy"/> to the dialog, so the words a test holds are the words on screen, button labels included;
 /// nothing is recognised from a long sentence.
 /// </summary>
@@ -76,8 +76,8 @@ internal static class ConfirmWords
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "Updating takes under a minute, and anyone Puddle Jumper is helping reconnects. Paused sharing runs for up to 30 seconds, then pauses again.",
-        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Anyone Puddle Jumper is helping carries on after a short pause. Paused sharing runs for up to 30 seconds, then pauses again.",
+        "They are moved to another volunteer. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
 
@@ -116,7 +116,7 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "If Puddle Jumper is sharing, it stops for a moment and starts again, so anyone it is helping is disconnected.",
+            "If Puddle Jumper is sharing, it stops for a moment, and anyone it is helping carries on after a short pause.",
             "It adds or updates the list of countries used for counts. Paused sharing runs for up to 30 seconds, then pauses again. Windows asks for your permission first.",
             add ? "Add" : "Update",
             "Not now");
