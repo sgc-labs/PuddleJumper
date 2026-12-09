@@ -11,10 +11,17 @@
 # an error (a non-zero exit code under powershell -File) when any of the five or of the seven is missing or there are two of one name where it is looked for, and then leaves no SHA256SUMS.txt
 # behind, so an old one cannot be uploaded by mistake. The line format is that of Get-FileHash, upper case hash, two spaces, the file name; the file is
 # UTF-8 without a byte order mark, with line feeds, as the beta's was.
+#
+# Before it writes the list, Microsoft Defender checks the setup program and everything taken out of it (issue #3, tools\Test-Defender.ps1: the
+# security intelligence updated, then a custom scan that changes nothing). Its record is written to -ScanOut, by default beside the setup program as
+# <setup name>-defender.txt; it is kept for the release's own records and is not published. If Defender finds anything, or the check cannot be made
+# (Defender off, another antivirus in charge, cloud protection off, the update or a scan failing), it stops with an error and writes no SHA256SUMS.txt,
+# so the release cannot go on. Only -Also's files are not scanned: they are text files of the repository, not something the setup program carries.
 param(
     [Parameter(Mandatory)] [string]$Setup,
     [string[]]$Also = @(),
-    [string]$Out = 'SHA256SUMS.txt'
+    [string]$Out = 'SHA256SUMS.txt',
+    [string]$ScanOut
 )
 $ErrorActionPreference = 'Stop'
 
@@ -37,6 +44,9 @@ function Get-Line([string]$path, [string]$name) {
 $target = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path (Get-Location).Path $Out }
 Remove-Item -LiteralPath $target -ErrorAction SilentlyContinue   # a file from an earlier run must not survive a failure
 $setupPath = (Resolve-Path -LiteralPath $Setup).Path
+if (-not $ScanOut) { $ScanOut = Join-Path (Split-Path -Parent $setupPath) ([IO.Path]::GetFileNameWithoutExtension($setupPath) + '-defender.txt') }
+$scanRecord = if ([IO.Path]::IsPathRooted($ScanOut)) { $ScanOut } else { Join-Path (Get-Location).Path $ScanOut }
+Remove-Item -LiteralPath $scanRecord -ErrorAction SilentlyContinue   # nor a Defender record from an earlier run
 $packages = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget\packages' }
 $wix = Join-Path $packages "wixtoolset.sdk\$WixVersion\tools\net472\x64\wix.exe"
 if (-not (Test-Path -LiteralPath $wix)) { throw "WiX $WixVersion is not in this PC's NuGet packages ($wix): build installer\PuddleJumper.Package.wixproj once first." }
@@ -73,6 +83,10 @@ try {
         $lines += Get-Line $hits[0].FullName "setup-window/$name"
     }
     foreach ($f in $Also) { $lines += Get-Line (Resolve-Path -LiteralPath $f).Path ([IO.Path]::GetFileName($f)) }
+    # Microsoft Defender's check (#3): the setup program, and every file taken out of it (the setup window and the files the MSI installs)
+    & (Join-Path $PSScriptRoot 'Test-Defender.ps1') -Path $setupPath, $work -Label ([IO.Path]::GetFileName($setupPath)), 'taken out of the setup program' -Out $scanRecord
+    $defender = $LASTEXITCODE
+    if ($defender -ne 0) { throw "Microsoft Defender's check did not pass (exit code $defender; record: $scanRecord), so no SHA256SUMS.txt is written and the release stops." }
     [IO.File]::WriteAllText($target, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))
     $lines | ForEach-Object { Write-Host $_ }
 }
