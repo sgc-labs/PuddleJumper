@@ -602,7 +602,7 @@ None since 0.9.0. The MSI (`installer/Package.wxs`) has no pages of its own: the
 
 ### 11.10 Setup window
 
-From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`), and its window is the family's setup window (sgc-shared's `Sgc.Setup`, #42) with Puddle Jumper's name, its band mark (the same `PuddleJumperMark` the app's band draws) and its words (`src\PuddleJumper.Setup\SetupWording.cs`). It replaces the stock pages of 11.8. One statement per screen and a line of eight words or fewer; Install shows the three facts a person needs before installing (what it is for, the sentence about files that Set up gives, and that nothing is shared until it is set up), and Learn more holds the rest: that it is not made by the Tor Project, that removing it removes the sharing it set up, and that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. While the 0.8.0 beta is on the PC (its MSI's upgrade code, which Velopack gave it and the WiX package does not share: `docs/decisions.md`, 9 Dec 2026) the setup installs nothing: it says the beta is installed and to remove it first, and its button opens Windows' list of installed apps, because the two would otherwise be two programs in one folder.
+From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`), and its window is the family's setup window (sgc-shared's `Sgc.Setup`, #42) with Puddle Jumper's name, its band mark (the same `PuddleJumperMark` the app's band draws) and its words (`src\PuddleJumper.Setup\SetupWording.cs`). It replaces the stock pages of 11.8. One statement per screen and a line of eight words or fewer; Install shows the three facts a person needs before installing (what it is for, the sentence about files that Set up gives, and that nothing is shared until it is set up), and Learn more holds the rest: that it is not made by the Tor Project, that removing it removes the sharing it set up, and that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. Over the 0.8.0 beta the run is an update: the MSI replaces the beta in the same install (an Upgrade row for the beta's upgrade code, `docs/decisions.md`, 10 Dec 2026), so the window shows the update page and its words.
 
 `PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, and the Windows updates sentence the release notes quote).
 
@@ -626,7 +626,6 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 | Removal cancelled (as Not removed) | 16 | none |
 | A newer one is installed | 12 | none |
 | Windows needs its updates | 16 | Learn more (27 words) |
-| The beta is installed (remove it first; Open installed apps) | 21 | Learn more (22 words) |
 | The setup could not open its window (Windows' own message, before the window; its OK is Windows') | 11 | none |
 | .NET Framework 4.8 is missing (Windows' own message, before the window; its Yes and No, No first, are Windows') | 13 | none |
 

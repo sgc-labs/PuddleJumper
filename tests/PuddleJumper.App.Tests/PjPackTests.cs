@@ -406,7 +406,8 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains($"UpgradeCode=\"{PackFacts.MsiUpgradeCode}\"", package, StringComparison.Ordinal);
         Assert.Contains($"UpgradeCode=\"{PackFacts.BundleUpgradeCode}\"", bundle, StringComparison.Ordinal);
         Assert.Equal(PackFacts.BundleUpgradeCode, PuddleJumper.App.AppUninstall.BundleUpgradeCode);   // the app's own removal finds the setup by it
-        Assert.DoesNotContain(PackFacts.BetaUpgradeCode, package + bundle, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"<Upgrade Code=\"{PackFacts.BetaUpgradeCode}\">", package, StringComparison.Ordinal);   // the MSI replaces the beta (docs\decisions.md, 10 Dec 2026)
+        Assert.DoesNotContain(PackFacts.BetaUpgradeCode, bundle, StringComparison.OrdinalIgnoreCase);   // the setup program is never related to the beta's
         Assert.Contains(PackFacts.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
         Assert.Contains($"\"{UninstallRemoval.ActionTarget}\"", package, StringComparison.Ordinal);
         Assert.Contains($"Id=\"{UninstallRemoval.ActionName}\"", package, StringComparison.Ordinal);
@@ -553,6 +554,7 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\SGC Labs\PuddleJumper"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", version), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
+        msi.Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("VersionMax", ""), ("Attributes", "256"), ("Remove", ""), ("ActionProperty", "PJBETAFOUND"));
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
         foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
         {
@@ -622,7 +624,8 @@ public sealed class PjReleaseInspectorTests : IDisposable
                     new XElement(B + "MsiProperty", new XAttribute("Id", "ARPSYSTEMCOMPONENT"), new XAttribute("Value", "1")),
                     new XElement(B + "MsiProperty", new XAttribute("Id", "MSIFASTINSTALL"), new XAttribute("Value", "7")),
                     new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "no")),
-                    new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "yes"))))));
+                    new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "yes")),
+                    new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.BetaUpgradeCode), new XAttribute("OnlyDetect", "no"))))));
     }
 
     private static List<string> ManifestProblems(XDocument manifest, string? version = null)
@@ -667,7 +670,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [InlineData("MsiPackage", "Cache", "keep", "keeps a copy")]
     [InlineData("MsiPackage", "Scope", "perUser", "not for everyone")]
     [InlineData("MsiPackage", "Permanent", "yes", "permanent")]
-    [InlineData("RelatedPackage", "Id", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}", "upgrade code")]
+    [InlineData("RelatedPackage", "Id", "{00000000-0000-0000-0000-000000000000}", "upgrade code")]
     [InlineData("BurnManifest", "Win64", "no", "64-bit")]
     public void AnyChangeToWhatTheSetupProgramIsIsAProblem(string element, string attribute, string value, string said)
     {
@@ -793,11 +796,36 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnMsiThatDoesNotReplaceAnOlderOneOrWouldRemoveTheBetaItselfIsAProblem()
+    public void AnMsiThatDoesNotReplaceAnOlderOneOrTheBetaIsAProblem()
     {
+        Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("beta", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Without("InstallExecuteSequence", "Action", "RemoveExistingProducts")), p => p.Contains("does not replace", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Without("Upgrade", "UpgradeCode", PackFacts.MsiUpgradeCode)), p => p.Contains("does not replace", StringComparison.Ordinal));
-        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode))), p => p.Contains("beta", StringComparison.Ordinal));
+        // the beta's row: missing, doubled, detect-only, up to a highest version, from a lowest one other than every version, or removing part of it
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Upgrade", "UpgradeCode", PackFacts.BetaUpgradeCode)), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("Attributes", "256"), ("ActionProperty", "PJBETAFOUND2"))), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "Attributes", "258")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "Attributes", "0")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "VersionMax", "0.8.0")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "VersionMin", "0.8.0")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "Remove", "Main")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Upgrade", "ActionProperty", "PJBETAFOUND", "ActionProperty", "")), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASetupProgramThatWouldNotSeeTheBetaAsAnEarlierVersionIsAProblem()
+    {
+        XElement Beta(XDocument m) => m.Descendants(B + "RelatedPackage").Single(r => (string?)r.Attribute("Id") == PackFacts.BetaUpgradeCode);
+        Assert.DoesNotContain(ManifestProblems(Manifest()), p => p.Contains("beta", StringComparison.Ordinal));
+        XDocument detectOnly = Manifest();
+        Beta(detectOnly).SetAttributeValue("OnlyDetect", "yes");
+        Assert.Contains(ManifestProblems(detectOnly), p => p.Contains("0.8.0 beta as an earlier version", StringComparison.Ordinal));
+        XDocument missing = Manifest();
+        Beta(missing).Remove();
+        Assert.Contains(ManifestProblems(missing), p => p.Contains("0.8.0 beta", StringComparison.Ordinal));
+        XDocument doubled = Manifest();
+        Beta(doubled).AddAfterSelf(new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.BetaUpgradeCode), new XAttribute("OnlyDetect", "yes")));
+        Assert.Contains(ManifestProblems(doubled), p => p.Contains("0.8.0 beta as an earlier version", StringComparison.Ordinal));
     }
 
     [Fact]

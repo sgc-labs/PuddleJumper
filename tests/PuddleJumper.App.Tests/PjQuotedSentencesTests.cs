@@ -46,7 +46,6 @@ public sealed class PjQuotedSentencesTests
             ["What the virtual machine run showed"] = "a section of the packaging page",
             ["Still to run in the virtual machines"] = "a list in the packaging page",
             ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
-            ["To update, remove this version first (Settings > Apps), then install the next one."] = "the 0.8.0 beta page's words, once changed (step 13)",
             ["What the owner still must do to publish"] = "a section of the packaging page",
             ["Signing"] = "a section of the packaging page",
             ["What it shares"] = "a section of the release notes",

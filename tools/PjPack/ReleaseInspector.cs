@@ -182,7 +182,11 @@ public static class ReleaseInspector
         Expect(A(package, "Cache") == "remove", $"The setup program keeps a copy of the MSI (Cache is '{A(package, "Cache")}', not remove): the whole MSI left in ProgramData for nothing.", problems);
         Expect(A(package, "Permanent") != "yes", "The MSI inside is permanent: removing Puddle Jumper would leave it installed.", problems);
         Expect(hidden == "1", "The MSI would show its own entry in the Apps list beside the setup program's (ARPSYSTEMCOMPONENT is not 1): two entries, and removing one leaves the other.", problems);
-        Expect(codes is [{ } code] && string.Equals(code, PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase), $"The MSI inside is not known by the upgrade code {PackFacts.MsiUpgradeCode} alone.", problems);
+        Expect(codes.Length == 2 && codes.Contains(PackFacts.MsiUpgradeCode, StringComparer.OrdinalIgnoreCase) && codes.Contains(PackFacts.BetaUpgradeCode, StringComparer.OrdinalIgnoreCase),
+            $"The MSI inside is not known by its upgrade code {PackFacts.MsiUpgradeCode} and the 0.8.0 beta's {PackFacts.BetaUpgradeCode} alone.", problems);
+        // Burn tells the setup window about an installed beta only through this entry, and only when it is not detect-only: the run is then an update (sgc-shared's SetupFlow.ReplacesEarlier)
+        Expect(package.Elements(Burn + "RelatedPackage").Where(r => string.Equals(A(r, "Id"), PackFacts.BetaUpgradeCode, StringComparison.OrdinalIgnoreCase)).ToArray() is [{ } betaRow] && A(betaRow, "OnlyDetect") == "no",
+            "The setup program would not see the 0.8.0 beta as an earlier version it replaces (its MSI's entry for the beta's upgrade code is missing, doubled or detect-only).", problems);
 
         XElement? ux = root.Element(Burn + "UX");
         string primary = A(ux, "PrimaryPayloadId");
@@ -349,7 +353,13 @@ public static class ReleaseInspector
         bool replaces = upgrade.Any(u => string.Equals(u[0], PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase)) && sequence.Any(s => s[0] == "RemoveExistingProducts");
         report.Add($"A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first)" : "no")}.");
         Expect(replaces, $"The MSI does not replace an older Puddle Jumper (no Upgrade row for {PackFacts.MsiUpgradeCode}, or no RemoveExistingProducts).", problems);
-        Expect(!upgrade.Any(u => string.Equals(u[0], PackFacts.BetaUpgradeCode, StringComparison.OrdinalIgnoreCase)), "The MSI would remove the 0.8.0 beta itself: the beta's own removal is the only one that takes its files and settings away as designed.", problems);
+        // The 0.8.0 beta came from Velopack under an upgrade code of its own (docs\decisions.md, 10 Dec 2026): one row that removes every version of it, the way
+        // an older Puddle Jumper is removed (not detect-only, no highest version, the whole product), so 0.9.0 installs over the beta (Microsoft Learn, "Upgrade table").
+        string[][] beta = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMin", "VersionMax", "Attributes", "Remove", "ActionProperty").Where(u => string.Equals(u[0], PackFacts.BetaUpgradeCode, StringComparison.OrdinalIgnoreCase))];
+        bool replacesBeta = beta is [{ } row] && row[1] == "0.0.0" && row[2].Length == 0 && int.TryParse(row[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int attributes)
+            && (attributes & UpgradeOnlyDetect) == 0 && (attributes & UpgradeVersionMinInclusive) != 0 && row[4].Length == 0 && row[5].Length > 0;
+        report.Add($"It replaces the 0.8.0 beta: {(replacesBeta ? "yes (every version of its upgrade code, removed first)" : "no")}.");
+        Expect(replacesBeta, $"The MSI does not replace the 0.8.0 beta: it needs exactly one Upgrade row for {PackFacts.BetaUpgradeCode} that removes every version of it, or the beta stays beside it.", problems);
 
         // Nothing in the MSI runs but the removal of sharing (sgc-labs/PuddleJumper#57): no start of the app, as the setup window offers "Open Puddle Jumper" itself.
         string[] actions = [.. msi.Rows("CustomAction", "Action").Select(a => a[0])];
@@ -397,6 +407,9 @@ public static class ReleaseInspector
         int bar = target.IndexOf('|', StringComparison.Ordinal);
         return bar >= 0 ? target[(bar + 1)..] : target;
     }
+
+    // the Upgrade table's attribute bits (Microsoft Learn, "Upgrade table"): msidbUpgradeAttributesOnlyDetect and msidbUpgradeAttributesVersionMinInclusive
+    private const int UpgradeOnlyDetect = 0x2, UpgradeVersionMinInclusive = 0x100;
 
     private static void Expect(bool holds, string problem, List<string> problems)
     {

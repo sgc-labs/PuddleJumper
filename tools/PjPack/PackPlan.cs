@@ -41,7 +41,7 @@ public static class PackFacts
     /// </summary>
     public const string BundleUpgradeCode = "{52886EC8-B836-4757-A111-2FD85949E850}";
 
-    /// <summary>The 0.8.0 beta's MSI upgrade code (Velopack's): never this installer's own, as the setup asks for the beta to be removed first.</summary>
+    /// <summary>The 0.8.0 beta's MSI upgrade code (Velopack's): never this installer's own; the MSI's Upgrade table removes every version of it, so 0.9.0 installs over the beta.</summary>
     public const string BetaUpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
 
     /// <summary>The one version of WiX the installer projects use (their <c>Sdk="WixToolset.Sdk/..."</c>); its command line reads the built setup back.</summary>

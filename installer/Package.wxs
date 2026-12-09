@@ -6,11 +6,16 @@
      helper and the sign-in entry already expect), a Start menu entry, and the one action that removes sharing on a complete removal. It has no window of its
      own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md): the beta is removed first, by hand. -->
+  <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md); the beta is replaced through its own row below (10 Dec 2026). -->
   <Package Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}"
            Scope="perMachine" Compressed="yes" Language="1033">
     <!-- the older version is removed inside the install's transaction, so an update that fails puts it back (afterInstallInitialize) -->
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Puddle Jumper is already installed." />
+    <!-- the 0.8.0 beta, under Velopack's upgrade code: every version of it is removed the same way, in the same transaction, as its own removal for an upgrade
+         (UPGRADINGPRODUCTCODE set, so its sharing and settings stay; docs/decisions.md, 10 Dec 2026; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
+    <Upgrade Code="{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}">
+      <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" Property="PJBETAFOUND" />
+    </Upgrade>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <StandardDirectory Id="ProgramFiles64Folder">

@@ -2,7 +2,7 @@
 
 For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
 
-Written for version 0.9.0, which is not out yet. 0.9.0 is installed with a setup program built with WiX; the 0.8.0 beta, released on 5 Dec 2026 as a pre-release, was a Velopack MSI, and is removed by hand before 0.9.0 is installed (the setup says so). **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8, which used the earlier MSI. "By the code" means read from the source and not tried. **The setup program itself has not been run in a virtual machine yet:** what this page says of it is from its sources and from reading a real build back (`docs/packaging-puddle-jumper.md`). Where something is not known, it says so.
+Written for version 0.9.0, which is not out yet. 0.9.0 is installed with a setup program built with WiX; the 0.8.0 beta, released on 5 Dec 2026 as a pre-release, was a Velopack MSI, and 0.9.0 replaces it in place: its MSI removes the beta in the same install, and sharing and its settings stay. **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8, which used the earlier MSI. "By the code" means read from the source and not tried. **The setup program itself has not been run in a virtual machine yet:** what this page says of it is from its sources and from reading a real build back (`docs/packaging-puddle-jumper.md`). Where something is not known, it says so.
 
 ## What it is, and is not
 
@@ -25,7 +25,7 @@ The installer is one file, `PuddleJumperSetup-<version>.exe` (for example `Puddl
 | Registry | one entry in the list of apps, under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`, named by the setup program's own code (WiX's engine writes it; the MSI's own entry is hidden), and markers under `HKLM\SOFTWARE\SGC Labs` |
 | Setup program | a copy in `C:\ProgramData\Package Cache`, which the list of apps runs to remove Puddle Jumper. No copy of the MSI is kept |
 
-The setup program's upgrade code is `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI's inside it `{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}`. The 0.8.0 beta's MSI had `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`. Product codes are new for each build.
+The setup program's upgrade code is `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI's inside it `{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}`. The 0.8.0 beta's MSI had `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`; the 0.9.0 MSI has an Upgrade row for that code, from 0.0.0 with no upper limit, so it removes any beta in the same install. Product codes are new for each build.
 
 Installing starts no sharing and makes no service, scheduled task, firewall rule or sign-in entry (tested). Those below are made only when a person presses **Set up** in the app and Windows' permission question is answered Yes:
 

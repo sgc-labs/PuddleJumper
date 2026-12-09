@@ -88,10 +88,6 @@ internal static class SetupWording
         NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed."),
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore]),
-        // the 0.8.0 beta came from Velopack, with an upgrade code of its own (docs\decisions.md, 9 Dec 2026): it is removed by hand first, or the two would share one folder
-        RemoveEarlier = Page("The Puddle Jumper beta is installed", "Remove it first, then run this again.",
-            more: ["It came from a different kind of installer, which this one cannot replace. In the list, find Puddle Jumper and uninstall it."],
-            primary: "Open installed apps"),
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
@@ -118,9 +114,6 @@ internal static class SetupWording
         Stretch = Stretch.Uniform,
     };
 
-    /// <summary>The 0.8.0 beta's upgrade code, which Velopack gave its MSI (docs\decisions.md, 9 Dec 2026): an install of it is removed before this setup runs.</summary>
-    internal const string BetaUpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
-
     /// <summary>What the family's setup window is given.</summary>
-    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath) { EarlierUpgradeCodes = [BetaUpgradeCode] };
+    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath);
 }

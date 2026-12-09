@@ -44,7 +44,6 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 16 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 16 },
-        { SetupStep.Refused, SetupJob.Install, SetupRefusal.RemoveEarlier, 21 },
     };
 
     [Theory]
@@ -94,12 +93,9 @@ public sealed partial class PjSetupWordingTests
         // that it is not made by the Tor Project (DESIGN_SYSTEM.md section 11), as the app's own sentence says it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         Assert.Contains(tor, SharingNotice.What, StringComparison.Ordinal);
-        // the beta the setup asks to be removed first is the one the decision names (Velopack's code for the 0.8.0 beta's MSI), and it is the WiX package's own
-        // no more (a fresh code, docs\decisions.md, 9 Dec 2026)
-        Assert.Contains(PjSetup.SetupWording.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
-        Assert.Equal([PjSetup.SetupWording.BetaUpgradeCode], PjSetup.SetupWording.Facts.EarlierUpgradeCodes);
-        Assert.DoesNotContain(PjSetup.SetupWording.BetaUpgradeCode, File.ReadAllText(Repo.File("installer/Package.wxs")), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain(PjSetup.SetupWording.BetaUpgradeCode, File.ReadAllText(Repo.File("installer/Bundle.wxs")), StringComparison.OrdinalIgnoreCase);
+        // the 0.8.0 beta is no earlier install the setup refuses: its MSI replaces it, so the run is an update (docs\decisions.md, 10 Dec 2026; PjPackTests checks the row)
+        Assert.Empty(PjSetup.SetupWording.Facts.EarlierUpgradeCodes);
+        Assert.Null(W.RemoveEarlier);
         // the program "Open Puddle Jumper" starts is where the MSI puts it
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
         Assert.Contains("Id=\"CurrentFolder\" Name=\"current\"", package, StringComparison.Ordinal);
@@ -129,7 +125,7 @@ public sealed partial class PjSetupWordingTests
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed, W.FrameworkNeeded }
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowFailed, W.FrameworkNeeded }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
