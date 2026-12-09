@@ -295,6 +295,41 @@ public sealed class TextScaleLayoutTests
     });
 
     /// <summary>
+    /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, Brand.Space.3, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
+    /// words is at least 12 px (at least 4 px at any size) short of its box's left edge, and the four boxes still share one left edge (DESIGN_SYSTEM.md section 4).
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(225)]
+    public void TheLabelsInSettingsKeepAGutterFromTheNumberBoxesBesideThem(int percent) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.ALimitPeople.IsChecked = true;
+        w.ALimitSpeed.IsChecked = true;
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        (FrameworkElement Label, TextBox Box)[] pairs =
+        [
+            (Visuals(w.ALimitPeople).OfType<TextBlock>().Single(), w.APeople),
+            (Visuals(w.ALimitMonth).OfType<TextBlock>().Single(), w.AGB),
+            (w.ADayLabel, w.ADay),
+            (Visuals(w.ALimitSpeed).OfType<TextBlock>().Single(), w.ASpeed),
+        ];
+        foreach ((FrameworkElement label, TextBox box) in pairs)
+        {
+            double wordsRight = Box(label, w).Left + Math.Min(label.RenderSize.Width, ((TextBlock)label).DesiredSize.Width);
+            double clearance = Box(box, w).Left - wordsRight;
+            Assert.True(clearance >= 12 - 0.6, box.Name + ": the words end " + clearance + " px before the box at " + percent + "%");
+        }
+
+        double left = Box(w.APeople, w).Left;
+        foreach (TextBox box in new[] { w.AGB, w.ADay, w.ASpeed }) { Assert.Equal(left, Box(box, w).Left, 0.6); }
+        w.Close();
+    });
+
+    /// <summary>
     /// An error or a note must never be out of sight: with the update cards on show and the strip scrolled down, the sentence said last is inside the strip's visible part, at the
     /// text sizes where the strip scrolls, on a small screen and a large one. Before, it was last in the strip and sat about 64 pixels below the visible part at 150% text and 154 to 167 at 225%.
     /// </summary>
