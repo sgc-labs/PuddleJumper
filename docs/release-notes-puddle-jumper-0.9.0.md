@@ -20,7 +20,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 
 On Windows 10, install the latest Windows updates first. Without them Puddle Jumper can't start, so the installer says so and stops (#92).
 
-It can't be installed if Smart App Control is switched on. `[to check with Smart App Control on]` To remove it, use **Remove Puddle Jumper** in its own Settings: it removes sharing too. `[to check on a real install: run only in a virtual machine]` Removing it from Settings > Apps stops only the sharing Puddle Jumper set up, not sharing the Chappa'ai app set up. If sharing can't be stopped in time, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app** in Settings, then remove the app. `[to check: as the long text's removal line says]`
+If Smart App Control blocks it, it can't be installed while Smart App Control is on. To remove it, use **Remove Puddle Jumper** in its own Settings: it removes sharing too. `[to check on a real install: run only in a virtual machine]` Removing it from Settings > Apps stops only the sharing Puddle Jumper set up, not sharing the Chappa'ai app set up. If sharing can't be stopped in time, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app** in Settings, then remove the app. `[to check: as the long text's removal line says]`
 
 ### If you have the 0.8.0 beta
 
@@ -59,7 +59,7 @@ Nobody browses the web from your internet address: what passes through goes only
 
 Puddle Jumper is free software (GNU General Public License, version 3 or later). It is not made or endorsed by the Tor Project, which owns the name Tor.
 
-**This is a pre-release and it is not code-signed.** Windows may show "Windows protected your PC" when you run it: choose More info, then Run anyway. A PC with Smart App Control switched on will block it, and Smart App Control has no exception for one program. `[to check with Smart App Control on: the SmartScreen steps were seen on a downloaded copy in a virtual machine]`
+**This is a pre-release and it is not code-signed.** Windows may show "Windows protected your PC" when you run it: choose More info, then Run anyway. If Smart App Control blocks it, it can't be installed while Smart App Control is on: it has no exception for one program.
 
 Report problems on the issues page of this project (https://github.com/sgc-labs/PuddleJumper/issues), and report anything about security privately, as `SECURITY.md` describes.
 
@@ -139,7 +139,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | The Tor Project's own standalone proxy, as a Windows app; how Tor offers it; the extension runs in the browser (#91) | `go.mod` (`snowflake/v2` v2.15.4, `proxy/lib`, `DefaultProxyType = "standalone"`); community.torproject.org/relay/setup/snowflake/standalone/ (Docker, from source, Debian package, Ansible, FreeBSD) and .../browser/ (read 7 Dec 2026); sharing starts with Windows: `SnowflakeSettingsChange.cs` (`delayed-auto`) |
 | Where to report; security privately | `SECURITY.md`; private vulnerability reporting is on (`gh api repos/sgc-labs/PuddleJumper/private-vulnerability-reporting` gave `enabled: true` on 6 Dec 2026) |
 | Not affiliated; Tor is the Tor Project's name | `AboutWindow.xaml` `ASnowflake` (`AboutWindow.SnowflakeText`) and `ANotAffiliated`, behind Legal, and what is shared; sgc-labs/Chappaai `docs\decisions.md` |
-| Unsigned; SmartScreen and Smart App Control behaviour | sgc-labs/Chappaai#98 (checked 1 Dec 2026 against Microsoft's pages); SmartScreen's "Windows protected your PC", More info, Run anyway seen on the downloaded 0.8.0 beta installer in a virtual machine, 7 Dec 2026 (#11); Smart App Control still to be re-tested with it on (sgc-labs/Chappaai#60) |
+| Unsigned; SmartScreen and Smart App Control behaviour | sgc-labs/Chappaai#98 (checked 1 Dec 2026 against Microsoft's pages); SmartScreen's "Windows protected your PC", More info, Run anyway seen on the downloaded 0.8.0 beta installer in a virtual machine, 7 Dec 2026 (#11); the same steps seen on a downloaded copy of the setup program, and Smart App Control turned on, in a Windows 11 virtual machine, 10 Dec 2026 (#113): it blocked neither the setup program nor a new unsigned test program there, so a block has not been seen |
 | Set up with one button, Windows' prompt, app never elevated | `MainWindow.xaml.cs` `SetUpWithHelper`; `RunAsHelperStarter` (`runas`) |
 | A few words, a line and Learn more; the tray shapes; colour never the only signal | `SnowflakeSummary.cs` (headline, line, `More`); `TrayModel.cs` (the tooltip is `Puddle Jumper - ` and the headline); #35 comment (circle, ring, triangle, diamond); `MainWindow.xaml.cs` (screen-reader names) |
 | Start, Pause, Continue in window and tray | `SnowflakeServiceControl.ActionFor`; `TrayModel.Of` |

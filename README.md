@@ -22,7 +22,7 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 The download is the 0.8.0 beta, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows, and it has only been tested on Windows 11, on one PC and in a virtual machine. Windows in S mode cannot run it.
 
 1. Download `PuddleJumper-win.msi` and open it.
-2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. With Smart App Control on, Windows does not offer that, and this version cannot be installed.
+2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 

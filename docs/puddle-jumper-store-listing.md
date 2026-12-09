@@ -55,7 +55,7 @@ Sharing runs as its own Windows service under a low-privilege account. The part 
 
 **This version**
 
-A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; a PC with Smart App Control switched on will block it). It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 and Windows 11 Home.
+A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; if Smart App Control blocks it, it can't be installed while Smart App Control is on). It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 and Windows 11 Home.
 
 **Free software**
 
