@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
 using Sgc.Shell;
+using Sgc.Shell.Design;
 
 namespace PuddleJumper.App;
 
@@ -45,6 +46,7 @@ public partial class AboutWindow : Window
     private readonly PropertyChangedEventHandler _motionChanged;
     private readonly EventHandler _tierChanged;
     private bool _watching;
+    private IDisposable? _seen;
     private bool _markHigh;
 
     /// <summary>Builds the window.</summary>
@@ -64,7 +66,7 @@ public partial class AboutWindow : Window
         _prefersStill = prefersStill;
         _motionChanged = OnSystemParameterChanged;
         _tierChanged = (_, _) => RefreshMotion();
-        IsVisibleChanged += (_, _) => UpdateMotion();
+        _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
         AVersion.Text = "Version " + VersionOf(typeof(AboutWindow).Assembly);
         AWhat.Text = Sentence;
         AReportAbout.Text = SupportReportFile.WhatItIs;
@@ -103,13 +105,6 @@ public partial class AboutWindow : Window
     }
 
     /// <inheritdoc />
-    protected override void OnStateChanged(EventArgs e)
-    {
-        base.OnStateChanged(e);
-        UpdateMotion();
-    }
-
-    /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         if (_watching)
@@ -118,6 +113,8 @@ public partial class AboutWindow : Window
             RenderCapability.TierChanged -= _tierChanged;
             _watching = false;
         }
+        _seen?.Dispose();
+        _seen = null;
         Mark?.Stop();                                 // nothing keeps animating once it is closed
         Mark = null;
         AMark.Child = null;
@@ -142,7 +139,7 @@ public partial class AboutWindow : Window
         SetMark();
     }
 
-    private void UpdateMotion() => Mark?.SetShown(IsVisible && WindowState != WindowState.Minimized);
+    private void UpdateMotion() => Mark?.SetShown(BrandMotion.IsSeen(this));   // DESIGN_SYSTEM.md section 9.5: nothing moves that nobody can see
 
     private void OnSystemParameterChanged(object? sender, PropertyChangedEventArgs e)
     {

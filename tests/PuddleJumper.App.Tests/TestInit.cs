@@ -24,6 +24,7 @@ internal static class TestInit
         ScrollAccess.TestScreenOf = ScreenLimits.ScreenOf;   // the screen a window out of sight is on, and, with SGC_EMULATE_SMALL_SCREEN=1, the runner's (Sgc.TestSupport's ScreenLimits)
         ScreenLimits.MadeUpScreenInUse = () => ScrollAccess.MadeUpWorkAreaInUse;   // a window on a made-up screen can be as big as it
         BrandTheme.Reader = () => BrandMode.Light;   // and never on its theme: a window is drawn in the light set unless the test says otherwise
+        Sgc.Shell.Design.BrandMotion.SessionReader = () => new(false, false);   // nor on whether it is locked or disconnected (tests run while nobody is at the PC)
         MotionPreference.HoldStill();   // nor on its animation setting: every change lands at once in its final state, and a test of motion asks for it (MotionPreference.Force)
         BatteryPresence.Reader = () => true;   // nor on whether it has a battery: "Pause on battery" is there unless the test says the PC has none
         SharingProgramReader.TestReader = _ => Task.FromResult(SharingProgramState.UpToDate);   // nor on the sharing program installed here: no update card, no line about it, unless the test sets ReadSharingProgram

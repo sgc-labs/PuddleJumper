@@ -89,7 +89,7 @@ public sealed class PjAboutWindowTests
         return w;
     }
 
-    private static PjAbout Moving(Func<bool> prefersStill) => OffScreen(new PjAbout(_ => null, Path.GetTempPath(), prefersStill));
+    internal static PjAbout Moving(Func<bool> prefersStill) => OffScreen(new PjAbout(_ => null, Path.GetTempPath(), prefersStill));
 
     /// <summary>Who listens to SystemParameters.StaticPropertyChanged now, read from the event's own field.</summary>
     private static Delegate[] MotionListeners()
