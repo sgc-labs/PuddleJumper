@@ -422,6 +422,7 @@ public sealed class WordBudgetTests
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
         ["Update Snowflake"] = (30, 33),   // #125: what the update does to people being helped, as tested
         ["Finish updating Snowflake"] = (22, 6),
+        ["Replace Snowflake"] = (30, 48),   // #97: as Update Snowflake, and that the version that comes back may be older
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (31, 28),

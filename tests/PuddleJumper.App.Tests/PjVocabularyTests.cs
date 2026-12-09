@@ -67,10 +67,14 @@ public sealed class PjVocabularyTests
         yield return MainWindow.SharingRepairLine;
         yield return MainWindow.SharingUpdateHelp;
         yield return MainWindow.SharingRepairHelp;
+        yield return SettingsWindow.SharingDifferentText;
+        yield return MainWindow.SharingDifferentLine;
+        yield return MainWindow.SharingDifferentHelp;
+        yield return MainWindow.SharingPutBack;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -139,6 +143,8 @@ public sealed class PjVocabularyTests
     [
         MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
         SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
+        MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
+        ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // #97: a different version put back
     ];
 
     [Fact]

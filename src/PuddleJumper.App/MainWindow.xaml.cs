@@ -65,7 +65,7 @@ public partial class MainWindow : Window
         ShowAbout = ShowAboutWindow;
         SaveRecord = () => OpenAbout(saveReport: true);
         ProgressClosed = WhenProgressClosed;
-        ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, _sharing == SharingProgramState.NeedsRepair ? ConfirmWords.FinishUpdate : ConfirmWords.UpdateSharing);
+        ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.ForSharing(_sharing));
         RunUpdate = UpdateWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -735,7 +735,7 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
@@ -921,7 +921,7 @@ public partial class MainWindow : Window
     internal const string SharingUpdateLine = "A newer version of Snowflake is ready.";
 
     /// <summary>What it says while an update of the sharing program was cut short: what that means for the person first, then why (a line of eight words).</summary>
-    internal const string SharingRepairLine = "Sharing cannot start: Snowflake's update was cut short.";
+    internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text (#97); Settings says the whole sentence
 
     /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
     internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission.";
@@ -931,6 +931,37 @@ public partial class MainWindow : Window
 
     /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
     internal const string SharingUpToDate = "Sharing is up to date.";
+
+    /// <summary>Said when a different version of Snowflake was replaced by the one that comes with this app: it is that one now, which may not be the newest (#97).</summary>
+    internal const string SharingPutBack = "Snowflake is the version Puddle Jumper came with.";
+
+    /// <summary>The line when the program in use is one no version of the app came with: a newer version's, or a changed file (#97). It is not called older.</summary>
+    internal const string SharingDifferentLine = "Snowflake is a different version.";
+
+    /// <summary>The button's help then: it puts back the one that comes with this app.</summary>
+    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission.";
+
+    /// <summary>The button's words: "Replace Snowflake" for a different version (it may be newer, so it is not an update), "Update Snowflake" otherwise.</summary>
+    internal static string SharingButton(SharingProgramState state) => state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake";
+
+    /// <summary>The line for each state that offers the button.</summary>
+    internal static string SharingLine(SharingProgramState state) => state switch
+    {
+        SharingProgramState.NeedsRepair => SharingRepairLine,
+        SharingProgramState.Different => SharingDifferentLine,
+        _ => SharingUpdateLine,
+    };
+
+    /// <summary>The button's help for each state that offers it.</summary>
+    internal static string SharingHelp(SharingProgramState state) => state switch
+    {
+        SharingProgramState.NeedsRepair => SharingRepairHelp,
+        SharingProgramState.Different => SharingDifferentHelp,
+        _ => SharingUpdateHelp,
+    };
+
+    /// <summary>Whether a state offers the button: an update, a repair, or putting back the app's own version.</summary>
+    internal static bool OffersSharingButton(SharingProgramState state) => state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
 
     private SharingProgramState _sharing = SharingProgramState.Unknown;
     private Task? _sharingCheck;
@@ -976,15 +1007,15 @@ public partial class MainWindow : Window
     {
         bool appears = AUpdate.Visibility != Visibility.Visible;
         _sharing = state;
-        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair;
+        bool offer = OffersSharingButton(state);
         bool focused = AUpdateNow.IsKeyboardFocused;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
         if (offer)
         {
-            bool repair = state == SharingProgramState.NeedsRepair;
-            AutomationProperties.SetHelpText(AUpdateNow, repair ? SharingRepairHelp : SharingUpdateHelp);
+            AUpdateNow.Content = SharingButton(state);
+            AutomationProperties.SetHelpText(AUpdateNow, SharingHelp(state));
             // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
-            LiveRegion.Say(AUpdateText, repair ? SharingRepairLine : SharingUpdateLine, always: appears);
+            LiveRegion.Say(AUpdateText, SharingLine(state), always: appears);
         }
         else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
     }
@@ -997,8 +1028,9 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task UpdateSharingAsync()
     {
-        if (_acting || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair)) { return; }
+        if (_acting || !OffersSharingButton(_sharing)) { return; }
         _acting = true;
+        SharingProgramState was = _sharing;
         bool hadFocus = AUpdateNow.IsKeyboardFocused;
         AUpdateNow.IsEnabled = AAction.IsEnabled = false;
         Helper helper = Helper.NotAsked;
@@ -1011,7 +1043,7 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
             await LookAgainAtSharingAsync();   // looked at again, not assumed: a look begun before the update finished is not the answer
-            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
+            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(was == SharingProgramState.Different ? SharingPutBack : SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)

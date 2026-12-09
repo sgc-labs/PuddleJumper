@@ -16,7 +16,7 @@ public enum SharingProgramState
     /// <summary>The program in use is the one that comes with this app.</summary>
     UpToDate,
 
-    /// <summary>The program in use is not the one that comes with this app, and the one that does is ready to be put in its place (one button, Windows asks once).</summary>
+    /// <summary>The program in use is one an earlier version of the app came with, and the one that comes with this app is ready to be put in its place (one button, Windows asks once).</summary>
     UpdateReady,
 
     /// <summary>
@@ -25,6 +25,12 @@ public enum SharingProgramState
     /// with the app is the pinned one, as for <see cref="UpdateReady"/>. Nothing else starts that repair: the app's button is the trigger.
     /// </summary>
     NeedsRepair,
+
+    /// <summary>
+    /// The program in use is neither the one that comes with this app nor one an earlier version came with: a newer version's (an older app put over a newer one),
+    /// or a changed file. It is not called older (issue #97); the one that comes with this app can be put back with the same button, as for <see cref="UpdateReady"/>.
+    /// </summary>
+    Different,
 }
 
 /// <summary>
@@ -46,15 +52,17 @@ public static class SharingProgramUpdate
     /// <param name="pinnedSha256">The SHA-256 of the program this version comes with.</param>
     /// <param name="installedExe">The program that comes with the app (it must be the pinned one for an update to be offered), or null to not look.</param>
     /// <param name="cancel">Gives up the reading: the result is then <see cref="SharingProgramState.Unknown"/>.</param>
-    public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, CancellationToken cancel = default) =>
-        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, cancel), CancellationToken.None);
+    /// <param name="earlierSha256">The SHA-256 of every program an earlier version came with: only one of these is <see cref="SharingProgramState.UpdateReady"/>; any other is <see cref="SharingProgramState.Different"/>.</param>
+    public static Task<SharingProgramState> CheckAsync(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default) =>
+        Task.Run(() => Check(proxyRoot, pinnedSha256, installedExe, earlierSha256, cancel), CancellationToken.None);
 
     /// <summary>The state. Reads files: not for a window's thread.</summary>
     /// <param name="proxyRoot">The proxy's folder.</param>
     /// <param name="pinnedSha256">The SHA-256 of the program this version comes with.</param>
     /// <param name="installedExe">The program that comes with the app (it must be the pinned one for an update to be offered), or null to not look.</param>
     /// <param name="cancel">Gives up the reading: the result is then <see cref="SharingProgramState.Unknown"/>.</param>
-    public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, CancellationToken cancel = default)
+    /// <param name="earlierSha256">The SHA-256 of every program an earlier version came with: only one of these is <see cref="SharingProgramState.UpdateReady"/>; any other is <see cref="SharingProgramState.Different"/>.</param>
+    public static SharingProgramState Check(string proxyRoot, string pinnedSha256, string? installedExe = null, IReadOnlyCollection<string>? earlierSha256 = null, CancellationToken cancel = default)
     {
         try
         {
@@ -72,7 +80,8 @@ public static class SharingProgramUpdate
                 return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.NeedsRepair : SharingProgramState.Unknown;
             }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
-            return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.UpdateReady : SharingProgramState.Unknown;
+            if (!Offerable(pinnedSha256, installedExe, cancel)) { return SharingProgramState.Unknown; }
+            return earlierSha256 is not null && earlierSha256.Contains(inUse, StringComparer.Ordinal) ? SharingProgramState.UpdateReady : SharingProgramState.Different;
         }
         catch (Exception)
         {

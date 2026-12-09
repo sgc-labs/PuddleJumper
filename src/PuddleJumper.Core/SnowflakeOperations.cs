@@ -11,6 +11,25 @@ public static class SnowflakeOperations
     public const string PinnedExeSha256 = "18817669ddd5693a8eb47f319ce0ef48662b3c96657e3562cb00d523e6e149c3";
 
     /// <summary>
+    /// The SHA-256 of every sgc-snowflake.exe an earlier build of Puddle Jumper came with (the history of snowflake\SHA256SUMS; the 0.8.0 beta's is
+    /// <c>7c491aaa…</c>). Only a program in this list is called older: the app says "a newer version of Snowflake is ready" for it, and for any other one
+    /// that is not <see cref="PinnedExeSha256"/> (a newer version's, or a changed file) it says a different version is in use (issue #97). When the pin
+    /// changes, the old pin is added here in the same commit.
+    /// </summary>
+    public static IReadOnlyList<string> EarlierExeSha256 { get; } =
+    [
+        "3a3be2b6a49bc3e716f881991fa60831b84a7683fa752002b246c051648e9b10",
+        "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1",
+        "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883",
+        "8acacb9ed133bca9fbf2f3f4e3c3549051d65a0efa2ce6c33cea0fdfc7471976",
+        "d54fad0e70e657ffc9474a9b0636ed12e4d9f51be6ef2e2422c5c49c73d1b074",
+        "d940a6734f9504d8505122f37ec4844512282761771b431b17f81b946f72956f",
+        "d9a96b5b81f13016163331a127fe904fd4300fe02867767232e3de275f57e035",
+        "e78c7ee5be32e6c550212c64641f6f9275a7aff255e3291ed451bf54e39ba6ab",
+        "e8b4944e4fc47d5179cb9c04d8ae251fbfe5c362c63b631c0fe3fb0767742c1c",
+    ];
+
+    /// <summary>
     /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
     /// read from the manifest <c>assets\geoip\SHA256SUMS</c> that is embedded in this assembly when the build had one (docs/geoip-lists.md),
     /// or null when this version carries none. With no pin the files beside the app are never used, so nothing unapproved can be

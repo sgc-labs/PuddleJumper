@@ -182,7 +182,8 @@ public sealed class RealSettingsPicturesTests
         w.AStale.Visibility = Visibility.Visible;   // and an update while it was open, and sharing to update: the busiest the window gets
         w.AStaleText.Text = UpdatedWhileOpen.Sentence;
         w.AUpdate.Visibility = Visibility.Visible;
-        w.AUpdateText.Text = SettingsWindow.SharingUpdateText;
+        w.AUpdateText.Text = new[] { SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, SettingsWindow.SharingDifferentText }.MaxBy(t => t.Length);   // the longest it says
+        w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(SharingProgramState.Different);   // and the longer of its two button labels (#97)
         w.UpdateLayout();
         Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling, sgc-labs/Chappaai#256) nothing is a stop
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));

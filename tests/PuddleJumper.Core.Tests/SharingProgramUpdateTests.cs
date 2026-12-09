@@ -10,6 +10,7 @@ public sealed class SharingProgramUpdateTests
     private static readonly byte[] Current = Encoding.ASCII.GetBytes("the program this version comes with");
     private static readonly byte[] Older = Encoding.ASCII.GetBytes("the program before the upgrade");
     private static readonly string Pin = SnowflakeLayout.Sha256(Current);
+    private static readonly string[] Earlier = [SnowflakeLayout.Sha256(Older)];   // the program before the upgrade is one an earlier version came with
 
     private static string Program(TestFolder folder, string name, byte[] bytes)
     {
@@ -34,10 +35,35 @@ public sealed class SharingProgramUpdateTests
         _ = Program(root, SnowflakeLayout.ExeName, Older);
         string good = Program(app, "good.exe", Current);
         string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, good));
-        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: no button
-        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("missing.exe")));
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin));   // not asked to look at the copy that comes with the app
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, good, Earlier));
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad, Earlier));   // the helper would refuse: no button
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("missing.exe"), Earlier));
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier));   // not asked to look at the copy that comes with the app
+    }
+
+    [Fact]
+    public void AProgramNoVersionCameWithIsADifferentVersionNotANewerOne()
+    {
+        // #97: an older app put over a newer one finds the newer program, and a changed file is not one either: neither is called older
+        using TestFolder root = new();
+        using TestFolder app = new();
+        _ = Program(root, SnowflakeLayout.ExeName, Encoding.ASCII.GetBytes("a newer version's program, or a changed one"));
+        string good = Program(app, "good.exe", Current);
+        string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
+        Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, good, Earlier));
+        Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, good));   // no earlier ones given: nothing is called older
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad, Earlier));   // the helper would refuse: no button either way
+    }
+
+    [Fact]
+    public void TheEarlierPinsAreHashesEachOnceAndNeverTheCurrentOne()
+    {
+        IReadOnlyList<string> earlier = SnowflakeOperations.EarlierExeSha256;
+        Assert.NotEmpty(earlier);
+        Assert.All(earlier, h => Assert.Matches("^[0-9a-f]{64}$", h));
+        Assert.Equal(earlier.Count, earlier.Distinct(StringComparer.Ordinal).Count());
+        Assert.DoesNotContain(SnowflakeOperations.PinnedExeSha256, earlier);
+        Assert.Contains("7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883", earlier);   // the 0.8.0 beta's, the one published before 0.9.0
     }
 
     [Fact]
@@ -55,7 +81,7 @@ public sealed class SharingProgramUpdateTests
     {
         using TestFolder root = new();
         using FileStream running = new(Program(root, SnowflakeLayout.ExeName, Older), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);   // as a running program is
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin));
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier));
     }
 
     [Fact]
@@ -66,7 +92,7 @@ public sealed class SharingProgramUpdateTests
         using (FileStream big = File.Create(path)) { big.SetLength(SharingProgramUpdate.MostBytes + 1); }   // sparse: nothing is written
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin));
         using (FileStream atLimit = new(path, FileMode.Open)) { atLimit.SetLength(SharingProgramUpdate.MostBytes); }
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin));   // the largest allowed is read, and is not the pinned one
+        Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier));   // the largest allowed is read, and is neither the pinned one nor an earlier one
     }
 
     [Fact]
@@ -92,7 +118,7 @@ public sealed class SharingProgramUpdateTests
         _ = Program(root, SnowflakeLayout.ExeName, Current);   // the right program, and a leftover: nothing to offer, the helper is not nagged about it
         Assert.Equal(SharingProgramState.UpToDate, SharingProgramUpdate.Check(root.Path, Pin));
         _ = Program(root, SnowflakeLayout.ExeName, Older);
-        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin));
+        Assert.Equal(SharingProgramState.UpdateReady, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier));
     }
 
     [Fact]
@@ -149,7 +175,8 @@ public sealed class SharingProgramUpdateTests
     {
         using TestFolder root = new();
         _ = Program(root, SnowflakeLayout.ExeName, Older);
-        Assert.Equal(SharingProgramState.UpdateReady, await SharingProgramUpdate.CheckAsync(root.Path, Pin));
+        Assert.Equal(SharingProgramState.UpdateReady, await SharingProgramUpdate.CheckAsync(root.Path, Pin, earlierSha256: Earlier));
+        Assert.Equal(SharingProgramState.Different, await SharingProgramUpdate.CheckAsync(root.Path, Pin));
         using CancellationTokenSource cancelled = new();
         await cancelled.CancelAsync();
         Assert.Equal(SharingProgramState.Unknown, await SharingProgramUpdate.CheckAsync(root.Path, Pin, cancel: cancelled.Token));

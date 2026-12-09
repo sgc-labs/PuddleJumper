@@ -44,9 +44,9 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     };
 
     /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the update card with its button, and the footer's button; the longest headline is a warning's.</summary>
-    private static PjMain Busiest(bool warning, bool updateCard = true)
+    private static PjMain Busiest(bool warning, SharingProgramState card = SharingProgramState.UpdateReady)
     {
-        PjMain w = new() { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(updateCard ? SharingProgramState.UpdateReady : SharingProgramState.UpToDate) };
+        PjMain w = new() { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(card) };
         w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
         w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
         w.ACountries.Visibility = Visibility.Visible;
@@ -238,12 +238,17 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable size = TextScale.Force(percent);
         // a screen far bigger than the window, so the minimum is the window's own and not the screen's
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        // every card the window can show: its three lines and two labels differ in length (#97)
+        SharingProgramState[] cards = updateCard ? [SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different] : [SharingProgramState.UpToDate];
+        foreach (SharingProgramState card in cards)
         {
-            PjMain w = Busiest(warning, updateCard);
-            ShowAtItsSmallest(w, theme, updateCard);
-            CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "update card" : "no update card")}", updateCard);
-            w.Close();
+            foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+            {
+                PjMain w = Busiest(warning, card);
+                ShowAtItsSmallest(w, theme, updateCard);
+                CheckWhole(w, $"{percent}% text, {theme}, {(warning ? "warning" : "running")}, {(updateCard ? "update card " + card : "no update card")}", updateCard);
+                w.Close();
+            }
         }
     }
 

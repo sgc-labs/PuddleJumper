@@ -305,6 +305,39 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
+    public void ADifferentVersionIsNotCalledNewerAndIsPutBackByTheSameOperationAfterItsOwnQuestion() => Sta.Run(() =>
+    {
+        // #97: a program no version of the app came with (a newer one, after an older app was put over a newer one) is not "a newer version"
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.Different, SharingAfter = SharingProgramState.UpToDate };
+        SettingsWindow w = Make(p);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
+        Assert.Equal(SettingsWindow.SharingDifferentText, w.AUpdateText.Text);
+        Assert.DoesNotContain("newer", w.AUpdateText.Text, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Replace Snowflake", w.AUpdateNow.Content);
+        Assert.Equal("Replace Snowflake", AccessName(w.AUpdateNow));
+        Assert.Equal(PuddleJumper.App.MainWindow.SharingDifferentHelp, HelpOf(w.AUpdateNow));
+        Assert.DoesNotContain("newer", HelpOf(w.AUpdateNow), StringComparison.OrdinalIgnoreCase);
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Collapsed));
+        ConfirmCopy copy = p.Asked.Single();
+        Assert.Equal(ConfirmWords.ReplaceSharing, copy);
+        Assert.Equal("Replace Snowflake|Not now", p.Labels.Single());
+        string asked = copy.Spoken + " " + copy.More;
+        foreach (string fact in UpdateFacts)
+        {
+            Assert.Contains(fact, asked, StringComparison.Ordinal);   // the same operation, so the same consequences
+        }
+        Assert.Contains("may be older", copy.More, StringComparison.Ordinal);   // honest about which way it goes
+        (string operation, _) = Assert.Single(p.HelperRuns);
+        Assert.Equal(SnowflakeUpdate.OperationName, operation);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Equal(PuddleJumper.App.MainWindow.SharingPutBack, w.AProblem.Text);   // not "up to date": the version that comes with the app may be older than the one it replaced
+        w.Close();
+    });
+
+    [Fact]
     public void AnUpdateThatLeavesTheProgramDifferentKeepsOfferingTheButtonRatherThanClaimingItWorked() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

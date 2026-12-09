@@ -22,7 +22,7 @@ internal static class SharingProgramReader
     {
         if (TestReader is { } fake) { return fake(cancel); }
         RealPc.Counts.Reached(RealPcSeam.SharingProgram);
-        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), cancel); }
+        try { return SharingProgramUpdate.CheckAsync(SnowflakeProxy.RootPath, SnowflakeOperations.PinnedExeSha256, SnowflakeOperations.InstalledExePath(AppContext.BaseDirectory), SnowflakeOperations.EarlierExeSha256, cancel); }
         catch (Exception e) when (e is not OutOfMemoryException) { return Task.FromResult(SharingProgramState.Unknown); }   // nothing is offered on a guess
     }
 }

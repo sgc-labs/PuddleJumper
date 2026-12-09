@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using PuddleJumper.Core;
 using Sgc.Shell;
 
 namespace PuddleJumper.App;
@@ -80,6 +81,25 @@ internal static class ConfirmWords
         "They are moved to another volunteer. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
+
+    /// <summary>
+    /// Put back the version of Snowflake that comes with this app when the one in use is one no version of the app came with (#97): it may be newer, so it is
+    /// not called an update. The same operation as an update, so the same consequences.
+    /// </summary>
+    internal static ConfirmCopy ReplaceSharing { get; } = new(
+        "Replace Snowflake?",
+        "Anyone Puddle Jumper is helping carries on after a short pause. Paused sharing runs for up to 30 seconds, then pauses again.",
+        "They are moved to another volunteer. Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Replace Snowflake",
+        "Not now");
+
+    /// <summary>The question for the sharing program's button in each state that offers it.</summary>
+    internal static ConfirmCopy ForSharing(SharingProgramState state) => state switch
+    {
+        SharingProgramState.NeedsRepair => FinishUpdate,
+        SharingProgramState.Different => ReplaceSharing,
+        _ => UpdateSharing,
+    };
 
     /// <summary>Finish an update that was cut short (the same button, the same operation): nobody is being helped then, since sharing cannot start until it is finished.</summary>
     internal static ConfirmCopy FinishUpdate { get; } = new(

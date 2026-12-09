@@ -423,6 +423,7 @@ public sealed class MainWindowStatusTests
     [Theory]
     [InlineData(SharingProgramState.UpdateReady, PjWindow.SharingUpdateLine)]
     [InlineData(SharingProgramState.NeedsRepair, PjWindow.SharingRepairLine)]
+    [InlineData(SharingProgramState.Different, PjWindow.SharingDifferentLine)]
     [InlineData(SharingProgramState.UpToDate, null)]
     [InlineData(SharingProgramState.NotSetUp, null)]
     [InlineData(SharingProgramState.Unknown, null)]
@@ -436,10 +437,32 @@ public sealed class MainWindowStatusTests
         {
             Assert.Equal(line, w.AUpdateText.Text);
             Assert.InRange(Words(line), 1, 8);
-            Assert.Equal("Update Snowflake", w.AUpdateNow.Content);
+            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update (#97)
+            Assert.Equal(PjWindow.SharingHelp(state), System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
             Assert.Contains("Windows asks your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         }
+        w.Close();
+    });
+
+    [Fact]
+    public void PuttingBackTheVersionThatComesWithTheAppSaysSoAndNotThatItIsUpToDate() => Sta.Run(() =>
+    {
+        // #97: the version that comes with the app may be older than the different one it replaced
+        SharingProgramState state = SharingProgramState.Different;
+        int runs = 0;
+        PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal("Replace Snowflake", w.AUpdateNow.Content);
+        Click(w.AUpdateNow);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.Equal(PjWindow.SharingPutBack, w.AHero.Line);
+        Assert.Contains(PjWindow.SharingPutBack, PjWindow.AllNotes);
+        Assert.Same(ConfirmWords.ReplaceSharing, ConfirmWords.ForSharing(SharingProgramState.Different));
+        Assert.Same(ConfirmWords.UpdateSharing, ConfirmWords.ForSharing(SharingProgramState.UpdateReady));
+        Assert.Same(ConfirmWords.FinishUpdate, ConfirmWords.ForSharing(SharingProgramState.NeedsRepair));
         w.Close();
     });
 

@@ -588,24 +588,32 @@ public partial class SettingsWindow : Window
     /// <summary>Said above the footer once an update finished and a second look found the program in use is the one that comes with this version (issue sgc-labs/Chappaai#252 review: it finished silently).</summary>
     internal const string SharingUpdated = "Sharing is up to date.";
 
+    /// <summary>Said above the footer while a different version of Snowflake is in use (#97): one the app does not know, so not called older.</summary>
+    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping carries on after a short pause.";
+
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairText = MainWindow.SharingRepairLine + " Update Snowflake finishes it.";
+    internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest (#97)
 
     /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
     private void ShowSharingUpdate(SharingProgramState state)
     {
         _sharing = state;
         // not while this copy was replaced by an upgrade: "Open the new version" is the one thing to press then, and the new copy offers the update itself (a press here would only stop at that notice)
-        bool offer = state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair && AStale.Visibility != Visibility.Visible;
+        bool offer = MainWindow.OffersSharingButton(state) && AStale.Visibility != Visibility.Visible;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (offer)
         {
-            bool repair = state == SharingProgramState.NeedsRepair;
-            string text = repair ? SharingRepairText : SharingUpdateText;
+            string text = state switch
+            {
+                SharingProgramState.NeedsRepair => SharingRepairText,
+                SharingProgramState.Different => SharingDifferentText,
+                _ => SharingUpdateText,
+            };
+            AUpdateNow.Content = MainWindow.SharingButton(state);
             // what the window opens with is read with it, not announced over it (as the country lists are, issue sgc-labs/Chappaai#245); a change after that is a change and is announced
             if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
             else { AUpdateText.Text = text; }
-            AutomationProperties.SetHelpText(AUpdateNow, repair ? MainWindow.SharingRepairHelp : MainWindow.SharingUpdateHelp);   // the same words as the main window's button, so a repair is not described as an update
+            AutomationProperties.SetHelpText(AUpdateNow, MainWindow.SharingHelp(state));   // the same words as the main window's button, so a repair is not described as an update
         }
         else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
         _sharingLooked = true;
@@ -616,8 +624,9 @@ public partial class SettingsWindow : Window
 
     private async Task UpdateSharingAsync()
     {
-        if (_busy || _sharing is not (SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair) || await StopIfReplacedAsync()) { return; }
-        if (!Confirm(_sharing == SharingProgramState.NeedsRepair ? ConfirmWords.FinishUpdate : ConfirmWords.UpdateSharing)) { return; }
+        if (_busy || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
+        SharingProgramState was = _sharing;
+        if (!Confirm(ConfirmWords.ForSharing(was))) { return; }
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await RunHelper(SnowflakeUpdate.OperationName, SharingUpdateArguments(UserSid()));
@@ -627,7 +636,7 @@ public partial class SettingsWindow : Window
                 return;
             }
             await CheckSharingAsync();   // looked at again, not assumed: the button goes when the program in use is the one that comes with this version
-            if (_sharing == SharingProgramState.UpToDate && !_closed.IsCancellationRequested) { Say(SharingUpdated, isProblem: false); }   // the strip would go quietly, and the progress window that said it is gone
+            if (_sharing == SharingProgramState.UpToDate && !_closed.IsCancellationRequested) { Say(was == SharingProgramState.Different ? MainWindow.SharingPutBack : SharingUpdated, isProblem: false); }   // the strip would go quietly, and the progress window that said it is gone
         });
     }
 
