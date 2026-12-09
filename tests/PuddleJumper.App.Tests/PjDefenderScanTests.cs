@@ -85,6 +85,9 @@ public sealed class PjDefenderScanTests : IDisposable
             CreateNoWindow = true,
         };
         foreach (string a in new[] { "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", command }) { start.ArgumentList.Add(a); }
+        // Windows PowerShell builds its own module path when none is given. One inherited from PowerShell 7 (as on the CI runner, whose test
+        // steps run in pwsh) points it at 7's modules, and Get-FileHash, a script function in 5.1's own Utility module, is then not found.
+        _ = start.Environment.Remove("PSModulePath");
         using Process process = Process.Start(start)!;
         StringBuilder said = new();
         process.OutputDataReceived += (_, e) => { lock (said) { _ = said.Append(e.Data).Append(' '); } };
@@ -121,6 +124,7 @@ public sealed class PjDefenderScanTests : IDisposable
         ProcessStartInfo start = new(PowerShell) { UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true };
         foreach (string a in new[] { "-NoProfile", "-Command", "$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile($env:PJ_TEST_FILE, [ref]$null, [ref]$e); 'errors=' + @($e).Count" }) { start.ArgumentList.Add(a); }
         start.Environment["PJ_TEST_FILE"] = Script;
+        _ = start.Environment.Remove("PSModulePath");   // as in Run: Windows PowerShell's own module path, never PowerShell 7's
         using Process process = Process.Start(start)!;
         string said = process.StandardOutput.ReadToEnd();
         Assert.True(process.WaitForExit(TimeSpan.FromMinutes(2)), "Windows PowerShell did not finish");
