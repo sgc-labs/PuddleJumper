@@ -14,7 +14,8 @@
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <Directory Id="INSTALLFOLDER" Name="PuddleJumper">
+      <!-- a private id (not all capitals), so the folder cannot be moved from the command line: the removal runs the helper in it as the system (#134) -->
+      <Directory Id="InstallFolder" Name="PuddleJumper">
         <Directory Id="CurrentFolder" Name="current">
           <Component Id="AppExe">
             <File Id="AppExe" Source="$(var.Publish)\PuddleJumper.App.exe" KeyPath="yes" />

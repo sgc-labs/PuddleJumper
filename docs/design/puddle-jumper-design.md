@@ -618,10 +618,12 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 | Installed | 16 | none |
 | Updated, repaired | 10 | none |
 | Removed | 7 | none |
-| Not installed, not removed | 16 | Learn more (12 words) |
+| Not installed | 16 | Learn more (12 words) |
+| Not removed (says sharing may be off: never that nothing changed) | 18 | Learn more (12 words) |
 | Not updated | 17 | Learn more (12 words) |
 | Not repaired | 10 | Learn more (12 words) |
 | Cancelled | 6 | none |
+| Removal cancelled (as Not removed) | 16 | none |
 | A newer one is installed | 12 | none |
 | Windows needs its updates | 16 | Learn more (27 words) |
 | The beta is installed (remove it first; Open installed apps) | 21 | Learn more (22 words) |

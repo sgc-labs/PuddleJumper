@@ -39,8 +39,9 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 16 },
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 17 },
         { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 10 },
-        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 16 },
+        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 18 },
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 6 },
+        { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 16 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 16 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.RemoveEarlier, 21 },
@@ -102,15 +103,33 @@ public sealed partial class PjSetupWordingTests
         // the program "Open Puddle Jumper" starts is where the MSI puts it
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
         Assert.Contains("Id=\"CurrentFolder\" Name=\"current\"", package, StringComparison.Ordinal);
-        Assert.Contains("Id=\"INSTALLFOLDER\" Name=\"PuddleJumper\"", package, StringComparison.Ordinal);
+        Assert.Contains("Id=\"InstallFolder\" Name=\"PuddleJumper\"", package, StringComparison.Ordinal);
         Assert.Equal(@"PuddleJumper\current\PuddleJumper.App.exe", PjSetup.SetupWording.ProgramPath);
+    }
+
+    /// <summary>
+    /// A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback, so a removal that was
+    /// stopped or failed never says that nothing was changed, nor that all of it is still there (sgc-labs/PuddleJumper#133).
+    /// </summary>
+    [Fact]
+    public void AStoppedOrFailedRemovalNeverSaysNothingWasChanged()
+    {
+        foreach (SetupPage p in new[] { W.RemoveCancelled, W.Failed[SetupJob.Remove] })
+        {
+            Assert.Equal("Puddle Jumper was not removed", p.Headline);
+            Assert.Equal("Sharing may be off. Open it to check.", p.Line);
+            Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
+            Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
+        }
+        Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602).Page);
+        Assert.Same(W.Cancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, W, 1602).Page);
     }
 
     [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed, W.FrameworkNeeded }
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed, W.FrameworkNeeded }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);

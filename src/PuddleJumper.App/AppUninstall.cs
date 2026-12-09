@@ -26,7 +26,7 @@ internal enum UninstallStart
     /// <summary>Windows Installer was started for the app's package; it carries on after this program ends.</summary>
     Started,
 
-    /// <summary>The person said no to Windows' permission question, so nothing was started.</summary>
+    /// <summary>Windows refused the start as cancelled, so nothing was started (a "no" to the setup's own permission question is shown by the setup).</summary>
     Declined,
 
     /// <summary>Windows' Installed apps page was opened; the person presses Uninstall there.</summary>
@@ -97,7 +97,7 @@ internal static partial class AppUninstall
 
     /// <summary>
     /// True for a program in Burn's Package Cache (<c>ProgramData\Package Cache\&lt;entry&gt;\&lt;name&gt;.exe</c>), a folder only administrators can change: the one
-    /// place a setup program the app starts with Windows' permission question may be.
+    /// place a setup program the app starts to remove it may be (that program's elevated part runs as an administrator).
     /// </summary>
     internal static bool IsCachedSetup(string? path, string programData)
     {
@@ -118,16 +118,18 @@ internal static partial class AppUninstall
         return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDir)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed)), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>What starts the removal: the setup program Windows keeps, asked to remove the app, with Windows' permission question.</summary>
+    /// <summary>What starts the removal: the setup program Windows keeps, asked to remove the app, with the person's own rights (its engine asks Windows' permission).</summary>
     internal static ProcessStartInfo SetupRemoval(string setupPath, string programData)
     {
         if (!IsCachedSetup(setupPath, programData)) { throw new ArgumentException("Not the setup program Windows keeps.", nameof(setupPath)); }
-        // "runas" is Windows' permission question, asked before the setup starts: removing the app for everyone needs it, the app itself never runs as an
-        // administrator, and a "no" is told here (Declined) rather than in a window that closes on its own. "/passive" is the setup window's progress with nothing to
-        // answer: the person has said yes to this app's question and to Windows', so the setup's own "Remove Puddle Jumper?" is not asked a third time (the family's
-        // setup window goes straight to its work, sgc-shared's SetupApplication). "/norestart": the setup never restarts the PC by itself. The app ends at once after
-        // starting this, so its own files are not held, and the setup carries on after it; a cancelled removal leaves the app installed for the person to open again.
-        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart") { UseShellExecute = true, Verb = "runas" };
+        // Started with the person's own rights, never "runas": WiX's engine asks Windows' permission itself, for its own elevated part only, when the removal is
+        // applied, so the setup's window (a .NET Framework program) runs as the person and nothing the person's account sets (the variables in HKCU\Environment, a
+        // profiler among them) reaches a .NET program running as an administrator. A "no" to that question is told by the setup's own page, which a passive run
+        // keeps open (sgc-shared's SetupApplication); Declined stays for a start Windows itself refuses. "/passive" is the setup window's progress with nothing to
+        // answer: the person has said yes to this app's question, so the setup's own "Remove Puddle Jumper?" is not asked again (the family's setup window goes
+        // straight to its work). "/norestart": the setup never restarts the PC by itself. The app ends at once after starting this, so its own files are not held,
+        // and the setup carries on after it; a cancelled removal leaves the app installed for the person to open again.
+        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart") { UseShellExecute = true };
     }
 
     /// <summary>Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.</summary>

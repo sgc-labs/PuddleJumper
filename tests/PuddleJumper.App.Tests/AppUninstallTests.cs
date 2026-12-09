@@ -107,13 +107,15 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheRemovalIsTheCachedSetupAskedToRemoveWithProgressOnlyAndWindowsPermissionQuestion()
+    public void TheRemovalIsTheCachedSetupAskedToRemoveWithProgressOnlyAndThePersonsOwnRights()
     {
         ProcessStartInfo info = AppUninstall.SetupRemoval(Setup, ProgramData);
         Assert.Equal(Setup, info.FileName);
-        Assert.Equal("/uninstall /passive /norestart", info.Arguments);   // progress only: the person has answered twice already, and no restart by itself
+        Assert.Equal("/uninstall /passive /norestart", info.Arguments);   // progress only: the person has answered the app already, and no restart by itself
         Assert.True(info.UseShellExecute);
-        Assert.Equal("runas", info.Verb);
+        // never "runas": the setup window is a .NET Framework program, and an elevated one would take the variables of HKCU\Environment; WiX's engine asks
+        // Windows' permission itself, for its own elevated part only
+        Assert.Equal("", info.Verb);
         Assert.Throws<ArgumentException>(() => AppUninstall.SetupRemoval(@"D:\Downloads\PuddleJumperSetup-0.9.0.exe", ProgramData));
         Assert.Throws<ArgumentException>(() => AppUninstall.SetupRemoval("", ProgramData));
     }

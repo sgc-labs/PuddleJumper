@@ -77,9 +77,10 @@ internal static class SetupWording
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Retry]),
             [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", more: [Retry]),
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "It is still on this PC.", more: [Retry]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", StoppedRemoval, more: [Retry]),
         },
         Cancelled = Page("Nothing was changed"),
+        RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval),
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         // Windows' own yes-or-no message, before the window, where .NET Framework 4.8 is missing: an install, update or repair stops before anything is done, and
         // yes opens Microsoft's page for 4.8 (sgc-shared's FrameworkCheck). Never shown in a quiet or passive run, nor for a removal, which goes on
@@ -101,6 +102,10 @@ internal static class SetupWording
 
     /// <summary>What to do about the Windows updates (#92): the shared setup window refuses a Windows 10 the app cannot start on.</summary>
     internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Open Settings, choose Update & Security, then Windows Update, and install all the updates. Restart the PC, then run this again.";
+
+    // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
+    // removal never says that nothing was changed.
+    private const string StoppedRemoval = "Sharing may be off. Open it to check.";
 
     private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";
 

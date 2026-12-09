@@ -535,8 +535,8 @@ internal sealed class FakeMsi : IMsiTables
         }
         foreach ((string id, string parent, string dir) in new[]
         {
-            ("TARGETDIR", "", "SourceDir"), ("ProgramFiles64Folder", "TARGETDIR", "PFiles64"), ("INSTALLFOLDER", "ProgramFiles64Folder", "jnqqx4ql|PuddleJumper"),
-            ("CurrentFolder", "INSTALLFOLDER", "current"), ("SnowflakeFolder", "CurrentFolder", "snowflake"), ("ProgramMenuFolder", "TARGETDIR", "."),
+            ("TARGETDIR", "", "SourceDir"), ("ProgramFiles64Folder", "TARGETDIR", "PFiles64"), ("InstallFolder", "ProgramFiles64Folder", "jnqqx4ql|PuddleJumper"),
+            ("CurrentFolder", "InstallFolder", "current"), ("SnowflakeFolder", "CurrentFolder", "snowflake"), ("ProgramMenuFolder", "TARGETDIR", "."),
         })
         {
             msi.Add("Directory", ("Directory", id), ("Directory_Parent", parent), ("DefaultDir", dir));
@@ -725,14 +725,28 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [InlineData("ProgramFiles64Folder", "jnqqx4ql|Puddle Jumper")]
     public void AnInstallFolderOutsideProgramFilesOrUnderAnotherNameIsAProblem(string parent, string name)
     {
-        FakeMsi msi = FakeMsi.Real().Set("Directory", "Directory", "INSTALLFOLDER", "Directory_Parent", parent).Set("Directory", "Directory", "INSTALLFOLDER", "DefaultDir", name);
+        FakeMsi msi = FakeMsi.Real().Set("Directory", "Directory", "InstallFolder", "Directory_Parent", parent).Set("Directory", "Directory", "InstallFolder", "DefaultDir", name);
         Assert.Contains(MsiProblems(msi), p => p.Contains("not in Program Files", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFolderWithAPublicIdIsAProblemBecauseTheCommandLineCouldMoveIt()
+    {
+        // #134: INSTALLFOLDER=D:\Apps on msiexec's command line would put the helper the removal runs as the system in a folder others may change
+        Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("public id", StringComparison.Ordinal));
+        FakeMsi open = FakeMsi.Real().Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "ProgramFiles64Folder"), ("DefaultDir", "PuddleJumper"));
+        Assert.Contains(MsiProblems(open), p => p.Contains("folder INSTALLFOLDER has a public id", StringComparison.Ordinal));
+        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(package, "<Directory Id=\"([^\"]+)\""))
+        {
+            Assert.True(m.Groups[1].Value.Any(char.IsLower), $"installer/Package.wxs: the folder {m.Groups[1].Value} has a public id");
+        }
     }
 
     [Fact]
     public void AFileOutsideCurrentOrALayoutFileMissingFromItOrSymbolsAreAProblem()
     {
-        FakeMsi stray = FakeMsi.Real().Add("Component", ("Component", "top"), ("Directory_", "INSTALLFOLDER")).Add("File", ("File", "top"), ("Component_", "top"), ("FileName", "Update.exe"));
+        FakeMsi stray = FakeMsi.Real().Add("Component", ("Component", "top"), ("Directory_", "InstallFolder")).Add("File", ("File", "top"), ("Component_", "top"), ("FileName", "Update.exe"));
         List<string> problems = MsiProblems(stray);
         Assert.Contains(problems, p => p.Contains(@"Update.exe outside current\", StringComparison.Ordinal));
         Assert.Contains(problems, p => p.Contains("installs Update.exe", StringComparison.Ordinal));

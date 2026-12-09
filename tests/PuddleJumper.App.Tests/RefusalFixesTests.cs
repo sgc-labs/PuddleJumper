@@ -97,7 +97,7 @@ public sealed class RefusalFixesTests : IDisposable
     {
         // installer\Package.wxs: Program Files\PuddleJumper\current, and the Start menu entry runs the app there (no launcher of an installer's own)
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
-        Assert.Contains($"<Directory Id=\"INSTALLFOLDER\" Name=\"{RefusalFixes.InstallFolderName}\">", package, StringComparison.Ordinal);
+        Assert.Contains($"<Directory Id=\"InstallFolder\" Name=\"{RefusalFixes.InstallFolderName}\">", package, StringComparison.Ordinal);
         Assert.Contains("<Directory Id=\"CurrentFolder\" Name=\"current\">", package, StringComparison.Ordinal);
         Assert.Contains("Target=\"[CurrentFolder]PuddleJumper.App.exe\"", package, StringComparison.Ordinal);
         Assert.Equal(RefusalFixes.InstalledApp, Path.Combine("current", "PuddleJumper.App.exe"));

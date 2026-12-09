@@ -24,7 +24,7 @@ public sealed record Inspection(IReadOnlyList<string> Report, IReadOnlyList<stri
 /// </summary>
 public static class ReleaseInspector
 {
-    private const string Current = "current", RootDirectory = "INSTALLFOLDER";
+    private const string Current = "current", RootDirectory = "InstallFolder";
     private static readonly XNamespace Burn = "http://wixtoolset.org/schemas/v4/2008/Burn";
 
     /// <summary>The folder, inside what <c>wix burn extract</c> writes, that holds Burn's manifest and the setup window (its <c>-oba</c>).</summary>
@@ -300,6 +300,14 @@ public static class ReleaseInspector
         (string Parent, string Name) install = directories.TryGetValue(RootDirectory, out var d) ? d : (string.Empty, string.Empty);
         report.Add($"Where it installs: [{install.Parent}]{install.Name}  (C:\\Program Files\\{install.Name} on a 64-bit PC)");
         Expect(install.Parent == "ProgramFiles64Folder" && install.Name == PackFacts.FolderName, $"The MSI installs in [{install.Parent}]{install.Name}, not in Program Files\\{PackFacts.FolderName}.", problems);
+
+        // A folder whose id has no small letter is a public property, which whoever runs msiexec may set on its command line; a private one "cannot be
+        // overridden at a command line" (Microsoft Learn, "Private Properties"). A public install folder could be one others can change, and the removal runs
+        // the helper in it as the system (#134). TARGETDIR is Windows Installer's own root.
+        foreach (string open in directories.Keys.Where(id => id != "TARGETDIR" && !id.Any(char.IsLower)).Order(StringComparer.Ordinal))
+        {
+            problems.Add($"The MSI's folder {open} has a public id: it can be moved from the command line.");
+        }
 
         IReadOnlyList<string> files = FilePaths(msi);
         report.Add($"Where the files go (under the install folder): {files.Count} files, all in {Current}\\");
