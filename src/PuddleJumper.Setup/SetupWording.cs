@@ -80,6 +80,7 @@ internal static class SetupWording
             [SetupJob.Remove] = Page("Puddle Jumper was not removed", "It is still on this PC.", more: [Retry]),
         },
         Cancelled = Page("Nothing was changed"),
+        WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed."),
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore]),

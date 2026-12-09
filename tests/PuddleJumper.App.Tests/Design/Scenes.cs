@@ -67,13 +67,24 @@ internal static class Scenes
         Grid sheet = new() { Background = new SolidColorBrush(Backdrop(mode)), UseLayoutRounding = true };
         root.Margin = new Thickness(margin);
         _ = sheet.Children.Add(root);
-        sheet.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        sheet.Arrange(new Rect(sheet.DesiredSize));
-        sheet.UpdateLayout();
-        RenderTargetBitmap bitmap = new((int)Math.Ceiling(sheet.ActualWidth * scale), (int)Math.Ceiling(sheet.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
-        bitmap.Render(sheet);
-        bitmap.Freeze();
-        return bitmap;
+        // drawn in a window, off the screen, so its controls are loaded as in an app: a control the window never loads keeps its template's resting values
+        // (a switch that is on kept its track clear: the template's Opacity="0" outranks the on state set while the template was built, BrandMotion.Go)
+        Window holder = new() { Content = sheet, SizeToContent = SizeToContent.WidthAndHeight, WindowStyle = WindowStyle.None, ShowInTaskbar = false, ShowActivated = false, Left = -32000, Top = -32000 };
+        try
+        {
+            holder.Show();
+            holder.Dispatcher.Invoke(() => { }, System.Windows.Threading.DispatcherPriority.Loaded);   // Loaded is raised at this priority
+            sheet.UpdateLayout();
+            RenderTargetBitmap bitmap = new((int)Math.Ceiling(sheet.ActualWidth * scale), (int)Math.Ceiling(sheet.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+            bitmap.Render(sheet);
+            bitmap.Freeze();
+            return bitmap;
+        }
+        finally
+        {
+            holder.Content = null;
+            holder.Close();
+        }
     }
 
     /// <summary>Writes a picture as a PNG.</summary>

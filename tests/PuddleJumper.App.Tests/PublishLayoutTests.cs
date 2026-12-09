@@ -269,6 +269,54 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.True(refersToWindowsBase.Length == 0, "the helper could load WindowsBase.dll through: " + string.Join(", ", refersToWindowsBase));
     }
 
+    /// <summary>
+    /// What the helper can reach binds from the folder as its runtime binds it (#130): every library, from the helper's own code down, is in the folder at the
+    /// version asked for or later, and loads there. Then System.Management, the helper's way into Windows' management data and the one library that reaches into
+    /// System.CodeDom, runs from the folder: its CodeDom types resolve, and a query of Windows gives one answer.
+    /// </summary>
+    [Fact]
+    public void EveryLibraryTheHelperReachesLoadsFromTheFolderAndSystemManagementRunsThere()
+    {
+        string layout = fixture.Shipped;
+        FolderOnly context = new(layout);
+        Queue<System.Reflection.AssemblyName> next = new([new System.Reflection.AssemblyName("PuddleJumper.Elevated")]);
+        HashSet<string> seen = new(StringComparer.OrdinalIgnoreCase);
+        List<string> problems = [];
+        while (next.TryDequeue(out System.Reflection.AssemblyName? wanted))
+        {
+            string name = wanted.Name!;
+            if (!seen.Add(name) || name == "System.Private.CoreLib") { continue; }   // the runtime's own core, never a file a program brings
+            if (!File.Exists(Path.Combine(layout, name + ".dll"))) { problems.Add(name + " is not in the folder"); continue; }
+            System.Reflection.Assembly loaded = context.LoadFromAssemblyName(wanted);
+            if (wanted.Version is { } asked && loaded.GetName().Version < asked) { problems.Add($"{name} is {loaded.GetName().Version}, {asked} was asked for"); }
+            foreach (System.Reflection.AssemblyName reference in loaded.GetReferencedAssemblies()) { next.Enqueue(reference); }
+        }
+        Assert.True(problems.Count == 0, "the helper cannot bind: " + string.Join("; ", problems));
+        Assert.Contains("System.Management", seen);
+        Assert.Contains("System.CodeDom", seen);
+
+        System.Reflection.Assembly management = context.LoadFromAssemblyName(new System.Reflection.AssemblyName("System.Management"));
+        Assert.Equal(layout, Path.GetDirectoryName(management.Location), StringComparer.OrdinalIgnoreCase);
+        _ = management.GetTypes();   // every type's base and interfaces resolve
+        Type managementClass = management.GetType("System.Management.ManagementClass", throwOnError: true)!;
+        Type code = managementClass.GetMethods().First(m => m.Name == "GetStronglyTypedClassCode" && m.ReturnType.Name == "CodeTypeDeclaration").ReturnType;
+        Assert.Equal(Path.Combine(layout, "System.CodeDom.dll"), code.Assembly.Location, StringComparer.OrdinalIgnoreCase);
+        Type searcher = management.GetType("System.Management.ManagementObjectSearcher", throwOnError: true)!;
+        using IDisposable query = (IDisposable)Activator.CreateInstance(searcher, "SELECT Caption FROM Win32_OperatingSystem")!;
+        object answers = searcher.GetMethod("Get", Type.EmptyTypes)!.Invoke(query, null)!;
+        Assert.Equal(1, (int)answers.GetType().GetProperty("Count")!.GetValue(answers)!);
+    }
+
+    // loads only from the published folder; the runtime's own core is the one exception, as it is for any program
+    private sealed class FolderOnly(string folder) : System.Runtime.Loader.AssemblyLoadContext("the helper's folder")
+    {
+        protected override System.Reflection.Assembly? Load(System.Reflection.AssemblyName assemblyName)
+        {
+            string file = Path.Combine(folder, assemblyName.Name + ".dll");
+            return assemblyName.Name != "System.Private.CoreLib" && File.Exists(file) ? LoadFromAssemblyPath(file) : null;
+        }
+    }
+
     private static HashSet<string> References(string file)
     {
         using FileStream stream = File.OpenRead(file);

@@ -66,7 +66,8 @@ the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES
 
 ### System.Management and System.CodeDom
 
-- **Version:** 11.0.0 (both), from NuGet; they are packed into `PuddleJumper.App.exe` and `PuddleJumper.Elevated.Helper.exe`. Used to read and change this PC's own
+- **Version:** 11.0.0 (both), from NuGet; they are installed as `System.Management.dll` and `System.CodeDom.dll` beside `PuddleJumper.App.exe` and
+  `PuddleJumper.Elevated.Helper.exe`, which both use them. Used to read and change this PC's own
   speed limits (Windows QoS policies) through Windows' management interface.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors (the packages say © Microsoft Corporation)
 - **Licence:** MIT, the same text as the .NET runtime above (both are built from dotnet/runtime).

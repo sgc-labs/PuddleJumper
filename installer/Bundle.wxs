@@ -9,8 +9,9 @@
           IconSourceFile="$(var.Icon)" DisableModify="yes" AboutUrl="https://github.com/sgc-labs/PuddleJumper"
           HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="Copyright (C) 2026 SGC Labs contributors">
     <BootstrapperApplication SourceFile="$(var.Setup)\PuddleJumper.Setup.exe">
-      <!-- every file published beside the setup program goes with it: the WPF native files, the mixed-code ones (sgc-shared#43) and WiX's API library,
-           which stays a file of its own (the GPLv3 section 7 permission, #109) -->
+      <!-- every file published beside the setup window goes with it: its .config (it asks Windows for .NET Framework 4.8, #130), the family's two
+           libraries, and WiX's API library and mbanative.dll, which stay files of their own (the GPLv3 section 7 permission, #109). PjPack checks the
+           list (ReleaseInspector.InspectWindow) -->
       <Payloads Include="$(var.Setup)\*">
         <Exclude Files="$(var.Setup)\PuddleJumper.Setup.exe" />
       </Payloads>

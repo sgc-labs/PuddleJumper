@@ -3,7 +3,7 @@
   <!-- Puddle Jumper's setup program (#109): the window inside the setup .exe (installer\Bundle.wxs), the family's setup window (sgc-shared's Sgc.Setup) with
        Puddle Jumper's name, mark and words. Burn, WiX's engine, starts it; it never runs on its own. It links WixToolset.BootstrapperApplicationApi (MS-RL), so
        every source file compiled into it carries the GPLv3 section 7 permission (PjSetupLicenceTests). -->
-  <!-- Built twice from one source (#130, sgc-labs/sgc-shared#60). The setup program ships the .NET Framework 4.8 build, which Windows 10 2004 and later and
+  <!-- Built twice from one source (#130, sgc-labs/sgc-shared#60). The setup program ships the .NET Framework 4.8 build, which Windows 10 1903 and later and
        Windows 11 have built in, so the setup program carries no .NET of its own: a 64-bit program (WiX's 64-bit mbanative.dll beside it), framework-dependent
        on the Windows-installed .NET Framework. The .NET 11 build is what the tests (PuddleJumper.App.Tests) run against. -->
   <PropertyGroup>
@@ -25,6 +25,13 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <SelfContained>false</SelfContained>
+  </PropertyGroup>
+
+  <!-- the two of Release.Publish.props' rules that a 4.8 publish takes too: no symbols of a library beside it, and no language folders but English's
+       (PjPack checks the files: ReleaseInspector.InspectWindowRuntime) -->
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net48' And '$(ReleasePublish)' == 'true'">
+    <CopyOutputSymbolsToPublishDirectory>false</CopyOutputSymbolsToPublishDirectory>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">

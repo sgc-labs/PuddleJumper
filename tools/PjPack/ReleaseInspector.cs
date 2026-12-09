@@ -179,7 +179,7 @@ public static class ReleaseInspector
         string[] codes = [.. package.Elements(Burn + "RelatedPackage").Select(r => A(r, "Id")).Distinct(StringComparer.OrdinalIgnoreCase)];
         report.Add($"It installs one MSI, for {A(package, "Scope")}, cached {A(package, "Cache")}, kept out of the Apps list: {(hidden == "1" ? "yes" : "no")}, its upgrade code {string.Join(", ", codes)}");
         Expect(A(package, "Scope") == "perMachine", "The MSI inside is not for everyone on the PC.", problems);
-        Expect(A(package, "Cache") == "remove", $"The setup program keeps a copy of the MSI (Cache is '{A(package, "Cache")}', not remove): 96 MB left in ProgramData for nothing.", problems);
+        Expect(A(package, "Cache") == "remove", $"The setup program keeps a copy of the MSI (Cache is '{A(package, "Cache")}', not remove): the whole MSI left in ProgramData for nothing.", problems);
         Expect(A(package, "Permanent") != "yes", "The MSI inside is permanent: removing Puddle Jumper would leave it installed.", problems);
         Expect(hidden == "1", "The MSI would show its own entry in the Apps list beside the setup program's (ARPSYSTEMCOMPONENT is not 1): two entries, and removing one leaves the other.", problems);
         Expect(codes is [{ } code] && string.Equals(code, PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase), $"The MSI inside is not known by the upgrade code {PackFacts.MsiUpgradeCode} alone.", problems);
@@ -202,7 +202,42 @@ public static class ReleaseInspector
         Expect(PackPlan.HasOurVersionInfo(window), $"{PackFacts.SetupWindow} has no version information of ours.", problems);
         Expect(PackPlan.FileVersionOf(window) is { } built && PackPlan.BuiltAs(built, version), $"{PackFacts.SetupWindow} was built as '{PackPlan.FileVersionOf(window)}', not {version}.", problems);
         foreach (string pdb in Directory.EnumerateFiles(folder, "*.pdb", SearchOption.AllDirectories)) { problems.Add($"The setup program carries {Path.GetFileName(pdb)}."); }
+        InspectWindowRuntime(folder, problems);
         report.Add($"{PackFacts.SetupWindow}: version {PackPlan.FileVersionOf(window)}, {Directory.EnumerateFiles(folder).Count()} files beside it in the setup program");
+    }
+
+    /// <summary>The files the setup window runs with: itself and exactly these, and no .NET of its own (#130).</summary>
+    public static readonly string[] SetupWindowFiles =
+        [PackFacts.SetupWindow, PackFacts.SetupWindow + ".config", "Sgc.Setup.dll", "Sgc.Shell.dll", "WixToolset.BootstrapperApplicationApi.dll", "mbanative.dll"];
+
+    /// <summary>What Burn itself puts beside the setup window when it runs it (and <c>wix burn extract</c> reads back): its manifest, the window's data and the bundle's icon.</summary>
+    public static readonly string[] BurnFiles = ["manifest.xml", "BootstrapperApplicationData.xml", "BootstrapperExtensionData.xml", "WixBundle.ico"];
+
+    /// <summary>
+    /// The setup window runs on the .NET Framework 4.8 Windows has, and nothing else (#130, sgc-labs/sgc-shared#60): it is built for 4.8; its .config asks Windows for
+    /// 4.8, so a PC with an older 4.x is told to install 4.8 rather than run it on that one; its manifest names Windows 10 and per-monitor DPI, which on 4.8 decide
+    /// that Windows tells it its real version (the title bar's colour) and draws it sharp; and it carries the files it needs and no other.
+    /// </summary>
+    public static void InspectWindowRuntime(string folder, List<string> problems)
+    {
+        ArgumentNullException.ThrowIfNull(problems);
+        string[] files = [.. Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories).Select(f => Path.GetRelativePath(folder, f)).Order(StringComparer.OrdinalIgnoreCase)];
+        string[] missing = [.. SetupWindowFiles.Except(files, StringComparer.OrdinalIgnoreCase)];
+        string[] extra = [.. files.Except(SetupWindowFiles, StringComparer.OrdinalIgnoreCase).Except(BurnFiles, StringComparer.OrdinalIgnoreCase)];
+        Expect(missing.Length == 0, $"The setup window is missing {string.Join(", ", missing)}.", problems);
+        Expect(extra.Length == 0, $"The setup window carries files it does not run with: {string.Join(", ", extra)}.", problems);
+        string window = Path.Combine(folder, PackFacts.SetupWindow);
+        if (!File.Exists(window)) { return; }
+        string framework = PackPlan.TargetFrameworkOf(window);
+        Expect(framework == ".NETFramework,Version=v4.8", $"{PackFacts.SetupWindow} is built for '{framework}', not .NET Framework 4.8.", problems);
+        string config = Path.Combine(folder, PackFacts.SetupWindow + ".config");
+        XElement? runtime = File.Exists(config) ? XDocument.Load(config).Root?.Element("startup")?.Element("supportedRuntime") : null;
+        Expect(runtime is not null && (string?)runtime.Attribute("version") == "v4.0" && (string?)runtime.Attribute("sku") == ".NETFramework,Version=v4.8",
+            $"{PackFacts.SetupWindow}.config does not ask Windows for .NET Framework 4.8 (supportedRuntime v4.0, sku .NETFramework,Version=v4.8).", problems);
+        string manifest = PackPlan.ManifestOf(window);   // the program's own manifest resource, not any text the file happens to hold
+        Expect(manifest.Contains("{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}", StringComparison.OrdinalIgnoreCase),
+            $"{PackFacts.SetupWindow}'s manifest does not name Windows 10: on 4.8 Windows would tell it it runs on Windows 8, and its title bar would stay light.", problems);
+        Expect(manifest.Contains("PerMonitorV2", StringComparison.Ordinal), $"{PackFacts.SetupWindow}'s manifest does not ask for per-monitor DPI: Windows would stretch it blurred.", problems);
     }
 
     /// <summary>The MSI's tables: who it is, where it puts the app, what it runs and what it changes on the PC.</summary>

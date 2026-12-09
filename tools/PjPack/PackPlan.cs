@@ -254,6 +254,65 @@ public static partial class PackPlan
     /// <summary>A program's product version, or null.</summary>
     public static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
 
+    /// <summary>The framework a .NET program was built for (its TargetFrameworkAttribute, such as <c>.NETFramework,Version=v4.8</c>), or empty.</summary>
+    public static string TargetFrameworkOf(string path)
+    {
+        using FileStream file = File.OpenRead(path);
+        using System.Reflection.PortableExecutable.PEReader pe = new(file);
+        if (!pe.HasMetadata) { return string.Empty; }
+        System.Reflection.Metadata.MetadataReader md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+        foreach (System.Reflection.Metadata.CustomAttributeHandle h in md.GetAssemblyDefinition().GetCustomAttributes())
+        {
+            System.Reflection.Metadata.CustomAttribute a = md.GetCustomAttribute(h);
+            if (a.Constructor.Kind != System.Reflection.Metadata.HandleKind.MemberReference) { continue; }
+            System.Reflection.Metadata.MemberReference ctor = md.GetMemberReference((System.Reflection.Metadata.MemberReferenceHandle)a.Constructor);
+            if (ctor.Parent.Kind != System.Reflection.Metadata.HandleKind.TypeReference) { continue; }
+            System.Reflection.Metadata.TypeReference type = md.GetTypeReference((System.Reflection.Metadata.TypeReferenceHandle)ctor.Parent);
+            if (md.GetString(type.Name) != "TargetFrameworkAttribute") { continue; }
+            System.Reflection.Metadata.BlobReader blob = md.GetBlobReader(a.Value);
+            _ = blob.ReadUInt16();   // the prolog, 0x0001
+            return blob.ReadSerializedString() ?? string.Empty;
+        }
+        return string.Empty;
+    }
+
+    /// <summary>
+    /// A program's Windows manifest (its first RT_MANIFEST resource, type 24) as text, or empty when it has none. Read from the program's resource table as
+    /// Microsoft Learn's "PE Format" lays it out (The .rsrc Section): three levels of directories (type, name, language), each a 16-byte header whose counts of
+    /// named and numbered entries are at 12 and 14, followed by 8-byte entries (a name or number, then an offset into the table whose top bit marks a directory),
+    /// and at the bottom a data entry giving the manifest's address and size.
+    /// </summary>
+    public static string ManifestOf(string path)
+    {
+        const uint Directory = 0x80000000, Manifest = 24;
+        using FileStream file = File.OpenRead(path);
+        using System.Reflection.PortableExecutable.PEReader pe = new(file);
+        System.Reflection.PortableExecutable.DirectoryEntry table = pe.PEHeaders.PEHeader?.ResourceTableDirectory ?? default;
+        if (table.Size == 0) { return string.Empty; }
+        byte[] rsrc = [.. pe.GetSectionData(table.RelativeVirtualAddress).GetContent()];
+        uint U32(uint at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(rsrc.AsSpan((int)at, 4));
+        int U16(uint at) => System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(rsrc.AsSpan((int)at, 2));
+        // the entry for this number in a directory, or its first entry; null when the table is shorter than it says
+        uint? Entry(uint directory, uint? number)
+        {
+            if ((long)directory + 16 > rsrc.Length) { return null; }
+            int count = U16(directory + 12) + U16(directory + 14);
+            for (uint i = 0; i < count; i++)
+            {
+                uint entry = directory + 16 + (8 * i);
+                if ((long)entry + 8 > rsrc.Length) { return null; }
+                if (number is null || U32(entry) == number) { return U32(entry + 4); }
+            }
+            return null;
+        }
+        if (Entry(0, Manifest) is not { } type || (type & Directory) == 0) { return string.Empty; }
+        if (Entry(type & ~Directory, null) is not { } name || (name & Directory) == 0) { return string.Empty; }
+        if (Entry(name & ~Directory, null) is not { } language || (language & Directory) != 0 || (long)language + 8 > rsrc.Length) { return string.Empty; }
+        int address = (int)U32(language), size = (int)U32(language + 4);
+        System.Reflection.PortableExecutable.PEMemoryBlock data = pe.GetSectionData(address);
+        return size <= 0 || size > data.Length ? string.Empty : System.Text.Encoding.UTF8.GetString([.. data.GetContent(0, size)]);
+    }
+
     /// <summary>Whether a shipped program says who made it, what it is and its version, as Properties and Task Manager show them (#99).</summary>
     public static bool HasOurVersionInfo(string path)
     {

@@ -113,8 +113,18 @@ public sealed partial class PjSetupWordingTests
         string project = File.ReadAllText(Repo.File("src/PuddleJumper.Setup/PuddleJumper.Setup.csproj"));
         List<string> files = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.Setup"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal))];
-        foreach (Match m in Linked().Matches(project)) { files.Add(Path.GetFullPath(Path.Combine(Repo.File("src/PuddleJumper.Setup"), m.Groups[1].Value))); }
+        foreach (Match m in Linked().Matches(project))
+        {
+            // a file of the library's is named from $(SgcRoot), the library's own folder (Directory.Build.props)
+            const string FromLibrary = "$(SgcRoot)";
+            string named = m.Groups[1].Value;
+            files.Add(named.StartsWith(FromLibrary, StringComparison.Ordinal)
+                ? Path.GetFullPath(Repo.LibraryFile(named[FromLibrary.Length..]))
+                : Path.GetFullPath(Path.Combine(Repo.File("src/PuddleJumper.Setup"), named)));
+        }
         Assert.Contains(files, f => f.EndsWith("PuddleJumperMark.cs", StringComparison.Ordinal));
+        Assert.Contains(files, f => f.EndsWith("Net48.cs", StringComparison.Ordinal));   // the 4.8 build's stand-ins (#130)
+        Assert.All(files, f => Assert.True(File.Exists(f), f));
         foreach (string f in files)
         {
             Assert.True(File.ReadAllText(f).Contains(Permission, StringComparison.Ordinal), $"{f} is compiled into the setup program and lacks the section 7 permission");

@@ -584,10 +584,76 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Directory.CreateDirectory(ba);
         Directory.CreateDirectory(container);
         manifest.Save(Path.Combine(ba, "manifest.xml"));
-        if (window) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(ba, PackFacts.SetupWindow)); }
+        if (window) { CopyRealWindow(ba); }
         if (msi) { File.WriteAllText(Path.Combine(container, PackFacts.MsiName(version)), "an MSI"); }
         return null;
     };
+
+    /// <summary>The setup window as the build made it for .NET Framework 4.8, with the files it runs with (ReleaseInspector.SetupWindowFiles).</summary>
+    private static void CopyRealWindow(string into)
+    {
+        string[] builds = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.Setup/bin"), PackFacts.SetupWindow, SearchOption.AllDirectories)
+            .Where(f => f.Contains(Path.DirectorySeparatorChar + "net48" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+            .OrderByDescending(File.GetLastWriteTimeUtc)];
+        Assert.True(builds.Length > 0, "no .NET Framework 4.8 build of the setup window: build the solution first");
+        string from = Path.GetDirectoryName(builds[0])!;
+        Directory.CreateDirectory(into);
+        foreach (string file in ReleaseInspector.SetupWindowFiles) { File.Copy(Path.Combine(from, file), Path.Combine(into, file), overwrite: true); }
+    }
+
+    /// <summary>
+    /// The setup window runs on the .NET Framework 4.8 Windows has (#130): the real 4.8 build with its files and Burn's has no problem, and each way it could be
+    /// wrong is one: a file missing, a file it does not run with (a copy of .NET), a .config that does not ask for 4.8, a build for .NET 11, a manifest that does
+    /// not name Windows 10.
+    /// </summary>
+    [Fact]
+    public void TheSetupWindowIsTheFourEightBuildWithItsFilesItsConfigAndItsManifest()
+    {
+        string folder = Path.Combine(_scratch, "window");
+        List<string> Check()
+        {
+            List<string> problems = [];
+            ReleaseInspector.InspectWindowRuntime(folder, problems);
+            return problems;
+        }
+        void Fresh()
+        {
+            if (Directory.Exists(folder)) { Directory.Delete(folder, recursive: true); }
+            CopyRealWindow(folder);
+            foreach (string burn in ReleaseInspector.BurnFiles) { File.WriteAllText(Path.Combine(folder, burn), "Burn's"); }
+        }
+
+        Fresh();
+        Assert.Empty(Check());
+        string manifest = PackPlan.ManifestOf(Path.Combine(folder, PackFacts.SetupWindow));
+        Assert.StartsWith("<?xml", manifest.TrimStart('﻿'), StringComparison.Ordinal);   // the manifest itself, whole
+        Assert.EndsWith("</assembly>", manifest.TrimEnd('\0', '\r', '\n', ' '), StringComparison.Ordinal);
+
+        File.Delete(Path.Combine(folder, "mbanative.dll"));
+        Assert.Contains(Check(), p => p.Contains("is missing mbanative.dll", StringComparison.Ordinal));
+
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, "System.Runtime.dll"), "a copy of .NET");
+        Assert.Contains(Check(), p => p.Contains("does not run with: System.Runtime.dll", StringComparison.Ordinal));
+
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+            "<configuration><startup><supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.7.2\" /></startup></configuration>");
+        Assert.Contains(Check(), p => p.Contains("does not ask Windows for .NET Framework 4.8", StringComparison.Ordinal));
+
+        Fresh();
+        File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);
+        Assert.Contains(Check(), p => p.Contains("is built for '.NETCoreApp", StringComparison.Ordinal));
+
+        // a 4.8 build without the window's manifest: the family's setup library in the window's place, 4.8 and with no manifest of its own
+        Fresh();
+        File.Copy(Path.Combine(folder, "Sgc.Setup.dll"), Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);
+        Assert.Equal(string.Empty, PackPlan.ManifestOf(Path.Combine(folder, PackFacts.SetupWindow)));
+        List<string> bare = Check();
+        Assert.DoesNotContain(bare, p => p.Contains("is built for", StringComparison.Ordinal));
+        Assert.Contains(bare, p => p.Contains("manifest does not name Windows 10", StringComparison.Ordinal));
+        Assert.Contains(bare, p => p.Contains("manifest does not ask for per-monitor DPI", StringComparison.Ordinal));
+    }
 
     [Fact]
     public void AReleaseOfTheOneSetupProgramAsWixMakesItHasNoProblemAndLetsGoOfTheMsi()
