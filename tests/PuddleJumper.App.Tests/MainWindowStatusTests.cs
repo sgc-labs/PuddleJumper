@@ -58,9 +58,11 @@ public sealed class MainWindowStatusTests
         w.Apply(Reading(ProxyState.Error), Taken);   // a state with something to explain
         Looks.Settle(w);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
+        // the control stretches so its text can open full width without moving it (sgc-labs/sgc-shared#62); its header, what a person sees and clicks, is centred
+        FrameworkElement header = (FrameworkElement)w.ALearn.Template.FindName("AHeader", w.ALearn);
         double Centre(FrameworkElement e) => e.TranslatePoint(new System.Windows.Point(e.ActualWidth / 2, 0), w).X;
-        Assert.InRange(Centre(w.ALearn) - Centre(w.AHero), -1, 1);
-        Assert.True(w.ALearn.ActualWidth < w.AHero.ActualWidth, "Learn more is as wide as its header, not stretched across the window");
+        Assert.InRange(Centre(header) - Centre(w.AHero), -1, 1);
+        Assert.True(header.ActualWidth < w.AHero.ActualWidth, "Learn more's header is as wide as its words, not stretched across the window");
         w.Close();
     });
 
