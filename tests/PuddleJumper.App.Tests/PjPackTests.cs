@@ -406,7 +406,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains($"UpgradeCode=\"{PackFacts.MsiUpgradeCode}\"", package, StringComparison.Ordinal);
         Assert.Contains($"UpgradeCode=\"{PackFacts.BundleUpgradeCode}\"", bundle, StringComparison.Ordinal);
         Assert.Equal(PackFacts.BundleUpgradeCode, PuddleJumper.App.AppUninstall.BundleUpgradeCode);   // the app's own removal finds the setup by it
-        Assert.Contains($"<Upgrade Code=\"{PackFacts.BetaUpgradeCode}\">", package, StringComparison.Ordinal);   // the MSI replaces the beta (docs\decisions.md, 10 Dec 2026)
+        Assert.Contains($"<Upgrade Id=\"{PackFacts.BetaUpgradeCode}\">", package, StringComparison.Ordinal);   // the MSI replaces the beta (docs\decisions.md, 10 Dec 2026)
         Assert.DoesNotContain(PackFacts.BetaUpgradeCode, bundle, StringComparison.OrdinalIgnoreCase);   // the setup program is never related to the beta's
         Assert.Contains(PackFacts.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
         Assert.Contains($"\"{UninstallRemoval.ActionTarget}\"", package, StringComparison.Ordinal);

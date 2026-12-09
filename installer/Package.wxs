@@ -13,7 +13,7 @@
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Puddle Jumper is already installed." />
     <!-- the 0.8.0 beta, under Velopack's upgrade code: every version of it is removed the same way, in the same transaction, as its own removal for an upgrade
          (UPGRADINGPRODUCTCODE set, so its sharing and settings stay; docs/decisions.md, 10 Dec 2026; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
-    <Upgrade Code="{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}">
+    <Upgrade Id="{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}">
       <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" Property="PJBETAFOUND" />
     </Upgrade>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
