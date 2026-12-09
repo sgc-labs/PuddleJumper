@@ -1,0 +1,22 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <!-- Puddle Jumper's setup .exe (#109): Bundle.wxs, around the MSI, with the setup program. Built by tools\PjPack (pack) after the MSI:
+         dotnet build installer\PuddleJumper.Bundle.wixproj -c Release -p:PjVersion=0.9.0 -p:PjMsi=<the MSI> -p:PjSetup=<setup program's publish folder> -->
+  <PropertyGroup>
+    <AcceptEula>wix7</AcceptEula>
+    <OutputType>Bundle</OutputType>
+    <OutputName>PuddleJumperSetup-$(PjVersion)</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>Version=$(PjVersion);Msi=$(PjMsi);Setup=$(PjSetup);Icon=$(MSBuildThisFileDirectory)..\assets\logo-pj\PuddleJumper.ico</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Bundle.wxs" />
+  </ItemGroup>
+
+  <Target Name="PjNeedsItsFacts" BeforeTargets="Build">
+    <Error Condition="'$(PjVersion)' == '' Or '$(PjMsi)' == '' Or '$(PjSetup)' == ''" Text="Give -p:PjVersion, -p:PjMsi and -p:PjSetup (tools\PjPack pack does)." />
+  </Target>
+
+</Project>

@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Puddle Jumper's setup program (#109): the window inside the setup .exe (installer\Bundle.wxs), the family's setup window (sgc-shared's Sgc.Setup) with
+       Puddle Jumper's name, mark and words. Burn, WiX's engine, starts it; it never runs on its own. It links WixToolset.BootstrapperApplicationApi (MS-RL), so
+       every source file compiled into it carries the GPLv3 section 7 permission (PjSetupLicenceTests). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyTitle>Puddle Jumper setup</AssemblyTitle>
+    <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
+    <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
+    <StartupHookSupport>false</StartupHookSupport>
+    <!-- WiX v7's packages refuse to build until the Open Source Maintenance Fee EULA is accepted: the Product Owner accepted it on 9 Dec 2026 (sgc-shared's
+         src/Sgc.Setup/Sgc.Setup.csproj says more) -->
+    <AcceptEula>wix7</AcceptEula>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Setup\Sgc.Setup.csproj" />
+    <ProjectReference Include="$(SgcRoot)src\Sgc.Shell\Sgc.Shell.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- the app's own mark, the same file the app draws its band with, so the setup window's band is the app's -->
+    <Compile Include="..\PuddleJumper.App\PuddleJumperMark.cs" Link="PuddleJumperMark.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
+  </ItemGroup>
+
+  <!-- published as the app is: self-contained, one file, the native files beside it, WiX's API library a file of its own (Release.Publish.props) -->
+  <Import Project="$(SgcRoot)src\Release.Publish.props" />
+
+</Project>

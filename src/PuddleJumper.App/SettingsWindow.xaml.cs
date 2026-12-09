@@ -253,9 +253,9 @@ public partial class SettingsWindow : Window
         if (TestStartUninstall is { } fake) { return fake(plan); }
         RealPc.Counts.Reached(RealPcSeam.Uninstall);
         UninstallStart result = UninstallStart.Failed;
-        string system = Environment.SystemDirectory;
-        // the program ends only when the installer is really going; the person's words for the other results are said by the window
-        _ = App.EndWith(() => (result = AppUninstall.Start(plan, system, Process.Start)) == UninstallStart.Started);
+        string programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
+        // the program ends only when the setup is really going; the person's words for the other results are said by the window
+        _ = App.EndWith(() => (result = AppUninstall.Start(plan, programData, Process.Start)) == UninstallStart.Started);
         return result;
     };
 

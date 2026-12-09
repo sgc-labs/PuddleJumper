@@ -29,6 +29,14 @@
 !/assets/geoip/SHA256SUMS
 !/assets/geoip/NOTICE.txt
 
+# the installer's WiX sources (#109): the MSI and the setup .exe; what they build goes to installer\bin and installer\obj, never tracked
+!/installer/
+/installer/*
+!/installer/Package.wxs
+!/installer/Bundle.wxs
+!/installer/PuddleJumper.Package.wixproj
+!/installer/PuddleJumper.Bundle.wixproj
+
 !/tools/
 /tools/*
 !/tools/Update-AuditScreens.ps1

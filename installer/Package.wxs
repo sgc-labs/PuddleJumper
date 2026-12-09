@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 SGC Labs contributors
+
+     Puddle Jumper's MSI (#109), built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
+     helper and the sign-in entry already expect), a Start menu entry, and the one action that removes sharing on a complete removal. It has no window of its
+     own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md): the beta is removed first, by hand. -->
+  <Package Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}"
+           Scope="perMachine" Compressed="yes" Language="1033">
+    <!-- the older version is removed inside the install's transaction, so an update that fails puts it back (afterInstallInitialize) -->
+    <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Puddle Jumper is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="PuddleJumper">
+        <Directory Id="CurrentFolder" Name="current">
+          <Component Id="AppExe">
+            <File Id="AppExe" Source="$(var.Publish)\PuddleJumper.App.exe" KeyPath="yes" />
+          </Component>
+          <Component Id="HelperExe">
+            <File Id="HelperExe" Source="$(var.Publish)\PuddleJumper.Elevated.exe" KeyPath="yes" />
+          </Component>
+          <Files Include="$(var.Publish)\**">
+            <Exclude Files="$(var.Publish)\PuddleJumper.App.exe" />
+            <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
+          </Files>
+          <!-- the helper makes current\support (its lock) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100) -->
+          <Directory Id="SupportFolder" Name="support">
+            <Component Id="SupportCleanup" Guid="*">
+              <RemoveFile Id="SupportFiles" Name="*" On="uninstall" />
+              <RemoveFolder Id="SupportFolder" On="uninstall" />
+              <RegistryValue Root="HKLM" Key="Software\SGC Labs\PuddleJumper" Name="SupportCleanup" Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+
+    <!-- The Start menu entry, for everyone on the PC. Its key path is a registry value under HKMU, which is HKLM in this per-machine package (ALLUSERS=1):
+         what ICE43 asks of a component with a shortcut that is not advertised (Root -1), with no per-user data beside it (ICE57). The target is named by its folder,
+         not the file's key, so the shortcut need not sit in the file's component (ICE69). -->
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Component Id="StartMenuShortcut">
+        <Shortcut Id="StartMenu" Name="Puddle Jumper" Target="[CurrentFolder]PuddleJumper.App.exe" WorkingDirectory="CurrentFolder" />
+        <RegistryValue Root="HKMU" Key="Software\SGC Labs\PuddleJumper" Name="StartMenuShortcut" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </StandardDirectory>
+
+    <!-- A complete removal removes sharing too (sgc-labs/Chappaai#222): the installed helper, as the system, before the files go, never failing the removal.
+         Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
+    <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="PjRemoveSharingOnUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+  </Package>
+</Wix>

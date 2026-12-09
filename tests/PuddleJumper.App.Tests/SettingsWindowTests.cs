@@ -647,7 +647,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    private static readonly AppUninstallPlan Package = new(UninstallKind.Package, "{11111111-2222-3333-4444-555555555555}");
+    private static readonly AppUninstallPlan Package = new(UninstallKind.Package, @"C:\ProgramData\Package Cache\{11111111-2222-3333-4444-555555555555}\PuddleJumperSetup-0.9.0.exe");
 
     private static readonly AppUninstallPlan Page = new(UninstallKind.InstalledAppsPage, null);
 

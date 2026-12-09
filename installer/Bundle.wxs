@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later
+     Copyright (C) 2026 SGC Labs contributors
+
+     Puddle Jumper's setup .exe (#109, sgc-labs/sgc-shared#42): WiX's Burn engine with the family's setup window (PuddleJumper.Setup, on sgc-shared's Sgc.Setup)
+     around the MSI. The one download of a release. Its entry is the one in Windows' Apps list. -->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Bundle Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{52886EC8-B836-4757-A111-2FD85949E850}"
+          IconSourceFile="$(var.Icon)" DisableModify="yes" AboutUrl="https://github.com/sgc-labs/PuddleJumper"
+          HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="Copyright (C) 2026 SGC Labs contributors">
+    <BootstrapperApplication SourceFile="$(var.Setup)\PuddleJumper.Setup.exe">
+      <!-- every file published beside the setup program goes with it: the WPF native files, the mixed-code ones (sgc-shared#43) and WiX's API library,
+           which stays a file of its own (the GPLv3 section 7 permission, #109) -->
+      <Payloads Include="$(var.Setup)\*">
+        <Exclude Files="$(var.Setup)\PuddleJumper.Setup.exe" />
+      </Payloads>
+    </BootstrapperApplication>
+    <Chain>
+      <!-- Burn keeps no copy of the MSI once it is installed: only the setup .exe is kept, for removal from the Apps list -->
+      <MsiPackage SourceFile="$(var.Msi)" Cache="remove" />
+    </Chain>
+  </Bundle>
+</Wix>

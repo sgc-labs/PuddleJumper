@@ -3,8 +3,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Text.RegularExpressions;
+using Microsoft.Win32;
 
 namespace PuddleJumper.App;
 
@@ -18,8 +17,8 @@ internal enum UninstallKind
     InstalledAppsPage,
 }
 
-/// <summary>What the button that removes the proxy and the app will do (<paramref name="ProductCode"/> is set only for <see cref="UninstallKind.Package"/>).</summary>
-internal sealed record AppUninstallPlan(UninstallKind Kind, string? ProductCode);
+/// <summary>What the button that removes the proxy and the app will do (<paramref name="SetupPath"/>, the app's own setup program as Windows keeps it, is set only for <see cref="UninstallKind.Package"/>).</summary>
+internal sealed record AppUninstallPlan(UninstallKind Kind, string? SetupPath);
 
 /// <summary>What starting the removal of the app came to.</summary>
 internal enum UninstallStart
@@ -38,16 +37,17 @@ internal enum UninstallStart
 }
 
 /// <summary>
-/// Taking Puddle Jumper itself off the PC, after the proxy (issue sgc-labs/Chappaai#193). The app was put there by its MSI (<c>docs\packaging-puddle-jumper.md</c>),
-/// so removing it is Windows Installer's job: <c>msiexec /x</c> with the package's product code. The code is not kept anywhere the app can read
-/// by name, so it is asked of Windows Installer through the package's upgrade code (which the packing tool checks against the MSI), and only an
-/// answer of exactly one well-formed code is used. Anything else, and any copy of the app that is not the installed one, never reaches
-/// <c>msiexec</c>: it gets Windows' Installed apps page and the words for what to press.
+/// Taking Puddle Jumper itself off the PC, after the proxy (issue sgc-labs/Chappaai#193). Since 0.9.0 the app is put there by its setup program (<c>installer\Bundle.wxs</c>,
+/// #109), whose entry is the one in Windows' list of installed apps, so removing it is that program's job: the copy of it Windows keeps (WiX's Burn caches it under
+/// ProgramData's Package Cache and names it in the entry's <c>BundleCachePath</c>), asked to remove the app. Running Windows Installer on the MSI inside would leave the
+/// setup's entry behind. The entry is found by the setup's upgrade code (<c>BundleUpgradeCode</c>, the same in every version), and only an answer of exactly one
+/// program, in the Package Cache folder only administrators can change, is used. Anything else, and any copy of the app that is not the installed one, never
+/// starts a program: it gets Windows' Installed apps page and the words for what to press.
 /// </summary>
 internal static partial class AppUninstall
 {
-    /// <summary>The package's upgrade code, the same in every version of the package (read from the 0.9.0 MSI; <c>PjPack</c> fails a pack whose MSI differs).</summary>
-    internal const string UpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
+    /// <summary>The setup program's upgrade code, the same in every version (<c>installer\Bundle.wxs</c>; PjSetupWordingTests holds the two together).</summary>
+    internal const string BundleUpgradeCode = "{52886EC8-B836-4757-A111-2FD85949E850}";
 
     /// <summary>Windows' own page for removing apps (Installed apps on Windows 11, Apps and features on Windows 10).</summary>
     internal const string InstalledAppsAddress = "ms-settings:appsfeatures";
@@ -67,33 +67,47 @@ internal static partial class AppUninstall
     /// <summary>What the person is told when nothing could be started.</summary>
     internal const string CouldNotStart = "Sharing is removed, but Puddle Jumper could not start removing itself. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
 
-    [GeneratedRegex(@"^\{[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}\}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex CodeShape();
-
-    /// <summary>True for a product code as Windows writes it: braces round a 36-character GUID, nothing else.</summary>
-    internal static bool IsProductCode(string? text) => text is not null && CodeShape().IsMatch(text);
-
     /// <summary>
     /// What the button would do for this copy of the app, or null when there is no button because this is not the installed copy (an unzipped
     /// download or a build folder has nothing to uninstall).
     /// </summary>
     internal static AppUninstallPlan? PlanForThisCopy() =>
-        Plan(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), WindowsProducts.Related);
+        Plan(AppContext.BaseDirectory, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), SetupRegistrations.CachedSetups,
+            Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), File.Exists);
 
-    /// <summary>The plan for a copy running from <paramref name="appDir"/>; <paramref name="related"/> gives the codes of the installed packages with an upgrade code.</summary>
-    internal static AppUninstallPlan? Plan(string appDir, string programFiles, Func<string, IReadOnlyList<string>> related)
+    /// <summary>
+    /// The plan for a copy running from <paramref name="appDir"/>; <paramref name="cachedSetups"/> gives the setup programs Windows keeps for the entries with an upgrade code,
+    /// <paramref name="programData"/> is the ProgramData folder and <paramref name="exists"/> says whether a file is there.
+    /// </summary>
+    internal static AppUninstallPlan? Plan(string appDir, string programFiles, Func<string, IReadOnlyList<string>> cachedSetups, string programData, Func<string, bool> exists)
     {
-        ArgumentNullException.ThrowIfNull(related);
+        ArgumentNullException.ThrowIfNull(cachedSetups);
+        ArgumentNullException.ThrowIfNull(exists);
         if (!IsInstalledCopy(appDir, programFiles)) { return null; }
-        IReadOnlyList<string> codes;
-        try { codes = related(UpgradeCode); }
-        catch (Exception e) when (e is Win32Exception or DllNotFoundException or EntryPointNotFoundException or ArgumentException or InvalidOperationException)
+        IReadOnlyList<string> setups;
+        try { setups = cachedSetups(BundleUpgradeCode); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException or System.Security.SecurityException or ArgumentException or InvalidOperationException)
         {
-            return new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // not "no such package": Windows could not be asked
+            return new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // not "no such program": Windows could not be asked
         }
-        return codes is [{ } only] && IsProductCode(only)
+        return setups is [{ } only] && IsCachedSetup(only, programData) && exists(only)
             ? new AppUninstallPlan(UninstallKind.Package, only)
             : new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // none, several or a strange answer: nothing is guessed at
+    }
+
+    /// <summary>
+    /// True for a program in Burn's Package Cache (<c>ProgramData\Package Cache\&lt;entry&gt;\&lt;name&gt;.exe</c>), a folder only administrators can change: the one
+    /// place a setup program the app starts with Windows' permission question may be.
+    /// </summary>
+    internal static bool IsCachedSetup(string? path, string programData)
+    {
+        if (string.IsNullOrEmpty(path) || string.IsNullOrEmpty(programData) || !Path.IsPathFullyQualified(path) || !Path.IsPathFullyQualified(programData)) { return false; }
+        if (path.IndexOfAny(['"', '\0']) >= 0 || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { return false; }
+        string full = Path.GetFullPath(path);
+        if (!string.Equals(full, path, StringComparison.OrdinalIgnoreCase)) { return false; }   // no ".." and no short names: the path is what it says
+        string cache = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(programData, "Package Cache"))) + Path.DirectorySeparatorChar;
+        if (!full.StartsWith(cache, StringComparison.OrdinalIgnoreCase)) { return false; }
+        return full[cache.Length..].Split(Path.DirectorySeparatorChar) is [{ Length: > 0 }, { Length: > 4 }];   // one entry folder, then the program
     }
 
     /// <summary>True when <paramref name="appDir"/> is the folder the installer puts the app in (<c>Program Files\PuddleJumper\current</c>).</summary>
@@ -104,35 +118,32 @@ internal static partial class AppUninstall
         return string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(appDir)), Path.TrimEndingDirectorySeparator(Path.GetFullPath(installed)), StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>What starts the removal of a package: Windows' installer program, by its full path, asked to remove that one package, with Windows' permission question.</summary>
-    internal static ProcessStartInfo PackageRemoval(string productCode, string systemDirectory)
+    /// <summary>What starts the removal: the setup program Windows keeps, asked to remove the app, with Windows' permission question.</summary>
+    internal static ProcessStartInfo SetupRemoval(string setupPath, string programData)
     {
-        if (!IsProductCode(productCode)) { throw new ArgumentException("Not a product code.", nameof(productCode)); }
-        // "runas" is Windows' permission question: removing a package for everyone needs it, and the app itself never runs as an administrator.
-        // "/passive" is Windows Installer's progress bar with nothing to answer: the person has already said yes twice (this app's question and
-        // Windows' permission), so the installer's own "Are you sure you want to uninstall this product?" is not asked a third time. It is not
-        // the silent switch: the elevation is the same, and the progress bar stays so the person sees it working. With the progress-only window the "files in use"
-        // question is not asked either, and Cancel is hidden (seen in a VM: #25); the app ends at once after starting this, so its own files are
-        // not held. "/norestart" means Windows Installer never restarts the PC by itself: a result of 3010 (restart needed)
-        // is left for Windows to say. The app does not wait for the installer, so it never sees an exit code (3010 or 1602, cancelled): the
-        // installer carries on after the app has ended, and a cancelled removal leaves the app installed for the person to open again.
-        return new ProcessStartInfo(Path.Combine(systemDirectory, "msiexec.exe"), "/x " + productCode + " /passive /norestart") { UseShellExecute = true, Verb = "runas" };
+        if (!IsCachedSetup(setupPath, programData)) { throw new ArgumentException("Not the setup program Windows keeps.", nameof(setupPath)); }
+        // "runas" is Windows' permission question, asked before the setup starts: removing the app for everyone needs it, the app itself never runs as an
+        // administrator, and a "no" is told here (Declined) rather than in a window that closes on its own. "/passive" is the setup window's progress with nothing to
+        // answer: the person has said yes to this app's question and to Windows', so the setup's own "Remove Puddle Jumper?" is not asked a third time (the family's
+        // setup window goes straight to its work, sgc-shared's SetupApplication). "/norestart": the setup never restarts the PC by itself. The app ends at once after
+        // starting this, so its own files are not held, and the setup carries on after it; a cancelled removal leaves the app installed for the person to open again.
+        return new ProcessStartInfo(setupPath, "/uninstall /passive /norestart") { UseShellExecute = true, Verb = "runas" };
     }
 
     /// <summary>Starts what the plan says. <paramref name="start"/> is <see cref="Process.Start(ProcessStartInfo)"/> outside the tests.</summary>
-    internal static UninstallStart Start(AppUninstallPlan plan, string systemDirectory, Func<ProcessStartInfo, Process?> start)
+    internal static UninstallStart Start(AppUninstallPlan plan, string programData, Func<ProcessStartInfo, Process?> start)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(start);
-        bool package = plan.Kind == UninstallKind.Package && IsProductCode(plan.ProductCode);
-        ProcessStartInfo info = package ? PackageRemoval(plan.ProductCode!, systemDirectory) : new ProcessStartInfo(InstalledAppsAddress) { UseShellExecute = true };
+        bool setup = plan.Kind == UninstallKind.Package && IsCachedSetup(plan.SetupPath, programData);
+        ProcessStartInfo info = setup ? SetupRemoval(plan.SetupPath!, programData) : new ProcessStartInfo(InstalledAppsAddress) { UseShellExecute = true };
         try
         {
             using Process? started = start(info);
-            if (started is null && package) { return UninstallStart.Failed; }   // a page opened by Windows' shell may give no process, the installer always does
-            return package ? UninstallStart.Started : UninstallStart.OpenedInstalledApps;
+            if (started is null && setup) { return UninstallStart.Failed; }   // a page opened by Windows' shell may give no process, a program always does
+            return setup ? UninstallStart.Started : UninstallStart.OpenedInstalledApps;
         }
-        catch (Win32Exception e) when (package && e.NativeErrorCode == 1223)
+        catch (Win32Exception e) when (setup && e.NativeErrorCode == 1223)
         {
             return UninstallStart.Declined;   // ERROR_CANCELLED: the permission question was answered no
         }
@@ -142,32 +153,39 @@ internal static partial class AppUninstall
         }
     }
 
-    /// <summary>Asks Windows Installer which installed packages have this upgrade code.</summary>
-    private static class WindowsProducts
+    /// <summary>Reads Windows' list of installed apps for the setup's own entries.</summary>
+    private static class SetupRegistrations
     {
-        private const int NoMoreItems = 259;
-        private const int MostCodes = 8;   // one is expected; several means something is wrong, and that is read as "not sure"
+        private const string Uninstall = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall";
+        private const int MostEntries = 8;   // one is expected; more means something is wrong, and that is read as "not sure"
 
-        internal static List<string> Related(string upgradeCode)
+        /// <summary>
+        /// The <c>BundleCachePath</c> of every entry, for everyone on the PC (Burn writes a per-machine setup's entry in HKLM), whose <c>BundleUpgradeCode</c> holds
+        /// <paramref name="upgradeCode"/>; both registry views are read, as a 64-bit and a 32-bit setup write to different ones.
+        /// </summary>
+        internal static List<string> CachedSetups(string upgradeCode)
         {
             List<string> found = [];
-            for (int index = 0; index < MostCodes; index++)
+            foreach (RegistryView view in new[] { RegistryView.Registry64, RegistryView.Registry32 })
             {
-                char[] code = new char[39];   // "{", 36 characters, "}" and the end of the text
-                int result = NativeMethods.MsiEnumRelatedProductsW(upgradeCode, 0, index, code);
-                if (result == NoMoreItems) { break; }
-                if (result != 0) { throw new Win32Exception(result); }
-                int end = Array.IndexOf(code, '\0');
-                found.Add(new string(code, 0, end >= 0 ? end : code.Length));
+                using RegistryKey root = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, view);
+                using RegistryKey? list = root.OpenSubKey(Uninstall);
+                if (list is null) { continue; }
+                foreach (string name in list.GetSubKeyNames())
+                {
+                    using RegistryKey? entry = list.OpenSubKey(name);
+                    object? codes = entry?.GetValue("BundleUpgradeCode");
+                    bool ours = codes switch
+                    {
+                        string[] many => many.Contains(upgradeCode, StringComparer.OrdinalIgnoreCase),
+                        string one => string.Equals(one, upgradeCode, StringComparison.OrdinalIgnoreCase),
+                        _ => false,
+                    };
+                    if (ours && entry!.GetValue("BundleCachePath") is string path && !found.Contains(path, StringComparer.OrdinalIgnoreCase)) { found.Add(path); }
+                    if (found.Count > MostEntries) { return found; }
+                }
             }
             return found;
-        }
-
-        private static class NativeMethods
-        {
-            [DllImport("msi.dll", ExactSpelling = true, CharSet = CharSet.Unicode)]
-            [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-            internal static extern int MsiEnumRelatedProductsW(string upgradeCode, int reserved, int index, [Out] char[] productCode);
         }
     }
 }

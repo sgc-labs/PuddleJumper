@@ -1,0 +1,27 @@
+<Project Sdk="WixToolset.Sdk/7.0.1">
+
+  <!-- Puddle Jumper's MSI (#109): Package.wxs, from the publish folder. Built by tools\PjPack (pack), which gives it the version and the folder:
+         dotnet build installer\PuddleJumper.Package.wixproj -c Release -p:PjVersion=0.9.0 -p:PjPublish=<publish folder> -->
+  <PropertyGroup>
+    <!-- the Open Source Maintenance Fee EULA, accepted by the Product Owner on 9 Dec 2026 (sgc-shared's src/Sgc.Setup/Sgc.Setup.csproj) -->
+    <AcceptEula>wix7</AcceptEula>
+    <OutputName>PuddleJumper-$(PjVersion)</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <DefineConstants>Version=$(PjVersion);Publish=$(PjPublish)</DefineConstants>
+    <!-- WiX's own checks of the package (ICEs) run as part of the build -->
+    <SuppressValidation>false</SuppressValidation>
+    <!-- ICE57 reads the Start menu folder as per-user data whatever the package is: in this per-machine package (ALLUSERS=1) it is the All Users Start menu, and
+         the shortcut's key path is HKMU, HKLM here (Package.wxs). It is the one rule left out, for that one reason. -->
+    <SuppressIces>ICE57</SuppressIces>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Package.wxs" />
+  </ItemGroup>
+
+  <Target Name="PjNeedsItsFacts" BeforeTargets="Build">
+    <Error Condition="'$(PjVersion)' == '' Or '$(PjPublish)' == ''" Text="Give -p:PjVersion and -p:PjPublish (tools\PjPack pack does)." />
+  </Target>
+
+</Project>

@@ -622,6 +622,32 @@ Last page (`tools/PjPack/InstallerConclusion.txt`):
 
 Since 0.9.0 removing Puddle Jumper, from the app or from Windows' list of apps, also removes the sharing it set up, so the pages no longer explain a second removal.
 
+### 11.10 Setup window
+
+From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`), and its window is the family's setup window (sgc-shared's `Sgc.Setup`, #42) with Puddle Jumper's name, its band mark (the same `PuddleJumperMark` the app's band draws) and its words (`src\PuddleJumper.Setup\SetupWording.cs`). It replaces the stock pages of 11.8. One statement per screen and a line of eight words or fewer; Install shows the three facts a person needs before installing (what it is for, the sentence about files that Set up gives, and that nothing is shared until it is set up), and Learn more holds the rest: that it is not made by the Tor Project, that removing it removes the sharing it set up, and that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. While the 0.8.0 beta is on the PC (its MSI's upgrade code, which Velopack gave it and the WiX package does not share: `docs/decisions.md`, 9 Dec 2026) the setup installs nothing: it says the beta is installed and to remove it first, and its button opens Windows' list of installed apps, because the two would otherwise be two programs in one folder.
+
+`PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, the Windows updates sentence of PjPack's check).
+
+| Setup screen | Budget | Behind a disclosure |
+|---|---|---|
+| Checking | 6 | none |
+| Install | 49 (32 of them the three facts, never cut) | Learn more (69 words) |
+| Update | 15 | Learn more (14 words) |
+| Repair (already installed) | 17 | none |
+| Remove | 16 | Learn more (27 words) |
+| Installing, updating, removing | 10 | none |
+| Repairing | 11 | none |
+| Installed | 16 | none |
+| Updated, repaired | 10 | none |
+| Removed | 7 | none |
+| Not installed, not removed | 16 | Learn more (12 words) |
+| Not updated | 17 | Learn more (12 words) |
+| Not repaired | 10 | Learn more (12 words) |
+| Cancelled | 6 | none |
+| A newer one is installed | 12 | none |
+| Windows needs its updates | 16 | Learn more (27 words) |
+| The beta is installed (remove it first; Open installed apps) | 21 | Learn more (22 words) |
+
 ### 11.9 Windows on the screen
 
 One rule decides how a window sits on a screen, and it is written once, in `ScreenFollower` (`Sgc.Shell`). The text size (`TextScale.Grows`, which every window with the family style has) and `ScrollAccess.FitToScreen` both go through it, so they cannot disagree. The usable area is that of the screen the window is on, from the moment it has a handle (before the first draw), not the main screen's. Whenever that area may have changed (the window is shown, is moved to another screen, its DPI changes, the display settings or the taskbar change, the text size changes, its content grows after it opens, the person lets go of a drag, it is loaded), in this order:

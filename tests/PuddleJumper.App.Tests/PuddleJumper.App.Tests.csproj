@@ -29,6 +29,8 @@
     <ProjectReference Include="..\..\src\PuddleJumper.Elevated\PuddleJumper.Elevated.csproj" ReferenceOutputAssembly="false" Private="false" />
     <!-- the tool that packs Puddle Jumper's installer: what it checks and the command it gives vpk are tested here (PjInstallerTests) -->
     <ProjectReference Include="..\..\tools\PjPack\PjPack.csproj" />
+    <!-- the setup program (#109), under an alias of its own: it compiles the app's PuddleJumperMark too, so the two would clash -->
+    <ProjectReference Include="..\..\src\PuddleJumper.Setup\PuddleJumper.Setup.csproj" Aliases="setup" />
   </ItemGroup>
 
 </Project>
