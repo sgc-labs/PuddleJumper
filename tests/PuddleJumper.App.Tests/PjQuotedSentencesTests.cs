@@ -66,6 +66,7 @@ public sealed class PjQuotedSentencesTests
         ["docs/proxy-host-facts.md"] = new(StringComparer.Ordinal)
         {
             ["Error polling broker"] = "a log line of the proxy library",
+            ["Timed out waiting for client to open data channel."] = "a log line of the proxy library",
             ["no GeoIP files set: countries show as ??"] = "a log line of the host",
             ["the GeoIP files could not be read, countries show as ??"] = "a log line of the host",
             ["unknown key"] = "an error of the host",

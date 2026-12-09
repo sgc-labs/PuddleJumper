@@ -59,6 +59,12 @@ public sealed record SnowflakeReading
     public long ClientsNow { get; init; }
 
     /// <summary>
+    /// People the Tor Project matched with this proxy whose connection did not open, in a row since the last one that did, in this run of the proxy
+    /// (<c>sgc_snowflake_unopened_in_a_row</c>, #85). 0 when the proxy does not report it (one from before it).
+    /// </summary>
+    public long UnopenedInARow { get; init; }
+
+    /// <summary>
     /// The NAT type the proxy found, as the proxy library names it: "unknown" until tested, then "open", "moderate" or "strict". The library's
     /// older names "unrestricted" and "restricted" are read too. Use <see cref="Reach"/> for what it means.
     /// </summary>
@@ -199,6 +205,7 @@ public static partial class SnowflakeMetrics
         {
             State = state.Value,
             ClientsNow = Whole(plain, "sgc_snowflake_clients"),
+            UnopenedInARow = Whole(plain, "sgc_snowflake_unopened_in_a_row"),
             NatType = nat,
             BrokerOk = Flag(plain, "sgc_snowflake_broker_ok"),
             BrokerLastOk = Time(plain, "sgc_snowflake_broker_last_ok_seconds"),

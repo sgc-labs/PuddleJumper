@@ -31,7 +31,7 @@ import (
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "2"
+	hostVersion     = "3"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
@@ -200,6 +200,14 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 				h.ledger.Ended(1)
 				l.pending++
 			}
+		}
+		l.mu.Unlock()
+	case event.EventOnProxyConnectionFailed:
+		// a person matched with this run whose connection did not open (PJ#85); a run told to
+		// stop no longer counts, as for the client events above
+		l.mu.Lock()
+		if !l.stopped && !l.retired {
+			h.status.connectionFailed()
 		}
 		l.mu.Unlock()
 	case event.EventOnProxyStats:

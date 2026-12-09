@@ -81,10 +81,11 @@ public sealed class WordBudgetTests
     /// <summary>The moment every real reading was taken at (the same everywhere, so a count never depends on this PC's clock or time zone).</summary>
     private static readonly DateTimeOffset Taken = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);
 
-    private static SnowflakeReading Counted(ProxyState state, string nat = "open", int people = 0, bool brokerOk = true, bool bridgeOk = true) => new()
+    private static SnowflakeReading Counted(ProxyState state, string nat = "open", int people = 0, bool brokerOk = true, bool bridgeOk = true, int unopened = 0) => new()
     {
         State = state,
         ClientsNow = people,
+        UnopenedInARow = unopened,
         NatType = nat,
         BrokerOk = brokerOk,
         BridgeOk = bridgeOk,
@@ -108,6 +109,7 @@ public sealed class WordBudgetTests
         ["warning, helping"] = Counted(ProxyState.Running, people: 3, brokerOk: false),
         ["warning, limited"] = Counted(ProxyState.Running, nat: "moderate", brokerOk: false),
         ["warning, tries again"] = Counted(ProxyState.Running, nat: "moderate", bridgeOk: false),
+        ["warning, unreachable"] = Counted(ProxyState.Running, nat: "moderate", unopened: 6),   // #85
         ["problem"] = Counted(ProxyState.Error),
     };
 
@@ -164,6 +166,7 @@ public sealed class WordBudgetTests
     [InlineData("warning, helping", 34)]
     [InlineData("warning, limited", 36)]
     [InlineData("warning, tries again", 36)]
+    [InlineData("warning, unreachable", 36)]   // #85
     [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
     public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
     {
@@ -186,6 +189,7 @@ public sealed class WordBudgetTests
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
     [InlineData("warning, tries again", 5, 65)]
+    [InlineData("warning, unreachable", 5, 65)]
     [InlineData("problem", 5, 40)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
@@ -202,7 +206,7 @@ public sealed class WordBudgetTests
         Dictionary<string, int> budget = new()
         {
             ["not set up"] = 18, ["ready"] = 33, ["limited"] = 35, ["helping"] = 28, ["helping, limited"] = 35, ["paused"] = 32,
-            ["warning"] = 36, ["warning, helping"] = 34, ["warning, limited"] = 36, ["warning, tries again"] = 36, ["problem"] = 37,
+            ["warning"] = 36, ["warning, helping"] = 34, ["warning, limited"] = 36, ["warning, tries again"] = 36, ["warning, unreachable"] = 36, ["problem"] = 37,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

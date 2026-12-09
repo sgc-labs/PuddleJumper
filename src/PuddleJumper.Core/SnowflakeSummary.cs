@@ -27,6 +27,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     private const string NoNewPeople = "New people cannot connect just now.";
 
     /// <summary>
+    /// How many people matched with this PC in a row, none of whom could connect, before the window warns that nobody can reach it (#85). With outbound UDP blocked every
+    /// match fails (4 of 4 in the test machine, about one every minute and a half); a stricter home router alone sees some fail too (2 of 6 on one evening with UDP open), so
+    /// a short run of them is not enough. The proxy clears the count when someone connects, so the warning goes then.
+    /// </summary>
+    internal const int UnreachableAfter = 6;
+
+    /// <summary>The line when the people sent to this PC cannot reach it (at most eight words).</summary>
+    internal const string UnreachableLine = "People cannot reach this PC just now.";
+
+    /// <summary>
     /// What a pause for the data limit comes to. The host reports the same state when the month's limit is used and when, with "Spread it across the month" on, only the day's share is, so
     /// the app cannot tell which (<c>docs\proxy-host-facts.md</c>) and says both: it starts again by itself at midnight for a day's share, and when a new period starts for the month's.
     /// </summary>
@@ -178,8 +188,21 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
                 : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
         }
         if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
+        // The servers answer, but nobody sent here could connect (#85): what a network or a program on this PC that blocks the connections sharing needs looks like.
+        // It is not "Ready to share", which would say this PC can help people when it can help no one. The stricter-router sentence is left out: it ends "Nothing is
+        // wrong, and nothing needs changing", which this warning is not, and a network that blocks these connections is itself tested as strict.
+        if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Sharing, with a warning", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
         return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
     }
+
+    /// <summary>
+    /// Learn more for <see cref="UnreachableLine"/>: what happened, what may cause it, and what happens next. Visitors reach this PC over UDP (<see cref="AddressesMore"/>), and a firewall,
+    /// an antivirus, a VPN or the network can block it; work, school and public networks often do. The app cannot tell which, so it names them as what may be blocking it.
+    /// </summary>
+    private static string Unreachable(long people) =>
+        "The last " + Formats.FormatCount((int)Math.Min(people, int.MaxValue), "person", "people") + " the Tor Project sent to this PC could not connect to it. "
+        + "A firewall, an antivirus or a VPN on this PC, or the network itself, may be blocking the connections sharing needs. Work, school and public networks often do. "
+        + "Puddle Jumper keeps trying, and the warning goes once someone connects.";
 
     /// <summary>The one line a stricter network gets (at most eight words): what is limited, in plain words, with nothing to fix.</summary>
     internal const string LimitLine = "Your network limits who you can help.";

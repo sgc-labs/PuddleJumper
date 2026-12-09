@@ -63,6 +63,8 @@ func TestMetricsPage(t *testing.T) {
 	for _, c := range []bool{true, true, true, false} {
 		st.clientEvent(c)
 	}
+	st.connectionFailed() // two people matched since the last connect could not reach it (PJ#85)
+	st.connectionFailed()
 	em := sf.NewEventMetrics(up)
 	em.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{Country: "??"})
 	em.OnNewSnowflakeEvent(event.EventOnProxyConnectionFailed{})
@@ -76,6 +78,7 @@ func TestMetricsPage(t *testing.T) {
 	want := []string{
 		fmt.Sprintf(`sgc_snowflake_info{commit="%s",upstream="2.15.4",version="%s"} 1`, upstreamCommit, hostVersion),
 		"sgc_snowflake_clients 2",
+		"sgc_snowflake_unopened_in_a_row 2",
 		`sgc_snowflake_nat_type{type="restricted"} 1`,
 		"sgc_snowflake_broker_ok 1",
 		"sgc_snowflake_bridge_ok 1",

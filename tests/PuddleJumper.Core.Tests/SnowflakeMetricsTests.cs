@@ -357,6 +357,28 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((level, headline), (s.Level, s.Headline));
     }
 
+    // #85: with outbound UDP blocked the window said "Ready to share" while every person sent here failed to connect
+    [Theory]
+    [InlineData("open")]
+    [InlineData("restricted")]
+    public void PeopleWhoCannotReachThisPcInARowAreAWarningNotReadyToShare(string type)
+    {
+        SnowflakeSummary Unopened(int n, int people = 0, string broker = "1") => Summary("running", "sgc_snowflake_clients 3",
+            $"sgc_snowflake_clients {people}\nsgc_snowflake_unopened_in_a_row {n}", "type=\"open\"", $"type=\"{type}\"", "sgc_snowflake_broker_ok 1", $"sgc_snowflake_broker_ok {broker}");
+        Assert.Equal(6, SnowflakeMetrics.Parse(With("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0\nsgc_snowflake_unopened_in_a_row 6")).UnopenedInARow);
+        Assert.Equal(0, SnowflakeMetrics.Parse(With("running")).UnopenedInARow);   // a proxy from before it does not say: never a warning
+        Assert.Equal((SummaryLevel.Good, "Ready to share"), (Unopened(5).Level, Unopened(5).Headline));   // a stricter router alone sees a few fail
+        SnowflakeSummary s = Unopened(6);
+        Assert.Equal((SummaryLevel.Warning, "Sharing, with a warning", "People cannot reach this PC just now."), (s.Level, s.Headline, s.Line));
+        Assert.StartsWith("The last 6 people the Tor Project sent to this PC could not connect to it. A firewall, an antivirus or a VPN on this PC,", s.More, StringComparison.Ordinal);
+        Assert.Contains("the warning goes once someone connects.", s.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("Nothing is wrong", s.More, StringComparison.Ordinal);   // the stricter-router sentence would contradict the warning, even when the network tested strict
+        Assert.EndsWith("Puddle Jumper keeps trying, and the warning goes once someone connects.", s.More, StringComparison.Ordinal);
+        Assert.Equal("Helping 1 person", Unopened(6, people: 1).Headline);   // someone did reach it
+        Assert.Equal("New people cannot connect just now.", Unopened(9, broker: "0").Line);   // a server that did not answer is said first
+        Assert.InRange(SnowflakeSummary.UnreachableLine.Split(' ').Length, 1, 8);
+    }
+
     [Fact]
     public void AFailedBrokerPollComesBeforeEverythingElse()
     {

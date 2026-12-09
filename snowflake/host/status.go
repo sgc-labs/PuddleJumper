@@ -38,6 +38,7 @@ type Status struct {
 	bridgeRetryAt time.Time
 	connected     int64  // this proxy run: EventOnProxyClientConnected
 	over          int64  // this proxy run: EventOnProxyConnectionOver
+	unopened      int64  // this proxy run: people matched with it whose connection did not open (EventOnProxyConnectionFailed), in a row since the last one that did (PJ#85)
 	starts        int64  // proxy runs started in this process
 	httpErrors    int64  // "remote returned status code" lines in this process
 	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
@@ -56,6 +57,7 @@ type StatusView struct {
 	BridgeOK      int
 	BridgeRetryAt time.Time
 	Clients       int64
+	Unopened      int64
 	Starts        int64
 	HTTPErrors    int64
 	Settings      string
@@ -68,6 +70,7 @@ func (s *Status) View() StatusView {
 		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
+		v.Unopened = s.unopened
 	}
 	return v
 }
@@ -81,7 +84,7 @@ func (s *Status) setState(state string) {
 // newRun resets what belongs to one proxy run.
 func (s *Status) newRun() {
 	s.mu.Lock()
-	s.connected, s.over = 0, 0
+	s.connected, s.over, s.unopened = 0, 0, 0
 	s.brokerOK, s.bridgeOK, s.bridgeFails = -1, -1, 0
 	s.bridgeRetryAt = time.Time{}
 	s.starts++
@@ -123,9 +126,21 @@ func (s *Status) clientEvent(connected bool) {
 	s.mu.Lock()
 	if connected {
 		s.connected++
+		s.unopened = 0 // someone could reach this proxy: the run of failures is over
 	} else {
 		s.over++
 	}
+	s.mu.Unlock()
+}
+
+// connectionFailed counts a person matched with this proxy whose connection did not open in
+// time: the library's "Timed out waiting for client to open data channel" (PJ#85). A run of
+// them with none opening is what a network that blocks the connections sharing needs looks
+// like (outbound UDP blocked: every match times out). A stricter home router alone sees some
+// too, so the app warns only after several in a row.
+func (s *Status) connectionFailed() {
+	s.mu.Lock()
+	s.unopened++
 	s.mu.Unlock()
 }
 

@@ -496,3 +496,45 @@ func TestHostReconcileAppliesARaiseOnceNobodyIsConnected(t *testing.T) {
 		t.Fatal("the stop for the limit is not a pause: sharing is still wanted")
 	}
 }
+
+// A run of people matched with the proxy whose connection did not open (PJ#85): counted in a
+// row, cleared by the next person who connects and by a new run, not counted for a run told to
+// stop, and shown only while the proxy runs.
+func TestHostCountsConnectionsThatDidNotOpenInARow(t *testing.T) {
+	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
+	h := testHost(t, "MetricsPort=9981\n", now)
+	h.runEv = make(chan runEvent, 4)
+	h.status.newRun()
+	h.status.setState(StateRunning)
+	lis := &runListener{h: h, gen: 1}
+	h.cur = &proxyRun{gen: 1, lis: lis, stoppable: true}
+	unopened := func(want int64, when string) {
+		t.Helper()
+		if got := h.status.View().Unopened; got != want {
+			t.Fatalf("%s: %d in a row did not open, want %d", when, got, want)
+		}
+	}
+	unopened(0, "a new run")
+	for range 3 {
+		lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionFailed{})
+	}
+	unopened(3, "three timed out")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyClientConnected{})
+	unopened(0, "someone connected")
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionOver{})
+	unopened(0, "and left: an ordinary end is not a failure")
+	for range 6 {
+		lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionFailed{})
+	}
+	unopened(6, "six more timed out")
+	h.status.setState(StatePausedUser)
+	unopened(0, "paused: not shown")
+	h.status.setState(StateRunning)
+	unopened(6, "running again in the same run: still six")
+	h.detach(h.cur)
+	h.cur.stopped = true
+	lis.OnNewSnowflakeEvent(event.EventOnProxyConnectionFailed{})
+	unopened(6, "a run told to stop no longer counts")
+	h.status.newRun()
+	unopened(0, "a new run starts again from none")
+}

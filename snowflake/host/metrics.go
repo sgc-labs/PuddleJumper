@@ -42,6 +42,7 @@ type hostCollector struct {
 var (
 	descInfo        = prometheus.NewDesc("sgc_snowflake_info", "SGC Labs' Snowflake host: its version and the upstream proxy library it runs.", []string{"version", "upstream", "commit"}, nil)
 	descClients     = prometheus.NewDesc("sgc_snowflake_clients", "People connected through this proxy now (client data channels open).", nil, nil)
+	descUnopened    = prometheus.NewDesc("sgc_snowflake_unopened_in_a_row", "People matched with this proxy whose connection did not open, in a row since the last one that did (this proxy run).", nil, nil)
 	descNAT         = prometheus.NewDesc("sgc_snowflake_nat_type", "The NAT type the proxy found (unknown until tested).", []string{"type"}, nil)
 	descBrokerOK    = prometheus.NewDesc("sgc_snowflake_broker_ok", "1 if the last poll of the Tor Project's broker succeeded, 0 if it failed, -1 before the first poll.", nil, nil)
 	descBrokerLast  = prometheus.NewDesc("sgc_snowflake_broker_last_ok_seconds", "When a broker poll last succeeded (unix seconds, 0 never).", nil, nil)
@@ -78,6 +79,7 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	t, capKB := c.ledger.Shown(c.now()) // with the connections not yet in a report (PJ#83)
 	gauge(descInfo, 1, c.version, c.up, c.commit)
 	gauge(descClients, float64(v.Clients))
+	gauge(descUnopened, float64(v.Unopened))
 	gauge(descNAT, 1, v.NAT)
 	gauge(descBrokerOK, float64(v.BrokerOK))
 	gauge(descBrokerLast, unixOrZero(v.BrokerLastOK))
