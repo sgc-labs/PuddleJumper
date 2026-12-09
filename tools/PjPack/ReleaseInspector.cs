@@ -231,13 +231,42 @@ public static class ReleaseInspector
         string framework = PackPlan.TargetFrameworkOf(window);
         Expect(framework == ".NETFramework,Version=v4.8", $"{PackFacts.SetupWindow} is built for '{framework}', not .NET Framework 4.8.", problems);
         string config = Path.Combine(folder, PackFacts.SetupWindow + ".config");
-        XElement? runtime = File.Exists(config) ? XDocument.Load(config).Root?.Element("startup")?.Element("supportedRuntime") : null;
+        XElement? runtime = null;
+        try { runtime = File.Exists(config) ? XDocument.Load(config).Root?.Element("startup")?.Element("supportedRuntime") : null; }
+        catch (System.Xml.XmlException e) { problems.Add($"{PackFacts.SetupWindow}.config is not XML Windows can read: {e.Message}"); }
         Expect(runtime is not null && (string?)runtime.Attribute("version") == "v4.0" && (string?)runtime.Attribute("sku") == ".NETFramework,Version=v4.8",
             $"{PackFacts.SetupWindow}.config does not ask Windows for .NET Framework 4.8 (supportedRuntime v4.0, sku .NETFramework,Version=v4.8).", problems);
-        string manifest = PackPlan.ManifestOf(window);   // the program's own manifest resource, not any text the file happens to hold
-        Expect(manifest.Contains("{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}", StringComparison.OrdinalIgnoreCase),
-            $"{PackFacts.SetupWindow}'s manifest does not name Windows 10: on 4.8 Windows would tell it it runs on Windows 8, and its title bar would stay light.", problems);
-        Expect(manifest.Contains("PerMonitorV2", StringComparison.Ordinal), $"{PackFacts.SetupWindow}'s manifest does not ask for per-monitor DPI: Windows would stretch it blurred.", problems);
+        // the program's own manifest resource, read as XML: a name in a comment, or in an element Windows does not read, is not a setting
+        (bool windows10, bool perMonitorV2) = WindowManifestSettings(PackPlan.ManifestOf(window), problems);
+        Expect(windows10, $"{PackFacts.SetupWindow}'s manifest does not name Windows 10: on 4.8 Windows would tell it it runs on Windows 8, and its title bar would stay light.", problems);
+        Expect(perMonitorV2, $"{PackFacts.SetupWindow}'s manifest does not ask for per-monitor DPI: Windows would stretch it blurred.", problems);
+    }
+
+    /// <summary>The Windows 10 GUID in a manifest's compatibility section (Microsoft Learn, "Application manifests", supportedOS).</summary>
+    public const string Windows10Id = "{8e0f7a12-bfb3-4fe8-b9a5-48fd50a15a9a}";
+
+    /// <summary>
+    /// Whether a program's manifest names Windows 10 (a <c>supportedOS</c> element with its Id in the compatibility.v1 namespace) and asks for per-monitor
+    /// DPI version 2 (a <c>dpiAwareness</c> element in the 2016 WindowsSettings namespace whose first value is PerMonitorV2: Windows takes the first value it
+    /// knows, so a list that starts with another one does not get V2). A manifest that is not XML is a problem and names neither.
+    /// </summary>
+    public static (bool Windows10, bool PerMonitorV2) WindowManifestSettings(string manifest, List<string> problems)
+    {
+        ArgumentNullException.ThrowIfNull(manifest);
+        ArgumentNullException.ThrowIfNull(problems);
+        string text = manifest.Trim('﻿', '\0', ' ', '\r', '\n', '\t');
+        if (text.Length == 0) { return (false, false); }
+        XDocument doc;
+        try { doc = XDocument.Parse(text); }
+        catch (System.Xml.XmlException e)
+        {
+            problems.Add($"{PackFacts.SetupWindow}'s manifest is not XML Windows can read: {e.Message}");
+            return (false, false);
+        }
+        XNamespace compatibility = "urn:schemas-microsoft-com:compatibility.v1", settings = "http://schemas.microsoft.com/SMI/2016/WindowsSettings";
+        bool windows10 = doc.Descendants(compatibility + "supportedOS").Any(e => string.Equals((string?)e.Attribute("Id"), Windows10Id, StringComparison.OrdinalIgnoreCase));
+        bool perMonitorV2 = doc.Descendants(settings + "dpiAwareness").Any(e => e.Value.Split(',')[0].Trim() == "PerMonitorV2");
+        return (windows10, perMonitorV2);
     }
 
     /// <summary>The MSI's tables: who it is, where it puts the app, what it runs and what it changes on the PC.</summary>

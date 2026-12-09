@@ -266,7 +266,8 @@ public static partial class PackPlan
     /// <summary>
     /// What is wrong with a program's runtime settings (its .runtimeconfig.json, as the .NET host reads it), each as one plain sentence: they must name the
     /// .NET included beside the program (<c>includedFrameworks</c> with Microsoft.NETCore.App, which a self-contained publish writes) and no .NET to look for
-    /// on the PC (<c>framework</c> or <c>frameworks</c>, which a framework-dependent one writes), and turn startup hooks off, so DOTNET_STARTUP_HOOKS loads
+    /// on the PC (<c>framework</c> or <c>frameworks</c>, which a framework-dependent one writes), name no other folder to look for libraries in
+    /// (<c>additionalProbingPaths</c>), and turn startup hooks off, so DOTNET_STARTUP_HOOKS loads
     /// nothing into the helper before its own code (#57).
     /// </summary>
     public static IReadOnlyList<string> RuntimeSettingsProblems(string path)
@@ -290,7 +291,11 @@ public static partial class PackPlan
             {
                 problems.Add($"{file} asks for a .NET installed on the PC (framework or frameworks): the program would load .NET from wherever the PC says. Publish self-contained, with the command in docs\\packaging-puddle-jumper.md.");
             }
-            bool hooksOff = options.TryGetProperty("configProperties", out JsonElement config) && config.ValueKind == JsonValueKind.Object
+            if (options.TryGetProperty("additionalProbingPaths", out _))
+            {
+                problems.Add($"{file} names more folders to look for libraries in (additionalProbingPaths): the program could load a library from outside its own folder in Program Files, which only administrators can change.");
+            }
+            bool hooksOff =options.TryGetProperty("configProperties", out JsonElement config) && config.ValueKind == JsonValueKind.Object
                 && config.TryGetProperty("System.StartupHookProvider.IsSupported", out JsonElement hooks) && hooks.ValueKind == JsonValueKind.False;
             if (!hooksOff) { problems.Add($"{file} does not turn startup hooks off (System.StartupHookProvider.IsSupported false): DOTNET_STARTUP_HOOKS could load a library into the program before its own code."); }
             return problems;
@@ -406,6 +411,12 @@ public static partial class PackPlan
     /// <summary>The framework a .NET program was built for (its TargetFrameworkAttribute, such as <c>.NETFramework,Version=v4.8</c>), or empty.</summary>
     public static string TargetFrameworkOf(string path)
     {
+        try { return ReadTargetFramework(path); }
+        catch (BadImageFormatException) { return string.Empty; }   // not a program, or one cut short: built for nothing the release can use
+    }
+
+    private static string ReadTargetFramework(string path)
+    {
         using FileStream file = File.OpenRead(path);
         using System.Reflection.PortableExecutable.PEReader pe = new(file);
         if (!pe.HasMetadata) { return string.Empty; }
@@ -433,6 +444,12 @@ public static partial class PackPlan
     /// and at the bottom a data entry giving the manifest's address and size.
     /// </summary>
     public static string ManifestOf(string path)
+    {
+        try { return ReadManifest(path); }
+        catch (BadImageFormatException) { return string.Empty; }   // not a program, or one cut short: it has no manifest Windows would read
+    }
+
+    private static string ReadManifest(string path)
     {
         const uint Directory = 0x80000000, Manifest = 24;
         using FileStream file = File.OpenRead(path);

@@ -849,6 +849,61 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.DoesNotContain(bare, p => p.Contains("is built for", StringComparison.Ordinal));
         Assert.Contains(bare, p => p.Contains("manifest does not name Windows 10", StringComparison.Ordinal));
         Assert.Contains(bare, p => p.Contains("manifest does not ask for per-monitor DPI", StringComparison.Ordinal));
+
+        // a .config that is not XML, and a window cut short: each is a problem in the list, not an exception that stops the inspection
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"), "<configuration><startup>");
+        List<string> broken = Check();
+        Assert.Contains(broken, p => p.Contains(".config is not XML Windows can read", StringComparison.Ordinal));
+        Assert.Contains(broken, p => p.Contains("does not ask Windows for .NET Framework 4.8", StringComparison.Ordinal));
+        Fresh();
+        string exe = Path.Combine(folder, PackFacts.SetupWindow);
+        File.WriteAllBytes(exe, File.ReadAllBytes(exe)[..512]);   // the DOS and PE headers' start, and nothing after
+        Assert.Equal(string.Empty, PackPlan.TargetFrameworkOf(exe));
+        Assert.Equal(string.Empty, PackPlan.ManifestOf(exe));
+        List<string> cut = Check();
+        Assert.Contains(cut, p => p.Contains("is built for '', not .NET Framework 4.8", StringComparison.Ordinal));
+        Assert.Contains(cut, p => p.Contains("manifest does not name Windows 10", StringComparison.Ordinal));
+        File.WriteAllText(exe, "not a program");
+        Assert.Equal(string.Empty, PackPlan.TargetFrameworkOf(exe));
+        Assert.Equal(string.Empty, PackPlan.ManifestOf(exe));
+    }
+
+    /// <summary>
+    /// The setup window's manifest is read as XML, as Windows reads it: the Windows 10 GUID and PerMonitorV2 count only in their own elements and namespaces,
+    /// never in a comment or another element, and per-monitor DPI version 2 only when it is the first value of the list (Windows takes the first it knows).
+    /// </summary>
+    [Theory]
+    [InlineData("<compatibility xmlns='urn:schemas-microsoft-com:compatibility.v1'><application><supportedOS Id='" + ReleaseInspector.Windows10Id + "'/></application></compatibility>"
+        + "<application xmlns='urn:schemas-microsoft-com:asm.v3'><windowsSettings><dpiAwareness xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>PerMonitorV2</dpiAwareness></windowsSettings></application>", true, true)]
+    [InlineData("<!-- <supportedOS Id='" + ReleaseInspector.Windows10Id + "'/> PerMonitorV2 -->", false, false)]
+    [InlineData("<compatibility xmlns='urn:schemas-microsoft-com:compatibility.v1'><application><maxversiontested Id='" + ReleaseInspector.Windows10Id + "'/></application></compatibility>"
+        + "<application xmlns='urn:schemas-microsoft-com:asm.v3'><windowsSettings><dpiAwareness xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'>PerMonitor, PerMonitorV2</dpiAwareness></windowsSettings></application>", false, false)]
+    [InlineData("<compatibility><application><supportedOS Id='" + ReleaseInspector.Windows10Id + "'/></application></compatibility>"
+        + "<application><windowsSettings><dpiAwareness>PerMonitorV2</dpiAwareness></windowsSettings></application>", false, false)]
+    [InlineData("<application xmlns='urn:schemas-microsoft-com:asm.v3'><windowsSettings><dpiAwareness xmlns='http://schemas.microsoft.com/SMI/2016/WindowsSettings'> PerMonitorV2 , PerMonitor</dpiAwareness></windowsSettings></application>", false, true)]
+    public void TheWindowsManifestCountsOnlyWhatWindowsReads(string inside, bool windows10, bool perMonitorV2)
+    {
+        List<string> problems = [];
+        string manifest = "\uFEFF<?xml version='1.0' encoding='UTF-8' standalone='yes'?><assembly manifestVersion='1.0' xmlns='urn:schemas-microsoft-com:asm.v1'>" + inside + "</assembly>\0\0";
+        Assert.Equal((windows10, perMonitorV2), ReleaseInspector.WindowManifestSettings(manifest, problems));
+        Assert.Empty(problems);
+
+        Assert.Equal((false, false), ReleaseInspector.WindowManifestSettings("<assembly>" + inside, problems));
+        Assert.Contains(problems, p => p.Contains("manifest is not XML Windows can read", StringComparison.Ordinal));
+    }
+
+    /// <summary>A runtime settings file that names more folders to load libraries from is refused, like one that asks for an installed .NET.</summary>
+    [Fact]
+    public void RuntimeSettingsThatNameMoreFoldersToLookInAreAProblem()
+    {
+        Directory.CreateDirectory(_scratch);
+        string settings = Path.Combine(_scratch, "Probe.runtimeconfig.json");
+        const string Good = """{ "runtimeOptions": { "includedFrameworks": [ { "name": "Microsoft.NETCore.App", "version": "11.0.0" } ], "configProperties": { "System.StartupHookProvider.IsSupported": false } } }""";
+        File.WriteAllText(settings, Good);
+        Assert.Empty(PackPlan.RuntimeSettingsProblems(settings));
+        File.WriteAllText(settings, Good.Replace("\"configProperties\"", "\"additionalProbingPaths\": [ \"C:\\\\Users\\\\Public\" ], \"configProperties\"", StringComparison.Ordinal));
+        Assert.Contains(PackPlan.RuntimeSettingsProblems(settings), p => p.Contains("additionalProbingPaths", StringComparison.Ordinal));
     }
 
     [Fact]

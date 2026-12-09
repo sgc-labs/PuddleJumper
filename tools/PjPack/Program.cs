@@ -87,7 +87,7 @@ public static class Program
             result = ReleaseInspector.Inspect(request.OutputDir, request.Version, PackPlan.ReadBackDir(request), ReadBack, path => new WindowsInstallerTables(path),
                 compare ? request.PublishDir : null, compare ? TakeOutFiles : null);
         }
-        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Xml.XmlException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)
+        catch (Exception e) when (e is InvalidOperationException or IOException or UnauthorizedAccessException or System.Xml.XmlException or BadImageFormatException or System.Reflection.TargetInvocationException or System.Runtime.InteropServices.COMException)
         {
             // a table or a file that could not be read is not one with nothing in it: the release is not passed
             Console.Error.WriteLine("Problem: the release could not be looked at: " + (e is System.Reflection.TargetInvocationException { InnerException: { } inner } ? inner.Message : e.Message));
