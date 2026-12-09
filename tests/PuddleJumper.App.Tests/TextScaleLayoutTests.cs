@@ -296,7 +296,7 @@ public sealed class TextScaleLayoutTests
 
     /// <summary>
     /// The words of Settings' labels never touch the number box beside them (a 12 px gutter, Brand.Space.3, on the 4 px grid): measured at 100% and 225% text, the right edge of each label's
-    /// words is at least 12 px (at least 4 px at any size) short of its box's left edge, and the four boxes still share one left edge (DESIGN_SYSTEM.md section 4).
+    /// words is at least 12 px short of its box's left edge, and the four boxes still share one left edge (DESIGN_SYSTEM.md section 4).
     /// </summary>
     [Theory]
     [InlineData(100)]
@@ -326,6 +326,34 @@ public sealed class TextScaleLayoutTests
 
         double left = Box(w.APeople, w).Left;
         foreach (TextBox box in new[] { w.AGB, w.ADay, w.ASpeed }) { Assert.Equal(left, Box(box, w).Left, 0.6); }
+        w.Close();
+    });
+
+    /// <summary>
+    /// At 100% text and the window's designed width (512), each label beside a number box is one line: the gutter before the boxes does not make "Limit people at once",
+    /// "Limit data each month" or "Month starts on day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
+    /// </summary>
+    [Fact]
+    public void AtTheDesignedSizeTheLabelsBesideTheNumberBoxesAreOneLine() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(100);
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        Assert.Equal(512, w.ActualWidth, 0.5);   // the designed width, not one the test chose
+        TextBlock[] labels =
+        [
+            Visuals(w.ALimitPeople).OfType<TextBlock>().Single(),
+            Visuals(w.ALimitMonth).OfType<TextBlock>().Single(),
+            w.ADayLabel,
+            Visuals(w.ALimitSpeed).OfType<TextBlock>().Single(),
+        ];
+        foreach (TextBlock label in labels)
+        {
+            double line = double.IsNaN(label.LineHeight) ? label.FontFamily.LineSpacing * label.FontSize : label.LineHeight;
+            Assert.True(label.ActualHeight < line * 1.5, "\"" + label.Text + "\" is " + label.ActualHeight + " px high, more than one line of " + line + " px");
+        }
         w.Close();
     });
 
