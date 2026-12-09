@@ -13,6 +13,16 @@ What follows from it:
 - PjPack refuses an MSI without exactly that row, and a setup program that would not count the beta as a product it replaces (`ReleaseInspector`).
 - The setup window's page asking for the beta to be removed first is gone from Puddle Jumper; the family keeps it for an app that names an earlier install its MSI does not replace.
 
+The Product Owner's other answers of 10 Dec 2026, each "Yes", to the questions the developer put on 9 Dec 2026, follow.
+
+**The setup program's own .NET Framework 4.8 check is confirmed** (Product Owner: "Yes"). It replaces the point about ".NET's own message" in the 9 Dec entries below. Where 4.8 is missing, an install, update or repair changes nothing and ends with 1654; a run with the full window asks once, in Windows' own message with No as the default, whether to open Microsoft's 4.8 page; a quiet or passive run shows nothing; a removal goes on without the window. The family's record, with its sources, is in `lib/sgc-shared/docs/decisions.md`. It stays unproven until it is run on the Windows 10 LTSC 1809 test machine, on the exact setup .exe (#117), and no page says what such a PC sees before then.
+
+**A third fix-and-audit cycle on #130 is allowed** (Product Owner: "Yes"). The rule allows two cycles per milestone; a third is run on the Product Owner's word, and whatever is still open after it goes to the Product Owner with a clear breakdown.
+
+**The removal's stopped page reads "Puddle Jumper was not removed. Sharing may be off. Open it to check."** (Product Owner: "Yes"). Sharing is already gone by the time a removal can be stopped, so the page never says that nothing was changed. The words are the ones in `SetupWording.cs`.
+
+**Puddle Jumper 0.9.0 is to install over the public 0.8.0 beta, as an upgrade** (Product Owner: "Yes"). This answer replaces the 9 Dec entry's choice that a beta user removes the beta first ("The WiX installer gets an upgrade code of its own"). It is built (#138): the first entry of this date says how, and what the virtual machine run showed.
+
 ## 9 Dec 2026
 
 **Where .NET Framework 4.8 is missing, the setup program checks for it itself, so a quiet run need not wait** (developer's call, on the audit finding of #130; for the Product Owner to confirm, as it replaces the point about ".NET's own message" in the entry below; the family's record, with its sources, is the newest 9 Dec entry of `lib/sgc-shared/docs/decisions.md`). With the 4.8 version named in the setup program's configuration, .NET Framework shows its own message on a PC without 4.8, which cannot be switched off and waits for an answer; Burn waits on the setup program without a time limit, so a quiet run (`/quiet`, as winget and IT tools use) would be held open with nobody to answer. Now `PuddleJumper.Setup` imports the family's `Sgc.SetupProgram.props`: its configuration names .NET Framework 4 and no version, and the build fails on one that names a version. PjPack refuses a setup window whose configuration names one (`ReleaseInspector.InspectWindowRuntime`), and `PjSetupNet48Tests` checks the project and the built file.
