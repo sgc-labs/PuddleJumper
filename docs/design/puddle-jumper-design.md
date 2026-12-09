@@ -625,6 +625,8 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 | A newer one is installed | 12 | none |
 | Windows needs its updates | 16 | Learn more (27 words) |
 | The beta is installed (remove it first; Open installed apps) | 21 | Learn more (22 words) |
+| The setup could not open its window (Windows' own message, before the window; its OK is Windows') | 11 | none |
+| .NET Framework 4.8 is missing (Windows' own message, before the window; its Yes and No, No first, are Windows') | 13 | none |
 
 ### 11.9 Windows on the screen
 

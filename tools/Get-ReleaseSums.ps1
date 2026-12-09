@@ -1,14 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Makes SHA256SUMS.txt for a release (issue #74): the SHA-256 of the setup program, then of each of the five programs inside it, each taken out of
-# the setup program itself, then of any other file given (LICENSE, THIRD-PARTY-NOTICES.md). So anyone whose antivirus holds one program back
+# Makes SHA256SUMS.txt for a release (issue #74): the SHA-256 of the setup program, then of each of the five programs inside it and of our seven .dll
+# files that hold their code (#130), each taken out of the setup program itself, then of any other file given (LICENSE, THIRD-PARTY-NOTICES.md). So anyone whose antivirus holds one program back
 # can check that very file against the release.
 #   .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.0.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt
 #
 # How: WiX's own tool (wix burn extract, from the WiX package the build already restored) takes the setup window and the MSI out of the setup program,
 # then Windows Installer's administrative extraction (msiexec /a) writes out the files the MSI would install, into a folder made for this run. Nothing is
 # installed: no service, no registry value, no Start menu entry, and no administrator rights are asked for. The folder is removed afterwards. It stops with
-# an error (a non-zero exit code under powershell -File) when any of the five is missing or there are two of one name, and then leaves no SHA256SUMS.txt
+# an error (a non-zero exit code under powershell -File) when any of the five or of the seven is missing or there are two of one name where it is looked for, and then leaves no SHA256SUMS.txt
 # behind, so an old one cannot be uploaded by mistake. The line format is that of Get-FileHash, upper case hash, two spaces, the file name; the file is
 # UTF-8 without a byte order mark, with line feeds, as the beta's was.
 param(
@@ -20,6 +20,11 @@ $ErrorActionPreference = 'Stop'
 
 # the five programs the setup program carries, by file name: the app, the elevated launcher, the helper it starts, the sharing program, and the setup window
 $Programs = @('PuddleJumper.App.exe', 'PuddleJumper.Elevated.exe', 'PuddleJumper.Elevated.Helper.exe', 'sgc-snowflake.exe', 'PuddleJumper.Setup.exe')
+
+# since #130 the code of our programs is in .dll files beside them: ours that the MSI installs beside the app and the helper, listed by file name, and the
+# setup window's two, listed as setup-window/<name>, because the setup window's Sgc.Shell.dll (built for .NET Framework 4.8) is not the app's
+$Libraries = @('PuddleJumper.App.dll', 'PuddleJumper.Core.dll', 'PuddleJumper.Elevated.dll', 'Sgc.Core.dll', 'Sgc.Shell.dll')
+$WindowLibraries = @('Sgc.Setup.dll', 'Sgc.Shell.dll')
 
 # WiX's command-line tool, at the version the projects pin (tools\PjPack's WixTool finds it the same way)
 $WixVersion = '7.0.1'
@@ -54,6 +59,18 @@ try {
         $hits = @($found | Where-Object { $_.Name -ceq $name })
         if ($hits.Count -ne 1) { throw "The setup program holds $($hits.Count) files called $name, and it must hold exactly one." }
         $lines += Get-Line $hits[0].FullName $name
+    }
+    $installed = @(Get-ChildItem -LiteralPath $files -Recurse -File | Where-Object { $_.FullName -ne $copy })
+    foreach ($name in $Libraries) {
+        $hits = @($installed | Where-Object { $_.Name -ceq $name })
+        if ($hits.Count -ne 1) { throw "The setup program's MSI holds $($hits.Count) files called $name, and it must hold exactly one." }
+        $lines += Get-Line $hits[0].FullName $name
+    }
+    $window = @(Get-ChildItem -LiteralPath $ba -Recurse -File)
+    foreach ($name in $WindowLibraries) {
+        $hits = @($window | Where-Object { $_.Name -ceq $name })
+        if ($hits.Count -ne 1) { throw "The setup window holds $($hits.Count) files called $name, and it must hold exactly one." }
+        $lines += Get-Line $hits[0].FullName "setup-window/$name"
     }
     foreach ($f in $Also) { $lines += Get-Line (Resolve-Path -LiteralPath $f).Path ([IO.Path]::GetFileName($f)) }
     [IO.File]::WriteAllText($target, (($lines -join "`n") + "`n"), (New-Object Text.UTF8Encoding $false))

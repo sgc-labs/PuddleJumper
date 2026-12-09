@@ -133,6 +133,32 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.EndsWith(": Lib10.dll, Lib11.dll, Lib12.dll, Lib13.dll, Lib14.dll, Lib15.dll, Lib16.dll, Lib17.dll, Lib18.dll, Lib19.dll and 5 more. Publish again into an emptied folder.", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// A resources file a dependency list names is where the .NET host looks for it: in its culture's folder beside the program, the last folder of its path
+    /// in the list (hostpolicy's deps_entry_t::to_dir_path), so that folder and file belong, and the file missing from it is said with its folder.
+    /// </summary>
+    [Fact]
+    public void AResourcesFileADependencyListNamesBelongsInItsCulturesFolder()
+    {
+        Assert.Equal(Path.Combine("de", "PresentationCore.resources.dll"), PackPlan.InCultureFolder("lib/net11.0/de/PresentationCore.resources.dll"));
+        Assert.Equal("Loose.resources.dll", PackPlan.InCultureFolder("Loose.resources.dll"));
+
+        PackRequest request = Request("resources");
+        string list = PackFacts.DotNetPrograms[0] + ".deps.json";
+        File.WriteAllText(Path.Combine(request.PublishDir, list), FakeLayout.DependencyList(PackFacts.DotNetPrograms[0])
+            .Replace("\"native\": {", "\"resources\": { \"lib/net11.0/de/PresentationCore.resources.dll\": { \"locale\": \"de\" } }, \"native\": {", StringComparison.Ordinal));
+        Assert.Equal(
+            $"{list} names files the publish folder does not have, which the program would look for elsewhere: {Path.Combine("de", "PresentationCore.resources.dll")}. Publish again into an emptied folder.",
+            Assert.Single(PackPlan.Problems(request)));
+        string resources = Path.Combine(request.PublishDir, "de", "PresentationCore.resources.dll");
+        Directory.CreateDirectory(Path.GetDirectoryName(resources)!);
+        File.WriteAllText(resources, "German");
+        Assert.Empty(PackPlan.Problems(request));
+        // flat beside the program instead, it is not where the host looks, and is left over
+        File.Move(resources, Path.Combine(request.PublishDir, "PresentationCore.resources.dll"));
+        Assert.Contains(FakeLayout.Stray("PresentationCore.resources.dll"), PackPlan.Problems(request));
+    }
+
     [Theory]
     [InlineData("PuddleJumper.App.Old.dll", "PuddleJumper.App.Old.dll")]
     [InlineData("old.runtimeconfig.json", "old.runtimeconfig.json")]
@@ -822,7 +848,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Fresh();
         Assert.Empty(Check());
         string manifest = PackPlan.ManifestOf(Path.Combine(folder, PackFacts.SetupWindow));
-        Assert.StartsWith("<?xml", manifest.TrimStart('﻿'), StringComparison.Ordinal);   // the manifest itself, whole
+        Assert.StartsWith("<?xml", manifest.TrimStart('\uFEFF'), StringComparison.Ordinal);   // the manifest itself, whole
         Assert.EndsWith("</assembly>", manifest.TrimEnd('\0', '\r', '\n', ' '), StringComparison.Ordinal);
 
         File.Delete(Path.Combine(folder, "mbanative.dll"));
@@ -851,6 +877,19 @@ public sealed class PjReleaseInspectorTests : IDisposable
         File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
             "<configuration><startup><supportedRuntime version=\"v4.0\" /><supportedRuntime version=\"v4.0\" /></startup></configuration>");
         Assert.Contains(Check(), p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
+        // a second startup element is read too: its sku is not hidden behind a first one that is right
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+            "<configuration><startup><supportedRuntime version=\"v4.0\" /></startup>" +
+            "<startup><supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.8\" /></startup></configuration>");
+        List<string> twoStartups = Check();
+        Assert.Contains(twoStartups, p => p.Contains("names the sku '.NETFramework,Version=v4.8'", StringComparison.Ordinal));
+        Assert.Contains(twoStartups, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
+        // and the root must be a configuration: the same startup under another root is not one Windows reads
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+            "<settings><startup><supportedRuntime version=\"v4.0\" /></startup></settings>");
+        Assert.Contains(Check(), p => p.Contains(".config is not a configuration", StringComparison.Ordinal));
 
         Fresh();
         File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);

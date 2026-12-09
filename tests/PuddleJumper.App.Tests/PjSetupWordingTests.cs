@@ -70,7 +70,7 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void TheMessagesWindowsShowsForTheSetupKeepToTheirBudget()
     {
-        foreach ((SetupPage page, int budget) in new[] { (W.WindowFailed, 11), (W.FrameworkNeeded, 14) })
+        foreach ((SetupPage page, int budget) in new[] { (W.WindowFailed, 11), (W.FrameworkNeeded, 13) })
         {
             int words = (page.Headline + " " + page.Line).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
             Assert.True(words <= budget, $"\"{page.Headline}\": {words} words, budget {budget}");
@@ -80,6 +80,8 @@ public sealed partial class PjSetupWordingTests
         }
         Assert.EndsWith("?", W.FrameworkNeeded.Line, StringComparison.Ordinal);
         Assert.Contains(".NET Framework 4.8", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
+        // only the setup window runs on 4.8; the app carries its own .NET, so the message says whose need it is, as WindowFailed does
+        Assert.StartsWith("Puddle Jumper's setup ", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
     }
 
     [Fact]

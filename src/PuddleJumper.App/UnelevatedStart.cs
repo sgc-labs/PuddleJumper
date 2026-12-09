@@ -54,9 +54,10 @@ internal interface IUnelevatedStarter
 }
 
 /// <summary>
-/// Issue #73: the installer's last page has "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
-/// starting the installer elevated, or a deployment tool) starts the program with the installer's own full token, measured in a VM
-/// (TokenElevationType 2, high integrity). The window and the tray menu would then run with administrator rights they never need: the
+/// Issue #73: the earlier MSI's last page had "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
+/// starting the installer elevated, or a deployment tool) started the program with the installer's own full token, measured in a VM
+/// (TokenElevationType 2, high integrity). The setup window now hands that start to the desktop's shell (sgc-shared's <c>ShellOpen</c>), but a
+/// copy can still be started elevated another way, from an elevated prompt or a tool that runs elevated. The window and the tray menu would then run with administrator rights they never need: the
 /// helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have them. So, first thing at start (before the one-copy lock and any window), a
 /// program whose token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token,
 /// and ends. When that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and

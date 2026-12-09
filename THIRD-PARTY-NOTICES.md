@@ -144,7 +144,7 @@ SOFTWARE.
   setup window inside it. The setup window, `PuddleJumper.Setup.exe`, is ours, and runs beside two files of WiX's that it uses, each
   a file of its own: `WixToolset.BootstrapperApplicationApi.dll` and `mbanative.dll`. Our setup window's source carries an
   additional permission under section 7 of the GNU GPL version 3 for that combination (`src\PuddleJumper.Setup\Program.cs`).
-  The setup window runs on .NET Framework 4.8, which is part of Windows, so it carries no copy of the
+  The setup window runs on .NET Framework 4.8, which Windows 11 and Windows 10 from version 1903 have built in, so it carries no copy of the
   [.NET runtime and WPF](#net-runtime-and-wpf).
   The MSI and the installed app contain nothing of WiX's.
 

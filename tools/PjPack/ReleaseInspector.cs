@@ -234,7 +234,13 @@ public static class ReleaseInspector
         Expect(framework == ".NETFramework,Version=v4.8", $"{PackFacts.SetupWindow} is built for '{framework}', not .NET Framework 4.8.", problems);
         string config = Path.Combine(folder, PackFacts.SetupWindow + ".config");
         XElement[] runtimes = [];
-        try { runtimes = File.Exists(config) ? [.. XDocument.Load(config).Root?.Element("startup")?.Elements("supportedRuntime") ?? []] : []; }
+        try
+        {
+            // every startup element, as the family's rule (SetupProgramConfig.Problems) reads them: a second one must not hide a sku
+            XElement? root = File.Exists(config) ? XDocument.Load(config).Root : null;
+            Expect(root is null || root.Name.LocalName == "configuration", $"{PackFacts.SetupWindow}.config is not a configuration.", problems);
+            runtimes = [.. root?.Elements("startup").Elements("supportedRuntime") ?? []];
+        }
         catch (System.Xml.XmlException e) { problems.Add($"{PackFacts.SetupWindow}.config is not XML Windows can read: {e.Message}"); }
         Expect(runtimes.Length == 1 && (string?)runtimes[0].Attribute("version") == "v4.0",
             $"{PackFacts.SetupWindow}.config does not name one supportedRuntime, .NET Framework 4 (v4.0).", problems);
@@ -260,7 +266,7 @@ public static class ReleaseInspector
     {
         ArgumentNullException.ThrowIfNull(manifest);
         ArgumentNullException.ThrowIfNull(problems);
-        string text = manifest.Trim('﻿', '\0', ' ', '\r', '\n', '\t');
+        string text = manifest.Trim('\uFEFF', '\0', ' ', '\r', '\n', '\t');
         if (text.Length == 0) { return (false, false); }
         XDocument doc;
         try { doc = XDocument.Parse(text); }

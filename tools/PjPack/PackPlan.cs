@@ -248,7 +248,7 @@ public static partial class PackPlan
             string name = Path.GetFileName(entry);
             if (Directory.Exists(entry) && folders.Contains(name))
             {
-                // the layout's own folder (snowflake\): its known files, and no folder inside it
+                // the layout's own folder (snowflake\), or a culture's a dependency list names: its known files, and no folder inside it
                 foreach (string inner in Directory.EnumerateFileSystemEntries(entry).Order(StringComparer.OrdinalIgnoreCase))
                 {
                     string relative = Path.Combine(name, Path.GetFileName(inner));
@@ -295,7 +295,7 @@ public static partial class PackPlan
             {
                 problems.Add($"{file} names more folders to look for libraries in (additionalProbingPaths): the program could load a library from outside its own folder in Program Files, which only administrators can change.");
             }
-            bool hooksOff =options.TryGetProperty("configProperties", out JsonElement config) && config.ValueKind == JsonValueKind.Object
+            bool hooksOff = options.TryGetProperty("configProperties", out JsonElement config) && config.ValueKind == JsonValueKind.Object
                 && config.TryGetProperty("System.StartupHookProvider.IsSupported", out JsonElement hooks) && hooks.ValueKind == JsonValueKind.False;
             if (!hooksOff) { problems.Add($"{file} does not turn startup hooks off (System.StartupHookProvider.IsSupported false): DOTNET_STARTUP_HOOKS could load a library into the program before its own code."); }
             return problems;
@@ -303,8 +303,9 @@ public static partial class PackPlan
     }
 
     /// <summary>
-    /// Every file a program's dependency list (.deps.json) names, its code's, the runtime's and the libraries', by the name it has in the flat install folder
-    /// (the <c>runtime</c>, <c>native</c> and <c>resources</c> files of each library of each target). Throws <see cref="JsonException"/> for a file that is not
+    /// Every file a program's dependency list (.deps.json) names, its code's, the runtime's and the libraries', by the path it has in the install folder
+    /// (the <c>runtime</c> and <c>native</c> files of each library of each target by their names, and its <c>resources</c> files in their cultures' folders,
+    /// <see cref="InCultureFolder"/>). Throws <see cref="JsonException"/> for a file that is not
     /// JSON and <see cref="InvalidDataException"/> for one that is not shaped as a dependency list.
     /// </summary>
     public static HashSet<string> NamedBy(string depsJson)
@@ -323,12 +324,23 @@ public static partial class PackPlan
                 {
                     if (library.Value.TryGetProperty(kind, out JsonElement files) && files.ValueKind == JsonValueKind.Object)
                     {
-                        foreach (JsonProperty file in files.EnumerateObject()) { names.Add(Path.GetFileName(file.Name)); }
+                        foreach (JsonProperty file in files.EnumerateObject()) { names.Add(kind == "resources" ? InCultureFolder(file.Name) : Path.GetFileName(file.Name)); }
                     }
                 }
             }
         }
         return names;
+    }
+
+    /// <summary>
+    /// Where the .NET host looks for a resources file a dependency list names: in the folder named by the culture, the last folder of its path in the list
+    /// (<c>lib/net8.0/de/X.resources.dll</c> is <c>de\X.resources.dll</c>), beside the program (dotnet/runtime, hostpolicy's deps_entry_t::to_dir_path).
+    /// </summary>
+    public static string InCultureFolder(string listed)
+    {
+        ArgumentNullException.ThrowIfNull(listed);
+        string file = Path.GetFileName(listed), culture = Path.GetFileName(Path.GetDirectoryName(listed) ?? string.Empty);
+        return culture.Length == 0 ? file : Path.Combine(culture, file);
     }
 
     // a list of names short enough to read in one sentence
