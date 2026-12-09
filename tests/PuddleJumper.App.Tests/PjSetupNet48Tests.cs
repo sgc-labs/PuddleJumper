@@ -38,6 +38,19 @@ public sealed class PjSetupNet48Tests
         }
     }
 
+    /// <summary>
+    /// The setup program takes the family's configuration (sgc-shared's src\Sgc.SetupProgram.props), and nothing of its own: built, its .config names .NET
+    /// Framework 4 (v4.0) and no sku, so on a PC without 4.8 it starts and the family's own check stops it, rather than .NET's message waiting for an answer.
+    /// What that run does on such a PC is still to be seen on the Windows 10 LTSC 1809 test machine (#117).
+    /// </summary>
+    [Fact]
+    public void TheSetupProgramTakesTheFamilysConfigurationWithNoSku()
+    {
+        SetupProgramProject.AssertEverySetupProgramTakesTheSharedConfig();
+        Assert.Equal(["PuddleJumper.Setup.csproj"], SetupProgramProject.SetupPrograms().Select(Path.GetFileName));
+        SetupProgramConfig.AssertBuiltProgramNamesDotNetFramework4AndNoSku(BuiltOutput.Find(Repo.File("src/PuddleJumper.Setup/bin"), "PuddleJumper.Setup.exe", "net48"));
+    }
+
     [Fact]
     public async Task TheShippedSetupWindowRunsOnDotNetFramework48WithPuddleJumpersWords()
     {

@@ -799,8 +799,8 @@ public sealed class PjReleaseInspectorTests : IDisposable
 
     /// <summary>
     /// The setup window runs on the .NET Framework 4.8 Windows has (#130): the real 4.8 build with its files and Burn's has no problem, and each way it could be
-    /// wrong is one: a file missing, a file it does not run with (a copy of .NET), a .config that does not ask for 4.8, a build for .NET 11, a manifest that does
-    /// not name Windows 10.
+    /// wrong is one: a file missing, a file it does not run with (a copy of .NET), a .config that names a sku (any version, 4.8's included: .NET's own message
+    /// would wait for an answer, even in a quiet run) or does not name .NET Framework 4, a build for .NET 11, a manifest that does not name Windows 10.
     /// </summary>
     [Fact]
     public void TheSetupWindowIsTheFourEightBuildWithItsFilesItsConfigAndItsManifest()
@@ -832,10 +832,25 @@ public sealed class PjReleaseInspectorTests : IDisposable
         File.WriteAllText(Path.Combine(folder, "System.Runtime.dll"), "a copy of .NET");
         Assert.Contains(Check(), p => p.Contains("does not run with: System.Runtime.dll", StringComparison.Ordinal));
 
+        // the shipped .config names .NET Framework 4 and no sku (sgc-shared's src\Sgc.SetupProgram.props); one with a sku, even 4.8's, is a problem
+        SetupProgramConfig.AssertNamesDotNetFramework4AndNoSku(Path.Combine(folder, PackFacts.SetupWindow + ".config"));
+        foreach (string sku in new[] { ".NETFramework,Version=v4.8", ".NETFramework,Version=v4.7.2" })
+        {
+            Fresh();
+            File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+                $"<configuration><startup><supportedRuntime version=\"v4.0\" sku=\"{sku}\" /></startup></configuration>");
+            List<string> withSku = Check();
+            Assert.Contains(withSku, p => p.Contains($"names the sku '{sku}'", StringComparison.Ordinal));
+            Assert.DoesNotContain(withSku, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
+        }
         Fresh();
         File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
-            "<configuration><startup><supportedRuntime version=\"v4.0\" sku=\".NETFramework,Version=v4.7.2\" /></startup></configuration>");
-        Assert.Contains(Check(), p => p.Contains("does not ask Windows for .NET Framework 4.8", StringComparison.Ordinal));
+            "<configuration><startup><supportedRuntime version=\"v2.0.50727\" /></startup></configuration>");
+        Assert.Contains(Check(), p => p.Contains("does not name one supportedRuntime, .NET Framework 4 (v4.0)", StringComparison.Ordinal));
+        Fresh();
+        File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"),
+            "<configuration><startup><supportedRuntime version=\"v4.0\" /><supportedRuntime version=\"v4.0\" /></startup></configuration>");
+        Assert.Contains(Check(), p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
 
         Fresh();
         File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(folder, PackFacts.SetupWindow), overwrite: true);
@@ -855,7 +870,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         File.WriteAllText(Path.Combine(folder, PackFacts.SetupWindow + ".config"), "<configuration><startup>");
         List<string> broken = Check();
         Assert.Contains(broken, p => p.Contains(".config is not XML Windows can read", StringComparison.Ordinal));
-        Assert.Contains(broken, p => p.Contains("does not ask Windows for .NET Framework 4.8", StringComparison.Ordinal));
+        Assert.Contains(broken, p => p.Contains("does not name one supportedRuntime", StringComparison.Ordinal));
         Fresh();
         string exe = Path.Combine(folder, PackFacts.SetupWindow);
         File.WriteAllBytes(exe, File.ReadAllBytes(exe)[..512]);   // the DOS and PE headers' start, and nothing after

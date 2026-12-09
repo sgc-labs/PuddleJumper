@@ -81,6 +81,9 @@ internal static class SetupWording
         },
         Cancelled = Page("Nothing was changed"),
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
+        // Windows' own yes-or-no message, before the window, where .NET Framework 4.8 is missing: an install, update or repair stops before anything is done, and
+        // yes opens Microsoft's page for 4.8 (sgc-shared's FrameworkCheck). Never shown in a quiet or passive run, nor for a removal, which goes on
+        FrameworkNeeded = Page("Puddle Jumper needs .NET Framework 4.8", "Nothing was changed. Open Microsoft's page for it?"),
         NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed."),
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore]),

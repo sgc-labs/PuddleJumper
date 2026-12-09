@@ -63,6 +63,25 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
+    /// <summary>
+    /// The two messages Windows' own box shows before the window can (the window failed; .NET Framework 4.8 is missing) keep to a budget of words, headline and
+    /// line together, the buttons being Windows'. Where 4.8 is missing the line asks the one question the message's Yes and No answer.
+    /// </summary>
+    [Fact]
+    public void TheMessagesWindowsShowsForTheSetupKeepToTheirBudget()
+    {
+        foreach ((SetupPage page, int budget) in new[] { (W.WindowFailed, 11), (W.FrameworkNeeded, 14) })
+        {
+            int words = (page.Headline + " " + page.Line).Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+            Assert.True(words <= budget, $"\"{page.Headline}\": {words} words, budget {budget}");
+            Assert.Empty(page.Facts);
+            Assert.Empty(page.LearnMore);
+            Assert.Equal(string.Empty, page.Primary);
+        }
+        Assert.EndsWith("?", W.FrameworkNeeded.Line, StringComparison.Ordinal);
+        Assert.Contains(".NET Framework 4.8", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void TheWordsTheAppSaysTooAreTheAppsOwn()
     {
@@ -89,7 +108,7 @@ public sealed partial class PjSetupWordingTests
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed }
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.NewerInstalled, W.WindowsUpdates, W.RemoveEarlier!, W.WindowFailed, W.FrameworkNeeded }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
@@ -101,7 +120,7 @@ public sealed partial class PjSetupWordingTests
         {
             Assert.DoesNotContain(banned, text, StringComparison.Ordinal);
         }
-        Assert.DoesNotMatch(Capitals().ToString(), text.Replace("GNU", "", StringComparison.Ordinal));   // the licence's own name is the one
+        Assert.DoesNotMatch(Capitals().ToString(), text.Replace("GNU", "", StringComparison.Ordinal).Replace(".NET Framework", "", StringComparison.Ordinal));   // the licence's own name and Microsoft's product's are the ones
         Assert.EndsWith("…", W.RemoveButton, StringComparison.Ordinal);   // it asks first
     }
 

@@ -53,6 +53,11 @@
     <InternalsVisibleTo Include="PuddleJumper.App.Tests" />
   </ItemGroup>
 
+  <!-- The 4.8 build's configuration file is the family's (sgc-shared's src\Sgc.SetupProgram.props): it names .NET Framework 4 and no sku, so on a PC with an
+       older .NET Framework 4 the program starts and the family's own check stops it, where a sku would have .NET show its own message, which waits for an
+       answer even in a quiet run. The props fail the build on a sku; this project names no AppConfig and has no App.config (PjSetupNet48Tests). -->
+  <Import Project="$(SgcRoot)src\Sgc.SetupProgram.props" />
+
   <!-- The .NET 11 build, if ever published, is published as the app is (Release.Publish.props). The 4.8 build is not self-contained: it is published to a
        folder as built, with no symbols (-p:ReleasePublish=true, Directory.Build.props), and WiX's API library and mbanative.dll as files beside it. -->
   <Import Project="$(SgcRoot)src\Release.Publish.props" Condition="'$(TargetFramework)' != 'net48'" />

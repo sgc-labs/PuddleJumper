@@ -214,9 +214,11 @@ public static class ReleaseInspector
     public static readonly string[] BurnFiles = ["manifest.xml", "BootstrapperApplicationData.xml", "BootstrapperExtensionData.xml", "WixBundle.ico"];
 
     /// <summary>
-    /// The setup window runs on the .NET Framework 4.8 Windows has, and nothing else (#130, sgc-labs/sgc-shared#60): it is built for 4.8; its .config asks Windows for
-    /// 4.8, so a PC with an older 4.x is told to install 4.8 rather than run it on that one; its manifest names Windows 10 and per-monitor DPI, which on 4.8 decide
-    /// that Windows tells it its real version (the title bar's colour) and draws it sharp; and it carries the files it needs and no other.
+    /// The setup window runs on the .NET Framework 4.8 Windows has, and nothing else (#130, sgc-labs/sgc-shared#60): it is built for 4.8; its .config is the
+    /// family's (sgc-shared's src\Sgc.SetupProgram.props), naming one supportedRuntime, .NET Framework 4 (v4.0), and no sku, so on a PC with an older .NET
+    /// Framework 4 the program still starts and the family's own check (Sgc.Setup's FrameworkCheck) stops it, where a sku would have .NET show its own message,
+    /// which waits for an answer even in a quiet run; its manifest names Windows 10 and per-monitor DPI, which on 4.8 decide that Windows tells it its real
+    /// version (the title bar's colour) and draws it sharp; and it carries the files it needs and no other.
     /// </summary>
     public static void InspectWindowRuntime(string folder, List<string> problems)
     {
@@ -231,11 +233,15 @@ public static class ReleaseInspector
         string framework = PackPlan.TargetFrameworkOf(window);
         Expect(framework == ".NETFramework,Version=v4.8", $"{PackFacts.SetupWindow} is built for '{framework}', not .NET Framework 4.8.", problems);
         string config = Path.Combine(folder, PackFacts.SetupWindow + ".config");
-        XElement? runtime = null;
-        try { runtime = File.Exists(config) ? XDocument.Load(config).Root?.Element("startup")?.Element("supportedRuntime") : null; }
+        XElement[] runtimes = [];
+        try { runtimes = File.Exists(config) ? [.. XDocument.Load(config).Root?.Element("startup")?.Elements("supportedRuntime") ?? []] : []; }
         catch (System.Xml.XmlException e) { problems.Add($"{PackFacts.SetupWindow}.config is not XML Windows can read: {e.Message}"); }
-        Expect(runtime is not null && (string?)runtime.Attribute("version") == "v4.0" && (string?)runtime.Attribute("sku") == ".NETFramework,Version=v4.8",
-            $"{PackFacts.SetupWindow}.config does not ask Windows for .NET Framework 4.8 (supportedRuntime v4.0, sku .NETFramework,Version=v4.8).", problems);
+        Expect(runtimes.Length == 1 && (string?)runtimes[0].Attribute("version") == "v4.0",
+            $"{PackFacts.SetupWindow}.config does not name one supportedRuntime, .NET Framework 4 (v4.0).", problems);
+        foreach (string sku in runtimes.Select(r => (string?)r.Attribute("sku")).OfType<string>())
+        {
+            problems.Add($"{PackFacts.SetupWindow}.config names the sku '{sku}': on a PC without that version, .NET Framework's own message would wait for an answer, even in a quiet run.");
+        }
         // the program's own manifest resource, read as XML: a name in a comment, or in an element Windows does not read, is not a setting
         (bool windows10, bool perMonitorV2) = WindowManifestSettings(PackPlan.ManifestOf(window), problems);
         Expect(windows10, $"{PackFacts.SetupWindow}'s manifest does not name Windows 10: on 4.8 Windows would tell it it runs on Windows 8, and its title bar would stay light.", problems);
