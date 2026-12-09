@@ -37,11 +37,11 @@
 
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
                     <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
-                        <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnLicence"
+                        <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnLicence"
                                 AutomationProperties.HelpText="Opens the licence, GNU GPL version 3 or later." />
-                        <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnSource"
+                        <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnSource"
                                 AutomationProperties.HelpText="Opens the source code page in your browser." />
-                        <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="2,0" Click="OnNotices"
+                        <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnNotices"
                                 AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
                     </WrapPanel>
                     <!-- What the button is for is said on show, in one line under it (issue 252): "support report" read like a request for help or a self test, and it is neither. The name is short and

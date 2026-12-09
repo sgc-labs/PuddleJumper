@@ -19,10 +19,11 @@
         <!-- The band: the app's mark (set in code), its name, and Settings (not before it is set up) and About at the end. -->
         <d:BrandHeader x:Name="AHeader" Grid.Row="0" Style="{DynamicResource Brand.Style.Header}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
-                <WrapPanel Orientation="Horizontal">
-                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,1,1,1" Visibility="Collapsed" Click="OnSettings"
+                <!-- 4 apart across and, once they wrap at a big text size or a narrow window, down; the panel's own -4 takes the last row's 4 back, so on one line the band is as tall as its buttons -->
+                <WrapPanel Orientation="Horizontal" Margin="0,0,0,-4">
+                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,4,4" Visibility="Collapsed" Click="OnSettings"
                             AutomationProperties.HelpText="Shows Puddle Jumper's settings, and lets you remove it." />
-                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="1,1,0,1" Click="OnAbout"
+                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,4" Click="OnAbout"
                             AutomationProperties.HelpText="Shows the version, the licence and the source." />
                 </WrapPanel>
             </d:BrandHeader.Actions>

@@ -27,12 +27,12 @@
                 <TextBlock x:Name="AHeading" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level2" Focusable="True" KeyboardNavigation.IsTabStop="False"
                            FocusVisualStyle="{DynamicResource Brand.Style.FocusVisual}" />
                 <!-- Said after the first Enter while the keyboard is on the question (issue 286): nothing happens on Enter there, on purpose, and this says why and what to press. Not a line of the consent: its own words, announced once when it appears. -->
-                <TextBlock x:Name="AHint" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,6,0,0" Visibility="Collapsed" TextWrapping="Wrap"
+                <TextBlock x:Name="AHint" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" TextWrapping="Wrap"
                            AutomationProperties.LiveSetting="Polite" />
                 <!-- The lines on show; their words are the heading's name, so a screen reader is given them there, once, and not again here (issue 279). -->
                 <local:SaidByHeading x:Name="ALines" Margin="0,4,0,0" />
                 <!-- The whole of the account, closed until the person opens it. -->
-                <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,14,0,0">
+                <d:Disclosure x:Name="AExact" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0">
                     <StackPanel x:Name="AParagraphs" />
                 </d:Disclosure>
             </StackPanel>
@@ -40,7 +40,7 @@
 
         <Border Grid.Row="2" Style="{DynamicResource Brand.Style.FooterBar}">
             <WrapPanel HorizontalAlignment="Right">
-                <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="0,0,10,0" Content="Cancel" IsCancel="True" KeyboardNavigation.AcceptsReturn="True"
+                <Button x:Name="ACancel" Style="{DynamicResource Brand.Style.Button.Secondary}" Margin="0,0,8,0" Content="Cancel" IsCancel="True" KeyboardNavigation.AcceptsReturn="True"
                         AutomationProperties.HelpText="Does not set up Puddle Jumper. Nothing is changed." />
                 <Button x:Name="ASetUp" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Set up" KeyboardNavigation.AcceptsReturn="True" />
             </WrapPanel>
