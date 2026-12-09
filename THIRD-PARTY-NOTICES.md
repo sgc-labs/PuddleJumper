@@ -277,7 +277,7 @@ Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 40 Go mod
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2` | v2.15.4 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2020, The Tor Project, Inc | [G22](#g22) |
 | `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/net` | v0.63.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
-| `golang.org/x/sys` | v0.50.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
+| `golang.org/x/sys` | v0.51.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/time` | v0.15.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | Copyright (c) 2018 The Go Authors. All rights reserved. | [G23](#g23) |
 
