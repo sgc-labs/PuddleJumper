@@ -26,6 +26,12 @@ updates:
         update-types: ["version-update:semver-major"]
       - dependency-name: "Microsoft.Extensions.*"
         update-types: ["version-update:semver-major"]
+      # the helper's System.Management and the System.CodeDom it brings come from the same .NET release as global.json's exact SDK, whose runtime pack
+      # ships WPF's own System.CodeDom (lib/sgc-shared/docs/decisions.md, 10 Dec 2026): they move with a new SDK, in one commit, never alone
+      - dependency-name: "System.Management"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
+      - dependency-name: "System.CodeDom"
+        update-types: ["version-update:semver-minor", "version-update:semver-patch"]
   # the generator of the proxy program's version information (issue #99): a build tool, nothing of it is in the program
   - package-ecosystem: "gomod"
     directory: "/snowflake/verinfo"

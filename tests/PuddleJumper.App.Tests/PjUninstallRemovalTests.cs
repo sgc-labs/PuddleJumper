@@ -42,23 +42,28 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void TheHelpersSupportFolderIsRemovedWithWhatWasInItAndTheRemovalsOwnLockIsTheHelpersToDelete()
+    public void TheMsiRemovesWhatIsInTheHelpersSupportFolderAtTheRemovalUnderTheNameTheHelperUses()
     {
         // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
-        // they remove a log or lock from an earlier run; the lock the removal's own helper makes, after that, is deleted by the helper (HelperLock.RemoveFiles).
-        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
-        System.Text.RegularExpressions.Match folder = System.Text.RegularExpressions.Regex.Match(package,
-            "<Directory Id=\"SupportFolder\" Name=\"(?<name>[^\"]+)\">(?<body>.*?)</Directory>", System.Text.RegularExpressions.RegexOptions.Singleline);
-        Assert.True(folder.Success, "installer/Package.wxs has no SupportFolder");
-        Assert.Equal(Sgc.Core.SupportLogStore.FolderName, folder.Groups["name"].Value);   // the folder the helper keeps its lock and log in
-        string body = folder.Groups["body"].Value;
-        Assert.Contains("<RemoveFile Id=\"SupportFiles\" Name=\"*\" On=\"uninstall\" />", body, StringComparison.Ordinal);
-        Assert.Contains("<RemoveFolder Id=\"SupportFolder\" On=\"uninstall\" />", body, StringComparison.Ordinal);
-        Assert.Contains("<Directory Id=\"SupportFolder\"", package[package.IndexOf("<Directory Id=\"CurrentFolder\"", StringComparison.Ordinal)..], StringComparison.Ordinal);   // in the helper's own folder, current
+        // they remove a log or lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library)
+        System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
+        System.Xml.Linq.XElement folder = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "SupportFolder");
+        Assert.Equal(Sgc.Core.SupportLogStore.FolderName, (string?)folder.Attribute("Name"));   // the folder the helper keeps its lock and log in
 
-        // what the helper deletes is what it makes there, and no other name: never the log, which only the MSI's rows remove
-        Assert.Equal("helper.lock", Sgc.Core.HelperLock.FileName);
-        Assert.Equal("support.lock", Sgc.Core.SupportLogStore.GuardName);
+        // in the helper's own folder: the one its program is installed in
+        System.Xml.Linq.XElement parent = folder.Parent!;
+        Assert.Equal("CurrentFolder", (string?)parent.Attribute("Id"));
+        Assert.Contains(parent.Elements(wix + "Component").SelectMany(c => c.Elements(wix + "File")), f => (string?)f.Attribute("Id") == "HelperExe");
+
+        System.Xml.Linq.XElement component = Assert.Single(folder.Elements(wix + "Component"));
+        System.Xml.Linq.XElement files = Assert.Single(component.Elements(wix + "RemoveFile"));
+        Assert.Equal("*", (string?)files.Attribute("Name"));
+        Assert.Equal("uninstall", (string?)files.Attribute("On"));
+        Assert.Null(files.Attribute("Directory"));   // the folder it sits in
+        System.Xml.Linq.XElement removeFolder = Assert.Single(component.Elements(wix + "RemoveFolder"));
+        Assert.Equal("uninstall", (string?)removeFolder.Attribute("On"));
+        Assert.Null(removeFolder.Attribute("Directory"));
     }
 
     [Fact]
