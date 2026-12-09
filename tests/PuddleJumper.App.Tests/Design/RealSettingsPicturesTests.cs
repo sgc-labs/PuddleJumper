@@ -95,7 +95,7 @@ public sealed class RealSettingsPicturesTests
             heights[open] = picture.PixelHeight;
             // the notes behind the "i" buttons are sentences that were not on show, so the open window is taller, and shows the one shape for open
             Assert.Equal(open, Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph).All(g => g.IsChecked == true));
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-settings-{(open ? "open" : "closed")}-{Scenes.Slug(mode)}.png")); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-{(open ? "open" : "closed")}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
         Assert.True(heights[true] > heights[false], "opening the notes should add their sentences to the window");
@@ -113,7 +113,7 @@ public sealed class RealSettingsPicturesTests
         Looks.Pixels pixels = new(picture);
         Color back = pixels.At(2, 2);   // the window's own colour, at its corner
         Assert.True(pixels.NotBackground(back, (int)problem.Left, (int)problem.Top, (int)problem.Right, (int)problem.Bottom) > 100, "the problem sentence is not drawn");
-        if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-settings-problem-{Scenes.Slug(mode)}.png")); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-problem-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -193,7 +193,7 @@ public sealed class RealSettingsPicturesTests
         Assert.True(update.Bottom <= problem.Top + 0.5 && problem.Bottom <= stale.Top + 0.5 && stale.Bottom <= save.Top + 0.5, $"the strips overlap: {stale} {update} {problem} {save}");
         Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
         Assert.All(new FrameworkElement[] { w.AStale, w.AUpdate, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
-        if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, "real-settings-225-light.png")); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, "real-settings-225-light.png"), Scenes.Backdrop(BrandMode.Light)); }
         w.Close();
     });
 

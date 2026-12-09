@@ -39,7 +39,7 @@ public sealed class DialogWindowPictureTests
         Looks.ShowOutOfSight(w);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         PictureChecks.AssertDrawnAndLegible(w, picture, $"{name}-{Scenes.Slug(mode)}-{text}");
-        if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}.png")); }
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     }
 

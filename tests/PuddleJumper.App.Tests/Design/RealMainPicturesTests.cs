@@ -11,8 +11,8 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The real main window the way a person gets it, beside the design's pictures of it (<c>docs\design\main-states-*.png</c>, which are drawn from the mock-up): in
-/// every state the real window says what the mock-up says, so the pictures are true (the first review of the redesign found "Updated 10:42" in them where the real
+/// The real main window the way a person gets it, and its record in the tests (the mock-up; <c>docs\design\main-states-*.png</c> is drawn from this real window since #121): in
+/// every state the real window says what the mock-up says, so the record is true (the first review of the redesign found "Updated 10:42" in them where the real
 /// window said something else). With <c>PJ_DESIGN_OUT</c> set the real window's own pictures are written as <c>real-main-*.png</c>.
 /// </summary>
 public sealed class RealMainPicturesTests
@@ -99,7 +99,7 @@ public sealed class RealMainPicturesTests
     });
 
     /// <summary>The real window in a state and a colour set, shown out of sight and as tall as it wants to be.</summary>
-    private static MainWindow Shown(MainMockState state, BrandMode mode)
+    internal static MainWindow Shown(MainMockState state, BrandMode mode)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
@@ -128,7 +128,7 @@ public sealed class RealMainPicturesTests
             MainWindow w = Shown(state, mode);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-{Scenes.Slug(mode)}");   // a blank, black or unstyled drawing fails, not only a small one (sgc-labs/sgc-shared#3)
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png")); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
     });
@@ -144,7 +144,7 @@ public sealed class RealMainPicturesTests
             w.UpdateLayout();
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
             PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-light");   // what it draws is checked, not only that it draws (sgc-labs/sgc-shared#3)
-            if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png")); }
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }
     });

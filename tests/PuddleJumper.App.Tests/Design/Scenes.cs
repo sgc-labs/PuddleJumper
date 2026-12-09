@@ -147,4 +147,65 @@ internal static class Scenes
 
     /// <summary>The file name part of a mode.</summary>
     internal static string Slug(BrandMode mode) => mode switch { BrandMode.Light => "light", BrandMode.Dark => "dark", _ => "high-contrast" };
+
+    /// <summary>
+    /// The scales the pictures are drawn at (#121, DESIGN_SYSTEM §12): 100%, and when pictures are written also 150%, drawn again at 144 dpi rather than
+    /// stretched, so text and hairlines are as Windows draws them at 150%. A normal test run draws 100% only.
+    /// </summary>
+    internal static double[] Scales => OutFolder is null ? [1.0] : [1.0, 1.5];
+
+    /// <summary>What a picture's file name says of its scale: nothing at 100%, "-150" at 150%.</summary>
+    internal static string At(double scale) => scale == 1.0 ? string.Empty : "-" + ((int)Math.Round(scale * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+    /// <summary>
+    /// Writes a real window's picture: <paramref name="at100"/> (drawn and checked by the caller) to <paramref name="path"/>, and the window drawn again
+    /// at 150% beside it (<c>name-150.png</c>, #121) when pictures are asked for (<see cref="OutFolder"/>).
+    /// </summary>
+    internal static void SaveWindow(Window window, BitmapSource at100, string path, Color backdrop)
+    {
+        Save(at100, path);
+        if (OutFolder is null) { return; }
+        BitmapSource at150 = Looks.Picture(window, 1.5, backdrop);
+        Xunit.Assert.True(at150.PixelWidth >= at100.PixelWidth * 1.45 && at150.PixelHeight >= at100.PixelHeight * 1.45, $"{Path.GetFileName(path)}: the 150% picture is not drawn larger ({at150.PixelWidth}x{at150.PixelHeight})");
+        Save(at150, Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + At(1.5) + ".png"));
+    }
+
+    /// <summary>What a shown window holds, drawn at <paramref name="scale"/>: its own page colour, then its content (the frame is drawn around it by a sheet, as Windows would).</summary>
+    internal static RenderTargetBitmap ShotOf(Window window, double scale = 1)
+    {
+        FrameworkElement content = (FrameworkElement)window.Content;
+        RenderTargetBitmap picture = new((int)Math.Floor(content.ActualWidth * scale), (int)Math.Floor(content.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);   // whole pixels only: a fractional width leaves a last column part drawn (as sgc-labs/sgc-shared#57)
+        DrawingVisual page = new();
+        using (DrawingContext dc = page.RenderOpen()) { dc.DrawRectangle(window.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight)); }
+        picture.Render(page);
+        picture.Render(content);
+        picture.Freeze();
+        return picture;
+    }
+
+    /// <summary>A shot in a drawn window frame with its title, for a sheet; the shot keeps its own size whatever its scale.</summary>
+    internal static Border Cell(BrandMode mode, string title, BitmapSource shot, bool hideTitle)
+    {
+        Border framed = Framed(mode, title, new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true }, hideTitle);
+        framed.Margin = new Thickness(0, 0, 28, 28);
+        framed.VerticalAlignment = VerticalAlignment.Top;
+        framed.HorizontalAlignment = HorizontalAlignment.Left;
+        return framed;
+    }
+
+    /// <summary>
+    /// Draws a sheet of <paramref name="cells"/> at every scale in <see cref="Scales"/> (each made anew for its scale) and writes it as
+    /// <c>name-mode.png</c> and <c>name-mode-150.png</c> when pictures are written.
+    /// </summary>
+    internal static void Sheet(BrandMode mode, string name, Func<double, IEnumerable<Border>> cells, double width = 1590)
+    {
+        foreach (double scale in Scales)
+        {
+            WrapPanel sheet = new() { Width = width, Orientation = Orientation.Horizontal };
+            foreach (Border cell in cells(scale)) { _ = sheet.Children.Add(cell); }
+            BitmapSource picture = Picture(Host(mode, sheet), mode, scale: scale);
+            Xunit.Assert.True(picture.PixelWidth > 100 && picture.PixelHeight > 100, name);
+            if (OutFolder is { } folder) { Save(picture, Path.Combine(folder, $"{name}-{Slug(mode)}{At(scale)}.png")); }
+        }
+    }
 }

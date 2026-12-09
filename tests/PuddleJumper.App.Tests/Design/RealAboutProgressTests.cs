@@ -246,8 +246,8 @@ public sealed class RealAboutProgressTests
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
-    /// <summary>The window as it is drawn for a person, in one set (the real theme of high contrast cannot be switched on from a test, so its colours are stood in).</summary>
-    private static RenderTargetBitmap Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null)
+    /// <summary>The window as it is drawn for a person, in one set and at one scale (the real theme of high contrast cannot be switched on from a test, so its colours are stood in).</summary>
+    private static RenderTargetBitmap Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1)
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
@@ -258,44 +258,33 @@ public sealed class RealAboutProgressTests
         }
         then?.Invoke(w);
         Settle(w);
-        // what the window holds (the frame is drawn around it by the gallery, as Windows would): its own page colour, then its content
-        FrameworkElement content = (FrameworkElement)w.Content;
-        RenderTargetBitmap picture = new((int)Math.Ceiling(content.ActualWidth), (int)Math.Ceiling(content.ActualHeight), 96, 96, PixelFormats.Pbgra32);
-        DrawingVisual page = new();
-        using (DrawingContext dc = page.RenderOpen()) { dc.DrawRectangle(w.Background, null, new Rect(0, 0, content.ActualWidth, content.ActualHeight)); }
-        picture.Render(page);
-        picture.Render(content);
-        picture.Freeze();
+        RenderTargetBitmap picture = Scenes.ShotOf(w, scale);
         w.Close();
         return picture;
-    }
-
-    private static Border Cell(BrandMode mode, string title, RenderTargetBitmap shot, bool hideTitle)
-    {
-        Border framed = Scenes.Framed(mode, title, new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true }, hideTitle);
-        framed.Margin = new Thickness(0, 0, 28, 28);
-        framed.VerticalAlignment = VerticalAlignment.Top;
-        framed.HorizontalAlignment = HorizontalAlignment.Left;
-        return framed;
-    }
-
-    private static void Emit(BrandMode mode, string name, params Border[] cells)
-    {
-        WrapPanel sheet = new() { Width = 1590, Orientation = Orientation.Horizontal };
-        foreach (Border cell in cells) { _ = sheet.Children.Add(cell); }
-        BitmapSource picture = Scenes.Picture(Scenes.Host(mode, sheet), mode);
-        Assert.True(picture.PixelWidth > 100 && picture.PixelHeight > 100, name);
-        if (Scenes.OutFolder is { } folder) { Scenes.Save(picture, Path.Combine(folder, $"{name}-{Scenes.Slug(mode)}.png")); }
     }
 
     [Theory]
     [MemberData(nameof(Modes))]
     public void TheRealAboutWindowDrawsClosedAndOpen(BrandMode mode) => Sta.Run(() =>
     {
-        RenderTargetBitmap closed = Shot(mode, About);
-        RenderTargetBitmap open = Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true);
-        Assert.True(open.PixelHeight > closed.PixelHeight, "opening the small print makes room for it");
-        Emit(mode, "real-about", Cell(mode, "About Puddle Jumper", closed, hideTitle: true), Cell(mode, "About Puddle Jumper", open, hideTitle: true));
+        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the small print makes room for it");
+        Scenes.Sheet(mode, "real-about", s =>
+        [
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+        ]);
+    });
+
+    /// <summary>About, its small print closed and open, at the biggest text size (225%): the window with the most words to read (#121).</summary>
+    [Fact]
+    public void TheRealAboutWindowDrawsAtTheBiggestText() => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(225);
+        Scenes.Sheet(BrandMode.Light, "real-about-225", s =>
+        [
+            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, scale: s), hideTitle: true),
+            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+        ], width: 2400);
     });
 
     /// <summary>
@@ -306,17 +295,17 @@ public sealed class RealAboutProgressTests
     [MemberData(nameof(Modes))]
     public void TheRealDialogsSheetDrawsEveryOtherWindow(BrandMode mode) => Sta.Run(() =>
     {
-        Emit(
-            mode,
-            "dialogs",
-            Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow()), hideTitle: true),
-            Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true), hideTitle: true),
-            Cell(mode, "About Puddle Jumper", Shot(mode, About), hideTitle: true),
-            Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing)), hideTitle: false),
-            Cell(mode, "Puddle Jumper", Shot(mode, Working), hideTitle: false),
-            Cell(mode, "Puddle Jumper: Done", Shot(mode, Done), hideTitle: false),
-            Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed()), hideTitle: false),
-            Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true), hideTitle: true));
+        Scenes.Sheet(mode, "dialogs", s =>
+        [
+            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), scale: s), hideTitle: true),
+            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true, s), hideTitle: true),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+        ]);
     });
 
     [Theory]
@@ -324,12 +313,12 @@ public sealed class RealAboutProgressTests
     public void TheRealProgressWindowDrawsWorkingDoneAndNotFinished(BrandMode mode) => Sta.Run(() =>
     {
         ElevatedFix fix = new(ElevatedFixKind.GetInstaller, "https://example.test/");
-        Emit(
-            mode,
-            "real-progress",
-            Cell(mode, "Puddle Jumper", Shot(mode, Working), hideTitle: false),
-            Cell(mode, "Puddle Jumper: Done", Shot(mode, Done), hideTitle: false),
-            Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed()), hideTitle: false),
-            Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(fix)), hideTitle: false));
+        Scenes.Sheet(mode, "real-progress", s =>
+        [
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(fix), scale: s), hideTitle: false),
+        ]);
     });
 }

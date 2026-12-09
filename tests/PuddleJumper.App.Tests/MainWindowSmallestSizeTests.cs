@@ -265,7 +265,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     public void ThePicturesAtItsSmallestAt225PercentAndAt100PercentInTheThreeSetsAreDrawn() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        string folder = Path.Combine(AppContext.BaseDirectory, "pictures");
+        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for (#121)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
         (string Name, int Percent, BrandMode Mode)[] scenes =
         [
@@ -289,12 +289,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
             if (mode == BrandMode.HighContrast) { w.UpdateLayout(); }
             BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"smallest-{name}");
-            Design.Scenes.Save(picture, Path.Combine(folder, $"main-smallest-{name}.png"));
+            Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"main-smallest-{name}.png"), Design.Scenes.Backdrop(mode));
             w.AUpdate.BringIntoView();   // and scrolled down to the update card, which is in the part that scrolls
             w.UpdateLayout();
             BitmapSource scrolled = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
             Design.PictureChecks.AssertDrawnAndLegible(w, scrolled, $"smallest-{name}-card");
-            Design.Scenes.Save(scrolled, Path.Combine(folder, $"main-smallest-{name}-card.png"));
+            Design.Scenes.SaveWindow(w, scrolled, Path.Combine(folder, $"main-smallest-{name}-card.png"), Design.Scenes.Backdrop(mode));
             output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
             w.Close();
         }

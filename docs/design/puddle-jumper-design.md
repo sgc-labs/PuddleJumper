@@ -640,8 +640,8 @@ Used with hide for the main window, the setup notice and About (which have the b
 
 Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
 
-- `DesignGalleryTests` draws every component (`components`), the main window in seven states (`main-states`), Settings with its notes closed and open (`settings`), the other windows as mock-ups (`mock-dialogs`, not kept) and the tray (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. Set `PJ_DESIGN_OUT` to a folder to write the PNGs; without it the tests only check that everything draws.
-- `RealAboutProgressTests.TheRealDialogsSheetDrawsEveryOtherWindow` writes the kept `dialogs-*.png` (sgc-labs/Chappaai#239, sgc-labs/Chappaai#240): the same eight cells as the mock-up sheet, but each is the real setup notice, About, removal question and progress window (made-up data only), put in the gallery's window frame.
+- `DesignGalleryTests` draws every component (`components`), the real main window in seven states (`main-states`), the real Settings with its notes closed and open (`settings`) and the real tray menu for each thing a state offers (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. No picture is drawn from a mock-up (#121): the mock-ups stay only as the tests' record of what each window says. Set `PJ_DESIGN_OUT` to a folder to write the PNGs, each at 100% and drawn again at 150% (`-150`, for the audit; `docs/design/` keeps the 100% ones); without it the tests only check that everything draws.
+- `RealAboutProgressTests.TheRealDialogsSheetDrawsEveryOtherWindow` writes the kept `dialogs-*.png` (sgc-labs/Chappaai#239, sgc-labs/Chappaai#240): eight cells, each the real setup notice, About, removal question and progress window (made-up data only), put in the gallery's window frame.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.
 - `DisclosureTests`: Learn more is an expander a screen reader is told is expanded or collapsed (ExpandCollapse, not a toggle), Enter and Space on it open and close it and never press a window's default button; the tree a reader walks holds one element of its name, the header button, and Tab stops on it once (the expander around it is not a control, not a stop and has no name of its own).
@@ -654,10 +654,10 @@ The pictures in `docs/design/`:
 
 | Picture | Shows |
 |---|---|
-| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the main window: not set up, ready, ready with a stricter network, helping, paused, warning, problem |
-| `settings-light.png`, `-dark.png`, `-high-contrast.png` | Settings, notes closed and open |
+| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the real main window: not set up, ready, ready with a stricter network, helping, paused, warning, problem |
+| `settings-light.png`, `-dark.png`, `-high-contrast.png` | the real Settings, notes closed and open |
 | `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | the real windows: setup notice (closed and open), About (closed and open), the removal question, progress (working, done, failed); regenerated from the built windows, no longer mock-ups |
-| `tray-light.png`, `-dark.png`, `-high-contrast.png` | the tray menu, tooltip and note |
+| `tray-light.png`, `-dark.png`, `-high-contrast.png` | the real tray menu: before set-up, and with Start, Pause, Continue and Switch on (the tooltip and the note are Windows' own and are not drawn) |
 | `components-light.png`, `-dark.png`, `-high-contrast.png` | every component and the palette |
 
 ## 14. Applying it (issue #24)
