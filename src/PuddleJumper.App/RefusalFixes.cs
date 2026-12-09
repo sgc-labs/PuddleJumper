@@ -14,15 +14,16 @@ namespace PuddleJumper.App;
 /// <summary>
 /// The button that goes with a refusal for a folder the person can change (an unzipped download, a per-user folder, a build folder): the
 /// installed copy of Puddle Jumper when there is one on this PC, otherwise the page the installer is downloaded from (issue sgc-labs/Chappaai#186). The layout is the
-/// installer's (<c>docs\packaging-puddle-jumper.md</c>): <c>Program Files\PuddleJumper\Puddle Jumper.exe</c> starts the app that sits in <c>current\</c>.
+/// installer's (<c>installer\Package.wxs</c>, <c>docs\packaging-puddle-jumper.md</c>): the app sits in <c>Program Files\PuddleJumper\current\</c>, and the
+/// Start menu entry runs it there.
 /// </summary>
 internal static class RefusalFixes
 {
     /// <summary>The folder the installer makes in Program Files.</summary>
     internal const string InstallFolderName = "PuddleJumper";
 
-    /// <summary>The program in that folder that starts the app (the Start menu entry runs it).</summary>
-    internal const string LauncherName = "Puddle Jumper.exe";
+    /// <summary>The app, inside that folder, as the installer lays it out (the Start menu entry runs it).</summary>
+    internal const string InstalledApp = @"current\PuddleJumper.App.exe";
 
     /// <summary>Where the installer is downloaded from: the releases of the project's own page (the same place the About window's source link goes).</summary>
     internal const string DownloadPage = AboutWindow.SourceOnline + "/releases";
@@ -64,7 +65,7 @@ internal static class RefusalFixes
     /// </summary>
     /// <param name="refusedHelper">The program the launcher refused to start.</param>
     /// <param name="programFiles">The folder the installer puts the app's folder in.</param>
-    /// <param name="check">The folder check (<see cref="AdminOnly.CheckInstall"/> outside the tests), given the installed launcher.</param>
+    /// <param name="check">The folder check (<see cref="AdminOnly.CheckInstall"/> outside the tests), given the installed app.</param>
     internal static ElevatedFix? Find(string refusedHelper, string programFiles, Func<string, string?> check)
     {
         ArgumentNullException.ThrowIfNull(check);
@@ -73,11 +74,11 @@ internal static class RefusalFixes
         try
         {
             string root = Path.Combine(programFiles, InstallFolderName);
-            string launcher = Path.Combine(root, LauncherName);
+            string app = Path.Combine(root, InstalledApp);
             string helper = Path.Combine(root, "current", Path.GetFileName(refusedHelper));   // the same program, as the installer lays it out
             bool isThisCopy = string.Equals(Path.GetFullPath(helper), Path.GetFullPath(refusedHelper), StringComparison.OrdinalIgnoreCase);   // an installed copy that was itself refused is no help
-            bool usable = !isThisCopy && File.Exists(launcher) && File.Exists(helper) && check(launcher) is null;
-            return usable ? new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, launcher) : download;
+            bool usable = !isThisCopy && File.Exists(app) && File.Exists(helper) && check(app) is null;
+            return usable ? new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, app) : download;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
@@ -104,11 +105,11 @@ internal static class RefusalFixes
     }
 
     /// <summary>Starts the installed copy as the person (never with administrator rights), by its full path, in its own folder.</summary>
-    internal static bool StartInstalledCopy(string launcher)
+    internal static bool StartInstalledCopy(string app)
     {
         try
         {
-            using Process? started = Process.Start(new ProcessStartInfo(launcher) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(launcher) ?? string.Empty });
+            using Process? started = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app) ?? string.Empty });
             return started is not null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException) { return false; }

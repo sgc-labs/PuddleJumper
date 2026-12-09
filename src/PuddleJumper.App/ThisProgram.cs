@@ -87,8 +87,8 @@ internal static class UpdatedWhileOpen
     {
         if (TestOpenNew is { } fake) { fake(); return; }
         RealPc.Counts.Reached(RealPcSeam.OpenInstalledCopy);
-        string launcher = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.LauncherName);
-        if (!File.Exists(launcher)) { ConfirmWindow.Tell(MainWindow.AppName, null, RefusalFixes.CouldNotOpen); return; }
-        _ = App.HandOver(launcher);   // says by itself when the installed copy could not be started
+        string app = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), RefusalFixes.InstallFolderName, RefusalFixes.InstalledApp);
+        if (!File.Exists(app)) { ConfirmWindow.Tell(MainWindow.AppName, null, RefusalFixes.CouldNotOpen); return; }
+        _ = App.HandOver(app);   // says by itself when the installed copy could not be started; the same path as this program's, now the new version's file
     }
 }

@@ -27,7 +27,7 @@ public sealed class RefusalFixesTests : IDisposable
     {
         string root = Path.Combine(_programFiles, "PuddleJumper");
         _ = Directory.CreateDirectory(Path.Combine(root, "current"));
-        File.WriteAllText(Path.Combine(root, "Puddle Jumper.exe"), "x");
+        File.WriteAllText(Path.Combine(root, "current", "PuddleJumper.App.exe"), "x");
         File.WriteAllText(Path.Combine(root, "current", "PuddleJumper.Elevated.exe"), "x");
         return root;
     }
@@ -49,7 +49,7 @@ public sealed class RefusalFixesTests : IDisposable
         string? checkedFile = null;
         ElevatedFix? fix = RefusalFixes.Find(Downloads, _programFiles, f => { checkedFile = f; return null; });
         Assert.Equal(ElevatedFixKind.OpenInstalledCopy, fix!.Kind);
-        Assert.Equal(Path.Combine(root, "Puddle Jumper.exe"), fix.Target);
+        Assert.Equal(Path.Combine(root, "current", "PuddleJumper.App.exe"), fix.Target);
         Assert.Equal(fix.Target, checkedFile);   // the whole install folder is checked, from the program that will be started
     }
 
@@ -93,15 +93,14 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void TheInstallFolderAndStartingProgramAreTheInstallersOwnNames()
+    public void TheInstallFolderAndTheAppAreWhereTheInstallerPutsThem()
     {
-        // docs\packaging-puddle-jumper.md and the pack's own checks: Program Files\PuddleJumper, and the Start menu entry runs "Puddle Jumper.exe".
-        string pack = File.ReadAllText(Repo.File("tools/PjPack/PackPlan.cs"));
-        Assert.Contains($"PackId = \"{RefusalFixes.InstallFolderName}\"", pack, StringComparison.Ordinal);
-        string docs = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
-        Assert.Contains("`Puddle Jumper.exe` (Velopack's launcher", docs, StringComparison.Ordinal);
-        Assert.Equal("Puddle Jumper.exe", RefusalFixes.LauncherName);
-        Assert.Contains(RefusalFixes.LauncherName, File.ReadAllText(Repo.File("tests/PuddleJumper.App.Tests/PjInstallerTests.cs")), StringComparison.Ordinal);
+        // installer\Package.wxs: Program Files\PuddleJumper\current, and the Start menu entry runs the app there (no launcher of an installer's own)
+        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
+        Assert.Contains($"<Directory Id=\"INSTALLFOLDER\" Name=\"{RefusalFixes.InstallFolderName}\">", package, StringComparison.Ordinal);
+        Assert.Contains("<Directory Id=\"CurrentFolder\" Name=\"current\">", package, StringComparison.Ordinal);
+        Assert.Contains("Target=\"[CurrentFolder]PuddleJumper.App.exe\"", package, StringComparison.Ordinal);
+        Assert.Equal(RefusalFixes.InstalledApp, Path.Combine("current", "PuddleJumper.App.exe"));
     }
 
     [Fact]
@@ -109,8 +108,8 @@ public sealed class RefusalFixesTests : IDisposable
     {
         string? handedTo = null;
         int opened = 0;
-        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\Puddle Jumper.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; });
-        Assert.Equal(@"C:\Program Files\PuddleJumper\Puddle Jumper.exe", handedTo);
+        RefusalFixes.Apply(new ElevatedFix(ElevatedFixKind.OpenInstalledCopy, @"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe"), p => { handedTo = p; return true; }, _ => { opened++; return null; });
+        Assert.Equal(@"C:\Program Files\PuddleJumper\current\PuddleJumper.App.exe", handedTo);
         Assert.Equal(0, opened);
     }
 

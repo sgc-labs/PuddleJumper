@@ -598,35 +598,13 @@ Notifications (each one sentence, DESIGN_SYSTEM section 8, #119; Windows draws t
 
 ### 11.8 Installer text pages
 
-The installer's pages are plain text pages of a Windows Installer package: they cannot hold a disclosure or a button of ours, so they are held to a smaller budget (90 words) and say only what a person must know before installing; the first page also gives the sentence "Nobody who connects can reach your files through Puddle Jumper." that Set up gives (one constant, `SharingNotice.NoFiles`, and `PjInstallerTests` holds the page to it) (#12). What makes the sentence true is in `docs\proxy-host-facts.md`, "What the people who connect can reach": the library only copies bytes between the person and the Tor Project's relay (`datachannelHandler`, `copyLoop`), opens no file, and the host opens only its own. The package's licence page is the licence text and does not change.
-
-These are the stock pages DESIGN_SYSTEM §10 allows only until the family's setup window replaces them (#109). Their words, as the package carries them (`DesignDocumentTests` holds each quote below to its file):
-
-Welcome page (`tools/PjPack/InstallerWelcome.txt`):
-
-> Puddle Jumper lets this PC help people in countries that block the open internet. Nobody who connects can reach your files through Puddle Jumper.
->
-> Cancel leaves without installing anything.
-
-Readme page (`tools/PjPack/InstallerReadme.txt`):
-
-> Puddle Jumper lets you help people in countries that block the open internet: while it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.
->
-> This installs Puddle Jumper for everyone who uses this PC. Windows may ask for permission first.
->
-> Removing Puddle Jumper later also removes the sharing it set up.
-
-Last page (`tools/PjPack/InstallerConclusion.txt`):
-
-> Open Puddle Jumper to see whether this PC is helping people, and what to do if it is not.
-
-Since 0.9.0 removing Puddle Jumper, from the app or from Windows' list of apps, also removes the sharing it set up, so the pages no longer explain a second removal.
+None since 0.9.0. The MSI (`installer/Package.wxs`) has no pages of its own: the setup program carries it and shows the family's setup window instead (11.10), which DESIGN_SYSTEM §10 asks for. The stock Windows Installer pages of the 0.8.0 beta, their three text files and their pictures are gone with Velopack (#109).
 
 ### 11.10 Setup window
 
 From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`), and its window is the family's setup window (sgc-shared's `Sgc.Setup`, #42) with Puddle Jumper's name, its band mark (the same `PuddleJumperMark` the app's band draws) and its words (`src\PuddleJumper.Setup\SetupWording.cs`). It replaces the stock pages of 11.8. One statement per screen and a line of eight words or fewer; Install shows the three facts a person needs before installing (what it is for, the sentence about files that Set up gives, and that nothing is shared until it is set up), and Learn more holds the rest: that it is not made by the Tor Project, that removing it removes the sharing it set up, and that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. While the 0.8.0 beta is on the PC (its MSI's upgrade code, which Velopack gave it and the WiX package does not share: `docs/decisions.md`, 9 Dec 2026) the setup installs nothing: it says the beta is installed and to remove it first, and its button opens Windows' list of installed apps, because the two would otherwise be two programs in one folder.
 
-`PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, the Windows updates sentence of PjPack's check).
+`PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, and the Windows updates sentence the release notes quote).
 
 | Setup screen | Budget | Behind a disclosure |
 |---|---|---|
@@ -703,7 +681,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 - **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a record for troubleshooting secondary; the legal text behind a disclosure.
 - **ConfirmWindow.** Question, one line, Learn more, two buttons with the safe one primary and holding Enter and Escape. While a question is up, the window it was asked in is switched off for a screen reader or a voice control too (Windows disables it for the mouse and keyboard only), so nothing under the question can be pressed, and Settings does not close under its own question; both come back as they were when it is answered (`ModalOwner`, sgc-labs/Chappaai#311).
 - **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `AppShell.ClosedToTrayNote`).
-- **Installer.** Replace `tools/PjPack/InstallerReadme.txt` with the copy in 11.8 and update the tests that assert it.
+- **Installer.** The family's setup window in place of the stock pages (11.8, 11.10; #109).
 - **Chappa'ai and MALP.** Take the same files from the shared library, pass their own mark to the band, and write their own copy to the same budgets.
 
 Before the application phase starts: run the gallery with `PJ_DESIGN_OUT` to see the target, and check each new string against the code that produces the old one (some states in 11.1 are new combinations of states the code already reports).

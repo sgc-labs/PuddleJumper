@@ -12,10 +12,6 @@
 !/.github/**
 !/LICENSE
 !/THIRD-PARTY-NOTICES.md
-# the local dotnet tool the installer is packed with (vpk, one pinned version)
-!/.config/
-/.config/*
-!/.config/dotnet-tools.json
 
 !/assets/
 /assets/*

@@ -37,7 +37,6 @@ public sealed class PjProseNamesTests
         yield return new("docs/for-it-departments.md", false, false);
         yield return new("docs/release-puddle-jumper.md", false, false);
         yield return new("tools/split-pages/PuddleJumper/README.md", false, true);   // becomes the front page of the app's own repository
-        yield return new("tools/PjPack/InstallerReadme.txt", false, true);   // the installer's own page
         foreach (string notes in ReleaseNotes()) { yield return new(notes, false, false); }
     }
 
@@ -147,11 +146,10 @@ public sealed class PjProseNamesTests
             ["docs/design/puddle-jumper-design.md"] = 38,
             ["docs/puddle-jumper-store-listing.md"] = 7,
             ["docs/elevated-helper.md"] = 3,
-            ["docs/packaging-puddle-jumper.md"] = 6,
+            ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went (#109)
             ["docs/geoip-lists.md"] = 3,
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,
-            ["tools/PjPack/InstallerReadme.txt"] = 0,   // names no button since 5 Dec 2026: it no longer says how to remove the app
             ["tools/split-pages/PuddleJumper/README.md"] = 1,
         };
         string[] release = [.. ReleaseNotes()];

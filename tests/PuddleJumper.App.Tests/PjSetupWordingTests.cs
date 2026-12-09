@@ -72,9 +72,6 @@ public sealed partial class PjSetupWordingTests
         // that it is not made by the Tor Project (DESIGN_SYSTEM.md section 11), as the app's own sentence says it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         Assert.Contains(tor, SharingNotice.What, StringComparison.Ordinal);
-        // the Windows updates refusal says what PjPack's check said before the setup window, word for word but for the end
-        Assert.StartsWith(PjSetup.SetupWording.WindowsUpdatesMore[..PjSetup.SetupWording.WindowsUpdatesMore.IndexOf("run this", StringComparison.Ordinal)],
-            PjPack.WindowsUpdatesCheck.Message, StringComparison.Ordinal);
         // the beta the setup asks to be removed first is the one the decision names (Velopack's code for the 0.8.0 beta's MSI), and it is the WiX package's own
         // no more (a fresh code, docs\decisions.md, 9 Dec 2026)
         Assert.Contains(PjSetup.SetupWording.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);

@@ -2,7 +2,7 @@
 
 What only a real PC can show. Every review round of the window redesign (#24) ended with these under "not verified": the tests read the UI Automation tree and draw pictures, but they cannot run a screen reader, a second monitor, a slow boot or another language of Windows. Run them on the installed copy (a VM is fine for every check but 5), and write what you saw in the last column. Where the code and the design do not say what should happen, the expected column says "not known" and the result is the finding.
 
-Sources are short: `design` is [`docs\design\puddle-jumper-design.md`](../design/puddle-jumper-design.md) (section number), `README` is `src\PuddleJumper.App\README.md`, and a file name is under `src\`. The release-time install checks (installer, uninstall, silent removal) are in `docs\packaging-puddle-jumper.md`, "Still not verified", and are not repeated here. Each check says what to record when it goes wrong: the exact words on screen or spoken, the time, and a picture.
+Sources are short: `design` is [`docs\design\puddle-jumper-design.md`](../design/puddle-jumper-design.md) (section number), `README` is `src\PuddleJumper.App\README.md`, and a file name is under `src\`. The release-time install checks (installer, uninstall, silent removal) are in `docs\packaging-puddle-jumper.md`, "Still to run in the virtual machines", and are not repeated here. Each check says what to record when it goes wrong: the exact words on screen or spoken, the time, and a picture.
 
 ## 1. Narrator: the switches in Settings
 

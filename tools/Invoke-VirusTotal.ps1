@@ -34,8 +34,7 @@ $roles = @{
     'PuddleJumper.Elevated.exe'        = 'the launcher that starts its administrator helper'
     'PuddleJumper.Elevated.Helper.exe' = 'its administrator helper'
     'sgc-snowflake.exe'                = "its proxy program, built on the Tor Project's Snowflake code"
-    'Puddle Jumper.exe'                = 'the Start menu launcher made by Velopack'
-    'Update.exe'                       = "Velopack's install helper"
+    'PuddleJumper.Setup.exe'           = 'its setup window'
 }
 
 $script:last = [DateTime]::MinValue
@@ -122,7 +121,7 @@ try {
         "| ``$($w.File.Name)`` | $($flags.Count) of $engines | $by | $scanned | [report](https://www.virustotal.com/gui/file/$($w.Sha)) |"
         if ($Comment) {
             $part = 'The installer of'
-            if ($w.File.Extension -ne '.msi') { $role = $roles[$w.File.Name]; if (-not $role) { $role = 'a program' }; $part = "$($w.File.Name): $role, part of" }
+            if ($w.File.Name -notlike 'PuddleJumperSetup-*.exe') { $role = $roles[$w.File.Name]; if (-not $role) { $role = 'a program' }; $part = "$($w.File.Name): $role, part of" }
             $text = "$part Puddle Jumper $Version, a free, open-source Windows app from SGC Labs that runs a Tor Snowflake proxy to help people get past internet censorship. Source code and releases: $repoUrl . Each release lists the SHA-256 of every file in SHA256SUMS.txt."
             if ($text.Contains('#')) { throw 'A comment may not hold #: VirusTotal makes each #word a tag.' }
             $had = Invoke-Vt GET "$api/files/$($w.Sha)/comments?limit=40"

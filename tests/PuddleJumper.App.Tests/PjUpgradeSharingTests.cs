@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
-using System.IO.Compression;
 using PjPack;
 using PuddleJumper.Core;
 using Sgc.Core;
@@ -13,34 +12,8 @@ namespace PuddleJumper.App.Tests;
 /// already set up; a person does, with a button that asks first. A pack whose MSI starts the helper for an upgrade is refused, and nothing but Settings
 /// asks for the operation (the main window joins it with sgc-labs/Chappaai#289 and its own window test).
 /// </summary>
-public sealed class PjUpgradeSharingTests : IDisposable
+public sealed class PjUpgradeSharingTests
 {
-    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder, as the other classes have
-
-    public PjUpgradeSharingTests() => Directory.CreateDirectory(_scratch);
-
-    public void Dispose()
-    {
-        try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
-    }
-
-    /// <summary>A release folder a pack could be, so the whole inspection is run and not only the part under test.</summary>
-    private string Release()
-    {
-        using (ZipArchive zip = ZipFile.Open(Path.Combine(_scratch, PackFacts.PackageName("0.9.1")), ZipArchiveMode.Create))
-        {
-            foreach (string file in PackFacts.LayoutFiles.Append("Squirrel.exe"))
-            {
-                using StreamWriter w = new(zip.CreateEntry("lib/app/" + file.Replace('\\', '/')).Open());
-                w.Write("x");
-            }
-            using StreamWriter nuspec = new(zip.CreateEntry("PuddleJumper.nuspec").Open());
-            nuspec.Write("<package><metadata><id>PuddleJumper</id><version>0.9.1</version><mainExe>PuddleJumper.App.exe</mainExe><rid>win-x64</rid><shortcutLocations>StartMenuRoot</shortcutLocations></metadata></package>");
-        }
-        File.WriteAllText(Path.Combine(_scratch, PackFacts.MsiName("0.9.1")), "an MSI");
-        return _scratch;
-    }
-
     [Theory]
     [InlineData("3154", "--update-for-upgrade", "WIX_UPGRADE_DETECTED", "4100")]   // as the system, after the new files are in place: the installer updating sharing without asking
     [InlineData("3154", "--update-for-upgrade", "NOT REMOVE", "6500")]   // at every install
@@ -49,13 +22,19 @@ public sealed class PjUpgradeSharingTests : IDisposable
     [InlineData("3154", "--remove-for-uninstall", "UPGRADINGPRODUCTCODE", "3460")]   // the removal, for an upgrade
     public void APackWhoseInstallerStartsTheHelperForAnUpgradeIsRefused(string type, string target, string condition, string sequence)
     {
-        string release = Release();
         FakeMsi msi = FakeMsi.Real("0.9.1");
-        Assert.Empty(ReleaseInspector.Inspect(release, "0.9.1", FakeMsi.RepoArt, _ => msi).Problems);   // the pack as it is made
+        Assert.Empty(MsiProblems(msi));   // the MSI as the pack makes it
         _ = msi.Add("CustomAction", ("Action", "PjUpdateSharing"), ("Type", type), ("Source", UninstallRemoval.HelperKeys(msi).Single()), ("Target", target))
             .Add("InstallExecuteSequence", ("Action", "PjUpdateSharing"), ("Condition", condition), ("Sequence", sequence));
-        string problem = Assert.Single(ReleaseInspector.Inspect(release, "0.9.1", FakeMsi.RepoArt, _ => msi).Problems);
-        Assert.Equal("PjUpdateSharing also starts the helper: only PjRemoveSharingOnUninstall may.", problem);
+        Assert.Contains("PjUpdateSharing also starts the helper: only PjRemoveSharingOnUninstall may.", MsiProblems(msi));
+    }
+
+    /// <summary>What the pack's inspection of the MSI inside the setup program finds wrong (the whole of it, not only the part under test).</summary>
+    private static List<string> MsiProblems(FakeMsi msi)
+    {
+        List<string> report = [], problems = [];
+        ReleaseInspector.InspectMsi(msi, "0.9.1", report, problems);
+        return problems;
     }
 
     /// <summary>

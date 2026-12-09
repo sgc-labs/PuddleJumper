@@ -19,7 +19,7 @@ updates:
       test-tools:
         patterns: ["xunit*", "Microsoft.NET.Test.Sdk", "coverlet*"]
       app-libraries:
-        patterns: ["WPF-UI", "H.NotifyIcon*", "Microsoft.Diagnostics.Tracing.TraceEvent", "Velopack*", "vpk"]
+        patterns: ["WPF-UI", "H.NotifyIcon*", "Microsoft.Diagnostics.Tracing.TraceEvent"]
     ignore:
       # the apps target .NET 11: a major version of a .NET package is the next .NET's (System.Management 12 is a .NET 12 package), taken when the apps move
       - dependency-name: "System.*"

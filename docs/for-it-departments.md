@@ -2,7 +2,7 @@
 
 For the people in a company who decide whether Puddle Jumper may be used, and who install it, limit it or block it: IT, security, network, privacy and legal.
 
-Written for version 0.9.0, which is not out yet. 0.9.0 is installed with a setup .exe built with WiX instead of the Velopack MSI described here (#109): the installer, its files, the quiet commands and the allow list on this page are rewritten from that build. The 0.8.0 beta was released on 5 Dec 2026 as a pre-release, and this page describes the code that becomes 0.9.0. **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8. "By the code" means read from the source and not tried. Where something is not known, it says so.
+Written for version 0.9.0, which is not out yet. 0.9.0 is installed with a setup program built with WiX; the 0.8.0 beta, released on 5 Dec 2026 as a pre-release, was a Velopack MSI, and is removed by hand before 0.9.0 is installed (the setup says so). **Nothing is signed.** "Tested" on this page means run in a virtual machine with Windows 11 Enterprise (evaluation, 26H2), with no network, from unsigned test builds numbered 0.9.0 to 0.9.8, which used the earlier MSI. "By the code" means read from the source and not tried. **The setup program itself has not been run in a virtual machine yet:** what this page says of it is from its sources and from reading a real build back (`docs/packaging-puddle-jumper.md`). Where something is not known, it says so.
 
 ## What it is, and is not
 
@@ -16,15 +16,16 @@ Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer 
 
 ## What is installed, and where
 
-The installer is one file, `PuddleJumper-<version>-win.msi` (for example `PuddleJumper-0.9.0-win.msi`), for everyone who uses the PC. It makes:
+The installer is one file, `PuddleJumperSetup-<version>.exe` (for example `PuddleJumperSetup-0.9.0.exe`), for everyone who uses the PC: WiX's setup engine, with Puddle Jumper's setup window and its MSI inside it. It makes:
 
 | What | Where |
 |---|---|
-| Programs | `C:\Program Files\PuddleJumper`: `Puddle Jumper.exe` (Velopack's launcher, which the Start menu runs; it starts `Update.exe`, which starts the app) and `Update.exe`. In `current`: `PuddleJumper.App.exe` (the app), `PuddleJumper.Elevated.exe` (the elevated helper) and `snowflake\sgc-snowflake.exe` (the sharing program). Tested: only administrators can change these files |
+| Programs | `C:\Program Files\PuddleJumper\current`: `PuddleJumper.App.exe` (the app, which the Start menu runs), `PuddleJumper.Elevated.exe` (the elevated helper) and `snowflake\sgc-snowflake.exe` (the sharing program). Nothing is in the folder above `current`. The folders take their permissions from Program Files, so only administrators can change these files (tested with the earlier MSI, which made the same folders) |
 | Start menu | one entry for all users, no desktop icon |
-| Registry | `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper` (the list of apps) and a marker under `HKLM\SOFTWARE\SGC Labs` |
+| Registry | one entry in the list of apps, under `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall`, named by the setup program's own code (WiX's engine writes it; the MSI's own entry is hidden), and markers under `HKLM\SOFTWARE\SGC Labs` |
+| Setup program | a copy in `C:\ProgramData\Package Cache`, which the list of apps runs to remove Puddle Jumper. No copy of the MSI is kept |
 
-The MSI's upgrade code is `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`. Its product code is new for each build.
+The setup program's upgrade code is `{52886EC8-B836-4757-A111-2FD85949E850}`, and the MSI's inside it `{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}`. The 0.8.0 beta's MSI had `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`. Product codes are new for each build.
 
 Installing starts no sharing and makes no service, scheduled task, firewall rule or sign-in entry (tested). Those below are made only when a person presses **Set up** in the app and Windows' permission question is answered Yes:
 
@@ -108,41 +109,33 @@ Any signed-in user can read these; only administrators (and, for `data`, the ser
 
 ## Installing and removing without questions
 
-Run in virtual machines as the system account, as a deployment tool runs them: Windows 11 Enterprise 26H2 and Windows 10 Pro 22H2, unsigned builds, 6 and 7 Dec 2026 (issue 9). The basic forms are:
+WiX's setup engine takes the usual switches. The basic forms are:
 
 ```
-msiexec /i PuddleJumper-0.9.0-win.msi /qn /norestart
-msiexec /x {product code} /qn /norestart
+PuddleJumperSetup-0.9.0.exe /quiet /norestart
+"C:\ProgramData\Package Cache\{bundle code}\PuddleJumperSetup-0.9.0.exe" /uninstall /quiet /norestart
 ```
 
-| Run | Exit code | Time |
-|---|---|---|
-| Install | 0 | 1 to 5 s |
-| Upgrade over an older version, the app open or closed | 0 | 1 to 5 s |
-| The same version again | 0 | under 1 s |
-| An older version over a newer one | 1603 | under 1 s |
-| Removal by file or by product code: sharing set up or running, the app open or closed | 0 | 1 to 6 s |
+The second is in the `QuietUninstallString` of the list-of-apps entry, which WiX's engine writes as the cached setup program's path followed by `/uninstall /quiet` (WiX's source, `src/burn/engine/registration.cpp`). `/passive` shows the progress with nothing to answer. Its exit codes are to be recorded from the runs below.
 
-No window or question appeared in the signed-in session in any run, and a removal left nothing of Puddle Jumper's. The 1603 is the refusal to go back: the log says "A newer version of Puddle Jumper is already installed." Windows Installer's other codes: 3010, done but files in use are replaced at the next restart (not seen); 1641, it restarted the PC (seen once, below).
-
-The product code is in the `QuietUninstallString` of `HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\MSI:PuddleJumper`, which holds the whole quiet removal command (in PowerShell, use `-LiteralPath`, since the name has a colon). Windows Installer can also find it from the upgrade code above.
+**Not yet run with the setup program.** The earlier MSI was run in virtual machines as the system account, as a deployment tool runs it (Windows 11 Enterprise 26H2 and Windows 10 Pro 22H2, 6 and 7 Dec 2026, issue 9): installs, upgrades with the app open or closed, the same version again, and removals with sharing set up or running all ended with 0 in 1 to 6 seconds, with no window or question in the signed-in session, and a removal left nothing of Puddle Jumper's; an older version over a newer one was refused. The same runs are to be made with the setup program before 0.9.0 is released, and this page is to say what they showed.
 
 The removal ends every running copy of the installed app, in every session and under any account (by the code; a copy open under a second account has not been tried), then removes sharing, its files and the program folder. Upgrading over an older version and repairing keep sharing as it is. Going back to an older version is refused.
 
 **A quiet repair can restart the PC.** In the virtual machine, a quiet repair (`/fa` and `REINSTALL=ALL`, both with `/qn`) was run while the app was open. Windows Installer could not replace four of the app's files while they were in use, so it left them for the next restart. Because `/qn` allows that restart, it restarted the PC without asking (exit code 1641). With the app closed, the same repair ended with exit code 0 and nothing restarted. The repair itself worked either way, and sharing ran afterwards. An upgrade with the app open has not been tried, but it replaces the same files, so expect the same. To keep a quiet install, upgrade or repair from ever restarting the PC, add `/norestart` (Windows Installer's own switch). If files were in use, they are then replaced at the next restart, and Windows Installer's documented exit code for that is 3010.
 
 - There is no unattended set-up: after a silent install nothing is shared until a person sets it up.
-- **With the install pages, the last page's Finish button starts the app.** The MSI has the action `RustLaunchApplication`, run by that button, and its launch property is set to 1 (read from the MSI's tables; the page shows it as a ticked box, "Launch Puddle Jumper", seen in the virtual machine). A silent install (`/qn`) shows no pages and starts nothing. When the install was run from an elevated prompt, the app that Finish starts has administrator rights (seen in the virtual machine). The app does not stay that way: at its very start, before any window, the tray icon, its one-copy lock or the helper, it starts itself again as the signed-in person through Explorer, with the extra argument `--restarted-unelevated`, and ends (`src\PuddleJumper.App\UnelevatedStart.cs`; the rule and the flow are tested with fakes, and the restart from an elevated install was seen in the virtual machine: one copy left, started by Explorer, with normal rights and its window in front). If the restart cannot be done (no Explorer desktop to ask, or the call fails) the app carries on with those rights and says once, in a notification at the tray icon, that it is running with administrator rights and should be closed from the tray menu and opened from the Start menu. If Explorer itself runs with administrator rights, the copy it starts has them too; that copy, which has the extra argument, does not start again and says once that it is running with administrator rights and could not start again without them, with no advice, because the Start menu would give it the same rights. With UAC off, or on the built-in Administrator account, every program runs with administrator rights and there is no normal-rights token to start with, so the app carries on and says nothing (`UnelevatedStart.Decide`). The helper's own elevation is as before.
+- **The setup window's last page has "Open Puddle Jumper".** It starts the app as the person who ran the setup (the setup window runs with normal rights; only WiX's engine asks for administrator rights). A quiet install shows no window and starts nothing. When the setup was itself started with administrator rights, the app it starts has them too, and does not stay that way: at its very start, before any window, the tray icon, its one-copy lock or the helper, it starts itself again as the signed-in person through Explorer, with the extra argument `--restarted-unelevated`, and ends (`src\PuddleJumper.App\UnelevatedStart.cs`; tested with fakes, and seen in the virtual machine from the earlier MSI's last page). If the restart cannot be done the app carries on and says once, in a notification at the tray icon, that it is running with administrator rights and should be closed from the tray menu and opened from the Start menu. With UAC off, or on the built-in Administrator account, there is no normal-rights token to start with, so the app carries on and says nothing (`UnelevatedStart.Decide`).
 - Removing Puddle Jumper takes away only sharing that Puddle Jumper set up. Sharing that Chappa'ai set up on the same PC is left as it is, because the removal checks the sharing's marker and goes on only when the marker says Puddle Jumper made it (issue 229, by the code).
 - If sharing cannot be stopped in about a minute, Windows removes the app anyway and leaves the rest (by the code).
 - Removal takes away the sign-in value described above, where a person made one, from every account that is signed in at that moment and whose value starts exactly the installed app. An account that is not signed in then keeps its value (by the code).
 - Not tested: Intune, Configuration Manager, Group Policy deployment, and removal while people are being helped. These wait until someone asks for them.
-- winget: not run. The test machine's winget (1.6) could not open its sources, as the system or as the person. For an app it did not install, winget runs the quiet removal command in the Apps entry, which is the `msiexec /x` above. Issue 294 is where company-style installing and removing is followed.
+- winget: not run. For an app it did not install, winget runs the quiet removal command in the list-of-apps entry, which is the `/uninstall /quiet` above. Issue 294 is where company-style installing and removing is followed.
 - AppLocker, App Control, Smart App Control, SmartScreen on a downloaded copy, and Defender have not been tested. No exclusion is asked for. The sharing program runs from `C:\ProgramData\SGC Labs\Snowflake`, which AppLocker's default rules do not allow, so a rule for that path or for its hash is needed (not tested).
 
 ## Updates
 
-There is no update check and no automatic update. To update, install the newer MSI over the older one. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update Snowflake** in Settings or in the main window (tested).
+There is no update check and no automatic update. To update, run the newer setup program: it replaces the older version in one step. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update Snowflake** in Settings or in the main window (tested).
 
 ## Limits, and who may change them
 
@@ -151,7 +144,7 @@ Settings has: people at once (1 to 200, or no limit; 10 at first), data each mon
 ## How to block it
 
 - **Network:** block `snowflake-broker.torproject.net` and every name that ends in `snowflake.torproject.net`, including names such as `01-snowflake.torproject.net` that are not under it, so a rule on `*.snowflake.torproject.net` is not enough. A rule on `*.torproject.net` covers all of them. By the code, without the first nobody new is sent to the PC, and without the second nothing can be carried. With no network, the app said "New people cannot connect just now" (tested). Connections already open last until they end. The two STUN servers are used by other programs too.
-- **Programs:** `Puddle Jumper.exe` and `Update.exe` in `C:\Program Files\PuddleJumper`, then `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe` and `sgc-snowflake.exe` (it is in two folders, above). An allow list needs all five: the first three for the Start menu entry to open the app, the other two for set-up and sharing. Other apps made with Velopack have an `Update.exe` too, so a rule for it goes by folder, not by name alone. There is no publisher to make a rule for, since nothing is signed; a rule by file hash holds for one version only. Such rules have not been tested.
+- **Programs:** `PuddleJumper.App.exe`, `PuddleJumper.Elevated.exe` and `sgc-snowflake.exe` (it is in two folders, above), and the setup program while it installs or removes (it runs `PuddleJumper.Setup.exe` from a temporary folder). An allow list needs the three for the app, set-up and sharing. There is no publisher to make a rule for, since nothing is signed; a rule by file hash holds for one version only. Such rules have not been tested.
 - **Service:** stop and disable `SgcSnowflake`. An administrator of the PC can switch it on again.
 - **Removal:** as above, or `sc query SgcSnowflake` to find PCs that have it set up.
 
@@ -161,7 +154,7 @@ GPL-3.0-or-later, with no warranty: [LICENSE](../LICENSE). The other software in
 
 ## Signing and hashes
 
-No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is through the SignPath Foundation, applied for once Puddle Jumper has a public footprint (#110); releases do not wait for it. Each release carries `SHA256SUMS.txt`, with the SHA-256 of the installer and, from 0.9.0, of each of the six programs inside it, taken out of the installer itself (the 0.8.0 beta lists the installer and two of the programs). The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The MSI has not been shown to be reproducible.
+No file of ours is signed, so Windows' permission question for the helper says "Publisher: Unknown" (tested). Signing is through the SignPath Foundation, applied for once Puddle Jumper has a public footprint (#110); releases do not wait for it. Each release carries `SHA256SUMS.txt`, with the SHA-256 of the setup program and, from 0.9.0, of the programs inside it, taken out of the setup program itself (the 0.8.0 beta lists the installer and two of the programs). The sharing program's SHA-256 is in `snowflake/SHA256SUMS` in the source. It is built twice from pinned sources, in the project's automated checks, and both builds must match that value. The setup program has not been shown to be reproducible.
 
 ## Security contact, support and end of life
 

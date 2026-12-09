@@ -202,4 +202,27 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("TestRun", lifecycle, StringComparison.Ordinal);   // the real proxy program, with its real servers, not the test-run mode
         Assert.DoesNotContain("{ return; }", lifecycle, StringComparison.Ordinal);   // no pass that is really a skip
     }
+
+    [Fact]
+    public void NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue()
+    {
+        // the release notes' and the release page's "no update check": the app references no installer or update library, and names no update code of one
+        string project = Read("src/PuddleJumper.App/PuddleJumper.App.csproj");
+        foreach (string library in new[] { "Velopack", "Squirrel", "NetSparkle", "AutoUpdater", "WixToolset" })
+        {
+            Assert.DoesNotContain(library, project, StringComparison.OrdinalIgnoreCase);
+        }
+        string separator = Path.DirectorySeparatorChar.ToString();
+        foreach (string file in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs", SearchOption.AllDirectories)
+            .Where(f => !f.Contains(separator + "obj" + separator, StringComparison.Ordinal) && !f.Contains(separator + "bin" + separator, StringComparison.Ordinal)))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string update in new[] { "Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" })
+            {
+                Assert.False(text.Contains(update, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {update}");
+            }
+        }
+        Assert.Contains("a test fails if one is named", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
+        Assert.Contains("NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
+    }
 }

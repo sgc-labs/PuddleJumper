@@ -95,7 +95,7 @@ internal static class SetupWording
         CheckingStatus = "Checking…",
     };
 
-    /// <summary>What to do about the Windows updates, as the installer said it before the setup window (PjPack's WindowsUpdatesCheck), but for its end.</summary>
+    /// <summary>What to do about the Windows updates (#92): the shared setup window refuses a Windows 10 the app cannot start on.</summary>
     internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Open Settings, choose Update & Security, then Windows Update, and install all the updates. Restart the PC, then run this again.";
 
     private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";

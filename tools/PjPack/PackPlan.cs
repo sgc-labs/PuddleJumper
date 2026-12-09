@@ -10,10 +10,10 @@ namespace PjPack;
 /// <summary>What is fixed about Puddle Jumper's installer, in one place, so the command, the checks and the tests say the same thing.</summary>
 public static class PackFacts
 {
-    /// <summary>Velopack's id for the app: also the name of the folder it is installed in (<c>C:\Program Files\PuddleJumper</c>).</summary>
-    public const string PackId = "PuddleJumper";
+    /// <summary>The folder the app is installed in, under Program Files (<c>C:\Program Files\PuddleJumper</c>).</summary>
+    public const string FolderName = "PuddleJumper";
 
-    /// <summary>The name the person sees (Start menu, Apps list, the installer's windows).</summary>
+    /// <summary>The name the person sees (Start menu, Apps list, the setup window).</summary>
     public const string Title = "Puddle Jumper";
 
     /// <summary>The publisher the Apps list shows.</summary>
@@ -28,56 +28,44 @@ public static class PackFacts
     /// <summary>The managed helper the launcher (<see cref="HelperExe"/>) starts, beside it.</summary>
     public const string HelperProgram = "PuddleJumper.Elevated.Helper.exe";
 
+    /// <summary>The setup window (src\PuddleJumper.Setup) the setup program carries and runs.</summary>
+    public const string SetupWindow = "PuddleJumper.Setup.exe";
+
+    /// <summary>The MSI's upgrade code, the same in every version (<c>installer\Package.wxs</c>; a fresh one since 0.9.0, docs\decisions.md).</summary>
+    public const string MsiUpgradeCode = "{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}";
+
     /// <summary>
-    /// The MSI's upgrade code, the same in every version of the package (read from the 0.9.0 MSI). The app asks Windows Installer for its own
-    /// package by this code when it removes itself (issue sgc-labs/Chappaai#193), so a pack whose MSI carries another fails.
+    /// The setup program's upgrade code, the same in every version (<c>installer\Bundle.wxs</c>): its entry in Windows' list of apps carries it, and
+    /// the app's own "Remove Puddle Jumper" finds that entry by it (AppUninstall).
     /// </summary>
-    public const string UpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
+    public const string BundleUpgradeCode = "{52886EC8-B836-4757-A111-2FD85949E850}";
+
+    /// <summary>The 0.8.0 beta's MSI upgrade code (Velopack's): never this installer's own, as the setup asks for the beta to be removed first.</summary>
+    public const string BetaUpgradeCode = "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}";
+
+    /// <summary>The one version of WiX the installer projects use (their <c>Sdk="WixToolset.Sdk/..."</c>); its command line reads the built setup back.</summary>
+    public const string WixVersion = "7.0.1";
 
     /// <summary>The only platform built.</summary>
     public const string Runtime = "win-x64";
 
-    /// <summary>The one version of the packing tool the owner approved; <c>.config\dotnet-tools.json</c> and the Velopack package reference name the same.</summary>
-    public const string VpkVersion = "1.2.161";
+    /// <summary>The MSI's project.</summary>
+    public const string PackageProject = @"installer\PuddleJumper.Package.wixproj";
 
-    /// <summary>
-    /// Where the MSI puts the app. Setup.exe has no such setting (checked in <c>docs\packaging-puddle-jumper.md</c>: it installs per user, where the
-    /// helper refuses to run), so the MSI is the only installer that is published.
-    /// </summary>
-    public const string InstallLocation = "PerMachine";
+    /// <summary>The setup program's project (WiX's bundle: Burn, with the setup window and the MSI inside).</summary>
+    public const string BundleProject = @"installer\PuddleJumper.Bundle.wixproj";
 
-    /// <summary>One Start menu entry and no desktop icon.</summary>
-    public const string Shortcuts = "StartMenuRoot";
+    /// <summary>The setup window's project.</summary>
+    public const string SetupWindowProject = @"src\PuddleJumper.Setup\PuddleJumper.Setup.csproj";
 
-    /// <summary>The program's icon, from this app's own folder of assets.</summary>
+    /// <summary>The program's icon, from this app's own folder of assets (the setup program's too).</summary>
     public const string IconPath = @"assets\logo-pj\PuddleJumper.ico";
 
-    /// <summary>The licence text the installer shows (the repository's own file, copied as .txt: vpk refuses a licence with no extension).</summary>
-    public const string LicencePath = "LICENSE";
+    /// <summary>The MSI the package project makes for a version (its OutputName): carried inside the setup program, never published alone.</summary>
+    public static string MsiName(string version) => $"PuddleJumper-{version}.msi";
 
-    /// <summary>What the installer says before it installs (a plain-text file kept with the tool).</summary>
-    public const string ReadmePath = @"tools\PjPack\InstallerReadme.txt";
-
-    /// <summary>The picture on the installer's first and last pages (issue #26): 493 x 312, made by <c>assets\logo-pj\installer\build-installer-art.ps1</c>.</summary>
-    public const string DialogArtPath = @"assets\logo-pj\installer\dialog.bmp";
-
-    /// <summary>The strip at the top of the installer's other pages: 493 x 58, made by the same script.</summary>
-    public const string BannerArtPath = @"assets\logo-pj\installer\banner.bmp";
-
-    /// <summary>The text of the installer's first page (a plain-text file kept with the tool).</summary>
-    public const string WelcomePath = @"tools\PjPack\InstallerWelcome.txt";
-
-    /// <summary>The text of the installer's last page, above the box that opens the app.</summary>
-    public const string ConclusionPath = @"tools\PjPack\InstallerConclusion.txt";
-
-    /// <summary>The file vpk makes for the MSI: it names the package and the channel (<c>win</c>), not the version.</summary>
-    public const string VpkMsiName = PackId + "-win.msi";
-
-    /// <summary>The MSI as it is published, with its version in the name (#87): the packer renames vpk's file to this straight away.</summary>
-    public static string MsiName(string version) => $"{PackId}-{version}-win.msi";
-
-    /// <summary>The per-user installer vpk makes whatever is asked: not published, because the helper refuses to run from where it installs.</summary>
-    public const string SetupName = PackId + "-win-Setup.exe";
+    /// <summary>The setup program the bundle project makes for a version (its OutputName), with the version in the name (#87): the one file that is published.</summary>
+    public static string SetupName(string version) => $"PuddleJumperSetup-{version}.exe";
 
     /// <summary>The files the publish folder must hold (relative to it) for the app to work once installed.</summary>
     public static IReadOnlyList<string> LayoutFiles { get; } =
@@ -92,20 +80,22 @@ public static class PackFacts
         "THIRD-PARTY-NOTICES.md",
         "THIRD-PARTY-NOTICES-dotnet.txt",
     ];
-
-    /// <summary>The package file vpk makes for a version.</summary>
-    public static string PackageName(string version) => $"{PackId}-{version}-full.nupkg";
 }
 
 /// <summary>One run of the packer.</summary>
 /// <param name="Version">The version, such as 0.9.0.</param>
-/// <param name="PublishDir">The folder <c>dotnet publish -p:ReleasePublish=true</c> filled.</param>
-/// <param name="OutputDir">Where the release files go: empty or not there yet.</param>
-/// <param name="StagingDir">Where the licence and readme are copied for vpk.</param>
+/// <param name="PublishDir">The folder <c>dotnet publish -p:ReleasePublish=true</c> filled with the app.</param>
+/// <param name="OutputDir">Where the release file goes: empty or not there yet.</param>
+/// <param name="WorkDir">Where the MSI, the setup window and the setup program are built, and the setup program is read back: emptied first.</param>
 /// <param name="RepoRoot">The folder holding the solution (*.sln).</param>
-public sealed record PackRequest(string Version, string PublishDir, string OutputDir, string StagingDir, string RepoRoot);
+public sealed record PackRequest(string Version, string PublishDir, string OutputDir, string WorkDir, string RepoRoot);
 
-/// <summary>What is checked before vpk runs, and the command it is given.</summary>
+/// <summary>One command the packer gives .NET's command line, and what it is for.</summary>
+/// <param name="What">What it makes, as the packer says it.</param>
+/// <param name="Arguments">The arguments, one string each (nothing is quoted or joined, so a path with a space cannot split).</param>
+public sealed record PackStep(string What, IReadOnlyList<string> Arguments);
+
+/// <summary>What is checked before anything is built, and the commands that build the setup program.</summary>
 public static partial class PackPlan
 {
     private const int MostMajorOrMinor = 255, MostPatch = 65535;   // the MSI's own limits on a product version
@@ -149,6 +139,18 @@ public static partial class PackPlan
         ArgumentNullException.ThrowIfNull(request);
         List<string> problems = [];
         if (VersionProblem(request.Version) is { } version) { problems.Add(version); }
+        foreach (string repoFile in new[] { PackFacts.PackageProject, PackFacts.BundleProject, PackFacts.SetupWindowProject, PackFacts.IconPath, @"installer\Package.wxs", @"installer\Bundle.wxs" })
+        {
+            if (!File.Exists(Path.Combine(request.RepoRoot, repoFile))) { problems.Add($"{repoFile} is not in the repository."); }
+        }
+        if (Directory.Exists(request.OutputDir) && Directory.EnumerateFileSystemEntries(request.OutputDir).Any())
+        {
+            problems.Add($"The output folder is not empty: {request.OutputDir}. A release is always packed into a new folder, so nothing older is published with it by mistake.");
+        }
+        if (IsInside(request.WorkDir, request.OutputDir) || IsInside(request.OutputDir, request.WorkDir) || IsInside(request.WorkDir, request.PublishDir) || IsInside(request.PublishDir, request.WorkDir))
+        {
+            problems.Add("The work folder must be apart from the publish and output folders: it is emptied before the pack.");
+        }
         if (!Directory.Exists(request.PublishDir))
         {
             problems.Add($"The publish folder is not there: {request.PublishDir}. Make it with the publish command in docs\\packaging-puddle-jumper.md.");
@@ -163,7 +165,7 @@ public static partial class PackPlan
         {
             string name = Path.GetFileName(entry), relative = Path.GetRelativePath(request.PublishDir, entry);
             if (new FileInfo(entry).Attributes.HasFlag(FileAttributes.ReparsePoint)) { problems.Add($"{relative} is a link: an installed layout holds no links."); }
-            else if (HasForbiddenName(name)) { problems.Add($"{relative} must not be in the layout (symbols, scripts and the installer's own programs are never shipped)."); }
+            else if (HasForbiddenName(name)) { problems.Add($"{relative} must not be in the layout (symbols, scripts and installer programs are never shipped)."); }
             else if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) && !HasOurVersionInfo(entry))
             {
                 problems.Add($"{relative} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).");
@@ -174,82 +176,71 @@ public static partial class PackPlan
         {
             problems.Add($"{PackFacts.MainExe} was built as version {built}, not {request.Version}: publish again, or pack the version it was built as.");
         }
-        foreach (string repoFile in new[] { PackFacts.IconPath, PackFacts.LicencePath, PackFacts.ReadmePath, PackFacts.DialogArtPath, PackFacts.BannerArtPath, PackFacts.WelcomePath, PackFacts.ConclusionPath })
-        {
-            if (!File.Exists(Path.Combine(request.RepoRoot, repoFile))) { problems.Add($"{repoFile} is not in the repository."); }
-        }
-        problems.AddRange(InstallerArtProblems(request.RepoRoot));
-        if (Directory.Exists(request.OutputDir) && Directory.EnumerateFileSystemEntries(request.OutputDir).Any())
-        {
-            problems.Add($"The output folder is not empty: {request.OutputDir}. vpk adds to what is there (older releases make delta packages), so a release is always packed into a new folder.");
-        }
         return problems;
     }
 
-    /// <summary>The arguments vpk is given, one string each (nothing is quoted or joined, so a path with a space cannot split).</summary>
-    public static IReadOnlyList<string> VpkArguments(PackRequest request)
+    /// <summary>Where the MSI is built.</summary>
+    public static string MsiDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "msi");
+
+    /// <summary>Where the setup window is published.</summary>
+    public static string SetupWindowDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "setup-window");
+
+    /// <summary>Where the setup program is built.</summary>
+    public static string BundleDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "setup");
+
+    /// <summary>
+    /// Where each WiX project keeps its intermediate files for this pack (<c>BaseIntermediateOutputPath</c>), never the project's own <c>obj</c>: WiX's
+    /// incremental build does not count the published files as inputs, so an <c>obj</c> left by an earlier pack gave back that pack's MSI (seen 9 Dec 2026).
+    /// </summary>
+    public static string IntermediateDir(PackRequest request, string project) => Path.Combine(Need(request).WorkDir, "obj", project) + Path.DirectorySeparatorChar;
+
+    /// <summary>Where the built setup program is read back (<c>wix burn extract</c>).</summary>
+    public static string ReadBackDir(PackRequest request) => Path.Combine(Need(request).WorkDir, "read-back");
+
+    /// <summary>
+    /// The three commands that make the setup program, in order: the MSI from the publish folder, the setup window, then the setup program carrying both.
+    /// Each builds in Release, into the work folder, with the version given (never what a project would guess); the two WiX projects build from nothing
+    /// (<c>--no-incremental</c>, with their intermediate files in the work folder, <see cref="IntermediateDir"/>).
+    /// </summary>
+    public static IReadOnlyList<PackStep> Steps(PackRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
+        string root = request.RepoRoot;
         return
         [
-            "pack",
-            "--packId", PackFacts.PackId,
-            "--packVersion", request.Version,
-            "--packDir", request.PublishDir,
-            "--mainExe", PackFacts.MainExe,
-            "--packTitle", PackFacts.Title,
-            "--packAuthors", PackFacts.Authors,
-            "--runtime", PackFacts.Runtime,
-            "--icon", Path.Combine(request.RepoRoot, PackFacts.IconPath),
-            "--instLocation", PackFacts.InstallLocation,
-            "--shortcuts", PackFacts.Shortcuts,
-            "--msi",
-            "--noPortable",
-            "--instLicense", StagedLicence(request),
-            "--instReadme", StagedReadme(request),
-            "--instWelcome", Path.Combine(request.RepoRoot, PackFacts.WelcomePath),
-            "--instConclusion", Path.Combine(request.RepoRoot, PackFacts.ConclusionPath),
-            "--msiDialogBackground", Path.Combine(request.RepoRoot, PackFacts.DialogArtPath),
-            "--msiTopBanner", Path.Combine(request.RepoRoot, PackFacts.BannerArtPath),
-            "--outputDir", request.OutputDir,
+            new PackStep($"the MSI, {PackFacts.MsiName(request.Version)}",
+            [
+                "build", Path.Combine(root, PackFacts.PackageProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
+                "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "msi"),
+                "-p:PjVersion=" + request.Version, "-p:PjPublish=" + request.PublishDir, "-o", MsiDir(request),
+            ]),
+            new PackStep($"the setup window, {PackFacts.SetupWindow}",
+            [
+                "publish", Path.Combine(root, PackFacts.SetupWindowProject), "-c", "Release", "--nologo", "--disable-build-servers",
+                "-p:ReleasePublish=true", "-p:UseArtifactsOutput=true", "-p:ArtifactsPath=" + Path.Combine(request.WorkDir, "artifacts"), "-o", SetupWindowDir(request),
+            ]),
+            new PackStep($"the setup program, {PackFacts.SetupName(request.Version)}",
+            [
+                "build", Path.Combine(root, PackFacts.BundleProject), "-c", "Release", "--nologo", "--disable-build-servers", "--no-incremental",
+                "-p:BaseIntermediateOutputPath=" + IntermediateDir(request, "setup"),
+                "-p:PjVersion=" + request.Version, "-p:PjMsi=" + Path.Combine(MsiDir(request), PackFacts.MsiName(request.Version)), "-p:PjSetup=" + SetupWindowDir(request), "-o", BundleDir(request),
+            ]),
         ];
     }
 
-    /// <summary>Why the installer's pictures or words cannot go in the MSI as they are, each as one sentence (a file that is not there is said once, above).</summary>
-    private static IEnumerable<string> InstallerArtProblems(string repoRoot)
+    private static PackRequest Need(PackRequest request) => request ?? throw new ArgumentNullException(nameof(request));
+
+    private static bool IsInside(string folder, string other)
     {
-        string dialog = Path.Combine(repoRoot, PackFacts.DialogArtPath), banner = Path.Combine(repoRoot, PackFacts.BannerArtPath);
-        string welcome = Path.Combine(repoRoot, PackFacts.WelcomePath), conclusion = Path.Combine(repoRoot, PackFacts.ConclusionPath);
-        string?[] found =
-        [
-            File.Exists(dialog) ? InstallerArt.PictureProblem(PackFacts.DialogArtPath, File.ReadAllBytes(dialog), InstallerArt.Width, InstallerArt.DialogHeight) : null,
-            File.Exists(banner) ? InstallerArt.PictureProblem(PackFacts.BannerArtPath, File.ReadAllBytes(banner), InstallerArt.Width, InstallerArt.BannerHeight) : null,
-            File.Exists(welcome) ? InstallerArt.TextProblem(PackFacts.WelcomePath, File.ReadAllText(welcome)) : null,
-            File.Exists(conclusion) ? InstallerArt.TextProblem(PackFacts.ConclusionPath, File.ReadAllText(conclusion)) : null,
-        ];
-        return found.OfType<string>();
-    }
-
-    /// <summary>The licence copy vpk is given.</summary>
-    public static string StagedLicence(PackRequest request) => Path.Combine(request.StagingDir, "LICENSE.txt");
-
-    /// <summary>The readme copy vpk is given.</summary>
-    public static string StagedReadme(PackRequest request) => Path.Combine(request.StagingDir, "InstallerReadme.txt");
-
-    /// <summary>Copies the repository's licence and the readme into a new staging folder, byte for byte.</summary>
-    public static void Stage(PackRequest request)
-    {
-        ArgumentNullException.ThrowIfNull(request);
-        if (Directory.Exists(request.StagingDir)) { Directory.Delete(request.StagingDir, recursive: true); }
-        Directory.CreateDirectory(request.StagingDir);
-        File.Copy(Path.Combine(request.RepoRoot, PackFacts.LicencePath), StagedLicence(request));
-        File.Copy(Path.Combine(request.RepoRoot, PackFacts.ReadmePath), StagedReadme(request));
+        string a = Path.TrimEndingDirectorySeparator(Path.GetFullPath(folder)) + Path.DirectorySeparatorChar, b = Path.TrimEndingDirectorySeparator(Path.GetFullPath(other)) + Path.DirectorySeparatorChar;
+        return a.StartsWith(b, StringComparison.OrdinalIgnoreCase);
     }
 
     private static bool HasForbiddenName(string name) =>
         name.EndsWith(".pdb", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".ps1", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".vbs", StringComparison.OrdinalIgnoreCase)
+        || name.EndsWith(".msi", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Update.exe", StringComparison.OrdinalIgnoreCase)
         || name.Equals("Squirrel.exe", StringComparison.OrdinalIgnoreCase);
 
@@ -257,7 +248,8 @@ public static partial class PackPlan
     public static bool BuiltAs(string built, string version) =>
         built == version || (built.StartsWith(version, StringComparison.Ordinal) && built.Length > version.Length && built[version.Length] is '.' or '+' or '-');
 
-    private static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
+    /// <summary>A program's product version, or null.</summary>
+    public static string? FileVersionOf(string path) => FileVersionInfo.GetVersionInfo(path).ProductVersion;
 
     /// <summary>Whether a shipped program says who made it, what it is and its version, as Properties and Task Manager show them (#99).</summary>
     public static bool HasOurVersionInfo(string path)

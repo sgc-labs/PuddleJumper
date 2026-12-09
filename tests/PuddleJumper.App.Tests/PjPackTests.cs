@@ -1,0 +1,707 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Diagnostics;
+using System.IO;
+using System.Text.RegularExpressions;
+using System.Xml.Linq;
+using PjPack;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>What <c>tools\PjPack</c> checks before it builds, and the commands it gives .NET's command line.</summary>
+public sealed class PjPackPlanTests : IDisposable
+{
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);   // its own folder: a shared parent was deleted by one class while another made its folder in it
+
+    public PjPackPlanTests() => Directory.CreateDirectory(_scratch);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    private PackRequest Request(string name = "good", string? version = null)
+    {
+        string publish = Path.Combine(_scratch, name, "publish");
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            string path = Path.Combine(publish, file);
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            // a program stands in as a copy of the app's own build, which has our version information (#99)
+            if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
+            else { File.WriteAllText(path, "stand-in for " + file); }
+        }
+        return new PackRequest(version ?? CurrentVersion.Number, publish, Path.Combine(_scratch, name, "releases"), Path.Combine(_scratch, name, "work"), Repo.Root);
+    }
+
+    [Fact]
+    public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead() => Assert.Empty(PackPlan.Problems(Request()));
+
+    [Theory]
+    [InlineData(@"snowflake\sgc-snowflake.exe")]
+    [InlineData(PackFacts.HelperProgram)]
+    [InlineData("extra.exe")]
+    public void AProgramWithoutOurVersionInformationIsNotPacked(string file)
+    {
+        PackRequest request = Request("no-version-" + Path.GetFileNameWithoutExtension(file));
+        File.WriteAllText(Path.Combine(request.PublishDir, file), "a program with no version information");
+        Assert.Equal($"{file} has no version information of ours ({PackFacts.Authors}, {PackFacts.Title}, a description and a version): build it with them (#99).", Assert.Single(PackPlan.Problems(request)));
+
+        File.Copy(Path.Combine(Path.GetDirectoryName(typeof(PjPackPlanTests).Assembly.Location)!, "xunit.core.dll"), Path.Combine(request.PublishDir, file), overwrite: true);   // someone else's version information
+        Assert.Single(PackPlan.Problems(request));
+    }
+
+    [Fact]
+    public void TheBuiltSharingProgramHasOurVersionInformation()
+    {
+        string exe = Repo.File("snowflake/sgc-snowflake.exe");
+        if (!File.Exists(exe)) { return; }   // built by snowflake\build.ps1, which checks the same; not tracked
+        Assert.True(PackPlan.HasOurVersionInfo(exe));
+        FileVersionInfo info = FileVersionInfo.GetVersionInfo(exe);
+        Assert.Equal("Tor Snowflake, run by Puddle Jumper", info.FileDescription);
+        Assert.Equal("sgc-snowflake.exe", info.OriginalFilename);
+    }
+
+    [Theory]
+    [InlineData("0.9.0", true)]
+    [InlineData("0.8.0", true)]
+    [InlineData("1.20.300", true)]
+    [InlineData("255.255.65535", true)]
+    [InlineData("0.9", false)]
+    [InlineData("0.9.0.1", false)]
+    [InlineData("1.0.0-beta.1", false)]
+    [InlineData("0.8.0-beta", false)]
+    [InlineData("v0.9.0", false)]
+    [InlineData("01.0.0", false)]
+    [InlineData("256.0.0", false)]
+    [InlineData("0.256.0", false)]
+    [InlineData("0.0.65536", false)]
+    [InlineData("", false)]
+    public void AVersionIsThreePlainNumbersWithinWhatAnMsiAllows(string version, bool fine) =>
+        Assert.Equal(fine, PackPlan.VersionProblem(version) is null);
+
+    [Fact]
+    public void TheVersionComesFromTheFileEveryProjectIsBuiltWith()
+    {
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version></PropertyGroup></Project>"));
+        // a label is in VersionSuffix, and the MSI gets the three numbers alone
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix><VersionSuffix>beta</VersionSuffix></PropertyGroup></Project>"));
+        // MSBuild's own order: an explicit Version wins, and VersionPrefix and VersionSuffix are then ignored
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.NotNull(PackPlan.VersionProblem(PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.8.0-beta</Version></PropertyGroup></Project>")!));   // a label in Version is still refused
+        Assert.Null(PackPlan.VersionFromProps("<Project />"));
+        // a setting is an element of the file, not text that looks like one: a commented Version or VersionPrefix does not win over the real one
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><!-- <Version>9.9.9</Version> --><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Equal("0.9.0", PackPlan.VersionFromProps("<Project><!-- <VersionPrefix>1.0.0</VersionPrefix> --><PropertyGroup><VersionPrefix>0.9.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Null(PackPlan.VersionFromProps("<Project><PropertyGroup><!-- <Version>9.9.9</Version> --></PropertyGroup></Project>"));
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version>\n  0.8.0\n</Version></PropertyGroup></Project>"));   // as MSBuild reads it
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><PropertyGroup><Version /><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));   // an empty Version sets nothing
+        // the Version of a package a project refers to is not the product's
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project><ItemGroup><PackageReference Include=\"X\"><Version>5.0.0</Version></PackageReference></ItemGroup><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        Assert.Equal("0.8.0", PackPlan.VersionFromProps("<Project xmlns=\"http://schemas.microsoft.com/developer/msbuild/2003\"><PropertyGroup><VersionPrefix>0.8.0</VersionPrefix></PropertyGroup></Project>"));
+        _ = Assert.Throws<System.Xml.XmlException>(() => PackPlan.VersionFromProps("<Project><PropertyGroup><Version>0.9.0</Version>"));   // not XML: refused, not guessed at
+        string? real = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props")));
+        Assert.NotNull(real);
+        Assert.Null(PackPlan.VersionProblem(real));
+        Assert.Equal(real, CurrentVersion.Number);
+    }
+
+    [Theory]
+    [InlineData("0.8.0-beta+abc123", "0.8.0", true)]
+    [InlineData("0.8.0-beta", "0.8.0", true)]
+    [InlineData("0.9.0+abc123", "0.9.0", true)]
+    [InlineData("0.9.0.0", "0.9.0", true)]
+    [InlineData("0.9.0", "0.9.0", true)]
+    [InlineData("0.9.1+abc123", "0.9.0", false)]
+    [InlineData("0.9.01", "0.9.0", false)]
+    [InlineData("0.8.0-beta+abc123", "0.9.0", false)]
+    public void AProgramBuiltWithALabelIsTheVersionPacked(string built, string version, bool same) => Assert.Equal(same, PackPlan.BuiltAs(built, version));
+
+    [Fact]
+    public void TheVersionTheBuildMadeIsTheOneThatIsPacked()
+    {
+        System.Diagnostics.FileVersionInfo info = System.Diagnostics.FileVersionInfo.GetVersionInfo(typeof(PuddleJumper.App.AboutWindow).Assembly.Location);   // the app's own build, which the .exe is a copy of
+        Assert.StartsWith(CurrentVersion.Number + ".", info.FileVersion, StringComparison.Ordinal);   // the file's four numbers, 0.8.0.0
+        Assert.True(PackPlan.BuiltAs(info.ProductVersion!, CurrentVersion.Number), $"The program says it is {info.ProductVersion}, which PjPack would not take for {CurrentVersion.Number}.");
+        // About shows the number and the label (0.8.0-beta), as the props give them, with no build metadata
+        Match suffix = Regex.Match(File.ReadAllText(Repo.File("Directory.Build.props")), @"<VersionSuffix>\s*([^<\s]+)\s*</VersionSuffix>");
+        Assert.Equal(suffix.Success ? CurrentVersion.Number + "-" + suffix.Groups[1].Value : CurrentVersion.Number, PuddleJumper.App.AboutWindow.VersionOf(typeof(PuddleJumper.App.AboutWindow).Assembly));
+    }
+
+    [Fact]
+    public void EachFileTheAppNeedsInstalledIsRequired()
+    {
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            PackRequest request = Request("missing-" + Path.GetFileNameWithoutExtension(file));
+            File.Delete(Path.Combine(request.PublishDir, file));
+            Assert.Contains(PackPlan.Problems(request), p => p.Contains(file, StringComparison.Ordinal));
+        }
+    }
+
+    [Theory]
+    [InlineData("PuddleJumper.App.pdb")]
+    [InlineData("Update.exe")]
+    [InlineData("Squirrel.exe")]
+    [InlineData("tool.ps1")]
+    [InlineData("tool.vbs")]
+    public void SymbolsScriptsAndTheInstallersOwnProgramsAreNeverInTheLayout(string name)
+    {
+        PackRequest request = Request("forbidden-" + name);
+        File.WriteAllText(Path.Combine(request.PublishDir, name), "x");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains(name, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ALinkInTheLayoutIsRefused()
+    {
+        PackRequest request = Request("link");
+        string target = Path.Combine(_scratch, "link-target");
+        Directory.CreateDirectory(target);
+        string link = Path.Combine(request.PublishDir, "snowflake", "junction");
+        using Process mk = Process.Start(new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true, ArgumentList = { "/c", "mklink", "/J", link, target }, RedirectStandardOutput = true })!;
+        mk.WaitForExit();
+        Assert.True(Directory.Exists(link), "the test could not make a junction");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("junction", StringComparison.Ordinal) && p.Contains("link", StringComparison.Ordinal));
+        Directory.Delete(link);   // the junction only, not what it points at
+    }
+
+    [Fact]
+    public void AReleaseIsAlwaysPackedIntoANewFolder()
+    {
+        PackRequest request = Request("old-releases");
+        Directory.CreateDirectory(request.OutputDir);
+        File.WriteAllText(Path.Combine(request.OutputDir, "PuddleJumper-0.8.0-full.nupkg"), "an older release");
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("not empty", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AMissingPublishFolderIsSaidPlainly()
+    {
+        PackRequest request = Request("no-publish") with { PublishDir = Path.Combine(_scratch, "nothing-here") };
+        Assert.Contains(PackPlan.Problems(request), p => p.Contains("publish folder is not there", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheWorkFolderIsApartFromThePublishAndOutputFoldersBecauseItIsEmptied()
+    {
+        PackRequest request = Request("work-apart");
+        Assert.Contains(PackPlan.Problems(request with { WorkDir = request.OutputDir }), p => p.Contains("work folder", StringComparison.Ordinal));
+        Assert.Contains(PackPlan.Problems(request with { WorkDir = Path.Combine(request.PublishDir, "work") }), p => p.Contains("work folder", StringComparison.Ordinal));
+        Assert.Contains(PackPlan.Problems(request with { WorkDir = Path.GetDirectoryName(request.PublishDir)! }), p => p.Contains("work folder", StringComparison.Ordinal));
+        Assert.DoesNotContain(PackPlan.Problems(request), p => p.Contains("work folder", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void TheStepsBuildTheMsiThenTheSetupWindowThenTheSetupProgramCarryingBothWithTheVersionGiven()
+    {
+        PackRequest request = Request("steps", "0.9.0");
+        IReadOnlyList<PackStep> steps = PackPlan.Steps(request);
+        Assert.Equal(3, steps.Count);
+        static string Value(IReadOnlyList<string> args, string option) => args[args.ToList().IndexOf(option) + 1];
+        static string Property(IReadOnlyList<string> args, string name) => args.Single(a => a.StartsWith("-p:" + name + "=", StringComparison.Ordinal))[(name.Length + 4)..];
+
+        IReadOnlyList<string> msi = steps[0].Arguments, window = steps[1].Arguments, setup = steps[2].Arguments;
+        Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.PackageProject)], msi.Take(2));
+        Assert.Equal("0.9.0", Property(msi, "PjVersion"));
+        Assert.Equal(request.PublishDir, Property(msi, "PjPublish"));
+        Assert.Equal(PackPlan.MsiDir(request), Value(msi, "-o"));
+
+        Assert.Equal(["publish", Path.Combine(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
+        Assert.Equal("true", Property(window, "ReleasePublish"));   // published as the app is: self-contained, one file, version-stamped (src\Release.Publish.props)
+        Assert.Equal(PackPlan.SetupWindowDir(request), Value(window, "-o"));
+
+        Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.BundleProject)], setup.Take(2));
+        Assert.Equal("0.9.0", Property(setup, "PjVersion"));
+        Assert.Equal(Path.Combine(PackPlan.MsiDir(request), PackFacts.MsiName("0.9.0")), Property(setup, "PjMsi"));   // the MSI the first step made
+        Assert.Equal(PackPlan.SetupWindowDir(request), Property(setup, "PjSetup"));   // the window the second step made
+        Assert.Equal(PackPlan.BundleDir(request), Value(setup, "-o"));
+
+        foreach (IReadOnlyList<string> args in new[] { msi, window, setup })
+        {
+            Assert.Equal("Release", Value(args, "-c"));
+            Assert.DoesNotContain(args, a => a.Contains("sign", StringComparison.OrdinalIgnoreCase));   // signing is #98's, with its own approvals
+        }
+        // the two WiX projects build from nothing, with their intermediate files in the work folder: their own obj once gave back an earlier pack's MSI (9 Dec 2026)
+        foreach ((IReadOnlyList<string> args, string project) in new[] { (msi, "msi"), (setup, "setup") })
+        {
+            Assert.Contains("--no-incremental", args);
+            Assert.Equal(PackPlan.IntermediateDir(request, project), Property(args, "BaseIntermediateOutputPath"));
+        }
+        Assert.NotEqual(PackPlan.IntermediateDir(request, "msi"), PackPlan.IntermediateDir(request, "setup"));
+        Assert.Equal(Path.DirectorySeparatorChar, PackPlan.IntermediateDir(request, "msi")[^1]);   // MSBuild wants the folder to end in its separator
+        foreach (string folder in new[] { PackPlan.MsiDir(request), PackPlan.SetupWindowDir(request), PackPlan.BundleDir(request), PackPlan.ReadBackDir(request), PackPlan.IntermediateDir(request, "msi") })
+        {
+            Assert.StartsWith(request.WorkDir + Path.DirectorySeparatorChar, folder, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public void TheNamesTheStepsUseAreTheOnesTheProjectsMake()
+    {
+        string package = File.ReadAllText(Repo.File("installer/PuddleJumper.Package.wixproj")), bundle = File.ReadAllText(Repo.File("installer/PuddleJumper.Bundle.wixproj"));
+        Assert.Contains("<OutputName>PuddleJumper-$(PjVersion)</OutputName>", package, StringComparison.Ordinal);
+        Assert.Equal("PuddleJumper-0.9.0.msi", PackFacts.MsiName("0.9.0"));
+        Assert.Contains("<OutputName>PuddleJumperSetup-$(PjVersion)</OutputName>", bundle, StringComparison.Ordinal);
+        Assert.Equal("PuddleJumperSetup-0.9.0.exe", PackFacts.SetupName("0.9.0"));
+        foreach (string project in new[] { package, bundle }) { Assert.Contains($"Sdk=\"WixToolset.Sdk/{PackFacts.WixVersion}\"", project, StringComparison.Ordinal); }
+        Assert.Contains("$(PjVersion)", package, StringComparison.Ordinal);
+        Assert.Contains("$(PjPublish)", package, StringComparison.Ordinal);
+        Assert.Contains("$(PjMsi)", bundle, StringComparison.Ordinal);
+        Assert.Contains("$(PjSetup)", bundle, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheCodesAreTheOnesTheInstallerSourcesCarry()
+    {
+        string package = File.ReadAllText(Repo.File("installer/Package.wxs")), bundle = File.ReadAllText(Repo.File("installer/Bundle.wxs"));
+        Assert.Contains($"UpgradeCode=\"{PackFacts.MsiUpgradeCode}\"", package, StringComparison.Ordinal);
+        Assert.Contains($"UpgradeCode=\"{PackFacts.BundleUpgradeCode}\"", bundle, StringComparison.Ordinal);
+        Assert.Equal(PackFacts.BundleUpgradeCode, PuddleJumper.App.AppUninstall.BundleUpgradeCode);   // the app's own removal finds the setup by it
+        Assert.DoesNotContain(PackFacts.BetaUpgradeCode, package + bundle, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(PackFacts.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
+        Assert.Contains($"\"{UninstallRemoval.ActionTarget}\"", package, StringComparison.Ordinal);
+        Assert.Contains($"Id=\"{UninstallRemoval.ActionName}\"", package, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void WixsCommandLineIsTheOneThePinnedPackageCarriesAndReadsTheSetupBackWithTheLicenceAccepted()
+    {
+        string home = Path.Combine(_scratch, "home"), mine = Path.Combine(_scratch, "packages");
+        string expected = Path.Combine(home, ".nuget", "packages", "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
+        Assert.Equal(expected, WixTool.Find(null, home, p => p == expected));
+        Assert.Equal(expected, WixTool.Find("", home, p => p == expected));
+        string set = Path.Combine(mine, "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
+        Assert.Equal(set, WixTool.Find(mine, home, p => p == set));   // NUGET_PACKAGES, when set, is where NuGet keeps them
+        Assert.Null(WixTool.Find(null, home, _ => false));
+        Assert.Equal(["burn", "extract", @"C:\r\PuddleJumperSetup-0.9.0.exe", "-o", @"C:\w", "-oba", @"C:\w\ba", "-acceptEula", "wix7"], WixTool.ReadBackArguments(@"C:\r\PuddleJumperSetup-0.9.0.exe", @"C:\w"));
+    }
+
+    [Fact]
+    public void PjPackNeverDownloadsOrInstallsAnythingItself()
+    {
+        // it runs .NET's command line on the repository's own projects and reads what came out; the MSI's tables are opened read only, and its files are
+        // taken out with Windows Installer's administrative extraction (/a), which installs nothing: no other msiexec command is named
+        foreach (string file in Directory.EnumerateFiles(Repo.File("tools/PjPack"), "*.cs"))
+        {
+            string text = File.ReadAllText(file);
+            foreach (string word in new[] { "HttpClient", "WebClient", "System.Net", "runas", "vpk" })
+            {
+                Assert.False(text.Contains(word, StringComparison.OrdinalIgnoreCase), $"{Path.GetFileName(file)} names {word}");
+            }
+            if (!text.Contains("msiexec", StringComparison.OrdinalIgnoreCase)) { continue; }
+            Assert.Equal("Program.cs", Path.GetFileName(file));
+            string[] commands = [.. text.Split('\n').Where(l => l.Contains("Arguments = ", StringComparison.Ordinal))];
+            Assert.Equal("Arguments = $\"/a \\\"{msi}\\\" /qn TARGETDIR=\\\"{into}\\\"\",", Assert.Single(commands).Trim().Split("   //")[0]);
+        }
+    }
+}
+
+/// <summary>
+/// Fake MSI tables carrying what the real one holds (read on 9 Dec 2026 from the MSI WiX 7.0.1 made from installer\Package.wxs; the version is the
+/// repository's own unless a test says another), so the checks can be tested by changing one thing at a time.
+/// </summary>
+internal sealed class FakeMsi : IMsiTables
+{
+    private readonly Dictionary<string, List<Dictionary<string, string>>> _tables = new(StringComparer.Ordinal);
+
+    public int Disposals { get; private set; }
+
+    /// <summary>What WiX makes from installer\Package.wxs.</summary>
+    public static FakeMsi Real(string? version = null)
+    {
+        version ??= CurrentVersion.Number;
+        FakeMsi msi = new();
+        foreach ((string name, string value) in new[]
+        {
+            ("ALLUSERS", "1"), ("ProductName", "Puddle Jumper"), ("ProductVersion", version), ("Manufacturer", "SGC Labs"), ("UpgradeCode", PackFacts.MsiUpgradeCode),
+            ("ProductCode", "{91DE24A6-88C4-4FAD-9DCE-1BA411D948BF}"),
+        })
+        {
+            msi.Add("Property", ("Property", name), ("Value", value));
+        }
+        foreach ((string id, string parent, string dir) in new[]
+        {
+            ("TARGETDIR", "", "SourceDir"), ("ProgramFiles64Folder", "TARGETDIR", "PFiles64"), ("INSTALLFOLDER", "ProgramFiles64Folder", "jnqqx4ql|PuddleJumper"),
+            ("CurrentFolder", "INSTALLFOLDER", "current"), ("SnowflakeFolder", "CurrentFolder", "snowflake"), ("ProgramMenuFolder", "TARGETDIR", "."),
+        })
+        {
+            msi.Add("Directory", ("Directory", id), ("Directory_Parent", parent), ("DefaultDir", dir));
+        }
+        int n = 0;
+        foreach (string file in PackFacts.LayoutFiles)
+        {
+            string component = "c" + n, key = file == PackFacts.HelperExe ? "HelperExe" : file == PackFacts.MainExe ? "AppExe" : "f" + n;
+            msi.Add("Component", ("Component", component), ("Directory_", file.StartsWith(@"snowflake\", StringComparison.Ordinal) ? "SnowflakeFolder" : "CurrentFolder"));
+            msi.Add("File", ("File", key), ("Component_", component), ("FileName", "short" + n + "|" + Path.GetFileName(file)));
+            n++;
+        }
+        msi.Add("Shortcut", ("Shortcut", "StartMenu"), ("Directory_", "ProgramMenuFolder"), ("Name", "4yih8ecb|Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"));
+        msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\SGC Labs\PuddleJumper"));
+        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", version), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
+        msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
+        msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
+        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
+        {
+            msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : string.Empty), ("Sequence", number));
+        }
+        return msi;
+    }
+
+    public FakeMsi Add(string table, params (string Column, string Value)[] row)
+    {
+        if (!_tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)) { _tables[table] = rows = []; }
+        rows.Add(row.ToDictionary(c => c.Column, c => c.Value, StringComparer.Ordinal));
+        return this;
+    }
+
+    public FakeMsi Without(string table, string column, string value)
+    {
+        _ = _tables[table].RemoveAll(r => r.TryGetValue(column, out string? v) && v == value);
+        return this;
+    }
+
+    public FakeMsi Set(string table, string keyColumn, string key, string column, string value)
+    {
+        foreach (Dictionary<string, string> r in _tables[table].Where(r => r[keyColumn] == key)) { r[column] = value; }
+        return this;
+    }
+
+    public IReadOnlyList<string[]> Rows(string table, params string[] columns) =>
+        _tables.TryGetValue(table, out List<Dictionary<string, string>>? rows)
+            ? [.. rows.Select(r => columns.Select(c => r.GetValueOrDefault(c, string.Empty)).ToArray())]
+            : [];
+
+    public void Dispose() => Disposals++;
+}
+
+/// <summary>What <c>tools\PjPack</c> reads back from a built setup program, without installing it.</summary>
+public sealed class PjReleaseInspectorTests : IDisposable
+{
+    private readonly string _scratch = Path.Combine(Repo.Root, ".pack-test-" + Guid.NewGuid().ToString("N")[..8]);
+    private static readonly XNamespace B = "http://wixtoolset.org/schemas/v4/2008/Burn";
+
+    public PjReleaseInspectorTests() => Directory.CreateDirectory(_scratch);
+
+    public void Dispose()
+    {
+        try { Directory.Delete(_scratch, recursive: true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// Burn's manifest as WiX 7.0.1 wrote it for installer\Bundle.wxs (read on 9 Dec 2026 with <c>wix burn extract</c>), for <paramref name="version"/>.
+    /// </summary>
+    internal static XDocument Manifest(string? version = null)
+    {
+        version ??= CurrentVersion.Number;
+        string engine = string.Join('.', 7, 0, 1, 0);   // WiX 7.0.1's engine version, built so it is not read as an address
+        return new XDocument(new XElement(B + "BurnManifest", new XAttribute("EngineVersion", engine), new XAttribute("ProtocolVersion", "1"), new XAttribute("Win64", "yes"),
+            new XElement(B + "RelatedBundle", new XAttribute("Code", PackFacts.BundleUpgradeCode), new XAttribute("Action", "Upgrade")),
+            new XElement(B + "UX", new XAttribute("PrimaryPayloadId", "bamPrimary"),
+                new XElement(B + "Payload", new XAttribute("Id", "bamPrimary"), new XAttribute("FilePath", PackFacts.SetupWindow)),
+                new XElement(B + "Payload", new XAttribute("Id", "bamOther"), new XAttribute("FilePath", "Sgc.Shell.dll"))),
+            new XElement(B + "Registration", new XAttribute("Code", "{7306559F-725E-41EC-9BB7-4183C53ED2F5}"), new XAttribute("ExecutableName", PackFacts.SetupName(version)), new XAttribute("Scope", "perMachine"),
+                new XAttribute("Version", version), new XAttribute("PrimaryUpgradeCode", PackFacts.BundleUpgradeCode),
+                new XElement(B + "Arp", new XAttribute("DisplayName", "Puddle Jumper"), new XAttribute("DisplayVersion", version), new XAttribute("Publisher", "SGC Labs"),
+                    new XAttribute("HelpLink", "https://github.com/sgc-labs/PuddleJumper"), new XAttribute("DisableModify", "yes"))),
+            new XElement(B + "Chain",
+                new XElement(B + "MsiPackage", new XAttribute("Id", "PuddleJumper_" + version + ".msi"), new XAttribute("Cache", "remove"), new XAttribute("Scope", "perMachine"), new XAttribute("Permanent", "no"), new XAttribute("Vital", "yes"),
+                    new XElement(B + "MsiProperty", new XAttribute("Id", "ARPSYSTEMCOMPONENT"), new XAttribute("Value", "1")),
+                    new XElement(B + "MsiProperty", new XAttribute("Id", "MSIFASTINSTALL"), new XAttribute("Value", "7")),
+                    new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "no")),
+                    new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "yes"))))));
+    }
+
+    private static List<string> ManifestProblems(XDocument manifest, string? version = null)
+    {
+        List<string> report = [], problems = [];
+        ReleaseInspector.InspectManifest(manifest, version ?? CurrentVersion.Number, report, problems);
+        return problems;
+    }
+
+    private static List<string> MsiProblems(FakeMsi msi, string? version = null)
+    {
+        List<string> report = [], problems = [];
+        ReleaseInspector.InspectMsi(msi, version ?? CurrentVersion.Number, report, problems);
+        return problems;
+    }
+
+    [Fact]
+    public void TheManifestAsWixWritesItHasNoProblem() => Assert.Empty(ManifestProblems(Manifest()));
+
+    [Fact]
+    public void TheMsiAsWixWritesItHasNoProblemAndTheReportSaysWhereItInstalls()
+    {
+        List<string> report = [], problems = [];
+        ReleaseInspector.InspectMsi(FakeMsi.Real(), CurrentVersion.Number, report, problems);
+        Assert.Empty(problems);
+        Assert.Contains(report, l => l.Contains("[ProgramFiles64Folder]PuddleJumper", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains("A newer MSI replaces an older one: yes", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains("also removes sharing", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains(@"all in current\", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("RelatedBundle", "Code", "{00000000-0000-0000-0000-000000000000}", "upgrade code")]
+    [InlineData("RelatedBundle", "Action", "Detect", "upgrade code")]
+    [InlineData("Registration", "Scope", "perUser", "everyone on the PC")]
+    [InlineData("Registration", "Version", "0.0.1", "version")]
+    [InlineData("Registration", "PrimaryUpgradeCode", "{00000000-0000-0000-0000-000000000000}", "upgrade code")]
+    [InlineData("Arp", "DisplayName", "PuddleJumper", "Apps list would show")]
+    [InlineData("Arp", "Publisher", "Someone", "publisher")]
+    [InlineData("Arp", "DisplayVersion", "0.0.1", "version")]
+    [InlineData("Arp", "DisableModify", "no", "Modify")]
+    [InlineData("MsiPackage", "Cache", "keep", "keeps a copy")]
+    [InlineData("MsiPackage", "Scope", "perUser", "not for everyone")]
+    [InlineData("MsiPackage", "Permanent", "yes", "permanent")]
+    [InlineData("RelatedPackage", "Id", "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}", "upgrade code")]
+    [InlineData("BurnManifest", "Win64", "no", "64-bit")]
+    public void AnyChangeToWhatTheSetupProgramIsIsAProblem(string element, string attribute, string value, string said)
+    {
+        XDocument manifest = Manifest();
+        XElement target = element == "BurnManifest" ? manifest.Root! : manifest.Descendants(B + element).First();
+        target.SetAttributeValue(attribute, value);
+        Assert.Contains(ManifestProblems(manifest), p => p.Contains(said, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiThatWouldShowItsOwnEntryInTheAppsListIsAProblem()
+    {
+        XDocument manifest = Manifest();
+        manifest.Descendants(B + "MsiProperty").First(p => (string?)p.Attribute("Id") == "ARPSYSTEMCOMPONENT").Remove();
+        Assert.Contains(ManifestProblems(manifest), p => p.Contains("two entries", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASetupProgramWithAnotherWindowOrAnotherPackageOrNoneIsAProblem()
+    {
+        XDocument window = Manifest();
+        window.Descendants(B + "UX").Single().SetAttributeValue("PrimaryPayloadId", "bamOther");
+        Assert.Contains(ManifestProblems(window), p => p.Contains("family's setup window", StringComparison.Ordinal));
+
+        XDocument two = Manifest();
+        two.Descendants(B + "Chain").Single().Add(new XElement(B + "ExePackage", new XAttribute("Id", "extra")));
+        Assert.Contains(ManifestProblems(two), p => p.Contains("not exactly one MSI", StringComparison.Ordinal));
+
+        XDocument none = Manifest();
+        none.Descendants(B + "MsiPackage").Single().Remove();
+        Assert.Contains(ManifestProblems(none), p => p.Contains("installs 0 package", StringComparison.Ordinal));
+
+        XDocument other = Manifest();
+        other.Descendants(B + "RelatedBundle").Single().AddAfterSelf(new XElement(B + "RelatedBundle", new XAttribute("Code", PackFacts.BetaUpgradeCode), new XAttribute("Action", "Upgrade")));
+        Assert.Contains(ManifestProblems(other), p => p.Contains("upgrade code", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnotherDocumentIsNotABurnManifest() =>
+        Assert.Equal("The Burn manifest is not one.", Assert.Single(ManifestProblems(new XDocument(new XElement("BurnManifest")))));
+
+    [Fact]
+    public void AnMsiThatIsNotPerMachineOrIsAnotherProductIsAProblem()
+    {
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "ALLUSERS", "Value", "")), p => p.Contains("not a per-machine", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "ProductVersion", "Value", "0.0.1")), p => p.Contains("version", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "ProductName", "Value", "PuddleJumper")), p => p.Contains("name", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "Manufacturer", "Value", "x")), p => p.Contains("publisher", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "UpgradeCode", "Value", PackFacts.BetaUpgradeCode)), p => p.Contains("upgrade code", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("ProgramFilesFolder", "jnqqx4ql|PuddleJumper")]
+    [InlineData("LocalAppDataFolder", "jnqqx4ql|PuddleJumper")]
+    [InlineData("ProgramFiles64Folder", "jnqqx4ql|Puddle Jumper")]
+    public void AnInstallFolderOutsideProgramFilesOrUnderAnotherNameIsAProblem(string parent, string name)
+    {
+        FakeMsi msi = FakeMsi.Real().Set("Directory", "Directory", "INSTALLFOLDER", "Directory_Parent", parent).Set("Directory", "Directory", "INSTALLFOLDER", "DefaultDir", name);
+        Assert.Contains(MsiProblems(msi), p => p.Contains("not in Program Files", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AFileOutsideCurrentOrALayoutFileMissingFromItOrSymbolsAreAProblem()
+    {
+        FakeMsi stray = FakeMsi.Real().Add("Component", ("Component", "top"), ("Directory_", "INSTALLFOLDER")).Add("File", ("File", "top"), ("Component_", "top"), ("FileName", "Update.exe"));
+        List<string> problems = MsiProblems(stray);
+        Assert.Contains(problems, p => p.Contains(@"Update.exe outside current\", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.Contains("installs Update.exe", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("File", "File", "HelperExe")), p => p.Contains($"does not put {PackFacts.HelperExe}", StringComparison.Ordinal));
+        FakeMsi pdb = FakeMsi.Real().Add("File", ("File", "pdb"), ("Component_", "c0"), ("FileName", "PuddleJumper.App.pdb"));
+        Assert.Contains(MsiProblems(pdb), p => p.Contains("PuddleJumper.App.pdb", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("ServiceInstall")]
+    [InlineData("ServiceControl")]
+    [InlineData("LockPermissions")]
+    [InlineData("MsiLockPermissionsEx")]
+    [InlineData("Environment")]
+    [InlineData("Extension")]
+    [InlineData("ODBCDriver")]
+    public void AnMsiThatInstallsAServiceSetsPermissionsOrChangesTheEnvironmentIsAProblem(string table) =>
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add(table, ("X", "y"))), p => p.Contains(table, StringComparison.Ordinal));
+
+    [Fact]
+    public void AStartWithWindowsEntryInTheMsiIsAProblemBecauseThatChoiceIsThePersons() =>
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Registry", ("Root", "2"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Run"))), p => p.Contains("start-with-Windows", StringComparison.Ordinal));
+
+    [Fact]
+    public void AnyShortcutButTheOneInTheStartMenuIsAProblem()
+    {
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Shortcut", ("Shortcut", "Desktop"), ("Directory_", "DesktopFolder"), ("Name", "Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"))), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Shortcut", "Shortcut", "StartMenu", "Target", "[CurrentFolder]PuddleJumper.Elevated.exe")), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Shortcut", "Shortcut", "StartMenu")), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiThatDoesNotReplaceAnOlderOneOrWouldRemoveTheBetaItselfIsAProblem()
+    {
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("InstallExecuteSequence", "Action", "RemoveExistingProducts")), p => p.Contains("does not replace", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Upgrade", "UpgradeCode", PackFacts.MsiUpgradeCode)), p => p.Contains("does not replace", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode))), p => p.Contains("beta", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnyCustomActionButTheRemovalOfSharingIsAProblem() =>
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("CustomAction", ("Action", "LaunchApplication"), ("Type", "18"), ("Source", "AppExe"), ("Target", ""))), p => p.Contains("LaunchApplication", StringComparison.Ordinal));
+
+    /// <summary>A release folder holding a stand-in setup program, and the folders reading it back would make.</summary>
+    private (string Release, string ReadBack) Folders(string name, bool setup = true, string? version = null, string? extra = null)
+    {
+        version ??= CurrentVersion.Number;
+        string release = Path.Combine(_scratch, name, "releases"), readBack = Path.Combine(_scratch, name, "read-back");
+        Directory.CreateDirectory(release);
+        // the stand-in carries our version information: a copy of the app's own build, whose version is the repository's
+        if (setup) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(release, PackFacts.SetupName(version))); }
+        if (extra is not null) { File.WriteAllText(Path.Combine(release, extra), "x"); }
+        return (release, readBack);
+    }
+
+    /// <summary>Stands in for <c>wix burn extract</c>: writes the manifest, the window and an MSI as WiX lays them out.</summary>
+    private static Func<string, string, string?> ReadBackAs(XDocument manifest, string? version = null, bool window = true, bool msi = true) => (_, into) =>
+    {
+        version ??= CurrentVersion.Number;
+        string ba = Path.Combine(into, ReleaseInspector.ReadBackWindowFolder), container = Path.Combine(into, ReleaseInspector.ReadBackPackageFolder);
+        Directory.CreateDirectory(ba);
+        Directory.CreateDirectory(container);
+        manifest.Save(Path.Combine(ba, "manifest.xml"));
+        if (window) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, Path.Combine(ba, PackFacts.SetupWindow)); }
+        if (msi) { File.WriteAllText(Path.Combine(container, PackFacts.MsiName(version)), "an MSI"); }
+        return null;
+    };
+
+    [Fact]
+    public void AReleaseOfTheOneSetupProgramAsWixMakesItHasNoProblemAndLetsGoOfTheMsi()
+    {
+        (string release, string readBack) = Folders("good");
+        FakeMsi msi = FakeMsi.Real();
+        Inspection result = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => msi);
+        Assert.Empty(result.Problems);
+        Assert.Equal(1, msi.Disposals);
+        Assert.Contains(result.Report, l => l.StartsWith("The setup program to publish: " + PackFacts.SetupName(CurrentVersion.Number) + ", SHA-256 ", StringComparison.Ordinal));
+        Assert.Contains(result.Report, l => l.StartsWith("The MSI inside: ", StringComparison.Ordinal));
+    }
+
+    /// <summary>A publish folder with the files given, and a stand-in for <c>msiexec /a</c> that lays the files given out as Windows Installer does.</summary>
+    private (string Publish, Func<string, string, string?> TakeOut) Compared(string name, (string Path, string Text)[] published, (string Path, string Text)[] inMsi)
+    {
+        string publish = Path.Combine(_scratch, name, "publish");
+        foreach ((string path, string text) in published) { Write(Path.Combine(publish, path), text); }
+        return (publish, (_, into) =>
+        {
+            foreach ((string path, string text) in inMsi) { Write(Path.Combine(into, "PFiles64", PackFacts.FolderName, "current", path), text); }
+            File.WriteAllText(Path.Combine(into, PackFacts.MsiName(CurrentVersion.Number)), "msiexec leaves a copy of the MSI here");
+            return null;
+        });
+        static void Write(string file, string text)
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+            File.WriteAllText(file, text);
+        }
+    }
+
+    [Fact]
+    public void TheMsisFilesAreComparedByteForByteWithThePublishFolderSoAnMsiFromAnEarlierBuildIsNeverPassed()
+    {
+        (string Path, string Text)[] layout = [(PackFacts.MainExe, "app"), (@"snowflake\sgc-snowflake.exe", "proxy")];
+        (string release, string readBack) = Folders("same");
+        (string publish, Func<string, string, string?> takeOut) = Compared("same", layout, layout);
+        Inspection same = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real(), publish, takeOut);
+        Assert.Empty(same.Problems);
+        Assert.Contains("The MSI's 2 files are byte for byte the publish folder's.", same.Report);
+
+        (release, readBack) = Folders("stale");
+        (publish, takeOut) = Compared("stale", layout, [(PackFacts.MainExe, "an older app"), (@"snowflake\sgc-snowflake.exe", "proxy"), ("Old.dll", "x")]);
+        List<string> problems = [.. ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real(), publish, takeOut).Problems];
+        Assert.Equal(
+            [
+                "Old.dll is in the MSI but not in the publish folder.",
+                PackFacts.MainExe + " in the MSI is not the published file: the MSI was built from something else.",
+            ], problems);
+
+        (release, readBack) = Folders("missing");
+        (publish, takeOut) = Compared("missing", layout, [(PackFacts.MainExe, "app")]);
+        Assert.Equal([@"snowflake\sgc-snowflake.exe is in the publish folder but not in the MSI."],
+            ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real(), publish, takeOut).Problems);
+
+        (release, readBack) = Folders("not-out");
+        Assert.Equal(["The MSI's files could not be taken out to compare: msiexec /a ended with code 1603."],
+            ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real(), publish, (_, _) => "msiexec /a ended with code 1603.").Problems);
+    }
+
+    [Fact]
+    public void PackComparesTheMsiWithThePublishFolderAndInspectAloneCannot()
+    {
+        string program = File.ReadAllText(Repo.File("tools/PjPack/Program.cs"));
+        Assert.Contains("return Inspect(request, compare: true);", program, StringComparison.Ordinal);
+        Assert.Contains("Inspect(request, compare: false)", program, StringComparison.Ordinal);
+        Assert.Contains("\"msiexec.exe\"", program, StringComparison.Ordinal);
+        Assert.Contains("/a ", program, StringComparison.Ordinal);   // the administrative extraction, which installs nothing
+    }
+
+    [Fact]
+    public void AnythingElseInTheReleaseFolderIsAProblemBecauseThereIsOneDownload()
+    {
+        (string release, string readBack) = Folders("extra", extra: PackFacts.MsiName(CurrentVersion.Number));
+        Inspection result = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real());
+        Assert.Contains(result.Problems, p => p.Contains("only " + PackFacts.SetupName(CurrentVersion.Number) + " is published", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ANoSetupProgramOrOneThatCannotBeReadBackIsAProblemAndNothingElseIsLookedAt()
+    {
+        (string release, string readBack) = Folders("none", setup: false);
+        Assert.Contains(ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, (_, _) => throw new InvalidOperationException("not reached"), _ => throw new InvalidOperationException("not reached")).Problems,
+            p => p.Contains("is not in the release folder", StringComparison.Ordinal));
+        (string release2, string readBack2) = Folders("unreadable");
+        Inspection failed = ReleaseInspector.Inspect(release2, CurrentVersion.Number, readBack2, (_, _) => "it is not a bundle", _ => throw new InvalidOperationException("not reached"));
+        Assert.Contains(failed.Problems, p => p.Contains("could not be read back: it is not a bundle", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASetupProgramWithoutTheWindowOrTheMsiOrOfAnotherVersionIsAProblem()
+    {
+        (string release, string readBack) = Folders("no-window");
+        Assert.Contains(ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest(), window: false), _ => FakeMsi.Real()).Problems, p => p.Contains("does not carry " + PackFacts.SetupWindow, StringComparison.Ordinal));
+        (release, readBack) = Folders("no-msi");
+        Assert.Contains(ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest(), msi: false), _ => FakeMsi.Real()).Problems, p => p.Contains("does not carry " + PackFacts.MsiName(CurrentVersion.Number), StringComparison.Ordinal));
+        (release, readBack) = Folders("other-version", version: "0.0.1");
+        List<string> other = [.. ReleaseInspector.Inspect(release, "0.0.1", readBack, ReadBackAs(Manifest("0.0.1"), "0.0.1"), _ => FakeMsi.Real("0.0.1")).Problems];
+        Assert.Contains(other, p => p.Contains("says it is version", StringComparison.Ordinal));   // the stand-in program is the repository's version, not 0.0.1
+        Assert.Contains(other, p => p.Contains("was built as", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ReadingBackStartsInAnEmptyFolderSoNothingOldIsLookedAt()
+    {
+        (string release, string readBack) = Folders("stale");
+        Directory.CreateDirectory(Path.Combine(readBack, ReleaseInspector.ReadBackPackageFolder));
+        File.WriteAllText(Path.Combine(readBack, ReleaseInspector.ReadBackPackageFolder, PackFacts.MsiName(CurrentVersion.Number)), "an old MSI");
+        Inspection result = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest(), msi: false), _ => FakeMsi.Real());
+        Assert.Contains(result.Problems, p => p.Contains("does not carry", StringComparison.Ordinal));
+    }
+}
+
+/// <summary>The version the repository builds (Directory.Build.props), read as the pack reads it.</summary>
+internal static class CurrentVersion
+{
+    public static string Number { get; } = PackPlan.VersionFromProps(File.ReadAllText(Repo.File("Directory.Build.props"))) ?? throw new InvalidOperationException("Directory.Build.props has no version.");
+}

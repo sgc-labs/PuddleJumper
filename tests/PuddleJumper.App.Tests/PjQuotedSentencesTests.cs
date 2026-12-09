@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+extern alias setup;
 using System.Globalization;
 using System.IO;
 using System.Reflection;
@@ -43,8 +44,9 @@ public sealed class PjQuotedSentencesTests
         {
             ["Gaps that remain"] = "a section of the helper page",
             ["What the virtual machine run showed"] = "a section of the packaging page",
-            ["Still not verified"] = "a list in the packaging page",
-            ["Uninstall and the proxy"] = "a section of the packaging page",
+            ["Still to run in the virtual machines"] = "a list in the packaging page",
+            ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
+            ["To update, remove this version first (Settings > Apps), then install the next one."] = "the 0.8.0 beta page's words, once changed (step 13)",
             ["What the owner still must do to publish"] = "a section of the packaging page",
             ["Signing"] = "a section of the packaging page",
             ["What it shares"] = "a section of the release notes",
@@ -91,7 +93,7 @@ public sealed class PjQuotedSentencesTests
         ["docs/elevated-helper.md"] = new(StringComparer.Ordinal)
         {
             ["What the virtual machine run showed"] = "a section of the packaging page",
-            ["Still not verified"] = "a list in the packaging page",
+            ["Still to run in the virtual machines"] = "a list in the packaging page",
             ["Uninstall and the proxy"] = "a section of the packaging page",
             ["Removal by the installer"] = "a section of the helper page",
             ["Gaps that remain"] = "a section of the helper page",
@@ -117,9 +119,9 @@ public sealed class PjQuotedSentencesTests
         {
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
-            ["Puddle Jumper needs the latest Windows updates"] = "the installer's words, not the app's (PjPack's WindowsUpdatesCheck.Message, checked below)",
+            ["Puddle Jumper needs the latest Windows updates"] = "the setup window's words, not the app's (SetupWording.WindowsUpdatesMore, checked below)",
             ["Updates: absent, on purpose"] = "a section of the packaging page",
-            ["What the MSI does"] = "a section of the packaging page",
+            ["The installer"] = "a section of the packaging page",
             ["the proxy"] = "a word the app does not say",
             ["Snowflake"] = "a name",
             ["Stargate"] = "a word that is never used",
@@ -302,7 +304,7 @@ public sealed class PjQuotedSentencesTests
         Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
         Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
         Assert.Contains(NotTheApps["docs/release-puddle-jumper.md"].Keys.Single(k => k.StartsWith("Early", StringComparison.Ordinal)), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
-        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), PjPack.WindowsUpdatesCheck.Message, StringComparison.Ordinal);   // the installer still says it (#92)
+        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), setup::PuddleJumper.Setup.SetupWording.WindowsUpdatesMore, StringComparison.Ordinal);   // the setup window still says it (#92)
     }
 
     [Fact]

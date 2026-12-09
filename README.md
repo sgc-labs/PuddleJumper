@@ -19,16 +19,16 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-Get the installer (a `.msi` file) from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows 11 and Windows 10. On Windows 10, install the latest Windows updates first, or the installer stops ([#92](https://github.com/sgc-labs/PuddleJumper/issues/92)). Windows Home has no speed limit ([#93](https://github.com/sgc-labs/PuddleJumper/issues/93)), and Windows in S mode cannot run it. Windows 10 and Windows Home have so far been tried only in virtual machines ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)).
+Get the installer from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows 11 and Windows 10. On Windows 10, install the latest Windows updates first, or the installer stops ([#92](https://github.com/sgc-labs/PuddleJumper/issues/92)). Windows Home has no speed limit ([#93](https://github.com/sgc-labs/PuddleJumper/issues/93)), and Windows in S mode cannot run it. Windows 10 and Windows Home have so far been tried only in virtual machines ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)).
 
-1. Download the `.msi` file and open it.
+1. Download the installer and open it.
 2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. With Smart App Control on, Windows does not offer that, and this version cannot be installed.
 3. When it is installed, open Puddle Jumper and press **Set up**.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons** (Windows 10: **Select which icons appear on the taskbar**).
 
 To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Settings > Apps.
 
-For IT departments: silent install and removal commands, exit codes and what is installed are in [Puddle Jumper for IT departments](docs/for-it-departments.md).
+For IT departments: what is installed, and how to install and remove it quietly, are in [Puddle Jumper for IT departments](docs/for-it-departments.md).
 
 ## What it does
 

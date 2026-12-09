@@ -11,7 +11,7 @@ namespace PuddleJumper.App.Tests;
 public sealed class AssetOwnershipTests
 {
     // the folders that belong to this app; the one place that says which asset folder is whose
-    private static readonly string[] Owners = ["src/PuddleJumper.App", "tests/PuddleJumper.App.Tests"];
+    private static readonly string[] Owners = ["src/PuddleJumper.App", "src/PuddleJumper.Setup", "tests/PuddleJumper.App.Tests"];
 
     [Fact]
     public void ProjectsOnlyNameTheirOwnAppsAssets() => AssetOwnershipRules.AssertProjectsOnlyNameTheirOwnAppsAssets("pj", Owners);

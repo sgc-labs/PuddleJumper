@@ -24,7 +24,7 @@ public sealed class SignInEntryTests
     [InlineData(@"C:\src\PuddleJumper\src\PuddleJumper.App\bin\Release\net11.0-windows\PuddleJumper.App.exe")]   // the check's smoke run (sgc-shared#35)
     [InlineData(@"C:\src\PuddleJumper\src\PuddleJumper.App\bin\Debug\net11.0-windows\PuddleJumper.App.exe")]   // a Debug build
     [InlineData(@"C:\Program Files\dotnet\dotnet.exe")]   // run through dotnet.exe: that is the process's program
-    [InlineData(@"C:\Program Files\PuddleJumper\Puddle Jumper.exe")]   // the installer's starter, not the app
+    [InlineData(@"C:\Program Files\PuddleJumper\Puddle Jumper.exe")]   // the 0.8.0 beta's starter, not the app
     [InlineData(@"C:\Program Files\PuddleJumper\current\Other.exe")]
     [InlineData(@"C:\Program Files\PuddleJumper\PuddleJumper.App.exe")]   // the install folder, but not current
     [InlineData(@"C:\Program Files\PuddleJumper\current\sub\PuddleJumper.App.exe")]
