@@ -69,12 +69,14 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void EveryFolderFromTheInstallFolderDownHasItsOwnRemovalRowDeepestFirstAndNoneOutsideIt()
+    public void EveryNamedFolderFromTheInstallFolderDownHasItsOwnRemovalRowDeepestFirstAndNoneOutsideIt()
     {
         // #135: in the VM's removal log, current stayed (and so the install folder) once the helper had made current\support: the app's files went while
-        // support was still in current, and only support had a row. Every folder of the package from the install folder down has a RemoveFolder row for
-        // a complete removal, which takes a folder only when it is empty (Microsoft Learn, "RemoveFile table": a null FileName), so nothing a person put
-        // there goes. They sit together in SupportCleanup, deepest first in the source and by key (the order the table is read in is not documented).
+        // support was still in current, and only support had a row. Every folder the package names from the install folder down has a RemoveFolder row
+        // for a complete removal, which takes a folder only when it is empty (Microsoft Learn, "RemoveFile table": a null FileName), so nothing a person
+        // put there goes. They sit together in SupportCleanup, deepest first in the source and by key (the order the table is read in is not documented).
+        // A folder that comes only with the app's own files (Files Include, such as current\snowflake) has no Directory element to name: Windows
+        // Installer takes it with its last file, and the same VM removals, after a helper run, left no such folder.
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
         System.Xml.Linq.XElement install = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "InstallFolder");
