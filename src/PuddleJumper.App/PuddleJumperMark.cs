@@ -128,12 +128,10 @@ public sealed class PuddleJumperMark
         Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the ring's surface), under the ring
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
-        // In high contrast the dark tile would have no edge on the window's colour, so the rim is drawn in the text colour: one pixel at the
-        // About window's size (issue sgc-labs/Chappaai#197). The mark itself and the tile's fill are left as they are.
-        // (A reference to Windows' text colour, not the brush itself: Windows changing from one high contrast theme to another makes WPF a new brush, and a rim holding the old
-        // one stayed the first theme's colour, white on the second theme's white window.)
-        if (Contrast.IsHigh) { rim.SetResourceReference(Shape.StrokeProperty, SystemColors.WindowTextBrushKey); }
-        else { rim.Stroke = Brush("#2B3037"); }
+        // The rim is the family's Brand.HeaderRim token: the mark's own dark grey (#2B3037) in light and dark, and Windows' text colour in high contrast, where the
+        // dark tile would otherwise have no edge on the window's colour: one pixel at the About window's size (issue sgc-labs/Chappaai#197). A reference to the token,
+        // not the brush itself, so it follows Windows from one theme to another (and from one high contrast theme to the next) while the mark is on show.
+        rim.SetResourceReference(Shape.StrokeProperty, "Brand.HeaderRim");
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
 

@@ -62,8 +62,31 @@ public sealed class PuddleJumperMarkTests
         var rimShape = (Rectangle)m.Root.Children[2];
         Assert.Equal((Num(rim, "x"), Num(rim, "y"), Num(rim, "width"), Num(rim, "height"), Num(rim, "rx"), Num(rim, "stroke-width")),
             (Canvas.GetLeft(rimShape), Canvas.GetTop(rimShape), rimShape.Width, rimShape.Height, rimShape.RadiusX, rimShape.StrokeThickness));
-        Assert.Equal(PjMark.Hex((string)rim.Attribute("stroke")!), ((SolidColorBrush)rimShape.Stroke).Color);
         Assert.Null(rimShape.Fill);
+    });
+
+    [Theory]
+    [InlineData(Sgc.Shell.Design.BrandMode.Light)]
+    [InlineData(Sgc.Shell.Design.BrandMode.Dark)]
+    [InlineData(Sgc.Shell.Design.BrandMode.HighContrast)]
+    public void TheRimIsTheFamilysHeaderRimToken(Sgc.Shell.Design.BrandMode mode) => Sta.Run(() =>
+    {
+        // the rim is the Brand.HeaderRim token wherever the mark is shown: mark.svg's own grey in light and dark, Windows' text colour in high contrast
+        PjMark m = PjMark.Create(still: true);
+        Border scope = new() { Child = m.Root };
+        Sgc.Shell.Design.BrandTheme.Use(scope, mode);
+        var rimShape = (Rectangle)m.Root.Children[2];
+        Color token = ((SolidColorBrush)Sgc.Shell.Design.BrandTheme.Tokens(mode)["Brand.HeaderRim"]).Color;
+        Assert.Equal(token, ((SolidColorBrush)rimShape.Stroke).Color);
+        if (mode != Sgc.Shell.Design.BrandMode.HighContrast)
+        {
+            XElement rim = MarkSvg().Elements(Svg + "rect").ElementAt(1);
+            Assert.Equal(PjMark.Hex((string)rim.Attribute("stroke")!), token);   // the token is the mark's own rim colour
+        }
+        else
+        {
+            Assert.Equal(SystemColors.WindowTextColor, token);
+        }
     });
 
     [Fact]
