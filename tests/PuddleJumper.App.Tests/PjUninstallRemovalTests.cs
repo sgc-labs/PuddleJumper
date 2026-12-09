@@ -15,6 +15,8 @@ public sealed class PjUninstallRemovalTests
 
     private static IReadOnlyList<string> Problems(FakeMsi msi) => UninstallRemoval.Problems(msi);
 
+    private static readonly string[] PackageFolders = ["SupportFolder", "CurrentFolder", "InstallFolder"];   // the install folder and every folder in it, deepest first
+
     [Fact]
     public void TheActionIsAnInstalledProgramRunDeferredAsTheSystemThatCannotFailTheRemovalAndTheHelperTakesTheSameArgument()
     {
@@ -61,9 +63,43 @@ public sealed class PjUninstallRemovalTests
         Assert.Equal("*", (string?)files.Attribute("Name"));
         Assert.Equal("uninstall", (string?)files.Attribute("On"));
         Assert.Null(files.Attribute("Directory"));   // the folder it sits in
-        System.Xml.Linq.XElement removeFolder = Assert.Single(component.Elements(wix + "RemoveFolder"));
+        System.Xml.Linq.XElement removeFolder = component.Elements(wix + "RemoveFolder").First();   // the support folder itself, first (the next test has the rest)
         Assert.Equal("uninstall", (string?)removeFolder.Attribute("On"));
         Assert.Null(removeFolder.Attribute("Directory"));
+    }
+
+    [Fact]
+    public void EveryFolderFromTheInstallFolderDownHasItsOwnRemovalRowDeepestFirstAndNoneOutsideIt()
+    {
+        // #135: in the VM's removal log, current stayed (and so the install folder) once the helper had made current\support: the app's files went while
+        // support was still in current, and only support had a row. Every folder of the package from the install folder down has a RemoveFolder row for
+        // a complete removal, which takes a folder only when it is empty (Microsoft Learn, "RemoveFile table": a null FileName), so nothing a person put
+        // there goes. They sit together in SupportCleanup, deepest first in the source and by key (the order the table is read in is not documented).
+        System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
+        System.Xml.Linq.XElement install = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "InstallFolder");
+        Assert.Equal("PuddleJumper", (string?)install.Attribute("Name"));
+        Assert.Equal("ProgramFiles64Folder", (string?)install.Parent!.Attribute("Id"));
+
+        // the folders, each listed after every folder inside it
+        List<string> deepestFirst = install.DescendantsAndSelf(wix + "Directory").OrderByDescending(d => d.Ancestors(wix + "Directory").Count()).Select(d => (string)d.Attribute("Id")!).ToList();
+        Assert.Equal(PackageFolders, deepestFirst);
+
+        System.Xml.Linq.XElement component = Assert.Single(package.Descendants(wix + "Component"), c => (string?)c.Attribute("Id") == "SupportCleanup");
+        string componentFolder = (string)component.Parent!.Attribute("Id")!;
+        List<System.Xml.Linq.XElement> rows = component.Elements(wix + "RemoveFolder").ToList();
+        List<string> removed = rows.Select(r => (string?)r.Attribute("Directory") ?? componentFolder).ToList();
+        Assert.Equal(deepestFirst, removed);   // one row for each, in that order
+        Assert.All(rows, r => Assert.Equal("uninstall", (string?)r.Attribute("On")));
+        Assert.All(rows, r => Assert.Null(r.Attribute("Property")));   // a named folder of the package, never a path from outside it
+        List<string> keys = rows.Select(r => (string)r.Attribute("Id")!).ToList();
+        Assert.Equal(keys.OrderBy(k => k, StringComparer.Ordinal), keys);
+
+        // nothing else in the package removes a folder or a file, so no row reaches past the install folder
+        Assert.Equal(rows, package.Descendants(wix + "RemoveFolder"));
+        Assert.Equal(component.Elements(wix + "RemoveFile"), package.Descendants(wix + "RemoveFile"));
+        Assert.All(package.Descendants(wix + "RemoveFile"), f => Assert.Null(f.Attribute("Directory")));
+        Assert.DoesNotContain(package.Descendants(), e => e.Name.Namespace != wix);   // no RemoveFolderEx or other extension element
     }
 
     [Fact]

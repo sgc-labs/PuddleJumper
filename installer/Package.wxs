@@ -28,11 +28,15 @@
             <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
           </Files>
           <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100).
-               These rows match only what is there when the removal's script is written: the lock the removal's own helper makes later, it deletes itself (#135, sgc-labs/sgc-shared#67). -->
+               These rows match only what is there when the removal's script is written: the lock the removal's own helper makes later, it deletes itself (#135, sgc-labs/sgc-shared#67).
+               In the removal's log (#135) current stayed when the app's files went, because support was still in it, and no row asked for it again; so current and
+               the install folder each have a row too, and like support each goes only when empty (Microsoft Learn, "RemoveFile table"). Deepest first, in the source and by key. -->
           <Directory Id="SupportFolder" Name="support">
             <Component Id="SupportCleanup" Guid="*">
-              <RemoveFile Id="SupportFiles" Name="*" On="uninstall" />
-              <RemoveFolder Id="SupportFolder" On="uninstall" />
+              <RemoveFile Id="Clean1SupportFiles" Name="*" On="uninstall" />
+              <RemoveFolder Id="Clean2SupportFolder" On="uninstall" />
+              <RemoveFolder Id="Clean3CurrentFolder" Directory="CurrentFolder" On="uninstall" />
+              <RemoveFolder Id="Clean4InstallFolder" Directory="InstallFolder" On="uninstall" />
               <RegistryValue Root="HKLM" Key="Software\SGC Labs\PuddleJumper" Name="SupportCleanup" Type="integer" Value="1" KeyPath="yes" />
             </Component>
           </Directory>
