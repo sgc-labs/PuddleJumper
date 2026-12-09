@@ -37,7 +37,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Paused by the person.</summary>
     public static MainMockState Paused { get; } = new("paused", SummaryLevel.Paused, "Paused", "Continue when you are ready.", "Continue sharing", true,
-        "Anyone who was being helped was disconnected. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
+        "Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.");
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
@@ -89,6 +89,6 @@ public partial class MainMock : UserControl
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
         "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
-        _ => "Stops sharing until you continue or restart this PC. Anyone being helped is disconnected.",
+        _ => "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.",
     };
 }

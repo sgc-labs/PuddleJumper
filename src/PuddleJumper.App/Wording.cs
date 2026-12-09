@@ -37,7 +37,7 @@ internal static class SharingNotice
 internal static class PauseNotes
 {
     /// <summary>What Pause does: the run is stopped, so anyone connected is dropped; a pause is kept only until Continue or until Windows restarts.</summary>
-    internal const string PauseHelp = "Stops sharing until you continue or restart this PC. Anyone being helped is disconnected.";
+    internal const string PauseHelp = "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.";
 
     /// <summary>What Continue does: a new run waits at least 3 minutes after the last one stopped, so it may not start at once.</summary>
     internal const string ContinueHelp = "Starts sharing again. It can take a few minutes to start.";

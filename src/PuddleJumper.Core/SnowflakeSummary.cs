@@ -49,8 +49,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the only thing the person can check is their own connection.</summary>
     internal const string CheckConnection = "If it does not clear within an hour, check this PC's internet connection.";
 
-    /// <summary>What a pause comes to, which the person should know after pressing Pause: it disconnects anyone using it (a pause stops the proxy's run), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy again), and it then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).</summary>
-    internal const string PausedMore = "Anyone who was being helped was disconnected. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
+    /// <summary>What a pause comes to, which the person should know after pressing Pause: it moves anyone using it to another volunteer (a pause stops the proxy's run, #126), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy again), and it then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).</summary>
+    internal const string PausedMore = "Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
 
     /// <summary>What to show before the first reading is in (the window just opened, the tray just started): it is looking, so it does not say it is not running.</summary>
     public static SnowflakeSummary Looking { get; } = new(SummaryLevel.Paused, "Checking…", "It will be a moment.");

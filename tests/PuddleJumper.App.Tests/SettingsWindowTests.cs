@@ -456,7 +456,7 @@ public sealed partial class SettingsWindowTests
         w.ALimitPeople.IsChecked = true;
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.StartsWith("Lowering how many people can use it at once disconnects anyone using it now.", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.StartsWith("Lowering how many people can use it at once moves anyone using it now to another volunteer.", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Empty(p.Saved);
         w.Close();
         // a raise with another change in the same save: still nothing to ask, both are saved
@@ -512,7 +512,7 @@ public sealed partial class SettingsWindowTests
         w.APeople.Text = "5";
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Contains("disconnects anyone using it now", p.Asked[0].Line, StringComparison.Ordinal);
+        Assert.Contains("moves anyone using it now to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Equal(ConfirmWords.SaveDisconnects(p.Asked[0].Line, ConfirmWords.DoNotSave), p.Asked[0]);   // the warning is the line, whole, with the design's words around it
         Assert.Empty(p.Saved);
         Assert.False(p.Closed);
@@ -641,7 +641,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.RemoveSharing, p.Asked[0]);
         string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
         Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("Anyone using it is disconnected", said, StringComparison.Ordinal);
+        Assert.Contains("Anyone using it is moved to another volunteer", said, StringComparison.Ordinal);
         Assert.Contains("it is removed for Chappa'ai too", said, StringComparison.Ordinal);   // one name, folder and marker
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();

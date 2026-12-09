@@ -409,14 +409,14 @@ public sealed class WordBudgetTests
 
     /// <summary>
     /// The words on show in each real question, as the real window is counted (the question, its line, "Learn more" and two buttons), and the words behind its Learn more, which are
-    /// the budget the design document's section 10 states for it. A question that must say a consequence on its line (who is disconnected, what is deleted, what else is saved, a
+    /// the budget the design document's section 10 states for it. A question that must say a consequence on its line (who is moved to another volunteer, what is deleted, what else is saved, a
     /// Tor warning shown whole) is longer than eight words, and the number here is the true one: no question meets its budget by leaving a consequence out.
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (28, 32),
-        ["Remove Puddle Jumper (package)"] = (34, 42),
-        ["Remove Puddle Jumper (installed apps)"] = (44, 40),
+        ["Remove sharing"] = (31, 32),
+        ["Remove Puddle Jumper (package)"] = (37, 42),
+        ["Remove Puddle Jumper (installed apps)"] = (47, 40),
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
@@ -426,7 +426,7 @@ public sealed class WordBudgetTests
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (31, 28),
         ["Add the list of countries"] = (31, 28),
-        ["Changed number of people"] = (32, 0),
+        ["Changed number of people"] = (35, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
         ["Tor could not be checked warning"] = (92, 0),
@@ -448,7 +448,7 @@ public sealed class WordBudgetTests
         }
         Assert.Equal(PuddleJumper.App.Tests.ConfirmCopies.Questions.Count, QuestionBudgets.Count);
         Assert.True(wrong.Count == 0, string.Join("; ", wrong) + " | " + string.Join("; ", measured));
-        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 28, "the design's removal question stays within 28 words");
+        Assert.True(QuestionBudgets["Remove sharing"].Shown <= 31, "the design's removal question stays within 31 words");   // 28 until #126 put who is moved to another volunteer on the line
     });
 
     [Fact]
@@ -459,7 +459,7 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 28));
+    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 31));   // #126: who is moved to another volunteer is on the line
 
     [Theory]
     [InlineData(ProgressStage.Working, 8)]

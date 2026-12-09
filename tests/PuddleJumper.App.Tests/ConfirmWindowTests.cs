@@ -112,7 +112,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Remove sharing from this PC?", remove.Question);
         Assert.Equal("Remove sharing", remove.Yes);
         Assert.Equal("Keep it", remove.No);
-        Assert.Contains("disconnected", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
+        Assert.Contains("moved to another volunteer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
         // #12: the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
         Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
@@ -129,7 +129,7 @@ public sealed class ConfirmWindowTests
             Assert.Equal(AppUninstall.YesLabel, app.Yes);
             Assert.Equal(AppUninstall.NoLabel, app.No);
             Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
-            Assert.Contains("disconnected", app.Line, StringComparison.Ordinal);
+            Assert.Contains("moved to another volunteer", app.Line, StringComparison.Ordinal);
             Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
             Assert.Contains("removed for Chappa'ai too", app.More, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);

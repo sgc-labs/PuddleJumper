@@ -998,7 +998,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
-        Assert.Equal("Stops sharing until you continue or restart this PC. Anyone being helped is disconnected.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal("Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         w.Apply(Reading(ProxyState.PausedByUser), Taken);
         Assert.Equal("Starts sharing again. It can take a few minutes to start.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(SnowflakeSummary.Of(Reading(ProxyState.PausedByUser)).Line, w.AHero.Line);

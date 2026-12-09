@@ -38,7 +38,7 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one disconnects anyone using it now." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one moves anyone using it now to another volunteer." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=APeopleInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -114,7 +114,7 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, so anyone it is helping is disconnected. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Adds or updates the list of countries. If Puddle Jumper is sharing, it stops for a moment, and anyone it is helping carries on after a short pause. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>

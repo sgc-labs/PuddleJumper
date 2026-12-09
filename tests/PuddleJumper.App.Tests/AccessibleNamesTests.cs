@@ -121,7 +121,7 @@ public sealed class AccessibleNamesTests
         yield return ("close without saving", ConfirmWords.CloseUnsaved);
         yield return ("update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries"));
         yield return ("add the list of countries", ConfirmWords.UpdateCountries("Add the list of countries"));
-        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once disconnects anyone using it now. It is saved when you press Save.", "Do not save"));
+        yield return ("save the change", ConfirmWords.SaveDisconnects("Lowering how many people can use it at once moves anyone using it now to another volunteer. It is saved when you press Save.", "Do not save"));
     }
 
     private static void Collect(string window, AutomationPeer? peer, string path, List<string> bad, ref int seen)

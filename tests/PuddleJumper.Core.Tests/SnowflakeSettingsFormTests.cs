@@ -181,7 +181,7 @@ public sealed class SnowflakeSettingsFormTests
     {
         SnowflakeSettingsForm f = new(Now) { People = 5 };   // the saved limit (Now) is 10
         Assert.True(f.LowersPeopleLimit);
-        Assert.Contains("disconnects anyone using it now", f.Warning, StringComparison.Ordinal);
+        Assert.Contains("moves anyone using it now to another volunteer", f.Warning, StringComparison.Ordinal);
         f = new SnowflakeSettingsForm(Now) { PauseOnBattery = false };
         Assert.Null(f.Warning);   // battery and the monthly limit apply at once, with nobody dropped
     }
@@ -251,7 +251,7 @@ public sealed class SnowflakeSettingsFormTests
     [Fact]
     public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
     {
-        Assert.Equal("Lowering how many people can use it at once disconnects anyone using it now. It starts helping again after at least 3 minutes.",
+        Assert.Equal("Lowering how many people can use it at once moves anyone using it now to another volunteer. It starts helping again after at least 3 minutes.",
             new SnowflakeSettingsForm(Now) { People = 5 }.Warning);
         Assert.DoesNotContain("about 3 minutes", new SnowflakeSettingsForm(Now) { People = 5 }.Warning, StringComparison.Ordinal);
     }
