@@ -31,7 +31,8 @@ internal static class PictureChecks
     internal static void AssertDrawnAndLegible(Window w, BitmapSource picture, string name)
     {
         Looks.Pixels pixels = new(picture);
-        Rect window = new(0, 0, w.RenderSize.Width, w.RenderSize.Height);
+        Size client = Looks.ClientSize(w);   // the window inside its frame, which is what the picture shows (sgc-labs/sgc-shared#57)
+        Rect window = new(0, 0, client.Width, client.Height);
         Assert.True(picture.PixelWidth >= (int)Math.Floor(window.Width) && picture.PixelHeight >= (int)Math.Floor(window.Height), $"{name}: the picture is smaller than the window");
         int measured = 0;
         foreach (FrameworkElement e in DrawnTree.Below(w).OfType<FrameworkElement>().Where(x => x.IsVisible && x.ActualWidth > 0 && x.ActualHeight > 0))
