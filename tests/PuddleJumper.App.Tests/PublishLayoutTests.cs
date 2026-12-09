@@ -226,7 +226,9 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
             .Single();
         string codeDom = Path.Combine(layout, "System.CodeDom.dll");
         Assert.Equal(wanted.GetProperty("assemblyVersion").GetString(), System.Reflection.AssemblyName.GetAssemblyName(codeDom).Version!.ToString());
-        Assert.Equal(wanted.GetProperty("fileVersion").GetString(), FileVersionInfo.GetVersionInfo(codeDom).FileVersion);
+        string? wantedFile = wanted.GetProperty("fileVersion").GetString(), shippedFile = FileVersionInfo.GetVersionInfo(codeDom).FileVersion;
+        Assert.True(wantedFile == shippedFile, $"System.CodeDom.dll in the folder is {shippedFile} (WPF's runtime pack, from the .NET SDK global.json names) but the helper"
+            + $" was published with {wantedFile} (the System.Management package): the package and the SDK must come from the same .NET release");
         // WindowsBase.dll: nothing the helper can load refers to it (every managed file its dependency list names, as they are in the folder)
         string[] refersToWindowsBase = [.. PjPack.PackPlan.NamedBy(Path.Combine(layout, "PuddleJumper.Elevated.deps.json"))
             .Select(n => Path.Combine(layout, n))

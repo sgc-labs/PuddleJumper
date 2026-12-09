@@ -10,7 +10,7 @@ text wherever the licence asks for it to be passed on.
 The parts below are the ones this release puts in: its programs, its setup program, and the Snowflake
 proxy it runs (`snowflake\sgc-snowflake.exe`, with its own notices beside it in
 `snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 11,
-System.Management and System.CodeDom 11.0.0, H.NotifyIcon.Wpf 2.4.1, the WiX Toolset 7.0.1, Go 1.27.4
+System.Management and System.CodeDom 11.0.1, H.NotifyIcon.Wpf 2.4.1, the WiX Toolset 7.0.1, Go 1.27.4
 and the Tor Project's proxy library v2.15.4. Before each release, this file is checked again against
 what the build actually contains.
 
@@ -66,7 +66,7 @@ the dotnet/runtime repository) ships beside the programs as `THIRD-PARTY-NOTICES
 
 ### System.Management and System.CodeDom
 
-- **Version:** 11.0.0 (both), from NuGet; they are installed as `System.Management.dll` and `System.CodeDom.dll` beside `PuddleJumper.App.exe` and
+- **Version:** 11.0.1 (both), from NuGet; they are installed as `System.Management.dll` and `System.CodeDom.dll` beside `PuddleJumper.App.exe` and
   `PuddleJumper.Elevated.Helper.exe`, which both use them. Used to read and change this PC's own
   speed limits (Windows QoS policies) through Windows' management interface.
 - **Copyright:** Copyright (c) .NET Foundation and Contributors (the packages say © Microsoft Corporation)
