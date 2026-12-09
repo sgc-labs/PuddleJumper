@@ -945,9 +945,10 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(nothing);
         Settle(Looked(w));
         Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(w));
-        Assert.Equal("Close this window and open it again to try once more.", w.ACountryText.Text);
+        Assert.Equal(SettingsWindow.CountriesNotCheckedNote, w.ACountryText.Text);   // what the list is for, behind the "i"
         Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // what to do is on show: the row says only "Could not check"
         Assert.Equal("Close and reopen Settings to try again.", w.ACountryReason.Text);
+        Assert.DoesNotContain("Close", w.ACountryText.Text, StringComparison.Ordinal);   // opening the note does not repeat what to do, which is on show under the row
         Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
         w.Close();
         Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };

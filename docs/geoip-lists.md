@@ -17,13 +17,13 @@ A heading and a sentence, from `GeoIpReport`, and a button only when it helps:
 
 | State | Heading | Sentence | Button |
 |---|---|---|---|
-| No lists, and none can be had (a build without them, or an install others could change) | Not counting which countries people connect from. | This proxy has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one. | none |
+| No lists, and none can be had (a build without them, or an install others could change) | Not counting which countries people connect from. | Puddle Jumper has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one. | none |
 | No lists, a pair can be had | Not counting which countries people connect from. | same | Add the list of countries |
-| Lists there, not old, nothing newer | Counting which countries people connect from. | This proxy's list of countries is from 13 Nov 2026. | none |
-| Lists there, a newer pair can be had | Counting which countries people connect from. | A newer list of countries is ready (this proxy's is from 13 Nov 2026). | Update the list of countries |
-| Lists there, over 180 days old, nothing newer | Counting which countries people connect from. | This proxy's list of countries is from 13 Nov 2026, so it may be out of date. | none (it cannot be fixed from here) |
-| The list cannot be read | Not counting which countries people connect from. | This proxy's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one. | Add, when a pair can be had |
-| The window could not look | Could not check the list of countries. | Close this window and open it again to try once more. | none |
+| Lists there, not old, nothing newer | Counting which countries people connect from. | Puddle Jumper's list of countries is from 13 Nov 2026. | none |
+| Lists there, a newer pair can be had | Counting which countries people connect from. | A newer list of countries is ready (Puddle Jumper's is from 13 Nov 2026). | Update the list of countries |
+| Lists there, over 180 days old, nothing newer | Counting which countries people connect from. | Puddle Jumper's list of countries is from 13 Nov 2026, so it may be out of date. | none (it cannot be fixed from here) |
+| The list cannot be read | Not counting which countries people connect from. | Puddle Jumper's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one. | Add, when a pair can be had |
+| The window could not look | Could not check the list of countries. | With a list of countries, Puddle Jumper can tell which countries the people it helps are in. It works the same without one. (under the row, on show: "Close and reopen Settings to try again.") | none |
 
 Pressing the button first says: "If Puddle Jumper is sharing, it stops for a moment, and anyone it is helping carries on after a short pause.", and behind Learn more: "Paused sharing runs for up to 30 seconds, then pauses again." (`ConfirmCopy.UpdateCountries`; `docs/elevated-helper.md`, "Country lists": a running or paused proxy is stopped and started again, and a paused one is paused again; a stopped one is not started.) Windows then asks for permission, as for every change.
 

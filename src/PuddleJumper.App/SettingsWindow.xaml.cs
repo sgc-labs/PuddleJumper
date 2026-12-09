@@ -795,7 +795,7 @@ public partial class SettingsWindow : Window
         if (report is null)
         {
             SayCountryState(CountriesNotChecked);
-            ACountryText.Text = "Close this window and open it again to try once more.";
+            ACountryText.Text = CountriesNotCheckedNote;   // what the list is for: what to do is on show already, under the row (CountryReason)
             ACountryButton.Visibility = Visibility.Collapsed;
         }
         else
@@ -844,6 +844,9 @@ public partial class SettingsWindow : Window
 
     /// <summary>The row when it could not look at them (the reason under it says what to do).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
+
+    /// <summary>The note behind the "i" when it could not look: what the list is for, not what to do (the line under the row says that, so the note does not repeat it).</summary>
+    internal const string CountriesNotCheckedNote = "With a list of countries, Puddle Jumper can tell which countries the people it helps are in. It works the same without one.";
 
     private void SayCountryState(string line)
     {
