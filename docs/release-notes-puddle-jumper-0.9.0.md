@@ -24,7 +24,7 @@ If Smart App Control blocks it, it can't be installed while Smart App Control is
 
 ### If you have the 0.8.0 beta
 
-Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. `[to check: in a virtual machine, by the window and quietly]` Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
+Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
 
 ### Before you set it up
 

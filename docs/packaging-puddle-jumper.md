@@ -177,7 +177,7 @@ None of the setup program has been installed yet: everything above is from its s
 - An older setup program over a newer one: refused.
 - Removal from Settings > Apps, from "Remove Puddle Jumper" in the app, and quietly (`/uninstall /quiet`): nothing of Puddle Jumper's left, sharing and the sign-in value included; `BundleCachePath` is where `AppUninstall` expects it.
 - A standard account, and an administrator with UAC: who is asked what.
-- Over the 0.8.0 beta, by the window and quietly: the beta is replaced, sharing and its settings stay, Windows' list of apps shows one Puddle Jumper, and a removal afterwards leaves nothing (#138).
+- Over the 0.8.0 beta, by the window and quietly: the beta is replaced, sharing and its settings stay, Windows' list of apps shows one Puddle Jumper, and a removal afterwards leaves nothing (#138). Shown on Windows 10 22H2 on 10 Dec 2026 with a build of the same sources; to repeat on the setup program to publish, with the beta open, once #139 is fixed.
 - Windows 10 without its updates: the refusal, and with them: the app starts.
 - Windows 10 LTSC 1809 without the .NET Framework 4.8 update (`Release` 461814), the setup's own 4.8 check (`docs/decisions.md`, 9 Dec 2026): by double-click, Windows' own message (No as the default) and its Yes opening Microsoft's 4.8 page; `/quiet /norestart` signed in, and as SYSTEM, no window and an end by itself; each with its exit code (1654 expected), the Burn log line, nothing installed and the time to exit; `/uninstall /quiet` of an installed copy goes on without the window; then the same PC after the 4.8 update installs. Only then are the code and what a person sees written into `docs/for-it-departments.md`.
 - winget's silent install and removal.
