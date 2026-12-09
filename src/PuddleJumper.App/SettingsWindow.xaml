@@ -54,9 +54,9 @@
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ALimitPeople" Style="{DynamicResource Brand.Style.Switch}" Content="Limit people at once" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, you can set the most people at once." />
-                            <TextBox x:Name="APeople" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
+                            <TextBox x:Name="APeople" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit people at once, how many" />
-                            <TextBlock Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="52" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
@@ -73,9 +73,9 @@
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ALimitMonth" Style="{DynamicResource Brand.Style.Switch}" Content="Limit data each month" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, you can set the most data each month." />
-                            <TextBox x:Name="AGB" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
+                            <TextBox x:Name="AGB" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit data each month, in gigabytes, sent and received together" />
-                            <TextBlock Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="52" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
@@ -92,7 +92,7 @@
                                 <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                                 <TextBlock x:Name="ADayLabel" Text="Month starts on day" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" />
                             </DockPanel>
-                            <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
+                            <TextBox x:Name="ADay" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Month starts on day" AutomationProperties.LabeledBy="{Binding ElementName=ADayLabel}" />
                         </Grid>
                         <Grid Margin="20,0,20,4">
@@ -131,9 +131,9 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ALimitSpeed" Style="{DynamicResource Brand.Style.Switch}" Content="Limit speed" VerticalAlignment="Center" />
-                            <TextBox x:Name="ASpeed" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="64" TextAlignment="Right"
+                            <TextBox x:Name="ASpeed" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit speed, in megabits a second" />
-                            <TextBlock Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="52" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="ASpeedInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>

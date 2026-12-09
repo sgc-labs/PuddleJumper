@@ -138,7 +138,7 @@ public sealed class TextScaleTests
             PjSettings w = new(Now, 0);
             Looks.ShowOutOfSight(w);
             Assert.True(w.Width > 460);
-            Assert.Equal(144, w.APeople.Width);   // 64 wide at 100%
+            Assert.Equal(171, w.APeople.Width);   // 76 wide at 100% (#124: wide enough for 999999 GB)
             w.Close();
         }
     });

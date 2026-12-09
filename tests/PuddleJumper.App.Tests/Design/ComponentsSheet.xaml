@@ -85,8 +85,8 @@
 
                 <TextBlock Text="Text box, info glyph, disclosure" Style="{StaticResource ALabel}" />
                 <StackPanel Orientation="Horizontal">
-                    <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="10" shell:TextScale.Width="64" AutomationProperties.Name="Example" />
-                    <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="20" shell:TextScale.Width="64" IsEnabled="False" Margin="10,0,0,0" AutomationProperties.Name="Example, off" />
+                    <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="10" shell:TextScale.Width="76" AutomationProperties.Name="Example" />
+                    <TextBox Style="{StaticResource Brand.Style.TextBox}" Text="20" shell:TextScale.Width="76" IsEnabled="False" Margin="10,0,0,0" AutomationProperties.Name="Example, off" />
                     <d:InfoGlyphButton Style="{StaticResource Brand.Style.InfoGlyph}" Margin="14,0,0,0" AutomationProperties.Name="Example, closed" />
                     <d:InfoGlyphButton Style="{StaticResource Brand.Style.InfoGlyph}" IsChecked="True" Margin="4,0,0,0" AutomationProperties.Name="Example, open" />
                 </StackPanel>

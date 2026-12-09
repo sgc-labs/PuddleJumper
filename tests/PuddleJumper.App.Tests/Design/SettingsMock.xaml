@@ -15,7 +15,7 @@
                 <Setter Property="Margin" Value="20,8" />
             </Style>
             <Style x:Key="ANumber" TargetType="TextBox" BasedOn="{StaticResource Brand.Style.TextBox}">
-                <Setter Property="shell:TextScale.Width" Value="64" />
+                <Setter Property="shell:TextScale.Width" Value="76" />
                 <Setter Property="HorizontalContentAlignment" Value="Right" />
             </Style>
         </ResourceDictionary>
