@@ -13,22 +13,20 @@ network through your PC. You do not need to run a Tor relay, open ports on your 
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical set-up. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
-> Status: early development. A beta (0.8.0), an early version for testing, is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases); 0.9.0 will follow.
+> Status: beta. Version 0.8.0, an early version for testing, is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases); 0.9.0 will follow.
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-Get the installer from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows 11 and Windows 10. On Windows 10, install the latest Windows updates first, or the installer stops ([#92](https://github.com/sgc-labs/PuddleJumper/issues/92)). Windows Home has no speed limit ([#93](https://github.com/sgc-labs/PuddleJumper/issues/93)), and Windows in S mode cannot run it. Windows 10 and Windows Home have so far been tried only in virtual machines ([#16](https://github.com/sgc-labs/PuddleJumper/issues/16)).
+The download is the 0.8.0 beta, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows, and it has only been tested on Windows 11, on one PC and in a virtual machine. Windows in S mode cannot run it.
 
-1. Download the installer and open it.
+1. Download `PuddleJumper-win.msi` and open it.
 2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. With Smart App Control on, Windows does not offer that, and this version cannot be installed.
-3. When it is installed, open Puddle Jumper and press **Set up**.
-4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons** (Windows 10: **Select which icons appear on the taskbar**).
+3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
-To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Settings > Apps.
-
-For IT departments: what is installed, and how to install and remove it quietly, are in [Puddle Jumper for IT departments](docs/for-it-departments.md).
+To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Settings > Apps. Sharing is removed with it. The beta does not update itself: before you install 0.9.0, remove the beta first.
 
 ## What it does
 
