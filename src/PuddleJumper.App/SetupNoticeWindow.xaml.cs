@@ -26,7 +26,7 @@ public partial class SetupNoticeWindow : Window
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         Title = SetupNotice.WindowTitle;
-        DialogLook.Follow(this, hideTitle: true, () => AHeader.Mark = NewBandMark());   // the band says the name, so the title bar's text is drawn in the bar's own colour (high contrast and Windows 10 show it)
+        DialogLook.Follow(this, hideTitle: true, () => AHeader.Mark = NewBandMark());   // the band says the name, so the title bar draws neither the name nor the small icon, on every Windows and in high contrast
         AHeader.Mark = NewBandMark();
         AHeading.Text = SetupNotice.Heading;
         foreach (string line in SetupNotice.Lines)
