@@ -246,7 +246,7 @@ public partial class MainWindow : Window
         tile.Header = figure.Label;
         tile.Content = figure.Number;
         tile.Detail = figure.Detail;
-        AutomationProperties.SetName(tile, figure.Spoken);   // "5 connections, Today, 350 KB": the number and its unit are one phrase
+        AutomationProperties.SetName(tile, figure.Spoken);   // "5 connections today, 350 KB shared": the number and its unit are one phrase
     }
 
     /// <summary>

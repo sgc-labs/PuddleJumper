@@ -64,12 +64,12 @@ public sealed class WordBudgetTests
     // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
     [Theory]
     [InlineData("not set up", 18)]
-    [InlineData("ready", 31)]
-    [InlineData("limited", 33)]
-    [InlineData("helping", 26)]
-    [InlineData("paused", 30)]
-    [InlineData("warning", 34)]
-    [InlineData("problem", 35)]   // 30 until its footer had the record's button (#119)
+    [InlineData("ready", 33)]
+    [InlineData("limited", 35)]
+    [InlineData("helping", 28)]
+    [InlineData("paused", 32)]
+    [InlineData("warning", 36)]
+    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -93,7 +93,7 @@ public sealed class WordBudgetTests
         DayKB = 350,
         PeriodConnections = 41,
         PeriodKB = 4600,
-        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),   // the normal case: "Since 1 Dec" is three words, "This period" two
+        PeriodStart = new DateTimeOffset(2026, 12, 1, 12, 0, 0, TimeSpan.Zero),   // the normal case: "Connections since 1 Dec" is four words, "Connections this period" three
     };
 
     /// <summary>The states of the real main window that are counted, with the reading each one is given: every state the person can be in, the ones with a stricter network and the ones with a warning too.</summary>
@@ -150,21 +150,21 @@ public sealed class WordBudgetTests
     private static readonly string[] Cultures = ["en-US", "en-AU", "de-DE", "ja-JP"];
 
     // What is on show in the real window, counted with a 12-hour clock (the time says "AM" or "PM": a word the mock-up's "10:42" has not) and a start date
-    // for the period ("Since 1 Dec"), which is what a person normally sees.
+    // for the period ("Connections since 1 Dec"), which is what a person normally sees.
     [Theory]
     [InlineData("checking", 10)]
     [InlineData("not answering yet", 21)]
     [InlineData("not set up", 18)]
-    [InlineData("ready", 31)]
-    [InlineData("limited", 33)]
-    [InlineData("helping", 26)]
-    [InlineData("helping, limited", 33)]
-    [InlineData("paused", 30)]
-    [InlineData("warning", 34)]
+    [InlineData("ready", 33)]
+    [InlineData("limited", 35)]
+    [InlineData("helping", 28)]
+    [InlineData("helping, limited", 35)]
+    [InlineData("paused", 32)]
+    [InlineData("warning", 36)]
     [InlineData("warning, helping", 34)]
-    [InlineData("warning, limited", 34)]
-    [InlineData("warning, tries again", 34)]
-    [InlineData("problem", 35)]   // 30 until its footer had the record's button (#119)
+    [InlineData("warning, limited", 36)]
+    [InlineData("warning, tries again", 36)]
+    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
     public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -201,8 +201,8 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 31, ["limited"] = 33, ["helping"] = 26, ["helping, limited"] = 33, ["paused"] = 30,
-            ["warning"] = 34, ["warning, helping"] = 34, ["warning, limited"] = 34, ["warning, tries again"] = 34, ["problem"] = 35,
+            ["not set up"] = 18, ["ready"] = 33, ["limited"] = 35, ["helping"] = 28, ["helping, limited"] = 35, ["paused"] = 32,
+            ["warning"] = 36, ["warning, helping"] = 34, ["warning, limited"] = 36, ["warning, tries again"] = 36, ["problem"] = 37,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

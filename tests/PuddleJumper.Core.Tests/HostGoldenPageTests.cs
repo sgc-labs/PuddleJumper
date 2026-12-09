@@ -182,7 +182,7 @@ public sealed class HostGoldenPageTests
         // the countries page: a period that started on 1 Dec (midnight at UTC+10, 30 Nov 14:00 UTC), totals made on 5 Dec
         SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
         Assert.Equal(DateTimeOffset.FromUnixTimeSeconds(1796452200), r.TotalsSince);
-        Assert.Equal("Since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
+        Assert.Equal("Connections since " + r.TotalsSince!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
     }
 
     [Fact]
@@ -194,7 +194,7 @@ public sealed class HostGoldenPageTests
         SnowflakeReading r = SnowflakeMetrics.Parse(beta);
         Assert.Null(r.TotalsSince);
         Assert.NotNull(r.PeriodStart);
-        Assert.Equal("Since " + r.PeriodStart!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
+        Assert.Equal("Connections since " + r.PeriodStart!.Value.ToLocalTime().ToString("d MMM", System.Globalization.CultureInfo.CurrentCulture), SnowflakeSummary.Figures(r)[1].Label);
         Assert.Equal("Starting up", SnowflakeSummary.Of(r).Headline);
     }
 }

@@ -108,10 +108,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     }
 
     /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and what passed through.</summary>
-    /// <param name="Label">"Today", or "Since 1 Dec" (the date the period started, or the later date the proxy's totals were first made), or "This period" when there is none.</param>
+    /// <param name="Label">"Connections today", or "Connections since 1 Dec" (the date the period started, or the later date the proxy's totals were first made), or
+    /// "Connections this period" when there is none. The label names what the number counts and the time it covers, so the number is never shown without its unit (at a large
+    /// text size the line under it can be scrolled out of view) and reads as a count over that time, never as people connected now beside a headline that says nobody can
+    /// connect (#88). It says connections, not people: one person can make several, and the proxy counts connections.</param>
     /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
-    /// <param name="Detail">The unit and the data: "connections · 350 KB".</param>
-    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections, Today, 350 KB".</param>
+    /// <param name="Detail">The data that passed through: "350 KB shared".</param>
+    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB shared".</param>
     public sealed record Figure(string Label, string Number, string Detail, string Spoken);
 
     /// <summary>
@@ -121,7 +124,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// "Helping N people" (issue #47: a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the
     /// headline drops it at once and the proxy adds it to its totals at its next report, at most 10 seconds later, so for those seconds the figures are one lower.
     /// The second figure is "Since" the later of the period's start and the time the proxy's totals were first made (issue #55): a PC set up on the 5th says
-    /// "Since 5 Dec", not the period's "Since 1 Dec", which read as sharing since the 1st. A proxy that does not say when its totals were made (one from before
+    /// "Connections since 5 Dec", not the period's "Connections since 1 Dec", which read as sharing since the 1st. A proxy that does not say when its totals were made (one from before
     /// it, such as the 0.8.0 beta's, or totals such a proxy made) keeps the period's start, and so does a time later than now (a clock that was ahead).
     /// </summary>
     /// <param name="reading">A reading.</param>
@@ -129,27 +132,27 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     {
         ArgumentNullException.ThrowIfNull(reading);
         DateTimeOffset now = DateTimeOffset.Now;
-        string since = "This period";
+        string since = "this period";
         if (reading.PeriodStart is { } start && start <= now.AddDays(1))   // a period start in the future is a clock that was ahead: not shown
         {
             // a time the totals were made that is later than now is a clock that was ahead then: never named, as it would say counting began on a day
             // after it did (the proxy also drops it once it sees the clock before it)
             DateTimeOffset from = reading.TotalsSince is { } made && made > start && made <= now ? made : start;
-            since = "Since " + from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+            since = "since " + from.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
         }
         long open = reading.State == ProxyState.Running ? Math.Max(0, reading.ClientsNow) : 0;   // the headline counts people only while it runs
-        return [Figure1("Today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
+        return [Figure1("today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
     }
 
     private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
-    private static Figure Figure1(string label, long connections, long kb)
+    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 1 Dec" or "this period".</param>
+    private static Figure Figure1(string when, long connections, long kb)
     {
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
-        string unit = n == 1 ? "connection" : "connections";
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure(label, number, $"{unit} · {data}", $"{Formats.FormatCount(n, "connection", "connections")}, {label}, {data}");
+        return new Figure("Connections " + when, number, data + " shared", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} shared");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
