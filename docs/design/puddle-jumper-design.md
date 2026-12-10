@@ -611,7 +611,7 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 | Checking | 6 | none |
 | Install | 49 (32 of them the three facts, never cut) | Learn more (69 words) |
 | Update | 15 | Learn more (14 words) |
-| Repair (already installed) | 17 | none |
+| Repair (already installed) | 19 | Learn more (7 words: that Puddle Jumper closes while it is repaired) |
 | Remove | 16 | Learn more (27 words) |
 | Installing, updating, removing | 10 | none |
 | Repairing | 11 | none |

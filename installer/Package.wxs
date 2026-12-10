@@ -3,7 +3,7 @@
      Copyright (C) 2026 SGC Labs contributors
 
      Puddle Jumper's MSI (#109), built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
-     helper and the sign-in entry already expect), a Start menu entry, and the one action that removes sharing on a complete removal. It has no window of its
+     helper and the sign-in entry already expect), a Start menu entry, the one action of our own, which removes sharing on a complete removal, and WiX's closing of an open copy of the app (#139, below). It has no window of its
      own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md); the beta is replaced through its own row below (10 Dec 2026). -->

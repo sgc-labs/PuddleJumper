@@ -40,6 +40,12 @@ public static class AppClose
         [ActionName] = 1, [DeferredName] = 1 + 1024 + 2048, [RebootCheckName] = 1 + 64,
     };
 
+    /// <summary>Each action's entry point in WiX's DLL (the CustomAction table's Target column; UtilExtension_Platform.wxi).</summary>
+    public static IReadOnlyDictionary<string, string> EntryPoints { get; } = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        [ActionName] = "WixCloseApplications", [DeferredName] = "WixCloseApplicationsDeferred", [RebootCheckName] = "WixCheckRebootRequired",
+    };
+
     /// <summary>The program closed, by its file name.</summary>
     public const string Target = PackFacts.MainExe;
 
@@ -56,7 +62,10 @@ public static class AppClose
     /// </summary>
     public const int Forbidden = 0x1 | 0x2 | 0x4 | 0x10 | 0x40;
 
-    /// <summary>How long the messages and the wait for the app to end may take, in milliseconds, before it is ended (WiX keeps the seconds given as milliseconds).</summary>
+    /// <summary>
+    /// The timeout, in milliseconds (WiX keeps the seconds given as milliseconds): each message to each of the app's windows may take up to this long, then
+    /// the asked copies are given up to this long to end. Any copy still running is ended later, when the deferred action runs.
+    /// </summary>
     public const int TimeoutMilliseconds = 5000;
 
     /// <summary>The exit code an ended copy is given.</summary>
@@ -92,6 +101,7 @@ public static class AppClose
             if (action is null) { problems.Add($"The MSI has no {name} custom action."); continue; }
             if (action[1] != type.ToString(CultureInfo.InvariantCulture)) { problems.Add($"{name} has type {action[1]}, not {type}."); }
             if (action[2] != BinaryName) { problems.Add($"{name} runs from '{action[2]}', not WiX's {BinaryName}."); }
+            if (action[3] != EntryPoints[name]) { problems.Add($"{name} runs '{action[3]}' in {BinaryName}, not {EntryPoints[name]}."); }
         }
 
         string[][] sequence = [.. msi.Rows("InstallExecuteSequence", "Action", "Condition", "Sequence")];

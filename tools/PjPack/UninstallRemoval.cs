@@ -5,7 +5,7 @@ using System.Globalization;
 namespace PjPack;
 
 /// <summary>
-/// The one custom action in Puddle Jumper's MSI (issue sgc-labs/Chappaai#222; <c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
+/// Puddle Jumper's own custom action in its MSI, the only one beside WiX's closing of an open copy of the app (<see cref="AppClose"/>) (issue sgc-labs/Chappaai#222; <c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
 /// the proxy"): when Windows removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no
 /// impersonation), can never fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete
 /// removal and never for an upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles). These are the

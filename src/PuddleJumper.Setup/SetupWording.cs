@@ -52,10 +52,11 @@ internal static class SetupWording
                 "It is free software under the GNU General Public License, version 3 or later. You do not need to accept the licence to install or use it; About shows it once Puddle Jumper is installed.",
             ],
             "Install"),
-        // "closes": the MSI asks every open copy to close and ends any still running before its files are replaced (installer\Package.wxs, #139)
+        // "closes": the MSI asks every open copy to close and ends any still running before its files are replaced, in an update and a repair alike
+        // (installer\Package.wxs, #139); nothing starts it again but "Open Puddle Jumper" on the last page
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["Sharing carries on as it is set up, with the same settings and totals."], primary: "Update"),
-        Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", primary: "Repair"),
+        Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // the removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval, onlyPuddleJumpers): sharing the Chappa'ai app set up stays
         Remove = Page("Remove Puddle Jumper?", "The sharing it set up goes too.",
             more: ["Anyone using it is moved to another volunteer. Sharing the Chappa'ai app set up is left as it is. You can install Puddle Jumper again later."], primary: "Remove"),

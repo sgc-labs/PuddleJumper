@@ -86,7 +86,7 @@ From 0.9.0 a release is one file, `PuddleJumperSetup-<version>.exe`, built with 
 
 | Part | Source | What it is |
 |---|---|---|
-| The MSI, `PuddleJumper-<version>.msi` | `installer\Package.wxs`, `installer\PuddleJumper.Package.wixproj` | Our published files in `Program Files\PuddleJumper\current`, one Start menu entry, and one custom action. No pages of its own. |
+| The MSI, `PuddleJumper-<version>.msi` | `installer\Package.wxs`, `installer\PuddleJumper.Package.wixproj` | Our published files in `Program Files\PuddleJumper\current`, one Start menu entry, Puddle Jumper's one custom action (the removal of sharing) and WiX's three that close an open copy of the app (#139), run from WiX's DLL in its `Binary` table, which is not installed. No pages of its own. |
 | The setup window, `PuddleJumper.Setup.exe` | `src\PuddleJumper.Setup`, on sgc-shared's `Sgc.Setup` (#42) | The family's setup window with Puddle Jumper's name, mark and words (`docs\design\puddle-jumper-design.md`, 11.10). Built for .NET Framework 4.8, which Windows 10 (1903 and later) and Windows 11 have built in, so it carries no .NET (#130, sgc-labs/sgc-shared#60): the window, the two shared libraries and WiX's `WixToolset.BootstrapperApplicationApi.dll` and `mbanative.dll` (`THIRD-PARTY-NOTICES.md`, "WiX Toolset"), 841 KB in all. Its `.config` is the family's (`Sgc.SetupProgram.props`): it names .NET Framework 4 and no version, so where 4.8 is missing the setup's own check decides, not .NET's message (`docs\decisions.md`, 9 Dec 2026; not yet run on such a PC, #117). The build and PjPack refuse a `.config` that names a version. |
 | The setup program, `PuddleJumperSetup-<version>.exe` | `installer\Bundle.wxs`, `installer\PuddleJumper.Bundle.wixproj` | WiX's engine, Burn, with the setup window and the MSI inside it. The one download. |
 
@@ -117,7 +117,27 @@ The app has no update check and no update source, and makes no network connectio
 - **One Start menu entry**, for everyone, running `current\PuddleJumper.App.exe` directly. No desktop icon, no service, no start-with-Windows entry, no environment change, no file association.
 - **Its own entry is hidden from the Apps list** (`ARPSYSTEMCOMPONENT=1`, which Burn sets), so Windows' list shows one entry, the setup program's (Puddle Jumper, by SGC Labs), whose Uninstall runs the setup program Windows keeps for it in `ProgramData\Package Cache`.
 - **A newer version replaces an older one** in one step (`MajorUpgrade`, the older product removed after `InstallInitialize`, inside the same transaction, so an update that fails puts the older one back). An older version over a newer one is refused: "A newer version of Puddle Jumper is already installed."
-- **What it runs:** one custom action, below, and nothing else. The setup program keeps no copy of the MSI once it is installed (`Cache="remove"`).
+- **What it runs:** the removal of sharing and WiX's closing of an open copy of the app, both below, and nothing else. The setup program keeps no copy of the MSI once it is installed (`Cache="remove"`).
+
+### Closing an open app (#139)
+
+**Decision (#139, 10 Dec 2026, `docs\decisions.md`): every install, update, repair and removal closes `PuddleJumper.App.exe` before files are replaced or removed**, with WiX's `util:CloseApplication` (`WixToolset.Util.wixext` 7.0.1). `installer\Package.wxs` declares it, `PjAppCloseSourceTests` holds the source, and `PjPack` checks the built MSI carries exactly this (`AppClose`, `PjReleaseInspectorTests`):
+
+| Table | Row |
+|---|---|
+| `Wix4CloseApplication` | one row: target `PuddleJumper.App.exe`, no condition, attributes 40 (`EndSessionMessage` 8 + `TerminateProcess` 32; no `CloseMessage`, `RebootPrompt`, elevated message or `PromptToContinue`), exit code 1, timeout 5000 ms |
+| `CustomAction` | `Wix4CloseApplications_X64`, type 1, `Wix4UtilCA_X64`, `WixCloseApplications`; `Wix4CloseApplicationsDeferred_X64`, type 3073 (1 + 1024 deferred + 2048 as the system), `WixCloseApplicationsDeferred`; `Wix4CheckRebootRequired_X64`, type 65 (1 + 64 continue on failure), `WixCheckRebootRequired` |
+| `Binary` | `Wix4UtilCA_X64`: WiX's DLL, signed by FireGiant, version 7.0.1, run by Windows Installer from a temporary file and not installed |
+| `InstallExecuteSequence` | `Wix4CloseApplications_X64` with no condition, after `RemoveExistingProducts` and before `RemoveFiles` and `InstallFiles` (moved there by the `override` line in `Package.wxs`; WiX's own place, before `InstallFiles`, would come after `RemoveFiles`); `Wix4CloseApplicationsDeferred_X64` is never in it: the first writes it to the script |
+
+- **The ask.** As the person installing, each top-level window of each copy on that person's desktop is sent `WM_QUERYENDSESSION`, then `WM_ENDSESSION`, with `ENDSESSION_CLOSEAPP`, each send allowed up to 5 seconds; then the copies asked are given up to 5 seconds to end. WPF ends the app at that message as at sign-out (`App.SessionEnding` is not cancelled). A run as the system reaches no one's desktop, so it always waits the full 5 seconds.
+- **The end.** When the install's script runs, the deferred action, as the system, ends any copy still running, in any session and under any account, with exit code 1. `TerminateProcess` does not wait for the copy to be gone.
+- **By name.** Any process named `PuddleJumper.App.exe` is closed, wherever it runs from. This replaces, on purpose, the narrower promise of #25 that a removal ends only the installed copy, found by its full path (`docs\decisions.md`, 10 Dec 2026): the helper's `InstalledAppEnder` still runs at a complete removal, after this, and finds nothing left to end.
+- **No restart is asked for by this step** (`RebootPrompt="no"`). A helper at work during an update is not closed by it and can still leave files for a restart.
+- **A blocked DLL stops setup.** WiX marks both close actions to fail the install if they fail, so where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), an install, update, repair and removal all fail.
+- **Over the 0.8.0 beta**, which has no such step, Windows Installer moves the beta's files that are in use aside when it removes it, and its copy is then ended here; the files moved aside are to be deleted at the end with no restart (to be shown in a virtual machine).
+- **After a quiet or passive run** nothing starts the app again; it starts at the next sign-in, or from the Start menu. The setup window's last page offers "Open Puddle Jumper".
+- **Not yet shown in a virtual machine** (#139). The release gate's lifecycle test does not open the app first (sgc-labs/sgc-shared#71).
 
 ### An upgrade and the sharing program (sgc-labs/Chappaai#233)
 
@@ -142,7 +162,7 @@ Also decided against: the app starting the update by itself the first time the n
 
 **Decision (sgc-labs/Chappaai#222): removing Puddle Jumper removes sharing too**, from Windows' list of apps, from the app's own button and from a quiet removal, and only a proxy whose marker proves Puddle Jumper set it up (sgc-labs/Chappaai#229). An upgrade, a repair and an install leave sharing as it is.
 
-`installer\Package.wxs` declares the one custom action, and `PjPack` checks the MSI carries exactly it (`UninstallRemoval`, `PjUninstallRemovalTests`, including `TheWixSourceDeclaresItSo`):
+`installer\Package.wxs` declares Puddle Jumper's own custom action, and `PjPack` checks the MSI carries exactly it, with only WiX's three that close an open copy of the app beside it ("Closing an open app", above; `UninstallRemoval`, `PjUninstallRemovalTests`, including `TheWixSourceDeclaresItSo`):
 
 | Table | Row |
 |---|---|
@@ -174,6 +194,8 @@ None of the setup program has been installed yet: everything above is from its s
 
 - Install by the window and quietly (`/quiet /norestart`, as the system); the Start menu entry, the Apps entry (name, version, publisher, size) and `icacls` on the install folder and each folder above it.
 - An upgrade between two builds of the setup program, with sharing set up and the app open: sharing keeps its process, settings and totals, and the removal action is skipped.
+- The open app (#139), each with a verbose MSI log: an update by the window and by `/quiet /norestart`, a repair, and a removal, each with the app open on the desktop of the person installing, and once with a second copy open in another person's session. In each: the old process is gone, the exit code is 0 and not 3010, the log has no files-in-use or scheduled-restart lines, and after an update the new version is the one installed and starts.
+- Cancel in the middle of an update with the app open: what the window says, and whether the app can be opened again (sgc-labs/sgc-shared#72).
 - An older setup program over a newer one: refused.
 - Removal from Settings > Apps, from "Remove Puddle Jumper" in the app, and quietly (`/uninstall /quiet`): nothing of Puddle Jumper's left, sharing and the sign-in value included; `BundleCachePath` is where `AppUninstall` expects it.
 - A standard account, and an administrator with UAC: who is asked what.

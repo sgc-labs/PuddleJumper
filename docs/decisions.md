@@ -10,10 +10,12 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 What was chosen (`installer/Package.wxs`, `WixToolset.Util.wixext` 7.0.1, the same WiX release and licence as the rest):
 - **What it does.** One `CloseApplication` row for `PuddleJumper.App.exe` with `EndSessionMessage`, `TerminateProcess`, a 5 second `Timeout` and no `RebootPrompt`.
-- **The ask.** Its immediate action sends `WM_QUERYENDSESSION` with `ENDSESSION_CLOSEAPP`, then `WM_ENDSESSION`, to each copy's windows on the installing person's desktop, and waits. The app's existing sign-out handling then ends it (WPF raises `SessionEnding`).
+- **The ask.** Its immediate action sends `WM_QUERYENDSESSION` with `ENDSESSION_CLOSEAPP`, then `WM_ENDSESSION`, to each copy's top-level windows on the installing person's desktop, each send allowed up to 5 seconds, then gives the asked copies up to 5 seconds to end. A hung copy can hold it longer; a run as the system reaches no desktop and always waits the full 5 seconds. The app's existing sign-out handling then ends it (WPF raises `SessionEnding`).
 - **The end.** Its deferred action, run as the system, ends any copy still running, in any session, with exit code 1.
 - **Every time.** It runs on every install, update, repair and removal.
 - **Sharing.** Sharing is its own process and is not touched.
+- **By name, on purpose.** It closes any `PuddleJumper.App.exe`, in any folder, session and account, whatever a helper is doing. This replaces, on purpose, the promise made for #25 that a removal ends only the installed copy, found by its full path, and leaves a copy in another folder alone: that helper's ender stays, and now runs after this one. For the Product Owner to see with the new build.
+- **Its DLL.** WiX's DLL (signed by FireGiant, 7.0.1) is loaded by Windows Installer from a temporary file, and both close actions fail the run if they fail, so where a DLL rule blocks it, an install, update, repair and removal fail (said on the IT page).
 
 Checked against WiX's source at v7.0.1 (`src/ext/Util/ca/CloseApps.cpp`, `UtilExtension_Platform.wxi`) and Microsoft Learn: ICE63, `RemoveExistingProducts`, and the custom action types.
 
@@ -28,10 +30,12 @@ Rejected:
 - **Placing it before `InstallInitialize`, with messages only.** It does not end a copy in another session or a quiet run as the system, which was the case seen.
 - **Moving `RemoveExistingProducts` after `InstallExecute`.** The beta's components have other ids at the same paths, so its removal would delete the new files.
 - **Suppressing ICE63.** The end would still come after the old removal, and Microsoft documents that the upgrade fails.
-- **Having the setup window answer Windows Installer's files-in-use question.** That is shared code, and only the old message arrives.
+- **Having the setup window answer Windows Installer's files-in-use question.** An answer in a window cannot end a copy in another session, nor any copy in a quiet run or a run as the system, and only the old message arrived. The shared window's comment that Restart Manager closes the app, and what it should answer to each message, are sgc-labs/sgc-shared#70. Chappa'ai's and MALP's MSIs are to take the same `CloseApplication` step for their own programs.
 - **Widening the app's own ender, which matches by path.** The beta's file had been moved.
 
 **Not yet proven:** the VM runs in `docs/packaging-puddle-jumper.md` (#117, #138). #139 stays open until they pass.
+
+**Still open:** after an update or repair is cancelled or fails, the window's last page says nothing was changed, though the app was closed (sgc-labs/sgc-shared#72, a design call for the shared window).
 
 **0.9.0 replaces the 0.8.0 beta in place, and sharing and its settings stay** (Product Owner, 10 Dec 2026, for #138: "Yes" to 0.9.0 installing over the public beta). It replaces the 9 Dec entry below that had a beta user remove the beta first. The two new upgrade codes stay. The MSI (`installer/Package.wxs`) gains an Upgrade row for the beta's code, `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`, that matches every version of it (from 0.0.0, with no upper limit), so Windows Installer removes the beta inside the same install, at the point the MSI already removes its own earlier versions (`RemoveExistingProducts` after `InstallInitialize`). WiX's engine reports the beta as a product the MSI replaces, and the family's setup window counts that as an earlier version (`SetupFlow.ReplacesEarlier` in sgc-shared), so its window shows the update page, not a refusal. Shown in a virtual machine on Windows 10 22H2, 10 Dec 2026, with a setup program built from the same sources (numbered 0.8.0, as main is not yet 0.9.0), by the window and by `/quiet` as the system account: the beta was replaced, sharing kept its process, its settings and its pause, the sign-in value and the Start menu entry stayed, Windows' list of apps showed one Puddle Jumper, and a removal afterwards left nothing. A copy of the beta that is open during the update is not closed and keeps running until it is closed or the person signs out (#139).
 

@@ -869,6 +869,10 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Fails(FakeMsi.Real().Without("CustomAction", "Action", AppClose.DeferredName));
         Fails(FakeMsi.Real().Set("CustomAction", "Action", AppClose.DeferredName, "Type", "1025"));   // impersonated: not as the system
         Fails(FakeMsi.Real().Set("CustomAction", "Action", AppClose.ActionName, "Source", "AnotherDll"));
+        foreach (string action in AppClose.Actions)
+        {
+            Fails(FakeMsi.Real().Set("CustomAction", "Action", action, "Target", "WixSilentExec"));   // the right name, another entry point
+        }
         Fails(FakeMsi.Real().Add("InstallExecuteSequence", ("Action", AppClose.DeferredName), ("Condition", ""), ("Sequence", "1503")));
         Fails(FakeMsi.Real().Without("InstallExecuteSequence", "Action", AppClose.ActionName));
         Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", AppClose.ActionName, "Condition", "NOT Installed"));

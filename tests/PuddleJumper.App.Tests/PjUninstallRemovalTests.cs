@@ -6,8 +6,9 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The one custom action in Puddle Jumper's MSI, so that uninstalling from Windows' list of apps removes sharing too (issue sgc-labs/Chappaai#222): what
-/// it is, that the WiX source declares it so, and that an MSI without it, or with it changed in any way that matters, fails the pack.
+/// Puddle Jumper's own custom action in its MSI, so that uninstalling from Windows' list of apps removes sharing too (issue sgc-labs/Chappaai#222): what
+/// it is, that the WiX source declares it so, and that an MSI without it, or with it changed in any way that matters, fails the pack. WiX's three actions
+/// that close an open copy of the app (#139) are the only others, held by <see cref="PjAppCloseSourceTests"/> and AppClose.
 /// </summary>
 public sealed class PjUninstallRemovalTests
 {
@@ -103,7 +104,7 @@ public sealed class PjUninstallRemovalTests
         Assert.All(package.Descendants(wix + "RemoveFile"), f => Assert.Null(f.Attribute("Directory")));
         // no RemoveFolderEx or other extension element: the one from an extension is WiX's closing of an open copy of the app (#139), which removes nothing
         System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
-        Assert.Equal(new[] { util + "CloseApplication" },package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
+        Assert.Equal(new[] { util + "CloseApplication" }, package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
     }
 
     [Fact]
@@ -174,5 +175,33 @@ public sealed class PjUninstallRemovalTests
         Assert.Contains(Problems(msi), p => p.StartsWith("SetOther gives OtherDeferred, which runs as the system", StringComparison.Ordinal));
         _ = msi.Set("CustomAction", "Action", "OtherDeferred", "Type", (1 + 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));   // impersonated: the person's own rights
         Assert.Empty(Problems(msi));
+    }
+}
+
+/// <summary>
+/// The WiX source of the closing of an open copy of the app (#139; installer\Package.wxs), held to the design before any MSI is built: the push check does
+/// not build one, and AppClose checks only a built MSI. Its five attributes, and the line that moves WiX's action to after RemoveExistingProducts (WiX's
+/// default, before InstallFiles, would come after RemoveFiles), every time.
+/// </summary>
+public sealed class PjAppCloseSourceTests
+{
+    [Fact]
+    public void TheWixSourceClosesTheAppByItsNameAskingFirstThenEndingItAfterRemoveExistingProductsEveryTime()
+    {
+        System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
+        System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
+        System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
+        System.Xml.Linq.XElement close = Assert.Single(package.Descendants(util + "CloseApplication"));
+        Dictionary<string, string> attributes = close.Attributes().Where(a => a.Name.LocalName != "Id").ToDictionary(a => a.Name.LocalName, a => a.Value, StringComparer.Ordinal);
+        Assert.Equal(new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["Target"] = AppClose.Target, ["EndSessionMessage"] = "yes", ["RebootPrompt"] = "no", ["TerminateProcess"] = AppClose.TerminateExitCode.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            ["Timeout"] = (AppClose.TimeoutMilliseconds / 1000).ToString(System.Globalization.CultureInfo.InvariantCulture),
+        }, attributes);   // nothing else: no Condition, no CloseMessage, no ElevatedCloseMessage, no PromptToContinue
+
+        System.Xml.Linq.XElement placed = Assert.Single(package.Descendants(wix + "Custom"), c => ((string?)c.Attribute("Action") ?? "").Contains("Wix4CloseApplications", StringComparison.Ordinal));
+        Assert.Equal("override Wix4CloseApplications_$(sys.BUILDARCHSHORT)", (string?)placed.Attribute("Action"));
+        Assert.Equal("RemoveExistingProducts", (string?)placed.Attribute("After"));
+        Assert.Equal(["Action", "After"], placed.Attributes().Select(a => a.Name.LocalName));   // no Condition, no Before, no Sequence
     }
 }
