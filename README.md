@@ -75,7 +75,7 @@ git submodule update
 
 ## Taking part
 
-[CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (private, please).
+[CONTRIBUTING.md](CONTRIBUTING.md) for changes and problems, [SECURITY.md](SECURITY.md) for a security problem (in private).
 
 ## Licence
 
@@ -83,5 +83,5 @@ Free software under the GNU General Public License, version 3 or later (GPL-3.0-
 with no warranty. The software it uses, and under which licences, is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 The licence covers the code. The name Puddle Jumper and its logo say who made this app: if you pass on a changed version,
-please give it a name and logo of its own. Tor and Snowflake are names the Tor Project uses for its own software; no Tor or
+give it a name and logo of its own. Tor and Snowflake are names the Tor Project uses for its own software; no Tor or
 Snowflake logo is used here.
