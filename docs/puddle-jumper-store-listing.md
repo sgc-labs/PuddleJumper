@@ -2,7 +2,7 @@
 
 **Draft.** Written 2 Dec 2026 against main at bf491e4. For the project page, and for any package or app listing the owner decides to make (sgc-labs/Chappaai#143). Nothing here has been submitted anywhere. The rules for this file:
 
-- Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something not done yet it is marked `[to check]`; resolve each one or delete the sentence before the text is used.
+- Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something the owner decides it is marked in square brackets (the publisher name, the category, the privacy page); decide each one before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The word "Stargate" is never used (`docs\decisions.md` line 6). "Tor" and "Snowflake" are kept out of the app's name and title and no Tor or Snowflake logo is used; "Snowflake" may be said wherever it helps in the description and the tags (sgc-labs/Chappaai#234, `docs\decisions.md`). Never "official".
 - Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for (sgc-labs/Chappaai#234 lets the tags say Snowflake). The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
