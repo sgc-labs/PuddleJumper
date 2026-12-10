@@ -96,6 +96,8 @@ public sealed partial class PjSetupWordingTests
         // the 0.8.0 beta is no earlier install the setup refuses: its MSI replaces it, so the run is an update (docs\decisions.md, 10 Dec 2026; PjPackTests checks the row)
         Assert.Empty(PjSetup.SetupWording.Facts.EarlierUpgradeCodes);
         Assert.Null(W.RemoveEarlier);
+        // the beta was a Velopack release (app id "PuddleJumper", its packId in the 0.8.0 build), and the update removes the copy it left in the person's profile (#141)
+        Assert.Equal("PuddleJumper", PjSetup.SetupWording.Facts.EarlierVelopackAppId);
         // the program "Open Puddle Jumper" starts is where the MSI puts it
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
         Assert.Contains("Id=\"CurrentFolder\" Name=\"current\"", package, StringComparison.Ordinal);

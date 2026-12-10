@@ -116,6 +116,6 @@ internal static class SetupWording
         Stretch = Stretch.Uniform,
     };
 
-    /// <summary>What the family's setup window is given.</summary>
-    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath);
+    /// <summary>What the family's setup window is given. The 0.8.0 beta was a Velopack release: once opened, it left Velopack's copy in the person's profile, which an update with the window removes (sgc-labs/PuddleJumper#141).</summary>
+    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath) { EarlierVelopackAppId = "PuddleJumper" };
 }
