@@ -268,7 +268,7 @@ In order; what only the owner can do is marked. The programmer's part (this page
 
 1. **Uninstall and the proxy** (sgc-labs/Chappaai#187, sgc-labs/Chappaai#222): the MSI removes the proxy at a complete removal and not at an upgrade or a repair (above). Nothing for the owner to decide; to be seen again in the VM with the setup program.
 2. **Sign `sgc-snowflake.exe` or not** (above). Recommendation: do not sign it, keep the pin as it is, and test Smart App Control on a real PC before the first release; if the service is blocked, the answer is a different design (the helper checks the signature and the program's unsigned hash, or the proxy is signed and the pin becomes a hash of the signed file made after signing in a later commit), not a weaker check.
-3. **Updates.** None in 0.9.0; people run the newer setup program. Whether a later release gets an update check is the owner's, with the privacy text.
+3. **Updates.** None in 0.9.0; people run the newer setup program. `PRIVACY.md` says so.
 
 (Decided and done: WiX 7.0.1 and the family's setup window in place of Velopack, 8 Dec 2026; one download, the setup program; new upgrade codes, 9 Dec 2026.)
 

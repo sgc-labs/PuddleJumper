@@ -48,7 +48,7 @@ To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Set
   to you. Check your internet provider's terms, and whose connection it is, before you start.
 - No accounts and no analytics.
 
-Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).
+What it shares, keeps and contacts, in one page: [PRIVACY.md](PRIVACY.md). Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).
 
 ## Building from source
 
