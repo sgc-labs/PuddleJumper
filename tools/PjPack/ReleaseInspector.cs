@@ -361,14 +361,24 @@ public static class ReleaseInspector
         report.Add($"It replaces the 0.8.0 beta: {(replacesBeta ? "yes (every version of its upgrade code, removed first)" : "no")}.");
         Expect(replacesBeta, $"The MSI does not replace the 0.8.0 beta: it needs exactly one Upgrade row for {PackFacts.BetaUpgradeCode} that removes every version of it, or the beta stays beside it.", problems);
 
-        // Nothing in the MSI runs but the removal of sharing (sgc-labs/PuddleJumper#57): no start of the app, as the setup window offers "Open Puddle Jumper" itself.
+        // Nothing in the MSI runs but the removal of sharing (sgc-labs/PuddleJumper#57) and WiX's closing of an open copy of the app (#139): no start of the
+        // app, as the setup window offers "Open Puddle Jumper" itself.
         string[] actions = [.. msi.Rows("CustomAction", "Action").Select(a => a[0])];
-        foreach (string other in actions.Where(a => a != UninstallRemoval.ActionName)) { problems.Add($"The MSI has the custom action {other}: only {UninstallRemoval.ActionName} is designed."); }
+        foreach (string other in actions.Where(a => a != UninstallRemoval.ActionName && !AppClose.Actions.Contains(a)))
+        {
+            problems.Add($"The MSI has the custom action {other}: only {UninstallRemoval.ActionName} and WiX's {string.Join(", ", AppClose.Actions)} are designed.");
+        }
         IReadOnlyList<string> removal = UninstallRemoval.Problems(msi);
         problems.AddRange(removal);
         if (removal.Count == 0)
         {
             report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, before the files go, on a complete removal only.");
+        }
+        IReadOnlyList<string> closing = AppClose.Problems(msi);
+        problems.AddRange(closing);
+        if (closing.Count == 0)
+        {
+            report.Add($"An open copy of the app is closed before the files are replaced or removed: {AppClose.ActionName} asks every {AppClose.Target} on the installing person's desktop to end its session, waits up to {AppClose.TimeoutMilliseconds / 1000} s, and {AppClose.DeferredName} ends any copy still running, in any session, as the system (exit code {AppClose.TerminateExitCode}, no restart asked). After RemoveExistingProducts, before RemoveFiles and InstallFiles.");
         }
     }
 

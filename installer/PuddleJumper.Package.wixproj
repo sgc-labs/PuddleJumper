@@ -20,6 +20,11 @@
     <Compile Include="Package.wxs" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- WiX's own util extension, the same release and licence as the toolset: its CloseApplication closes an open copy of the app before files are replaced (#139) -->
+    <PackageReference Include="WixToolset.Util.wixext" Version="7.0.1" />
+  </ItemGroup>
+
   <Target Name="PjNeedsItsFacts" BeforeTargets="Build">
     <Error Condition="'$(PjVersion)' == '' Or '$(PjPublish)' == ''" Text="Give -p:PjVersion and -p:PjPublish (tools\PjPack pack does)." />
   </Target>

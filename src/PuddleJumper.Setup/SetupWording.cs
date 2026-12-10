@@ -52,6 +52,7 @@ internal static class SetupWording
                 "It is free software under the GNU General Public License, version 3 or later. You do not need to accept the licence to install or use it; About shows it once Puddle Jumper is installed.",
             ],
             "Install"),
+        // "closes": the MSI asks every open copy to close and ends any still running before its files are replaced (installer\Package.wxs, #139)
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["Sharing carries on as it is set up, with the same settings and totals."], primary: "Update"),
         Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", primary: "Repair"),

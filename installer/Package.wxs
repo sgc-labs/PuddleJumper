@@ -5,7 +5,7 @@
      Puddle Jumper's MSI (#109), built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
      helper and the sign-in entry already expect), a Start menu entry, and the one action that removes sharing on a complete removal. It has no window of its
      own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
-<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
   <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md); the beta is replaced through its own row below (10 Dec 2026). -->
   <Package Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}"
            Scope="perMachine" Compressed="yes" Language="1033">
@@ -59,10 +59,25 @@
       </Component>
     </StandardDirectory>
 
+    <!-- An open copy of the app is closed before this package replaces or removes its files (#139): in an install over an older version, an update, a repair
+         and a removal. The setup window's answer to Windows Installer's files-in-use message closed nothing (#139), and the app's own window only hides to the
+         tray, so WiX's CloseApplication does it, by the program's file name. First, as the installing person, every window of every copy on that person's
+         desktop is asked to end its session (WM_QUERYENDSESSION, then WM_ENDSESSION, with ENDSESSION_CLOSEAPP), which the app takes as Windows signing out
+         (App.SessionEnding): WPF ends an app whose SessionEnding is not cancelled. Then, as the system, any copy still running after up to 5 seconds, in any
+         session and under any account, is ended (TerminateProcess, exit code 1), never left for a restart (RebootPrompt="no"). The sharing program is a
+         separate program and keeps running.
+         Where: after RemoveExistingProducts, before RemoveFiles and InstallFiles. Nothing that writes to the install's script may come between InstallInitialize
+         and RemoveExistingProducts (ICE63; Microsoft Learn, "RemoveExistingProducts action"), and the closing writes the ending step to it. The older version is
+         removed first, as its own removal: from this version on, that removal closes the app the same way before its files go; the 0.8.0 beta has no such step,
+         so its open copy's files are moved aside by Windows Installer, and the copy is then closed here (WiX's util extension, "CloseApplication"; its source,
+         CloseApps.cpp and UtilExtension_Platform.wxi; docs/decisions.md, 10 Dec 2026). -->
+    <util:CloseApplication Id="PjCloseOpenApp" Target="PuddleJumper.App.exe" EndSessionMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="5" />
+
     <!-- A complete removal removes sharing too (sgc-labs/Chappaai#222): the installed helper, as the system, before the files go, never failing the removal.
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
     <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>
+      <Custom Action="override Wix4CloseApplications_$(sys.BUILDARCHSHORT)" After="RemoveExistingProducts" />
       <Custom Action="PjRemoveSharingOnUninstall" Before="RemoveFiles" Condition="REMOVE=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
     </InstallExecuteSequence>
   </Package>

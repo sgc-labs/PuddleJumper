@@ -4,6 +4,35 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 ## 10 Dec 2026
 
+**The MSI closes an open copy of the app before its files are replaced or removed, with WiX's `util:CloseApplication`** (developer, for #139). This entry is the developer's choice and has not yet been put to the Product Owner. In the VM run for #138, an open copy of the beta was not closed and kept running, though the setup window says "Puddle Jumper closes while it updates". There were two causes:
+- Burn passed on Windows Installer's old files-in-use message, and the family's setup window answers it with OK, so nothing was closed.
+- The app's window hides to the tray, so nothing a person sees asks for it.
+
+What was chosen (`installer/Package.wxs`, `WixToolset.Util.wixext` 7.0.1, the same WiX release and licence as the rest):
+- **What it does.** One `CloseApplication` row for `PuddleJumper.App.exe` with `EndSessionMessage`, `TerminateProcess`, a 5 second `Timeout` and no `RebootPrompt`.
+- **The ask.** Its immediate action sends `WM_QUERYENDSESSION` with `ENDSESSION_CLOSEAPP`, then `WM_ENDSESSION`, to each copy's windows on the installing person's desktop, and waits. The app's existing sign-out handling then ends it (WPF raises `SessionEnding`).
+- **The end.** Its deferred action, run as the system, ends any copy still running, in any session, with exit code 1.
+- **Every time.** It runs on every install, update, repair and removal.
+- **Sharing.** Sharing is its own process and is not touched.
+
+Checked against WiX's source at v7.0.1 (`src/ext/Util/ca/CloseApps.cpp`, `UtilExtension_Platform.wxi`) and Microsoft Learn: ICE63, `RemoveExistingProducts`, and the custom action types.
+
+**Where it runs.** The immediate action is placed after `RemoveExistingProducts` and before `RemoveFiles` and `InstallFiles`:
+- ICE63 forbids anything that writes to the install's script between `InstallInitialize` and `RemoveExistingProducts`, and this action writes its deferred end there.
+- An older 0.9.x version's own removal, run at `RemoveExistingProducts`, runs the same close first.
+- The 0.8.0 beta has no such step. Windows Installer moves its files that are in use aside, and its copy is then ended here.
+
+`tools/PjPack` holds the built MSI to all of this (`AppClose`), and fails the pack on any difference.
+
+Rejected:
+- **Placing it before `InstallInitialize`, with messages only.** It does not end a copy in another session or a quiet run as the system, which was the case seen.
+- **Moving `RemoveExistingProducts` after `InstallExecute`.** The beta's components have other ids at the same paths, so its removal would delete the new files.
+- **Suppressing ICE63.** The end would still come after the old removal, and Microsoft documents that the upgrade fails.
+- **Having the setup window answer Windows Installer's files-in-use question.** That is shared code, and only the old message arrives.
+- **Widening the app's own ender, which matches by path.** The beta's file had been moved.
+
+**Not yet proven:** the VM runs in `docs/packaging-puddle-jumper.md` (#117, #138). #139 stays open until they pass.
+
 **0.9.0 replaces the 0.8.0 beta in place, and sharing and its settings stay** (Product Owner, 10 Dec 2026, for #138: "Yes" to 0.9.0 installing over the public beta). It replaces the 9 Dec entry below that had a beta user remove the beta first. The two new upgrade codes stay. The MSI (`installer/Package.wxs`) gains an Upgrade row for the beta's code, `{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}`, that matches every version of it (from 0.0.0, with no upper limit), so Windows Installer removes the beta inside the same install, at the point the MSI already removes its own earlier versions (`RemoveExistingProducts` after `InstallInitialize`). WiX's engine reports the beta as a product the MSI replaces, and the family's setup window counts that as an earlier version (`SetupFlow.ReplacesEarlier` in sgc-shared), so its window shows the update page, not a refusal. Shown in a virtual machine on Windows 10 22H2, 10 Dec 2026, with a setup program built from the same sources (numbered 0.8.0, as main is not yet 0.9.0), by the window and by `/quiet` as the system account: the beta was replaced, sharing kept its process, its settings and its pause, the sign-in value and the Start menu entry stayed, Windows' list of apps showed one Puddle Jumper, and a removal afterwards left nothing. A copy of the beta that is open during the update is not closed and keeps running until it is closed or the person signs out (#139).
 
 What follows from it:

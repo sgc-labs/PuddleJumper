@@ -101,7 +101,9 @@ public sealed class PjUninstallRemovalTests
         Assert.Equal(rows, package.Descendants(wix + "RemoveFolder"));
         Assert.Equal(component.Elements(wix + "RemoveFile"), package.Descendants(wix + "RemoveFile"));
         Assert.All(package.Descendants(wix + "RemoveFile"), f => Assert.Null(f.Attribute("Directory")));
-        Assert.DoesNotContain(package.Descendants(), e => e.Name.Namespace != wix);   // no RemoveFolderEx or other extension element
+        // no RemoveFolderEx or other extension element: the one from an extension is WiX's closing of an open copy of the app (#139), which removes nothing
+        System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
+        Assert.Equal(new[] { util + "CloseApplication" },package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
     }
 
     [Fact]

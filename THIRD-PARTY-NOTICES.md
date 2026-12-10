@@ -146,7 +146,9 @@ SOFTWARE.
   additional permission under section 7 of the GNU GPL version 3 for that combination (`src\PuddleJumper.Setup\Program.cs`).
   The setup window runs on .NET Framework 4.8, which Windows 11 and Windows 10 from version 1903 have built in, so it carries no copy of the
   [.NET runtime and WPF](#net-runtime-and-wpf).
-  The MSI and the installed app contain nothing of WiX's.
+  The MSI carries one file of WiX's, the custom-action DLL of WiX's util extension (`WixToolset.Util.wixext`, under the same licence),
+  which it runs during an install, update, repair or removal to close an open copy of the app and does not install. The installed app
+  contains nothing of WiX's.
 
 <pre>
 Copyright (c) .NET Foundation and contributors.

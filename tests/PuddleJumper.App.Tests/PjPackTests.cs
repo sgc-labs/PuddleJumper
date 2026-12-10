@@ -556,9 +556,15 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("VersionMax", ""), ("Attributes", "256"), ("Remove", ""), ("ActionProperty", "PJBETAFOUND"));
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
-        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600") })
+        // WiX's closing of an open copy (#139), as the 7.0.1 util extension writes it (read back from a built MSI, 10 Dec 2026)
+        msi.Add(AppClose.Table, ("CloseApplication", "PjCloseOpenApp"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000"));
+        msi.Add("CustomAction", ("Action", AppClose.ActionName), ("Type", "1"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplications"));
+        msi.Add("CustomAction", ("Action", AppClose.DeferredName), ("Type", "3073"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplicationsDeferred"));
+        msi.Add("CustomAction", ("Action", AppClose.RebootCheckName), ("Type", "65"), ("Source", AppClose.BinaryName), ("Target", "WixCheckRebootRequired"));
+        foreach ((string action, string number) in new[] { ("CostFinalize", "1000"), ("InstallValidate", "1400"), ("InstallInitialize", "1500"), ("RemoveExistingProducts", "1501"), (AppClose.ActionName, "1502"), (UninstallRemoval.ActionName, "3499"), ("RemoveFiles", "3500"), ("InstallFiles", "4000"), ("InstallFinalize", "6600"), (AppClose.RebootCheckName, "6601") })
         {
-            msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : string.Empty), ("Sequence", number));
+            string condition = action == UninstallRemoval.ActionName ? UninstallRemoval.Condition : action == AppClose.RebootCheckName ? "NOT REMOVE~=\"ALL\" AND VersionNT > 400" : string.Empty;
+            msi.Add("InstallExecuteSequence", ("Action", action), ("Condition", condition), ("Sequence", number));
         }
         return msi;
     }
@@ -654,6 +660,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(report, l => l.Contains("[ProgramFiles64Folder]PuddleJumper", StringComparison.Ordinal) && l.Contains(@"C:\Program Files\PuddleJumper", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains("A newer MSI replaces an older one: yes", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains("also removes sharing", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains("An open copy of the app is closed", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains(@"all in current\", StringComparison.Ordinal));
     }
 
@@ -829,8 +836,48 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnyCustomActionButTheRemovalOfSharingIsAProblem() =>
+    public void AnyCustomActionButTheRemovalOfSharingAndTheClosingOfTheAppIsAProblem()
+    {
+        Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("custom action", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("CustomAction", ("Action", "LaunchApplication"), ("Type", "18"), ("Source", "AppExe"), ("Target", ""))), p => p.Contains("LaunchApplication", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// An open copy of the app is closed before its files are replaced or removed (#139): one row for the app, asked to end its session and ended if it
+    /// does not, after 5 s, with no restart asked, WM_CLOSE, elevated message or question; WiX's three actions as WiX makes them; the immediate one after
+    /// RemoveExistingProducts (ICE63) and before RemoveFiles and InstallFiles, every time. Each way it could be wrong is a problem.
+    /// </summary>
+    [Fact]
+    public void AnMsiThatDoesNotCloseTheOpenAppBeforeItsFilesAreReplacedIsAProblem()
+    {
+        static bool Closing(string p) => p.Contains(AppClose.Table, StringComparison.Ordinal) || p.Contains("Wix4", StringComparison.Ordinal);
+        void Fails(FakeMsi msi) => Assert.Contains(MsiProblems(msi), Closing);
+        Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), Closing);
+        Fails(FakeMsi.Real().Without(AppClose.Table, "CloseApplication", "PjCloseOpenApp"));
+        Fails(FakeMsi.Real().Add(AppClose.Table, ("CloseApplication", "Another"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000")));
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Target", PackFacts.HelperExe));
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Condition", "NOT Installed"));
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "42"));   // + a restart prompt
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "41"));   // + WM_CLOSE
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "44"));   // + an elevated close
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "104"));   // + a question
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "8"));   // never ended
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", "32"));   // never asked
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Attributes", ""));
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "Timeout", "60000"));
+        Fails(FakeMsi.Real().Set(AppClose.Table, "CloseApplication", "PjCloseOpenApp", "TerminateExitCode", "0"));
+        Fails(FakeMsi.Real().Without("CustomAction", "Action", AppClose.DeferredName));
+        Fails(FakeMsi.Real().Set("CustomAction", "Action", AppClose.DeferredName, "Type", "1025"));   // impersonated: not as the system
+        Fails(FakeMsi.Real().Set("CustomAction", "Action", AppClose.ActionName, "Source", "AnotherDll"));
+        Fails(FakeMsi.Real().Add("InstallExecuteSequence", ("Action", AppClose.DeferredName), ("Condition", ""), ("Sequence", "1503")));
+        Fails(FakeMsi.Real().Without("InstallExecuteSequence", "Action", AppClose.ActionName));
+        Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", AppClose.ActionName, "Condition", "NOT Installed"));
+        // its place: before RemoveExistingProducts (ICE63), before InstallInitialize, or after RemoveFiles or InstallFiles
+        foreach (string place in new[] { "1500", "1450", "3550", "4001", "" })
+        {
+            Fails(FakeMsi.Real().Set("InstallExecuteSequence", "Action", AppClose.ActionName, "Sequence", place));
+        }
+    }
 
     /// <summary>A release folder holding a stand-in setup program, and the folders reading it back would make.</summary>
     private (string Release, string ReadBack) Folders(string name, bool setup = true, string? version = null, string? extra = null)
