@@ -55,7 +55,7 @@ Sharing runs as its own Windows service under a low-privilege account. The part 
 
 **This version**
 
-A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; if Smart App Control blocks it, it can't be installed while Smart App Control is on). It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 and Windows 11 Home.
+A pre-release. It is not code-signed, so Windows may warn you when you run it (choose More info, then Run anyway; if Smart App Control blocks it, it can't be installed while Smart App Control is on). It needs an administrator account to set up. It was tried on Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
 
 **Free software**
 
@@ -110,7 +110,7 @@ The long description repeats the release notes, so the sources are in the table 
 | "Fixed jobs ... add or update the list of countries ... update the sharing program" | `SnowflakeOperations.Allowlist` (setup, remove, settings, geoip, update; `PjQuotedSentencesTests` counts them); the country lists ship in the install (`docs\decisions.md`, sgc-labs/Chappaai#178) and Settings has a button for them (`src\PuddleJumper.App\README.md`, "Countries"). Re-read against the code at release: the earlier draft said this version did not use the job |
 | Settings: 1 to 200, monthly limit, speed limit, battery; Update Snowflake only when needed | `SnowflakeSettingsForm.cs`; `SettingsWindow.ShowSharingUpdate` |
 | Not made by the Tor Project; Tor and Snowflake are their names | `AboutWindow.SnowflakeText` and the `ANotAffiliated` line of `AboutWindow.xaml` (behind Legal, and what is shared); `docs\decisions.md` |
-| Windows 11 tested, 64-bit | Development PC only (OS version of this session: Windows 11 Pro 10.0.29712); no other PC tried |
+| Tried on Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home; Windows 10 Home and Pro out of Microsoft's support and not supported by .NET | The 0.9.0 release notes' Tested on line and its line on Windows 10 Home and Pro, with their rows in its table (one real PC, Windows 11 Pro; the virtual machines of #16 and #93; Microsoft's lifecycle pages and .NET's lists of supported Windows, read 10 Dec 2026, sgc-labs/sgc-shared#68) |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
 | Free software, GPL-3.0-or-later | `LICENSE`; sgc-labs/Chappaai#96 |
