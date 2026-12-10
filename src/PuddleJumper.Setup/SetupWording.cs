@@ -43,7 +43,7 @@ internal static class SetupWording
     /// <summary>The words.</summary>
     internal static SetupWords Words { get; } = new()
     {
-        Checking = Page("Checking this PC"),
+        Checking = Page("Checking this PC…"),
         Install = Page("Install Puddle Jumper?", "It is for everyone who uses this PC.",
             [What, NoFiles, NothingYet],
             [
@@ -107,11 +107,10 @@ internal static class SetupWording
 
     private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";
 
-    /// <summary>The band's mark, for the eye only: the name beside it says "Puddle Jumper" (as the setup notice's band).</summary>
+    /// <summary>The band's mark, for the eye only: the name beside it says "Puddle Jumper" (as the setup notice's band). It has no size of its own: it fills the square the
+    /// setup band gives it (<c>Brand.Size.Mark.Setup</c>, set by <c>Brand.Style.Header.Setup</c>'s MarkSize).</summary>
     private static Viewbox BandMark() => new()
     {
-        Width = 36,
-        Height = 36,
         Child = PuddleJumperMark.Create(still: true).Root,
         Stretch = Stretch.Uniform,
     };
