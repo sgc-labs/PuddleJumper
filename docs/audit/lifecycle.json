@@ -14,6 +14,16 @@
     "open": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Puddle Jumper.lnk", "openSeconds": 20,
     "userPaths": [ "AppData\\Local\\PuddleJumper", "AppData\\Local\\velopack\\velopack_PuddleJumper.log" ] },
   "app": { "program": "C:\\Program Files\\PuddleJumper\\current\\PuddleJumper.App.exe", "startSeconds": 10 },
+  "sharing": {
+    "block": "C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe",
+    "processPattern": "^PuddleJumper\\.App$",
+    "rules": [ "AAction=^Set up", "ASetUp=^Set up$" ],
+    "endTitle": ": (Done|It did not finish)$",
+    "doneTitle": ": Done$",
+    "close": "AClose",
+    "expect": [ "service=^SgcSnowflake$", "firewall=^SgcLabs-SgcSnowflake-HomeNetwork$" ],
+    "services": [ "SgcSnowflake" ]
+  },
   "owns": {
     "paths": [
       "C:\\Program Files\\PuddleJumper",
