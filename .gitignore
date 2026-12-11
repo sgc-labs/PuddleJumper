@@ -57,6 +57,7 @@
 !/tests/Run-Hidden.ps1
 !/tests/Sgc-CheckGate.ps1
 !/tests/Test-PushGate.ps1
+!/tests/Test-AuditAttestation.ps1
 !/tests/Run-ElevatedTests.ps1
 !/tests/PuddleJumper.Core.Tests/
 !/tests/PuddleJumper.Core.Tests/**

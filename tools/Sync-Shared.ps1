@@ -18,6 +18,8 @@ $files = @(
     '.githooks/pre-push',
     'tests/Sgc-CheckGate.ps1',
     'tests/Test-PushGate.ps1',
+    'tests/Test-AuditAttestation.ps1',
+    '.github/workflows/audit.yml',
     'docs/review-checklist.md',
     '.claude/agents/strict-reviewer.md',
     '.claude/commands/quality-loop.md',

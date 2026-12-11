@@ -2,6 +2,10 @@
 
 Puddle Jumper's own design and architecture decisions, newest first. The family's are in `lib/sgc-shared/docs/decisions.md`. Each says what was decided, by whom, and why. A decision here is changed only by a newer one above it.
 
+## 12 Dec 2026
+
+**Puddle Jumper takes the shared audit check, and the release starts it before the tag** (developer, for #149; the design and its proof are in `lib/sgc-shared/docs/decisions.md`, 12 Dec 2026, sgc-labs/sgc-shared#79). `.github/workflows/audit.yml` and `tests/Test-AuditAttestation.ps1` are kept in step with the library by `tools/Sync-Shared.ps1`; the scripts are used from `lib/sgc-shared/tools`. Step 13 of `docs/release-puddle-jumper.md` runs `Start-ReleaseAttestation.ps1` before `git tag`: it runs the whole local gate and only then starts the workflow, whose one job is named `audit`. No ruleset is turned on by this change. The tag ruleset (`refs/tags/puddle-jumper-v*`, the check pinned to GitHub Actions) is added later, after the first run has been read on a real commit, and is the Product Owner's to approve.
+
 ## 10 Dec 2026
 
 **Windows 10 22H2 stays, and the pages say plainly that Microsoft and .NET no longer support Windows 10 Home and Pro** (Product Owner, 10 Dec 2026, confirming the 7 Dec decision to keep Windows 10; sgc-labs/sgc-shared#68). .NET 10's and .NET 11's lists of supported Windows name for Windows 10 only 21H2 Enterprise and IoT, 1809 Enterprise and 1607 Enterprise (dotnet/core `release-notes/10.0/` and `11.0/supported-os.md`, read 10 Dec 2026), because Windows 10 22H2 left Microsoft's support on 14 Oct 2025; the move to .NET 11 changed nothing for Windows 10. Puddle Jumper was installed, set up and restarted on Windows 10 22H2 in a virtual machine (#16). The fix is wording only: the 0.9.0 release notes, the listing text and the IT page say it was tested on Windows 10 22H2 in a virtual machine, and that Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET it is built on does not support them. They never say Windows 10 is supported. No check is added to the setup: it would turn away PCs that run it, and no tested failure asks for one.
