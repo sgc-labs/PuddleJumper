@@ -13,7 +13,8 @@
   },
   "previous": { "version": "0.8.0-beta", "kind": "msi", "url": "https://github.com/sgc-labs/PuddleJumper/releases/download/puddle-jumper-v0.8.0-beta/PuddleJumper-win.msi", "sha256": "54B0E0458E7279FB460E47195687EAA7855A4AC6767712C473AA9073A035FAD5", "upgradeCode": "{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}", "session": "sys",
     "open": "C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs\\Puddle Jumper.lnk", "openSeconds": 20,
-    "userPaths": [ "AppData\\Local\\PuddleJumper", "AppData\\Local\\velopack\\velopack_PuddleJumper.log" ] },
+    "userPaths": [ "AppData\\Local\\PuddleJumper", "AppData\\Local\\velopack\\velopack_PuddleJumper.log" ],
+    "userPathsKeptByQuiet": true },
   "app": { "program": "C:\\Program Files\\PuddleJumper\\current\\PuddleJumper.App.exe", "startSeconds": 10, "openBefore": true, "otherSession": true },
   "sharing": {
     "block": "C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe",
