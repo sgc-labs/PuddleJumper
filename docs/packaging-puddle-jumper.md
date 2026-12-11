@@ -137,7 +137,7 @@ The app has no update check and no update source, and makes no network connectio
 - **A blocked DLL stops setup.** WiX marks both close actions to fail the install if they fail, so where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), an install, update, repair and removal all fail.
 - **Over the 0.8.0 beta**, which has no such step, Windows Installer moves the beta's files that are in use aside when it removes it, and its copy is then ended here; the files moved aside are to be deleted at the end with no restart (to be shown in a virtual machine).
 - **After a quiet or passive run** nothing starts the app again; it starts at the next sign-in, or from the Start menu. The setup window's last page offers "Open Puddle Jumper".
-- **Not yet shown in a virtual machine** (#139). The release gate's lifecycle test does not open the app first (sgc-labs/sgc-shared#71).
+- **Shown in virtual machines for an update only** (#139, `docs\audit\reports\pj139-vm`): over an older setup build with the app open, on Windows 11 by the setup window and on Windows 10 quietly. Not yet run: a repair or a removal with the app open, a second signed-in person's copy open, and a cancel in the middle of an update. `docs\audit\lifecycle.json` now asks the lifecycle test for those (the app opened before each job, a second copy opened in session 0, the cancelled update), but no run has been made with them; the test does not open a second signed-in person's copy (the VMs have one test account), only a copy as the system in session 0 (sgc-labs/sgc-shared#71).
 
 ### An upgrade and the sharing program (sgc-labs/Chappaai#233)
 
