@@ -5,7 +5,7 @@
 - Every sentence is backed by the code or the sources in the table at the end. Where a sentence depends on something the owner decides it is marked in square brackets (the publisher name, the category); decide each one before the text is used.
 - No claim is made that depends on a particular store's rules, ratings, review process or search results: none of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
 - The word "Stargate" is never used (`docs\decisions.md` line 6). "Tor" and "Snowflake" are kept out of the app's name and title and no Tor or Snowflake logo is used; "Snowflake" may be said wherever it helps in the description and the tags (sgc-labs/Chappaai#234, `docs\decisions.md`). Never "official".
-- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for (sgc-labs/Chappaai#234 lets the tags say Snowflake). The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper... and Remove sharing but keep the app...
+- Wording (one name for the thing): Puddle Jumper is the thing that shares, so the text says "Helping 3 people", not "the proxy". The word "proxy" is not used in the listing text; the one exception is the tag "Snowflake proxy", a name people may look for (sgc-labs/Chappaai#234 lets the tags say Snowflake). The buttons are named as in the app: Set up, Start sharing, Pause sharing, Continue sharing, Switch sharing on, Remove Puddle Jumper… and Remove sharing but keep the app…
 - Not the Microsoft Store: sgc-labs/Chappaai#143 records that a listing there is not planned. GitHub Releases come first; other channels only after the release is signed (sgc-labs/Chappaai#98).
 
 ---
@@ -39,7 +39,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
 - It keeps sharing in the background after you close the window, and the tray icon stays.
 - Settings for how many people at once (1 to 200), a monthly data limit, a speed limit (not on Windows Home), and, on a PC that has a battery, pausing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
-- One button, **Remove Puddle Jumper...** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app...** does the first two only.
+- One button, **Remove Puddle Jumper…** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app…** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
 **What it shares, and with whom**

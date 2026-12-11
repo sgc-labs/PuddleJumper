@@ -26,7 +26,7 @@ The download is the 0.8.0 beta, from the [Releases page](https://github.com/sgc-
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
-To remove it, press **Remove Puddle Jumper** in its Settings, or use Windows Settings > Apps. Sharing is removed with it. The beta does not update itself: to update, install the next version over it.
+To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it. The beta does not update itself: to update, install the next version over it.
 
 ## What it does
 
