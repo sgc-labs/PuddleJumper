@@ -2,6 +2,14 @@
 
 Puddle Jumper's own design and architecture decisions, newest first. The family's are in `lib/sgc-shared/docs/decisions.md`. Each says what was decided, by whom, and why. A decision here is changed only by a newer one above it.
 
+## 13 Dec 2026
+
+**The beta's per-user copy is removed from the very start of the app, before its window and tray icon are made** (developer, for #142). It replaces the 12 Dec entry's "once the app's own start has finished" and "only the copy that holds the one-copy lock": a failure in making the window or the tray icon could otherwise leave it undone. A second copy, which only wakes the first and ends, starts it too; it is safe to run twice, and once the files are gone it finds nothing. The other limits of the 12 Dec entry are unchanged.
+
+**The setup window ends the app's open copies just before its package runs** (developer, for #147; the design is in `lib/sgc-shared/docs/decisions.md`, 13 Dec 2026). The installer test of 13 Dec showed an update over the beta removing the beta's program about five seconds before the MSI's closing step ended the open app: the beta's package has no closing step of its own, and Windows Installer removes it first. The MSI's step (#139, 10 Dec, below) stays for copies the setup's account cannot end.
+
+**The setup notice says there is no data or speed limit unless one is set in Settings** (developer, for #164). Its line now reads "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause or remove it any time." True to the code: the setup passes no limit or speed to the app, Home has no speed limit, and the account's limits are off until set. The number of people at a time stays in the detail text (`DefaultsFor`).
+
 ## 12 Dec 2026
 
 **The installed copy removes the 0.8.0 beta's per-user copy at each start, for whoever opens it** (developer, for #142, the first option there). The update's setup window removes it only for the person who ran it (#141, `lib/sgc-shared/docs/decisions.md`, 10 Dec 2026); everyone else on the PC who opened the beta kept `%LOCALAPPDATA%\PuddleJumper` and the beta's Velopack log.
