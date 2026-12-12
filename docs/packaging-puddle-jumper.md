@@ -137,7 +137,7 @@ The app has no update check and no update source, and makes no network connectio
 - **A blocked DLL stops setup.** WiX marks both close actions to fail the install if they fail, so where a rule blocks WiX's DLL (AppLocker's DLL rules, App Control for Business), an install, update, repair and removal all fail.
 - **Over the 0.8.0 beta**, which has no such step, Windows Installer moves the beta's files that are in use aside when it removes it, and its copy is then ended here; the files moved aside are to be deleted at the end with no restart (to be shown in a virtual machine).
 - **After a quiet or passive run** nothing starts the app again; it starts at the next sign-in, or from the Start menu. The setup window's last page offers "Open Puddle Jumper".
-- **Shown in virtual machines for an update only** (#139, `docs\audit\reports\pj139-vm`): over an older setup build with the app open, on Windows 11 by the setup window and on Windows 10 quietly. Not yet run: a repair or a removal with the app open, a second signed-in person's copy open, and a cancel in the middle of an update. `docs\audit\lifecycle.json` now asks the lifecycle test for those (the app opened before each job, a second copy opened in session 0, the cancelled update), but no run has been made with them; the test does not open a second signed-in person's copy (the VMs have one test account), only a copy as the system in session 0 (sgc-labs/sgc-shared#71).
+- **Shown in virtual machines** (#139, `docs\audit\reports\pj139-vm`): over an older setup build with the app open, on Windows 11 by the setup window and on Windows 10 quietly. The lifecycle records of 11 Dec 2026 (20261211-160709 and 20261211-162227) ran a repair, a removal and an update over the beta with the app open, and a cancelled update: each job with the app open ended with exit code 0 and no restart, though the records fail overall. Not yet run: a second signed-in person's copy open. The test does not open a second signed-in person's copy (the VMs have one test account), only a copy as the system in session 0 (sgc-labs/sgc-shared#71).
 
 ### An upgrade and the sharing program (sgc-labs/Chappaai#233)
 
@@ -190,7 +190,7 @@ Also decided against: the app starting the update by itself the first time the n
 
 ### Still to run in the virtual machines (#109, #117)
 
-None of the setup program has been installed yet: everything above is from its sources, its tests and the read-back of a real build. Before release, in the Windows 11 and Windows 10 VMs, on the exact setup program to publish, recorded as the lifecycle record #117 asks for:
+Test builds of the setup program have been installed in the virtual machines (#139, and the lifecycle records of 11 Dec 2026, which fail overall), never the one to publish. Before release, in the Windows 11 and Windows 10 VMs, on the exact setup program to publish, recorded as the lifecycle record #117 asks for:
 
 - Install by the window and quietly (`/quiet /norestart`, as the system); the Start menu entry, the Apps entry (name, version, publisher, size) and `icacls` on the install folder and each folder above it.
 - An upgrade between two builds of the setup program, with sharing set up and the app open: sharing keeps its process, settings and totals, and the removal action is skipped.
@@ -206,7 +206,7 @@ None of the setup program has been installed yet: everything above is from its s
 
 ### What the virtual machine run showed (the 0.8.0 beta's Velopack MSI; #31, sgc-labs/Chappaai#222, #25, sgc-labs/Chappaai#227, sgc-labs/Chappaai#228)
 
-History: these runs were of the Velopack MSI before #109, kept because the helper and release pages cite them. None of it has been run with the setup program yet ("Still to run in the virtual machines", above).
+History: these runs were of the Velopack MSI before #109, kept because the helper and release pages cite them. For what has been run with the setup program, see "Still to run in the virtual machines", above.
 
 
 Windows 11 Enterprise evaluation 26H2, offline, unsigned, a checkpoint before each run, the real Windows Installer and the real sharing program. These are the results the issues' comments record:

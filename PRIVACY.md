@@ -18,9 +18,9 @@ Puddle Jumper helps people whose own internet is censored. This page says what i
 - If you switch on **Start when I sign in**, one value in your own Windows sign-in list.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
-**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs** deletes what was kept; the totals stay.
+**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
 
-**Remove Puddle Jumper** in Settings, or removing it from Windows' list of apps, removes all of this, the sign-in value included, except a file you saved yourself.
+**Remove Puddle Jumper…** in Settings, or removing it from Windows' list of apps, removes all of this, the sign-in value included, except a file you saved yourself.
 
 ## What its window and tray contact
 
