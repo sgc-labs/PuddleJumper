@@ -81,6 +81,18 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", more: [Retry]),
             [SetupJob.Remove] = Page("Puddle Jumper was not removed", StoppedRemoval, more: [Retry]),
         },
+        // Once Windows began changing the PC, the MSI may already have closed the app (#139) and the setup cannot tell whether it was open (sgc-shared#72):
+        // so neither page says nothing was changed, and each offers "Open Puddle Jumper" when the program is there
+        CancelledMidJob = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Update] = Page("The update was stopped", "Puddle Jumper may have been closed.", more: [PutBack], primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("The repair was stopped", "Puddle Jumper may have been closed.", more: [PutBack], primary: "Open Puddle Jumper"),
+        },
+        FailedMidJob = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
+        },
         Cancelled = Page("Nothing was changed"),
         RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval),
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
@@ -104,6 +116,9 @@ internal static class SetupWording
     // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed.
     private const string StoppedRemoval = "Sharing may be off. Open it to check.";
+
+    // Burn rolls an update or a repair back when it stops after Windows began (sgc-shared#72)
+    private const string PutBack = "Windows put back what was there before.";
 
     private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";
 

@@ -63,6 +63,51 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
+    /// <summary>The pages for an update or a repair stopped once Windows began (sgc-shared#72), with the program there to open: each keeps to its budget of words on show.</summary>
+    public static TheoryData<SetupStep, SetupJob, int> MidJobScreens() => new()
+    {
+        { SetupStep.Cancelled, SetupJob.Update, 18 },
+        { SetupStep.Cancelled, SetupJob.Repair, 18 },
+        { SetupStep.Failed, SetupJob.Update, 19 },
+        { SetupStep.Failed, SetupJob.Repair, 19 },
+    };
+
+    [Theory]
+    [MemberData(nameof(MidJobScreens))]
+    public void AnUpdateOrRepairStoppedPartwayKeepsToItsBudgetOfWordsOnShow(SetupStep step, SetupJob job, int budget) => Sta.Run(() =>
+    {
+        SetupWindow w = new(PjSetup.SetupWording.Facts);
+        try
+        {
+            w.Present(SetupScreens.For(step, job, SetupRefusal.None, W, 1603, begun: true, programThere: true));
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
+            Assert.True(shown <= budget, $"{step} {job}: {shown} words on show, budget {budget}");
+        }
+        finally { w.MayClose = true; w.Close(); }
+    });
+
+    /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>
+    [Fact]
+    public void AnUpdateOrRepairStoppedPartwayNeverSaysNothingWasChanged()
+    {
+        foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair })
+        {
+            foreach (SetupPage p in new[] { W.CancelledMidJob[job], W.FailedMidJob[job] })
+            {
+                Assert.Equal("Puddle Jumper may have been closed.", p.Line);
+                Assert.Equal("Open Puddle Jumper", p.Primary);
+                Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
+                Assert.Contains("Windows put back what was there before.", p.LearnMore);
+            }
+        }
+        Assert.Equal("The update was stopped", W.CancelledMidJob[SetupJob.Update].Headline);
+        Assert.Equal("The repair was stopped", W.CancelledMidJob[SetupJob.Repair].Headline);
+        Assert.Equal("Puddle Jumper was not updated", W.FailedMidJob[SetupJob.Update].Headline);
+        Assert.Equal("Puddle Jumper was not repaired", W.FailedMidJob[SetupJob.Repair].Headline);
+    }
+
     /// <summary>
     /// The two messages Windows' own box shows before the window can (the window failed; .NET Framework 4.8 is missing) keep to a budget of words, headline and
     /// line together, the buttons being Windows'. Where 4.8 is missing the line asks the one question the message's Yes and No answer.
@@ -128,7 +173,7 @@ public sealed partial class PjSetupWordingTests
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
         foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowFailed, W.FrameworkNeeded }
-            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values))
+            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
             Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");
