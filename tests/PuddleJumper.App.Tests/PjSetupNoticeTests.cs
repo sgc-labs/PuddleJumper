@@ -118,7 +118,8 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("BlackBerry", shown, StringComparison.Ordinal);
         Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
         Assert.Contains("Puddle Jumper does not show it to you", shown, StringComparison.Ordinal);   // and that the person does not see it: the code's own claim
-        Assert.Contains($"At first, {SetupNotice.People} people can use it at once, with no data or speed limit. You can change these in Settings.", shown, StringComparison.Ordinal);   // what the number counts, that nothing caps data or speed, and that these are where it starts, not a maximum (#157)
+        Assert.Contains("There is no data or speed limit unless you set one in Settings.", shown, StringComparison.Ordinal);   // that nothing caps data or speed until the person sets a limit
+        Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum (#157)
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
         Assert.Contains("Pause or remove it any time.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up

@@ -81,10 +81,11 @@ internal static class SetupNotice
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.";
 
     /// <summary>
-    /// The third line: how many people at once (the number the setup sends; it says people, since "at once" alone does not say what is counted, issue sgc-labs/Chappaai#252), that nothing caps data or speed (the choices in
-    /// <see cref="Defaults"/>), that those are where it starts and Settings changes them (#157: "Up to 10" read as a maximum the app imposes), that it starts with Windows, and that it can be paused or removed.
+    /// The third line: that nothing caps data or speed until the person sets a limit in Settings (the setup sends no monthly cap and no speed limit, <see cref="MainWindow.SetupArguments"/>; on Windows Home
+    /// Settings offers no speed limit, so there is none), that it starts with Windows (the sharing service starts by itself after Windows starts), and that it can be paused or removed. How many people at once,
+    /// a number a line on show read as a maximum the app imposes (#157), is said with the other choices it starts with in <see cref="Defaults"/>, behind "Exactly what is shared".
     /// </summary>
-    internal static string LineLimits => $"At first, {People} people can use it at once, with no data or speed limit. You can change these in Settings. It starts with Windows. Pause or remove it any time.";
+    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause or remove it any time.";
 
     /// <summary>The fourth line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;

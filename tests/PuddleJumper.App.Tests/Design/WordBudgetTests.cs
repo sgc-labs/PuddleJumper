@@ -366,11 +366,11 @@ public sealed class WordBudgetTests
     });
 
     /// <summary>
-    /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit and
+    /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons. It is larger than the other windows' because it may not
     /// leave out a fact a person might refuse over, and it is the true number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 106;
+    private const int SetupNoticeBudget = 98;
 
     [Fact]
     public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>

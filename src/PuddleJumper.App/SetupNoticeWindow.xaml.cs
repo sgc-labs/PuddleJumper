@@ -10,7 +10,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// What setting Puddle Jumper up means, shown before the Set up button does anything (issue #24): a few short lines that are always on show (who connects, what
-/// they can see and who else learns it, that the person does not see what passes through, how many at once and that there is no data or speed limit, that it starts with
+/// they can see and who else learns it, that the person does not see what passes through, that there is no data or speed limit unless one is set in Settings, that it starts with
 /// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
 /// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
 /// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the consent once (issue #15):
