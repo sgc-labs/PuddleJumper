@@ -46,8 +46,10 @@ public partial class App : Application, IDisposable
             () => { if (ownsSignIn) { startup.Refresh(exe, SignInEntry.ProgramName); } },
             Shutdown));
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
-        if (!_shell.Start(e.Args)) { Shutdown(); }   // another copy is running: its tray icon is the one
-        else if (StartNote is { } note) { _shell.Say(note); }
+        if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running: its tray icon is the one
+        if (StartNote is { } note) { _shell.Say(note); }
+        // the 0.8.0 beta's small per-user copy, for whoever opened this installed copy, on a worker thread, never as SYSTEM or administrator (#142)
+        EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
     }
 
     /// <summary>

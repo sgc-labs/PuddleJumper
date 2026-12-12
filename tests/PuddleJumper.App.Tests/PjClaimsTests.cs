@@ -216,12 +216,16 @@ public sealed class PjClaimsTests
         foreach (string file in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs", SearchOption.AllDirectories)
             .Where(f => !f.Contains(separator + "obj" + separator, StringComparison.Ordinal) && !f.Contains(separator + "bin" + separator, StringComparison.Ordinal)))
         {
-            string text = File.ReadAllText(file);
+            // the clean-up of what the 0.8.0 beta left in a profile (#142) is named after that release's installer; it has no update code (checked below)
+            string text = File.ReadAllText(file).Replace("VelopackLeftovers", "", StringComparison.Ordinal).Replace("EarlierVelopackAppId", "", StringComparison.Ordinal);
             foreach (string update in new[] { "Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" })
             {
                 Assert.False(text.Contains(update, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {update}");
             }
         }
+        string cleanUp = Read("lib/sgc-shared/src/Sgc.Core/VelopackLeftovers.cs");
+        foreach (string update in new[] { "using Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" }) { Assert.DoesNotContain(update, cleanUp, StringComparison.Ordinal); }
+        Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("a test fails if one is named", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
         Assert.Contains("NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
     }

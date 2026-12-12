@@ -28,7 +28,7 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 
 ### If you have the 0.8.0 beta
 
-Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
+Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. The small copy the beta kept in your own account is removed the next time you open Puddle Jumper. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
 
 ### Before you set it up
 
@@ -70,7 +70,7 @@ Report problems on the issues page of this project (https://github.com/sgc-labs/
 
 ### Installing it
 
-Download `PuddleJumperSetup-0.9.0.exe` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows asks for permission first. Before installing, its window says what Puddle Jumper does, that nobody who connects can reach your files and that nothing is shared until you set it up; when it is done it offers to open Puddle Jumper. To update, run the next release's installer. Run over the 0.8.0 beta, it replaces the beta and keeps sharing and its settings; Windows' list of apps then shows one Puddle Jumper. Removing Puddle Jumper stops sharing and removes its settings too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button.
+Download `PuddleJumperSetup-0.9.0.exe` and run it. It installs Puddle Jumper for everyone who uses the PC, in `C:\Program Files\PuddleJumper`, and adds one entry to the Start menu (no desktop icon). Windows asks for permission first. Before installing, its window says what Puddle Jumper does, that nobody who connects can reach your files and that nothing is shared until you set it up; when it is done it offers to open Puddle Jumper. To update, run the next release's installer. Run over the 0.8.0 beta, it replaces the beta and keeps sharing and its settings; Windows' list of apps then shows one Puddle Jumper. The beta also kept a small copy in the account of each person who opened it (`%LOCALAPPDATA%\PuddleJumper`, with Velopack's `Update.exe`, and a log in `%LOCALAPPDATA%\velopack`); the update's window removes it for the person who runs it, and Puddle Jumper removes it for each person the next time they open it, as that person and only that exact layout (tested with made-up folders, not yet on a real install). Removing Puddle Jumper stops sharing and removes its settings too. Puddle Jumper only sets itself up from this installed copy: a copy run from your Downloads folder, or unzipped anywhere you can change, tells you so and offers a button.
 
 ### What it does
 
@@ -187,3 +187,4 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Sharing outlives the app | `README.md:16-17`; `AppShell.ClosedToTrayNote` |
 | Licence and source | `LICENSE`; `AboutWindow` (`LicenceOnline`, `SourceOnline`, `NoticesOnline`); `THIRD-PARTY-NOTICES.md` |
 | Puddle Jumper has a new picture: a small spaceship that has just come out of a ring (the 0.8.0 beta had the old mark) | sgc-labs/PuddleJumper#53: `assets\logo-pj` (the icon, `mark.svg`, the tray's pixel maps), drawn in the windows by `src\PuddleJumper.App\PuddleJumperMark.cs` |
+| The beta's small per-user copy is removed the next time each person opens Puddle Jumper, and by the update's window for whoever runs it (#141, #142) | `src\PuddleJumper.App\EarlierBetaLeftovers.cs` (the installed copy only, at each start, on a worker thread), the library's `VelopackLeftovers` (`lib\sgc-shared\src\Sgc.Core`: only that exact layout, never through a link, nothing as SYSTEM or with an administrator's full token); `EarlierBetaLeftoversTests` and the library's `VelopackLeftoversTests`, with made-up folders; not yet seen on a real install |
