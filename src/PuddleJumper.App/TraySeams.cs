@@ -106,15 +106,8 @@ internal sealed record TrayParts(
         cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel));
 }
 
-/// <summary>The tray as the app holds it: what it says, and its end.</summary>
-internal interface ITrayHost : IDisposable
-{
-    /// <summary>Says something in a notification next to the tray icon.</summary>
-    void Say(string text);
-
-    /// <summary>Draws the icons again if what they are drawn for changed (high contrast, the taskbar's theme, the scaling).</summary>
-    void RefreshLook();
-}
+/// <summary>The tray as the app holds it: what it says, and its end (the family's <see cref="Sgc.Shell.IShellTray"/>).</summary>
+internal interface ITrayHost : Sgc.Shell.IShellTray;
 
 /// <summary>The tray library's icon, as <see cref="ITrayIcon"/>.</summary>
 internal sealed class ShellTrayIcon : ITrayIcon

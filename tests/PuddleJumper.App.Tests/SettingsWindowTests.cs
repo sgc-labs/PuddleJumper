@@ -1217,8 +1217,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(said.Height >= w.AProblem.FontSize, "the message has no room");
         Assert.Equal(w.AProblem.Text, w.AProblem.Text.Trim());
         Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
-        Assert.Equal(Visibility.Visible, w.ANoteShape.Visibility);   // a hint, with a ring: not the diamond of a fault, though Save is refused (#12)
-        Assert.Equal(Visibility.Collapsed, w.AProblemShape.Visibility);
+        Assert.Equal(SummaryLevel.Paused, w.AMark.Level);   // a hint, with a ring: not the diamond of a fault, though Save is refused (#12)
         w.Close();
     });
 
@@ -1267,8 +1266,7 @@ public sealed partial class SettingsWindowTests
             }
             Assert.Contains("nothing was changed", w.AProblem.Text, StringComparison.Ordinal);
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Assertive, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AProblem));
-            Assert.Equal(Visibility.Visible, w.ANoteShape.Visibility);          // not a fault: a ring, and not the diamond of a problem
-            Assert.Equal(Visibility.Collapsed, w.AProblemShape.Visibility);
+            Assert.Equal(SummaryLevel.Paused, w.AMark.Level);          // not a fault: a ring, and not the diamond of a problem
             Assert.False(p.Closed, name + ": the window closed as if it had worked");
             Assert.False(w.Removed, name);
             w.Close();
@@ -1297,7 +1295,7 @@ public sealed partial class SettingsWindowTests
         Press();
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal("no", w.AProblem.Text);   // the sentence the run ended with (the progress window said it too, and is gone once it is closed)
-        Assert.Equal(Visibility.Visible, w.AProblemShape.Visibility);
+        Assert.Equal(SummaryLevel.Problem, w.AMark.Level);
         Assert.False(p.Closed);
         // the next try starts by taking the old words away
         p.HoldRemove = new TaskCompletionSource();

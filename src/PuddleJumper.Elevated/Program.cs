@@ -16,7 +16,7 @@ internal static class Program
 {
     private static Task<int> Main(string[] args)
     {
-        Sgc.Core.AppIdentity.Name = "Puddle Jumper";   // the library's sentences name the app they are in, and the library does not know which that is
+        LibraryNames.Give();   // the library's sentences name the app they are in, and its speed limit, and the library does not know which those are
         return Sgc.Core.ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, "PuddleJumper.App.exe", SnowflakeOperations.UninstallRemoval);
     }
 }

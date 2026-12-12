@@ -16,7 +16,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="AppShell"/> that can be tried without touching the real tray (issue #35).</summary>
+/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="PjShell"/> that can be tried without touching the real tray (issue #35).</summary>
 public sealed class TrayShellTests
 {
     [Fact]

@@ -12,11 +12,11 @@ namespace PuddleJumper.App;
 /// Puddle Jumper: the family's Snowflake proxy app (issue #37). It lives in the tray: closing the window hides it, a
 /// click on the tray icon shows it, and Close in the tray menu ends the app (the proxy is its own Windows service and
 /// carries on as it was). Only one copy runs at a time: starting a second shows the first one's window. How it starts and
-/// ends is <see cref="AppShell"/>'s; this class only hands it the real window, tray and lock.
+/// ends is the family's <see cref="AppShell{TWindow}"/>'s (<see cref="PjShell"/>); this class only hands it the real window, tray and lock.
 /// </summary>
 public partial class App : Application, IDisposable
 {
-    private AppShell? _shell;
+    private AppShell<IMainWindowHost>? _shell;
 
     /// <summary>What to say once, when the program is up, about it running with administrator rights (<see cref="UnelevatedStart.NoteFor"/>), or null for nothing.</summary>
     internal string? StartNote { get; init; }
@@ -26,7 +26,7 @@ public partial class App : Application, IDisposable
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
     {
-        AppIdentity.Name = SupportReportFile.AppName;   // the library's sentences name the app they are in, and the library does not know which that is
+        LibraryNames.Give();   // the library's sentences name the app they are in, and its speed limit, and the library does not know which those are
         ThisProgram.Remember();   // first of all: the file this copy runs from, as it is now, so a window can tell later that an upgrade replaced it (sgc-labs/Chappaai#225)
         base.OnStartup(e);
         // The last resort (sgc-labs/Chappaai#207): an error nobody expected is said once an hour and the app carries on. Only here, in the running app, never
@@ -38,7 +38,7 @@ public partial class App : Application, IDisposable
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy (#68)
-        _shell = new AppShell(new ShellParts(
+        _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),
             actions => new TrayHost(proxy, TrayParts.Real(), actions),

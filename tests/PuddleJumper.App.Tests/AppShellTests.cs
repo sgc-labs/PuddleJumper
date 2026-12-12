@@ -3,11 +3,12 @@
 using System.ComponentModel;
 using System.IO;
 using PuddleJumper.App;
+using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// How Puddle Jumper starts and ends (issue #35), with no real window, tray or lock: one copy at a time, the window not shown when
+/// How Puddle Jumper starts and ends (issue #35), through the family's shell and its own parts (<see cref="PjShell"/>), with no real window, tray or lock: one copy at a time, the window not shown when
 /// started at sign-in, closing to the tray (and saying so once), Close in the tray menu, and Windows logging off.
 /// </summary>
 public sealed class AppShellTests
@@ -80,13 +81,13 @@ public sealed class AppShellTests
         public Exception? StartupThrows;
         public int WindowsMade;
         public int TraysMade;
-        public AppShell Shell;
+        public AppShell<IMainWindowHost> Shell;
 
         public void Dispose() => Shell.Dispose();
 
         public Rig()
         {
-            Shell = new AppShell(new ShellParts(
+            Shell = new AppShell<IMainWindowHost>(PjShell.Parts(
                 show => { ShowRequested = show; OnAcquire?.Invoke(); return AnotherCopyRuns ? null : Single; },
                 () => { WindowsMade++; return Window; },
                 actions => { TraysMade++; Actions = actions; return Tray; },
@@ -204,16 +205,16 @@ public sealed class AppShellTests
         _ = rig.Shell.Start([]);
         Assert.False(rig.Window.Close());            // not closed: cancelled
         Assert.False(rig.Window.IsVisible);          // hidden
-        Assert.Equal([AppShell.ClosedToTrayNote], rig.Tray.Said);
-        Assert.Equal("Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on.", AppShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
-        Assert.Contains("right-click it to close", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // a beginner is told once how to quit, and never again
-        Assert.Contains("by the clock or under the arrow beside it", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // and where the icon is: Windows 11 starts a new one hidden under the arrow (#86)
-        Assert.Contains("sharing carries on", AppShell.ClosedToTrayNote, StringComparison.Ordinal);   // closing the app does not stop sharing (the release notes' claim rests on this)
-        Assert.Single(AppShell.ClosedToTrayNote.Split(". "));   // one sentence (DESIGN_SYSTEM section 8, #119), with no symbol for a word and no contraction
-        Assert.DoesNotContain("^", AppShell.ClosedToTrayNote, StringComparison.Ordinal);
-        Assert.DoesNotContain("'", AppShell.ClosedToTrayNote, StringComparison.Ordinal);
-        Assert.DoesNotContain("tray", AppShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);   // a word a beginner may not know
-        Assert.DoesNotContain("proxy", AppShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal([PjShell.ClosedToTrayNote], rig.Tray.Said);
+        Assert.Equal("Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on.", PjShell.ClosedToTrayNote);   // as the design gives it (11.7), and it says how to close
+        Assert.Contains("right-click it to close", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // a beginner is told once how to quit, and never again
+        Assert.Contains("by the clock or under the arrow beside it", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // and where the icon is: Windows 11 starts a new one hidden under the arrow (#86)
+        Assert.Contains("sharing carries on", PjShell.ClosedToTrayNote, StringComparison.Ordinal);   // closing the app does not stop sharing (the release notes' claim rests on this)
+        Assert.Single(PjShell.ClosedToTrayNote.Split(". "));   // one sentence (DESIGN_SYSTEM section 8, #119), with no symbol for a word and no contraction
+        Assert.DoesNotContain("^", PjShell.ClosedToTrayNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("'", PjShell.ClosedToTrayNote, StringComparison.Ordinal);
+        Assert.DoesNotContain("tray", PjShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);   // a word a beginner may not know
+        Assert.DoesNotContain("proxy", PjShell.ClosedToTrayNote, StringComparison.OrdinalIgnoreCase);
         rig.ShowRequested!();
         Assert.False(rig.Window.Close());
         Assert.Single(rig.Tray.Said);                // said once

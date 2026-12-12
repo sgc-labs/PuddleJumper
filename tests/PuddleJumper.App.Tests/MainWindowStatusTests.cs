@@ -410,7 +410,7 @@ public sealed class MainWindowStatusTests
         int runs = 0;
         var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(Reading(ProxyState.Off)), Probe = _ => Task.FromResult(ControlResult.Done), Settle = TimeSpan.Zero, RunSwitchOn = _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); } };
         w.Apply(Reading(ProxyState.Off), Taken);
-        new MainWindowHost(w).SwitchOn();                                                 // what AppShell calls for the tray's entry
+        new MainWindowHost(w).SwitchOn();                                                 // what the shell calls for the tray's entry
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(1, runs);
         w.Close();

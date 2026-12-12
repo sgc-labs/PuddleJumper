@@ -5,9 +5,9 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Before any test: the library's sentences name the app they are in, as the program's Main sets it.</summary>
+/// <summary>Before any test: the library's sentences name the app they are in, and its speed limit, as the program's Main sets them.</summary>
 internal static class TestInit
 {
     [ModuleInitializer]
-    internal static void Init() => AppIdentity.Name = "Puddle Jumper";
+    internal static void Init() => LibraryNames.Give();
 }

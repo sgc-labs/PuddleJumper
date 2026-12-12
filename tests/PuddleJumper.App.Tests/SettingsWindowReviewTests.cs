@@ -296,7 +296,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(2, p.SharingReads);   // looked at again, not assumed
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal(SettingsWindow.SharingUpdated, w.AProblem.Text);   // it does not finish in silence: the progress window that said so is gone
-        Assert.Equal(Visibility.Visible, w.ANoteShape.Visibility);       // a note, not a problem
+        Assert.Equal(SummaryLevel.Paused, w.AMark.Level);       // a note, not a problem
         Assert.False(p.Closed);            // the window stays: the person may have more to change
         Assert.True(w.ASave.IsEnabled && w.ARemove.IsEnabled);
         Assert.NotNull(Looks.Focused(w));

@@ -685,7 +685,7 @@ Per window, what the application phase changes. Each is its own commit and issue
 - **ProgressWindow (shared).** Hero for the end states, the step in `Subtitle`, the hairline bar; the helper's step texts keep their words (reworded for "the proxy").
 - **AboutWindow.** Banner with the mark, name and version; one sentence; Licence, Source code and Other software as quiet buttons; Save a record for troubleshooting secondary; the legal text behind a disclosure.
 - **ConfirmWindow.** Question, one line, Learn more, two buttons with the safe one primary and holding Enter and Escape. While a question is up, the window it was asked in is switched off for a screen reader or a voice control too (Windows disables it for the mouse and keyboard only), so nothing under the question can be pressed, and Settings does not close under its own question; both come back as they were when it is answered (`ModalOwner`, sgc-labs/Chappaai#311).
-- **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `AppShell.ClosedToTrayNote`).
+- **Tray.** The menu uses `Brand.Style.ContextMenu`; tooltip and notification texts as in 11.7 (`SnowflakeServiceControl.Sentence`, `PjShell.ClosedToTrayNote`).
 - **Installer.** The family's setup window in place of the stock pages (11.8, 11.10; #109).
 - **Chappa'ai and MALP.** Take the same files from the shared library, pass their own mark to the band, and write their own copy to the same budgets.
 

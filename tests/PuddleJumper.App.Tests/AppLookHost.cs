@@ -152,7 +152,8 @@ internal static class AppLookHost
         // Windows changing theme and high contrast: the application's tokens are swapped, the open window follows, every key Puddle Jumper names is found and every
         // colour it names comes from the set that is in, and a tray menu made then wears the new set
         ResourceDictionary lightTokens = BrandTheme.Tokens(BrandMode.Light);
-        Assert.True(named.Count(lightTokens.Contains) >= 5, "Puddle Jumper names fewer than five colours: the keys are no longer collected");
+        // three since the notices and the state mark came from the library (sgc-labs/sgc-shared#88), which tests their colours in every set itself
+        Assert.True(named.Count(lightTokens.Contains) >= 3, "Puddle Jumper names fewer than three colours: the keys are no longer collected");
         BrandMode last = BrandMode.Light;
         foreach (BrandMode mode in new[] { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast, BrandMode.Light, BrandMode.Dark })
         {

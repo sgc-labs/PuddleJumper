@@ -412,8 +412,7 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal void Say(string sentence, bool isProblem)
     {
-        AProblemShape.Visibility = isProblem ? Visibility.Visible : Visibility.Collapsed;
-        ANoteShape.Visibility = isProblem ? Visibility.Collapsed : Visibility.Visible;
+        AMark.Level = isProblem ? SummaryLevel.Problem : SummaryLevel.Paused;   // the family's diamond for a problem, its ring for a note
         AProblem.SetResourceReference(Control.ForegroundProperty, isProblem ? "Brand.DangerText" : "Brand.Text");
         AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
         AStrips.ScrollToTop();   // the newest message is first in the strip: a person who had scrolled it down sees it

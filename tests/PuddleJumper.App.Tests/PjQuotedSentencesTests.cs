@@ -216,7 +216,7 @@ public sealed class PjQuotedSentencesTests
         }
         foreach (Type t in new[]
         {
-            typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(AppShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
+            typeof(MainWindow), typeof(SettingsWindow), typeof(AboutWindow), typeof(SupportReportFile), typeof(PjShell), typeof(AppUninstall), typeof(UpdatedWhileOpen),
             typeof(SharingNotice), typeof(PauseNotes), typeof(SetupNotice), typeof(ElevatedLauncher), typeof(ElevatedRunner), typeof(ElevatedFlow),
         })
         {
