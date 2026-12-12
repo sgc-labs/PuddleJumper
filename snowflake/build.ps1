@@ -3,7 +3,7 @@
 # Builds sgc-snowflake.exe reproducibly, twice, and fails unless both builds give the same
 # bytes and those bytes match snowflake\SHA256SUMS (issue #38).
 #
-# - Toolchain: Go 1.27.4 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
+# - Toolchain: Go 1.27.5 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
 #   -GoZip, or .build\snowflake\dl, or is downloaded from go.dev when neither has it. Every
 #   run hashes the zip and unpacks it from the same open, write-locked file into a fresh
 #   .build\snowflake\go, so the compiler, its tools and the standard library sources are
@@ -60,9 +60,9 @@ if ($Update -and $Check) {
 }
 if ($env:GITHUB_ACTIONS -eq 'true' -and -not $Update) { $Check = $true }
 
-$GoVersion = '1.27.4'
+$GoVersion = '1.27.5'
 $GoZipName = "go$GoVersion.windows-amd64.zip"
-$GoZipSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
+$GoZipSha256 = 'd32fac0b088b92c35df5c230fd5e8a71f3b68c5196c5c53dd349cbcb989e1847'
 $ExeName = 'sgc-snowflake.exe'
 $SnowflakeModule = 'gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2'
 
@@ -301,6 +301,8 @@ try {
         Write-Host 'go vet and the unit tests...'
         Invoke-Go $go @('vet', './...')
         Invoke-Go $go @('test', '-count=1', './...')
+        # known security holes in what ships: Go's own scanner, with the toolchain that built it
+        Invoke-Go $go @('run', 'golang.org/x/vuln/cmd/govulncheck@v1.11.0', './...')
         Invoke-Go $go @('vet', '.') $verinfoDir
         Invoke-Go $go @('test', '-count=1', '.') $verinfoDir
     }

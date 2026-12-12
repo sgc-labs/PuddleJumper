@@ -10,7 +10,7 @@ text wherever the licence asks for it to be passed on.
 The parts below are the ones this release puts in: its programs, its setup program, and the Snowflake
 proxy it runs (`snowflake\sgc-snowflake.exe`, with its own notices beside it in
 `snowflake\THIRD-PARTY-NOTICES.txt`). The versions given are the ones shipped: .NET 11,
-System.Management and System.CodeDom 11.0.1, H.NotifyIcon.Wpf 2.4.1, the WiX Toolset 7.0.1, Go 1.27.4
+System.Management and System.CodeDom 11.0.1, H.NotifyIcon.Wpf 2.4.1, the WiX Toolset 7.0.1, Go 1.27.5
 and the Tor Project's proxy library v2.15.4. Before each release, this file is checked again against
 what the build actually contains.
 
@@ -192,7 +192,7 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 ### Elevated launcher
 
 `PuddleJumper.Elevated.exe` (built as `sgc-launcher.exe` from `lib\sgc-shared\src\Sgc.Launcher`, sgc-labs/Chappaai#183) is a small program of our own, under
-this project's licence. It is built with Go 1.27.4 and holds Go's runtime and part of its standard
+this project's licence. It is built with Go 1.27.5 and holds Go's runtime and part of its standard
 library, and no other module. Copyright 2009 The Go Authors, BSD-3-Clause: the text is [G1](#g1)
 below, with the Go patent grant, as for the Snowflake proxy.
 
@@ -204,7 +204,7 @@ Puddle Jumper runs the Tor Project's Snowflake proxy as `sgc-snowflake.exe`
 Puddle Jumper is not made by, endorsed by or affiliated with the Tor Project.
 
 The list below comes from `sgc-snowflake.exe` itself, as `snowflake\build.ps1` builds it with
-Go 1.27.4: the program whose SHA-256 is in `snowflake\SHA256SUMS`. It is made again whenever that
+Go 1.27.5: the program whose SHA-256 is in `snowflake\SHA256SUMS`. It is made again whenever that
 program is rebuilt, so the two stay in step.
 
 The list is the one Go wrote into the program itself, so it names exactly the modules inside it,
@@ -236,11 +236,11 @@ Notes on the list:
 
 <!-- go-licences:begin (made by tools\Get-GoLicences.ps1; do not edit by hand) -->
 
-Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 40 Go modules and Go itself, in 42 rows. Each licence was recognised from its own licence file. A text used by more than one row is printed once. The main module, `sgc-snowflake` (devel), is this project's own code under this project's licence, so it is not listed.
+Read from the build information inside `sgc-snowflake.exe` (go1.27.5): 40 Go modules and Go itself, in 42 rows. Each licence was recognised from its own licence file. A text used by more than one row is printed once. The main module, `sgc-snowflake` (devel), is this project's own code under this project's licence, so it is not listed.
 
 | Component | Version | Licence | Copyright, as its licence or NOTICE file gives it | Text |
 |---|---|---|---|---|
-| Go standard library and runtime | go1.27.4 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
+| Go standard library and runtime | go1.27.5 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `github.com/beorn7/perks` | v1.0.1 | MIT | Copyright (C) 2013 Blake Mizerany | [G2](#g2) |
 | `github.com/cespare/xxhash/v2` | v2.3.0 | MIT | Copyright (c) 2016 Caleb Spare | [G3](#g3) |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | Copyright (c) 2009,2014 Google Inc. All rights reserved. | [G4](#g4) |
@@ -278,7 +278,7 @@ Read from the build information inside `sgc-snowflake.exe` (go1.27.4): 40 Go mod
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil` | v0.0.0-20250815012447-418f76dcf315 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2024, The Tor Project, Inc | [G21](#g21) |
 | `gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2` | v2.15.4 | BSD-3-Clause | Copyright (c) 2016, Serene Han, Arlo Breault<br>Copyright (c) 2019-2020, The Tor Project, Inc | [G22](#g22) |
 | `golang.org/x/crypto` | v0.60.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
-| `golang.org/x/net` | v0.63.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
+| `golang.org/x/net` | v0.64.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/sys` | v0.51.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `golang.org/x/time` | v0.15.0 | BSD-3-Clause | Copyright 2009 The Go Authors. | [G1](#g1) |
 | `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause | Copyright (c) 2018 The Go Authors. All rights reserved. | [G23](#g23) |

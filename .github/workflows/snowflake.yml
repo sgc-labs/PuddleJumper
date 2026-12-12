@@ -1,6 +1,6 @@
 # Builds SGC Labs' Snowflake host (snowflake\host) on GitHub's Windows machines and fails unless
 # two builds give the same bytes and those bytes match snowflake\SHA256SUMS (issue #38).
-# snowflake\build.ps1 does all of it: it downloads Go 1.27.4 from go.dev (which sends it on
+# snowflake\build.ps1 does all of it: it downloads Go 1.27.5 from go.dev (which sends it on
 # from dl.google.com) and checks the zip against the SHA-256 pinned in the script, fetches the
 # modules that go.mod and go.sum pin, builds twice with empty caches, runs go vet and the unit
 # tests, and compares the exe's and the notices' hashes with SHA256SUMS and the proxy
@@ -24,6 +24,9 @@ on:
       - '.gitattributes'
       - '.github/workflows/snowflake.yml'
   workflow_dispatch:
+  # weekly, so a security hole published after the last push still shows
+  schedule:
+    - cron: '41 4 * * 1'
 
 permissions:
   contents: read

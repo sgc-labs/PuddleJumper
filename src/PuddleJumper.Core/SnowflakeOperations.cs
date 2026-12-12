@@ -8,7 +8,7 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit: snowflake\build.ps1 -Update writes the same value to snowflake\SHA256SUMS, and a test keeps the two equal.</summary>
-    public const string PinnedExeSha256 = "c9bc502d63bfc4934c02209842f1b0c4de7bed62b929c36725e18651dd4ff40c";
+    public const string PinnedExeSha256 = "8a76533ec728f2fbbdae5fb987f0846c15f8c5d3dc2196454ef6681fe6e04240";
 
     /// <summary>
     /// The SHA-256 of every sgc-snowflake.exe an earlier build of Puddle Jumper came with (the history of snowflake\SHA256SUMS; the 0.8.0 beta's is
@@ -24,6 +24,7 @@ public static class SnowflakeOperations
         "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1",
         "7c491aaa82aa19a15074ea84f3450413e0eb511079e28cbc17b8463080e57883",
         "8acacb9ed133bca9fbf2f3f4e3c3549051d65a0efa2ce6c33cea0fdfc7471976",
+        "c9bc502d63bfc4934c02209842f1b0c4de7bed62b929c36725e18651dd4ff40c",
         "d54fad0e70e657ffc9474a9b0636ed12e4d9f51be6ef2e2422c5c49c73d1b074",
         "d940a6734f9504d8505122f37ec4844512282761771b431b17f81b946f72956f",
         "d9a96b5b81f13016163331a127fe904fd4300fe02867767232e3de275f57e035",
