@@ -28,7 +28,7 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 
 ### If you have the 0.8.0 beta
 
-Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. The small copy the beta kept in your own account is removed the next time you open Puddle Jumper. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
+Install 0.9.0 over it. It replaces the beta, and sharing and your settings are kept. The next time you open Puddle Jumper, it removes the small copy the beta kept in your own account, if nothing else has been put in it and Puddle Jumper is not running with administrator rights. Puddle Jumper also has a new picture, a small spaceship that has just come out of a ring, in its window, in the tray and as the program's icon.
 
 ### Before you set it up
 
