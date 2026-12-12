@@ -38,6 +38,10 @@ public partial class App : Application, IDisposable
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy (#68)
+        // the 0.8.0 beta's small per-user copy, for whoever opened this installed copy, on a worker thread, never as SYSTEM or administrator (#142); started before
+        // the window and the tray icon are made, so nothing that goes wrong with them can leave it undone. A second copy, which only wakes the first, starts it too:
+        // it is safe to run twice, and once the files are gone it finds nothing to do.
+        EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy)),
@@ -48,8 +52,6 @@ public partial class App : Application, IDisposable
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
         if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running: its tray icon is the one
         if (StartNote is { } note) { _shell.Say(note); }
-        // the 0.8.0 beta's small per-user copy, for whoever opened this installed copy, on a worker thread, never as SYSTEM or administrator (#142)
-        EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
     }
 
     /// <summary>
