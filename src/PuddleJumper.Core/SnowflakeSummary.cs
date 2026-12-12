@@ -83,6 +83,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "If Windows has only just started, sharing may start by itself in a few minutes. Start sharing starts it now.",
     };
 
+    /// <summary>
+    /// What to show while Windows says sharing is stopped but will start it by itself shortly (#159): the service is set to start a short while after Windows does, and Windows
+    /// started only minutes ago (<see cref="ProxyStatus.NoteStopped"/>). Nothing is wrong, so it is not "Not running"; Start sharing is still offered for a person who does not want to wait.
+    /// </summary>
+    public static SnowflakeSummary StartingSoon { get; } = new(SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.")
+    {
+        More = "Windows starts sharing a minute or two after this PC starts. Start sharing starts it now.",
+    };
+
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
 

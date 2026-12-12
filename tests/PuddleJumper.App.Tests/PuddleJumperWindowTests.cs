@@ -77,6 +77,24 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void ASharingThatWindowsStartsByItselfSoonAfterARestartIsStartingSoonWithStartAndThenNotRunning() => Sta.Run(() =>
+    {
+        bool soon = true;
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.NotRunning);   // Windows: stopped, waiting for its delayed start (#159)
+        w.StartsSoon = _ => Task.FromResult(soon);
+        Poll(w);
+        Assert.Equal("Starting soon", w.AHero.Headline);
+        Assert.Equal("Sharing starts by itself shortly.", w.AHero.Line);
+        Assert.Equal("Start sharing", w.AAction.Content);                                 // for a person who does not want to wait
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        soon = false;                                                                      // minutes on, and still stopped
+        pass(TimeSpan.FromMinutes(6));
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
     public void ASharingThatIsStillStartingStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesIsNotRunning() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers

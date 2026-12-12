@@ -18,7 +18,7 @@
             <TextBlock x:Name="AHeading" Text="Set up Puddle Jumper?" Style="{StaticResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
             <TextBlock x:Name="ALine1" Text="People whose internet is censored will connect through this PC." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,14,0,0" />
             <TextBlock x:Name="ALine2" Text="They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
-            <TextBlock x:Name="ALine3" Text="Up to 10 people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
+            <TextBlock x:Name="ALine3" Text="At first, 10 people can use it at once, with no data or speed limit. You can change these in Settings. It starts with Windows. Pause or remove it any time." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
             <TextBlock x:Name="ALine4" Text="Windows will ask for your permission next." Style="{StaticResource Brand.Style.Text.Body}" Margin="0,10,0,0" />
             <Expander x:Name="AExact" Header="Exactly what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,14,0,0">
                 <StackPanel>

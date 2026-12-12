@@ -43,8 +43,26 @@ public sealed class RealMainPicturesTests
         "paused" => Reading(ProxyState.PausedByUser),
         "warning" => Reading(ProxyState.Running, brokerOk: false),
         "problem" => Reading(ProxyState.Error),
+        "update" => Reading(ProxyState.Unknown),
         _ => null,
     };
+
+    /// <summary>The real window told what it is told in a state: nothing set up, Windows saying sharing is stopped and starts by itself shortly (#159), or a reading.</summary>
+    private static MainWindow Built(MainMockState state)
+    {
+        if (state == MainMockState.StartingSoon)
+        {
+            ProxyStatus status = new();
+            status.NoteStopped(true, startsSoon: true);
+            MainWindow soon = new(status);
+            soon.ApplyView(status.Observe(null, Taken, forWindow: true)!);
+            return soon;
+        }
+        MainWindow w = new();
+        if (state == MainMockState.NotSetUp) { w.NoteNotInstalled(); }
+        w.Apply(ReadingOf(state), Taken);
+        return w;
+    }
 
     public static TheoryData<string> States()
     {
@@ -67,9 +85,7 @@ public sealed class RealMainPicturesTests
         {
             MainMockState state = MainMockState.All.Single(s => s.Name == name);
             MainMock mock = new(state);
-            MainWindow w = new();
-            if (state == MainMockState.NotSetUp) { w.NoteNotInstalled(); }
-            w.Apply(ReadingOf(state), Taken);
+            MainWindow w = Built(state);
             Looks.ShowOutOfSight(w);
             Assert.Equal(state.Level, w.AHero.Level);
             Assert.Equal(state.Headline, w.AHero.Headline);
@@ -103,9 +119,7 @@ public sealed class RealMainPicturesTests
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
-        MainWindow w = new();
-        if (state == MainMockState.NotSetUp) { w.NoteNotInstalled(); }
-        w.Apply(ReadingOf(state), Taken);
+        MainWindow w = Built(state);
         w.MaxHeight = double.PositiveInfinity;
         if (mode == BrandMode.HighContrast)
         {

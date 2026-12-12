@@ -47,8 +47,16 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a record for troubleshooting", true,
         "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
-    /// <summary>The seven states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, Ready, Limited, Helping, Paused, Warning, Problem];
+    /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago (#159).</summary>
+    public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.", "Start sharing", false,
+        "Windows starts sharing a minute or two after this PC starts. Start sharing starts it now.");
+
+    /// <summary>The sharing program reports a state this version does not know: a newer version is what fixes it.</summary>
+    public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.", "Open the download page", true,
+        "This version does not know what Puddle Jumper reported.");
+
+    /// <summary>The nine states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, StartingSoon, Ready, Limited, Helping, Paused, Warning, Problem, Update];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>
@@ -75,7 +83,7 @@ public partial class MainMock : UserControl
         ASince.Header = "Connections since 1 Dec";
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "0 KB shared" : "4.6 MB shared";
-        AUpdated.Text = state.Figures ? "Updated 10:42 AM" : string.Empty;
+        AUpdated.Text = state == MainMockState.NotSetUp ? string.Empty : "Updated 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
         AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = state.Action;
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }
@@ -89,6 +97,8 @@ public partial class MainMock : UserControl
         "Set up" => "Shows what Puddle Jumper shares and with whom, then sets it up. Windows asks your permission first.",
         "Continue sharing" => "Lets Puddle Jumper share again. It can take a few minutes to start.",
         "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
+        "Start sharing" => "Turns sharing on.",
+        "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         _ => "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.",
     };
 }

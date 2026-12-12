@@ -24,7 +24,7 @@ public sealed partial class PjSetupWordingTests
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
     {
         { SetupStep.Checking, SetupJob.Install, SetupRefusal.None, 6 },
-        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 49 },
+        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 53 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 16 },
@@ -32,9 +32,9 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
         { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 10 },
-        { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 16 },
-        { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 10 },
-        { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 10 },
+        { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 20 },
+        { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 14 },
+        { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 14 },
         { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 7 },
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 16 },
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 17 },
@@ -53,7 +53,9 @@ public sealed partial class PjSetupWordingTests
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            w.Present(SetupScreens.For(step, job, refusal, W, 1603));
+            // a finished install, update or repair says where the app is, with the folder the real setup gives it (#160)
+            string folder = step == SetupStep.Done && job != SetupJob.Remove ? PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\") : "";
+            w.Present(SetupScreens.For(step, job, refusal, W, 1603, installFolder: folder));
             if (step == SetupStep.Working) { w.Progress(40); w.Step(W.Working[job].Line); }
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
@@ -106,6 +108,27 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal("The repair was stopped", W.CancelledMidJob[SetupJob.Repair].Headline);
         Assert.Equal("Puddle Jumper was not updated", W.FailedMidJob[SetupJob.Update].Headline);
         Assert.Equal("Puddle Jumper was not repaired", W.FailedMidJob[SetupJob.Repair].Headline);
+    }
+
+    /// <summary>
+    /// A finished install, update or repair says where Puddle Jumper is (#160): the folder the MSI installs into, Program Files\PuddleJumper (installer\Package.wxs, under
+    /// ProgramFiles64Folder), first among the page's facts; a removal says nothing of a folder.
+    /// </summary>
+    [Fact]
+    public void TheFinishedPageSaysTheFolderTheInstallerUsed()
+    {
+        string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
+        Assert.Contains("StandardDirectory Id=\"ProgramFiles64Folder\"", package, StringComparison.Ordinal);
+        Assert.Contains("Id=\"InstallFolder\" Name=\"PuddleJumper\"", package, StringComparison.Ordinal);
+        string folder = PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\");
+        Assert.Equal(@"C:\Program Files\PuddleJumper", folder);
+        foreach (SetupJob job in new[] { SetupJob.Install, SetupJob.Update, SetupJob.Repair })
+        {
+            SetupScreen done = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, installFolder: folder);
+            Assert.Equal(@"Installed in C:\Program Files\PuddleJumper", done.Page.Facts[0]);
+        }
+        SetupScreen removed = SetupScreens.For(SetupStep.Done, SetupJob.Remove, SetupRefusal.None, W, installFolder: folder);
+        Assert.DoesNotContain(removed.Page.Facts, f => f.Contains("Installed in", StringComparison.Ordinal));
     }
 
     /// <summary>

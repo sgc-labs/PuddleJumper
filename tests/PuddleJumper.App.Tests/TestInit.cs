@@ -32,6 +32,7 @@ internal static class TestInit
         // window sees in its first moments on a PC that never set it up; a test that needs a state sets Probe or Read itself
         MainWindow.TestRead = _ => Task.FromResult<SnowflakeReading?>(null);
         MainWindow.TestProbe = async cancel => { await Task.Delay(Timeout.Infinite, cancel); return ControlResult.NotInstalled; };
+        MainWindow.TestStartsSoon = _ => Task.FromResult(false);   // and a stopped service is not about to be started by Windows (#159)
         // and not on the program file, the lists of countries, the service or the installer of the PC it runs on (PuddleJumper#1): each place a window asks the
         // PC something has a stand-in here, RealPcEndOfRun fails the run if any was reached for real, and a test that needs another answer sets the window's own
         ThisProgram.TestCheck = new NeverReplaced();
@@ -50,6 +51,7 @@ internal static class TestInit
         RealPc.TestHomeEdition = () => false;
         SignInStart.TestRead = () => false;
         SignInStart.TestWrite = _ => { };
+        MainWindow.TestOpenDownloadPage = () => { };   // and no browser is opened
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

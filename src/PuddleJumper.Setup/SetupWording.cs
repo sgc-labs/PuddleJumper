@@ -28,8 +28,11 @@ internal static class SetupWording
     /// <summary>The app's program, from the 64-bit Program Files folder: where the MSI puts it (installer\Package.wxs) and what "Open Puddle Jumper" starts.</summary>
     internal const string ProgramPath = @"PuddleJumper\current\PuddleJumper.App.exe";
 
-    /// <summary>What Puddle Jumper is for, as the installer's first page said it (the app's own sentence is about "you"; before installing it is about this PC).</summary>
-    internal const string What = "Puddle Jumper lets this PC help people in countries that block the open internet.";
+    /// <summary>
+    /// What Puddle Jumper does, said plainly on the first page (#156): it shares part of this PC's connection, and with whom (the app's own sentence is about "you"; before installing it
+    /// is about this PC). "Some of": the app shares a part of the connection, never all of it (SharingNotice's "Some of your internet connection").
+    /// </summary>
+    internal const string What = "Puddle Jumper shares some of this PC's internet connection with people in countries that block the open internet.";
 
     /// <summary>The answer to "can they reach my files?", the same sentence Set up gives (the app's SharingNotice.NoFiles, issue #12).</summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
@@ -117,6 +120,8 @@ internal static class SetupWording
         RemoveButton = "Remove Puddle Jumper…",
         LearnMoreButton = "Learn more",
         CheckingStatus = "Checking…",
+        // under a finished install, update or repair: the folder the MSI put the app in (installer\Package.wxs, Program Files), filled in by the shared window (#160)
+        InstalledIn = "Installed in {folder}",
     };
 
     /// <summary>What to do about the Windows updates (#92): the shared setup window refuses a Windows 10 the app cannot start on.</summary>

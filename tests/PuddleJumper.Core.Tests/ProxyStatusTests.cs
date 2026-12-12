@@ -57,6 +57,52 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AStoppedServiceWindowsStartsByItselfSoonIsStartingSoonWithStartAndNotNotRunning()
+    {
+        // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong (#159).
+        foreach (TimeSpan since in new[] { TimeSpan.FromSeconds(2), ProxyStatus.SignInGrace + TimeSpan.FromMinutes(1) })   // inside the app's own grace, and after it
+        {
+            ProxyStatus s = new();
+            _ = s.ShowLooking(T);
+            s.NoteStopped(true, startsSoon: true);
+            ProxyView v = s.Observe(null, T + since, forWindow: true)!;
+            Assert.Same(SnowflakeSummary.StartingSoon, v.Summary);
+            Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
+            Assert.Equal(ControlAction.Start, v.Action);
+            Assert.True(s.WatchesForStart(T + since));   // asked again at every poll until it starts
+            s.NoteStopped(true);                          // the PC has been up for a while now: stopped for good
+            Assert.Equal("Not running", s.Observe(null, T + since + TimeSpan.FromSeconds(5), forWindow: true)!.Summary.Headline);
+        }
+    }
+
+    [Fact]
+    public void StartsSoonCountsOnlyForAStoppedServiceAndIsForgottenOnceItAnswersOrIsPressed()
+    {
+        ProxyStatus up = new();
+        up.NoteStopped(false, startsSoon: true);   // not stopped: the grace stays, nothing to say yet
+        Assert.Null(up.Observe(null, T.AddSeconds(1)));
+        Assert.False(up.WatchesForStart(T.AddMinutes(10)));
+        ProxyStatus answered = new();
+        answered.NoteStopped(true, startsSoon: true);
+        _ = answered.Show(Running(), T);
+        Assert.False(answered.WatchesForStart(T.AddMinutes(10)));
+        ProxyStatus pressed = new();
+        pressed.NoteStopped(true, startsSoon: true);
+        pressed.NoteStartAccepted(T);
+        Assert.Equal("Starting up", pressed.Observe(null, T.AddSeconds(1))!.Summary.Headline);
+    }
+
+    [Fact]
+    public void TheStartingSoonWordsFitALineAndSayWhatTheButtonDoes()
+    {
+        SnowflakeSummary s = SnowflakeSummary.StartingSoon;
+        Assert.Equal("Starting soon", s.Headline);
+        Assert.True(s.Headline.Split(' ').Length <= 5);
+        Assert.True(s.Line.Split(' ').Length <= 8);
+        Assert.Contains("Start sharing starts it now.", s.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AnOpenWindowIsToldSharingIsNotAnsweringYetAfterFifteenSecondsWithStartAndTheTrayIsNot()
     {
         ProxyStatus s = new();

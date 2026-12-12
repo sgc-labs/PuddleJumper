@@ -56,6 +56,9 @@ internal enum RealPcSeam
 
     /// <summary>The person's Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>, #95).</summary>
     SignInStart,
+
+    /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Needs an update" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
+    DownloadPage,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>

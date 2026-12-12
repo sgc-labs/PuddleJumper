@@ -15,7 +15,7 @@ Puddle Jumper helps people whose own internet is censored. This page says what i
 - A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts, so the newest crash can hold one until then.
 - A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, only while sharing runs: the count is not written to disk. It keeps no list of the people it helped.
-- If you switch on **Start when I sign in**, one value in your own Windows sign-in list.
+- While **Start when I sign in** is on, one value in your own Windows sign-in list. Setting sharing up turns it on for you; Settings turns it off.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.

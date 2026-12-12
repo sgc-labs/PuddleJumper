@@ -82,9 +82,9 @@ internal static class SetupNotice
 
     /// <summary>
     /// The third line: how many people at once (the number the setup sends; it says people, since "at once" alone does not say what is counted, issue sgc-labs/Chappaai#252), that nothing caps data or speed (the choices in
-    /// <see cref="Defaults"/>), that it starts with Windows, and that it can be paused or removed.
+    /// <see cref="Defaults"/>), that those are where it starts and Settings changes them (#157: "Up to 10" read as a maximum the app imposes), that it starts with Windows, and that it can be paused or removed.
     /// </summary>
-    internal static string LineLimits => $"Up to {People} people can use it at once, with no data or speed limit. It starts with Windows. Pause or remove it any time.";
+    internal static string LineLimits => $"At first, {People} people can use it at once, with no data or speed limit. You can change these in Settings. It starts with Windows. Pause or remove it any time.";
 
     /// <summary>The fourth line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;

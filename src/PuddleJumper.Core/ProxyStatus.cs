@@ -45,6 +45,7 @@ public sealed class ProxyStatus
     private DateTimeOffset? _began;
     private bool _notInstalled;
     private bool _stopped;
+    private bool _startsSoon;
     private bool _serviceUp;
     private bool _windowShowsStopped;
     private bool _trayShowsStopped;
@@ -90,13 +91,13 @@ public sealed class ProxyStatus
         // Windows said the service is stopped and nothing was pressed: that is "Not running" now, and in the first minutes the words add that sharing may still start by itself.
         bool stoppedView = reading is null && _stopped && unpressed;
         if (forWindow) { _windowShowsStopped = stoppedView; } else { _trayShowsStopped = stoppedView; }
-        return ShowCore(reading, now, mayStartByItself: stoppedView && inGrace);
+        return ShowCore(reading, now, mayStartByItself: stoppedView && inGrace, startsSoon: stoppedView && _startsSoon);
     }
 
     /// <summary>The view for a reading, with no tolerance for a miss.</summary>
     public ProxyView Show(SnowflakeReading? reading, DateTimeOffset now) => ShowCore(reading, now, mayStartByItself: false);
 
-    private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself)
+    private ProxyView ShowCore(SnowflakeReading? reading, DateTimeOffset now, bool mayStartByItself, bool startsSoon = false)
     {
         // Starting up for the grace after Start was accepted, and for longer while Windows says the service is up (starting or running) and so is only slow to answer (StartPatience).
         // A press that Windows has not answered yet is starting up too (sgc-labs/Chappaai#288): what Windows said before it is about a service nobody had asked to start.
@@ -112,6 +113,7 @@ public sealed class ProxyStatus
             _beforePress = null;
             _notInstalled = false;
             _stopped = false;
+            _startsSoon = false;
             _serviceUp = false;
             _windowShowsStopped = false;
             _trayShowsStopped = false;
@@ -120,6 +122,7 @@ public sealed class ProxyStatus
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
             : starting ? SnowflakeSummary.StartingUp
             : gone ? SnowflakeSummary.NotStaying
+            : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
         ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
@@ -187,6 +190,7 @@ public sealed class ProxyStatus
         _startPressed = at;
         _notInstalled = false;
         _stopped = false;
+        _startsSoon = false;
         _serviceUp = false;   // what Windows said before the press is no longer news: only an answer after it says whether the service is up
     }
 
@@ -202,9 +206,15 @@ public sealed class ProxyStatus
     /// so in the first minutes the words say sharing may still start by itself (<see cref="SnowflakeSummary.NotRunningYet"/>). Not stopped puts the grace back (sharing is starting, which
     /// can take a minute or two), and after Start it keeps "starting up" for <see cref="StartPatience"/> instead of the shorter grace.
     /// </summary>
-    public void NoteStopped(bool stopped)
+    /// <param name="stopped">Whether Windows says the service is stopped.</param>
+    /// <param name="startsSoon">
+    /// Whether Windows will start it by itself shortly (#159): it is set to start a short while after Windows does, and Windows started only minutes ago. A stopped service that does is
+    /// "Starting soon", with Start sharing still offered, and not "Not running", whenever Puddle Jumper itself started.
+    /// </param>
+    public void NoteStopped(bool stopped, bool startsSoon = false)
     {
         _stopped = stopped;
+        _startsSoon = stopped && startsSoon;
         _serviceUp = !stopped;
     }
 
@@ -212,8 +222,9 @@ public sealed class ProxyStatus
     public bool IsStopped => _stopped;
 
     /// <summary>
-    /// True while the window should ask Windows at every poll: it shows a stopped service, and Puddle Jumper started less than <see cref="SignInGrace"/> ago, when a service set to start
-    /// after Windows may begin at any moment. After that a service that is still stopped is stopped for good, and the usual slower asking is enough (no process every few seconds for ever).
+    /// True while the window should ask Windows at every poll: it shows a stopped service, and Puddle Jumper started less than <see cref="SignInGrace"/> ago or Windows said the service
+    /// starts by itself soon, when a service set to start after Windows may begin at any moment. After that a service that is still stopped is stopped for good, and the usual slower asking is
+    /// enough (no process every few seconds for ever).
     /// </summary>
-    public bool WatchesForStart(DateTimeOffset now) => _stopped && _began is { } began && now - began < SignInGrace;
+    public bool WatchesForStart(DateTimeOffset now) => _stopped && (_startsSoon || (_began is { } began && now - began < SignInGrace));
 }

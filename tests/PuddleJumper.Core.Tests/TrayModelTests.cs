@@ -103,6 +103,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.Looking;
         yield return SnowflakeSummary.NotAnsweringYet;
         yield return SnowflakeSummary.NotRunningYet;
+        yield return SnowflakeSummary.StartingSoon;
         yield return SnowflakeSummary.StartingUp;
         yield return SnowflakeSummary.NotStaying;
         yield return SnowflakeSummary.NotSetUp;

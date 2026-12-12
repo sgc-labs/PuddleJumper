@@ -55,6 +55,12 @@ public enum ControlAction
     /// (DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; #119). The window's own; the tray offers it through Open.
     /// </summary>
     SaveRecord,
+
+    /// <summary>
+    /// Open the page Puddle Jumper is downloaded from: the proxy reports a state this version does not know, so a newer version is what fixes it (DESIGN_SYSTEM section 12: a problem has a
+    /// button that fixes it). The same page the refused-permission fixes open. The window's own; the tray offers it through Open.
+    /// </summary>
+    GetUpdate,
 }
 
 /// <summary>
@@ -67,14 +73,16 @@ public static partial class SnowflakeServiceControl
 {
     private static readonly TimeSpan Wait = TimeSpan.FromSeconds(15);
 
-    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it, Switch on when its settings say it is off, Save a record when it reports an error.</summary>
+    /// <summary>The action to offer for a reading: Start when it does not answer, Pause while it runs or starts, Continue after the person paused it, Switch on when its settings say it is off, Save a record when it reports an error, the download page when it reports a state this version does not know.</summary>
     public static ControlAction ActionFor(SnowflakeReading? reading) => reading is null ? ControlAction.Start : reading.State switch
     {
         ProxyState.Running or ProxyState.Starting => ControlAction.Pause,
         ProxyState.PausedByUser => ControlAction.Continue,
         ProxyState.Off => ControlAction.SwitchOn,
         ProxyState.Error => ControlAction.SaveRecord,
-        _ => ControlAction.None,
+        ProxyState.PausedOnBattery or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
+        _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
+
     };
 
     /// <summary>
@@ -149,6 +157,42 @@ public static partial class SnowflakeServiceControl
         }
 #pragma warning restore CA1031
     }
+
+    /// <summary>
+    /// How long after Windows started that a stopped service set to start a short while after Windows does is still waiting for Windows to start it (#159). Windows starts such a service
+    /// about two minutes after the last automatic one has started; a slow PC takes longer, and after this it is taken to be stopped.
+    /// </summary>
+    internal static readonly TimeSpan StartsSoonAfterBoot = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// Whether Windows will start the service by itself shortly (#159): it is set to start automatically after a delay, and Windows started less than <see cref="StartsSoonAfterBoot"/> ago
+    /// (<see cref="Environment.TickCount64"/>, the time since Windows started). False when it could not be told. Ask it only of a service Windows says is stopped.
+    /// </summary>
+    public static Task<bool> StartsByItselfSoonAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default)
+    {
+        CheckName(service);
+        TimeSpan sinceBoot = TimeSpan.FromMilliseconds(Environment.TickCount64);
+        return Task.Run(() => StartsByItselfSoon(ThisPc, service, sinceBoot), cancel);   // off the UI thread: the service manager can be slow to answer
+    }
+
+    /// <summary><see cref="StartsByItselfSoonAsync"/> with the service query and the time since Windows started given (for the tests).</summary>
+    internal static bool StartsByItselfSoon(IServiceQuery query, string service, TimeSpan sinceBoot)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        if (sinceBoot < TimeSpan.Zero || sinceBoot >= StartsSoonAfterBoot) { return false; }
+        try
+        {
+            return query.Config(service) is { StartCode: AutoStart, Delayed: true };
+        }
+#pragma warning disable CA1031 // not being able to tell is "no": the window says "Not running", as it did before
+        catch (Exception)
+        {
+            return false;
+        }
+#pragma warning restore CA1031
+    }
+
+    private const int AutoStart = 2;   // SERVICE_AUTO_START
 
     private static readonly WindowsServiceQuery ThisPc = new();
 

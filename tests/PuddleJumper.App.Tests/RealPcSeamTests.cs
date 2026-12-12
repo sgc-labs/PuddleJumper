@@ -15,7 +15,7 @@ public sealed class RealPcSeamTests
 {
     private static bool HasStandIn(RealPcSeam seam) => seam switch
     {
-        RealPcSeam.ServiceProbe => MainWindow.TestProbe is not null,
+        RealPcSeam.ServiceProbe => MainWindow.TestProbe is not null && MainWindow.TestStartsSoon is not null,
         RealPcSeam.ProxyRead => MainWindow.TestRead is not null,
         RealPcSeam.ServiceAction => MainWindow.TestRunAction is not null,
         RealPcSeam.ProgramCheck => ThisProgram.TestCheck is not null,
@@ -31,6 +31,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.TorServices => MainWindow.TestCheckTor is not null,
         RealPcSeam.WindowsEdition => RealPc.TestHomeEdition is not null,
         RealPcSeam.SignInStart => SignInStart.TestRead is not null && SignInStart.TestWrite is not null,
+        RealPcSeam.DownloadPage => MainWindow.TestOpenDownloadPage is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
 
@@ -63,6 +64,7 @@ public sealed class RealPcSeamTests
             gaveUp.Cancel();
             Assert.True(Sta.Until(() => probing.IsCompleted));   // its continuation runs on the window's own thread
             Assert.True(probing.IsCanceled);
+            Assert.False(main.StartsSoon(CancellationToken.None).GetAwaiter().GetResult());
             Assert.Equal(ControlResult.Done, main.RunAction(ControlAction.Pause, CancellationToken.None).GetAwaiter().GetResult());
             Assert.False(main.ReadCountsOn());
             Assert.False(main.ProgramCheck.HasBeenReplacedAsync().GetAwaiter().GetResult());
@@ -81,6 +83,7 @@ public sealed class RealPcSeamTests
             Assert.Equal(0, main.ReadSpeedMbit());
             Assert.Null(main.CheckTor());
             main.OpenNewVersion();
+            main.OpenDownloadPage();
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);

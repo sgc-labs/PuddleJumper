@@ -8,6 +8,34 @@ public sealed class SnowflakeServiceControlTests
     private const string NoSuchService = "ChappaaiNoSuchServiceForTests";
 
     [Theory]
+    [InlineData(2, true, 60, true)]       // delayed automatic start, a minute after Windows started: Windows starts it shortly (#159)
+    [InlineData(2, true, 299, true)]
+    [InlineData(2, true, 300, false)]     // five minutes on: it is stopped
+    [InlineData(2, false, 60, false)]     // automatic without the delay would be running already
+    [InlineData(3, false, 60, false)]     // started by hand
+    [InlineData(4, false, 60, false)]     // disabled
+    [InlineData(2, true, -1, false)]
+    public void AStoppedServiceStartsByItselfSoonOnlyWhenItWaitsForADelayedStartJustAfterWindowsStarted(int startCode, bool delayed, int secondsSinceBoot, bool soon)
+    {
+        Configured query = new(new ServiceConfig(@"C:\x.exe", startCode, delayed));
+        Assert.Equal(soon, SnowflakeServiceControl.StartsByItselfSoon(query, "SgcSnowflake", TimeSpan.FromSeconds(secondsSinceBoot)));
+    }
+
+    [Fact]
+    public void ItIsNotSoonWhenWindowsWillNotSayOrThereIsNoService()
+    {
+        Assert.False(SnowflakeServiceControl.StartsByItselfSoon(new Configured(null), "SgcSnowflake", TimeSpan.FromSeconds(30)));
+        Assert.False(SnowflakeServiceControl.StartsByItselfSoon(new Configured(null, refuse: true), "SgcSnowflake", TimeSpan.FromSeconds(30)));
+    }
+
+    private sealed class Configured(ServiceConfig? config, bool refuse = false) : IServiceQuery
+    {
+        public ServiceStatus? Status(string name) => throw new InvalidOperationException("only the settings are read");
+
+        public ServiceConfig? Config(string name) => refuse ? throw new System.ComponentModel.Win32Exception(5) : config;
+    }
+
+    [Theory]
     [InlineData(0, ControlResult.Done)]
     [InlineData(1056, ControlResult.Done)]     // already running: what a start wanted
     [InlineData(5, ControlResult.NotAllowed)]
@@ -30,10 +58,23 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
     [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
     [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button (#119): the record to give to whoever helps
-    [InlineData(ProxyState.Unknown, ControlAction.None)]
+    [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version
+    [InlineData((ProxyState)99, ControlAction.GetUpdate)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
     {
         Assert.Equal(expected, SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = state }));
+    }
+
+    [Fact]
+    public void EveryProblemTheProxyReportsOffersAButton()
+    {
+        // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do
+        foreach (ProxyState state in Enum.GetValues<ProxyState>().Append((ProxyState)99))
+        {
+            SnowflakeReading reading = new() { State = state };
+            if (SnowflakeSummary.Of(reading).Level != SummaryLevel.Problem) { continue; }
+            Assert.NotEqual(ControlAction.None, SnowflakeServiceControl.ActionFor(reading));
+        }
     }
 
     [Fact]

@@ -153,6 +153,7 @@ public partial class MainWindow : Window
             ControlAction.SetUp => "Set up",
             ControlAction.SwitchOn => "Switch sharing on",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
+            ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -162,6 +163,7 @@ public partial class MainWindow : Window
             ControlAction.SetUp => "Set up Puddle Jumper on this PC",
             ControlAction.SwitchOn => "Switch sharing on",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
+            ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -171,6 +173,7 @@ public partial class MainWindow : Window
             ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first.",
             ControlAction.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
+            ControlAction.GetUpdate => DownloadPageHelp,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -273,6 +276,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.SetUp) { await SetUpAsync(); return; }
         if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
         if (action == ControlAction.SaveRecord) { SaveRecord(); return; }
+        if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -348,7 +352,11 @@ public partial class MainWindow : Window
                 outcome = await RunSetUp(_closed);
                 helper = Helper.Answered;
             }
-            if (outcome.Result.Done) { StartAccepted(Clock()); }   // set up and started: "starting up" until it answers
+            if (outcome.Result.Done)
+            {
+                StartAccepted(Clock());   // set up and started: "starting up" until it answers
+                _ = SignInStart.TurnOnAfterSetUp();   // and the app is in the tray after a restart (#158); Settings turns it off
+            }
             NoteHowItEnded(outcome);
             await Task.Delay(Settle, _closed);
             await AskAsync(waitIfBusy: true);
@@ -558,6 +566,17 @@ public partial class MainWindow : Window
     /// </summary>
     internal static Func<CancellationToken, Task<ControlResult>>? TestProbe { get; set; }
 
+    /// <summary>Whether Windows will start a stopped service by itself shortly (#159), asked after <see cref="Probe"/> said it is stopped; a test swaps it.</summary>
+    internal Func<CancellationToken, Task<bool>> StartsSoon { get; set; } = cancel =>
+    {
+        if (TestStartsSoon is { } fake) { return fake(cancel); }
+        RealPc.Counts.Reached(RealPcSeam.ServiceProbe);
+        return SnowflakeServiceControl.StartsByItselfSoonAsync(cancel: cancel);
+    };
+
+    /// <summary>See <see cref="TestProbe"/>.</summary>
+    internal static Func<CancellationToken, Task<bool>>? TestStartsSoon { get; set; }
+
     /// <summary>See <see cref="TestProbe"/>.</summary>
     internal static Func<CancellationToken, Task<SnowflakeReading?>>? TestRead { get; set; }
 
@@ -686,6 +705,23 @@ public partial class MainWindow : Window
 
     /// <summary>Opens About and saves the record for troubleshooting there (the button a problem offers, #119); a test swaps it.</summary>
     internal Action SaveRecord { get; set; }
+
+    /// <summary>
+    /// Opens the page Puddle Jumper is downloaded from in the person's browser: the button "Needs an update" offers, since a newer version is what reads a state this one does not know.
+    /// The same page and button words as the refused-permission fix (<see cref="RefusalFixes.InstallAgain"/>); a test swaps it.
+    /// </summary>
+    internal Action OpenDownloadPage { get; set; } = () =>
+    {
+        if (TestOpenDownloadPage is { } fake) { fake(); return; }
+        RealPc.Counts.Reached(RealPcSeam.DownloadPage);
+        RefusalFixes.Apply(RefusalFixes.InstallAgain);
+    };
+
+    /// <summary>What a screen reader says the download page button does.</summary>
+    internal const string DownloadPageHelp = "Opens the page Puddle Jumper is downloaded from, in your browser.";
+
+    /// <summary>What every window a test builds does for <see cref="OpenDownloadPage"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Action? TestOpenDownloadPage { get; set; }
 
     private void ShowAboutWindow() => OpenAbout(saveReport: false);
 
@@ -1068,14 +1104,15 @@ public partial class MainWindow : Window
     /// <summary>
     /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,
     /// not after the minutes of grace; a service set to start after Windows does reads as stopped until its delay is over, so that view says it may still start by itself, and the window asks
-    /// again at every poll while it is up), or it is there and not stopped (starting: the grace stays). Anything else is not told.
+    /// again at every poll while it is up), or it is there and not stopped (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
+    /// itself shortly (#159).
     /// </summary>
-    private void NoteWhatWindowsSays(ControlResult probed)
+    private async Task NoteWhatWindowsSays(ControlResult probed)
     {
         switch (probed)
         {
             case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
-            case ControlResult.NotRunning: _status.NoteStopped(true); break;
+            case ControlResult.NotRunning: _status.NoteStopped(true, await StartsSoon(_closed)); break;
             case ControlResult.Done: _status.NoteStopped(false); break;
             default: break;
         }
@@ -1109,7 +1146,7 @@ public partial class MainWindow : Window
             if (reading is null && Clock() - _probedAt > (_status.WatchesForStart(Clock()) ? ProbeWhileStopped : ProbeEvery))
             {
                 _probedAt = Clock();   // no answer: is it that there is no proxy here at all?
-                try { NoteWhatWindowsSays(await Probe(_closed)); }
+                try { await NoteWhatWindowsSays(await Probe(_closed)); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: the usual Start button stays */ }
             }

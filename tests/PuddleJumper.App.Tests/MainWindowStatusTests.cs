@@ -143,6 +143,24 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void AStateThisVersionDoesNotKnowOffersTheDownloadPageAndThePressOpensIt() => Sta.Run(() =>
+    {
+        // DESIGN_SYSTEM section 12: "Needs an update" is a problem, so it has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
+        int opened = 0;
+        var w = new PjWindow { OpenDownloadPage = () => opened++ };
+        w.Apply(Reading(ProxyState.Unknown), Taken);
+        Assert.Equal("Needs an update", w.AHero.Headline);
+        Assert.Equal(Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal("Open the download page", w.AAction.Content);
+        Assert.Equal(RefusalFixes.InstallAgain.ButtonText, w.AAction.Content);
+        Assert.Equal("Open the download page", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Equal(PjWindow.DownloadPageHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Click(w.AAction);
+        Assert.Equal(1, opened);
+        w.Close();
+    });
+
+    [Fact]
     public void ANoteIsTimedByTheWindowsOwnClock() => Sta.Run(() =>
     {
         // #120: every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock
