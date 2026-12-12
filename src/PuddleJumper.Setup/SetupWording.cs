@@ -95,10 +95,15 @@ internal static class SetupWording
         },
         Cancelled = Page("Nothing was changed"),
         RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval),
-        // Windows refused the removal its permission before anything ran (error 1260, #151): the app's own removal asks the same permission, so it could not
-        // have removed sharing first, and the setup ran nothing
-        RemoveBlocked = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.",
-            more: ["Windows stopped with error {code}: this PC's settings refused the permission the removal needs. Ask an administrator of this PC to remove Puddle Jumper."]),
+        // Windows refused the job its permission before anything ran (error 1260, #151, #155): the setup ran nothing, and a restart would not change this PC's
+        // settings. A removal's page holds from the app too: the app's own removal asks the same permission, so it could not have removed sharing first
+        Blocked = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Refused("installation", "install")]),
+            [SetupJob.Update] = Page("Puddle Jumper was not updated", "Nothing on this PC was changed.", more: [Refused("update", "update")]),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Nothing on this PC was changed.", more: [Refused("repair", "repair")]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", "Nothing on this PC was changed.", more: [Refused("removal", "remove")]),
+        },
         WindowFailed = Page("Puddle Jumper's setup could not open its window", "Nothing was changed."),
         // Windows' own yes-or-no message, before the window, where .NET Framework 4.8 is missing: an install, update or repair stops before anything is done, and
         // yes opens Microsoft's page for 4.8 (sgc-shared's FrameworkCheck). Never shown in a quiet or passive run, nor for a removal, which goes on
@@ -118,13 +123,17 @@ internal static class SetupWording
     internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Open Settings, choose Update & Security, then Windows Update, and install all the updates. Restart the PC, then run this again.";
 
     // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
-    // removal never says that nothing was changed, but one Windows refused its permission outright (RemoveBlocked).
+    // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
     private const string StoppedRemoval = "Sharing may be off. Open it to check.";
 
     // Burn rolls an update or a repair back when it stops after Windows began (sgc-shared#72)
     private const string PutBack = "Windows put back what was there before.";
 
     private const string Retry = "Windows stopped with error {code}. Restart this PC, then run this again.";
+
+    // "{code}" stays for the shared setup window to fill in
+    private static string Refused(string job, string verb) =>
+        "Windows stopped with error {code}: this PC's settings refused the permission the " + job + " needs. Ask an administrator of this PC to " + verb + " Puddle Jumper.";
 
     /// <summary>The band's mark, for the eye only: the name beside it says "Puddle Jumper" (as the setup notice's band). It has no size of its own: it fills the square the
     /// setup band gives it (<c>Brand.Size.Mark.Setup</c>, set by <c>Brand.Style.Header.Setup</c>'s MarkSize).</summary>

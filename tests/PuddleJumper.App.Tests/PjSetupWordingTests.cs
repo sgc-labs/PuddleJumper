@@ -169,29 +169,39 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// A removal Windows refused its permission outright (error 1260, before anything ran) changed nothing: the app's own removal asks the same permission, so it
-    /// could not have removed sharing first, and the page says nothing was changed, with what to do behind Learn more (sgc-labs/PuddleJumper#151).
+    /// A job Windows refused its permission outright (error 1260, before anything ran) changed nothing, so its page says that and what to do behind Learn more,
+    /// and never asks for a restart, which would not change the PC's settings (sgc-labs/PuddleJumper#151, #155). For a removal the app's own removal asks the
+    /// same permission, so it could not have removed sharing first.
     /// </summary>
-    [Fact]
-    public void ARemovalWindowsRefusedItsPermissionSaysNothingWasChanged()
+    [Theory]
+    [InlineData(SetupJob.Install, "installed", "installation", "install")]
+    [InlineData(SetupJob.Update, "updated", "update", "update")]
+    [InlineData(SetupJob.Repair, "repaired", "repair", "repair")]
+    [InlineData(SetupJob.Remove, "removed", "removal", "remove")]
+    public void AJobWindowsRefusedItsPermissionSaysNothingWasChanged(SetupJob job, string done, string noun, string verb)
     {
-        SetupPage p = SetupScreens.For(SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
-        Assert.Equal("Puddle Jumper was not removed", p.Headline);
+        SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
+        Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
         Assert.Equal("Nothing on this PC was changed.", p.Line);
-        Assert.Equal(["Windows stopped with error 1260: this PC's settings refused the permission the removal needs. Ask an administrator of this PC to remove Puddle Jumper."], p.LearnMore);
+        Assert.Equal([$"Windows stopped with error 1260: this PC's settings refused the permission the {noun} needs. Ask an administrator of this PC to {verb} Puddle Jumper."], p.LearnMore);
+        Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, p.Primary);
-        // any other failed removal, and one that began, keeps the page that never says nothing was changed
-        Assert.Equal(W.Failed[SetupJob.Remove].Line, SetupScreens.For(SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, W, 1603).Page.Line);
-        Assert.Equal(W.Failed[SetupJob.Remove].Line, SetupScreens.For(SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, W, 1260, begun: true).Page.Line);
+        // any other failure keeps its page, and so does a removal that began, which never says nothing was changed
+        Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603).Page.Line);
+        if (job == SetupJob.Remove) { Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1260, begun: true).Page.Line); }
     }
 
-    [Fact]
-    public void ARemovalWindowsRefusedItsPermissionKeepsToItsBudgetOfWordsOnShow() => Sta.Run(() =>
+    [Theory]
+    [InlineData(SetupJob.Install)]
+    [InlineData(SetupJob.Update)]
+    [InlineData(SetupJob.Repair)]
+    [InlineData(SetupJob.Remove)]
+    public void AJobWindowsRefusedItsPermissionKeepsToItsBudgetOfWordsOnShow(SetupJob job) => Sta.Run(() =>
     {
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            w.Present(SetupScreens.For(SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, W, SetupFlow.PermissionBlocked));
+            w.Present(SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked));
             Looks.ShowOutOfSight(w);
             Looks.Settle(w);
             int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
@@ -204,8 +214,8 @@ public sealed partial class PjSetupWordingTests
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.RemoveBlocked, W.NewerInstalled, W.WindowsUpdates, W.WindowFailed, W.FrameworkNeeded }
-            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values))
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowFailed, W.FrameworkNeeded }
+            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
             Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");
