@@ -160,7 +160,7 @@ Next: install the next pack and look in Settings > Apps for its size, which it s
 
 ### Step 13. Tag and publish. Owner approves; Programmer prepares.
 (The 0.8.0 beta has its own commands, above.) Tags are prefixed per app (sgc-labs/Chappaai#143, sgc-labs/Chappaai#80); `puddle-jumper-v0.9.0` is proposed, say if not. The tag is signed (sgc-labs/Chappaai#60, sgc-labs/Chappaai#97).
-Before the tag, run the audit attestation on the pushed `main` commit: it runs the whole local gate and, only if that passes, starts the `audit` workflow on GitHub and waits for it. Once the tag ruleset is on (sgc-labs/PuddleJumper#149), GitHub refuses a tag or a published release on a commit without that passing check. Never start the workflow by hand.
+Before the tag, run the audit attestation on the pushed `main` commit: it runs the whole local gate and, only if that passes, pushes a short-lived branch named `attest/<commit>-<verdict>`, which starts the `audit` workflow on GitHub, and waits for it (the branch is deleted afterwards; the check stays on the commit). Once the tag ruleset is on (sgc-labs/PuddleJumper#149), GitHub refuses a tag or a published release on a commit without that passing check. A check started by hand (workflow dispatch) is not accepted, so never start it that way.
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File lib\sgc-shared\tools\Start-ReleaseAttestation.ps1 -Repo . -Installer dist\PuddleJumper\releases\PuddleJumperSetup-0.9.0.exe
 git tag -s puddle-jumper-v0.9.0 -m "Puddle Jumper 0.9.0"
