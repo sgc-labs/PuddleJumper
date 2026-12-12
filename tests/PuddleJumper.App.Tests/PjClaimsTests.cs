@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.IO;
 using PuddleJumper.Core;
+using Sgc.Core;
 
 namespace PuddleJumper.App.Tests;
 
@@ -228,5 +229,25 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("a test fails if one is named", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
         Assert.Contains("NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheReadmeSaysWhatTheLogsSwitchIsAndWhatItTurnsOff()
+    {
+        // sgc-labs/Chappaai#210: this check lived in the shared library's PrivacySwitchTests until the split (sgc-labs/sgc-shared 3754a95) and was
+        // removed there with nothing in its place; it now names the switch as Settings shows it ("Keep logs", #202), not its earlier name
+        string readme = Flat(Readme);
+        Assert.Contains("One switch, **Keep logs** in **Settings**, is on by default", readme, StringComparison.Ordinal);
+        Assert.Contains("Content=\"Keep logs\"", Read("src/PuddleJumper.App/SettingsWindow.xaml"), StringComparison.Ordinal);
+        Assert.True(new SnowflakeSettings(10, 2000, 0, 1, false, true).KeepLogs);   // on by default
+        Assert.Contains("It turns off three things together: the sharing program's log, its crash log and the helper's support log.", readme, StringComparison.Ordinal);
+        foreach (string file in new[] { "`snowflake.log`", "`snowflake.log.1`", "`crash.log`", "`crash.log.1`", "`support.log`" }) { Assert.Contains(file, readme, StringComparison.Ordinal); }
+        Assert.Contains("the app writes `KeepLogs=0` in the settings file (`snowflake.conf`", readme, StringComparison.Ordinal);
+        Assert.Contains("KeepLogs=0", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true, KeepLogs: false)), StringComparison.Ordinal);
+        Assert.DoesNotContain("KeepLogs", SnowflakeConf.Write(new SnowflakeSettings(10, 2000, 0, 1, false, true)), StringComparison.Ordinal);
+        Assert.Contains("`" + SupportLogOption.Name + " " + SupportLogOption.Off + "`", readme, StringComparison.Ordinal);
+        Assert.Contains("**Keep logs** in Settings turns the logs and the note off.", Read("PRIVACY.md"), StringComparison.Ordinal);
+        Assert.DoesNotContain("There is no switch here yet", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("Keep logs to help fix problems", readme, StringComparison.Ordinal);
     }
 }
