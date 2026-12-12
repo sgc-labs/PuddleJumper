@@ -16,11 +16,12 @@ public sealed class WorkflowSecurityTests
 {
     private static string Read(string name) => File.ReadAllText(Path.Combine(RepoRoot.Path, ".github", "workflows", name));
 
-    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml" };
+    public static TheoryData<string> Workflows => new() { "snowflake.yml", "geoip-freshness.yml", "build.yml", "audit.yml" };
 
     // the only writes a workflow may ask for: the freshness check opens one issue; the merge job of build.yml, and no other job, merges a passing Dependabot test-tool bump
     private static readonly Dictionary<string, (string[] Top, Dictionary<string, string[]> Jobs)> AllowedWrites = new()
     {
+        ["audit.yml"] = ([], []),
         ["snowflake.yml"] = ([], []),
         ["geoip-freshness.yml"] = (["issues"], []),
         ["build.yml"] = ([], new() { ["merge-test-tools"] = ["contents", "pull-requests"] }),
@@ -32,11 +33,11 @@ public sealed class WorkflowSecurityTests
     private const string DependabotGuard = "github.event_name == 'pull_request' && github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]'";
 
     [Fact]
-    public void TheThreeWorkflowsAreTheOnesChecked()
+    public void TheFourWorkflowsAreTheOnesChecked()
     {
         string[] found = [.. Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yml").Select(f => Path.GetFileName(f))];
         Array.Sort(found, StringComparer.Ordinal);
-        Assert.Equal(["build.yml", "geoip-freshness.yml", "snowflake.yml"], found);
+        Assert.Equal(["audit.yml", "build.yml", "geoip-freshness.yml", "snowflake.yml"], found);
         Assert.Empty(Directory.GetFiles(Path.Combine(RepoRoot.Path, ".github", "workflows"), "*.yaml"));
     }
 
