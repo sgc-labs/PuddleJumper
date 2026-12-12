@@ -239,6 +239,28 @@ public sealed class PjDefenderScanTests : IDisposable
     }
 
     [Fact]
+    public void ADefenderTooOldToGiveARunningModeIsSaidToBeTooOld()
+    {
+        WriteFake(0, Clean);
+        (int code, string said) = Run(status: Good.Replace("AMRunningMode = 'Normal'; ", string.Empty, StringComparison.Ordinal));
+        Assert.Equal(2, code);
+        Assert.Contains("is too old to say", said, StringComparison.Ordinal);
+        Assert.DoesNotContain("not this PC's antivirus: its running mode", said, StringComparison.Ordinal);
+        Assert.Empty(Calls);
+    }
+
+    [Fact]
+    public void AFileThatCannotBeReadIsSaidSoWhereItsHashWouldBe()
+    {
+        WriteFake(2, Eicar);
+        using FileStream held = new(Setup, FileMode.Open, FileAccess.Read, FileShare.None);   // as real-time protection holds a detected file
+        (int code, string said) = Run();
+        Assert.Equal(1, code);
+        Assert.Contains("SHA-256 not read (Defender may be blocking the file)  PuddleJumperSetup-0.9.0.exe", RecordText, StringComparison.Ordinal);
+        Assert.DoesNotContain("Get-FileHash", said, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AFailedUpdateStopsTheReleaseBeforeAnyScan()
     {
         WriteFake(0, Clean, updateCode: 2);

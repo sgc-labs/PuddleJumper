@@ -101,7 +101,8 @@ function Get-Refusal($s, $p) {
     $why = @()
     if ($s.AMServiceEnabled -ne $true) { $why += "Defender's service is not running (AMServiceEnabled is not True): another antivirus may be in charge" }
     if ($s.AntivirusEnabled -ne $true) { $why += 'Defender antivirus is off (AntivirusEnabled is not True)' }
-    if ([string]$s.AMRunningMode -cne 'Normal') { $why += "Defender is not this PC's antivirus: its running mode is '$($s.AMRunningMode)', not Normal (another antivirus in charge makes it passive or turns it off)" }
+    if (-not [string]$s.AMRunningMode) { $why += "Defender's platform here ($($s.AMProductVersion)) is too old to say whether it is this PC's antivirus: update Windows and Defender, then run this again" }
+    elseif ([string]$s.AMRunningMode -cne 'Normal') { $why += "Defender is not this PC's antivirus: its running mode is '$($s.AMRunningMode)', not Normal (another antivirus in charge makes it passive or turns it off)" }
     if ($s.RealTimeProtectionEnabled -ne $true) { $why += 'real-time protection is off' }
     if ("$($p.MAPSReporting)" -ne '2') { $why += "cloud-delivered protection is off (MAPSReporting is '$($p.MAPSReporting)', not 2)" }
     if (@('1', '3') -notcontains "$($p.SubmitSamplesConsent)") { $why += "samples are not sent automatically (SubmitSamplesConsent is '$($p.SubmitSamplesConsent)', not 1 or 3), which turns block at first sight off" }
@@ -129,6 +130,12 @@ function Add-Settings($s, $p) {
     if ($when -is [DateTime]) { $when = $when.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ') }
     $record.Add("Defender: platform $($s.AMProductVersion), engine $($s.AMEngineVersion), security intelligence $($s.AntivirusSignatureVersion) (updated $when)")
     $record.Add("Settings: running mode $($s.AMRunningMode); real-time protection $($s.RealTimeProtectionEnabled); cloud-delivered protection (MAPSReporting) $($p.MAPSReporting); samples (SubmitSamplesConsent) $($p.SubmitSamplesConsent); block at first sight turned off (DisableBlockAtFirstSeen) $($p.DisableBlockAtFirstSeen); tamper protection $($s.IsTamperProtected)")
+}
+
+# a detected file is blocked by real-time protection, so the record says so where its hash would be
+function Read-Hash([string]$file) {
+    try { return (Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop).Hash }
+    catch { return 'SHA-256 not read (Defender may be blocking the file)' }
 }
 
 function Write-Record {
@@ -206,10 +213,10 @@ try {
     $record.Add('Files scanned, with their SHA-256:')
     foreach ($t in $targets) {
         if (Test-Path -LiteralPath $t.Full -PathType Leaf) {
-            $record.Add("$((Get-FileHash -LiteralPath $t.Full -Algorithm SHA256).Hash)  $($t.Label)")
+            $record.Add("$(Read-Hash $t.Full)  $($t.Label)")
         } else {
             foreach ($f in @(Get-ChildItem -LiteralPath $t.Full -Recurse -File | Sort-Object FullName)) {
-                $record.Add("$((Get-FileHash -LiteralPath $f.FullName -Algorithm SHA256).Hash)  $(Hide $f.FullName)")
+                $record.Add("$(Read-Hash $f.FullName)  $(Hide $f.FullName)")
             }
         }
     }
