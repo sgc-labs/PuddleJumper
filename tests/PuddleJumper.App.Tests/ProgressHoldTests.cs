@@ -113,4 +113,53 @@ public sealed class ProgressHoldTests
             if (w.IsVisible) { w.Close(); }
         }
     });
+
+    [Fact]
+    public void TheTraysSwitchOnSettingsAndAboutStartNothingUnderTheProgressWindowAndBringItForward() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        int runs = 0, settings = 0, about = 0;
+        PjWindow w = new()
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(new SnowflakeReading { State = ProxyState.Off }),
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            ReadSettings = () => Now,
+            ReadSpeedMbit = () => 0,
+        };
+        w.RunSwitchOn = c => { runs++; return RunWithProgress(w, c); };
+        w.ShowSettings = (_, _) => { settings++; return false; };
+        w.ShowAbout = () => about++;
+        OutOfSight(w);
+        w.Show();
+        try
+        {
+            w.Apply(new SnowflakeReading { State = ProxyState.Off }, DateTimeOffset.Now);   // sharing is off, so the tray offers Switch sharing on, and Settings
+            Click(w.AAction);
+            ProgressWindow progress = OpenProgress(w);
+            Assert.True(Sta.Until(() => !w.IsActing, TimeSpan.FromSeconds(5)));   // the run is over; its window still says how it ended
+            progress.WindowState = WindowState.Minimized;
+
+            MainWindowHost tray = new(w);   // what the tray's entries reach, through the shell
+            tray.SwitchOn();
+            tray.OpenSettings();
+            tray.ShowAbout();
+            Assert.False(Sta.Until(() => runs > 1 || settings > 0 || about > 0, TimeSpan.FromMilliseconds(500)));   // no second run, no Settings or About over it
+            Assert.Equal(WindowState.Normal, progress.WindowState);                // brought forward instead
+            Assert.True(progress.IsVisible);
+            Assert.True(ModalOwner.IsHeld(w));
+
+            progress.Close();
+            Assert.True(Sta.Until(() => !ModalOwner.IsHeld(w), TimeSpan.FromSeconds(5)));
+            tray.ShowAbout();   // once it is closed, the tray's entries work as before
+            tray.OpenSettings();
+            Assert.True(Sta.Until(() => about == 1 && settings == 1, TimeSpan.FromSeconds(5)));
+            Assert.Equal(1, runs);
+        }
+        finally
+        {
+            foreach (Window owned in w.OwnedWindows.Cast<Window>().ToList()) { owned.Close(); }
+            if (w.IsVisible) { w.Close(); }
+        }
+    });
 }

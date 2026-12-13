@@ -9,13 +9,16 @@ namespace PuddleJumper.App;
 /// <summary>The main window as the family's <see cref="AppShell{TWindow}"/> and Puddle Jumper's tray use it, so the app's start and end can be tested with no real window.</summary>
 internal interface IMainWindowHost : IShellWindow
 {
-    /// <summary>Shows the About window over it.</summary>
+    /// <summary>Shows the About window over it, or brings forward the progress window a run has up over it.</summary>
     void ShowAbout();
 
-    /// <summary>Shows the settings over it (when a proxy is set up).</summary>
+    /// <summary>Shows the settings over it (when a proxy is set up), or brings forward the progress window a run has up over it or over Settings.</summary>
     void OpenSettings();
 
-    /// <summary>Switches sharing on again (when its settings say it is off): Windows asks for permission, with the progress window over it.</summary>
+    /// <summary>
+    /// Switches sharing on again (when its settings say it is off): Windows asks for permission, with the progress window over it. While a run's progress window is
+    /// still up it brings that forward and starts nothing.
+    /// </summary>
     void SwitchOn();
 }
 
@@ -93,7 +96,7 @@ internal sealed class MainWindowHost : IMainWindowHost
     public void Activate() => _ = _window.Activate();
 
     /// <inheritdoc />
-    public void ShowAbout() => _window.ShowAbout();
+    public void ShowAbout() => _window.ShowAboutFromTray();
 
     /// <inheritdoc />
     public void OpenSettings() => _ = _window.OpenSettingsAsync();

@@ -101,7 +101,31 @@ public partial class MainWindow : Window
         base.OnClosing(e);
     }
 
-    private static bool ProgressIsUp(Window w) => w.OwnedWindows.OfType<Window>().Any(o => o.IsVisible && (o is ProgressWindow || ProgressIsUp(o)));
+    private static bool ProgressIsUp(Window w) => ProgressIn(w) is not null;
+
+    /// <summary>The progress window on screen over <paramref name="w"/> or over a window it owns (Settings), or null.</summary>
+    private static ProgressWindow? ProgressIn(Window w)
+    {
+        foreach (Window owned in w.OwnedWindows.OfType<Window>().Where(o => o.IsVisible).Reverse())
+        {
+            ProgressWindow? progress = owned as ProgressWindow ?? ProgressIn(owned);
+            if (progress is not null) { return progress; }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// When a run of the helper has its progress window on screen over this window or over Settings, brings it forward and says true: it is answered first. The tray's
+    /// Switch sharing on, Settings and About reach this window without its buttons, which the progress window holds off, so each asks this first and does nothing else
+    /// while it is up: no second run (and second permission question) under it, and no window that would switch it off under itself.
+    /// </summary>
+    internal bool BringProgressForward()
+    {
+        if (ProgressIn(this) is not { } progress) { return false; }
+        if (progress.WindowState == WindowState.Minimized) { progress.WindowState = WindowState.Normal; }
+        _ = progress.Activate();
+        return true;
+    }
 
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
@@ -601,19 +625,20 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Reads the settings and shows them (the Settings button, and Settings in the tray menu). Does nothing while a button press
-    /// is still working or the settings are already open: the person never gets two. Settings is offered only once sharing is known to be set up, by the same rule as the
+    /// is still working or the settings are already open: the person never gets two. While a run's progress window is up it brings that forward instead
+    /// (<see cref="BringProgressForward"/>). Settings is offered only once sharing is known to be set up, by the same rule as the
     /// tray's menu (<see cref="SettingsOffered"/>, on the state the tray shares): when nothing is known yet (the window was only just brought forward by the tray, at sign-in) it
     /// asks once and waits for the answer, and says "Still working" when that is still only Checking; when nothing is set up, the window says so and has its own Set up button (PuddleJumper#21).
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
-        if (_acting || _settingsOpen) { return; }
+        if (BringProgressForward() || _acting || _settingsOpen) { return; }
         if (!SettingsOffered(out bool unknown))
         {
             if (!unknown) { return; }
             try { await AskAsync(waitIfBusy: true); }
             catch (OperationCanceledException) { return; }   // the window was closed while it waited
-            if (_acting || _settingsOpen || _closed.IsCancellationRequested) { return; }
+            if (_acting || _settingsOpen || _closed.IsCancellationRequested || BringProgressForward()) { return; }
             if (!SettingsOffered(out unknown))
             {
                 if (unknown) { Note(StillWorking); }
@@ -814,11 +839,22 @@ public partial class MainWindow : Window
     /// <summary>What the window says when a choice from the tray's menu arrives while a button press is still working (one thing at a time).</summary>
     internal const string StillWorking = "Still working. Try again in a moment.";
 
-    /// <summary>Switches sharing on (the tray's Switch sharing on, which showed this window first); while a button press is still working it says so instead of doing nothing.</summary>
+    /// <summary>
+    /// Switches sharing on (the tray's Switch sharing on, which showed this window first); while a run's progress window is up it brings that forward instead
+    /// (<see cref="BringProgressForward"/>), and while a button press is still working it says so instead of doing nothing.
+    /// </summary>
     internal async Task SwitchOnFromTrayAsync()
     {
+        if (BringProgressForward()) { return; }
         if (_acting) { Note(StillWorking); return; }
         await SwitchOnAsync();
+    }
+
+    /// <summary>The tray's About: while a run's progress window is up it brings that forward instead (<see cref="BringProgressForward"/>), as About over it would switch it off.</summary>
+    internal void ShowAboutFromTray()
+    {
+        if (BringProgressForward()) { return; }
+        ShowAbout();
     }
 
     internal void NoteNotInstalled() => _status.NoteNotInstalled();
