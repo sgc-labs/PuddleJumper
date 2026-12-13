@@ -268,7 +268,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, list of countries old | 61 | 61 | the same |
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 103 | 103 | the same |
 | Setup notice | 107 | 107 (98 on a PC with no battery, which has no travel line) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
-| About | 54 | 54 | "Legal, and what is shared" (153 words, including what Snowflake is) |
+| About | 54 | 54 | "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
 | Remove sharing question | 28 | 28 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |

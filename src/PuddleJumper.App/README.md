@@ -2,7 +2,7 @@
 
 > **Early development. A beta is out for testing; 0.9.0 will follow.**
 
-Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project.
+Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.
 
 You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 

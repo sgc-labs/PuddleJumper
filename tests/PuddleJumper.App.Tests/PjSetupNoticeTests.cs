@@ -23,6 +23,7 @@ public sealed class PjSetupNoticeTests
         "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
         "press Pause sharing", "press Remove Puddle Jumper",
+        "Sites see a Tor address, not yours.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
     ];
 
     /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
