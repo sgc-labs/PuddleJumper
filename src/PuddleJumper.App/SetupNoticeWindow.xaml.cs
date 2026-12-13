@@ -31,7 +31,7 @@ public partial class SetupNoticeWindow : Window
         AHeading.Text = SetupNotice.Heading;
         foreach (string line in SetupNotice.Lines)
         {
-            TextBlock text = DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 10);
+            TextBlock text = DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 8);
             _ = ALines.Children.Add(text);
         }
         // The consent is said as ONE announcement: the keyboard starts on the heading, and the heading's name is the heading and the four lines, so the announcement of where the keyboard is

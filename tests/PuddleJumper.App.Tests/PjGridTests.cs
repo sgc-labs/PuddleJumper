@@ -56,6 +56,10 @@ public sealed partial class PjGridTests
     [GeneratedRegex(@"new Thickness\((?<v>[^)]*)\)", RegexOptions.CultureInvariant)]
     private static partial Regex ThicknessInCode();
 
+    /// <summary>The space above a line made in code by the family's DialogLook.Line, written with its name (top: 8), as the last argument, or as the last part of a choice (i == 0 ? 0 : 8).</summary>
+    [GeneratedRegex(@"DialogLook\.Line\([^;]*?[,:]\s*(?<v>-?[0-9.]+)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex LineInCode();
+
     [Fact]
     public void EverySpaceInPuddleJumpersWindowsIsOnTheFourPixelGridOrIsAControlsOwnGeometryWithAReason()
     {
@@ -75,6 +79,11 @@ public sealed partial class PjGridTests
             foreach (Match m in ThicknessInCode().Matches(File.ReadAllText(file)))
             {
                 if (Geometry.ContainsKey(m.Value)) { _ = seen.Add(m.Value); continue; }
+                if (!OnGrid(m.Groups["v"].Value)) { off.Add($"{Path.GetFileName(file)}: {m.Value}"); }
+            }
+
+            foreach (Match m in LineInCode().Matches(File.ReadAllText(file)))
+            {
                 if (!OnGrid(m.Groups["v"].Value)) { off.Add($"{Path.GetFileName(file)}: {m.Value}"); }
             }
         }
@@ -97,5 +106,6 @@ public sealed partial class PjGridTests
         Assert.False(OnGrid("0,6"));
         Assert.True(OnGrid("28, 24,-4,0"));
         Assert.False(OnGrid("auto"));
+        Assert.Equal(["10", "8"], LineInCode().Matches("""DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 10); DialogLook.Line(this, "S", p[i], i == 0 ? 0 : 8);""").Select(m => m.Groups["v"].Value));
     }
 }

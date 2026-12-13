@@ -48,7 +48,7 @@ All colours are tokens (`Brand.<Name>`), looked up as dynamic resources, so one 
 | `Brand.HeaderHover` | #2B3037 | #2B3037 | Window |
 | `Brand.Text` | #14181D | #F2F4F6 | WindowText |
 | `Brand.TextSecondary` | #4A5461 | #A9B1BB | WindowText |
-| `Brand.TextDisabled` | #7C8591 | #6B737C | GrayText |
+| `Brand.TextDisabled` | #7C8591 | #79818B | GrayText |
 | `Brand.HeaderText` | #F2F4F6 | #F2F4F6 | WindowText |
 | `Brand.HeaderMuted` | #A3A9AF | #A3A9AF | WindowText |
 | `Brand.AccentText` | #165CB8 | #6AADF5 | HotTrack |
@@ -195,9 +195,9 @@ Dialogs are not elevated: they are windows, and Windows draws their shadow.
 
 ## 7. Motion
 
-The family has one motion: **the breath**. While the state is Good, the halo behind the emblem eases between its resting size and 6 percent larger, and between full strength and 55 percent, over 2.6 seconds each way (`BrandMotion.Breathe`, a sine ease). Nothing else moves except what Windows moves (a disclosure opening, a focus change).
+Motion follows the family's rules (`lib/sgc-shared/DESIGN_SYSTEM.md` section 9): short Fluent transitions for controls, the hero, Learn more and the dialogs; one signature moment, the ring locking in when sharing connects while the window is open; and two loops, the breath and the mark in About. This section is about the breath. While the state is Good, the halo behind the emblem eases between its resting size and 6 percent larger, and between full strength and 55 percent, over 2.6 seconds each way (`BrandMotion.Breathe`, a sine ease).
 
-Rules:
+Rules for the breath:
 
 - It stops, and the emblem is still, when Windows' animation effects are off, over Remote Desktop and without hardware drawing (`MotionPreference.PrefersStill`), and it follows that setting while the window is open.
 - It stops while the window is not shown or is minimised (WPF still counts a minimised window as shown, so the breath watches the window's state too), while the PC is locked or the session is disconnected (`SystemEvents.SessionSwitch`; one answer for the whole app, followed from the first breath and asked of Windows then, both whether it is locked and whether it is disconnected, so a state that turns Good, or a window that opens, while the PC is locked stays still until it is unlocked; being connected again is not being unlocked, but Windows is asked again then whether it is still locked, and at an unlock whether a screen is connected, so a report that never came does not keep the breath still for good), and when the state is not Good. A paused, warned or failed emblem never moves. A window that is only covered by another keeps breathing: WPF does not say when that happens, and finding out would cost more than the breath does.
