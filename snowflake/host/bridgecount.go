@@ -23,8 +23,7 @@ import (
 //     with websocket.DefaultDialer (snowflake.go, connectToRelay), whose NetDialContext the
 //     host sets once, before any run, to a dialer that counts what each connection reads
 //     and writes. A proxy from the environment still applies: gorilla dials the proxy
-//     through the same function. The NAT and bridge checks the library makes over that
-//     dialer are counted too; they are traffic this PC moves.
+//     through the same function.
 //   - the people's side as the larger of the library's report and the bridge's bytes the
 //     other way round (the same data, copied one to one by the library's copy loop).
 //

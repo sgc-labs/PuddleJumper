@@ -280,7 +280,7 @@ public partial class SettingsWindow : Window
     /// <summary>Whether the sharing program in use is the one that comes with this app, read away from the window's thread (it hashes one file); a test swaps it.</summary>
     internal Func<CancellationToken, Task<SharingProgramState>> ReadSharingProgram { get; set; } = SharingProgramReader.ReadAsync;
 
-    /// <summary>The account the app runs as, which is the one the helper is told it acts for (and the only account it accepts); a test swaps it.</summary>
+    /// <summary>The account the app runs as, which is the one the helper is told it acts for; a test swaps it.</summary>
     internal Func<string> UserSid { get; set; } = RealPc.UserSid;
 
     /// <summary>What the helper is asked to do to update the sharing program: the account it is for, and nothing else.</summary>
@@ -628,7 +628,8 @@ public partial class SettingsWindow : Window
         if (!Confirm(ConfirmWords.ForSharing(was))) { return; }
         await RunBusyAsync(async () =>
         {
-            ElevatedOutcome outcome = await RunHelper(SnowflakeUpdate.OperationName, SharingUpdateArguments(UserSid()));
+            var arguments = SharingUpdateArguments(UserSid());   // before the ask, so a throw here says nothing was changed
+            ElevatedOutcome outcome = await AskHelper(() => RunHelper(SnowflakeUpdate.OperationName, arguments));
             if (!outcome.Result.Done)
             {
                 SayNotDone(outcome);
@@ -694,11 +695,14 @@ public partial class SettingsWindow : Window
         }
         await RunBusyAsync(async () =>
         {
-            ElevatedOutcome outcome = await RunSave(changes);
+            ElevatedOutcome outcome = await AskHelper(() => RunSave(changes));
             if (outcome.Result.Done) { Close(); return; }
             bool putBack = signInWas is not { } was || PutSignInBack(was);   // the window says nothing was changed: so the sign-in choice is as it was too (#118)
             SayNotDone(outcome);
             if (!putBack) { Say(OnlySignInChanged, isProblem: true); }   // Windows would not even put it back: say exactly what did change
+        }, failed: () =>
+        {
+            if (signInWas is { } was && !PutSignInBack(was)) { Say(OnlySignInChanged, isProblem: true); }
         });
     }
 
@@ -723,7 +727,7 @@ public partial class SettingsWindow : Window
         if (!Confirm(ConfirmWords.RemoveSharing)) { return; }
         await RunBusyAsync(async () =>
         {
-            ElevatedOutcome outcome = await RunRemove();
+            ElevatedOutcome outcome = await AskHelper(RunRemove);
             if (outcome.Result.Done)
             {
                 Removed = true;
@@ -743,20 +747,28 @@ public partial class SettingsWindow : Window
         if (!Confirm(ConfirmWords.RemoveApp(plan.Kind))) { return; }
         await RunBusyAsync(async () =>
         {
-            ElevatedOutcome outcome = await RunRemove();
+            ElevatedOutcome outcome = await AskHelper(RunRemove);
             if (!outcome.Result.Done)
             {
                 SayNotDone(outcome);   // the progress window has said why, and is gone once it is closed; the app stays
                 return;
             }
             Removed = true;
-            UninstallStart result = StartUninstall(plan);
+            UninstallStart result;
+            try { result = StartUninstall(plan); }
+            catch (Exception) { result = UninstallStart.Failed; }   // sharing is gone by now: the person is still told what is left
             switch (result)
             {
                 case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
                 case UninstallStart.Failed:
                     // the fix opens Windows' list of installed apps, through the same start as a plan that has no setup program to run
-                    if (Tell(AppUninstall.CouldNotStart)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
+                    // the list that could not be opened is not offered again
+                    UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.CouldNotStart with { Fix = null } : AppUninstall.CouldNotStart;
+                    try
+                    {
+                        if (Tell(said)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
+                    }
+                    catch (Exception) { }   // the list did not open: the window still closes, as sharing is gone
                     break;
                 case UninstallStart.Started: break;   // the program ends with it
             }
@@ -881,7 +893,7 @@ public partial class SettingsWindow : Window
         if (!Confirm(ConfirmWords.UpdateCountries(report.ButtonText))) { return; }
         await RunBusyAsync(async () =>
         {
-            ElevatedOutcome outcome = await RunCountries();
+            ElevatedOutcome outcome = await AskHelper(RunCountries);
             if (!outcome.Result.Done)
             {
                 SayNotDone(outcome);
@@ -893,9 +905,21 @@ public partial class SettingsWindow : Window
         });
     }
 
-    private async Task RunBusyAsync(Func<Task> work)
+    /// <summary>What can truthfully be said if something throws now; null once the helper has answered, as what it did has its own words then.</summary>
+    private ElevatedResult? _ifThrown;
+
+    private async Task<ElevatedOutcome> AskHelper(Func<Task<ElevatedOutcome>> ask)
+    {
+        _ifThrown = new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false);
+        ElevatedOutcome outcome = await ask();
+        _ifThrown = null;
+        return outcome;
+    }
+
+    private async Task RunBusyAsync(Func<Task> work, Action? failed = null)
     {
         _busy = true;
+        _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
         IInputElement? had = FocusManager.GetFocusedElement(this);   // a disabled button loses the keyboard; it is given back after
         ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = ADeleteLogs.IsEnabled = AUpdateNow.IsEnabled = false;
         ClearStatus();   // what was said about the last try is not about this one
@@ -903,6 +927,16 @@ public partial class SettingsWindow : Window
         catch (OperationCanceledException)
         {
             // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            // never an unhandled exception from a button (sgc-labs/Chappaai#259); nothing about the failure itself is said or kept
+            if (!_closed.IsCancellationRequested && _ifThrown is { } result)
+            {
+                SayNotDone(new ElevatedOutcome(result, Declined: false));
+                try { failed?.Invoke(); }
+                catch (Exception) { Say(OnlySignInChanged, isProblem: true); }   // the one thing there is to put back
+            }
         }
         finally
         {

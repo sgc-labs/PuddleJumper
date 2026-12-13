@@ -126,18 +126,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         };
     }
 
-    /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and what passed through.</summary>
+    /// <summary>One of the two figures a main window shows: what it counts (the label), the number, and the data sent and received.</summary>
     /// <param name="Label">"Connections today", or "Connections since 1 Dec" (the date the period started, or the later date the proxy's totals were first made), or
     /// "Connections this period" when there is none. The label names what the number counts and the time it covers, so the number is never shown without its unit (at a large
     /// text size the line under it can be scrolled out of view) and reads as a count over that time, never as people connected now beside a headline that says nobody can
     /// connect (#88). It says connections, not people: one person can make several, and the proxy counts connections.</param>
     /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
-    /// <param name="Detail">The data that passed through: "350 KB shared".</param>
+    /// <param name="Detail">The data this PC sent and received: "350 KB shared".</param>
     /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB shared".</param>
     public sealed record Figure(string Label, string Number, string Detail, string Spoken);
 
     /// <summary>
-    /// The connections and data, as two figures (today, then since the current period started). The data is everything that passed through, connections still open
+    /// The connections and data, as two figures (today, then since the current period started). The data is what this PC sent and received for those people, connections still open
     /// included, not only that of the connections that finished (see <c>docs\proxy-host-facts.md</c>), so it is a detail of its own beside the count, never "N finished, X".
     /// The count is the same: the proxy counts a connection when it ends, so the people connected now are added to it, and a figure never shows fewer than the headline's
     /// "Helping N people" (issue #47: a first-time sharer saw "Helping 2 people" beside "0 connections" and took it to mean nothing worked). When a connection ends, the

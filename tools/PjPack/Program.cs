@@ -57,6 +57,7 @@ public static class Program
         }
         if (Directory.Exists(request.WorkDir)) { Directory.Delete(request.WorkDir, recursive: true); }
         Directory.CreateDirectory(request.WorkDir);
+        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
         foreach (PackStep step in PackPlan.Steps(request))
         {
             Console.WriteLine($"Building {step.What}.");
@@ -71,6 +72,13 @@ public static class Program
         if (!File.Exists(built))
         {
             Console.Error.WriteLine($"Not packed: the build made no {PackFacts.SetupName(request.Version)}.");
+            return 2;
+        }
+        // the builds took minutes and read the publish folder: what was looked at before them is looked at again, before anything is put out
+        IReadOnlyList<string> since = PackPlan.PublishProblems(request);
+        if (since.Count > 0)
+        {
+            foreach (string p in since) { Console.Error.WriteLine("Not packed (the publish folder changed while building): " + p); }
             return 2;
         }
         Directory.CreateDirectory(request.OutputDir);

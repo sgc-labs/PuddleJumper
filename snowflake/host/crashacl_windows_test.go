@@ -139,6 +139,24 @@ func TestCrashLogsArePrivate(t *testing.T) {
 		t.Errorf("crash.log.1 is not the old crash.log: %d bytes", len(got))
 	}
 
+	// with logging off, leftovers with the folder's list are still scrubbed and made private
+	stopCrashOutput()
+	for _, p := range []string{path, path + ".1"} {
+		os.Remove(p)
+		if err := os.WriteFile(p, []byte("panic: "+crashTestAddr+"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := startCrashLog(path, false); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{path, path + ".1"} {
+		wantPrivate(t, p)
+		if got, _ := os.ReadFile(p); strings.Contains(string(got), crashTestAddr) || !strings.Contains(string(got), "panic:") {
+			t.Errorf("%s with logging off: %q", filepath.Base(p), got)
+		}
+	}
+
 	// an emptied leftover with the folder's list (a scrub that could only empty it) is made
 	// again, private
 	stopCrashOutput()

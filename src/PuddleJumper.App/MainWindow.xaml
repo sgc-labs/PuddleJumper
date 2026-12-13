@@ -56,9 +56,9 @@
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <d:StatTile x:Name="AToday" Grid.Column="0" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Connections open now and those that finished, and the data that passed through." />
+                                AutomationProperties.HelpText="Connections open now and those that finished, and the data this PC sent and received for them." />
                     <d:StatTile x:Name="ASince" Grid.Column="2" Style="{DynamicResource Brand.Style.Stat}"
-                                AutomationProperties.HelpText="Connections open now and those that finished, and the data that passed through." />
+                                AutomationProperties.HelpText="Connections open now and those that finished, and the data this PC sent and received for them." />
                 </Grid>
 
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->

@@ -17,7 +17,7 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The main window (issues #36 and #24): one statement on what Puddle Jumper is doing with, at most, one short line, the people helped and the data that
-/// passed through, and everything that explains behind a closed Learn more; the one action the state offers is in the footer. It asks the local proxy
+/// this PC sent and received for them, and everything that explains behind a closed Learn more; the one action the state offers is in the footer. It asks the local proxy
 /// every few seconds while it is on screen, and not at all while it is minimised or hidden.
 /// </summary>
 public partial class MainWindow : Window

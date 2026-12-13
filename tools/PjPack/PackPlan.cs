@@ -161,6 +161,12 @@ public static partial class PackPlan
         return null;
     }
 
+    /// <summary>Left in a work folder the packer made, so it may empty it again.</summary>
+    public const string WorkMarker = "pjpack-work.txt";
+
+    private static bool IsDefaultWorkDir(PackRequest request) => string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(request.WorkDir)),
+        Path.GetFullPath(Path.Combine(request.RepoRoot, "dist", "PuddleJumper", "pack-work")), StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Everything that stops a pack, each as one plain sentence; empty when it may go ahead. Nothing is changed.</summary>
     public static IReadOnlyList<string> Problems(PackRequest request)
     {
@@ -179,6 +185,24 @@ public static partial class PackPlan
         {
             problems.Add("The work folder must be apart from the publish and output folders: it is emptied before the pack.");
         }
+        if (IsInside(request.RepoRoot, request.WorkDir))
+        {
+            problems.Add("The work folder must not be the repository or a folder that holds it: it is emptied before the pack.");
+        }
+        if (Directory.Exists(request.WorkDir) && Directory.EnumerateFileSystemEntries(request.WorkDir).Any()
+            && !File.Exists(Path.Combine(request.WorkDir, WorkMarker)) && !IsDefaultWorkDir(request))
+        {
+            problems.Add($"The work folder holds files this program did not make: {request.WorkDir}. It is emptied before the pack, so give a folder that is empty or not there yet.");
+        }
+        problems.AddRange(PublishProblems(request));
+        return problems;
+    }
+
+    /// <summary>What is wrong with the publish folder itself, looked at again once the builds that read it are done.</summary>
+    public static IReadOnlyList<string> PublishProblems(PackRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        List<string> problems = [];
         if (!Directory.Exists(request.PublishDir))
         {
             problems.Add($"The publish folder is not there: {request.PublishDir}. Make it with the publish command in docs\\packaging-puddle-jumper.md.");

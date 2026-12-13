@@ -25,13 +25,14 @@ import (
 // The runtime writes the panic's own text, which can hold a client's or a relay's address
 // (an error from the library, say), and nothing can scrub it as it is written: the process
 // is ending. So the host scrubs crash.log and crash.log.1 when it starts, with the same
-// scrubber as its log (safelog.Scrub), before it sends crash output there and before
-// any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
+// scrubber as its log (safelog.Scrub), with logging on or off, before it sends crash output
+// there and before any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
 // disk, so the two files are not readable as the rest of the data folder is: each is made
 // with its own access list (crashacl_windows.go) that only Administrators, SYSTEM and the
 // service can open. Nothing in Puddle Jumper reads them; the app's log clean-up deletes them
 // through its elevated helper. A file left from before, with the folder's list, is rewritten
-// with the private list when it is scrubbed, or deleted and made again.
+// with the private list when it is scrubbed, or deleted and made again; one that can only be
+// emptied keeps the folder's list and holds nothing.
 //
 // The runtime writes only the crashing goroutine by default (GOTRACEBACK=single), a few KB.
 // The file is capped when the host starts: past maxCrashLogSize it becomes crash.log.1,
@@ -57,15 +58,25 @@ func setCrashLog(path string, keep bool) error {
 	return debug.SetCrashOutput(nil, debug.CrashOptions{})
 }
 
+// startCrashLog is what a start does with the crash logs. A reload that switches logging
+// follows it (setCrashLog). With KeepLogs=0 no crash output goes to a file, but one left
+// from before is still scrubbed and given the private list.
+func startCrashLog(path string, keep bool) error {
+	if keep {
+		return openCrashLog(path)
+	}
+	return scrubCrashLogs(path)
+}
+
+// scrubCrashLogs scrubs crash.log and crash.log.1.
+func scrubCrashLogs(path string) error {
+	return errors.Join(scrubCrashLog(path), scrubCrashLog(path+".1"))
+}
+
 // openCrashLog scrubs the crash logs, moves one that is too big aside, and sends crash
 // output to path.
 func openCrashLog(path string) error {
-	var scrubErr error
-	for _, p := range []string{path, path + ".1"} {
-		if err := scrubCrashLog(p); err != nil {
-			scrubErr = errors.Join(scrubErr, err)
-		}
-	}
+	scrubErr := scrubCrashLogs(path)
 	if st, err := os.Stat(path); err == nil && st.Size() > maxCrashLogSize {
 		if err := os.Rename(path, path+".1"); err != nil {
 			if err := os.Truncate(path, 0); err != nil {

@@ -596,6 +596,44 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AThrowFromAButtonIsSaidNeverLeftUnhandled(bool throwsBeforeTheHelper) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        if (throwsBeforeTheHelper) { w.UserSid = () => throw new InvalidOperationException(); }
+        else { w.RunRemove = () => Task.FromException<ElevatedOutcome>(new InvalidOperationException()); }
+        if (throwsBeforeTheHelper)
+        {
+            w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpdateReady);
+            _ = w.CheckSharingAsync();
+            Click(w.AUpdateNow);
+        }
+        else { Click(w.ARemove); }
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        ElevatedResult expected = throwsBeforeTheHelper
+            ? new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true)
+            : new ElevatedResult(false, ElevatedFlow.DidNotFinish, Undone: false);
+        Assert.Equal(ElevatedProgressModel.FailureLine(expected), w.AProblem.Text);
+        Assert.False(w.Removed);
+        w.Close();
+    });
+
+    [Fact]
+    public void RemovingTheAppTooDoesNotOfferTheListThatCouldNotBeOpened() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { PressesFix = true };
+        SettingsWindow w = Make(p);
+        w.UninstallPlan = Page;
+        w.StartUninstall = _ => throw new InvalidOperationException();
+        Click(w.ARemoveAll);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(AppUninstall.CouldNotStart with { Fix = null }, Assert.Single(p.Told));
+    });
+
     [Fact]
     public void RemovingAsksFirstAndANoRemovesNothing() => Sta.Run(() =>
     {

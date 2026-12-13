@@ -67,12 +67,8 @@ func startHost(path string, console io.Writer) (*Host, error) {
 		return nil, err
 	}
 	crashPath := filepath.Join(h.dataDir, "crash.log")
-	// With KeepLogs=0 the crash log is not opened, and not scrubbed either (a file left from
-	// before is the person's to delete); a reload that switches logging follows it.
-	if h.cfg.KeepLogs {
-		if err := openCrashLog(crashPath); err != nil {
-			log.Printf("host: crash.log: %v", err)
-		}
+	if err := startCrashLog(crashPath, h.cfg.KeepLogs); err != nil {
+		log.Printf("host: crash.log: %v", err)
 	}
 	h.onKeepLogs = func(keep bool) {
 		if err := setCrashLog(crashPath, keep); err != nil {

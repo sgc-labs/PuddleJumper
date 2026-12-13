@@ -45,7 +45,7 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 ## Logs (`KeepLogs` in `snowflake.conf`, sgc-labs/Chappaai#202)
 
 - `KeepLogs=0` sends the host's log (`data\snowflake.log`) and crash log (`data\crash.log`) nowhere; `KeepLogs=1`, or no key, keeps them. Chappa'ai writes the key only when logs are off. The totals (`data\state.json`) are written either way.
-- Unlike `MetricsPort`, it is **read again on a reload** (`sc control <service> paramchange`): the log file is closed at once (so it can be deleted while the host runs) and crash output goes back to standard error only (`debug.SetCrashOutput(nil)`), both before the status page shows the new file's hash. Switched on again, the log adds to the file that is there and crash output is opened again (and scrubbed, as at a start). A host started with it off does not make or scrub either file.
+- Unlike `MetricsPort`, it is **read again on a reload** (`sc control <service> paramchange`): the log file is closed at once (so it can be deleted while the host runs) and crash output goes back to standard error only (`debug.SetCrashOutput(nil)`), both before the status page shows the new file's hash. Switched on again, the log adds to the file that is there and crash output is opened again (and scrubbed, as at a start). A host started with it off makes neither file; a crash log left from before is still scrubbed and given the private list.
 - The log lines the host reads for the broker and the bridge (`logcap.go`, `sniff`) are read before anything is written, so the status page does not change with the switch.
 
 ## Country lists (`GeoIP` and `GeoIPv6` in `snowflake.conf`)

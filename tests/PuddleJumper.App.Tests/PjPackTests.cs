@@ -47,6 +47,40 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Empty(PackPlan.Problems(request));
     }
 
+    [Fact]
+    public void AWorkFolderThatHoldsTheRepositoryIsRefused()
+    {
+        PackRequest request = Request("work-holds-repo");
+        foreach (string work in new[] { Repo.Root, Path.GetDirectoryName(Repo.Root)! })
+        {
+            // the pack deletes its work folder, all of it
+            Assert.Contains("The work folder must not be the repository or a folder that holds it: it is emptied before the pack.",
+                PackPlan.Problems(new PackRequest(request.Version, request.PublishDir, request.OutputDir, work, Repo.Root)));
+        }
+    }
+
+    [Fact]
+    public void AWorkFolderWithSomeoneElsesFilesIsRefused()
+    {
+        PackRequest request = Request("work-not-ours");
+        Directory.CreateDirectory(request.WorkDir);
+        File.WriteAllText(Path.Combine(request.WorkDir, "letter.txt"), "someone's");
+        Assert.StartsWith("The work folder holds files this program did not make", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
+        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "ours");
+        Assert.Empty(PackPlan.Problems(request));
+    }
+
+    [Fact]
+    public void ThePublishFolderCanBeLookedAtAgainOnItsOwn()
+    {
+        PackRequest request = Request("looked-at-again");
+        Directory.CreateDirectory(request.OutputDir);
+        File.WriteAllText(Path.Combine(request.OutputDir, "something"), "made by the build");   // no matter of the publish folder's
+        Assert.Empty(PackPlan.PublishProblems(request));
+        File.WriteAllText(Path.Combine(request.PublishDir, "left.pdb"), "symbols");
+        Assert.NotEmpty(PackPlan.PublishProblems(request));
+    }
+
     [Theory]
     [InlineData(@"snowflake\sgc-snowflake.exe")]
     [InlineData(PackFacts.HelperProgram)]

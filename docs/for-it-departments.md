@@ -125,7 +125,7 @@ The switches it takes:
 | Switch | Does |
 |---|---|
 | `/quiet` (also `/q`, `/s`, `/silent`) | no window and no question |
-| `/passive` | shows the progress with nothing to answer. It closes itself when done, but stays open on a failure or a cancel, so use `/quiet` for unattended installs |
+| `/passive` | shows the progress with nothing to answer. It closes itself when done or when it refuses to start (1638, 1150 or 1654), but stays open on a failure or a cancel, so use `/quiet` for unattended installs |
 | `/norestart` | never restarts the PC; a run that needs a restart ends with 3010 |
 | `/log <file>` | writes the setup's log to that file |
 | `/uninstall` | removes Puddle Jumper |
@@ -140,11 +140,10 @@ The exit codes (`lib\sgc-shared\src\Sgc.Setup\SetupFlow.cs`):
 |---|---|
 | 0 | done |
 | 3010 | done, and Windows needs a restart to finish (3017: failed, and a restart is needed) |
-| 1602 | cancelled |
+| 1602 | cancelled, or Windows' permission question was answered No |
 | 1638 | a newer version is installed; nothing changed |
 | 1150 | Windows is older than Windows 10 1607, or Windows 10 lacks the updates the app needs; nothing changed |
 | 1654 | .NET Framework 4.8 is missing; nothing changed |
-| 1223 | Windows' permission question was answered No |
 | 1260 | Windows refused to ask for an administrator's permission, as on a standard account where this PC refuses every such request; nothing changed |
 | 1621 | the setup window could not start; an install, update or repair changed nothing (a removal goes on without it) |
 | 1603 | the install failed, and nothing more is known |
