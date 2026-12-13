@@ -33,7 +33,7 @@
             <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
           </Files>
           <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100).
-               The row names the lock only, never the log or its guard: an update runs the removal of the version before too, and the log is kept through an update; the helper
+               The row names the lock only, never the log or its guard: an update runs the removal of the version before too, and the log is kept through an update (not one from the 0.8.0 beta, whose own removal deletes the whole install folder); the helper
                a complete removal starts deletes the log, its guard and the lock it makes later itself (#135, sgc-labs/sgc-shared#67, sgc-labs/sgc-shared#95).
                These rows match only what is there when the removal's script is written.
                In the removal's log (#135) current stayed when the app's files went, because support was still in it, and no row asked for it again; so current and

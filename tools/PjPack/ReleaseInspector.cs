@@ -374,6 +374,12 @@ public static class ReleaseInspector
         {
             report.Add($"Removing Puddle Jumper from Windows' list of apps also removes sharing: {UninstallRemoval.ActionName} runs {PackFacts.HelperExe} {UninstallRemoval.ActionTarget} as the system, before the files go, on a complete removal only.");
         }
+        IReadOnlyList<string> keptLog = SupportLogKept.Problems(msi);
+        problems.AddRange(keptLog);
+        if (keptLog.Count == 0)
+        {
+            report.Add($"An update keeps the helper's support log: the only file the MSI removes by name is {SupportLogKept.LockName} in {SupportLogKept.FolderName}, on removal only; the other removal rows are folders, which go only when empty.");
+        }
         IReadOnlyList<string> closing = AppClose.Problems(msi);
         problems.AddRange(closing);
         if (closing.Count == 0)

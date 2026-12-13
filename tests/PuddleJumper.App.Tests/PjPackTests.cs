@@ -572,9 +572,19 @@ internal sealed class FakeMsi : IMsiTables
         {
             ("TARGETDIR", "", "SourceDir"), ("ProgramFiles64Folder", "TARGETDIR", "PFiles64"), ("InstallFolder", "ProgramFiles64Folder", "jnqqx4ql|PuddleJumper"),
             ("CurrentFolder", "InstallFolder", "current"), ("SnowflakeFolder", "CurrentFolder", "snowflake"), ("ProgramMenuFolder", "TARGETDIR", "."),
+            ("SupportFolder", "CurrentFolder", "support"),
         })
         {
             msi.Add("Directory", ("Directory", id), ("Directory_Parent", parent), ("DefaultDir", dir));
+        }
+        // the removal rows (#135, sgc-labs/sgc-shared#95), as WiX 7.0.1 wrote them (read back from a built MSI, 14 Dec 2026): the lock by name, then the folders
+        foreach ((string key, string name, string folder) in new[]
+        {
+            ("Clean1SupportFiles", "ofl51zyp|helper.lock", "SupportFolder"), ("Clean2SupportFolder", "", "SupportFolder"),
+            ("Clean3CurrentFolder", "", "CurrentFolder"), ("Clean4InstallFolder", "", "InstallFolder"),
+        })
+        {
+            msi.Add("RemoveFile", ("FileKey", key), ("Component_", "SupportCleanup"), ("FileName", name), ("DirProperty", folder), ("InstallMode", "2"));
         }
         int n = 0;
         foreach (string file in PackFacts.LayoutFiles)
@@ -695,7 +705,17 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(report, l => l.Contains("A newer MSI replaces an older one: yes", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains("also removes sharing", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains("An open copy of the app is closed", StringComparison.Ordinal));
+        Assert.Contains(report, l => l.Contains("An update keeps the helper's support log", StringComparison.Ordinal));
         Assert.Contains(report, l => l.Contains(@"all in current\", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnMsiThatWouldDeleteTheSupportLogOnAnUpdateFailsThePack()
+    {
+        List<string> report = [], problems = [];
+        ReleaseInspector.InspectMsi(FakeMsi.Real().Set("RemoveFile", "FileKey", "Clean1SupportFiles", "FileName", "ofl51zyp|*"), CurrentVersion.Number, report, problems);
+        Assert.Contains(problems, p => p.Contains("support log would go with every update", StringComparison.Ordinal));
+        Assert.DoesNotContain(report, l => l.Contains("An update keeps the helper's support log", StringComparison.Ordinal));
     }
 
     [Theory]

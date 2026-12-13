@@ -50,7 +50,7 @@ public sealed class PjUninstallRemovalTests
         // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
         // they remove the lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library).
         // The log is never named: an update runs the removal of the version before (MajorUpgrade, afterInstallInitialize), and the log is kept through an
-        // update; the helper of a complete removal deletes it (sgc-labs/sgc-shared#95).
+        // update; the helper of a complete removal deletes it (sgc-labs/sgc-shared#95). The built MSI is held to the same by PjSupportLogKeptTests.
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
         System.Xml.Linq.XElement folder = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "SupportFolder");
@@ -177,6 +177,102 @@ public sealed class PjUninstallRemovalTests
         Assert.Contains(Problems(msi), p => p.StartsWith("SetOther gives OtherDeferred, which runs as the system", StringComparison.Ordinal));
         _ = msi.Set("CustomAction", "Action", "OtherDeferred", "Type", (1 + 1024).ToString(System.Globalization.CultureInfo.InvariantCulture));   // impersonated: the person's own rights
         Assert.Empty(Problems(msi));
+    }
+}
+
+/// <summary>
+/// The built MSI's RemoveFile and Directory tables, held so that an update keeps the helper's support log (sgc-labs/sgc-shared#95, #103): an update runs
+/// the removal of the version before, which deletes every file its RemoveFile rows match, so the only file named is the helper's lock. The helper's own
+/// removal of the log runs only on a complete removal, never in an upgrade (UPGRADINGPRODUCTCODE), held by <see cref="PjUninstallRemovalTests"/>.
+/// </summary>
+public sealed class PjSupportLogKeptTests
+{
+    private static IReadOnlyList<string> Problems(FakeMsi msi) => SupportLogKept.Problems(msi);
+
+    [Fact]
+    public void TheNamesAreTheOnesTheHelperUses()
+    {
+        Assert.Equal(Sgc.Core.HelperLock.FileName, SupportLogKept.LockName);
+        Assert.Equal(Sgc.Core.SupportLogStore.FolderName, SupportLogKept.FolderName);
+        Assert.NotEqual(Sgc.Core.SupportLogStore.FileName, SupportLogKept.LockName);
+        Assert.NotEqual(Sgc.Core.SupportLogStore.GuardName, SupportLogKept.LockName);
+    }
+
+    [Fact]
+    public void TheRealMsiRemovesOnlyTheLockByNameAndTheFoldersWhenEmpty() => Assert.Empty(Problems(FakeMsi.Real()));
+
+    [Fact]
+    public void BothChecksTogetherHoldTheLogThroughAnUpdate()
+    {
+        // the two halves: no RemoveFile row matches the log, and the helper that deletes it is never started by an upgrade
+        Assert.Empty(Problems(FakeMsi.Real()));
+        Assert.Empty(UninstallRemoval.Problems(FakeMsi.Real()));
+        Assert.Contains("NOT UPGRADINGPRODUCTCODE", UninstallRemoval.Condition, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("ofl51zyp|*")]   // the row before #135's fix: every file in the folder, the log with it
+    [InlineData("*")]
+    [InlineData("*.log")]
+    [InlineData("helper.*")]
+    [InlineData("support.log")]
+    [InlineData("abcdefgh|support.log")]
+    [InlineData("support.lock")]
+    [InlineData("helper.lock.old")]
+    [InlineData("HELPER.LOCK")]   // the table's names are matched by Windows Installer, not here: only the exact name passes
+    public void AnyOtherNameForTheFileRowIsAProblem(string name) =>
+        Assert.Contains(Problems(FakeMsi.Real().Set("RemoveFile", "FileKey", "Clean1SupportFiles", "FileName", name)),
+            p => p.Contains("Clean1SupportFiles", StringComparison.Ordinal) && p.Contains("support log would go with every update", StringComparison.Ordinal));
+
+    [Fact]
+    public void ASecondFileRowIsAProblemEvenBesideTheLock()
+    {
+        FakeMsi msi = FakeMsi.Real().Add("RemoveFile", ("FileKey", "Clean0Log"), ("Component_", "SupportCleanup"), ("FileName", "abcdefgh|support.log"), ("DirProperty", "SupportFolder"), ("InstallMode", "2"));
+        Assert.Contains(Problems(msi), p => p.Contains("Clean0Log removes support.log", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASecondLockRowOrNoneIsAProblem()
+    {
+        FakeMsi twice = FakeMsi.Real().Add("RemoveFile", ("FileKey", "Clean0Lock"), ("Component_", "SupportCleanup"), ("FileName", "helper.lock"), ("DirProperty", "SupportFolder"), ("InstallMode", "2"));
+        Assert.Contains(Problems(twice), p => p.StartsWith("The MSI has 2 RemoveFile rows for helper.lock", StringComparison.Ordinal));
+        FakeMsi none = FakeMsi.Real().Without("RemoveFile", "FileKey", "Clean1SupportFiles");
+        Assert.Contains(Problems(none), p => p.StartsWith("The MSI has 0 RemoveFile rows for helper.lock", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("CurrentFolder")]
+    [InlineData("InstallFolder")]
+    [InlineData("")]
+    public void TheLockRowInAnotherFolderIsAProblem(string folder) =>
+        Assert.NotEmpty(Problems(FakeMsi.Real().Set("RemoveFile", "FileKey", "Clean1SupportFiles", "DirProperty", folder)));
+
+    [Theory]
+    [InlineData("Clean1SupportFiles", "1")]   // on install: an update's install of the new version would remove it too
+    [InlineData("Clean1SupportFiles", "3")]
+    [InlineData("Clean1SupportFiles", "")]
+    [InlineData("Clean2SupportFolder", "3")]
+    [InlineData("Clean4InstallFolder", "1")]
+    public void ARowThatAlsoRunsOnInstallIsAProblem(string key, string mode) =>
+        Assert.Contains(Problems(FakeMsi.Real().Set("RemoveFile", "FileKey", key, "InstallMode", mode)),
+            p => p.Contains(key + " has InstallMode", StringComparison.Ordinal));
+
+    [Theory]
+    [InlineData("Directory_Parent", "InstallFolder")]
+    [InlineData("DefaultDir", "logs")]
+    [InlineData("DefaultDir", "abcdefgh|supports")]
+    public void TheSupportFolderMovedOrRenamedIsAProblem(string column, string value) =>
+        Assert.Contains(Problems(FakeMsi.Real().Set("Directory", "Directory", "SupportFolder", column, value)),
+            p => p.Contains("where the helper keeps its lock and log", StringComparison.Ordinal));
+
+    [Fact]
+    public void AnMsiWithoutTheRowsOrTheFolderFailsClosed()
+    {
+        FakeMsi msi = FakeMsi.Real().Without("Directory", "Directory", "SupportFolder");
+        foreach (string key in new[] { "Clean1SupportFiles", "Clean2SupportFolder", "Clean3CurrentFolder", "Clean4InstallFolder" }) { _ = msi.Without("RemoveFile", "FileKey", key); }
+        IReadOnlyList<string> problems = Problems(msi);
+        Assert.Contains(problems, p => p.Contains("where the helper keeps its lock and log", StringComparison.Ordinal));
+        Assert.Contains(problems, p => p.StartsWith("The MSI has 0 RemoveFile rows", StringComparison.Ordinal));
     }
 }
 
