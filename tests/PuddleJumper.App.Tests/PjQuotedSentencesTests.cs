@@ -97,6 +97,8 @@ public sealed class PjQuotedSentencesTests
             ["Removal by the installer"] = "a section of the helper page",
             ["Gaps that remain"] = "a section of the helper page",
             ["The launcher"] = "a section of the helper page",
+            ["Time limits"] = "a section of the helper page",
+            ["the helper goes on without this program"] = "a comment in the launcher's code (main.go)",
             ["An update keeps the support log"] = "a decision in docs/decisions.md",
             ["try again"] = "words a refusal after approval leaves out",
             ["An upgrade and the sharing program"] = "a section of the packaging page",
