@@ -98,6 +98,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
 
+    /// <summary>
+    /// What to show when sharing is set up but its program is gone (#81), for example because an antivirus removed it: it cannot start until the program is back, and Put back Snowflake
+    /// copies the one that comes with the app (<see cref="ControlAction.PutBack"/>). Where a person allows it again in Windows' own antivirus is Microsoft's: Windows Security, Virus &amp;
+    /// threat protection, Protection history (Microsoft Support, "Protection history in the Windows Security app").
+    /// </summary>
+    public static SnowflakeSummary ProgramMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Put it back to share again.")
+    {
+        More = "An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
+    };
+
     /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
     public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
     {

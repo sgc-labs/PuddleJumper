@@ -71,6 +71,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 /// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
+/// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing (#81).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -80,7 +81,8 @@ internal sealed record TrayParts(
     Func<SummaryLevel, TrayLook, System.Drawing.Icon> MakeIcon,
     TimeSpan Settle,
     Func<DateTimeOffset>? Now = null,
-    Func<CancellationToken, Task<ControlResult>>? Probe = null)
+    Func<CancellationToken, Task<ControlResult>>? Probe = null,
+    Func<CancellationToken, Task<SharingProgramState>>? Program = null)
 {
     /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers: the pace the window asks at (sgc-labs/Chappaai#282).</summary>
     internal static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
@@ -103,7 +105,8 @@ internal sealed record TrayParts(
         TrayIconImage.RenderIcon,
         TimeSpan.FromMilliseconds(1500),   // the service takes a moment to change what its page says
         null,
-        cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel));
+        cancel => SnowflakeServiceControl.ProbeAsync(cancel: cancel),
+        SharingProgramReader.ReadAsync);
 }
 
 /// <summary>The tray as the app holds it: what it says, and its end (the family's <see cref="Sgc.Shell.IShellTray"/>).</summary>

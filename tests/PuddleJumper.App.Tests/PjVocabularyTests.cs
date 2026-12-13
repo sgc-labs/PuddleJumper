@@ -71,10 +71,12 @@ public sealed class PjVocabularyTests
         yield return MainWindow.SharingDifferentLine;
         yield return MainWindow.SharingDifferentHelp;
         yield return MainWindow.SharingPutBack;
+        yield return MainWindow.SharingBack;
+        yield return MainWindow.PutBackHelp;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -102,7 +104,7 @@ public sealed class PjVocabularyTests
             yield return summary.Line;
             yield return summary.More;
         }
-        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp,
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.ProgramMissing,
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),
@@ -145,6 +147,8 @@ public sealed class PjVocabularyTests
         SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
         MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
         ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // #97: a different version put back
+        SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
+        ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // #81: the program gone and put back
     ];
 
     [Fact]

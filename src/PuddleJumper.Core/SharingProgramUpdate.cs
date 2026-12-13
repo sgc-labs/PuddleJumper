@@ -31,6 +31,12 @@ public enum SharingProgramState
     /// or a changed file. It is not called older (issue #97); the one that comes with this app can be put back with the same button, as for <see cref="UpdateReady"/>.
     /// </summary>
     Different,
+
+    /// <summary>
+    /// Sharing is set up (its folder and setup's marker are there) but the program is gone, with no old one beside it (#81): for example an antivirus removed it. The one that comes
+    /// with the app can be put back with one button (Windows asks once); it is offered only when that is the pinned one, as for <see cref="UpdateReady"/>.
+    /// </summary>
+    Missing,
 }
 
 /// <summary>
@@ -75,8 +81,15 @@ public static class SharingProgramUpdate
             string? inUse = Hash(program, cancel);
             if (inUse is null)
             {
+                if (Path.Exists(program)) { return SharingProgramState.Unknown; }   // there, but not a file this app may read: nothing is offered
+                string old = Path.Combine(proxyRoot, SnowflakeLayout.OldExeName);
+                if (!Path.Exists(old))
+                {
+                    // Gone with nothing beside it (#81), for example taken by an antivirus: offered only in a folder this app's setup made (its marker), as the helper requires.
+                    return File.Exists(Path.Combine(proxyRoot, SnowflakeLayout.MarkerName)) && Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.Missing : SharingProgramState.Unknown;
+                }
                 // A run cut short between its renames: no program at its name, and the old one (a plain file) beside it.
-                if (Path.Exists(program) || Hash(Path.Combine(proxyRoot, SnowflakeLayout.OldExeName), cancel) is null) { return SharingProgramState.Unknown; }
+                if (Hash(old, cancel) is null) { return SharingProgramState.Unknown; }
                 return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.NeedsRepair : SharingProgramState.Unknown;
             }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }

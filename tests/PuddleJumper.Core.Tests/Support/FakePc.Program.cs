@@ -22,6 +22,9 @@ internal sealed partial class FakePc : IProxyProgram
 
     public int ProgramRenames { get; private set; }
 
+    /// <summary>Runs just after the new program is written (something else reaching the folder meanwhile).</summary>
+    public Action? AfterProgramWrite { get; set; }
+
     /// <summary>Where the program really is when a test uses real files: what the service would run (null to use the fake folder).</summary>
     public Func<byte[]?>? ProgramInUseOverride { get; set; }
 
@@ -36,13 +39,15 @@ internal sealed partial class FakePc : IProxyProgram
         Assert.Equal(SnowflakeLayout.NewExeName, name);   // the program that runs is never written in place
         Folder![name] = FailProgramWrite ? bytes[..(bytes.Length / 2)] : bytes;
         if (FailProgramWrite) { throw new IOException("disk full"); }
+        AfterProgramWrite?.Invoke();
     }
 
-    public void Rename(string root, string from, string newName)
+    public void Rename(string root, string from, string newName, bool replace = true)
     {
         ProgramRenames++;
         Log.Add($"program rename {from} {newName}");
         if (ProgramRenames == FailProgramRenameNumber) { throw new IOException("in use"); }
+        if (!replace && Folder!.ContainsKey(newName)) { throw new IOException("already there"); }
         if (!Folder!.Remove(from, out byte[]? bytes)) { throw new FileNotFoundException(from); }
         Folder[newName] = bytes;   // what was at the new name is replaced
     }

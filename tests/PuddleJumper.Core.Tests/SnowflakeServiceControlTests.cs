@@ -43,6 +43,8 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(1062, ControlResult.NotRunning)]
     [InlineData(1052, ControlResult.Refused)]  // the service does not take that now, and trying again will not help
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
+    [InlineData(2, ControlResult.ProgramMissing)]   // StartService: the program the service runs is not there (#81)
+    [InlineData(3, ControlResult.ProgramMissing)]   // nor its folder
     [InlineData(1, ControlResult.Failed)]
     [InlineData(-1, ControlResult.Failed)]
     public void WindowsErrorNumberIsTheResult(int exit, ControlResult expected)

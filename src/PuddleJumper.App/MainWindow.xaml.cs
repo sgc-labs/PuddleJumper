@@ -154,6 +154,7 @@ public partial class MainWindow : Window
             ControlAction.SwitchOn => "Switch sharing on",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
+            ControlAction.PutBack => "Put back Snowflake",
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -164,6 +165,7 @@ public partial class MainWindow : Window
             ControlAction.SwitchOn => "Switch sharing on",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
+            ControlAction.PutBack => "Put back Snowflake",
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -174,6 +176,7 @@ public partial class MainWindow : Window
             ControlAction.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
+            ControlAction.PutBack => PutBackHelp,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -277,6 +280,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.SwitchOn) { await SwitchOnAsync(); return; }
         if (action == ControlAction.SaveRecord) { SaveRecord(); return; }
         if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
+        if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -291,7 +295,9 @@ public partial class MainWindow : Window
             else if (pressing) { NotStarted(before); }
             pressing = false;
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-            Note(result == ControlResult.NotInstalled ? string.Empty : SnowflakeServiceControl.Sentence(result));   // the window itself says nothing is set up
+            if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // #81: whether the one that comes with the app can be put back, which the window then offers
+            // the window itself says nothing is set up, or that the program is missing when it offers to put it back
+            Note(result == ControlResult.NotInstalled || (result == ControlResult.ProgramMissing && _status.IsProgramMissing) ? string.Empty : SnowflakeServiceControl.Sentence(result));
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
@@ -771,7 +777,7 @@ public partial class MainWindow : Window
     /// service said to each press (<see cref="SnowflakeServiceControl.Sentence"/>) and the window's own. A test counts them in every state.
     /// </summary>
     internal static IEnumerable<string> AllNotes =>
-        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack]);
+        Enum.GetValues<ControlResult>().Select(SnowflakeServiceControl.Sentence).Where(s => s.Length > 0).Concat([NothingChanged, SettingsUnreadable, SettingsNotOpened, StillWorking, ElevatedProgressModel.NothingChangedLine, ElevatedProgressModel.PartDoneLine, SharingUpToDate, SharingPutBack, SharingBack]);
 
     /// <summary>Notes that Windows accepted a Start at <paramref name="at"/>, as a press does when Windows says so (a test calls it without a press).</summary>
     internal void NoteStartAccepted(DateTimeOffset at) => StartAccepted(at);
@@ -971,6 +977,12 @@ public partial class MainWindow : Window
     /// <summary>Said when a different version of Snowflake was replaced by the one that comes with this app: it is that one now, which may not be the newest (#97).</summary>
     internal const string SharingPutBack = "Snowflake is the version Puddle Jumper came with.";
 
+    /// <summary>Said once a missing sharing program was put back and a second look found it in place (#81).</summary>
+    internal const string SharingBack = "Snowflake is back.";
+
+    /// <summary>The main window's button while the sharing program is missing (#81): its help text for a screen reader.</summary>
+    internal const string PutBackHelp = "Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks your permission.";
+
     /// <summary>The line when the program in use is one no version of the app came with: a newer version's, or a changed file (#97). It is not called older.</summary>
     internal const string SharingDifferentLine = "Snowflake is a different version.";
 
@@ -1043,6 +1055,8 @@ public partial class MainWindow : Window
     {
         bool appears = AUpdate.Visibility != Visibility.Visible;
         _sharing = state;
+        // A missing program (#81) is the state itself, not a line beside it: the hero says so and its button puts it back. Shown at once while nothing answers (the tray hears of it too).
+        if (_status.NoteProgramMissing(state == SharingProgramState.Missing) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
         bool offer = OffersSharingButton(state);
         bool focused = AUpdateNow.IsKeyboardFocused;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
@@ -1064,10 +1078,10 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task UpdateSharingAsync()
     {
-        if (_acting || !OffersSharingButton(_sharing)) { return; }
+        if (_acting || !(OffersSharingButton(_sharing) || _sharing == SharingProgramState.Missing)) { return; }   // Missing: the hero's Put back Snowflake (#81)
         _acting = true;
         SharingProgramState was = _sharing;
-        bool hadFocus = AUpdateNow.IsKeyboardFocused;
+        bool hadFocus = AUpdateNow.IsKeyboardFocused || AAction.IsKeyboardFocused;
         AUpdateNow.IsEnabled = AAction.IsEnabled = false;
         Helper helper = Helper.NotAsked;
         try
@@ -1079,7 +1093,7 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
             await LookAgainAtSharingAsync();   // looked at again, not assumed: a look begun before the update finished is not the answer
-            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(was == SharingProgramState.Different ? SharingPutBack : SharingUpToDate); }   // the line and the button go quietly, and the progress window that said it is gone once closed
+            if (outcome.Result.Done && _sharing == SharingProgramState.UpToDate) { Note(was switch { SharingProgramState.Different => SharingPutBack, SharingProgramState.Missing => SharingBack, _ => SharingUpToDate }); }   // the line and the button go quietly, and the progress window that said it is gone once closed
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
@@ -1112,7 +1126,11 @@ public partial class MainWindow : Window
         switch (probed)
         {
             case ControlResult.NotInstalled: _status.NoteNotInstalled(); break;
-            case ControlResult.NotRunning: _status.NoteStopped(true, await StartsSoon(_closed)); break;
+            case ControlResult.NotRunning:
+                bool newlyStopped = !_status.IsStopped;
+                _status.NoteStopped(true, await StartsSoon(_closed));
+                if (newlyStopped) { await LookAgainAtSharingAsync(); }   // #81: stopped may be a program that is gone (once a stop, not at every poll)
+                break;
             case ControlResult.Done: _status.NoteStopped(false); break;
             default: break;
         }

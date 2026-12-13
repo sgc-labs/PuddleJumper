@@ -57,6 +57,39 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AMissingProgramIsSaidAtOnceWithPutBackUntilAReadingOrAnAcceptedStart()
+    {
+        // #81: nothing can start until it is put back, so there is no grace and Start is not offered
+        ProxyStatus s = new();
+        Assert.False(s.NoteProgramMissing(false));
+        Assert.True(s.NoteProgramMissing(true));
+        Assert.False(s.NoteProgramMissing(true));
+        Assert.True(s.IsProgramMissing);
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;
+        Assert.Equal(SnowflakeSummary.ProgramMissing, v.Summary);
+        Assert.Equal(ControlAction.PutBack, v.Action);
+        Assert.Equal(SummaryLevel.Problem, v.Summary.Level);
+        s.NoteStopped(true);   // what Windows says of a service whose program is gone changes nothing
+        Assert.Equal(ControlAction.PutBack, s.Show(null, T.AddSeconds(2)).Action);
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(3)).Action);   // it answers: put back
+        Assert.False(s.IsProgramMissing);
+
+        ProxyStatus started = new();
+        _ = started.NoteProgramMissing(true);
+        started.NoteStartAccepted(T);
+        Assert.False(started.IsProgramMissing);
+
+        ProxyStatus notSetUp = new();
+        _ = notSetUp.NoteProgramMissing(true);
+        notSetUp.NoteNotInstalled();   // nothing set up says more than a missing program
+        Assert.Equal(ControlAction.SetUp, notSetUp.Show(null, T).Action);
+
+        ProxyStatus back = new();
+        _ = back.NoteProgramMissing(true);
+        Assert.True(back.NoteProgramMissing(false));   // a later look found it again
+        Assert.NotEqual(ControlAction.PutBack, back.Show(null, T).Action);
+    }
+    [Fact]
     public void AStoppedServiceWindowsStartsByItselfSoonIsStartingSoonWithStartAndNotNotRunning()
     {
         // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong (#159).

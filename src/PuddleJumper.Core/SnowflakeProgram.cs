@@ -19,8 +19,8 @@ public interface IProxyProgram
     /// <summary>Makes the file with the folder's permissions, or replaces the whole content of the one that is there, and reads it back before it counts. Only the new name is ever written: the program that runs is never changed in place.</summary>
     void Write(string root, string name, byte[] bytes);
 
-    /// <summary>Renames a file to another of the three names in one step, replacing the file that has that name (if any).</summary>
-    void Rename(string root, string from, string newName);
+    /// <summary>Renames a file to another of the three names in one step, replacing the file that has that name (if any), or with <paramref name="replace"/> false failing when there is one.</summary>
+    void Rename(string root, string from, string newName, bool replace = true);
 
     /// <summary>Deletes the file; nothing happens when there is none.</summary>
     void Delete(string root, string name);
@@ -71,12 +71,12 @@ public sealed class ProxyProgramFiles : IProxyProgram
     }
 
     /// <inheritdoc />
-    public void Rename(string root, string from, string newName)
+    public void Rename(string root, string from, string newName, bool replace = true)
     {
         RequireName(from);
         RequireName(newName);
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-        SafeFs.RenameChild(folder, from, newName, replace: true);
+        SafeFs.RenameChild(folder, from, newName, replace);
     }
 
     /// <inheritdoc />

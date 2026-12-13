@@ -27,6 +27,12 @@ public enum ControlResult
 
     /// <summary>Anything else: it did not take the request, or did not answer in time.</summary>
     Failed,
+
+    /// <summary>
+    /// The service is there but the program it runs is not (#81): Windows could not find the file to start (ERROR_FILE_NOT_FOUND or ERROR_PATH_NOT_FOUND, which StartService documents as
+    /// "the service binary file could not be found"), for example because an antivirus removed it.
+    /// </summary>
+    ProgramMissing,
 }
 
 /// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
@@ -61,6 +67,12 @@ public enum ControlAction
     /// button that fixes it). The same page the refused-permission fixes open. The window's own; the tray offers it through Open.
     /// </summary>
     GetUpdate,
+
+    /// <summary>
+    /// Put the sharing program back (#81): the service is there but its program is not, for example because an antivirus removed it, and Puddle Jumper's own copy can replace it (needs
+    /// Windows' permission, as an update does). The window's own; the tray offers it through Open.
+    /// </summary>
+    PutBack,
 }
 
 /// <summary>
@@ -225,13 +237,15 @@ public static partial class SnowflakeServiceControl
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => "Sharing cannot do that in its current state.",
-        _ => "Windows did not take that, so try again.",
+        ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
+        _ =>"Windows did not take that, so try again.",
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
     internal static ControlResult ResultOf(int error) => error switch
     {
         0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
+        2 or 3 => ControlResult.ProgramMissing,           // ERROR_FILE_NOT_FOUND; ERROR_PATH_NOT_FOUND: the program the service runs is not there (#81)
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE

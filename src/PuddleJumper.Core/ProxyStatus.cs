@@ -44,6 +44,7 @@ public sealed class ProxyStatus
     private ProxyView? _beforePress;
     private DateTimeOffset? _began;
     private bool _notInstalled;
+    private bool _programMissing;
     private bool _stopped;
     private bool _startsSoon;
     private bool _serviceUp;
@@ -76,7 +77,7 @@ public sealed class ProxyStatus
             return null;
         }
         bool inGrace = now - _began.Value < SignInGrace;
-        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_pressing;
+        bool unpressed = _startPressed == DateTimeOffset.MinValue && !_notInstalled && !_programMissing && !_pressing;
         if (reading is null && !_everRead && unpressed && !_stopped && inGrace)
         {
             bool wasStopped = forWindow ? _windowShowsStopped : _trayShowsStopped;
@@ -112,6 +113,7 @@ public sealed class ProxyStatus
             _pressesWaiting = 0;
             _beforePress = null;
             _notInstalled = false;
+            _programMissing = false;
             _stopped = false;
             _startsSoon = false;
             _serviceUp = false;
@@ -119,13 +121,16 @@ public sealed class ProxyStatus
             _trayShowsStopped = false;
         }
         bool notSetUp = reading is null && _notInstalled;
+        // The program the service runs is gone (#81): nothing can start until it is put back, so that is what is said and offered, before a press's own outcome.
+        bool missing = reading is null && _programMissing && !notSetUp && !starting;
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
             : starting ? SnowflakeSummary.StartingUp
+            : missing ? SnowflakeSummary.ProgramMissing
             : gone ? SnowflakeSummary.NotStaying
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
-        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : SnowflakeServiceControl.ActionFor(reading);
+        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : missing ? ControlAction.PutBack : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = new(reading, summary, action, now);
         Current = view;
         Changed?.Invoke(view);
@@ -189,6 +194,7 @@ public sealed class ProxyStatus
         _beforePress = null;
         _startPressed = at;
         _notInstalled = false;
+        _programMissing = false;   // Windows found the program to start
         _stopped = false;
         _startsSoon = false;
         _serviceUp = false;   // what Windows said before the press is no longer news: only an answer after it says whether the service is up
@@ -199,6 +205,23 @@ public sealed class ProxyStatus
 
     /// <summary>True once Windows has said there is no proxy on this PC, until a reading arrives or Start is accepted.</summary>
     public bool IsNotInstalled => _notInstalled;
+
+    /// <summary>
+    /// Whether the sharing program is gone while sharing is set up (#81): Windows could not find it to start, or a look at the folder found it missing with nothing beside it. While it is,
+    /// and nothing answers, the summary is <see cref="SnowflakeSummary.ProgramMissing"/> with <see cref="ControlAction.PutBack"/>, at once (no grace: nothing can start by itself). A reading
+    /// or an accepted Start clears it.
+    /// </summary>
+    /// <param name="missing">Whether it is gone.</param>
+    /// <returns>True when this changed what was known.</returns>
+    public bool NoteProgramMissing(bool missing)
+    {
+        bool changed = _programMissing != missing;
+        _programMissing = missing;
+        return changed;
+    }
+
+    /// <summary>True while the sharing program is known to be gone (<see cref="NoteProgramMissing"/>), until a reading arrives or Start is accepted.</summary>
+    public bool IsProgramMissing => _programMissing;
 
     /// <summary>
     /// Windows says the service is there and stopped (<paramref name="stopped"/> true), or there and not stopped (starting or running). Stopped means nothing is answering now, so the

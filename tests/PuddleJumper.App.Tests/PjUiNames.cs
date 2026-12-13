@@ -120,6 +120,7 @@ internal static class PjUiNames
         ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true),
         ConfirmWords.UpdateSharing,
         ConfirmWords.FinishUpdate,
+        ConfirmWords.PutBackSharing,
         ConfirmWords.OpenNewVersion,
         ConfirmWords.CloseUnsaved,
         ConfirmWords.UpdateCountries("Update the list of countries"),
