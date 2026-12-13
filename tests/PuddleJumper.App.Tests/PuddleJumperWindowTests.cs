@@ -37,6 +37,10 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Checking…", w.AHero.Headline);   // not "not running": nothing has been asked yet
         Assert.Equal("It will be a moment.", w.AHero.Line);
         Assert.Equal(Visibility.Collapsed, w.AFigures.Visibility);
+        Assert.True(w.AHero.Checking);   // the shape-less ring (DESIGN_SYSTEM section 12), not the shape of a pause
+        w.Apply(new SnowflakeReading { State = ProxyState.Running, NatType = "open", BrokerOk = true, BridgeOk = true }, Taken);
+        Assert.False(w.AHero.Checking);   // an answer shows its state's shape again
+        Assert.Equal(SummaryLevel.Good, w.AHero.Level);
         w.Close();
     });
 
@@ -431,6 +435,28 @@ public sealed class PuddleJumperWindowTests
         Assert.True(w.IsPolling);
         w.Close();
         Assert.False(w.IsPolling);
+    });
+
+    [Fact]
+    public void BackOnScreenItShowsWhatTheTrayKnowsNowAtOnceNotWhatItShowedWhenItWent() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ProxyStatus status = new();
+        var w = new PjWindow(status)
+        {
+            Read = _ => new TaskCompletionSource<SnowflakeReading?>().Task,   // no answer of its own: what it shows is what the tray knows
+            WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false,
+        };
+        w.Apply(Reading(ProxyState.Error), Taken);
+        w.Show();
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
+        w.Hide();
+        _ = status.Show(Reading(), Taken.AddMinutes(5));   // the tray's own look, while the window was hidden
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);   // nothing updates a hidden window
+        w.Show();
+        Assert.Equal(SummaryLevel.Good, w.AHero.Level);
+        Assert.Equal("Updated " + Taken.AddMinutes(5).ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), w.AUpdated.Text);
+        w.Close();
     });
 
     private static PjWindow ButtonWindow(Func<ControlAction, CancellationToken, Task<ControlResult>> run)

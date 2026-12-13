@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Threading;
 using PuddleJumper.Core;
 using Sgc.Core;
 using Sgc.Shell;
@@ -113,5 +115,32 @@ internal static class RefusalFixes
             return started is not null;
         }
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException) { return false; }
+    }
+
+    /// <summary>
+    /// Does <paramref name="then"/> once the progress window a run left on screen (saying how it ended) is closed, or at once when there is none. The window it belongs
+    /// to is held until then: it does not close, and a control's Focus() would bring it over the progress window, where Enter would start the run again.
+    /// </summary>
+    /// <param name="owner">The window the run was started from.</param>
+    /// <param name="then">What to do.</param>
+    internal static void AfterProgress(Window owner, Action then)
+    {
+        ArgumentNullException.ThrowIfNull(owner);
+        ArgumentNullException.ThrowIfNull(then);
+        ProgressWindow? open = owner.OwnedWindows.OfType<ProgressWindow>().LastOrDefault(p => p.IsVisible);
+        if (open is null) { then(); return; }
+        open.Closed += (_, _) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, then);   // after the window's own Closed handler has let the owner go
+    }
+
+    /// <summary>Gives the keyboard to a control of <paramref name="owner"/> after a run (<see cref="AfterProgress"/>).</summary>
+    /// <param name="owner">The window the run was started from.</param>
+    /// <param name="target">The control to give it to, chosen when it is given (what is on screen may have changed by then).</param>
+    internal static void FocusAfterProgress(Window owner, Func<UIElement> target) => AfterProgress(owner, () => FocusIn(owner, target));
+
+    private static void FocusIn(Window owner, Func<UIElement> target)
+    {
+        if (!owner.IsVisible || ModalOwner.IsHeld(owner) || target() is not { IsVisible: true, IsEnabled: true } element) { return; }
+        if (owner.IsActive) { _ = element.Focus(); }
+        else if (!ReferenceEquals(element, owner)) { FocusManager.SetFocusedElement(owner, element); }   // never brings an inactive window forward: the control has the keyboard when it is next in front
     }
 }

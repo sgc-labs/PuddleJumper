@@ -147,6 +147,33 @@ public sealed class RealMainPicturesTests
         }
     });
 
+    /// <summary>The window as it opens, before the first answer: the shape-less ring and "Checking…" (DESIGN_SYSTEM section 12), in every set.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealMainWindowDrawsWhileItChecksInEverySet(BrandMode mode) => Sta.Run(() =>
+    {
+        MainWindow w;
+        using (BrandTheme.Force(mode))
+        using (Contrast.Force(mode == BrandMode.HighContrast))
+        {
+            w = new MainWindow { MaxHeight = double.PositiveInfinity };   // nothing applied: it is still looking
+            if (mode == BrandMode.HighContrast)
+            {
+                foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+            }
+            else
+            {
+                Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+            }
+            Looks.ShowOutOfSight(w);
+        }
+        Assert.True(w.AHero.Checking);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        PictureChecks.AssertDrawnAndLegible(w, picture, $"checking-{Scenes.Slug(mode)}");
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-checking-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
     [Fact]
     public void TheRealMainWindowAtTheBiggestTextOnASmallScreenDraws() => Sta.Run(() =>
     {

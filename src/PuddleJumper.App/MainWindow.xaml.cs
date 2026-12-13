@@ -87,6 +87,21 @@ public partial class MainWindow : Window
     private readonly System.ComponentModel.PropertyChangedEventHandler _look;
     private bool _focused;
     private ProxyView? _shown;
+    private bool _wasWatching;   // the window was on screen, then hidden or minimised
+
+    /// <summary>
+    /// The window stays while a progress window is up over it or over a window it owns (Settings): closing it would hide that window with it, and the run's ending with it.
+    /// Ending the app still ends it (the application's shutdown closes its windows without asking them).
+    /// </summary>
+    /// <param name="e">What the closing may be stopped with.</param>
+    protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
+    {
+        ArgumentNullException.ThrowIfNull(e);
+        if (ProgressIsUp(this)) { e.Cancel = true; return; }   // before the tray hides it
+        base.OnClosing(e);
+    }
+
+    private static bool ProgressIsUp(Window w) => w.OwnedWindows.OfType<Window>().Any(o => o.IsVisible && (o is ProgressWindow || ProgressIsUp(o)));
 
     /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
@@ -217,7 +232,9 @@ public partial class MainWindow : Window
     private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false, string why = "")
     {
         AHero.Level = summary.Level;
-        // Nothing is known yet while it checks: a screen reader hears "Checking", not the words for a ring ("Not helping right now"), which would be a claim
+        // Nothing is known yet while it checks: the emblem is the shape-less ring (DESIGN_SYSTEM section 12), and a screen reader hears "Checking", not the words for a
+        // ring ("Not helping right now"), which would be a claim
+        AHero.Checking = summary.IsLooking;
         AHero.Status = summary.IsLooking ? CheckingStatus : string.Empty;
         if (quiet) { AHero.SetLineQuietly(line); }
         else { AHero.Line = line; }
@@ -311,7 +328,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // a disabled button loses the keyboard focus; keep it somewhere
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // a disabled button loses the keyboard focus; keep it somewhere
             }
         }
     }
@@ -375,7 +392,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // as after Start: a disabled button loses the keyboard focus; keep it somewhere
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Start, once the progress window is closed
             }
         }
     }
@@ -415,7 +432,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AAction.IsEnabled = AUpdateNow.IsEnabled = true;
-                if (hadFocus) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Set up
             }
         }
     }
@@ -944,9 +961,21 @@ public partial class MainWindow : Window
     private void Resume()
     {
         bool watching = IsVisible && WindowState != WindowState.Minimized;
-        if (!watching) { _timer.Stop(); return; }
+        if (!watching)
+        {
+            _wasWatching |= _timer.IsEnabled;
+            _timer.Stop();
+            return;
+        }
         if (_timer.IsEnabled) { return; }
         _timer.Start();
+        if (_wasWatching && _status.Current is { } now)
+        {
+            // back on screen after being hidden or minimised: what is known now, at once, rather than what was shown when it went; never the lock-in, since that change was not seen
+            _wasWatching = false;
+            _shown = null;
+            ApplyView(now);
+        }
         _ = AskAsync();
         _ = CheckSharingAsync();   // each time the window comes on screen: an update of Puddle Jumper brings a newer sharing program with it
     }
@@ -1096,7 +1125,7 @@ public partial class MainWindow : Window
             if (!_closed.IsCancellationRequested)
             {
                 AUpdateNow.IsEnabled = AAction.IsEnabled = true;
-                if (hadFocus) { _ = AUpdateNow.IsVisible ? AUpdateNow.Focus() : AAction.IsVisible ? AAction.Focus() : Focus(); }
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AUpdateNow.IsVisible ? AUpdateNow : AAction.IsVisible ? AAction : this); }   // as after Set up
             }
         }
     }

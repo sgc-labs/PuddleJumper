@@ -28,6 +28,9 @@ public partial class SettingsWindow : Window
     private bool _busy;
     private readonly bool _speedKnown;
 
+    /// <summary>True while a run of the helper is under way (its progress window may stay up after); for tests.</summary>
+    internal bool IsBusy => _busy;
+
     /// <summary>True on Windows Home, which never applies a speed limit (issue #93).</summary>
     private readonly bool _home;
 
@@ -696,7 +699,7 @@ public partial class SettingsWindow : Window
         await RunBusyAsync(async () =>
         {
             ElevatedOutcome outcome = await AskHelper(() => RunSave(changes));
-            if (outcome.Result.Done) { Close(); return; }
+            if (outcome.Result.Done) { CloseAfterProgress(); return; }
             bool putBack = signInWas is not { } was || PutSignInBack(was);   // the window says nothing was changed: so the sign-in choice is as it was too (#118)
             SayNotDone(outcome);
             if (!putBack) { Say(OnlySignInChanged, isProblem: true); }   // Windows would not even put it back: say exactly what did change
@@ -731,7 +734,7 @@ public partial class SettingsWindow : Window
             if (outcome.Result.Done)
             {
                 Removed = true;
-                Close();
+                CloseAfterProgress();
             }
             else { SayNotDone(outcome); }
         });
@@ -772,7 +775,7 @@ public partial class SettingsWindow : Window
                     break;
                 case UninstallStart.Started: break;   // the program ends with it
             }
-            Close();
+            CloseAfterProgress();
         });
     }
 
@@ -916,6 +919,9 @@ public partial class SettingsWindow : Window
         return outcome;
     }
 
+    /// <summary>Closes Settings once the progress window that says how the run ended is closed (Settings is held until then), or at once when there is none.</summary>
+    private void CloseAfterProgress() => RefusalFixes.AfterProgress(this, () => { if (!_closed.IsCancellationRequested) { Close(); } });
+
     private async Task RunBusyAsync(Func<Task> work, Action? failed = null)
     {
         _busy = true;
@@ -945,8 +951,8 @@ public partial class SettingsWindow : Window
             {
                 ASave.IsEnabled = ARemove.IsEnabled = ARemoveAll.IsEnabled = ACountryButton.IsEnabled = AUpdateNow.IsEnabled = true;
                 Sync();   // the button that deletes logs is on only while logs are off
-                if (had is UIElement { IsVisible: true, IsEnabled: true } element) { _ = element.Focus(); }
-                else if (FocusManager.GetFocusedElement(this) is not UIElement { IsVisible: true, IsEnabled: true } now || ReferenceEquals(now, this)) { _ = ASave.Focus(); }   // the button that was pressed is gone (the update was done): the keyboard stays in the window
+                // the button that was pressed, or Save when it is gone (the update was done): the keyboard stays in the window
+                RefusalFixes.FocusAfterProgress(this, () => had is UIElement { IsVisible: true, IsEnabled: true } element ? element : ASave);
             }
         }
     }
