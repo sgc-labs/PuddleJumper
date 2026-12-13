@@ -87,11 +87,23 @@ internal static class SetupNotice
     /// </summary>
     internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause or remove it any time.";
 
-    /// <summary>The fourth line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
+    /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;
 
+    /// <summary>
+    /// Said on a PC with a battery, before <see cref="LineNext"/> (sgc-labs/PuddleJumper#89): sharing starts by itself after every restart, wherever the PC is by then, and a pause ends at a restart, so
+    /// it says remove, not pause. The README keeps the fuller advice (a work or school network, a country that blocks Tor, and the two buttons that remove sharing).
+    /// </summary>
+    internal const string LineTravels = "Going to work, school or abroad? Remove sharing first.";
+
     /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
-    internal static IReadOnlyList<string> Lines => [LineWho, LineSees, LineLimits, LineNext];
+    internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported());
+
+    /// <summary>The lines on show for a PC with or without a battery: only one with a battery is likely to be carried somewhere else.</summary>
+    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
+    internal static IReadOnlyList<string> LinesFor(bool battery) => battery
+        ? [LineWho, LineSees, LineLimits, LineTravels, LineNext]
+        : [LineWho, LineSees, LineLimits, LineNext];
 
     /// <summary>
     /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #15): the window has no

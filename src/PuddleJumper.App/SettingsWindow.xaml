@@ -155,10 +155,14 @@
                 <!-- only the installed copy offers it (#68, #95): any other copy hides the heading and the card -->
                 <TextBlock x:Name="ASignInTitle" Text="Windows" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
-                    <Grid Margin="20,4">
-                        <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Start when I sign in" VerticalAlignment="Center"
-                                  AutomationProperties.HelpText="Opens the app in the tray. Sharing does not depend on it." />
-                    </Grid>
+                    <StackPanel>
+                        <Grid Margin="20,4">
+                            <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Start when I sign in" VerticalAlignment="Center"
+                                      AutomationProperties.HelpText="Opens the app in the tray. Sharing does not depend on it." />
+                        </Grid>
+                        <!-- on show, not only in the help text (rule 8): the switch is only about the app in the tray; sharing starts with Windows either way -->
+                        <TextBlock x:Name="ASignInNote" Text="Sharing does not depend on it." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
+                    </StackPanel>
                 </ContentControl>
 
                 <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />

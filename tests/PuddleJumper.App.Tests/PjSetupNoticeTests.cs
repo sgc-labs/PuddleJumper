@@ -52,7 +52,7 @@ public sealed class PjSetupNoticeTests
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
         Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(w.AHeading));   // the band's name above it is the page's heading, so the question is the next one down
-        Assert.Equal(4, w.ALines.Children.Count);
+        Assert.Equal(5, w.ALines.Children.Count);   // four, and on a PC with a battery (as here) the travel line (#89)
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal("Exactly what is shared", w.AExact.Header);
         Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
@@ -411,7 +411,7 @@ public sealed class PjSetupNoticeTests
         }
         Assert.Equal(1, words.Count(text => text.Contains(SetupNotice.Heading, StringComparison.Ordinal)));
         Assert.Contains(SetupNotice.Spoken, words);
-        Assert.Equal(4, w.ALines.Children.Count);                                   // and the eye still sees the four lines
+        Assert.Equal(SetupNotice.Lines.Count, w.ALines.Children.Count);             // and the eye still sees every line
         Assert.All(w.ALines.Children.OfType<TextBlock>(), line => Assert.True(line.ActualHeight > 0));
         w.Close();
     });
@@ -458,6 +458,9 @@ public sealed class PjSetupNoticeTests
         {
             SetupNoticeWindow with = new();
             Assert.Contains("and paused while this PC runs on battery. You can change all four in Settings.", Disclosure(with), StringComparison.Ordinal);
+            // #89: a PC with a battery may be carried to work, school or abroad, so it is told to remove sharing first, on show and before what comes next
+            Assert.Equal([SetupNotice.LineWho, SetupNotice.LineSees, SetupNotice.LineLimits, SetupNotice.LineTravels, SetupNotice.LineNext], with.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
+            Assert.Contains(SetupNotice.LineTravels, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(with.AHeading).GetName(), StringComparison.Ordinal);
             with.Close();
         }
         using (BatteryPresence.Force(false))
@@ -468,6 +471,8 @@ public sealed class PjSetupNoticeTests
             Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
             Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(SetupNotice.LineTravels, OnShow(without), StringComparison.Ordinal);   // no travel line on a PC with no battery
+            Assert.Equal(4, without.ALines.Children.Count);
             Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();
         }

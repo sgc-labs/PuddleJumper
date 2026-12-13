@@ -196,7 +196,7 @@ public sealed class AppUninstallTests
             }
         }
         Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmWords.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
-        Assert.Contains("you press Uninstall beside Puddle Jumper", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);
+        Assert.Contains("you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);   // Windows 11 keeps Uninstall in a menu (#89)
     }
 
     [Fact]

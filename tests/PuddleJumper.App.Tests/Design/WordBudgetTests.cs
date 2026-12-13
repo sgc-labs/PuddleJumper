@@ -286,11 +286,11 @@ public sealed class WordBudgetTests
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window is 60, which the usual state is
-    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 97.
+    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 103 (97 until the installed copy's line under Start when I sign in, #89).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 52, "current", true },
-        { "usual, installed copy", true, false, false, 61, "current", true },
+        { "usual, installed copy", true, false, false, 67, "current", true },
         { "usual, no battery", false, false, false, 49, "current", false },
         { "speed unreadable", false, false, true, 62, "current", true },
         { "spread ticked", false, true, false, 68, "current", true },
@@ -298,8 +298,8 @@ public sealed class WordBudgetTests
         { "country button", false, false, false, 58, "missing", true },
         { "countries could not be checked", false, false, false, 60, "none", true },
         { "list of countries old", false, false, false, 61, "old", true },
-        { "everything at once", true, true, false, 97, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 95, "none", true },
+        { "everything at once", true, true, false, 103, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 101, "none", true },
     };
 
     [Theory]
@@ -367,10 +367,14 @@ public sealed class WordBudgetTests
 
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
-    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons. It is larger than the other windows' because it may not
-    /// leave out a fact a person might refuse over, and it is the true number (docs\design\puddle-jumper-design.md, section 10).
+    /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing before going to work,
+    /// school or abroad (#89: 98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
-    private const int SetupNoticeBudget = 98;
+    private const int SetupNoticeBudget = 107;
+
+    /// <summary>The same on a PC with no battery, which has no travel line.</summary>
+    private const int SetupNoticeBudgetNoBattery = 98;
 
     [Fact]
     public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
@@ -395,6 +399,14 @@ public sealed class WordBudgetTests
         Assert.True(shown <= SetupNoticeBudget, $"{shown} words on show in the real setup notice, budget {SetupNoticeBudget}");
         Assert.True(shown >= SetupNoticeBudget - 1, $"{shown} words is too few for the window: a fact a person might refuse over was left out (budget {SetupNoticeBudget})");
         Assert.True(behind >= 120, $"{behind} words behind Exactly what is shared: the account was cut");
+        using (BatteryPresence.Force(false))
+        {
+            PuddleJumper.App.SetupNoticeWindow none = new();
+            Looks.ShowOutOfSight(none);
+            int without = Words((FrameworkElement)none.Content);
+            none.Close();
+            Assert.InRange(without, SetupNoticeBudgetNoBattery - 1, SetupNoticeBudgetNoBattery);   // no travel line on a PC with no battery
+        }
     });
 
     /// <summary>A real confirmation counted as it opens: the question, one line and the buttons, with Learn more closed.</summary>
@@ -420,7 +432,7 @@ public sealed class WordBudgetTests
     {
         ["Remove sharing"] = (31, 32),
         ["Remove Puddle Jumper (package)"] = (37, 42),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 40),
+        ["Remove Puddle Jumper (installed apps)"] = (47, 47),   // #89: 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),

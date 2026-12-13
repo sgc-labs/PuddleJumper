@@ -18,10 +18,14 @@ public partial class SetupNoticeMock : UserControl
         AHeader.Mark = Scenes.Mark();
         // the words are the real window's (the mock only lays them out for the gallery), so the picture can never drift from the app
         AHeading.Text = SetupNotice.Heading;
-        ALine1.Text = SetupNotice.Lines[0];
-        ALine2.Text = SetupNotice.Lines[1];
-        ALine3.Text = SetupNotice.Lines[2];
-        ALine4.Text = SetupNotice.Lines[3];
+        // four lines, or five on a PC with a battery (#89): a box with no line of its own is left out
+        IReadOnlyList<string> lines = SetupNotice.Lines;
+        TextBlock[] boxes = [ALine1, ALine2, ALine3, ALine4, ALine5];
+        for (int i = 0; i < boxes.Length; i++)
+        {
+            boxes[i].Text = i < lines.Count ? lines[i] : string.Empty;
+            boxes[i].Visibility = i < lines.Count ? Visibility.Visible : Visibility.Collapsed;
+        }
         AExact.Header = SetupNotice.ExactlyHeader;
         StackPanel account = (StackPanel)AExact.Content;
         account.Children.Clear();

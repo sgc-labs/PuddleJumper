@@ -57,7 +57,7 @@ internal static class ConfirmWords
         : new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
-            "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. In the list, you press Uninstall beside Puddle Jumper. Windows asks for your permission for each step. You can install it and set it up again later.",
+            "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. In the list, you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots). Windows asks for your permission for each step. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
             Removes: true);
