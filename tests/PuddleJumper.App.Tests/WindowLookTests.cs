@@ -181,6 +181,30 @@ public sealed partial class WindowLookTests
         }
     }
 
+    /// <summary>Every scroll area a Puddle Jumper window puts in its content wears the family's scroll style: a thin thumb, no track, no arrows, the inside focus mark (DESIGN_SYSTEM section 7).</summary>
+    [Fact]
+    public void EveryScrollAreaInEveryWindowWearsTheFamilysScrollStyle() => Sta.Run(() =>
+    {
+        PjMain main = new();
+        main.Apply(Running, DateTimeOffset.Now);
+        Window[] windows =
+        [
+            main,
+            new PjSettings(Now, 0),
+            new PjAbout(_ => null, Path.GetTempPath(), () => true),
+            new PuddleJumper.App.SetupNoticeWindow(),
+            new ConfirmWindow(PjMain.AppName, PuddleJumper.App.ConfirmWords.RemoveSharing),
+            new ProgressWindow(PjMain.AppName),
+        ];
+        foreach (Window w in windows)
+        {
+            Looks.ShowOutOfSight(w);
+            IReadOnlyList<string> bare = Tree.UnstyledScrollAreas(w);
+            Assert.True(bare.Count == 0, w.GetType().Name + ": " + string.Join(", ", bare) + " without the family's scroll style");
+            w.Close();
+        }
+    });
+
     // ---- the state: a shape as well as a colour (the family's hero) ----
 
     private static FrameworkElement Part(PjMain w, string name) => (FrameworkElement)(w.AHero.Template.FindName(name, w.AHero) ?? throw new InvalidOperationException(name + " is not in the hero's template"));

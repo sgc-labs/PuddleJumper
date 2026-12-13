@@ -31,7 +31,7 @@
 
         <!-- What it says scrolls if the window is small or the text is big, so nothing is ever cut off. While it scrolls the keyboard can reach it
              (Tab, then the arrow and Page keys). -->
-        <ScrollViewer x:Name="AScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AScroll" Grid.Row="1" Style="{DynamicResource Brand.Style.ScrollViewer}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel Margin="28,24,28,16">
                 <!-- The state as a shape as well as a colour (circle: working, ring: not helping right now, triangle: warning, diamond: not working), a headline
                      and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
