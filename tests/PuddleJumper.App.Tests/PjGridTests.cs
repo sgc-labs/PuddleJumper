@@ -14,10 +14,7 @@ namespace PuddleJumper.App.Tests;
 public sealed partial class PjGridTests
 {
     /// <summary>Inner geometry, by "element#name.Property=value" (the name left out where the element has none), and why it is not on the grid.</summary>
-    private static readonly Dictionary<string, string> Geometry = new(StringComparer.Ordinal)
-    {
-        ["StateMark#AMark.Margin=0,3,8,0"] = "Settings' state mark: 3 px down, so the 18 px diamond or ring sits on the middle of the first line of the sentence beside it",
-    };
+    private static readonly Dictionary<string, string> Geometry = new(StringComparer.Ordinal);
 
     private static readonly XNamespace X = "http://schemas.microsoft.com/winfx/2006/xaml";
     private static readonly string[] Properties = ["Margin", "Padding", "Gap"];

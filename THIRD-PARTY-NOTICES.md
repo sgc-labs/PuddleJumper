@@ -22,7 +22,7 @@ what the build actually contains.
 | [System.Management, System.CodeDom](#systemmanagement-and-systemcodedom) (speed limits) | MIT | yes |
 | [H.NotifyIcon.Wpf](#hnotifyiconwpf) (tray icon) | MIT | yes |
 | [WiX Toolset](#wix-toolset) (setup program) | MS-RL | yes |
-| [Snowflake proxy, Go and 39 Go modules](#snowflake-proxy-and-its-go-modules) | BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, 0BSD | yes |
+| [Snowflake proxy, Go and 40 Go modules](#snowflake-proxy-and-its-go-modules) | BSD-3-Clause, BSD-2-Clause, MIT, Apache-2.0, 0BSD | yes |
 | [Elevated launcher: Go](#elevated-launcher) | BSD-3-Clause | yes |
 | [Tor's country lists](#tors-country-lists) (`geoip`, `geoip6`) | CC BY-SA 4.0 | yes |
 

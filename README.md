@@ -12,20 +12,20 @@ Tor Project's volunteer network: people in countries that block the open interne
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical set-up. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
-> Status: beta. Version 0.8.0, an early version for testing, is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases); 0.9.0 will follow.
+> Status: pre-release, for testing. The newest version is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
 Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-The download is the 0.8.0 beta, from the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for 64-bit Windows, and it has only been tested on Windows 11, on one PC and in a virtual machine. Windows in S mode cannot run it.
+The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for 64-bit Windows. Its release notes say which Windows it was tested on. Windows in S mode cannot run it.
 
-1. Download `PuddleJumper-win.msi` and open it.
+1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`; the 0.8.0 beta was `PuddleJumper-win.msi`.
 2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
-To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it. The beta does not update itself: to update, install the next version over it.
+To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it (from Windows' list, only sharing Puddle Jumper set up). Puddle Jumper does not update itself: to update, run the next version's download over it.
 
 ## What it does
 

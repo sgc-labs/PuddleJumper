@@ -89,7 +89,7 @@ public sealed class TrayHostTests
         public readonly FakeTimer Timer = new();
         public readonly List<CancellationToken> ReadTokens = [];
         public readonly List<ControlAction> Controls = [];
-        public readonly List<(SummaryLevel Level, TrayLook Look)> Made = [];
+        public readonly List<(SummaryLevel? Level, TrayLook Look)> Made = [];
         public readonly List<System.Drawing.Icon> MadeIcons = [];
         public readonly List<string> Actions = [];
         public Func<CancellationToken, Task<SnowflakeReading?>> Read = _ => Task.FromResult<SnowflakeReading?>(null);
@@ -155,7 +155,7 @@ public sealed class TrayHostTests
         Assert.True(rig.Timer.IsEnabled);
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
-        Assert.Equal([SummaryLevel.Paused, SummaryLevel.Problem], rig.Made.Select(m => m.Level));   // the ring while it was checking, then the diamond of the first answer (none)
+        Assert.Equal([null, SummaryLevel.Problem], rig.Made.Select(m => m.Level));   // no badge while it was checking, then the diamond of the first answer (none)
         Assert.Equal(2, rig.Icon.Icons.Count);
         Assert.Single(rig.ReadTokens);   // it asked the proxy once, at the start
     }
@@ -167,7 +167,7 @@ public sealed class TrayHostTests
         using Rig rig = new Rig().Build(_ => first.Task);   // the proxy has not answered yet
         Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);   // not "not running": nothing has been asked yet (sgc-labs/Chappaai#228)
         Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Settings yet: nothing is known about whether anything is set up, and the window has no Settings button then either (#21)
-        Assert.Equal(SummaryLevel.Paused, Assert.Single(rig.Made).Level);   // a ring, not the diamond of a problem
+        Assert.Null(Assert.Single(rig.Made).Level);   // no badge: neither the ring of paused nor the diamond of a problem
         first.SetResult(Running());
         Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
         Assert.Contains("Pause sharing", rig.Icon.MenuText);
@@ -421,8 +421,8 @@ public sealed class TrayHostTests
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
         _ = rig.Status.Observe(Running(), DateTimeOffset.Now);   // back to working: the first one again
         _ = rig.Status.Observe(Running(ProxyState.PausedByUser), DateTimeOffset.Now);
-        Assert.Equal(3, rig.Made.Count);   // the ring while it was checking (paused is the same ring), the diamond of the first (no answer) ask, working
-        Assert.Equal(3, rig.Host.CachedIcons);
+        Assert.Equal(4, rig.Made.Count);   // no badge while it was checking, the diamond of the first (no answer) ask, working, paused
+        Assert.Equal(4, rig.Host.CachedIcons);
         Assert.Same(rig.MadeIcons[2], rig.Icon.Icons[^2]);
     }
 
@@ -649,7 +649,7 @@ public sealed class TrayHostTests
         rig.Look = () => throw new UnauthorizedAccessException();
         rig.Host.RefreshLook();
         Assert.Equal(drawn, rig.Made.Count);
-        Assert.Equal(2, rig.Host.CachedIcons);   // the ring it showed while checking, and the diamond of the first answer (none)
+        Assert.Equal(2, rig.Host.CachedIcons);   // the one with no badge it showed while checking, and the diamond of the first answer (none)
     }
 
     [Fact]

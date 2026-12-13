@@ -56,6 +56,7 @@ public sealed class TrayModelTests
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal("Puddle Jumper - Checking", m.Tooltip);
+        Assert.Null(m.Level);   // no badge: the paused ring would say it is paused
     }
 
     [Fact]

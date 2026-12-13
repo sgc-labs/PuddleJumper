@@ -191,8 +191,24 @@ public sealed partial class PjSetupWordingTests
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }
-        Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602).Page);
+        Assert.Same(W.RemoveCancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, W, 1602, programThere: true).Page);
         Assert.Same(W.Cancelled, SetupScreens.For(SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, W, 1602).Page);
+    }
+
+    /// <summary>
+    /// With the program gone a stopped or failed removal has only Close, so its line asks for nothing that has no button.
+    /// </summary>
+    [Theory]
+    [InlineData(SetupStep.Cancelled)]
+    [InlineData(SetupStep.Failed)]
+    public void AStoppedRemovalWithNoProgramNeverAsksForItToBeOpened(SetupStep step)
+    {
+        SetupScreen s = SetupScreens.For(step, SetupJob.Remove, SetupRefusal.None, W, 1603, begun: true);
+        Assert.Equal("Puddle Jumper was not removed", s.Page.Headline);
+        Assert.Equal("Sharing may be off.", s.Page.Line);
+        Assert.Equal(SetupButton.Close, s.Primary);
+        Assert.Equal(SetupButton.None, s.Secondary);
+        Assert.DoesNotContain("Open", s.Page.Line + string.Join(" ", s.Page.LearnMore), StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -214,8 +230,8 @@ public sealed partial class PjSetupWordingTests
         Assert.DoesNotContain("Restart", string.Join(" ", p.LearnMore), StringComparison.OrdinalIgnoreCase);
         Assert.Equal(string.Empty, p.Primary);
         // any other failure keeps its page, and so does a removal that began, which never says nothing was changed
-        Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603).Page.Line);
-        if (job == SetupJob.Remove) { Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1260, begun: true).Page.Line); }
+        Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1603, programThere: true).Page.Line);
+        if (job == SetupJob.Remove) { Assert.Equal(W.Failed[job].Line, SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, 1260, begun: true, programThere: true).Page.Line); }
     }
 
     [Theory]
@@ -282,7 +298,17 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
-        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus, W.GoHelp];
+        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus, W.GoHelp, W.SettingsName];
+        // what a button opens, when it could not be (sgc-shared's UnelevatedShell), with each name it is said with: a line like any other
+        foreach (string name in new[] { PjSetup.SetupWording.Facts.AppName, W.SettingsName })
+        {
+            foreach (string line in new[] { W.NotOpened, W.NotOpenedYet })
+            {
+                string said = line.Replace("{name}", name, StringComparison.Ordinal);
+                all.Add(said);
+                Assert.True(said.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{said}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");
+            }
+        }
         foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowsTooOld, W.WindowFailed, W.FrameworkNeeded }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values).Concat(W.RestartNeeded.Values))
         {

@@ -25,8 +25,9 @@ internal static class TrayIconImage
     /// <summary>The icon with the badge for a level, as a frozen picture of the look's size.</summary>
     internal static BitmapSource Render(SummaryLevel level, TrayLook look) => TrayIconPainter.Render(Marks, level, look);
 
-    /// <summary>The same picture as a Windows icon (the tray library takes only that). It owns its handle; make a few, once.</summary>
-    internal static System.Drawing.Icon RenderIcon(SummaryLevel level, TrayLook look) => TrayIconPainter.RenderIcon(Marks, level, look);
+    /// <summary>The same picture as a Windows icon (the tray library takes only that), with no badge for no level (still checking). It owns its handle; make a few, once.</summary>
+    internal static System.Drawing.Icon RenderIcon(SummaryLevel? level, TrayLook look) =>
+        level is { } shown ? TrayIconPainter.RenderIcon(Marks, shown, look) : TrayIconPainter.RenderIcon(Marks, look);
 
     private static TrayMarkSet Load()
     {

@@ -107,6 +107,7 @@ internal static class SetupWording
         },
         Cancelled = Page("Nothing was changed"),
         RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval, primary: "Open Puddle Jumper"),
+        RemoveStoppedWithoutApp = SharingMayBeOff,
         // Windows refused the job its permission before anything ran (error 1260, #151, #155): the setup ran nothing, and a restart would not change this PC's
         // settings. A removal's page holds from the app too: the app's own removal asks the same permission, so it could not have removed sharing first
         Blocked = new Dictionary<SetupJob, SetupPage>
@@ -137,6 +138,11 @@ internal static class SetupWording
         CheckingStatus = "Checking…",
         // under a finished install, update or repair: the folder the MSI put the app in (installer\Package.wxs, Program Files), filled in by the shared window (#160)
         InstalledIn = "Installed in {folder}",
+        // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
+        NotOpened = "Open {name} from the Start menu.",
+        // Windows took the start but had not answered when the setup stopped waiting: it may still open, so this says only that it has not yet
+        NotOpenedYet = "{name} has not opened yet.",
+        SettingsName = "Settings",
     };
 
     /// <summary>What to do about the Windows updates (#92): the shared setup window refuses a Windows 10 the app cannot start on.</summary>
@@ -144,7 +150,9 @@ internal static class SetupWording
 
     // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
-    private const string StoppedRemoval = "Sharing may be off. Open Puddle Jumper.";
+    // with the program gone there is nothing to open and no button for it, so the page does not ask
+    private const string SharingMayBeOff = "Sharing may be off.";
+    private const string StoppedRemoval = SharingMayBeOff + " Open Puddle Jumper.";
 
     // Burn rolls an update or a repair back when it stops after Windows began (sgc-shared#72)
     private const string PutBack = "Windows put back what was there before.";

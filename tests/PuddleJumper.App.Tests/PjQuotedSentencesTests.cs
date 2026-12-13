@@ -50,7 +50,6 @@ public sealed class PjQuotedSentencesTests
             ["Signing"] = "a section of the packaging page",
             ["What it shares"] = "a section of the release notes",
             ["Not verified"] = "a heading in issues",
-            ["Early development. A beta is out for testing; 0.9.0 will follow."] = "the README's status line (checked below)",
             ["none in 0.9.0"] = "one of the plan's decisions",
             ["updates"] = "one of the plan's decisions",
             ["the proxy program"] = "a word of the plan",
@@ -307,7 +306,6 @@ public sealed class PjQuotedSentencesTests
         string[] gone = [.. NotTheApps.SelectMany(d => d.Value.Keys.Select(k => (d.Key, k))).Where(e => !quoted.Contains(e)).Select(e => $"{e.Item1}: \"{e.Item2}\"")];
         Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
         Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
-        Assert.Contains(NotTheApps["docs/release-puddle-jumper.md"].Keys.Single(k => k.StartsWith("Early", StringComparison.Ordinal)), File.ReadAllText(Repo.File("src/PuddleJumper.App/README.md")), StringComparison.Ordinal);
         Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), setup::PuddleJumper.Setup.SetupWording.WindowsUpdatesMore, StringComparison.Ordinal);   // the setup window still says it (#92)
     }
 

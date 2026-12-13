@@ -266,9 +266,10 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheMarkIsNotChangedByHighContrastOrTheTheme() => Sta.Run(() =>
+    public void TheMarkKeepsItsOwnColoursOutsideHighContrast() => Sta.Run(() =>
     {
-        // the logo keeps its own colours on any theme, as Chappa'ai's: it is a picture, not a control
+        // the logo keeps its own colours in light and dark, as Chappa'ai's: it is a picture, not a control
+        using IDisposable off = Sgc.Shell.Contrast.Force(false);
         PjAbout w = Moving(() => true);
         System.Windows.Media.Color tile = ((System.Windows.Media.SolidColorBrush)((System.Windows.Shapes.Rectangle)w.Mark!.Root.Children[0]).Fill).Color;
         Assert.Equal(System.Windows.Media.Color.FromRgb(0x1E, 0x22, 0x27), tile);
@@ -292,62 +293,23 @@ public sealed class PjAboutWindowTests
         }
     });
 
-    private static List<System.Windows.Media.Color> EdgePixels(PjAbout w)
+    [Fact]
+    public void InHighContrastTheLogoIsTheStillOneColourMarkAndFollowsWindowsFromOneContrastThemeToAnother() => Sta.Run(() =>
     {
-        // the middle row of the logo across the tile's left edge (the rim is 1 pixel wide at the banner's 96 px picture, about 6 px in):
-        // a few pixels either side, as where exactly the rim lands depends on how the machine rounds the layout
-        w.Background = SystemColors.WindowBrush;
+        using IDisposable on = Sgc.Shell.Contrast.Force(true);
+        PjAbout w = Moving(() => false);   // moving is wanted, and the one-colour mark is still all the same
+        Assert.True(w.Mark!.IsStill);
         Looks.ShowOutOfSight(w);
-        Looks.Pixels px = new(Looks.Picture(w, 1, SystemColors.WindowColor));
-        System.Windows.Point left = w.AMark.TransformToAncestor((FrameworkElement)w.Content).Transform(new System.Windows.Point(0, 0));
-        int x0 = (int)Math.Round(left.X), y = (int)Math.Round(left.Y) + 48;
-        return [.. Enumerable.Range(3, 12).Select(d => px.At(x0 + d, y))];
-    }
-
-    private static bool Near(System.Windows.Media.Color a, System.Windows.Media.Color b) => Math.Abs(a.R - b.R) + Math.Abs(a.G - b.G) + Math.Abs(a.B - b.B) < 30;
-
-    [Fact]
-    public void InHighContrastTheLogosDarkTileHasAnEdgeInTheTextColour() => Sta.Run(() =>
-    {
-        // the tile is #1E2227 and Windows' high contrast window colour can be #202020: without an outline the tile's edge is invisible (sgc-labs/Chappaai#197)
-        System.Windows.Media.Color text = SystemColors.WindowTextColor;
-        using (Sgc.Shell.Contrast.Force(true))
+        System.Windows.Shapes.Path[] parts = PuddleJumperMarkTests.OneColourParts(w.Mark);
+        foreach (System.Windows.Media.Color theme in new[] { System.Windows.Media.Colors.Red, System.Windows.Media.Colors.Blue })
         {
-            PjAbout w = Moving(() => true);
-            List<System.Windows.Media.Color> edge = EdgePixels(w);
-            Assert.True(edge.Any(c => Near(c, text)), "no pixel across the tile's edge is the text colour " + text + ": " + string.Join(" ", edge));
-            w.Close();
-        }
-        using (Sgc.Shell.Contrast.Force(false))
-        {
-            PjAbout w = Moving(() => true);
-            Assert.DoesNotContain(EdgePixels(w), c => Near(c, text));   // outside high contrast the rim is the logo's own dark grey
-            w.Close();
-        }
-    });
-
-    [Fact]
-    public void TheLogosEdgeInHighContrastFollowsWindowsFromOneContrastThemeToAnotherWhileTheWindowIsOpen() => Sta.Run(() =>
-    {
-        // Windows' text colour changes (high contrast black to white), the answer to "is high contrast on" stays yes, and the logo is not drawn again:
-        // its edge has to be a reference to the colour (the Brand.HeaderRim token, built from Windows' text colour), not the one brush that was Windows' text colour when it was drawn
-        // a one pixel edge is blended with what is beside it, so a pixel counts as the colour when its strongest channel is much the strongest (the logo's own colours are its one blue and the orange of the craft's engine glow, never this red or this pure blue)
-        static bool IsRed(System.Windows.Media.Color c) => c.R >= 150 && c.G <= 70 && c.B <= 70;
-        static bool IsBlue(System.Windows.Media.Color c) => c.B >= 150 && c.R <= 70 && c.G <= 70;
-        using (Sgc.Shell.Contrast.Force(true))
-        {
-            PjAbout w = Moving(() => true);
-            w.Resources[SystemColors.WindowTextColorKey] = System.Windows.Media.Colors.Red;
+            // Windows' text colour changes (one contrast theme to another) and the logo is not drawn again: it has to be a reference to the colour
+            w.Resources[SystemColors.WindowTextColorKey] = theme;
             w.UpdateLayout();
-            List<System.Windows.Media.Color> start = EdgePixels(w);
-            Assert.True(start.Any(IsRed), "the edge is not the first theme's text colour: " + string.Join(" ", start));
-            w.Resources[SystemColors.WindowTextColorKey] = System.Windows.Media.Colors.Blue;
-            w.UpdateLayout();
-            List<System.Windows.Media.Color> edge = EdgePixels(w);
-            Assert.True(edge.Any(IsBlue), "the edge did not change to the second theme's text colour: " + string.Join(" ", edge));
-            Assert.DoesNotContain(edge, IsRed);
-            w.Close();
+            Assert.Equal(theme, ((System.Windows.Media.SolidColorBrush)parts[0].Stroke).Color);
+            Assert.Equal(theme, ((System.Windows.Media.SolidColorBrush)parts[1].Fill).Color);
         }
+        w.Close();
     });
 
     [Fact]

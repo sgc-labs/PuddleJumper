@@ -39,12 +39,12 @@ public sealed record TrayMenuItem(string Text, TrayCommand Command);
 
 /// <summary>
 /// What the tray icon shows for a summary: the tooltip (Windows cuts a tray tooltip at 127 characters), the level for
-/// the health dot, and a short menu. Only what the proxy can do now is in the menu, so every entry works.
+/// the health badge, and a short menu. Only what the proxy can do now is in the menu, so every entry works.
 /// </summary>
 /// <param name="Tooltip">The tooltip, at most 127 characters.</param>
-/// <param name="Level">The level for the health dot.</param>
+/// <param name="Level">The level for the health badge; null while still checking, when there is no badge (the paused ring would say paused).</param>
 /// <param name="Menu">The menu, top to bottom.</param>
-public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList<TrayMenuItem> Menu)
+public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyList<TrayMenuItem> Menu)
 {
     /// <summary>The most characters a tray tooltip may have.</summary>
     public const int MostTooltipCharacters = 127;
@@ -68,7 +68,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel Level, IReadOnlyList
         // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is. It is also the icon's name for a screen
         // reader, so every state's reads the same way: no state ends in a stop or an ellipsis ("Checking…" in the window is "Checking" here) (sgc-labs/Chappaai#312).
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
-        return new TrayModel(Fit(tooltip), summary.Level, menu);
+        return new TrayModel(Fit(tooltip), summary.IsLooking ? null : summary.Level, menu);
     }
 
     private static string Fit(string text) =>

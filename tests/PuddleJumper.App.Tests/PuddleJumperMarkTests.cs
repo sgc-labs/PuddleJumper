@@ -20,6 +20,13 @@ public sealed class PuddleJumperMarkTests
 {
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
 
+    // the mark as it is drawn outside high contrast, whatever the PC running the tests is set to (the setting is read when the mark is made)
+    private static PjMark InColour(bool still)
+    {
+        using IDisposable off = Sgc.Shell.Contrast.Force(false);
+        return PjMark.Create(still);
+    }
+
     private static XElement MarkSvg() => XDocument.Load(Repo.File("assets/logo-pj/mark.svg")).Root!;
 
     private static double Num(XElement e, string attribute) =>
@@ -34,12 +41,90 @@ public sealed class PuddleJumperMarkTests
     /// <summary>How far the mark's storyboard has run, from when it first began.</summary>
     internal static TimeSpan Now(PjMark m) => m.Story!.GetCurrentTime(m.Root) ?? TimeSpan.Zero;
 
+    /// <summary>The high contrast mark's two shapes: the ring, then the craft.</summary>
+    internal static Path[] OneColourParts(PjMark m)
+    {
+        var art = Assert.IsType<Canvas>(Assert.Single(m.Root.Children.Cast<UIElement>()));
+        return [.. art.Children.Cast<Path>()];
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void InHighContrastTheMarkIsTheRingAndTheCraftInOneColourAndStill(bool still) => Sta.Run(() =>
+    {
+        using IDisposable high = Sgc.Shell.Contrast.Force(true);
+        PjMark m = PjMark.Create(still);
+        Assert.True(m.IsStill);
+        Assert.Equal(PjMark.GridSize, m.Root.Width);
+        Assert.Equal(PjMark.GridSize, m.Root.Height);
+        Path[] parts = OneColourParts(m);
+        Assert.Equal(2, parts.Length);   // no tile, stars, surface or glow
+        Assert.Null(parts[0].Fill);
+        Assert.Null(parts[1].Stroke);
+
+        Border host = new() { Child = m.Root };
+        host.Resources["Brand.HeaderText"] = Brushes.Magenta;   // the only colour the two ask for
+        Assert.Same(Brushes.Magenta, parts[0].Stroke);
+        Assert.Same(Brushes.Magenta, parts[1].Fill);
+
+        // it fills the room the tile takes in the colour mark, in the middle of the grid
+        host.Measure(new Size(PjMark.GridSize, PjMark.GridSize));
+        host.Arrange(new Rect(0, 0, PjMark.GridSize, PjMark.GridSize));
+        host.UpdateLayout();
+        RenderTargetBitmap shot = new((int)PjMark.GridSize, (int)PjMark.GridSize, 96, 96, PixelFormats.Pbgra32);
+        shot.Render(host);
+        Rect drawn = Painted(shot);
+        Assert.InRange(Math.Max(drawn.Width, drawn.Height), 214, 232);
+        Assert.InRange(drawn.X + (drawn.Width / 2), 124, 132);
+        Assert.InRange(drawn.Y + (drawn.Height / 2), 124, 132);
+    });
+
+    /// <summary>The box round every pixel that has anything painted in it.</summary>
+    private static Rect Painted(RenderTargetBitmap shot)
+    {
+        int width = shot.PixelWidth, height = shot.PixelHeight;
+        byte[] pixels = new byte[width * height * 4];
+        shot.CopyPixels(pixels, width * 4, 0);
+        Rect box = Rect.Empty;
+        for (int i = 0; i < width * height; i++)
+        {
+            if (pixels[(i * 4) + 3] > 0) { box.Union(new Rect(i % width, i / width, 1, 1)); }
+        }
+        return box;
+    }
+
+    [Fact]
+    public void TheOneColourMarkIsMarkMonoSvgs() => Sta.Run(() =>
+    {
+        XElement svg = XDocument.Load(Repo.File("assets/logo-pj/mark-mono.svg")).Root!;
+        XElement ellipse = svg.Descendants(Svg + "ellipse").Single();
+        using IDisposable high = Sgc.Shell.Contrast.Force(true);
+        Path[] parts = OneColourParts(PjMark.Create(still: true));
+
+        var ring = Assert.IsType<EllipseGeometry>(parts[0].Data);
+        Assert.Equal((Num(ellipse, "cx"), Num(ellipse, "cy"), Num(ellipse, "rx"), Num(ellipse, "ry")), (ring.Center.X, ring.Center.Y, ring.RadiusX, ring.RadiusY));
+        Assert.Equal(Num(ellipse, "stroke-width"), parts[0].StrokeThickness);
+        var turn = Assert.IsType<RotateTransform>(parts[0].RenderTransform);
+        Assert.Equal((string)ellipse.Attribute("transform")!, string.Create(CultureInfo.InvariantCulture, $"rotate({turn.Angle} {turn.CenterX} {turn.CenterY})"));
+
+        // the wings and the fuselage, less the mask's canopy and cut lines, as the file has them
+        string[] body = [.. svg.Elements(Svg + "g").Descendants(Svg + "path").Select(p => (string)p.Attribute("d")!)];
+        string[] cuts = [.. svg.Descendants(Svg + "mask").Descendants(Svg + "path").Select(p => (string)p.Attribute("d")!)];
+        Assert.Equal([PjMark.ShipParts[1].Data, PjMark.ShipParts[3].Data], body);
+        Assert.Equal([PjMark.ShipParts[5].Data, PjMark.MonoCuts], cuts);
+        var ship = Assert.IsType<CombinedGeometry>(parts[1].Data);
+        Assert.Equal(GeometryCombineMode.Exclude, ship.GeometryCombineMode);
+        Assert.False(parts[1].Data.FillContains(new Point(23, 0)));    // inside the canopy: cut out
+        Assert.True(parts[1].Data.FillContains(new Point(-30, 0)));    // inside the fuselage
+    });
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public void BothHaveTheTileSkyRimSurfaceGlowRingAndCraft(bool still) => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still);
+        PjMark m = InColour(still);
         Assert.Equal(PjMark.GridSize, m.Root.Width);
         Assert.Equal(PjMark.GridSize, m.Root.Height);
         Assert.Equal(7, m.Root.Children.Count);                    // tile, sky, rim, surface, glow, ring, craft
@@ -51,7 +136,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheTileAndRimAreMarkSvgs() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         XElement[] rects = [.. MarkSvg().Elements(Svg + "rect")];
         XElement tile = rects[0];
         XElement rim = rects[1];
@@ -71,8 +156,8 @@ public sealed class PuddleJumperMarkTests
     [InlineData(Sgc.Shell.Design.BrandMode.HighContrast)]
     public void TheRimIsTheFamilysHeaderRimToken(Sgc.Shell.Design.BrandMode mode) => Sta.Run(() =>
     {
-        // the rim is the Brand.HeaderRim token wherever the mark is shown: mark.svg's own grey in light and dark, Windows' text colour in high contrast
-        PjMark m = PjMark.Create(still: true);
+        // the coloured mark's rim is the Brand.HeaderRim token in every set: mark.svg's own grey in light and dark, and Windows' text colour in high contrast until the one-colour mark is drawn in its place
+        PjMark m = InColour(still: true);
         Border scope = new() { Child = m.Root };
         Sgc.Shell.Design.BrandTheme.Use(scope, mode);
         var rimShape = (Rectangle)m.Root.Children[2];
@@ -92,7 +177,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheStillMarkIsMarkSvgWithNoStoryboardAndFiveStars() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         Assert.Null(m.Story);
         Assert.Null(m.Cycle);
         Assert.True(m.IsStill);
@@ -117,7 +202,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheRingIsMarkSvgsRingWithItsSurfaceTurned45Degrees() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         XElement[] ellipses = [.. MarkSvg().Elements(Svg + "ellipse")];
         XElement surface = ellipses.Single(e => e.Attribute("id") is null);
         XElement ring = ellipses.Single(e => (string?)e.Attribute("id") == "ring");
@@ -165,7 +250,7 @@ public sealed class PuddleJumperMarkTests
         Assert.Single(orange);
         Assert.Equal(PjMark.ShipParts[0].Data, (string)orange[0].Attribute("d")!);
         // in the drawing: the ring's stroke and the surface's fill are the blue (the surface at its 28%), and the only orange shape is the glow
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         var ringShape = (Path)m.Root.Children[5];
         var surfaceShape = (Path)m.Root.Children[3];
         Assert.IsNotType<LinearGradientBrush>(ringShape.Stroke);
@@ -184,7 +269,7 @@ public sealed class PuddleJumperMarkTests
     public void TheDrawnRingIsTheSameBlueAllRoundItsWall() => Sta.Run(() =>
     {
         // rendered, not only read from the brush: twelve points round the middle of the ring's wall are all #338CED (the ring was blue at one end and orange at the other)
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         m.Root.Measure(new Size(256, 256));
         m.Root.Arrange(new Rect(0, 0, 256, 256));
         m.Root.UpdateLayout();
@@ -208,7 +293,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheCraftIsMarkSvgsShipPartForPartClippedToTheFarSideOfTheRing() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         XElement far = MarkSvg().Descendants(Svg + "clipPath").Single(c => (string?)c.Attribute("id") == "pj-far");
         Assert.Equal(PjMark.FarSide, (string)far.Element(Svg + "path")!.Attribute("d")!);
         var hull = (Canvas)m.Root.Children[6];
@@ -247,7 +332,7 @@ public sealed class PuddleJumperMarkTests
     public void TheStillMarkLooksLikeTheAppIcon() => Sta.Run(() =>
     {
         // the same picture as the 256 pixel icon Edge drew from mark.svg: a few edge pixels differ by anti-aliasing, nothing else
-        PjMark m = PjMark.Create(still: true);
+        PjMark m = InColour(still: true);
         m.Root.Measure(new Size(256, 256));
         m.Root.Arrange(new Rect(0, 0, 256, 256));
         m.Root.UpdateLayout();
@@ -274,7 +359,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void MovingHasTenFlakesFallingBehindTheRingAndInsideTheTile() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         Assert.False(m.IsStill);
         Assert.Equal(10, m.Sky.Children.Count);
         Assert.NotNull(m.Story);
@@ -321,7 +406,7 @@ public sealed class PuddleJumperMarkTests
         // as cheap to draw as Chappa'ai's: the same 20 frames a second, and fewer things moving each frame. Chappa'ai's mark is another app's code, so what it
         // does is written here as numbers (Chappa'ai's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
         const int ChappaaiFrameRate = 20, ChappaaiThingsMoving = 35;
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         Assert.Equal(ChappaaiFrameRate, PjMark.FrameRate);
         Assert.Equal(20, Timeline.GetDesiredFrameRate(m.Story!));
         Assert.Equal(TimeSpan.FromSeconds(12), PjMark.CycleLength);
@@ -340,7 +425,7 @@ public sealed class PuddleJumperMarkTests
         Assert.True(perFrame < 0.5, perFrame.ToString(CultureInfo.InvariantCulture));
         double largest = perFrame * 2.25;                                                                // Windows' largest text size draws the banner's mark 2.25 times as large
         Assert.True(largest < 0.7, largest.ToString(CultureInfo.InvariantCulture));
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         (double At, double Value)[] x = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[0]);
         Assert.True(Math.Abs(x[2].Value - x[1].Value) / (x[2].At - x[1].At) > fastestFlake);             // the craft's glide, on average
     });
@@ -348,7 +433,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void EveryFlakeFallsFromAboveTheTileToBelowItAndBeginsWhereMarkSvgHasIt() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         TimelineCollection all = m.Story!.Children;
         for (int i = 0; i < 10; i++)
         {
@@ -377,7 +462,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void FlakesAreSnowColouredAndTheSkyIsUnderTheRingAndTheCraft() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         Assert.Equal(PjMark.Hex("#E6EAEE"), ((SolidColorBrush)((Ellipse)((Canvas)((Canvas)m.Sky.Children[0]).Children[0]).Children[0]).Fill).Color);
         Assert.All(PjMark.Flakes, f => Assert.InRange(f.SnowOpacity, 0.3, 0.9));
         Assert.True(m.Root.Children.IndexOf(m.Sky) < m.Root.Children.IndexOf(m.Glow));   // the sky is under the ring and the craft
@@ -386,7 +471,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheCraftRestsFor7SecondsGlidesOffInTheNextTwoSlidesOutAndRestsAgainEvery12() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         Assert.Equal(TimeSpan.FromSeconds(12), m.Cycle!.Duration.TimeSpan);
         Assert.Equal(RepeatBehavior.Forever, m.Cycle.RepeatBehavior);
         double k = Math.Sqrt(0.5);
@@ -413,7 +498,7 @@ public sealed class PuddleJumperMarkTests
     public void TheCraftIsHiddenAtBothEndsOfItsGlideAndWholeAtRest() => Sta.Run(() =>
     {
         // build-animated.ps1's claims, checked on the real clip: past the rim at +158, behind the ring's plane at -142, whole at rest
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         Geometry clip = ((Canvas)m.Root.Children[6]).Clip;
         Geometry hull = Ship();
         double Shown(double d)
@@ -450,7 +535,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheSurfaceBrightensOnlyWhileTheCraftComesThroughAndNeverMoreThanAThirdOfFull() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         (double At, double Value)[] glow = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[2]);
         Assert.Equal([0.0, 9.35, 9.8, 11.3, 12], glow.Select(f => f.At).ToArray());
         Assert.Equal([0.0, 0, 0.3, 0, 0], glow.Select(f => f.Value).ToArray());
@@ -463,7 +548,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void BeginsOnlyOnceShownAndStopsForGood() => Sta.Run(() =>
     {
-        PjMark m = PjMark.Create(still: false);
+        PjMark m = InColour(still: false);
         m.SetShown(false);
         Assert.False(m.IsMoving);                                  // never begun while hidden
         m.SetShown(true);

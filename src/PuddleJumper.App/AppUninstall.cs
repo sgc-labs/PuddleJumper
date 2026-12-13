@@ -127,9 +127,10 @@ internal static partial class AppUninstall
     internal static ProcessStartInfo SetupRemoval(string setupPath, string programData)
     {
         if (!IsCachedSetup(setupPath, programData)) { throw new ArgumentException("Not the setup program Windows keeps.", nameof(setupPath)); }
-        // Started with the person's own rights, never "runas": WiX's engine asks Windows' permission itself, for its own elevated part only, when the removal is
-        // applied, so the setup's window (a .NET Framework program) runs as the person and nothing the person's account sets (the variables in HKCU\Environment, a
-        // profiler among them) reaches a .NET program running as an administrator. A "no" to that question is told by the setup's own page, which a passive run
+        // Started with this copy's rights (the person's own, unless it could not start again without administrator rights and said so), never "runas":
+        // WiX's engine asks Windows' permission itself, for its own elevated part only, when the removal is applied, so in the normal case the setup's
+        // window (a .NET Framework program) runs as the person and nothing the person's account sets (the variables in HKCU\Environment, a profiler
+        // among them) reaches a .NET program running as an administrator. A "no" to that question is told by the setup's own page, which a passive run
         // keeps open (sgc-shared's SetupApplication); a start Windows itself refuses is Failed. "/passive" is the setup window's progress with nothing to
         // answer: the person has said yes to this app's question, so the setup's own "Remove Puddle Jumper?" is not asked again (the family's setup window goes
         // straight to its work). "/norestart": the setup never restarts the PC by itself. The app ends at once after starting this, so its own files are not held,

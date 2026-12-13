@@ -20,11 +20,12 @@ internal sealed class TrayHost : ITrayHost
     private readonly TrayParts _parts;
     private readonly TrayActions _actions;
     private readonly CancellationTokenSource _stop = new();
-    private Dictionary<SummaryLevel, System.Drawing.Icon> _icons = [];
+    private const int NoBadge = -1;   // the key of the icon drawn while still checking
+    private Dictionary<int, System.Drawing.Icon> _icons = [];
     private ProxyView? _view;
     private string _tooltip = string.Empty;
     private string _menuKey = string.Empty;
-    private SummaryLevel? _level;
+    private int? _drawn;
     private TrayLook _look;
     private readonly Func<DateTimeOffset> _now;
     private bool _asking;
@@ -51,7 +52,7 @@ internal sealed class TrayHost : ITrayHost
         _ = AskAsync();
     }
 
-    /// <summary>The kinds of icon drawn and kept so far (one per level seen, until the look changes).</summary>
+    /// <summary>The kinds of icon drawn and kept so far (one per badge seen, none included, until the look changes).</summary>
     internal int CachedIcons => _icons.Count;
 
     /// <summary>Says something in a notification next to the tray icon.</summary>
@@ -75,7 +76,7 @@ internal sealed class TrayHost : ITrayHost
         _look = now;
         System.Drawing.Icon[] old = [.. _icons.Values];
         _icons = [];
-        _level = null;   // draw the current one again, now, not at the next change of level
+        _drawn = null;   // draw the current one again, now, not at the next change of level
         if (_view is { } view) { Apply(view); }
         foreach (System.Drawing.Icon icon in old) { icon.Dispose(); }   // after the tray has the new one
     }
@@ -213,13 +214,14 @@ internal sealed class TrayHost : ITrayHost
                 _parts.Icon.SetToolTip(model.Tooltip);
                 _tooltip = model.Tooltip;
             }
-            if (model.Level != _level)
+            int badge = model.Level is { } level ? (int)level : NoBadge;
+            if (badge != _drawn)
             {
                 try
                 {
-                    if (!_icons.TryGetValue(model.Level, out System.Drawing.Icon? image)) { _icons[model.Level] = image = _parts.MakeIcon(model.Level, _look); }
+                    if (!_icons.TryGetValue(badge, out System.Drawing.Icon? image)) { _icons[badge] = image = _parts.MakeIcon(model.Level, _look); }
                     _parts.Icon.SetIcon(image);
-                    _level = model.Level;
+                    _drawn = badge;
                 }
                 catch (Exception)
                 {

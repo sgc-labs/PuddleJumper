@@ -136,7 +136,7 @@ public sealed partial class WindowLookTests
     {
         Dictionary<string, string> allowed = new(StringComparer.OrdinalIgnoreCase)
         {
-            ["PuddleJumperMark.cs"] = "the logo is a picture on its own dark tile, as any logo is (WCAG 1.4.3 and 1.4.11 exempt logotypes); it is the same in every theme by design",
+            ["PuddleJumperMark.cs"] = "the logo is a picture on its own dark tile, as any logo is (WCAG 1.4.3 and 1.4.11 exempt logotypes); it is the same in light and dark by design, and in high contrast it is the one-colour mark in Windows' text colour (PuddleJumperMarkTests)",
             ["TrayIconImage.cs"] = "the tray icon's pixel maps; it has its own high contrast palette (TrayLook), tested in PuddleJumperTrayIconTests",
             ["TrayIconPainter.cs"] = "as TrayIconImage.cs",
             ["TrayLook.cs"] = "as TrayIconImage.cs",

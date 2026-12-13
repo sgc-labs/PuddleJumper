@@ -67,7 +67,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="Read">Asks the proxy's status page.</param>
 /// <param name="Control">Starts, pauses or continues the proxy's service.</param>
 /// <param name="Look">What the icon has to be drawn for now.</param>
-/// <param name="MakeIcon">Draws the icon for a level.</param>
+/// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
 /// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
@@ -77,7 +77,7 @@ internal sealed record TrayParts(
     Func<CancellationToken, Task<SnowflakeReading?>> Read,
     Func<ControlAction, CancellationToken, Task<ControlResult>> Control,
     Func<TrayLook> Look,
-    Func<SummaryLevel, TrayLook, System.Drawing.Icon> MakeIcon,
+    Func<SummaryLevel?, TrayLook, System.Drawing.Icon> MakeIcon,
     TimeSpan Settle,
     Func<DateTimeOffset>? Now = null,
     Func<CancellationToken, Task<ControlResult>>? Probe = null)

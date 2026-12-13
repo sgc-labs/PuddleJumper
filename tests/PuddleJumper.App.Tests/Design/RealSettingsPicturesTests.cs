@@ -187,8 +187,16 @@ public sealed class RealSettingsPicturesTests
     public void TheRealSettingsWindowAtTheBiggestTextDraws() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
-        // the two busiest the window gets: an update while it was open, or sharing to update (never both: the stale strip takes the update's place, ShowSharingUpdate)
-        foreach (bool updatedWhileOpen in OpenOrNot)
+        // the busiest the window gets: an update while it was open, or sharing to update (never both: the stale strip takes the update's place, ShowSharingUpdate),
+        // each sharing line with its own button's words (#97); the longest of them is the one saved as a picture
+        (string Text, SharingProgramState State)[] sharing =
+        [
+            (SettingsWindow.SharingUpdateText, SharingProgramState.UpdateReady),
+            (SettingsWindow.SharingRepairText, SharingProgramState.NeedsRepair),
+            (SettingsWindow.SharingDifferentText, SharingProgramState.Different),
+        ];
+        (string Text, SharingProgramState State) longest = sharing.MaxBy(s => s.Text.Length);
+        foreach ((bool updatedWhileOpen, (string Text, SharingProgramState State) line) in sharing.Select(s => (false, s)).Prepend((true, longest)))
         {
             SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: true);
             w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy's second removal
@@ -202,8 +210,8 @@ public sealed class RealSettingsPicturesTests
             else
             {
                 w.AUpdate.Visibility = Visibility.Visible;
-                w.AUpdateText.Text = new[] { SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, SettingsWindow.SharingDifferentText }.MaxBy(t => t.Length);   // the longest it says
-                w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(SharingProgramState.Different);   // and the longer of its two button labels (#97)
+                w.AUpdateText.Text = line.Text;
+                w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(line.State);
                 strip = w.AUpdate;
             }
             w.UpdateLayout();
@@ -218,7 +226,7 @@ public sealed class RealSettingsPicturesTests
             Assert.True(apart, $"the strips overlap: {at} {problem} {save}");
             Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
             Assert.All(new FrameworkElement[] { strip, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
-            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-update-light.png"), Scenes.Backdrop(BrandMode.Light)); }
+            if ((updatedWhileOpen || line == longest) && Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-update-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }
     });

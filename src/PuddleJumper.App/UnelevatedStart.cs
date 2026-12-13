@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
-using System.ComponentModel;
 using System.IO;
-using System.Runtime.InteropServices;
-using System.Security.Principal;
 using System.Text;
+using Sgc.Core;
 
 namespace PuddleJumper.App;
 
@@ -56,14 +54,15 @@ internal interface IUnelevatedStarter
 /// <summary>
 /// Issue #73: the earlier MSI's last page had "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
 /// starting the installer elevated, or a deployment tool) started the program with the installer's own full token, measured in a VM
-/// (TokenElevationType 2, high integrity). The setup window now hands that start to the desktop's shell (sgc-shared's <c>ShellOpen</c>), but a
+/// (TokenElevationType 2, high integrity). The setup window now hands that start to the desktop's shell (sgc-shared's <c>UnelevatedShell</c>), but a
 /// copy can still be started elevated another way, from an elevated prompt or a tool that runs elevated. The window and the tray menu would then run with administrator rights they never need: the
 /// helper (<c>PuddleJumper.Elevated</c>) is the only part meant to have them. So, first thing at start (before the one-copy lock and any window), a
 /// program whose token is a full administrator token starts itself again through the desktop's shell, which gives the person's own token,
 /// and ends. When that cannot be done it carries on and says so once: <see cref="RestartFailedNote"/> when the restart failed, and
 /// <see cref="StillElevatedNote"/> when a copy that was already started again is still elevated. A token with no limited half (elevation type 1:
-/// UAC off, or the built-in Administrator) carries on and says nothing, because every program on that PC runs that way and the person can change
-/// nothing about it from here.
+/// UAC off, or the built-in Administrator) carries on and says nothing: that is how Windows runs that account, there is no normal-rights half of it to
+/// start again with, and the app never moves itself to another account. That includes a copy someone starts as the built-in Administrator while another
+/// account is signed in.
 /// </summary>
 internal static class UnelevatedStart
 {
@@ -169,93 +168,22 @@ internal static class UnelevatedStart
         return quoted.Append('\\', backslashes * 2).Append('"').ToString();
     }
 
-    /// <summary>The token of this process, or null when Windows would not say (never throws).</summary>
-    internal static TokenFacts? ReadToken()
-    {
-        try
-        {
-            using WindowsIdentity me = WindowsIdentity.GetCurrent();   // opened with query access, which is all the two questions need
-            if (!Query(me, TokenElevationType, out int type) || !Query(me, TokenElevation, out int elevated)) { return null; }
-            return new TokenFacts(type, elevated != 0);
-        }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or Win32Exception)
-        {
-            return null;
-        }
-    }
-
-    private const int TokenElevationType = 18, TokenElevation = 20;
-
-    private static bool Query(WindowsIdentity me, int information, out int value)
-    {
-        IntPtr buffer = Marshal.AllocHGlobal(sizeof(int));
-        try
-        {
-            if (!GetTokenInformation(me.AccessToken, information, buffer, sizeof(int), out _)) { value = 0; return false; }
-            value = Marshal.ReadInt32(buffer);
-            return true;
-        }
-        finally
-        {
-            Marshal.FreeHGlobal(buffer);
-        }
-    }
-
-    [DllImport("advapi32.dll", ExactSpelling = true, SetLastError = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool GetTokenInformation(Microsoft.Win32.SafeHandles.SafeAccessTokenHandle token, int information, IntPtr buffer, int length, out int needed);
+    /// <summary>The token of this process, or null when Windows would not say (never throws): the family's one reader, sgc-shared's <c>ProcessToken</c>.</summary>
+    internal static TokenFacts? ReadToken() =>
+        ProcessToken.OfThisProcess() is { } token ? new TokenFacts(token.ElevationType, token.Elevated) : null;
 }
 
 /// <summary>
-/// The real <see cref="IUnelevatedStarter"/>: asks the desktop's own Explorer to start the program, so it runs with Explorer's token (the person's,
-/// unelevated), the way Windows' documented route for it goes: the shell's windows give the desktop's view, the view's application is the shell's
-/// own <c>Shell.Application</c> (<c>IShellDispatch2</c>), and its <c>ShellExecute</c> is run by Explorer, not by this process. No password, no scheduled task
-/// and no token of this process is used.
+/// The real <see cref="IUnelevatedStarter"/>: the family's one starter, sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>, which asks the desktop's own
+/// Explorer to start the program, so it runs with Explorer's token (the person's, unelevated), never with this process's. It waits at most
+/// <c>UnelevatedShell.Wait</c>. A start already handed to Explorer that had not come back by then (<c>ShellStartOutcome.TimedOut</c>) counts as asked
+/// and not refused, so this copy ends: the new copy may still open, and an elevated copy that carried on beside it could be a second copy, which the one-copy
+/// lock, made with administrator rights, may not keep out. If it never opens, the person opens the app again from the Start
+/// menu, which starts it without administrator rights. A start never handed over (<c>NoAnswer</c>) is not done.
 /// </summary>
 internal sealed class DesktopShellStarter : IUnelevatedStarter
 {
-    private static readonly Guid ShellWindowsClass = new("9BA05972-F6A8-11CF-A442-00A0C90A8F39");
-    private const int DesktopLocation = 0;       // CSIDL_DESKTOP
-    private const int DesktopClass = 8;          // SWC_DESKTOP
-    private const int NeedDispatch = 1;          // SWFO_NEEDDISPATCH
-    private const int ShowNormal = 1;            // SW_SHOWNORMAL
-
     /// <inheritdoc />
-    public bool TryStart(string program, string arguments, string workingDirectory)
-    {
-        Type? windowsType = Type.GetTypeFromCLSID(ShellWindowsClass);
-        if (windowsType is null) { return false; }
-        object? windows = Activator.CreateInstance(windowsType);
-        if (windows is null) { return false; }
-        object? desktop = null, document = null, application = null;
-        try
-        {
-            object location = DesktopLocation, root = Type.Missing;
-            int window = 0;
-            desktop = ((dynamic)windows).FindWindowSW(ref location, ref root, DesktopClass, out window, NeedDispatch);
-            if (desktop is null) { return false; }   // Explorer has no desktop to ask
-            document = ((dynamic)desktop).Document;
-            if (document is null) { return false; }
-            application = ((dynamic)document).Application;
-            if (application is null) { return false; }
-            // Explorer, not this process, starts the new copy, so this process's right to bring a window to the front (it was started from the
-            // installer's Finish button) would not pass to it: hand that right to Explorer first, through the object's proxy. Its answer is not
-            // needed: without it the window still opens, only perhaps behind others.
-            _ = CoAllowSetForegroundWindow(application, IntPtr.Zero);
-            ((dynamic)application).ShellExecute(program, arguments, workingDirectory, "open", ShowNormal);
-            return true;
-        }
-        finally
-        {
-            foreach (object? com in new[] { application, document, desktop, windows })
-            {
-                if (com is not null && Marshal.IsComObject(com)) { _ = Marshal.ReleaseComObject(com); }
-            }
-        }
-    }
-
-    [DllImport("ole32.dll", ExactSpelling = true)]
-    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
-    private static extern int CoAllowSetForegroundWindow([MarshalAs(UnmanagedType.IUnknown)] object unknown, IntPtr reserved);
+    public bool TryStart(string program, string arguments, string workingDirectory) =>
+        UnelevatedShell.ThroughDesktop(program, arguments, workingDirectory).Outcome is ShellStartOutcome.Started or ShellStartOutcome.TimedOut;
 }

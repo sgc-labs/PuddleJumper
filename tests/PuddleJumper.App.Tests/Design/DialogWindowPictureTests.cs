@@ -52,6 +52,7 @@ public sealed class DialogWindowPictureTests
     public void TheRealSetupNoticeDrawsInEverySet(BrandMode mode) => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(mode);
+        using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);   // before the window is made: its mark is drawn in one colour there
         Draw(new SetupNoticeWindow(), mode, "real-setup-notice");
         SetupNoticeWindow open = new();
         open.AExact.IsExpanded = true;

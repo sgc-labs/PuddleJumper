@@ -20,7 +20,7 @@ Puddle Jumper helps people whose own internet is censored. This page says what i
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
 
-**Remove Puddle Jumper…** in Settings, or removing it from Windows' list of apps, removes all of this, the sign-in value included, except a file you saved yourself.
+**Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself. Removing it from Windows' list of apps does the same, except that it leaves sharing the Chappa'ai app set up (with its totals and logs), and sharing that could not be stopped within about a minute. A sign-in value is removed only for accounts signed in at the time.
 
 ## What its window and tray contact
 

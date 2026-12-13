@@ -34,7 +34,7 @@
                      taken from where it is. The family's notice card. -->
                 <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
-                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
+                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite" />
                         <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake"
                                 AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission." />
@@ -247,8 +247,8 @@
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <d:StateMark x:Name="AMark" Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,3,8,0" VerticalAlignment="Top" />
-                <shell:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" FontWeight="SemiBold" shell:TextScale.FontSize="14"
+                <d:StateMark x:Name="AMark" Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                <shell:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" shell:TextScale.FontSize="{DynamicResource Brand.Size.Body}"
                          Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}" BorderThickness="0" Background="Transparent" Padding="0"
                          AutomationProperties.LiveSetting="Assertive"
                          AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
@@ -256,7 +256,7 @@
             </Grid>
             <ContentControl x:Name="AStale" Style="{DynamicResource Brand.Style.Notice}" Margin="0,12,0,0" Visibility="Collapsed">
                 <shell:EdgeRow Gap="12">
-                    <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center"
+                    <TextBlock x:Name="AStaleText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
                                AutomationProperties.LiveSetting="Assertive" />
                     <Button x:Name="AOpenNew" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the new version"
                             AutomationProperties.HelpText="Opens the new version of Puddle Jumper that was installed, and closes this one." />

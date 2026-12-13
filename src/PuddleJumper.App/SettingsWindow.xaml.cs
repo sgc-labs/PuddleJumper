@@ -257,8 +257,11 @@ public partial class SettingsWindow : Window
         RealPc.Counts.Reached(RealPcSeam.Uninstall);
         UninstallStart result = UninstallStart.Failed;
         string programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        // the program ends only when the setup is really going; the person's words for the other results are said by the window
-        _ = App.EndWith(() => (result = AppUninstall.Start(plan, programData, Process.Start)) == UninstallStart.Started);
+        // the program ends only when the setup is really going; the person's words for the other results are said by the window. Windows' list of installed
+        // apps opens as the person signed in, even from a copy that kept administrator rights (AsThePerson); the setup is started as before, because its start
+        // is told by the process it gives, which a start through the desktop's shell does not
+        _ = App.EndWith(() => (result = AppUninstall.Start(plan, programData,
+            info => info.FileName == AppUninstall.InstalledAppsAddress ? AsThePerson.Start(info) : Process.Start(info))) == UninstallStart.Started);
         return result;
     };
 

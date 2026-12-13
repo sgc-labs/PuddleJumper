@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        Title="Puddle Jumper" Width="480" Height="580" MinWidth="380" MinHeight="400"
+        Title="Puddle Jumper" Width="480" Height="580" MinWidth="400" MinHeight="400"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True">
     <!-- The main window (issue 230, docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, the two figures, and everything that
@@ -42,7 +42,7 @@
                      while an update is ready or one was cut short. Said as it appears, but the keyboard is not taken from where it is. The family's notice card. -->
                 <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
-                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" FontWeight="SemiBold" VerticalAlignment="Center" TextWrapping="Wrap"
+                        <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
                         <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
                         <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake" Click="OnUpdateSharing" />

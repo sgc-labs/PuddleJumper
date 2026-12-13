@@ -29,7 +29,7 @@ public sealed class PjClaimsTests
         Assert.Contains("snow falls behind the ring", readme, StringComparison.Ordinal);
         Assert.Contains("every 12 seconds the craft glides off", readme, StringComparison.Ordinal);   // PuddleJumperMark.CycleLength
         Assert.Equal(TimeSpan.FromSeconds(12), PuddleJumper.App.PuddleJumperMark.CycleLength);
-        Assert.Contains("A beta is out for testing; 0.9.0 will follow.", readme, StringComparison.Ordinal);   // the status line says what is released (a beta, #66); the 0.9.0 commit changes it
+        Assert.Contains("Pre-release versions for testing are on the Releases page.", readme, StringComparison.Ordinal);   // the status line names no version, so it holds before and after a release (#66, #183)
     }
 
     [Fact]
@@ -229,6 +229,17 @@ public sealed class PjClaimsTests
         Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
         Assert.Contains("a test fails if one is named", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
         Assert.Contains("NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheNoticesTableCountsTheSameGoModulesAsTheListBelowIt()
+    {
+        // the list is made from the program's build information; the table's count is written by hand
+        string notices = Read("THIRD-PARTY-NOTICES.md");
+        string listed = System.Text.RegularExpressions.Regex.Match(notices, @"\): (\d+) Go modules and Go itself").Groups[1].Value;
+        string summed = System.Text.RegularExpressions.Regex.Match(notices, @"Snowflake proxy, Go and (\d+) Go modules").Groups[1].Value;
+        Assert.NotEqual(string.Empty, listed);
+        Assert.Equal(listed, summed);
     }
 
     [Fact]

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Security.AccessControl;
 using System.Text.RegularExpressions;
+using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
@@ -48,11 +49,9 @@ public static partial class ServiceSddl
     private static void RequireUser(string userSid)
     {
         ArgumentNullException.ThrowIfNull(userSid);
-        if (!UserSid().IsMatch(userSid)) { throw new ArgumentException($"Not a local or domain user account: '{userSid}'.", nameof(userSid)); }
+        // the elevated helper's own rule for an account, not a second one that could differ
+        if (!AppPeerRule.HasUserSidShape(userSid)) { throw new ArgumentException($"Not a local or domain user account: '{userSid}'.", nameof(userSid)); }
     }
-
-    [GeneratedRegex(@"^S-1-5-21(-[0-9]+){4}\z", RegexOptions.CultureInvariant)]
-    private static partial Regex UserSid();
 
     [GeneratedRegex(@"^(?<pre>(?:[OG]:[^:()]*?)*)D:(?<flags>[A-Z]*)(?<aces>(?:\([^()]*\))*)(?<rest>(?:S:.*)?)$", RegexOptions.CultureInvariant)]
     private static partial Regex ServiceDacl();

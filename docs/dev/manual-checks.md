@@ -75,7 +75,7 @@ Sharing is set up, and its service starts automatically after a delay (start typ
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|
-| First seconds | Tooltip "Puddle Jumper - Checking" (no full stop or ellipsis, as for every state), ring, menu has no Start and no Settings | "Checking…", "It will be a moment.", no button | design 11.7, 11.1; `TrayModel` | |
+| First seconds | Tooltip "Puddle Jumper - Checking" (no full stop or ellipsis, as for every state), no health badge on the icon, menu has no Start and no Settings | "Checking…", "It will be a moment.", no button | design 11.7, 11.1; `TrayModel` | |
 | Until 3 min, no answer yet | Tooltip still "Puddle Jumper - Checking" (it asks every 30 s) | Service stopped, within 5 min of the PC starting: "Starting soon", "Sharing starts by itself shortly.", with Start sharing (#159). Service stopped later than that: "Not running" with Start sharing at once, and Learn more says it may start by itself in a minute or two. Service starting: "Checking…", then "Sharing is not ready yet" with Start sharing once 15 s have passed since Puddle Jumper started (at its first look if it has run that long) | design 11.1 rows, 11.7; `ProxyStatus` | |
 | The service answers | Tooltip becomes the state's headline at the next ask (up to 30 s) | Within 5 s | design 11.1 | |
 | 3 min, still no answer | "Not running" and Start sharing in the menu at the next ask (up to about 3:30) | "Not running" | design 11.7; `SignInGrace` | |

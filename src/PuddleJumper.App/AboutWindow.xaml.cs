@@ -50,9 +50,9 @@ public partial class AboutWindow : Window
     private bool _markHigh;
 
     /// <summary>Builds the window.</summary>
-    public AboutWindow() : this(Process.Start, AppContext.BaseDirectory) { }
+    public AboutWindow() : this(AsThePerson.Start, AppContext.BaseDirectory) { }
 
-    /// <summary>Builds the window; <paramref name="start"/> opens a file or address (<see cref="Process.Start(ProcessStartInfo)"/> outside the tests) and <paramref name="programDir"/> is where LICENSE would be.</summary>
+    /// <summary>Builds the window; <paramref name="start"/> opens a file or address (<see cref="AsThePerson.Start"/>, never with administrator rights, outside the tests) and <paramref name="programDir"/> is where LICENSE would be.</summary>
     internal AboutWindow(Func<ProcessStartInfo, Process?> start, string programDir) : this(start, programDir, PuddleJumperMark.PrefersStill) { }
 
     /// <summary>Builds the window, asking <paramref name="prefersStill"/> whether the mark should be still (<see cref="PuddleJumperMark.PrefersStill"/> outside the tests).</summary>
@@ -131,7 +131,7 @@ public partial class AboutWindow : Window
         UpdateMotion();
     }
 
-    /// <summary>High contrast went on or off while the window is open: the title bar and the mark are drawn again, with or without the outline on its tile.</summary>
+    /// <summary>High contrast went on or off while the window is open: the title bar and the mark are drawn again, in one colour or in its own.</summary>
     private void RedrawMark()
     {
         if (!_watching || Contrast.IsHigh == _markHigh) { return; }   // not when nothing changed: a moving mark does not start its cycle again

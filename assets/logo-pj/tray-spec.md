@@ -4,7 +4,7 @@ The tray mark is the app icon without its tile or stars: a slanted ring (seen at
 
 Beside Chappa'ai and MALP the three never read alike at 16 px: Chappa'ai is two hollow round rings joined by a thin span; MALP is a solid blue wedge, an orange zigzag and a square probe; Puddle Jumper is one slanted blue oval and a small white winged craft with no line joining them.
 
-The bottom-right corner holds no mark pixel, so the health badge sits there without touching the ring or the craft. The badge's white disc covers no pixel of either part at any size: the drawings are made to stay clear of it.
+The bottom-right corner holds no mark pixel, so the health badge sits there without touching the ring or the craft. The badge's white disc covers no pixel of either part at any size: the drawings are made to stay clear of it. While the app is still checking it has no state to show, and the mark is drawn alone, with no badge.
 
 ## Colours
 

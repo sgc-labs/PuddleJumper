@@ -29,6 +29,7 @@ namespace PuddleJumper.App;
 /// leading edges and an orange engine glow: mark.svg's) glides off towards the top-right, under the tile's rim, and after a short
 /// pause the next slides out of the ring (its surface brightening as it comes through) and rests. The ring, the tile and the rim never move.
 /// Only transforms and opacities are animated, at 20 frames a second, and nothing at all while the mark is hidden.
+/// In Windows' high contrast the mark is assets\logo-pj\mark-mono.svg's instead: the ring and the craft in Windows' text colour, still.
 /// </remarks>
 public sealed class PuddleJumperMark
 {
@@ -120,17 +121,17 @@ public sealed class PuddleJumperMark
     /// <summary>True when Windows' animation effects are off, over Remote Desktop, or without hardware drawing: the mark is then still.</summary>
     public static bool PrefersStill() => MotionPreference.PrefersStill();
 
-    /// <summary>Builds the mark, moving or still.</summary>
+    /// <summary>Builds the mark, moving or still. In high contrast it is the one-colour mark, which is always still.</summary>
     public static PuddleJumperMark Create(bool still)
     {
+        if (Contrast.IsHigh) { return OneColour(); }
         Canvas root = NewCanvas();
         root.Children.Add(Tile(16, 16, 224, 224, 52, Brush("#1E2227")));
         Canvas sky = NewCanvas();   // the snow, clipped inside the tile's rim (and, moving, round the ring's surface), under the ring
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
-        // The rim is the family's Brand.HeaderRim token: the mark's own dark grey (#2B3037) in light and dark, and Windows' text colour in high contrast, where the
-        // dark tile would otherwise have no edge on the window's colour: one pixel at the About window's size (issue sgc-labs/Chappaai#197). A reference to the token,
-        // not the brush itself, so it follows Windows from one theme to another (and from one high contrast theme to the next) while the mark is on show.
+        // The rim is the family's Brand.HeaderRim token: the mark's own dark grey (#2B3037) in light and dark, and Windows' text colour should high contrast come on
+        // before a window has drawn its mark again, so the dark tile still has an edge (issue sgc-labs/Chappaai#197). A reference to the token, not the brush itself.
         rim.SetResourceReference(Shape.StrokeProperty, "Brand.HeaderRim");
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
@@ -226,6 +227,52 @@ public sealed class PuddleJumperMark
         return new PuddleJumperMark(root, sky, craft, glow, cycle, story);
     }
 
+    /// <summary>The cut lines behind each wing's leading edge in mark-mono.svg, in the ship's frame.</summary>
+    internal const string MonoCuts = "M-1 -10 L-23 -36 L-27 -36 L-5 -10 Z M-1 10 L-23 36 L-27 36 L-5 10 Z";
+
+    /// <summary>How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.</summary>
+    internal const double OneColourScale = 1.55;
+
+    /// <summary>
+    /// The mark for high contrast, assets\logo-pj\mark-mono.svg: a thin flat ring and the craft, its canopy and the line behind each leading
+    /// edge cut out; no tile, stars, surface or engine glow. Both are the family's Brand.HeaderText token (Windows' text colour there), by
+    /// reference, so they follow Windows from one contrast theme to the next while the mark is on show.
+    /// </summary>
+    private static PuddleJumperMark OneColour()
+    {
+        Path ring = new()
+        {
+            Data = Frozen(new EllipseGeometry(new Point(72.93, 161.07), 48, 13)),
+            RenderTransform = Frozen(new RotateTransform(45, 72.93, 161.07)),
+            StrokeThickness = 6,
+        };
+        ring.SetResourceReference(Shape.StrokeProperty, "Brand.HeaderText");
+
+        Path ship = new()
+        {
+            Data = Frozen(new CombinedGeometry(
+                GeometryCombineMode.Exclude,
+                Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(ShipParts[1].Data), Geo(ShipParts[3].Data))),   // the wings and the fuselage
+                Frozen(new CombinedGeometry(GeometryCombineMode.Union, Geo(ShipParts[5].Data), Geo(MonoCuts))))),          // the canopy and the cut lines
+            RenderTransform = Placed(),
+        };
+        ship.SetResourceReference(Shape.FillProperty, "Brand.HeaderText");
+
+        // the two together span 34.7 to 179 across and 55 to 199.3 down: their middle goes to the grid's middle
+        TransformGroup fill = new();
+        fill.Children.Add(new TranslateTransform(-106.85, -127.15));
+        fill.Children.Add(new ScaleTransform(OneColourScale, OneColourScale));
+        fill.Children.Add(new TranslateTransform(GridSize / 2, GridSize / 2));
+        Canvas art = NewCanvas();
+        art.RenderTransform = Frozen(fill);
+        art.Children.Add(ring);
+        art.Children.Add(ship);
+
+        Canvas root = NewCanvas();
+        root.Children.Add(art);
+        return new PuddleJumperMark(root, NewCanvas(), NewCanvas(), new Path(), null, null);   // no sky, gliding craft or glow: nothing moves
+    }
+
     /// <summary>
     /// Shows or hides the moving mark: it moves only while it is on screen. Shown, the storyboard begins, where it was stopped if it
     /// ran before; hidden, it is stopped and released. Not paused: WPF keeps working every frame for a paused storyboard (issue
@@ -313,13 +360,18 @@ public sealed class PuddleJumperMark
     private static Canvas Hull()
     {
         Canvas c = NewCanvas();
+        c.RenderTransform = Placed();
+        foreach ((string data, string colour) in ShipParts) { c.Children.Add(new Path { Data = Geo(data), Fill = Brush(colour) }); }
+        return c;
+    }
+
+    /// <summary>The ship's frame on the grid: turned -45 degrees and set at (139.4, 94.6).</summary>
+    private static TransformGroup Placed()
+    {
         TransformGroup place = new();
         place.Children.Add(new RotateTransform(-45));
         place.Children.Add(new TranslateTransform(139.4, 94.6));
-        place.Freeze();
-        c.RenderTransform = place;
-        foreach ((string data, string colour) in ShipParts) { c.Children.Add(new Path { Data = Geo(data), Fill = Brush(colour) }); }
-        return c;
+        return Frozen(place);
     }
 
     private static Geometry Geo(string data) => Frozen(Geometry.Parse(data));

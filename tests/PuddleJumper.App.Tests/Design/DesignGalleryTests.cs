@@ -23,6 +23,7 @@ public sealed class DesignGalleryTests
     [MemberData(nameof(Modes))]
     public void EveryComponentDraws(BrandMode mode) => Sta.Run(() =>
     {
+        using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);   // the mark is drawn in one colour there, as in the app
         foreach (double scale in Scenes.Scales)
         {
             System.Windows.Media.Imaging.BitmapSource picture = Scenes.Picture(Scenes.Host(mode, new ComponentsSheet()), mode, scale: scale);

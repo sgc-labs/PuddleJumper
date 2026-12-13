@@ -89,7 +89,7 @@ internal static class RefusalFixes
     }
 
     /// <summary>What the fix's button does, in the real app (the installed copy replaces this one; the download page opens in the browser).</summary>
-    internal static void Apply(ElevatedFix fix) => Apply(fix, App.HandOver, Process.Start);
+    internal static void Apply(ElevatedFix fix) => Apply(fix, App.HandOver, AsThePerson.Start);
 
     /// <summary>What the fix's button does; <paramref name="handOver"/> starts the installed copy and ends this one, <paramref name="start"/> opens an address.</summary>
     internal static void Apply(ElevatedFix fix, Func<string, bool> handOver, Func<ProcessStartInfo, Process?> start)
@@ -106,16 +106,13 @@ internal static class RefusalFixes
         catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no browser to open it in: the page's address is on the About window */ }
     }
 
-    /// <summary>Starts the installed copy as the person (never with administrator rights), by its full path, in its own folder.</summary>
-    internal static bool StartInstalledCopy(string app)
-    {
-        try
-        {
-            using Process? started = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(app) ?? string.Empty });
-            return started is not null;
-        }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException or ArgumentException) { return false; }
-    }
+    /// <summary>
+    /// Starts the installed copy as the person (never with administrator rights, even from a copy that kept them: sgc-shared's <c>UnelevatedShell</c>), by its
+    /// full path, in its own folder. A start handed to the desktop's shell with no answer yet counts as started, as the restart at start counts it
+    /// (<see cref="DesktopShellStarter"/>): the installed copy may still open.
+    /// </summary>
+    internal static bool StartInstalledCopy(string app) =>
+        Sgc.Core.UnelevatedShell.Open(app).Outcome is Sgc.Core.ShellStartOutcome.Started or Sgc.Core.ShellStartOutcome.TimedOut;
 
     /// <summary>
     /// Does <paramref name="then"/> once the progress window a run left on screen (saying how it ended) is closed, or at once when there is none. The window it belongs

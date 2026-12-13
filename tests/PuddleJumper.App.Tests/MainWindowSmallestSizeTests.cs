@@ -262,6 +262,27 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     [MemberData(nameof(Sizes))]
     public void AtItsSmallestWithTheUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
 
+    /// <summary>At ordinary text the band is one row even at the window's smallest width: the name, then the two links beside it. At bigger text it may wrap (above).</summary>
+    [Theory]
+    [InlineData(Looks.Theme.Light)]
+    [InlineData(Looks.Theme.Dark)]
+    public void AtItsSmallestAtOrdinaryTextTheBandIsOneRow(Looks.Theme theme) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(100);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        PjMain w = Busiest(warning: false);
+        ShowAtItsSmallest(w, theme);
+        TextBlock name = Visuals(w.AHeader).OfType<TextBlock>().Single(t => t.IsVisible && t.Text == PjMain.AppName);
+        Rect n = Box(name, w);
+        Rect settings = Box(w.ASettings, w);
+        Rect about = Box(w.AAbout, w);
+        double middle = n.Top + (n.Height / 2);
+        Assert.True(middle > settings.Top && middle < settings.Bottom && middle > about.Top && middle < about.Bottom, $"the band wraps at {w.ActualWidth:0} wide: the name {n}, Settings {settings}, About {about}");
+        Assert.True(n.Right <= settings.Left + 0.5, $"the name ({n}) is not to the left of the links ({settings})");
+        w.Close();
+    });
+
     [Fact]
     public void ThePicturesAtItsSmallestAt225PercentAndAt100PercentInTheThreeSetsAreDrawn() => Sta.Run(() =>
     {
@@ -270,6 +291,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
         (string Name, int Percent, BrandMode Mode)[] scenes =
         [
+            ("225-light", 225, BrandMode.Light),
             ("225-dark", 225, BrandMode.Dark),
             ("225-high-contrast", 225, BrandMode.HighContrast),
             ("100-light", 100, BrandMode.Light),

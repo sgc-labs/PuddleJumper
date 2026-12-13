@@ -134,7 +134,7 @@ public partial class MainWindow : Window
         SystemParameters.StaticPropertyChanged += _look;   // high contrast switched on or off while it is open: the title bar and the mark follow at once
     }
 
-    /// <summary>Draws what Windows' high contrast changes again (it was switched on or off): the title bar, and the mark's rim.</summary>
+    /// <summary>Draws what Windows' high contrast changes again (it was switched on or off): the title bar, and the mark.</summary>
     internal void RefreshLook()
     {
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // high contrast gets Windows' own title bar, and the brand's title bar comes back with it
