@@ -18,13 +18,13 @@ Nobody browses from your internet address: what passes through goes only to the 
 2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 
-On Windows 10, install the latest Windows updates first. Without them Puddle Jumper can't start, so the installer says so and stops (#92).
+On Windows 10, install the latest Windows updates first. Without them the installer says so and stops (#92).
 
 If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 
 ### Remove it
 
-Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up, not sharing the Chappa'ai app set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
 
 ### If you have the 0.8.0 beta
 
@@ -43,6 +43,7 @@ Install 0.9.0 over it. It replaces the beta, and sharing and your settings are k
 - It has been tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines, where it was installed, set up and restarted (#16, #93).
 - Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
 - The speed limit is not available on Windows Home (#93).
+- It can't make changes from a Microsoft Entra work or school account. Sign in to a local or Microsoft account.
 - Antivirus programs may wrongly flag it (#3). Before restoring a file, check its SHA-256 (see Check the download).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
@@ -183,6 +184,7 @@ GPL-3.0-or-later. The source, the licence and the notices for the other software
 | Pause and a lower people limit move the people being helped to another volunteer (#126); a higher limit waits until nobody is connected; 3 minutes at least; pause not kept across restarts | `host.go`: `restartGap`, `reload`, `checkLimit`, `reconcile`, `stopRun`, `runEvent` (#51) |
 | Speed limit is a Windows policy; not measured | `WindowsSpeedLimits.cs`; #38 last comments |
 | The speed limit is not available on Windows Home | `WindowsEdition.IsHome` (an EditionID starting with `Core`), `RealPc.HomeEdition`, `SettingsWindow.SpeedHomeText` and `ReadFormQuietly` (Save sends no rateMbit on Home); set-up sends no rateMbit at all (`MainWindow.SetupArguments`); seen on 7 Dec 2026 in a Windows 11 Home 26300 virtual machine: the same kind of limit, 8 megabits a second for a test copy of curl matched by its full path, was kept in the local policy store but let 40 MB through at 1 814 megabits a second, and the active store stayed empty; Windows 11 Enterprise held it to 7.9 (#93) |
+| It can't make changes from a Microsoft Entra work or school account; sign in to a local or Microsoft account | `ElevatedLauncher.UnsupportedAccount` and `ElevatedPeers.HasUserSidShape` (only an account whose SID begins `S-1-5-21`), in `lib\sgc-shared\src\Sgc.Core`; `docs\for-it-departments.md`. By the code only: a Microsoft Entra sign-in has not been tried |
 | One proxy per PC, named for SGC Labs | `SnowflakeProxy.cs:17,43`; `SnowflakeSetup.cs:37`; `SnowflakeSetup.CheckBesideThisPc` (refuses another proxy) |
 | Sharing outlives the app | `README.md:16-17`; `PjShell.ClosedToTrayNote` |
 | Licence and source | `LICENSE`; `AboutWindow` (`LicenceOnline`, `SourceOnline`, `NoticesOnline`); `THIRD-PARTY-NOTICES.md` |
