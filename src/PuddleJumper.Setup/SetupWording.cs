@@ -60,9 +60,9 @@ internal static class SetupWording
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["Sharing carries on as it is set up, with the same settings and totals."], primary: "Update"),
         Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
-        // the removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval, onlyPuddleJumpers): sharing the Chappa'ai app set up stays
+        // the removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval, onlyPuddleJumpers): sharing the Chappa'ai app set up stays. The page does not say so (#182): a person the app sent to Windows' list has just had all sharing removed, so the line misled them. Someone who opens the list on their own still keeps the Chappa'ai app's sharing; the app's README and the long release notes say so
         Remove = Page("Remove Puddle Jumper?", "The sharing it set up goes too.",
-            more: ["Anyone using it is moved to another volunteer. Sharing the Chappa'ai app set up is left as it is. You can install Puddle Jumper again later."], primary: "Remove"),
+            more: ["Anyone using it is moved to another volunteer. You can install Puddle Jumper again later."], primary: "Remove"),
         Working = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying Puddle Jumper's files"),

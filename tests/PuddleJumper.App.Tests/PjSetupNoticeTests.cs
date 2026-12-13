@@ -23,7 +23,7 @@ public sealed class PjSetupNoticeTests
         "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
         "press Pause sharing", "press Remove Puddle Jumper",
-        "Sites see a Tor address, not yours.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
+        "Sites they visit see a Tor address, not yours.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
     ];
 
     /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
@@ -131,7 +131,7 @@ public sealed class PjSetupNoticeTests
         Assert.DoesNotContain(sent.Keys, key => key.Contains("rate", StringComparison.OrdinalIgnoreCase) || key.Contains("speed", StringComparison.OrdinalIgnoreCase));   // and no speed limit
         // each of the lines is a short form of a sentence in the account, so none says anything the account does not
         Assert.Contains("network address", SharingNotice.Address, StringComparison.Ordinal);
-        Assert.Contains("does not show it to you", SharingNotice.Data, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper does not show it.", SharingNotice.Data, StringComparison.Ordinal);
         Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Pause sharing", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Remove Puddle Jumper", SetupNotice.StartsWithWindows, StringComparison.Ordinal);

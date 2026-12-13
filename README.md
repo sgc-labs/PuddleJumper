@@ -6,8 +6,7 @@
 </h1>
 
 **Lend a little of your PC's internet to people whose own is censored.** Puddle Jumper is a Windows app for Snowflake, the
-Tor Project's volunteer network: while it is running, people in countries that block the open internet can connect to the Tor
-network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
+Tor Project's volunteer network: people in countries that block the open internet can connect to the Tor network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
 **Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper does not show it to you. They cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's).
 

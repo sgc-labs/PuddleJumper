@@ -10,19 +10,19 @@ namespace PuddleJumper.App;
 /// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
 /// and checks the network, and its Snowflake server, and two STUN servers (Google's and BlackBerry's) all learn it; and the visitors' data
 /// goes through the PC to the Tor Project's Snowflake server only (the proxy host allows no other destination). From there it goes on through Tor, so the sites people visit see the address of
-/// a Tor exit relay, not this PC's ("Sites see a Tor address, not yours", #171; the Tor Project's "Types of relays": sites "will see the IP address of the exit relay"). What Tor is follows the
+/// a Tor exit relay, not this PC's ("Sites they visit see a Tor address, not yours", #171, #182; the Tor Project's "Types of relays": sites "will see the IP address of the exit relay"). What Tor is follows the
 /// Tor Project's own "What is Tor?": a network of relays run by volunteers that keeps the sites people visit from learning where they are.
 /// </summary>
 internal static class SharingNotice
 {
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
-    internal const string What = "Puddle Jumper lets you help people in countries that block the open internet. While it is running, they can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
+    internal const string What = "Puddle Jumper lets you help people in countries that block the open internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
     /// <summary>Who sees the PC's address.</summary>
     internal const string Address = "People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
-    internal const string Data = "What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it to you. Sites see a Tor address, not yours.";
+    internal const string Data = "What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it. Sites they visit see a Tor address, not yours.";
 
     /// <summary>What the About window says: both facts.</summary>
     internal const string Both = Address + " " + Data;
@@ -167,7 +167,7 @@ internal static class SetupNotice
     /// </summary>
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [
-        new("Some of your internet connection.", "What the people you help send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is their data, and Puddle Jumper does not show it to you. Sites see a Tor address, not yours."),
+        new("Some of your internet connection.", "What the people you help send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is their data, and Puddle Jumper does not show it to you. Sites they visit see a Tor address, not yours."),
         new("This PC's network address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
         new("Nothing else.", "None of your files, and nothing about you or what you do on this PC."),
     ];
