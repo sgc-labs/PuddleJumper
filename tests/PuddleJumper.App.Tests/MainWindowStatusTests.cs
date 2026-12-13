@@ -287,6 +287,9 @@ public sealed class MainWindowStatusTests
         data.Add(ElevatedLauncher.NotProtectedButInstalled, true);
         data.Add(ElevatedLauncher.NeedsAdministrator, true);
         data.Add(ElevatedLauncher.AdministratorProtection, true);   // #5
+        data.Add(ElevatedLauncher.UnsupportedAccount, true);        // refused before Windows asks
+        data.Add(ElevatedLauncher.RefusedAfterApproval, true);      // the helper ended before it was asked anything
+        data.Add(ElevatedLauncher.DidNotStart, true);
         data.Add(ElevatedLauncher.NoAnswer, true);
         data.Add(ElevatedLauncher.NotTheHelper, true);
         data.Add(ElevatedLauncher.LostTouch, false);

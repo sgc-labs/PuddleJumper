@@ -375,6 +375,9 @@ public sealed partial class SettingsWindowTests
         { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try again." },
         { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try again." },
         { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // #5: no prompt, nothing to try
+        { ElevatedLauncher.UnsupportedAccount, true, ElevatedWhy.None, "Nothing was changed. Sign in to a local or Microsoft account." },   // refused before Windows asks
+        { ElevatedLauncher.RefusedAfterApproval, true, ElevatedWhy.None, "Nothing was changed. The app could not make this change." },        // the same account would be refused again: no "try again"
+        { ElevatedLauncher.DidNotStart, true, ElevatedWhy.None, "Nothing was changed. Try again." },
         { ElevatedReasons.Say(ElevatedWhy.Busy), true, ElevatedWhy.Busy, "Nothing was changed. Wait for the other change, then try again." },
         { ElevatedReasons.Say(ElevatedWhy.FolderNotSafe), true, ElevatedWhy.FolderNotSafe, "Nothing was changed. Ask whoever looks after this PC to check the folder." },
         { ElevatedLauncher.NotTheHelper, true, ElevatedWhy.None, ElevatedLauncher.NotTheHelper },   // never shortened: another program answered

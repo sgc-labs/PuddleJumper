@@ -237,12 +237,54 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
+    /// <summary>
+    /// A job Windows can finish only when the PC restarts (exit code 3010) is not done yet: its page asks for the restart, never says the job is done, and has only Close,
+    /// as the setup never restarts the PC itself (sgc-labs/sgc-shared#94). An install, update or repair says what comes after the restart.
+    /// </summary>
+    [Theory]
+    [InlineData(SetupJob.Install, "installation", "Then open Puddle Jumper.")]
+    [InlineData(SetupJob.Update, "update", "Then open Puddle Jumper.")]
+    [InlineData(SetupJob.Repair, "repair", "Then open Puddle Jumper.")]
+    [InlineData(SetupJob.Remove, "removal", "")]
+    public void AJobThatNeedsARestartToFinishAsksForItAndNeverSaysItIsDone(SetupJob job, string noun, string line)
+    {
+        SetupScreen s = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, installFolder: @"C:\Program Files\PuddleJumper", restartRequired: true);
+        Assert.Equal($"Restart this PC to finish the {noun}", s.Page.Headline);
+        Assert.Equal(line, s.Page.Line);
+        Assert.Empty(s.Page.Facts);
+        Assert.Empty(s.Page.LearnMore);
+        Assert.Equal(string.Empty, s.Page.Primary);
+        Assert.Equal(SetupButton.Close, s.Primary);
+        Assert.Equal(SetupButton.None, s.Secondary);
+        Assert.Equal(SetupButton.None, s.Danger);
+        Assert.Equal(Sgc.Core.SummaryLevel.Paused, s.Level);
+    }
+
+    [Theory]
+    [InlineData(SetupJob.Install, 14)]
+    [InlineData(SetupJob.Update, 14)]
+    [InlineData(SetupJob.Repair, 14)]
+    [InlineData(SetupJob.Remove, 10)]
+    public void AJobThatNeedsARestartToFinishKeepsToItsBudgetOfWordsOnShow(SetupJob job, int budget) => Sta.Run(() =>
+    {
+        SetupWindow w = new(PjSetup.SetupWording.Facts);
+        try
+        {
+            w.Present(SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, installFolder: @"C:\Program Files\PuddleJumper", restartRequired: true));
+            Looks.ShowOutOfSight(w);
+            Looks.Settle(w);
+            int shown = Design.WordBudgetTests.Words((FrameworkElement)w.Content);
+            Assert.True(shown <= budget, $"{job}: {shown} words on show, budget {budget}");
+        }
+        finally { w.MayClose = true; w.Close(); }
+    });
+
     [Fact]
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
-        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
+        List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus, W.GoHelp];
         foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowsTooOld, W.WindowFailed, W.FrameworkNeeded }
-            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values))
+            .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values).Concat(W.RestartNeeded.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);
             Assert.True(p.Line.Length == 0 || p.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length <= 8, $"\"{p.Line}\": a line is eight words or fewer (DESIGN_SYSTEM.md section 11)");

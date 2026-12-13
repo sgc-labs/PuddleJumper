@@ -77,6 +77,15 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },
+        // Windows replaces or removes some of the files only when the PC restarts (exit code 3010): the job is not done until then, the page has only Close,
+        // and the setup never restarts the PC itself (sgc-labs/sgc-shared#94)
+        RestartNeeded = new Dictionary<SetupJob, SetupPage>
+        {
+            [SetupJob.Install] = Page("Restart this PC to finish the installation", "Then open Puddle Jumper."),
+            [SetupJob.Update] = Page("Restart this PC to finish the update", "Then open Puddle Jumper."),
+            [SetupJob.Repair] = Page("Restart this PC to finish the repair", "Then open Puddle Jumper."),
+            [SetupJob.Remove] = Page("Restart this PC to finish the removal"),
+        },
         Failed = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Retry]),
@@ -123,6 +132,8 @@ internal static class SetupWording
         CloseButton = "Close",
         RemoveButton = "Remove Puddle Jumper…",
         LearnMoreButton = "Learn more",
+        // every job is for the whole PC (installer\Package.wxs, perMachine), so Windows asks its permission when the button is pressed, unless the setup already has it
+        GoHelp = "Windows may ask for your permission next.",
         CheckingStatus = "Checking…",
         // under a finished install, update or repair: the folder the MSI put the app in (installer\Package.wxs, Program Files), filled in by the shared window (#160)
         InstalledIn = "Installed in {folder}",
