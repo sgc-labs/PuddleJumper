@@ -250,6 +250,35 @@ func TestHostGeoIPUsesTheCompactListsAndKeepsItsRules(t *testing.T) {
 	}
 }
 
+// Lists that cannot be read when one run starts are read again when the next one starts:
+// a failed load does not settle the two names (a list being replaced, say).
+func TestHostGeoIPTriesAgainAfterAFailedLoad(t *testing.T) {
+	dir := t.TempDir()
+	h := &Host{confPath: filepath.Join(dir, "snowflake.conf"), cfg: Config{GeoIP: "geoip", GeoIPv6: "geoip6"}}
+	if h.geoIP() != nil {
+		t.Fatal("lists that are not there loaded")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "geoip"), []byte("3221225984,3221226239,AU\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if h.geoIP() != nil {
+		t.Fatal("one list of two loaded")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "geoip6"), []byte("2001:db8::,2001:db8::ffff,AU\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	g := h.geoIP()
+	if g == nil {
+		t.Fatal("the lists were not read again once they could be")
+	}
+	if c, found := g.GetCountryByAddr(net.ParseIP("192.0.2.4")); !found || c != "AU" {
+		t.Errorf("192.0.2.4: %q %v", c, found)
+	}
+	if h.geoIP() != g {
+		t.Error("lists read once were read again")
+	}
+}
+
 // Measurement for issue sgc-labs/Chappaai#227, not a check: CHAPPAAI_GEO_MEASURE=old|new|tuned go test -run
 // TestMeasureGeoMemory -v. It reads the two real lists the way each reader does and prints the
 // live heap (after a collection) and what the program holds from the system.

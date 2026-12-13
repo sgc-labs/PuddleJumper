@@ -17,9 +17,13 @@ import (
 )
 
 // The data cap and the day and month totals. The library reports traffic only as
-// EventOnProxyStats every SummaryInterval (KB in and out, rounded down, and the connections
-// that ended in that window); the host adds those up here and keeps them in state.json, so
-// they survive restarts and hold while Chappa'ai is closed.
+// EventOnProxyStats every SummaryInterval (KB to and from the people helped, rounded down,
+// and the connections that ended in that window). The host adds the bridge's side to each
+// report (bridgecount.go), so in and out are what this PC received and sent, both sides
+// together, and adds them up here in bytes (AddBytes), keeping them in state.json in KB, so
+// they survive restarts and hold while the app is closed. Bytes are turned into KB rounded
+// up, and what rounding up counted early is taken off the next report's bytes (carryIn,
+// carryOut), so the totals are never less than the bytes counted, and over by under 1 KB.
 //
 // Periods are in local time: a month starts at local midnight on CapDay, a day at local
 // midnight. The period and the day only ever move forward: totals are reset when the clock
@@ -168,6 +172,11 @@ type Ledger struct {
 	// so Shown's day and period counts never fall while the day and period stay the same.
 	// Never saved.
 	pending int64
+	// carryIn, carryOut: bytes already counted in the totals by rounding up to whole KB, 0
+	// down to -999, taken off the next AddBytes (see the top of this file). Never saved, and
+	// dropped when the day or the period starts again, so a new one never counts less than it
+	// carried.
+	carryIn, carryOut int64
 }
 
 // Ended counts n connections that ended (or, negative, takes back a run's leftover when it
@@ -248,17 +257,45 @@ func (l *Ledger) roll(now time.Time) {
 	if cur := PeriodStart(now, l.t.CapDay).Unix(); cur > l.t.PeriodStart {
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
+		l.carryIn, l.carryOut = 0, 0
 		l.dirty = true
 	}
 	// YYYY-MM-DD strings compare in date order
 	if day := now.Format("2006-01-02"); day > l.t.Day {
 		l.t.DayInKB, l.t.DayOutKB, l.t.DayConn = 0, 0, 0
 		l.t.Day = day
+		l.carryIn, l.carryOut = 0, 0
 		l.dirty = true
 	}
 }
 
-// Add counts one stats report.
+// AddBytes counts one stats report given in bytes: what this PC received and sent
+// (relayTraffic), and the connections that ended. The bytes become whole KB rounded up,
+// with what that counted early carried to the next report (see the top of this file).
+func (l *Ledger) AddBytes(now time.Time, inBytes, outBytes, conns int64) {
+	if inBytes < 0 || outBytes < 0 || conns < 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.roll(now)
+	l.add(roundUpKB(&l.carryIn, inBytes), roundUpKB(&l.carryOut, outBytes), conns)
+}
+
+// roundUpKB takes carry (0 down to -999) off n bytes and returns the KB that leaves, rounded
+// up; carry becomes what the rounding counted early.
+func roundUpKB(carry *int64, n int64) int64 {
+	left := n + *carry
+	if left <= 0 {
+		*carry = left
+		return 0
+	}
+	kb := (left + 999) / 1000
+	*carry = left - kb*1000
+	return kb
+}
+
+// Add counts traffic already in KB (the tests; the host uses AddBytes).
 func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 	if inKB < 0 || outKB < 0 || conns < 0 {
 		return
@@ -266,6 +303,11 @@ func (l *Ledger) Add(now time.Time, inKB, outKB, conns int64) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	l.roll(now)
+	l.add(inKB, outKB, conns)
+}
+
+// add counts KB and connections into the day and the period. Caller holds mu and has rolled.
+func (l *Ledger) add(inKB, outKB, conns int64) {
 	l.t.MonthInKB += inKB
 	l.t.MonthOutKB += outKB
 	l.t.MonthConn += conns

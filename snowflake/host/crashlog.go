@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"runtime/debug"
+	"strconv"
 
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 )
@@ -25,7 +27,11 @@ import (
 // is ending. So the host scrubs crash.log and crash.log.1 when it starts, with the same
 // scrubber as its log (safelog.Scrub), before it sends crash output there and before
 // any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
-// disk: Chappa'ai reads crash.log only while the host is running (UPSTREAM.txt).
+// disk, so the two files are not readable as the rest of the data folder is: each is made
+// with its own access list (crashacl_windows.go) that only Administrators, SYSTEM and the
+// service can open. Nothing in Puddle Jumper reads them; the app's log clean-up deletes them
+// through its elevated helper. A file left from before, with the folder's list, is rewritten
+// with the private list when it is scrubbed, or deleted and made again.
 //
 // The runtime writes only the crashing goroutine by default (GOTRACEBACK=single), a few KB.
 // The file is capped when the host starts: past maxCrashLogSize it becomes crash.log.1,
@@ -67,7 +73,16 @@ func openCrashLog(path string) error {
 			}
 		}
 	}
-	f, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
+	// a file that is there with another list (emptied when it could not be scrubbed) is
+	// deleted, so the one crash output goes to is made private
+	if private, err := isPrivate(path); err == nil && !private {
+		if err := os.Remove(path); err != nil {
+			return errors.Join(scrubErr, err)
+		}
+	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return errors.Join(scrubErr, err)
+	}
+	f, err := openPrivate(path)
 	if err != nil {
 		return errors.Join(scrubErr, err)
 	}
@@ -78,8 +93,8 @@ func openCrashLog(path string) error {
 
 // scrubCrashLog replaces the addresses in the crash log at path with [scrubbed], through a
 // temporary file and a rename, and keeps only its last maxCrashScrub bytes. A missing file
-// is fine, and a short clean one is left as it is. If the scrubbed text cannot be written,
-// the file is emptied rather than left raw.
+// is fine, and a short clean one with the private list is left as it is. If the scrubbed
+// text cannot be written, the file is emptied rather than left raw.
 func scrubCrashLog(path string) error {
 	data, cut, err := readTail(path, maxCrashScrub)
 	if errors.Is(err, os.ErrNotExist) {
@@ -97,7 +112,9 @@ func scrubCrashLog(path string) error {
 		}
 		clean := safelog.Scrub(data)
 		if !cut && bytes.Equal(clean, data) {
-			return nil
+			if private, perr := isPrivate(path); perr == nil && private {
+				return nil
+			}
 		}
 		if err = writeReplace(path, clean); err == nil {
 			return nil
@@ -131,13 +148,21 @@ func readTail(path string, limit int64) ([]byte, bool, error) {
 	return data, cut, err
 }
 
-// writeReplace writes data to path through a temporary file in the same folder.
+// writeReplace writes data to path through a temporary file in the same folder, made with
+// the crash logs' own list (crashacl_windows.go), which the rename keeps.
 func writeReplace(path string, data []byte) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".crash-*.tmp")
+	var tmp *os.File
+	var name string
+	var err error
+	for range 100 {
+		name = filepath.Join(filepath.Dir(path), ".crash-"+strconv.FormatUint(rand.Uint64(), 36)+".tmp")
+		if tmp, err = createPrivateNew(name); !errors.Is(err, os.ErrExist) {
+			break
+		}
+	}
 	if err != nil {
 		return err
 	}
-	name := tmp.Name()
 	_, err = tmp.Write(data)
 	if err == nil {
 		err = tmp.Sync()

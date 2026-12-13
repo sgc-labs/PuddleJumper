@@ -765,7 +765,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.Contains("1,000,000,000 bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // behind the "i", not on show
-        Assert.Contains("count together", w.AMonthNote.Text, StringComparison.Ordinal);
+        Assert.Contains("Counts data sent and received, with the people helped and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
         Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (#32: what, not why)
         w.Close();

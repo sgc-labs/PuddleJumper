@@ -218,12 +218,16 @@ func (l *runListener) OnNewSnowflakeEvent(e event.SnowflakeEvent) {
 		}
 		if ev.InboundUnit == "KB" && ev.OutboundUnit == "KB" {
 			conns := int64(ev.ConnectionCount)
-			h.ledger.Add(h.now(), ev.InboundBytes, ev.OutboundBytes, conns)
-			if conns > 0 && ev.InboundBytes >= 0 && ev.OutboundBytes >= 0 { // as Add counts them
+			// both sides of what this PC moved: the people's (the report) and the bridge's
+			// (bridgecount.go)
+			bIn, bOut := bridgeBytes.take()
+			in, out := relayTraffic(ev.InboundBytes, ev.OutboundBytes, bIn, bOut)
+			h.ledger.AddBytes(h.now(), in, out, conns)
+			if conns > 0 { // as AddBytes counts them
 				l.pending -= conns
 			}
-			h.hourIn.Add(ev.InboundBytes)
-			h.hourOut.Add(ev.OutboundBytes)
+			h.hourIn.Add(in)
+			h.hourOut.Add(out)
 			h.hourConn.Add(conns)
 		}
 		if stopped {
@@ -273,6 +277,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h := &Host{confPath: confPath, cfg: cfg, status: newStatus(), now: time.Now,
 		ctl: make(chan string, 16), runEv: make(chan runEvent, 16), gap: restartGap, maxRuns: maxRunsPerProcess, tickEvery: tickEvery}
 	h.status.setSettings(sum)
+	countBridgeTraffic() // before any run dials the bridge
 	h.dataDir = filepath.Join(filepath.Dir(confPath), "data")
 	if err := os.MkdirAll(h.dataDir, 0o750); err != nil {
 		return nil, err
@@ -474,6 +479,9 @@ func (h *Host) tick() {
 	if now.Sub(h.lastPower) >= powerPoll {
 		h.checkPower(now, false)
 	}
+	if h.cur == nil && len(h.retiring) == 0 {
+		h.countBridgeLeft(now) // no run left to report it
+	}
 	h.checkCap(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
@@ -485,7 +493,7 @@ func (h *Host) tick() {
 		h.lastSummary = now
 		v := h.status.View()
 		log.Printf("host: in the last hour %d connections ended, in %d KB, out %d KB; people now %d; NAT type %s; %s",
-			h.hourConn.Swap(0), h.hourIn.Swap(0), h.hourOut.Swap(0), v.Clients, v.NAT, v.State)
+			h.hourConn.Swap(0), h.hourIn.Swap(0)/1000, h.hourOut.Swap(0)/1000, v.Clients, v.NAT, v.State)
 	}
 	// a stopped run's last traffic report comes within one summary interval; then let it go
 	keep := h.retiring[:0]
@@ -655,14 +663,16 @@ func (h *Host) geoIP() sf.GeoIP {
 	if key == h.geoKey {
 		return h.geo
 	}
-	h.geoKey, h.geo = key, nil
+	h.geoKey, h.geo = "", nil
 	if h.cfg.GeoIP == "" || h.cfg.GeoIPv6 == "" {
+		h.geoKey = key // nothing to load: settled until the settings change
 		log.Printf("host: no GeoIP files set: countries show as ??")
 		return nil
 	}
 	dir := filepath.Dir(h.confPath)
 	g, err := loadCountryLists(filepath.Join(dir, h.cfg.GeoIP), filepath.Join(dir, h.cfg.GeoIPv6))
 	if err != nil {
+		// the key stays unset, so the next run tries again (a list being replaced, say)
 		log.Printf("host: the GeoIP files could not be read, countries show as ??: %v", err)
 		return nil
 	}
@@ -671,7 +681,7 @@ func (h *Host) geoIP() sf.GeoIP {
 	// Nothing else is changed about the collector: its default suits a relay that is busy,
 	// and the lists are about 14 MB, so a collection is cheap either way.
 	debug.FreeOSMemory()
-	h.geo = g
+	h.geoKey, h.geo = key, g
 	return g
 }
 
@@ -758,9 +768,23 @@ func (h *Host) detach(r *proxyRun) {
 	r.lis.mu.Unlock()
 }
 
+// countBridgeLeft counts the bridge's bytes that no traffic report took (bridgecount.go):
+// those of a run that stopped without a last report, or of the moments after it.
+func (h *Host) countBridgeLeft(now time.Time) {
+	bIn, bOut := bridgeBytes.take()
+	if bIn == 0 && bOut == 0 {
+		return
+	}
+	in, out := relayTraffic(0, 0, bIn, bOut)
+	h.ledger.AddBytes(now, in, out, 0)
+	h.hourIn.Add(in)
+	h.hourOut.Add(out)
+}
+
 func (h *Host) shutdown() {
 	// Save first: at a system shutdown Windows may end the process during the wait below.
 	// The run's last traffic report may come during the wait; the save after it adds that.
+	h.countBridgeLeft(h.now())
 	if err := h.ledger.Save(h.statePath(), true); err != nil {
 		log.Printf("host: could not save the totals: %v", err)
 	}
@@ -783,6 +807,7 @@ func (h *Host) shutdown() {
 		}
 	}
 	h.status.setState(StateOff)
+	h.countBridgeLeft(h.now())
 	if err := h.ledger.Save(h.statePath(), false); err != nil {
 		log.Printf("host: could not save the totals: %v", err)
 	}

@@ -142,6 +142,7 @@ public sealed class PjQuotedSentencesTests
             ["Start when I sign in to Windows"] = "0.8.0's tray menu entry, which 0.9.0 moved into Settings as Start when I sign in (#95)",
             ["standalone (not browser-based)"] = "the Tor Project's README",
             ["i"] = "the small button of a setting",
+            ["Sent and received count together."] = "0.8.0's note on the monthly data limit, which 0.9.0 changed when the Tor side of the relay began to count",
         },
     };
 

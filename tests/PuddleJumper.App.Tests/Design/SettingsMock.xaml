@@ -51,7 +51,7 @@
                             <d:InfoGlyphButton x:Name="AMonthInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="Sent and received count together. 1 GB is 1,000,000,000 bytes." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Counts data sent and received, with the people helped and with Tor. 1 GB is 1,000,000,000 bytes." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=AMonthInfo, Converter={StaticResource AShow}}" />
                     <shell:EdgeRow Style="{StaticResource ARow}" Margin="76,0,20,12">
                         <TextBlock Text="Month starts on day" Style="{StaticResource Brand.Style.Text.Body}" Padding="0,8" />

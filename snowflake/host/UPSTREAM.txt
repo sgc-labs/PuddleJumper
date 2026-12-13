@@ -80,14 +80,21 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
   - EventOnProxyClientConnected comes from the data channel's OnOpen and
     EventOnProxyConnectionOver from its OnClose. The [verify] measurements of both are in
     verify_test.go.
+  - The traffic report (EventOnProxyStats) counts only the WebRTC side, the data sent to and
+    from the people, in whole KB rounded down (bytesSyncLogger, formatTraffic). The bridge
+    side is dialled with gorilla's websocket.DefaultDialer (connectToRelay); the host sets
+    its NetDialContext once to count each connection's bytes (bridgecount.go), and the data
+    cap counts both sides.
 
 What Chappa'ai (step 4) must do with the host's files:
   - data\crash.log and crash.log.1 hold the Go runtime's crash output. The runtime writes a
     panic's own text as it is, and that text can hold an address. The host scrubs both
     files with its log's scrubber (safelog.Scrub) each time it starts, before any run,
     and keeps only the last 1 MB of each, all of it scrubbed. The newest crash therefore
-    stays raw until the host starts again. Chappa'ai shows or sends
-    crash.log only while the host is running, never while it is stopped or has failed.
+    stays raw until the host starts again, so the host makes both files with their own
+    access list (crashacl_windows.go): Administrators, SYSTEM and the service only, not
+    the data folder's read for signed-in users. Puddle Jumper never reads them; its log
+    clean-up deletes them through the elevated helper.
   - state.json (version 2) keeps the CapDay its month was counted with. A CapDay changed in
     snowflake.conf while the host is stopped is applied at the next start the same way as
     a change made while it runs: the month's totals are kept, and the cap still holds.

@@ -90,10 +90,10 @@ public sealed record SnowflakeReading
     /// <summary>When the proxy checks the bridge again after a failure.</summary>
     public DateTimeOffset? BridgeRetryAt { get; init; }
 
-    /// <summary>Traffic relayed today (local time), in KB, both ways together.</summary>
+    /// <summary>Traffic relayed today (local time), in KB, both ways together, with the people helped and with Tor.</summary>
     public long DayKB { get; init; }
 
-    /// <summary>Traffic relayed in this cap period, in KB, both ways together.</summary>
+    /// <summary>Traffic relayed in this cap period, in KB, both ways together, with the people helped and with Tor.</summary>
     public long PeriodKB { get; init; }
 
     /// <summary>Client connections that ended today (local time).</summary>
