@@ -24,7 +24,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="AScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
             <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
@@ -157,7 +157,7 @@
                 <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <Grid Margin="20,4">
                         <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Start when I sign in" VerticalAlignment="Center"
-                                  AutomationProperties.HelpText="Opens in the tray, not as a window." />
+                                  AutomationProperties.HelpText="Opens the app in the tray. Sharing does not depend on it." />
                     </Grid>
                 </ContentControl>
 
@@ -234,7 +234,7 @@
         <!-- What needs the person's eye is here, outside the scrolling part: a newer version is installed (one button opens it), a number is wrong, a change was refused. -->
         <!-- They take at most two fifths of the window (in code, StripsShare), and scroll inside that: with all three on show at the biggest text on a small screen they would otherwise leave the choices a
              few pixels (measured: 17), and nothing could be read or reached. A button in them takes the keyboard to itself and scrolls into view. -->
-        <ScrollViewer x:Name="AStrips" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0,28,12">
             <!-- First, so it is in view whenever the strip is at the top (Say() scrolls there): an error or a note is never left below the fold of this strip. What is wrong, or what was not done, said in a sentence: a shape as well as the words (a diamond for a problem, a ring for "nothing was changed"). A box a person
                  can select and copy from, announced to a screen reader when it appears. -->

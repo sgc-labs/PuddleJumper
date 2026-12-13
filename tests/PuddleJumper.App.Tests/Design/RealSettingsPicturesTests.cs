@@ -42,6 +42,12 @@ public sealed class RealSettingsPicturesTests
         {
             Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
         }
+        if (!problem)
+        {
+            // the picture is of an installed copy: it has its own removal button, and the countries it can read
+            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
+            w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
+        }
         Looks.ShowOutOfSight(w);
         if (problem)
         {

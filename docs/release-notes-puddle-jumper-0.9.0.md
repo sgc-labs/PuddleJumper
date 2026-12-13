@@ -43,7 +43,7 @@ Install 0.9.0 over it. It replaces the beta, and sharing and your settings are k
 - It has been tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines, where it was installed, set up and restarted (#16, #93).
 - Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
 - The speed limit is not available on Windows Home (#93).
-- Antivirus programs may wrongly flag it (#3).
+- Antivirus programs may wrongly flag it (#3). Before restoring a file, check its SHA-256 (see Check the download).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
 ### Check the download (optional)

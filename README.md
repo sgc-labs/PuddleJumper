@@ -46,6 +46,8 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
   does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.
 - What passes through is other people's data, on its way to the Tor Project's Snowflake server. Puddle Jumper does not show it
   to you. Check your internet provider's terms, and whose connection it is, before you start.
+- A laptop that travels keeps sharing: it starts again by itself after a restart, wherever you are. Before you use it on a work or school network, or in a
+  country that blocks Tor, open Settings and press **Remove sharing but keep the app…** or **Remove Puddle Jumper…**.
 - No accounts and no analytics.
 
 What it shares, keeps and contacts, in one page: [PRIVACY.md](PRIVACY.md). Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).

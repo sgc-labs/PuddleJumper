@@ -19,7 +19,7 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <ScrollViewer x:Name="AScroll" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+        <ScrollViewer x:Name="AScroll" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
             <StackPanel>
                 <!-- The mark is the app's own, and it moves (in code, PuddleJumperMark) unless Windows asks for stillness. -->
                 <d:BrandHeader x:Name="ABanner" Style="{DynamicResource Brand.Style.Banner}" Title="Puddle Jumper">

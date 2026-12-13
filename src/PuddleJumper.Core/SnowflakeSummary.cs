@@ -101,7 +101,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
     public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
     {
-        More = "Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts.",
+        More = "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.",
     };
 
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: it did not answer).</summary>

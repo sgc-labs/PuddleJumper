@@ -21,7 +21,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 {
     /// <summary>What a person has to set up, before anything is shared.</summary>
     public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.", "Set up", false,
-        "Puddle Jumper lets people whose internet is censored connect through this PC, for a little while. You are shown what it shares before anything starts.");
+        "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.");
 
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
