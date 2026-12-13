@@ -74,7 +74,7 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Failed, SetupJob.Update, 19 },
         { SetupStep.Failed, SetupJob.Repair, 19 },
         { SetupStep.Cancelled, SetupJob.Remove, 19 },
-        { SetupStep.Failed, SetupJob.Remove, 19 },
+        { SetupStep.Failed, SetupJob.Remove, 20 },
     };
 
     [Theory]
