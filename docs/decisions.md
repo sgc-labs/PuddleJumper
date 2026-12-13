@@ -4,7 +4,7 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 ## 13 Dec 2026
 
-**A stopped or failed removal's page reads "Puddle Jumper was not removed. Sharing may be off. Open Puddle Jumper."** (developer, for #167). It replaces the 9 Dec entry's "Open it to check.": the page has only Close, and "it" read as sharing. The app is named, so the sentence says what to open.
+**A stopped or failed removal's page reads "Puddle Jumper was not removed. Sharing may be off. Open Puddle Jumper."** (developer, for #167). It replaces the 9 Dec entry's "Open it to check.", where "it" read as sharing. The app is named, so the sentence says what to open, and since 13 Dec 2026 the page has that button, "Open Puddle Jumper" beside Close, when the program is there. The finished removal page is its title alone: a removal from Windows' list goes on when the sharing step cannot finish, so the page does not say sharing went.
 
 **When Windows' removal cannot be started from Settings, the notice offers "Open installed apps"** (developer, for #167). Refused (the person said no to Windows, error 1223) and any other failure to start are one case now: both say sharing is removed and Puddle Jumper was not, with a button that opens Windows' list of installed apps (left out when opening that list is what failed), and Close. Every notice has a statement line and a Close button, as the family's notice does (lib/sgc-shared/docs/decisions.md, 13 Dec 2026).
 

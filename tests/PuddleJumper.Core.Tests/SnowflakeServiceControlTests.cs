@@ -28,6 +28,26 @@ public sealed class SnowflakeServiceControlTests
         Assert.False(SnowflakeServiceControl.StartsByItselfSoon(new Configured(null, refuse: true), "SgcSnowflake", TimeSpan.FromSeconds(30)));
     }
 
+    [Fact]
+    public async Task AServiceManagerThatDoesNotAnswerIsNotSoon()
+    {
+        using ManualResetEventSlim hung = new();
+        bool soon = await SnowflakeServiceControl.StartsByItselfSoonAsync(new Hung(hung), "SgcSnowflake", TimeSpan.FromSeconds(30), CancellationToken.None, TimeSpan.FromMilliseconds(100));
+        hung.Set();
+        Assert.False(soon);
+    }
+
+    private sealed class Hung(ManualResetEventSlim release) : IServiceQuery
+    {
+        public ServiceStatus? Status(string name) => throw new InvalidOperationException("only the settings are read");
+
+        public ServiceConfig? Config(string name)
+        {
+            release.Wait(TimeSpan.FromSeconds(30));
+            return new ServiceConfig(@"C:\x.exe", 2, true);
+        }
+    }
+
     private sealed class Configured(ServiceConfig? config, bool refuse = false) : IServiceQuery
     {
         public ServiceStatus? Status(string name) => throw new InvalidOperationException("only the settings are read");

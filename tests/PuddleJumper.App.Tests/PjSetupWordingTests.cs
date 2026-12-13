@@ -73,6 +73,8 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Cancelled, SetupJob.Repair, 18 },
         { SetupStep.Failed, SetupJob.Update, 19 },
         { SetupStep.Failed, SetupJob.Repair, 19 },
+        { SetupStep.Cancelled, SetupJob.Remove, 19 },
+        { SetupStep.Failed, SetupJob.Remove, 19 },
     };
 
     [Theory]
@@ -185,6 +187,7 @@ public sealed partial class PjSetupWordingTests
         {
             Assert.Equal("Puddle Jumper was not removed", p.Headline);
             Assert.Equal("Sharing may be off. Open Puddle Jumper.", p.Line);
+            Assert.Equal("Open Puddle Jumper", p.Primary);   // the line names a step, so there is a button for it
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }

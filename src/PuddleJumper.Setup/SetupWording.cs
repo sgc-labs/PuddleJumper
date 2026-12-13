@@ -75,14 +75,14 @@ internal static class SetupWording
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
             [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing carries on as it was set up.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
-            [SetupJob.Remove] = Page("Puddle Jumper is removed", "The sharing it set up went too."),
+            [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },
         Failed = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Retry]),
             [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", more: [Retry]),
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", StoppedRemoval, more: [Retry]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", StoppedRemoval, more: [Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows began changing the PC, the MSI may already have closed the app (#139) and the setup cannot tell whether it was open (sgc-shared#72):
         // so neither page says nothing was changed, and each offers "Open Puddle Jumper" when the program is there
@@ -97,7 +97,7 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
         },
         Cancelled = Page("Nothing was changed"),
-        RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval),
+        RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval, primary: "Open Puddle Jumper"),
         // Windows refused the job its permission before anything ran (error 1260, #151, #155): the setup ran nothing, and a restart would not change this PC's
         // settings. A removal's page holds from the app too: the app's own removal asks the same permission, so it could not have removed sharing first
         Blocked = new Dictionary<SetupJob, SetupPage>

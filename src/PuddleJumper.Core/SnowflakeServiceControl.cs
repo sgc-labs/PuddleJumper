@@ -172,7 +172,20 @@ public static partial class SnowflakeServiceControl
     {
         CheckName(service);
         TimeSpan sinceBoot = TimeSpan.FromMilliseconds(Environment.TickCount64);
-        return Task.Run(() => StartsByItselfSoon(ThisPc, service, sinceBoot), cancel);   // off the UI thread: the service manager can be slow to answer
+        return StartsByItselfSoonAsync(ThisPc, service, sinceBoot, cancel);
+    }
+
+    /// <summary>Off the UI thread, and waited for at most <see cref="Wait"/>: a service manager that does not answer is "no" (for the tests, with the query and the wait given).</summary>
+    internal static async Task<bool> StartsByItselfSoonAsync(IServiceQuery query, string service, TimeSpan sinceBoot, CancellationToken cancel, TimeSpan? wait = null)
+    {
+        try
+        {
+            return await Task.Run(() => StartsByItselfSoon(query, service, sinceBoot), cancel).WaitAsync(wait ?? Wait, cancel).ConfigureAwait(false);
+        }
+        catch (TimeoutException)
+        {
+            return false;
+        }
     }
 
     /// <summary><see cref="StartsByItselfSoonAsync"/> with the service query and the time since Windows started given (for the tests).</summary>
