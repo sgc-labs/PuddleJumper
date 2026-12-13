@@ -24,6 +24,7 @@ namespace PuddleJumper.App.Tests;
 /// (<c>pictures</c> beside the test program), never to the repository.
 /// </summary>
 [Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
 {
     private static readonly DateTimeOffset Taken = new(2026, 12, 2, 10, 42, 0, TimeSpan.Zero);

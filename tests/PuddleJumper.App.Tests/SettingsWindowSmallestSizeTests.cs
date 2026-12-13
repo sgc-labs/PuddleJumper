@@ -20,6 +20,7 @@ namespace PuddleJumper.App.Tests;
 /// the choices; and the choices keep at least a line of room. Pictures at 225% are written to the test output (<c>pictures</c> beside the test program), never to the repository.
 /// </summary>
 [Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
+[Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
