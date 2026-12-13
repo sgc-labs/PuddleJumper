@@ -311,7 +311,8 @@ public sealed class MainWindowStatusTests
         string consequence = undone ? ElevatedProgressModel.NothingChangedLine : ElevatedProgressModel.PartDoneLine;
         Assert.Equal(Words(progress.OnShow) <= 8 ? progress.OnShow : consequence, w.AHero.Line);   // the same line, or what is true of the PC when the line holds fewer words than that
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal);          // the whole reason, first, where the person can read it again
+        if (w.AHero.Line == reason) { Assert.DoesNotContain(reason, w.ADetails.Text, StringComparison.Ordinal); }   // a reason short enough to be the line is not said twice
+        else { Assert.StartsWith(reason, w.ADetails.Text, StringComparison.Ordinal); }   // the whole reason, first, where the person can read it again
         Assert.Contains(SnowflakeSummary.NotSetUp.More, w.ADetails.Text, StringComparison.Ordinal);   // and what Learn more says of the state is still there
         w.Close();
     });
@@ -582,7 +583,7 @@ public sealed class MainWindowStatusTests
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(ElevatedRunner.PutBack, w.AHero.Line);                                   // seven words: the line is the reason itself
-        Assert.StartsWith(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);   // and it is not said twice
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.True(w.AUpdateNow.IsEnabled);
         w.Close();

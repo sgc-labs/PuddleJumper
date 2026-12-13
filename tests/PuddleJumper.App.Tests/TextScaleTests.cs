@@ -108,7 +108,7 @@ public sealed class TextScaleTests
         PjMain plain = ShownMain();
         Assert.Equal(480, plain.Width);
         Assert.Equal(580, plain.Height);
-        Assert.Equal(360, plain.MinHeight);
+        Assert.Equal(400, plain.MinHeight);
         plain.Close();
 
         using (TextScale.Force(225))
@@ -117,13 +117,13 @@ public sealed class TextScaleTests
             Assert.Equal(Math.Min(480 * 1.625, most), big.Width, 0.5);
             Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);
             Assert.Equal(380, big.MinWidth);   // the narrowest it can be made is the same: the footer wraps there
-            Assert.True(big.MinHeight > 360);
+            Assert.True(big.MinHeight > 400);
             // and it follows a change while open
             using (TextScale.Force(100))
             {
                 Assert.Equal(480, big.Width, 0.5);
                 Assert.Equal(580, big.Height, 0.5);
-                Assert.Equal(360, big.MinHeight, 0.5);
+                Assert.Equal(400, big.MinHeight, 0.5);
             }
             Assert.Equal(Math.Min(580 * 1.625, tall), big.Height, 0.5);   // and bigger again
             big.Close();
