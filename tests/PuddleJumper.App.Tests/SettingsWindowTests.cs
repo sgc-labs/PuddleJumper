@@ -96,7 +96,10 @@ public sealed partial class SettingsWindowTests
         public bool CountryDone { get; set; } = true;
 
         /// <summary>What each notice told the person.</summary>
-        public List<string> Told { get; } = [];
+        public List<UninstallNotice> Told { get; } = [];
+
+        /// <summary>Whether the person presses a notice's fix.</summary>
+        public bool PressesFix { get; set; }
 
         /// <summary>The plans the removal of the app was started with.</summary>
         public List<AppUninstallPlan> Uninstalls { get; } = [];
@@ -141,7 +144,7 @@ public sealed partial class SettingsWindowTests
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
             RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
-            Tell = sentence => p.Told.Add(sentence),
+            Tell = notice => { p.Told.Add(notice); return p.PressesFix && notice.Fix is not null; },
             ProgramCheck = p.Version,
             OpenNewVersion = () => p.Opened++,
             UserSid = () => "S-1-5-21-1-2-3-1001",
@@ -715,19 +718,24 @@ public sealed partial class SettingsWindowTests
     });
 
     [Theory]
-    [InlineData("OpenedInstalledApps", AppUninstall.PressUninstall)]
-    [InlineData("Declined", AppUninstall.Declined)]
-    [InlineData("Failed", AppUninstall.CouldNotStart)]
-    public void RemovingTheAppTooSaysWhatIsLeftAndWhatToPressWhenTheAppCouldNotBeRemovedForThem(string resultName, string said) => Sta.Run(() =>
+    [InlineData("OpenedInstalledApps", false)]
+    [InlineData("Failed", false)]
+    [InlineData("Failed", true)]
+    public void RemovingTheAppTooSaysWhatIsLeftAndWhatToPressWhenTheAppCouldNotBeRemovedForThem(string resultName, bool pressesFix) => Sta.Run(() =>
     {
         UninstallStart result = Enum.Parse<UninstallStart>(resultName);
         Sta.UseDispatcherContext();
-        Probe p = new() { UninstallResult = result };
+        Probe p = new() { UninstallResult = result, PressesFix = pressesFix };
         SettingsWindow w = Make(p);
-        w.UninstallPlan = result == UninstallStart.OpenedInstalledApps ? Page : Package;
+        AppUninstallPlan plan = result == UninstallStart.OpenedInstalledApps ? Page : Package;
+        w.UninstallPlan = plan;
         Click(w.ARemoveAll);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(said, Assert.Single(p.Told));
+        UninstallNotice said = Assert.Single(p.Told);
+        Assert.Equal(result == UninstallStart.Failed ? AppUninstall.CouldNotStart : AppUninstall.PressUninstall, said);
+        // the fix, pressed, opens Windows' list of installed apps; the list already open is not opened twice
+        AppUninstallPlan[] started = pressesFix ? [plan, new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)] : [plan];
+        Assert.Equal(started, p.Uninstalls.ToArray());
         Assert.True(w.Removed);   // the proxy is gone either way
     });
 

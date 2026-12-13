@@ -41,7 +41,8 @@ internal static class ConfirmWords
         "Anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
         "Puddle Jumper stays on this PC. If the Chappa'ai app set this up, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.",
         "Remove sharing",
-        "Keep it");
+        "Keep it",
+        Removes: true);
 
     /// <summary>Remove Puddle Jumper itself (Settings, Remove Puddle Jumper), which also removes sharing first.</summary>
     /// <param name="kind">How the app will be removed: by its own package, or by Windows' list of installed apps.</param>
@@ -51,13 +52,15 @@ internal static class ConfirmWords
             "Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
             "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
             AppUninstall.YesLabel,
-            AppUninstall.NoLabel)
+            AppUninstall.NoLabel,
+            Removes: true)
         : new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
             "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. In the list, you press Uninstall beside Puddle Jumper. Windows asks for your permission for each step. You can install it and set it up again later.",
             AppUninstall.YesLabel,
-            AppUninstall.NoLabel);
+            AppUninstall.NoLabel,
+            Removes: true);
 
     /// <summary>
     /// Delete the logs kept so far. What is deleted, that it is for good, what is spared and that the other settings being changed are saved too are on the line, because
@@ -72,7 +75,8 @@ internal static class ConfirmWords
         "The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save.",
         "Delete logs",
         keep,
-        keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.");
+        keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",
+        Removes: true);
 
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
@@ -106,7 +110,7 @@ internal static class ConfirmWords
         "Finish updating Snowflake?",
         "Sharing cannot start until it is finished. Your settings and totals are kept.",
         "Windows asks for your permission next.",
-        "Update Snowflake",
+        "Finish updating",
         "Not now");
 
     /// <summary>Close Settings with something changed and not saved (issue #46): "no" goes back to the window, changes and all.</summary>

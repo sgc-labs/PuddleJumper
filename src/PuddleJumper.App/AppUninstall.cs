@@ -26,15 +26,15 @@ internal enum UninstallStart
     /// <summary>Windows Installer was started for the app's package; it carries on after this program ends.</summary>
     Started,
 
-    /// <summary>Windows refused the start as cancelled, so nothing was started (a "no" to the setup's own permission question is shown by the setup).</summary>
-    Declined,
-
     /// <summary>Windows' Installed apps page was opened; the person presses Uninstall there.</summary>
     OpenedInstalledApps,
 
     /// <summary>Nothing could be started.</summary>
     Failed,
 }
+
+/// <summary>What the person is told after sharing is removed and the app could not be removed for them: a statement, the words, and the label of the button that does the fix, if any.</summary>
+internal sealed record UninstallNotice(string Statement, string Text, string? Fix);
 
 /// <summary>
 /// Taking Puddle Jumper itself off the PC, after the proxy (issue sgc-labs/Chappaai#193). Since 0.9.0 the app is put there by its setup program (<c>installer\Bundle.wxs</c>,
@@ -58,14 +58,19 @@ internal static partial class AppUninstall
     /// <summary>The label of the button that changes nothing.</summary>
     internal const string NoLabel = "Keep it";
 
-    /// <summary>What the person is told once the proxy is gone and the list of installed apps has been opened (the app stays open so these words stay).</summary>
-    internal const string PressUninstall = "Sharing is removed. Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first), then follow what Windows asks.";
+    /// <summary>The button that opens Windows' list of installed apps (<see cref="InstalledAppsAddress"/>).</summary>
+    internal const string OpenInstalledAppsLabel = "Open installed apps";
 
-    /// <summary>What the person is told when they did not give Windows permission to remove the app.</summary>
-    internal const string Declined = "Sharing is removed, but Puddle Jumper was not, because permission was not given. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
+    /// <summary>
+    /// What the person is told once the proxy is gone and the list of installed apps has been opened (the app stays open so these words stay). The press itself is
+    /// Windows' own, in its own window, so it is said; the list is already open.
+    /// </summary>
+    internal static readonly UninstallNotice PressUninstall = new("Sharing is removed",
+        "Windows' list of installed apps is open: find Puddle Jumper in it and press Uninstall (on Windows 11, press the three dots beside it first).", null);
 
-    /// <summary>What the person is told when nothing could be started.</summary>
-    internal const string CouldNotStart = "Sharing is removed, but Puddle Jumper could not start removing itself. To remove it, open Windows' list of installed apps (Settings, then Apps), find Puddle Jumper and press Uninstall.";
+    /// <summary>What the person is told when the removal could not be started, with the button that opens Windows' list of installed apps.</summary>
+    internal static readonly UninstallNotice CouldNotStart = new("Puddle Jumper was not removed",
+        "Sharing is removed. Puddle Jumper can be removed from Windows' list of installed apps.", OpenInstalledAppsLabel);
 
     /// <summary>
     /// What the button would do for this copy of the app, or null when there is no button because this is not the installed copy (an unzipped
@@ -125,7 +130,7 @@ internal static partial class AppUninstall
         // Started with the person's own rights, never "runas": WiX's engine asks Windows' permission itself, for its own elevated part only, when the removal is
         // applied, so the setup's window (a .NET Framework program) runs as the person and nothing the person's account sets (the variables in HKCU\Environment, a
         // profiler among them) reaches a .NET program running as an administrator. A "no" to that question is told by the setup's own page, which a passive run
-        // keeps open (sgc-shared's SetupApplication); Declined stays for a start Windows itself refuses. "/passive" is the setup window's progress with nothing to
+        // keeps open (sgc-shared's SetupApplication); a start Windows itself refuses is Failed. "/passive" is the setup window's progress with nothing to
         // answer: the person has said yes to this app's question, so the setup's own "Remove Puddle Jumper?" is not asked again (the family's setup window goes
         // straight to its work). "/norestart": the setup never restarts the PC by itself. The app ends at once after starting this, so its own files are not held,
         // and the setup carries on after it; a cancelled removal leaves the app installed for the person to open again.
@@ -145,10 +150,8 @@ internal static partial class AppUninstall
             if (started is null && setup) { return UninstallStart.Failed; }   // a page opened by Windows' shell may give no process, a program always does
             return setup ? UninstallStart.Started : UninstallStart.OpenedInstalledApps;
         }
-        catch (Win32Exception e) when (setup && e.NativeErrorCode == 1223)
-        {
-            return UninstallStart.Declined;   // ERROR_CANCELLED: the permission question was answered no
-        }
+        // ERROR_CANCELLED (1223) does not come from here: the setup is started without "runas", and a no to the permission question its engine asks later is said
+        // by the setup's own page. Should Windows refuse the start anyway, it is a failure like any other, with the button to Windows' list of installed apps.
         catch (Exception e) when (e is Win32Exception or InvalidOperationException or FileNotFoundException)
         {
             return UninstallStart.Failed;

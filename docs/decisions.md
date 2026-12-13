@@ -4,6 +4,10 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 ## 13 Dec 2026
 
+**A stopped or failed removal's page reads "Puddle Jumper was not removed. Sharing may be off. Open Puddle Jumper."** (developer, for #167). It replaces the 9 Dec entry's "Open it to check.": the page has only Close, and "it" read as sharing. The app is named, so the sentence says what to open.
+
+**When Windows' removal cannot be started from Settings, the notice offers "Open installed apps"** (developer, for #167). Refused (the person said no to Windows, error 1223) and any other failure to start are one case now: both say sharing is removed and Puddle Jumper was not, with a button that opens Windows' list of installed apps, and Close. Every notice has a statement line and a Close button, as the family's notice does (lib/sgc-shared/docs/decisions.md, 13 Dec 2026).
+
 **The beta's per-user copy is removed from the very start of the app, before its window and tray icon are made** (developer, for #142). It replaces the 12 Dec entry's "once the app's own start has finished" and "only the copy that holds the one-copy lock": a failure in making the window or the tray icon could otherwise leave it undone. A second copy, which only wakes the first and ends, starts it too; it is safe to run twice, and once the files are gone it finds nothing. The other limits of the 12 Dec entry are unchanged.
 
 **The setup window ends the app's open copies just before its package runs** (developer, for #147; the design is in `lib/sgc-shared/docs/decisions.md`, 13 Dec 2026). The installer test of 13 Dec showed an update over the beta removing the beta's program about five seconds before the MSI's closing step ended the open app: the beta's package has no closing step of its own, and Windows Installer removes it first. The MSI's step (#139, 10 Dec, below) stays for copies the setup's account cannot end.

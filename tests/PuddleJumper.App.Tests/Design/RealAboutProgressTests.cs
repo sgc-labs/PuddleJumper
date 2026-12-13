@@ -107,7 +107,12 @@ public sealed class RealAboutProgressTests
     private static ProgressWindow Failed(ElevatedFix? fix = null)
     {
         ProgressWindow w = Working();
-        w.End(new ElevatedResult(false, ElevatedRunner.PutBack, Undone: true), fix, fix is null ? null : _ => { });
+        if (fix is null) { w.End(new ElevatedResult(false, ElevatedRunner.PutBack, Undone: true)); }
+        else
+        {
+            // a fix goes only with the refusal it fixes (ElevatedLauncher.RunAsync): the download page with a program that is not as it was built, which only installing again mends
+            w.End(new ElevatedResult(false, ElevatedReasons.Say(ElevatedWhy.ProgramNotAsBuilt), Undone: true, ElevatedWhy.ProgramNotAsBuilt), fix, _ => { });
+        }
         return w;
     }
 
@@ -270,8 +275,8 @@ public sealed class RealAboutProgressTests
         Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the small print makes room for it");
         Scenes.Sheet(mode, "real-about", s =>
         [
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
         ]);
     });
 
@@ -282,8 +287,8 @@ public sealed class RealAboutProgressTests
         using IDisposable size = TextScale.Force(225);
         Scenes.Sheet(BrandMode.Light, "real-about-225", s =>
         [
-            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, scale: s), hideTitle: true),
-            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
         ], width: 2400);
     });
 
@@ -297,14 +302,14 @@ public sealed class RealAboutProgressTests
     {
         Scenes.Sheet(mode, "dialogs", s =>
         [
-            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), scale: s), hideTitle: true),
-            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true, s), hideTitle: true),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false),
-            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true),
+            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), scale: s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, SetupNotice.WindowTitle, Shot(mode, () => new SetupNoticeWindow(), w => ((SetupNoticeWindow)w).AExact.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, () => new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveSharing), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
         ]);
     });
 
@@ -312,13 +317,13 @@ public sealed class RealAboutProgressTests
     [MemberData(nameof(Modes))]
     public void TheRealProgressWindowDrawsWorkingDoneAndNotFinished(BrandMode mode) => Sta.Run(() =>
     {
-        ElevatedFix fix = new(ElevatedFixKind.GetInstaller, "https://example.test/");
+        ElevatedFix fix = RefusalFixes.InstallAgain;
         Scenes.Sheet(mode, "real-progress", s =>
         [
-            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false),
-            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(fix), scale: s), hideTitle: false),
+            Scenes.Cell(mode, "Puddle Jumper", Shot(mode, Working, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: Done", Shot(mode, Done, scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "Puddle Jumper: It did not finish", Shot(mode, () => Failed(fix), scale: s), hideTitle: false, resize: ResizeMode.NoResize),
         ]);
     });
 }

@@ -33,17 +33,18 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
         { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 10 },
         { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 20 },
-        { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 14 },
-        { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 14 },
-        { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 7 },
+        { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 22 },
+        { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 20 },
+        { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 14 },
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 16 },
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 17 },
         { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 10 },
-        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 18 },
+        { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 19 },
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 6 },
-        { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 16 },
+        { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
-        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 16 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 14 },
     };
 
     [Theory]
@@ -183,7 +184,7 @@ public sealed partial class PjSetupWordingTests
         foreach (SetupPage p in new[] { W.RemoveCancelled, W.Failed[SetupJob.Remove] })
         {
             Assert.Equal("Puddle Jumper was not removed", p.Headline);
-            Assert.Equal("Sharing may be off. Open it to check.", p.Line);
+            Assert.Equal("Sharing may be off. Open Puddle Jumper.", p.Line);
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }
@@ -237,7 +238,7 @@ public sealed partial class PjSetupWordingTests
     public void NoScreenUsesAWordTheFamilysVoiceForbids()
     {
         List<string> all = [W.Preparing, W.CancelButton, W.CloseButton, W.RemoveButton, W.LearnMoreButton, W.CheckingStatus];
-        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowFailed, W.FrameworkNeeded }
+        foreach (SetupPage p in new[] { W.Checking, W.Install, W.Update, W.Repair, W.Remove, W.Cancelled, W.RemoveCancelled, W.NewerInstalled, W.WindowsUpdates, W.WindowsTooOld, W.WindowFailed, W.FrameworkNeeded }
             .Concat(W.Working.Values).Concat(W.Done.Values).Concat(W.Failed.Values).Concat(W.CancelledMidJob.Values).Concat(W.FailedMidJob.Values).Concat(W.Blocked.Values))
         {
             all.AddRange([p.Headline, p.Line, p.Primary, .. p.Facts, .. p.LearnMore]);

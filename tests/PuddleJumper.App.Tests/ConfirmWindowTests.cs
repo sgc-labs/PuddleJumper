@@ -82,13 +82,24 @@ public sealed class ConfirmWindowTests
     });
 
     [Fact]
-    public void ANoticeIsTheSentenceAndOneButtonWithNoQuestion() => Sta.Run(() =>
+    public void ANoticeIsItsStatementTheWordsWholeAndCloseWithTheFixWhenThereIsOne() => Sta.Run(() =>
     {
-        PjConfirm w = PjConfirm.Notice(MainWindow.AppName, AppUninstall.PressUninstall);
-        Assert.Equal(Visibility.Collapsed, w.AQuestion.Visibility);
-        Assert.Equal(AppUninstall.PressUninstall, w.ALine.Text);   // said whole, nothing behind Learn more
+        UninstallNotice press = AppUninstall.PressUninstall;
+        PjConfirm w = PjConfirm.Notice(MainWindow.AppName, press.Statement, press.Text, press.Fix);
+        Assert.Equal(press.Statement, w.AQuestion.Text);
+        Assert.Equal(press.Text, w.ALine.Text);   // said whole, nothing behind Learn more
         Assert.Equal(Visibility.Collapsed, w.AMore.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.AYes.Visibility);   // no fix: Close alone
+        Assert.Equal(PjConfirm.CloseLabel, w.ANo.Content);
         w.Close();
+
+        UninstallNotice fix = AppUninstall.CouldNotStart;
+        PjConfirm f = PjConfirm.Notice(MainWindow.AppName, fix.Statement, fix.Text, fix.Fix);
+        Assert.Equal(fix.Statement, f.AQuestion.Text);
+        Assert.Equal(AppUninstall.OpenInstalledAppsLabel, f.AYes.Content);
+        Assert.True(f.AYes.IsDefault);
+        Assert.Equal(PjConfirm.CloseLabel, f.ANo.Content);
+        f.Close();
     });
 
     [Fact]

@@ -49,9 +49,12 @@ public sealed class PjVocabularyTests
             yield return copy.Yes;
             yield return copy.No;
         }
-        yield return AppUninstall.PressUninstall;
-        yield return AppUninstall.Declined;
-        yield return AppUninstall.CouldNotStart;
+        foreach (UninstallNotice notice in new[] { AppUninstall.PressUninstall, AppUninstall.CouldNotStart })
+        {
+            yield return notice.Statement;
+            yield return notice.Text;
+        }
+        yield return AppUninstall.OpenInstalledAppsLabel;
         yield return AppUninstall.YesLabel;
         yield return AppUninstall.NoLabel;
         yield return PjShell.ClosedToTrayNote;

@@ -32,7 +32,7 @@ internal static class SetupWording
     /// What Puddle Jumper does, said plainly on the first page (#156): it shares part of this PC's connection, and with whom (the app's own sentence is about "you"; before installing it
     /// is about this PC). "Some of": the app shares a part of the connection, never all of it (SharingNotice's "Some of your internet connection").
     /// </summary>
-    internal const string What = "Puddle Jumper shares some of this PC's internet connection with people in countries that block the open internet.";
+    internal const string What = "Puddle Jumper shares some of this PC's internet connection with people whose internet is censored.";
 
     /// <summary>The answer to "can they reach my files?", the same sentence Set up gives (the app's SharingNotice.NoFiles, issue #12).</summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
@@ -55,8 +55,8 @@ internal static class SetupWording
                 "It is free software under the GNU General Public License, version 3 or later. You do not need to accept the licence to install or use it; About shows it once Puddle Jumper is installed.",
             ],
             "Install"),
-        // "closes": the MSI asks every open copy to close and ends any still running before its files are replaced, in an update and a repair alike
-        // (installer\Package.wxs, #139); nothing starts it again but "Open Puddle Jumper" on the last page
+        // "closes": the setup ends the open copies its account may end just before the package runs (#147), and the MSI ends any left before its files are
+        // replaced (installer\Package.wxs, #139), in an update and a repair alike; nothing starts it again but "Open Puddle Jumper" on the last page
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["Sharing carries on as it is set up, with the same settings and totals."], primary: "Update"),
         Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
@@ -73,9 +73,9 @@ internal static class SetupWording
         Done = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
-            [SetupJob.Update] = Page("Puddle Jumper is updated", primary: "Open Puddle Jumper"),
-            [SetupJob.Repair] = Page("Puddle Jumper is repaired", primary: "Open Puddle Jumper"),
-            [SetupJob.Remove] = Page("Puddle Jumper is removed"),
+            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing carries on as it was set up.", primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
+            [SetupJob.Remove] = Page("Puddle Jumper is removed", "The sharing it set up went too."),
         },
         Failed = new Dictionary<SetupJob, SetupPage>
         {
@@ -112,8 +112,12 @@ internal static class SetupWording
         // yes opens Microsoft's page for 4.8 (sgc-shared's FrameworkCheck). Never shown in a quiet or passive run, nor for a removal, which goes on
         FrameworkNeeded = Page("Puddle Jumper's setup needs .NET Framework 4.8", "Nothing was changed. Open Microsoft's page?"),
         NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed."),
+        // the button opens Windows Update in Settings (ms-settings:windowsupdate, the shared window's OpenWindowsUpdate)
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
-            more: [WindowsUpdatesMore]),
+            more: [WindowsUpdatesMore], primary: "Open Windows Update"),
+        // below build 14393 (Windows 10 1607), the oldest Windows the .NET the app is built on runs on: the app could never start (sgc-labs/sgc-shared#89)
+        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "Nothing was changed.",
+            more: ["Puddle Jumper runs on Windows 11, and on Windows 10 from version 1607."]),
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
@@ -125,11 +129,11 @@ internal static class SetupWording
     };
 
     /// <summary>What to do about the Windows updates (#92): the shared setup window refuses a Windows 10 the app cannot start on.</summary>
-    internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Open Settings, choose Update & Security, then Windows Update, and install all the updates. Restart the PC, then run this again.";
+    internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Install all of them, restart the PC, then run this again.";
 
     // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
-    private const string StoppedRemoval = "Sharing may be off. Open it to check.";
+    private const string StoppedRemoval = "Sharing may be off. Open Puddle Jumper.";
 
     // Burn rolls an update or a repair back when it stops after Windows began (sgc-shared#72)
     private const string PutBack = "Windows put back what was there before.";

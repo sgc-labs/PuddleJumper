@@ -99,7 +99,7 @@
                 <d:BrandHeader x:Name="AHeader" Style="{StaticResource Brand.Style.Header}" Title="Puddle Jumper" />
                 <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper" Margin="0,12,0,0">
                     <d:BrandHeader.Actions>
-                        <TextBlock Text="Version 0.9.0" />
+                        <TextBlock x:Name="AVersion" />
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
 

@@ -73,7 +73,7 @@ public partial class ProgressMock : UserControl
                 AHero.Level = SummaryLevel.Problem;
                 AHero.Headline = "It did not finish";
                 AHero.Visibility = Visibility.Visible;
-                ASay.Text = "Something went wrong, so the changes were put back. Try again.";
+                ASay.Text = "The changes were put back. Try again.";
                 ASay.Style = (Style)FindResource("Brand.Style.Text.Body");
                 ASay.HorizontalAlignment = HorizontalAlignment.Center;
                 ASay.TextAlignment = TextAlignment.Center;
@@ -96,6 +96,7 @@ public partial class AboutMock : UserControl
     {
         InitializeComponent();
         ABanner.Mark = Scenes.Mark(96);
+        AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
         ASnowflake.Text = AboutWindow.SnowflakeText;   // the real window's words
         ASmallPrint.IsExpanded = smallPrintOpen;
     }

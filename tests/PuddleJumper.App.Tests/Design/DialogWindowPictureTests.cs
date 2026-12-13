@@ -23,7 +23,11 @@ public sealed class DialogWindowPictureTests
     /// <summary>Gives a window built in a high contrast set the colours of "High contrast black", which a test cannot switch on for real.</summary>
     private static void StandIn(Window w, BrandMode mode)
     {
-        if (mode != BrandMode.HighContrast) { return; }
+        if (mode != BrandMode.HighContrast)
+        {
+            Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);   // the Windows look the app wears, as the Settings pictures do
+            return;
+        }
         foreach ((object key, System.Windows.Media.Color colour) in Scenes.HighContrastBlack)
         {
             w.Resources[key] = colour;
@@ -63,7 +67,8 @@ public sealed class DialogWindowPictureTests
         ConfirmWindow open = new(PuddleJumper.App.MainWindow.AppName, ConfirmWords.RemoveApp(UninstallKind.Package));
         open.AMore.IsExpanded = true;
         Draw(open, mode, "real-confirm-remove-app-open");
-        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.PressUninstall), mode, "real-confirm-notice");
+        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.PressUninstall.Statement, AppUninstall.PressUninstall.Text, AppUninstall.PressUninstall.Fix), mode, "real-confirm-notice");
+        Draw(ConfirmWindow.Notice(PuddleJumper.App.MainWindow.AppName, AppUninstall.CouldNotStart.Statement, AppUninstall.CouldNotStart.Text, AppUninstall.CouldNotStart.Fix), mode, "real-confirm-notice-fix");
         Draw(new ConfirmWindow(PuddleJumper.App.MainWindow.AppName, ConfirmWords.UpdateCountries("Update the list of countries")), mode, "real-confirm-countries");
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)   // and every question the app really asks, with its Learn more closed and then open
         {

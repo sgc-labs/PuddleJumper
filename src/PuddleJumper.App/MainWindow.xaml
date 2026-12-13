@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:shell="clr-namespace:Sgc.Shell;assembly=Sgc.Shell"
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
-        Title="Puddle Jumper" Width="480" Height="580" MinWidth="380" MinHeight="360"
+        Title="Puddle Jumper" Width="480" Height="580" MinWidth="380" MinHeight="400"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True">
     <!-- The main window (issue 230, docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, the two figures, and everything that
@@ -19,11 +19,11 @@
         <!-- The band: the app's mark (set in code), its name, and Settings (not before it is set up) and About at the end. -->
         <d:BrandHeader x:Name="AHeader" Grid.Row="0" Style="{DynamicResource Brand.Style.Header}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
-                <!-- 4 apart across and, once they wrap at a big text size or a narrow window, down; the panel's own -4 takes the last row's 4 back, so on one line the band is as tall as its buttons -->
-                <WrapPanel Orientation="Horizontal" Margin="0,0,0,-4">
-                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,4,4" Visibility="Collapsed" Click="OnSettings"
+                <!-- 8 apart across and, once they wrap at a big text size or a narrow window, down, as every other row of buttons (DESIGN_SYSTEM.md section 4); the panel's own -8 takes the last row's 8 back, so on one line the band is as tall as its buttons -->
+                <WrapPanel Orientation="Horizontal" Margin="0,0,0,-8">
+                    <Button x:Name="ASettings" Content="Settings" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,8,8" Visibility="Collapsed" Click="OnSettings"
                             AutomationProperties.HelpText="Shows Puddle Jumper's settings, and lets you remove it." />
-                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,4" Click="OnAbout"
+                    <Button x:Name="AAbout" Content="About" Style="{DynamicResource Brand.Style.Button.Header}" Margin="0,0,0,8" Click="OnAbout"
                             AutomationProperties.HelpText="Shows the version, the licence and the source." />
                 </WrapPanel>
             </d:BrandHeader.Actions>

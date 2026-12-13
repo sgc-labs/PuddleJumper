@@ -70,7 +70,8 @@ internal static class PjUiNames
 
         // what the code sets a button's text to
         Add(SupportReportFile.ButtonLabel, pressed: true);
-        Add(ConfirmWindow.OkLabel, pressed: true);
+        Add(ConfirmWindow.CloseLabel, pressed: true);
+        Add(AppUninstall.OpenInstalledAppsLabel, pressed: true);
         Add(UpdatedWhileOpen.Button, pressed: true);
         Add(SetupNotice.Heading);   // a heading, not a button
         Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens

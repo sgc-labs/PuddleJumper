@@ -15,7 +15,7 @@
     <StackPanel>
         <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
-                <TextBlock x:Name="AVersion" Text="Version 0.9.0" />
+                <TextBlock x:Name="AVersion" />
             </d:BrandHeader.Actions>
         </d:BrandHeader>
         <StackPanel Margin="28,24,28,0">

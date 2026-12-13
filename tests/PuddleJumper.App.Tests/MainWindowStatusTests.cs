@@ -581,7 +581,7 @@ public sealed class MainWindowStatusTests
         w.ConfirmUpdate = () => true;
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
-        Assert.Equal(ElevatedProgressModel.NothingChangedLine, w.AHero.Line);
+        Assert.Equal(ElevatedRunner.PutBack, w.AHero.Line);                                   // seven words: the line is the reason itself
         Assert.StartsWith(ElevatedRunner.PutBack, w.ADetails.Text, StringComparison.Ordinal);
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.True(w.AUpdateNow.IsEnabled);

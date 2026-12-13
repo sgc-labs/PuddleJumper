@@ -69,7 +69,7 @@ public partial class SettingsWindow : Window
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
         Confirm = copy => ConfirmWindow.Ask(MainWindow.AppName, this, copy);
-        Tell = sentence => ConfirmWindow.Tell(MainWindow.AppName, this, sentence);
+        Tell = notice => ConfirmWindow.Tell(MainWindow.AppName, this, notice.Statement, notice.Text, notice.Fix);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "Settings, scrolling");
         ScrollAccess.KeyboardReachable(AStrips, "Settings, messages, scrolling");
@@ -265,8 +265,8 @@ public partial class SettingsWindow : Window
     /// <summary>What every Settings window a test builds answers for <see cref="ReadCountries"/> unless the test sets its own; null in the app (issue #1).</summary>
     internal static Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>>? TestReadCountries { get; set; }
 
-    /// <summary>Tells the person something in an app window with one button; a test swaps it.</summary>
-    internal Action<string> Tell { get; set; }
+    /// <summary>Tells the person something in an app window, with Close and the notice's fix when it has one; true when the fix was pressed. A test swaps it.</summary>
+    internal Func<UninstallNotice, bool> Tell { get; set; }
 
     /// <summary>Adds or updates the proxy's list of countries through the helper; a test swaps it for one that touches nothing.</summary>
     internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
@@ -753,9 +753,11 @@ public partial class SettingsWindow : Window
             UninstallStart result = StartUninstall(plan);
             switch (result)
             {
-                case UninstallStart.OpenedInstalledApps: Tell(AppUninstall.PressUninstall); break;
-                case UninstallStart.Declined: Tell(AppUninstall.Declined); break;
-                case UninstallStart.Failed: Tell(AppUninstall.CouldNotStart); break;
+                case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
+                case UninstallStart.Failed:
+                    // the fix opens Windows' list of installed apps, through the same start as a plan that has no setup program to run
+                    if (Tell(AppUninstall.CouldNotStart)) { _ = StartUninstall(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null)); }
+                    break;
                 case UninstallStart.Started: break;   // the program ends with it
             }
             Close();

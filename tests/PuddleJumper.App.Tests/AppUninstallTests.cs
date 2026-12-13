@@ -161,10 +161,11 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void NoAnswerToWindowsPermissionQuestionIsDeclinedNotAFailure()
+    public void AStartWindowsRefusesAsCancelledIsAFailureLikeAnyOther()
     {
+        // the setup is started without "runas", so its permission question comes later, from the setup, which says the answer on its own page
         Starter s = new(new Win32Exception(1223));
-        Assert.Equal(UninstallStart.Declined, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Setup), ProgramData, s.Start));
+        Assert.Equal(UninstallStart.Failed, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Setup), ProgramData, s.Start));
     }
 
     [Fact]
@@ -201,12 +202,15 @@ public sealed class AppUninstallTests
     [Fact]
     public void TheWordsAfterwardsAreInPlainEnglishAndNameWhatIsLeft()
     {
-        Assert.Contains("find Puddle Jumper", AppUninstall.PressUninstall, StringComparison.Ordinal);
-        Assert.Contains("press Uninstall", AppUninstall.PressUninstall, StringComparison.Ordinal);
-        foreach (string text in new[] { AppUninstall.PressUninstall, AppUninstall.Declined, AppUninstall.CouldNotStart })
+        Assert.Contains("find Puddle Jumper", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
+        Assert.Contains("press Uninstall", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
+        Assert.Null(AppUninstall.PressUninstall.Fix);   // the list is already open: Close only
+        Assert.Equal("Open installed apps", AppUninstall.CouldNotStart.Fix);   // every fix is a button (DESIGN_SYSTEM.md section 11)
+        foreach (UninstallNotice notice in new[] { AppUninstall.PressUninstall, AppUninstall.CouldNotStart })
         {
-            Assert.StartsWith("Sharing is removed", text, StringComparison.Ordinal);   // the one fact that is true in every case
-            Assert.DoesNotContain("service", text, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("Sharing is removed", notice.Statement + ". " + notice.Text, StringComparison.Ordinal);   // the one fact that is true in every case
+            Assert.DoesNotContain("service", notice.Statement + notice.Text, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("Settings, then Apps", notice.Text, StringComparison.Ordinal);   // no steps to follow by hand where a button does it
         }
     }
 

@@ -42,12 +42,16 @@ public sealed class RealSettingsPicturesTests
         {
             Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
         }
+        Looks.ShowOutOfSight(w);
         if (problem)
         {
-            w.AProblem.Visibility = Visibility.Visible;
-            w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
+            // as Save says it (ReadForm): a note with its ring in the strip, and the keyboard on the box to fix, with what is in it selected
+            w.APeople.Text = "500";
+            w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: false);
+            _ = w.APeople.Focus();
+            w.APeople.SelectAll();
+            w.UpdateLayout();
         }
-        Looks.ShowOutOfSight(w);
         if (notesOpen)
         {
             foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(t => t.Style == t.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
@@ -177,24 +181,40 @@ public sealed class RealSettingsPicturesTests
     public void TheRealSettingsWindowAtTheBiggestTextDraws() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
-        SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: true);
-        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy's second removal
-        w.AStale.Visibility = Visibility.Visible;   // and an update while it was open, and sharing to update: the busiest the window gets
-        w.AStaleText.Text = UpdatedWhileOpen.Sentence;
-        w.AUpdate.Visibility = Visibility.Visible;
-        w.AUpdateText.Text = new[] { SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, SettingsWindow.SharingDifferentText }.MaxBy(t => t.Length);   // the longest it says
-        w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(SharingProgramState.Different);   // and the longer of its two button labels (#97)
-        w.UpdateLayout();
-        Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling, sgc-labs/Chappaai#256) nothing is a stop
-        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
-        AssertDrawn(picture, w);
-        // what the strips say is drawn above the footer, the problem first, and sharing to update first in the choices, under the title (issue 289): all inside the window, and none is over another
-        System.Windows.Rect stale = Inside(w.AStale, w), update = Inside(w.AUpdate, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
-        Assert.True(update.Bottom <= problem.Top + 0.5 && problem.Bottom <= stale.Top + 0.5 && stale.Bottom <= save.Top + 0.5, $"the strips overlap: {stale} {update} {problem} {save}");
-        Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
-        Assert.All(new FrameworkElement[] { w.AStale, w.AUpdate, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
-        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, "real-settings-225-light.png"), Scenes.Backdrop(BrandMode.Light)); }
-        w.Close();
+        // the two busiest the window gets: an update while it was open, or sharing to update (never both: the stale strip takes the update's place, ShowSharingUpdate)
+        foreach (bool updatedWhileOpen in OpenOrNot)
+        {
+            SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: true);
+            w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);   // the installed copy's second removal
+            FrameworkElement strip;
+            if (updatedWhileOpen)
+            {
+                w.AStale.Visibility = Visibility.Visible;
+                w.AStaleText.Text = UpdatedWhileOpen.Sentence;
+                strip = w.AStale;
+            }
+            else
+            {
+                w.AUpdate.Visibility = Visibility.Visible;
+                w.AUpdateText.Text = new[] { SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, SettingsWindow.SharingDifferentText }.MaxBy(t => t.Length);   // the longest it says
+                w.AUpdateNow.Content = PuddleJumper.App.MainWindow.SharingButton(SharingProgramState.Different);   // and the longer of its two button labels (#97)
+                strip = w.AUpdate;
+            }
+            w.UpdateLayout();
+            Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling, sgc-labs/Chappaai#256) nothing is a stop
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
+            AssertDrawn(picture, w);
+            // the stale strip is drawn above the footer under the problem; sharing to update is first in the choices, under the title, above the problem (issue 289): all inside the window, none over another
+            System.Windows.Rect at = Inside(strip, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
+            bool apart = updatedWhileOpen
+                ? problem.Bottom <= at.Top + 0.5 && at.Bottom <= save.Top + 0.5
+                : at.Bottom <= problem.Top + 0.5 && problem.Bottom <= save.Top + 0.5;
+            Assert.True(apart, $"the strips overlap: {at} {problem} {save}");
+            Assert.True(save.Bottom <= ((FrameworkElement)w.Content).RenderSize.Height + 0.5, "the footer is cut off");
+            Assert.All(new FrameworkElement[] { strip, w.AProblem, w.ASave }, e => Assert.True(Inside(e, w).Right <= ((FrameworkElement)w.Content).RenderSize.Width + 0.5, $"{e.Name} goes past the right edge"));
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, updatedWhileOpen ? "real-settings-225-light.png" : "real-settings-225-update-light.png"), Scenes.Backdrop(BrandMode.Light)); }
+            w.Close();
+        }
     });
 
     private static bool IsGlyph(ToggleButton t) => t.Style == t.TryFindResource("Brand.Style.InfoGlyph");

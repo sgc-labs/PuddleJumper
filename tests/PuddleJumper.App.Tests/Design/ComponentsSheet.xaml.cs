@@ -22,6 +22,7 @@ public partial class ComponentsSheet : UserControl
         InitializeComponent();
         AHeader.Mark = Scenes.Mark();
         ABanner.Mark = Scenes.Mark(96);
+        AVersion.Text = "Version " + AboutWindow.VersionOf(typeof(AboutWindow).Assembly);   // the version this build is, as About shows it
         foreach (string name in Swatched)
         {
             Border chip = new() { Width = 40, Height = 28, CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1) };

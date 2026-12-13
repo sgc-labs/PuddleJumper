@@ -49,7 +49,7 @@ internal static class Scenes
     }
 
     /// <summary>A window's mock-up in its frame, wearing a set.</summary>
-    internal static Border Framed(BrandMode mode, string title, FrameworkElement body, bool hideTitle = false) => Host(mode, new MockFrame(title, body, hideTitle));
+    internal static Border Framed(BrandMode mode, string title, FrameworkElement body, bool hideTitle = false, ResizeMode resize = ResizeMode.CanResize) => Host(mode, new MockFrame(title, body, hideTitle, resize));
 
     /// <summary>A picture of <paramref name="root"/> (laid out on its own) on a backdrop, with <paramref name="margin"/> of backdrop around it.</summary>
     internal static BitmapSource Picture(FrameworkElement root, BrandMode mode, double margin = 28, double scale = 1)
@@ -193,9 +193,9 @@ internal static class Scenes
     }
 
     /// <summary>A shot in a drawn window frame with its title, for a sheet; the shot keeps its own size whatever its scale.</summary>
-    internal static Border Cell(BrandMode mode, string title, BitmapSource shot, bool hideTitle)
+    internal static Border Cell(BrandMode mode, string title, BitmapSource shot, bool hideTitle, ResizeMode resize = ResizeMode.CanResize)
     {
-        Border framed = Framed(mode, title, new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true }, hideTitle);
+        Border framed = Framed(mode, title, new Image { Source = shot, Stretch = Stretch.None, SnapsToDevicePixels = true }, hideTitle, resize);
         framed.Margin = new Thickness(0, 0, 28, 28);
         framed.VerticalAlignment = VerticalAlignment.Top;
         framed.HorizontalAlignment = HorizontalAlignment.Left;
