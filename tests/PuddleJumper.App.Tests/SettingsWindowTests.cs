@@ -1450,4 +1450,19 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(InClient(heading, w).Left, InClient(w.ARemove, w).Left, 0.5);   // the box's edge, not its words, is on the column
         w.Close();
     });
+
+    /// <summary>Inside a card, the countries' fix button puts its words on the card's 20 px inset, under the words of the row's line (its own padding is 16, so its box starts 4 in), as Delete logs does.</summary>
+    [Fact]
+    public void TheCountriesButtonsWordsStandUnderTheWordsAboveIt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p);
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.ACountryButton.IsVisible));
+        TextBlock words = Visuals(w.ACountryButton).OfType<TextBlock>().Single(t => t.Text.Length > 0);
+        Assert.Equal(InClient(w.ACountryState, w).Left, InClient(words, w).Left, 0.6);
+        w.Close();
+    });
 }

@@ -1,0 +1,222 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using PuddleJumper.Core;
+using Sgc.Shell;
+using Sgc.Shell.Design;
+using Xunit.Abstractions;
+using PjSettings = PuddleJumper.App.SettingsWindow;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>
+/// Settings as small as a person can make it (its MinWidth and MinHeight), at 100%, 150% and 225% text, in the busiest state it has: its smallest width grows with the text, so
+/// the rows that end in a number box, its unit and the "i" never run off the side; every label, box and button is whole once scrolled to; the strips and the footer are whole below
+/// the choices; and the choices keep at least a line of room. Pictures at 225% are written to the test output (<c>pictures</c> beside the test program), never to the repository.
+/// </summary>
+[Collection("TextScale")]   // the text size is process-wide: never beside a test that draws a window at 100%
+public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
+{
+    private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
+
+    /// <summary>The busiest Settings gets: every limit on with its note, a problem, an update while it was open, sharing to update, the longest reason counts are off, every "i" open.</summary>
+    private static PjSettings Busiest()
+    {
+        PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
+        w.ALimitPeople.IsChecked = true;
+        w.ALimitSpeed.IsChecked = true;
+        w.AProblem.Visibility = Visibility.Visible;
+        w.AProblem.Text = "Type a number from 1 to 200, or turn the limit off.";
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
+        w.AStale.Visibility = Visibility.Visible;
+        w.AStaleText.Text = UpdatedWhileOpen.Sentence;
+        w.AUpdate.Visibility = Visibility.Visible;
+        w.AUpdateText.Text = PjSettings.SharingUpdateText;
+        w.ACountryReason.Visibility = Visibility.Visible;
+        w.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
+        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
+        return w;
+    }
+
+    private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
+
+    private static Rect Box(FrameworkElement e, Window w) => e.TransformToAncestor(Frame(w)).TransformBounds(new Rect(e.RenderSize));
+
+    private static IEnumerable<DependencyObject> Visuals(DependencyObject root)
+    {
+        yield return root;
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+        {
+            foreach (DependencyObject inner in Visuals(VisualTreeHelper.GetChild(root, i))) { yield return inner; }
+        }
+    }
+
+    private static bool Inside(DependencyObject e, DependencyObject above)
+    {
+        for (DependencyObject? p = VisualTreeHelper.GetParent(e); p is not null; p = VisualTreeHelper.GetParent(p))
+        {
+            if (ReferenceEquals(p, above)) { return true; }
+        }
+        return false;
+    }
+
+    /// <summary>Puts the window at exactly its minimum size, on a screen far bigger than it, in a set of colours.</summary>
+    private static void ShowAtItsSmallest(PjSettings w, Looks.Theme theme)
+    {
+        Looks.UseFluent(w, theme);
+        w.MaxHeight = double.PositiveInfinity;
+        Looks.ShowOutOfSight(w);
+        w.SizeToContent = SizeToContent.Manual;   // as when a person drags its edge: it no longer fits its height to what it holds
+        w.Width = w.MinWidth;
+        w.Height = w.MinHeight;
+        w.UpdateLayout();
+    }
+
+    private void CheckWhole(PjSettings w, string where)
+    {
+        Size client = Frame(w).RenderSize;
+        Rect view = Box(w.AScroll, w);
+        output.WriteLine($"{where}: window {w.ActualWidth:0}x{w.ActualHeight:0} (minimum {w.MinWidth:0}x{w.MinHeight:0}), choices {view.Height:0} tall holding {w.AScroll.ExtentHeight:0}");
+        Assert.True(w.ActualWidth <= w.MinWidth + 0.5 && w.ActualHeight <= w.MinHeight + 0.5, $"{where}: the window is not at its minimum ({w.ActualWidth}x{w.ActualHeight})");
+
+        // the choices keep at least a line of body text in view, whatever is on show below them
+        double line = w.ALimitPeople.FontFamily.LineSpacing * w.ALimitPeople.FontSize;
+        Assert.True(view.Height >= line, $"{where}: the choices are {view.Height:0} tall, less than a line ({line:0})");
+
+        // nothing runs off the side; outside the choices nothing is cut off below
+        foreach (FrameworkElement e in Visuals(w).OfType<FrameworkElement>().Where(e => e.IsVisible && e is TextBlock or ButtonBase or TextBox))
+        {
+            Rect box = Box(e, w);
+            Assert.True(box.Left >= -0.5 && box.Right <= client.Width + 0.5, $"{where}: {e.GetType().Name} {e.Name} runs off the side ({box} in {client})");
+            if (!Inside(e, w.AScroll) && !Inside(e, w.AStrips))
+            {
+                Assert.True(box.Top >= -0.5 && box.Bottom <= client.Height + 0.5, $"{where}: {e.GetType().Name} {e.Name} is cut off at the bottom ({box} in {client})");
+            }
+        }
+
+        // every label, box and button of the choices is whole once scrolled to, and inside the choices across
+        foreach (FrameworkElement part in Visuals(w.AScroll).OfType<FrameworkElement>().Where(e => e.IsVisible && e.Name.Length > 0 && e is TextBlock or ButtonBase or TextBox && !Inside(e, w.AUpdateNow)))
+        {
+            part.BringIntoView();
+            w.UpdateLayout();
+            Rect box = Box(part, w);
+            Assert.True(box.Left >= view.Left - 0.5 && box.Right <= view.Right + 0.5, $"{where}: {part.Name} ({box}) runs off the side of the choices ({view})");
+            if (box.Height <= view.Height + 0.5)
+            {
+                Assert.True(box.Top >= view.Top - 0.5 && box.Bottom <= view.Bottom + 0.5, $"{where}: {part.Name} ({box}) cannot be scrolled whole into view ({view})");
+            }
+            if (part is TextBlock t && t.Text.Length > 0)
+            {
+                Assert.True(t.ActualHeight >= t.FontSize, $"{where}: '{t.Text}' has no room");
+            }
+        }
+        w.AScroll.ScrollToTop();
+        w.UpdateLayout();
+
+        // the words of a label beside a number box keep the 12 px gutter from it
+        foreach ((CheckBox label, TextBox box) in new[] { (w.ALimitPeople, w.APeople), (w.ALimitMonth, w.AGB), (w.ALimitSpeed, w.ASpeed) })
+        {
+            label.BringIntoView();
+            w.UpdateLayout();
+            TextBlock words = Visuals(label).OfType<TextBlock>().Single();
+            double wordsRight = Box(words, w).Left + Math.Min(words.RenderSize.Width, words.DesiredSize.Width);
+            Assert.True(Box(box, w).Left - wordsRight >= 12 - 0.6, $"{where}: the words of '{words.Text}' end {Box(box, w).Left - wordsRight:0.#} px before {box.Name}");
+        }
+
+        // the footer's buttons are whole, below the choices and the strips
+        foreach (Button b in new[] { w.AClose, w.ASave })
+        {
+            Rect box = Box(b, w);
+            Assert.True(box.Top >= view.Bottom - 0.5 && box.Bottom <= client.Height + 0.5 && box.Right <= client.Width + 0.5, $"{where}: {b.Name} ({box}) is not whole below the choices ({view}) in {client}");
+        }
+        foreach (ButtonBase b in Visuals(w).OfType<ButtonBase>().Where(b => b.IsVisible))
+        {
+            Rect outer = Box(b, w);
+            foreach (TextBlock t in Visuals(b).OfType<TextBlock>().Where(t => t.IsVisible && t.Text.Length > 0))
+            {
+                Rect inner = Box(t, w);
+                Assert.True(inner.Left >= outer.Left - 0.5 && inner.Right <= outer.Right + 0.5 && inner.Top >= outer.Top - 0.5 && inner.Bottom <= outer.Bottom + 0.5, $"{where}: '{t.Text}' is cut off by its button ({inner} in {outer})");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void AtItsSmallestSettingsKeepsEveryLabelBoxAndButtonWhole(int percent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        {
+            PjSettings w = Busiest();
+            ShowAtItsSmallest(w, theme);
+            if (percent > 100)
+            {
+                Assert.True(w.MinWidth > 460, $"{percent}%: the smallest width ({w.MinWidth}) did not grow with the text");
+            }
+            CheckWhole(w, $"{percent}% text, {theme}");
+            w.Close();
+        }
+    });
+
+    /// <summary>
+    /// Every row of Settings' cards is one height at every text size: a row with only a switch (Pause on battery, Start when I sign in) is as tall as one that ends in a number box
+    /// and the "i", because the switch and the box keep their smallest height in step with the text (TextScale.MinHeight).
+    /// </summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void EveryRowOfTheCardsIsOneHeightAtEveryTextSize(int percent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        PjSettings w = new(Now with { CapGB = 50 }, 20);
+        Looks.UseFluent(w, Looks.Theme.Light);
+        w.MaxHeight = 5000;
+        Looks.ShowOutOfSight(w);
+        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.ASignIn, w.AKeepLogs }
+            .Where(s => s.IsVisible).Select(s => (FrameworkElement)s.Parent).ToArray();
+        Assert.True(rows.Length >= 4, $"{percent}%: only {rows.Length} rows are on show");
+        double height = w.ALimitPeople.Parent is FrameworkElement first ? first.ActualHeight : 0;
+        foreach (FrameworkElement row in rows)
+        {
+            string name = ((CheckBox)((Panel)row).Children[0]).Content.ToString()!;
+            output.WriteLine($"{percent}%: '{name}' row {row.ActualHeight:0.#}");
+            Assert.Equal(height, row.ActualHeight, 0.6);
+        }
+        foreach (TextBox box in new[] { w.APeople, w.AGB, w.ASpeed })
+        {
+            Assert.True(box.ActualHeight >= 36 * percent / 100.0 - 0.6, $"{percent}%: {box.Name} is {box.ActualHeight:0.#} tall, short of the control height at this text size");
+        }
+        w.Close();
+    });
+
+    [Fact]
+    public void ThePicturesAtItsSmallestAt225PercentAreDrawn() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");
+        using IDisposable size = TextScale.Force(225);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        foreach ((string name, BrandMode mode) in new[] { ("light", BrandMode.Light), ("dark", BrandMode.Dark) })
+        {
+            using IDisposable theme = BrandTheme.Force(mode);
+            PjSettings w = Busiest();
+            ShowAtItsSmallest(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+            BitmapSource picture = Looks.Picture(w, 1, Design.Scenes.Backdrop(mode));
+            Design.PictureChecks.AssertDrawnAndLegible(w, picture, $"settings-smallest-{name}");
+            Design.Scenes.SaveWindow(w, picture, Path.Combine(folder, $"settings-smallest-225-{name}.png"), Design.Scenes.Backdrop(mode));
+            output.WriteLine($"{name}: {w.ActualWidth:0}x{w.ActualHeight:0}, written to {folder}");
+            w.Close();
+        }
+    });
+}

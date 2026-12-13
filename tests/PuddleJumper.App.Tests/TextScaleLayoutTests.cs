@@ -482,13 +482,13 @@ public sealed class TextScaleLayoutTests
         using IDisposable size = TextScale.Force(percent);
         PjMain w = ShownMain();
         Looks.UseFluent(w, Looks.Theme.Light);
-        w.Width = 380;   // MinWidth: the narrowest a person can make it
-        string label = percent == 100 ? LongLabel + " and then some more words after that" : LongLabel;   // each is more than one line at that text size
+        w.Width = w.MinWidth;   // the narrowest a person can make it (it grows with the text)
+        string label = LongLabel + " and then some more words after that";   // more than one line at either text size, the narrowest width growing with the text
         w.AAction.Content = label;
         w.ASettings.Content = label;
         w.AAbout.Content = label;
         Looks.ShowOutOfSight(w);
-        Assert.Equal(380, w.ActualWidth, 0.5);
+        Assert.Equal(w.MinWidth, w.ActualWidth, 0.5);
 
         Rect action = Box(w.AAction, w), settings = Box(w.ASettings, w), about = Box(w.AAbout, w);
         double right = Frame(w).ActualWidth;
