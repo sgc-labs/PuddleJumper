@@ -89,6 +89,44 @@ public sealed class ProxyStatusTests
         Assert.True(back.NoteProgramMissing(false));   // a later look found it again
         Assert.NotEqual(ControlAction.PutBack, back.Show(null, T).Action);
     }
+
+    [Fact]
+    public void ABlockedProgramOffersWindowsSecurityAtOnceAndThePressPutsStartBack()
+    {
+        // #82: an antivirus would not let it run; allowing it is the fix, then Start
+        ProxyStatus s = new();
+        Assert.False(s.NoteProgramBlocked(false));
+        Assert.True(s.NoteProgramBlocked(true));
+        Assert.False(s.NoteProgramBlocked(true));
+        Assert.True(s.IsProgramBlocked);
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;   // no grace: it will not start by itself
+        Assert.Equal(SnowflakeSummary.ProgramBlocked, v.Summary);
+        Assert.Equal(ControlAction.OpenSecurity, v.Action);
+        Assert.Equal(SummaryLevel.Problem, v.Summary.Level);
+        Assert.True(s.NoteProgramBlocked(false));   // Open Windows Security was pressed
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(2)).Action);
+
+        ProxyStatus read = new();
+        _ = read.NoteProgramBlocked(true);
+        Assert.Equal(ControlAction.Pause, read.Show(Running(), T).Action);   // it answers: allowed after all
+        Assert.False(read.IsProgramBlocked);
+
+        ProxyStatus started = new();
+        _ = started.NoteProgramBlocked(true);
+        started.NoteStartAccepted(T);
+        Assert.False(started.IsProgramBlocked);
+
+        ProxyStatus gone = new();
+        _ = gone.NoteProgramBlocked(true);
+        _ = gone.NoteProgramMissing(true);   // then removed: putting it back comes first
+        Assert.Equal(ControlAction.PutBack, gone.Show(null, T).Action);
+
+        ProxyStatus notSetUp = new();
+        _ = notSetUp.NoteProgramBlocked(true);
+        notSetUp.NoteNotInstalled();
+        Assert.Equal(ControlAction.SetUp, notSetUp.Show(null, T).Action);
+    }
+
     [Fact]
     public void AStoppedServiceWindowsStartsByItselfSoonIsStartingSoonWithStartAndNotNotRunning()
     {

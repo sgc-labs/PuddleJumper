@@ -45,6 +45,10 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
     [InlineData(2, ControlResult.ProgramMissing)]   // StartService: the program the service runs is not there (#81)
     [InlineData(3, ControlResult.ProgramMissing)]   // nor its folder
+    [InlineData(226, ControlResult.ProgramMissing)]   // ERROR_VIRUS_DELETED: an antivirus removed it (#82)
+    [InlineData(225, ControlResult.ProgramBlocked)]   // ERROR_VIRUS_INFECTED: an antivirus would not let it run (#82)
+    [InlineData(224, ControlResult.Failed)]   // its neighbours mean nothing of the kind
+    [InlineData(227, ControlResult.Failed)]
     [InlineData(1, ControlResult.Failed)]
     [InlineData(-1, ControlResult.Failed)]
     public void WindowsErrorNumberIsTheResult(int exit, ControlResult expected)

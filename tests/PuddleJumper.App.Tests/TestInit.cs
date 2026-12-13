@@ -52,6 +52,7 @@ internal static class TestInit
         SignInStart.TestRead = () => false;
         SignInStart.TestWrite = _ => { };
         MainWindow.TestOpenDownloadPage = () => { };   // and no browser is opened
+        MainWindow.TestOpenWindowsSecurity = () => { };   // nor Windows Security
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

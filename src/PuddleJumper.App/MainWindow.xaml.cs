@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Globalization;
 using System.Text.Json;
 using System.Windows;
@@ -155,6 +157,7 @@ public partial class MainWindow : Window
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => "Put back Snowflake",
+            ControlAction.OpenSecurity => OpenSecurityLabel,
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -166,6 +169,7 @@ public partial class MainWindow : Window
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => "Put back Snowflake",
+            ControlAction.OpenSecurity => OpenSecurityLabel,
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -177,6 +181,7 @@ public partial class MainWindow : Window
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
             ControlAction.PutBack => PutBackHelp,
+            ControlAction.OpenSecurity => OpenSecurityHelp,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -281,6 +286,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.SaveRecord) { SaveRecord(); return; }
         if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
         if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
+        if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -296,8 +302,11 @@ public partial class MainWindow : Window
             pressing = false;
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // #81: whether the one that comes with the app can be put back, which the window then offers
-            // the window itself says nothing is set up, or that the program is missing when it offers to put it back
-            Note(result == ControlResult.NotInstalled || (result == ControlResult.ProgramMissing && _status.IsProgramMissing) ? string.Empty : SnowflakeServiceControl.Sentence(result));
+            if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }   // #82: an antivirus would not let it run, and the window offers Windows Security
+            // the window itself says nothing is set up, that the program is missing when it offers to put it back, or that it is blocked when it offers Windows Security
+            bool heroSaysIt = result == ControlResult.NotInstalled || (result == ControlResult.ProgramMissing && _status.IsProgramMissing)
+                || (result == ControlResult.ProgramBlocked && _shown?.Action == ControlAction.OpenSecurity);
+            Note(heroSaysIt ? string.Empty : SnowflakeServiceControl.Sentence(result));
             await Task.Delay(Settle, _closed);   // the service takes a moment to change what its page says
             await AskAsync(waitIfBusy: true);
         }
@@ -728,6 +737,43 @@ public partial class MainWindow : Window
 
     /// <summary>What every window a test builds does for <see cref="OpenDownloadPage"/> unless the test sets its own; null in the app (issue #1).</summary>
     internal static Action? TestOpenDownloadPage { get; set; }
+
+    /// <summary>
+    /// Windows' own address for Windows Security, where a file an antivirus stopped is allowed again (Microsoft Learn, "Launch the Windows Settings app": ms-settings:windowsdefender). No
+    /// documented address opens Protection history itself, so the words say where it is.
+    /// </summary>
+    internal const string WindowsSecurityAddress = "ms-settings:windowsdefender";
+
+    /// <summary>What the button "Blocked by your antivirus" offers says (#82).</summary>
+    internal const string OpenSecurityLabel = "Open Windows Security";
+
+    /// <summary>What a screen reader says that button does.</summary>
+    internal const string OpenSecurityHelp = "Opens Windows Security, where you can allow Snowflake. Then start sharing again.";
+
+    /// <summary>Opens Windows Security (#82); a test sets its own. Nothing is said when it cannot be opened: the words already say where it is.</summary>
+    internal Action OpenWindowsSecurity { get; set; } = () =>
+    {
+        if (TestOpenWindowsSecurity is { } fake) { fake(); return; }
+        RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
+        try { using Process? _ = Process.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true }); }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no handler for the address on this PC */ }
+    };
+
+    /// <summary>What every window a test builds does for <see cref="OpenWindowsSecurity"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Action? TestOpenWindowsSecurity { get; set; }
+
+    /// <summary>A Start was stopped by an antivirus (#82): the hero says so and offers Windows Security, when nothing answers (it never would: the start did not happen).</summary>
+    private void ShowProgramBlocked()
+    {
+        if (_status.NoteProgramBlocked(true) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+    }
+
+    /// <summary>Open Windows Security was pressed: it opens, and Start is offered again for once Snowflake is allowed.</summary>
+    private void OpenSecurityPressed()
+    {
+        OpenWindowsSecurity();
+        if (_status.NoteProgramBlocked(false) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+    }
 
     private void ShowAboutWindow() => OpenAbout(saveReport: false);
 

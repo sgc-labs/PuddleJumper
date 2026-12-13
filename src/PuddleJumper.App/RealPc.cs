@@ -59,6 +59,9 @@ internal enum RealPcSeam
 
     /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Needs an update" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
     DownloadPage,
+
+    /// <summary>Windows Security, opened by the button "Blocked by your antivirus" offers (<see cref="MainWindow.OpenWindowsSecurity"/>, #82).</summary>
+    WindowsSecurity,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>

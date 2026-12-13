@@ -287,6 +287,20 @@ public sealed class TrayHostTests
     }
 
     [Fact]
+    public async Task AStartAnAntivirusStoppedSaysSoAndTheIconSaysItIsBlocked()
+    {
+        // #82: Windows answered ERROR_VIRUS_INFECTED; Open offers Windows Security in the window
+        Rig rig = new() { Control = (_, _) => Task.FromResult(ControlResult.ProgramBlocked) };
+        using Rig built = rig.Build();
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramBlocked.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.Contains(rig.Icon.Notes, n => n.Contains(SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), StringComparison.Ordinal));
+        Assert.True(rig.Status.IsProgramBlocked);
+    }
+
+    [Fact]
     public async Task TheTrayAsksWindowsAtMostEveryThirtySecondsOnlyWhileNothingAnswersAndNotOnceItKnowsNothingIsSetUp()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Failed) };          // Windows did not answer in time: the only answer that is asked again

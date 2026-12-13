@@ -108,6 +108,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
     };
 
+    /// <summary>
+    /// What to show when an antivirus would not let the sharing program start (#82, <see cref="ControlResult.ProgramBlocked"/>): allowing it is the fix, and only the person can do it, so
+    /// Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>), the place Microsoft documents for it (Protection history).
+    /// </summary>
+    public static SnowflakeSummary ProgramBlocked { get; } = new(SummaryLevel.Problem, "Blocked by your antivirus", "Allow Snowflake to share again.")
+    {
+        More = "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.",
+    };
+
     /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
     public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
     {

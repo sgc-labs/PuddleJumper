@@ -537,6 +537,31 @@ public sealed class MainWindowStatusTests
             w.Close();
         }
     });
+
+    [Fact]
+    public void AStartAnAntivirusStoppedSaysSoOffersWindowsSecurityAndThenStartAgain() => Sta.Run(() =>
+    {
+        // #82: Windows answered ERROR_VIRUS_INFECTED
+        int opened = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        w.OpenWindowsSecurity = () => opened++;
+        Poll(w);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
+        Assert.Equal(SnowflakeSummary.ProgramBlocked.Line, w.AHero.Line);   // the headline says it: the note does not say it again
+        Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.OpenSecurityLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Equal(PjWindow.OpenSecurityHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
+        Click(w.AAction);
+        Assert.Equal(1, opened);
+        Assert.Equal("Start sharing", w.AAction.Content);   // for once it is allowed
+        Assert.NotEqual(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);
+        Assert.Equal("ms-settings:windowsdefender", PjWindow.WindowsSecurityAddress);
+        w.Close();
+    });
+
     [Fact]
     public void UpdateSharingOnTheMainWindowAsksFirstRunsTheUpdateOnceLooksAgainAndSaysItIsUpToDate() => Sta.Run(() =>
     {

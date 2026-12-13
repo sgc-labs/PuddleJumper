@@ -110,6 +110,7 @@ internal sealed class TrayHost : ITrayHost
             pressing = false;
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // #81: the icon then says it is missing, and Open offers to put it back
+            if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // #82: the icon then says an antivirus blocked it, and Open offers Windows Security
             Say(SnowflakeServiceControl.Sentence(result));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync();
