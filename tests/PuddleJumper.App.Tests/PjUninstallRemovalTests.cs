@@ -45,10 +45,12 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void TheMsiRemovesWhatIsInTheHelpersSupportFolderAtTheRemovalUnderTheNameTheHelperUses()
+    public void TheMsiRemovesTheHelpersLockButNotItsLogUnderTheNameTheHelperUses()
     {
         // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
-        // they remove a log or lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library)
+        // they remove the lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library).
+        // The log is never named: an update runs the removal of the version before (MajorUpgrade, afterInstallInitialize), and the log is kept through an
+        // update; the helper of a complete removal deletes it (sgc-labs/sgc-shared#95).
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
         System.Xml.Linq.XElement folder = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "SupportFolder");
@@ -61,7 +63,7 @@ public sealed class PjUninstallRemovalTests
 
         System.Xml.Linq.XElement component = Assert.Single(folder.Elements(wix + "Component"));
         System.Xml.Linq.XElement files = Assert.Single(component.Elements(wix + "RemoveFile"));
-        Assert.Equal("*", (string?)files.Attribute("Name"));
+        Assert.Equal(Sgc.Core.HelperLock.FileName, (string?)files.Attribute("Name"));   // the lock by name: no wildcard, so never the log or its guard
         Assert.Equal("uninstall", (string?)files.Attribute("On"));
         Assert.Null(files.Attribute("Directory"));   // the folder it sits in
         System.Xml.Linq.XElement removeFolder = component.Elements(wix + "RemoveFolder").First();   // the support folder itself, first (the next test has the rest)

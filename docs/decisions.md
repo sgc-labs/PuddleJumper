@@ -118,3 +118,6 @@ What follows from it:
 - The 0.9.0 release notes tell a beta user to remove the beta first (Settings > Apps, or **Remove Puddle Jumper** in its own Settings, which removes sharing with it), then install 0.9.0 and set it up again.
 - The beta's own release page and its installer say "To update, install the next version over this one." Installed over, 0.9.0 would sit beside the beta as a second copy. The published page is the Product Owner's to change.
 - `docs/for-it-departments.md` names the new code when the WiX build exists.
+
+**An update keeps the support log** (developer's call, 14 Dec 2026; the family's record is `lib/sgc-shared/docs/decisions.md`, "An update keeps the support log; the complete removal's helper deletes it"). The `RemoveFile` row on `current\support` in `installer/Package.wxs` names only `helper.lock`, where it named every file (`*`): an update removes the version before in full, its rows included, so the log went with every update. The helper the complete removal starts deletes the log, its guard and the lock (sgc-labs/sgc-shared#95).
+- An update away from a version that has the `*` row still deletes the log: that version's own removal script runs. It holds from the first version with this change.
