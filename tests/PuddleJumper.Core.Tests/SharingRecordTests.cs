@@ -177,6 +177,7 @@ public sealed class SharingRecordTests
             WindowsSaid = true,
             Status = new ServiceStatus(1, 0),
             Config = new ServiceConfig(@"D:\Programs\secret\snowflake.exe", 2, true),
+            Firewall = new FirewallState { Current = FirewallProfiles.Private, On = FirewallProfiles.Private, LocalRules = LocalRulesUse.Used },
             Reading = new SnowflakeReading { State = ProxyState.Error, Starts = 3, NatType = "secret" },
             LogState = SharingLogState.Read,
             Log = SharingRecord.Count(null, Bytes(Lines("2026/12/13 07:00:00" + Began, "2026/12/13 07:00:01 host: starting the proxy (run 1, people at once 5)"))),
@@ -188,6 +189,7 @@ public sealed class SharingRecordTests
             "\r\nThe sharing program, when this record was made\r\n\r\n" +
             "This says what Windows and the sharing program said about it. It is made only from a fixed list of words and numbers: nothing is copied from its log.\r\n\r\n" +
             "What Windows says:\r\n  It is stopped.\r\n  Windows starts it a short while after Windows starts.\r\n\r\n" +
+            "Windows Firewall:\r\n  It counts the network this PC is on now as private.\r\n  Its setting on this PC for private networks is on.\r\n  It uses rules made on this PC.\r\n\r\n" +
             "What the sharing program says:\r\n  Something went wrong.\r\n  Sharing started 3 times since the sharing program started.\r\n\r\n" +
             "The sharing program's log:\r\n  The oldest line kept is from 13 Dec 2026 07:00 UTC.\r\n  It last started 13 Dec 2026 07:00 UTC.\r\n" +
             "  Since then sharing started 1 time, was stopped 0 times, and stopped by itself with a problem 0 times.\r\n" +
@@ -224,7 +226,7 @@ public sealed class SharingRecordTests
     }
 
     private static SharingFacts Gather(string root, IServiceQuery? query = null, SnowflakeReading? reading = null) =>
-        SharingRecord.Gather(query ?? Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => reading);
+        SharingRecord.Gather(query ?? Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => reading, () => null);
 
     [Fact]
     public void WithLogsKeptTheLogAndWhetherThereIsACrashLogAreRead()
@@ -312,8 +314,71 @@ public sealed class SharingRecordTests
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
-        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => throw new HttpRequestException("refused"));
+        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => throw new HttpRequestException("refused"), () => null);
         Assert.Null(facts.Reading);
+    }
+
+    private static string Firewall(FirewallState? state)
+    {
+        string text = SharingRecord.Section(new SharingFacts { WindowsSaid = true, Firewall = state, LogState = SharingLogState.NoLog, CrashRecords = 0 });
+        int from = text.IndexOf("Windows Firewall:\r\n", StringComparison.Ordinal);
+        return text[from..text.IndexOf("\r\n\r\n", from, StringComparison.Ordinal)];
+    }
+
+    [Fact]
+    public void AFirewallThatIsOffOrIgnoresRulesMadeOnThePcIsSaidToLeaveTheHomeNetworkRuleDoingNothing()
+    {
+        // issue #108: the rule is made, and does nothing, while Windows Firewall is off for the network the PC is on, or a group policy stops it using rules made on the PC
+        Assert.Equal(
+            "Windows Firewall:\r\n  It counts the networks this PC is on now as domain, private and public.\r\n" +
+            "  Its setting on this PC for domain networks is on.\r\n" +
+            "  Its setting on this PC for private networks could not be read.\r\n" +
+            "  Its setting on this PC for public networks is off. Unless a group policy turns it on, the sharing program's home network rule does nothing there.\r\n" +
+            "  A group policy stops it using rules made on this PC, so the sharing program's home network rule does nothing.",
+            Firewall(new FirewallState
+            {
+                Current = FirewallProfiles.Domain | FirewallProfiles.Private | FirewallProfiles.Public,
+                On = FirewallProfiles.Domain,
+                Off = FirewallProfiles.Public,
+                LocalRules = LocalRulesUse.IgnoredByPolicy,
+            }));
+        Assert.Equal(
+            "Windows Firewall:\r\n  It counts the networks this PC is on now as private and public.\r\n" +
+            "  Its setting on this PC for private networks is on.\r\n  Its setting on this PC for public networks is on.\r\n" +
+            "  A group policy stops it using rules made on this PC on some of the networks this PC is on now, so the sharing program's home network rule does nothing there.",
+            Firewall(new FirewallState { Current = FirewallProfiles.Private | FirewallProfiles.Public, On = FirewallProfiles.Private | FirewallProfiles.Public, LocalRules = LocalRulesUse.IgnoredByPolicyOnSome }));
+    }
+
+    [Theory]
+    [InlineData(LocalRulesUse.Used, "  It uses rules made on this PC.")]
+    [InlineData(LocalRulesUse.UsedOnSome, "  It uses rules made on this PC on some of the networks this PC is on now, not all.")]
+    [InlineData(LocalRulesUse.InboundBlocked, "  It said only that it blocks all incoming connections, not whether it uses rules made on this PC.")]
+    [InlineData(LocalRulesUse.InboundBlockedOnSome, "  It said only that it blocks all incoming connections on some of the networks this PC is on now, not whether it uses rules made on this PC.")]
+    [InlineData(LocalRulesUse.NotKnown, "  It gave an answer this version does not know to whether it uses rules made on this PC.")]
+    [InlineData(LocalRulesUse.NotRead, "  Whether it uses rules made on this PC could not be read.")]
+    public void EveryAnswerAboutRulesMadeOnThePcHasItsSentence(LocalRulesUse use, string said) =>
+        Assert.EndsWith("\r\n" + said, Firewall(new FirewallState { Current = FirewallProfiles.Public, On = FirewallProfiles.Public, LocalRules = use }), StringComparison.Ordinal);
+
+    [Fact]
+    public void AFirewallThatCouldNotBeReadIsSaidSoAndTheRecordIsStillMade()
+    {
+        Assert.Equal("Windows Firewall:\r\n  It could not be read.", Firewall(null));
+        Assert.Equal("Windows Firewall:\r\n  It did not say what kind of network this PC is on.\r\n  Whether it uses rules made on this PC could not be read.", Firewall(new FirewallState()));
+        using TestFolder folder = new();
+        string root = Proxy(folder, "MetricsPort=2000\r\n");
+        SharingFacts facts = SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => null, () => throw new InvalidCastException("no such interface"));
+        Assert.Null(facts.Firewall);
+        Assert.Contains("Windows Firewall:\r\n  It could not be read.", SharingRecord.Section(facts), StringComparison.Ordinal);
+        FirewallState read = new() { Current = FirewallProfiles.Private, Off = FirewallProfiles.Private, LocalRules = LocalRulesUse.Used };
+        Assert.Same(read, SharingRecord.Gather(Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => null, () => read).Firewall);
+    }
+
+    [Fact]
+    public void EveryKindOfNetworkHasItsWord()
+    {
+        Assert.Equal("domain", SharingRecord.Say(FirewallProfiles.Domain));
+        Assert.Equal("private", SharingRecord.Say(FirewallProfiles.Private));
+        Assert.Equal("public", SharingRecord.Say(FirewallProfiles.Public));
     }
 
     [Fact]

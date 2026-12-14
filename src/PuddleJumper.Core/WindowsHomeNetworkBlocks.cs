@@ -91,6 +91,107 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         }
     }
 
+    /// <summary>
+    /// Whether Windows Firewall is on for the networks the PC is on now and whether it uses rules made on this PC (issue #108), for the record for
+    /// troubleshooting. Needs no administrator. Null when Windows Firewall could not be asked at all; nothing is thrown.
+    /// </summary>
+    public static FirewallState? ReadState()
+    {
+        object? policy = null;
+        try
+        {
+            policy = Activator.CreateInstance(Type.GetTypeFromProgID("HNetCfg.FwPolicy2", throwOnError: true)!)!;
+            return ReadState(new ComPolicy((INetFwPolicy2)policy));
+        }
+        catch (Exception e) when (IsFirewallFailure(e) || e is InvalidCastException)
+        {
+            return null;
+        }
+        finally
+        {
+            Release(policy);
+        }
+    }
+
+    /// <summary>Reads the state from Windows Firewall's policy, or a test's. Each part that Windows does not answer with S_OK (or S_FALSE where it means "some") is left unread.</summary>
+    internal static FirewallState ReadState(IFirewallPolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        FirewallProfiles? current = null;
+        FirewallProfiles on = FirewallProfiles.None, off = FirewallProfiles.None;
+        if (policy.CurrentProfileTypes(out int bits) == 0)
+        {
+            current = (FirewallProfiles)bits & (FirewallProfiles.Domain | FirewallProfiles.Private | FirewallProfiles.Public);
+            foreach (FirewallProfiles one in new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public })
+            {
+                // one kind at a time: FirewallEnabled takes only one, and CurrentProfileTypes can hold several (Microsoft Learn, INetFwPolicy2::get_FirewallEnabled)
+                if ((current & one) == 0 || policy.FirewallEnabled((int)one, out bool enabled) != 0) { continue; }
+                if (enabled) { on |= one; } else { off |= one; }
+            }
+        }
+        int hr = policy.LocalPolicyModifyState(out int state);
+        LocalRulesUse rules = hr is not (0 or 1) ? LocalRulesUse.NotRead : (state, hr == 0) switch   // S_FALSE (1): it holds on some of the networks, not all
+        {
+            (0, true) => LocalRulesUse.Used,
+            (0, false) => LocalRulesUse.UsedOnSome,
+            (1, true) => LocalRulesUse.IgnoredByPolicy,
+            (1, false) => LocalRulesUse.IgnoredByPolicyOnSome,
+            (2, true) => LocalRulesUse.InboundBlocked,
+            (2, false) => LocalRulesUse.InboundBlockedOnSome,
+            _ => LocalRulesUse.NotKnown,
+        };
+        return new FirewallState { Current = current, On = on, Off = off, LocalRules = rules };
+    }
+
+    /// <summary>Windows Firewall's policy, read through its own interface so that S_FALSE is kept (late-bound COM drops it).</summary>
+    private sealed class ComPolicy(INetFwPolicy2 policy) : IFirewallPolicy
+    {
+        public int CurrentProfileTypes(out int profiles) => policy.GetCurrentProfileTypes(out profiles);
+
+        public int FirewallEnabled(int profile, out bool enabled)
+        {
+            int hr = policy.GetFirewallEnabled(profile, out short value);
+            enabled = value != 0;   // VARIANT_BOOL: -1 is true
+            return hr;
+        }
+
+        public int LocalPolicyModifyState(out int state) => policy.GetLocalPolicyModifyState(out state);
+    }
+
+    // netfw.idl (Windows SDK 10.0.26100): INetFwPolicy2 (dual), in its order. Only the three readers are called; the slots between hold their places in the table.
+    [ComImport, Guid("98325047-C671-4174-8D81-DEFCD3F03186"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
+    private interface INetFwPolicy2
+    {
+        [PreserveSig]
+        int GetCurrentProfileTypes(out int profileTypesBitmask);
+
+        [PreserveSig]
+        int GetFirewallEnabled(int profileType, out short enabled);
+
+        void PutFirewallEnabled();
+        void GetExcludedInterfaces();
+        void PutExcludedInterfaces();
+        void GetBlockAllInboundTraffic();
+        void PutBlockAllInboundTraffic();
+        void GetNotificationsDisabled();
+        void PutNotificationsDisabled();
+        void GetUnicastResponsesToMulticastBroadcastDisabled();
+        void PutUnicastResponsesToMulticastBroadcastDisabled();
+        void GetRules();
+        void GetServiceRestriction();
+        void EnableRuleGroup();
+        void IsRuleGroupEnabled();
+        void RestoreLocalFirewallDefaults();
+        void GetDefaultInboundAction();
+        void PutDefaultInboundAction();
+        void GetDefaultOutboundAction();
+        void PutDefaultOutboundAction();
+        void GetIsRuleGroupCurrentlyEnabled();
+
+        [PreserveSig]
+        int GetLocalPolicyModifyState(out int modifyState);
+    }
+
     /// <summary>Lets go of a Windows Firewall object at once, rather than whenever the garbage collector next runs (#120).</summary>
     private static void Release(object? com)
     {

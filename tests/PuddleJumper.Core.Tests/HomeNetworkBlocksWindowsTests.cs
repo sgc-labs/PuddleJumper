@@ -22,6 +22,86 @@ public sealed class HomeNetworkBlocksWindowsTests
         Assert.Null(blocks.Find("SgcLabs-NoSuchRule" + Guid.NewGuid().ToString("N")[..8]));
     }
 
+    /// <summary>Windows Firewall's policy, in memory: each read gives its HRESULT, as the real one does (issue #108).</summary>
+    private sealed class FakePolicy(int profilesHr, int profiles, Dictionary<int, (int Hr, bool On)> enabled, int modifyHr, int modifyState) : IFirewallPolicy
+    {
+        public List<int> Asked { get; } = [];
+
+        public int CurrentProfileTypes(out int bits)
+        {
+            bits = profiles;
+            return profilesHr;
+        }
+
+        public int FirewallEnabled(int profile, out bool on)
+        {
+            Asked.Add(profile);
+            (int hr, on) = enabled.GetValueOrDefault(profile, (unchecked((int)0x80070057), false));
+            return hr;
+        }
+
+        public int LocalPolicyModifyState(out int state)
+        {
+            state = modifyState;
+            return modifyHr;
+        }
+    }
+
+    private const int SFalse = 1, Failed = unchecked((int)0x800706BA);   // S_FALSE; RPC_S_SERVER_UNAVAILABLE as an HRESULT
+
+    [Fact]
+    public void EachKindOfNetworkThePcIsOnIsAskedAloneAndOneThatFailsIsLeftUnread()
+    {
+        // CurrentProfileTypes can hold several kinds, and FirewallEnabled takes one (Microsoft Learn); a bit Windows has no kind for is not asked
+        FakePolicy policy = new(0, 0x7 | 0x100, new() { [1] = (0, true), [2] = (Failed, false), [4] = (0, false) }, 0, 0);
+        FirewallState state = WindowsHomeNetworkBlocks.ReadState(policy);
+        Assert.Equal("1 2 4", string.Join(" ", policy.Asked));
+        Assert.Equal(FirewallProfiles.Domain | FirewallProfiles.Private | FirewallProfiles.Public, state.Current);
+        Assert.Equal(FirewallProfiles.Domain, state.On);
+        Assert.Equal(FirewallProfiles.Public, state.Off);
+        Assert.Equal(LocalRulesUse.Used, state.LocalRules);
+
+        FakePolicy one = new(0, 2, new() { [2] = (0, false) }, 0, 0);
+        Assert.Equal(FirewallProfiles.Private, WindowsHomeNetworkBlocks.ReadState(one).Off);
+        Assert.Equal(2, Assert.Single(one.Asked));
+    }
+
+    [Theory]
+    [InlineData(0, 0, LocalRulesUse.Used)]
+    [InlineData(SFalse, 0, LocalRulesUse.UsedOnSome)]
+    [InlineData(0, 1, LocalRulesUse.IgnoredByPolicy)]
+    [InlineData(SFalse, 1, LocalRulesUse.IgnoredByPolicyOnSome)]
+    [InlineData(0, 2, LocalRulesUse.InboundBlocked)]
+    [InlineData(SFalse, 2, LocalRulesUse.InboundBlockedOnSome)]
+    [InlineData(0, 7, LocalRulesUse.NotKnown)]
+    [InlineData(Failed, 0, LocalRulesUse.NotRead)]
+    [InlineData(2, 0, LocalRulesUse.NotRead)]
+    public void WhetherRulesMadeOnThePcAreUsedKeepsWhetherItHoldsOnAllOrSome(int hr, int modifyState, LocalRulesUse use) =>
+        Assert.Equal(use, WindowsHomeNetworkBlocks.ReadState(new FakePolicy(0, 4, new() { [4] = (0, true) }, hr, modifyState)).LocalRules);
+
+    [Fact]
+    public void KindsOfNetworkThatCannotBeReadAreNotGuessed()
+    {
+        FakePolicy policy = new(Failed, 7, new(), 0, 1);
+        FirewallState state = WindowsHomeNetworkBlocks.ReadState(policy);
+        Assert.Null(state.Current);
+        Assert.Empty(policy.Asked);
+        Assert.Equal(FirewallProfiles.None, state.On | state.Off);
+        Assert.Equal(LocalRulesUse.IgnoredByPolicy, state.LocalRules);
+    }
+
+    [Fact]
+    public void ThisPcsFirewallIsReadWithoutAnAdministratorAndChangesNothing()
+    {
+        // Only reads, so it is safe on any PC; what it finds is this PC's and is not checked, only that it is whole and nothing was thrown.
+        FirewallState? state = WindowsHomeNetworkBlocks.ReadState();
+        if (state?.Current is { } current)
+        {
+            Assert.Equal(FirewallProfiles.None, (state.On | state.Off) & ~current);
+            Assert.Equal(FirewallProfiles.None, state.On & state.Off);
+        }
+    }
+
     [ElevatedFact]
     public void ARuleIsMadeAsAskedFoundAndRemovedAndOneMadeTwiceGoesWhole()
     {

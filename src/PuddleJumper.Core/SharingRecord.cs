@@ -131,6 +131,9 @@ public sealed record SharingFacts
     /// <summary>The service's start type, or null when Windows did not say it.</summary>
     public ServiceConfig? Config { get; init; }
 
+    /// <summary>What Windows Firewall says of itself for the home network rule (issue #108), or null when it could not be asked.</summary>
+    public FirewallState? Firewall { get; init; }
+
     /// <summary>The status page's reading, or null when it did not answer.</summary>
     public SnowflakeReading? Reading { get; init; }
 
@@ -148,8 +151,9 @@ public sealed record SharingFacts
 }
 
 /// <summary>
-/// The part of the record for troubleshooting about the sharing program itself (issue #105): what Windows says of its service, what its status page says,
-/// and what its own log and crash log show, when logs are kept. All of it is read as the person, with no administrator rights. It is written from closed
+/// The part of the record for troubleshooting about the sharing program itself (issue #105): what Windows says of its service, whether Windows Firewall
+/// lets the home network rule work (issue #108, from Windows' own answers alone), what its status page says, and what its own log and crash log show, when
+/// logs are kept. All of it is read as the person, with no administrator rights. It is written from closed
 /// lists alone: the service's state and start type are Windows' numbers, the status page's state is one of <see cref="ProxyState"/>, and the log is read
 /// only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted; no text from any of them is copied. The crash log cannot be
 /// opened without administrator rights and is not: only whether one with something in it is listed in the folder, and when it last changed.
@@ -162,7 +166,7 @@ public static partial class SharingRecord
     private const string DateFormat = "d MMM yyyy HH:mm";
 
     /// <summary>The record's part about the sharing program on this PC.</summary>
-    public static string ThisPc() => Section(Gather(new WindowsServiceQuery(), SnowflakeProxy.ServiceName, SnowflakeProxy.RootPath, SnowflakeProxy.ConfPath, ReadPage));
+    public static string ThisPc() => Section(Gather(new WindowsServiceQuery(), SnowflakeProxy.ServiceName, SnowflakeProxy.RootPath, SnowflakeProxy.ConfPath, ReadPage, WindowsHomeNetworkBlocks.ReadState));
 
     private static SnowflakeReading? ReadPage() => SnowflakeProxy.ReadAsync().GetAwaiter().GetResult();
 
@@ -172,10 +176,12 @@ public static partial class SharingRecord
     /// <param name="root">The sharing program's folder (its log is in <c>data</c>).</param>
     /// <param name="confPath">Its settings file, for whether logs are kept.</param>
     /// <param name="page">Reads its status page; null when it does not answer.</param>
-    internal static SharingFacts Gather(IServiceQuery windows, string service, string root, string confPath, Func<SnowflakeReading?> page)
+    /// <param name="firewall">Reads Windows Firewall's state; null when it could not be asked.</param>
+    internal static SharingFacts Gather(IServiceQuery windows, string service, string root, string confPath, Func<SnowflakeReading?> page, Func<FirewallState?> firewall)
     {
         ArgumentNullException.ThrowIfNull(windows);
         ArgumentNullException.ThrowIfNull(page);
+        ArgumentNullException.ThrowIfNull(firewall);
         bool said = true;
         ServiceStatus? status = null;
         ServiceConfig? config = null;
@@ -193,6 +199,11 @@ public static partial class SharingRecord
 #pragma warning disable CA1031 // a status page that does not answer, whatever the reason, is said so; the record is still made
         catch (Exception) { }
 #pragma warning restore CA1031
+        FirewallState? wall = null;
+        try { wall = firewall(); }
+#pragma warning disable CA1031 // Windows Firewall that cannot be read, whatever the reason, is said so; the record is still made
+        catch (Exception) { }
+#pragma warning restore CA1031
         SharingLogState state = SnowflakeLogChoice.Read(confPath) switch
         {
             SnowflakeLogChoice.Choice.Off => SharingLogState.TurnedOff,
@@ -207,7 +218,7 @@ public static partial class SharingRecord
             (state, log) = ReadLog(root);
             (crashes, newestCrash) = ListCrashRecords(root);
         }
-        return new SharingFacts { WindowsSaid = said, Status = status, Config = config, Reading = reading, LogState = state, Log = log, CrashRecords = crashes, NewestCrash = newestCrash };
+        return new SharingFacts { WindowsSaid = said, Status = status, Config = config, Firewall = wall, Reading = reading,LogState = state, Log = log, CrashRecords = crashes, NewestCrash = newestCrash };
     }
 
     /// <summary>The log and the one before it, read through handles that follow no link, and counted.</summary>
@@ -370,6 +381,9 @@ public static partial class SharingRecord
             Line(facts.Config is null ? "  Windows did not say when it starts it." : $"  {StartSentence(facts.Config)}");
         }
         Line();
+        Line("Windows Firewall:");
+        FirewallLines(facts.Firewall, Line);
+        Line();
         Line("What the sharing program says:");
         if (facts.Reading is null) { Line("  It did not answer."); }
         else
@@ -411,6 +425,50 @@ public static partial class SharingRecord
         }
         return text.ToString();
     }
+
+    /// <summary>
+    /// Whether the home network rule can work (issue #108): it does nothing while Windows Firewall is off, or while a group policy stops it using rules made
+    /// on this PC. Windows' FirewallEnabled reads the PC's own setting, which a group policy can override (Microsoft Learn), so it is said as the setting.
+    /// </summary>
+    private static void FirewallLines(FirewallState? wall, Action<string> line)
+    {
+        if (wall is null) { line("  It could not be read."); return; }
+        FirewallProfiles current = wall.Current ?? FirewallProfiles.None;
+        List<FirewallProfiles> kinds = [.. new[] { FirewallProfiles.Domain, FirewallProfiles.Private, FirewallProfiles.Public }.Where(k => (current & k) != 0)];
+        if (kinds.Count == 0) { line("  It did not say what kind of network this PC is on."); }
+        else
+        {
+            line(kinds.Count == 1
+                ? $"  It counts the network this PC is on now as {Say(kinds[0])}."
+                : $"  It counts the networks this PC is on now as {string.Join(", ", kinds.Take(kinds.Count - 1).Select(Say))} and {Say(kinds[^1])}.");
+            foreach (FirewallProfiles kind in kinds)
+            {
+                line((wall.On & kind) != 0 ? $"  Its setting on this PC for {Say(kind)} networks is on."
+                    : (wall.Off & kind) != 0 ? $"  Its setting on this PC for {Say(kind)} networks is off. Unless a group policy turns it on, the sharing program's home network rule does nothing there."
+                    : $"  Its setting on this PC for {Say(kind)} networks could not be read.");
+            }
+        }
+        line(wall.LocalRules switch
+        {
+            LocalRulesUse.Used => "  It uses rules made on this PC.",
+            LocalRulesUse.UsedOnSome => "  It uses rules made on this PC on some of the networks this PC is on now, not all.",
+            LocalRulesUse.IgnoredByPolicy => "  A group policy stops it using rules made on this PC, so the sharing program's home network rule does nothing.",
+            LocalRulesUse.IgnoredByPolicyOnSome => "  A group policy stops it using rules made on this PC on some of the networks this PC is on now, so the sharing program's home network rule does nothing there.",
+            LocalRulesUse.InboundBlocked => "  It said only that it blocks all incoming connections, not whether it uses rules made on this PC.",
+            LocalRulesUse.InboundBlockedOnSome => "  It said only that it blocks all incoming connections on some of the networks this PC is on now, not whether it uses rules made on this PC.",
+            LocalRulesUse.NotKnown => "  It gave an answer this version does not know to whether it uses rules made on this PC.",
+            _ => "  Whether it uses rules made on this PC could not be read.",
+        });
+    }
+
+    /// <summary>A kind of network, in Windows' own words.</summary>
+    internal static string Say(FirewallProfiles kind) => kind switch
+    {
+        FirewallProfiles.Domain => "domain",
+        FirewallProfiles.Private => "private",
+        FirewallProfiles.Public => "public",
+        _ => "a kind this version does not know",
+    };
 
     private static void LogLines(SharingLog log, Action<string> line)
     {
