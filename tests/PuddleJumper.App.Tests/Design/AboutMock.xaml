@@ -34,6 +34,8 @@
                     AutomationProperties.HelpText="Saves a text file of what Puddle Jumper changed on this PC, for someone helping you. Nothing is sent." />
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent." />
+            <Button x:Name="ACheckNew" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Check for a newer version" HorizontalAlignment="Center" Margin="0,12,0,0"
+                    AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
             <Expander x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
                 <StackPanel Width="384">
                     <TextBlock Style="{StaticResource Brand.Style.Text.Caption}" Text="Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later." />

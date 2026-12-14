@@ -205,17 +205,62 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue()
+    public void TheAppAsksTheInternetOnlyForTheListOfReleasesAndDownloadsNothing()
     {
-        // the release notes' and the release page's "no update check": the app references no installer or update library, and names no update code of one
-        string project = Read("src/PuddleJumper.App/PuddleJumper.App.csproj");
-        foreach (string library in new[] { "Velopack", "Squirrel", "NetSparkle", "AutoUpdater", "WixToolset" })
+        // PRIVACY.md, the IT page and the notes (#111): apart from the status page on this PC, the app's one request is GitHub's list of releases, and it downloads
+        // and installs nothing. No installer or update library, no update code of one, and no other address asked for or other way to the network.
+        foreach (string projectFile in new[] { "src/PuddleJumper.App/PuddleJumper.App.csproj", "src/PuddleJumper.Core/PuddleJumper.Core.csproj" })
         {
-            Assert.DoesNotContain(library, project, StringComparison.OrdinalIgnoreCase);
+            string project = Read(projectFile);
+            foreach (string library in new[] { "Velopack", "Squirrel", "NetSparkle", "AutoUpdater", "WixToolset" })
+            {
+                Assert.DoesNotContain(library, project, StringComparison.OrdinalIgnoreCase);
+            }
         }
         string separator = Path.DirectorySeparatorChar.ToString();
-        foreach (string file in Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs", SearchOption.AllDirectories)
-            .Where(f => !f.Contains(separator + "obj" + separator, StringComparison.Ordinal) && !f.Contains(separator + "bin" + separator, StringComparison.Ordinal)))
+        bool Built(string f) => !f.Contains(separator + "obj" + separator, StringComparison.Ordinal) && !f.Contains(separator + "bin" + separator, StringComparison.Ordinal);
+        string[] folders = ["src/PuddleJumper.App", "src/PuddleJumper.Core"];
+        string[] sources = [.. folders
+            .SelectMany(d => Directory.EnumerateFiles(Repo.File(d), "*.cs", SearchOption.AllDirectories)).Where(Built)];
+        Assert.Contains(sources, f => Path.GetFileName(f) == "ReleaseFeed.cs");
+        // the addresses the code names: the list of releases, the two pages About opens when pressed, the status page on this PC, the unreachable
+        // addresses of a test configuration, and Atom's name for itself (a name, never asked for)
+        HashSet<string> named = new(StringComparer.Ordinal)
+        {
+            ReleaseFeed.Address, AboutWindow.SourceOnline, AboutWindow.LicenceOnline, "http://www.w3.org/2005/Atom", "http://127.0.0.1:9/", "ws://127.0.0.1:9/",
+        };
+        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/releases.atom", ReleaseFeed.Address);
+        Assert.Equal(AboutWindow.SourceOnline + "/releases", RefusalFixes.DownloadPage);   // the page opened is fixed, never taken from the list
+        foreach (string file in sources)
+        {
+            string text = File.ReadAllText(file);
+            string code = string.Join('\n', text.Split('\n').Where(l => !l.TrimStart().StartsWith("//", StringComparison.Ordinal)));   // a comment that quotes "https://" asks for nothing
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(code, "\"(?:https?|wss?)://[^\"]*\""))
+            {
+                string address = m.Value.Trim('"');
+                Assert.True(named.Contains(address) || address.StartsWith("http://127.0.0.1:{", StringComparison.Ordinal),
+                    $"{Path.GetFileName(file)} names {address}");
+            }
+            // only the status page's reader and the list's reader send requests
+            if (Path.GetFileName(file) is not ("SnowflakeProxy.cs" or "ReleaseFeed.cs"))
+            {
+                foreach (string network in new[] { "HttpClient", "SocketsHttpHandler", "HttpMessageInvoker", "WebRequest", "WebClient", "TcpClient", "UdpClient", "ClientWebSocket", "new Socket(" })
+                {
+                    Assert.False(text.Contains(network, StringComparison.Ordinal), $"{Path.GetFileName(file)} names {network}");
+                }
+            }
+        }
+        // what reads and handles the list only reads it: no file written, no program started, nothing installed
+        foreach (string file in new[] { "src/PuddleJumper.Core/ReleaseFeed.cs", "src/PuddleJumper.App/ReleaseCheck.cs" })
+        {
+            string text = Read(file);
+            foreach (string doing in new[] { "File.", "FileStream", "Directory.", "Process", "msiexec", ".exe", ".msi", "/releases/download" })
+            {
+                Assert.False(text.Replace("DtdProcessing", "", StringComparison.Ordinal).Replace("IgnoreProcessingInstructions", "", StringComparison.Ordinal)
+                    .Contains(doing, StringComparison.Ordinal), $"{file} names {doing}");
+            }
+        }
+        foreach (string file in sources.Where(f => f.Contains(separator + "PuddleJumper.App" + separator, StringComparison.Ordinal)))
         {
             // the clean-up of what the 0.8.0 beta left in a profile (#142) is named after that release's installer; it has no update code (checked below)
             string text = File.ReadAllText(file).Replace("VelopackLeftovers", "", StringComparison.Ordinal).Replace("EarlierVelopackAppId", "", StringComparison.Ordinal);
@@ -227,8 +272,10 @@ public sealed class PjClaimsTests
         string cleanUp = Read("lib/sgc-shared/src/Sgc.Core/VelopackLeftovers.cs");
         foreach (string update in new[] { "using Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" }) { Assert.DoesNotContain(update, cleanUp, StringComparison.Ordinal); }
         Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("a test fails if one is named", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
-        Assert.Contains("NoUpdateCheckIsInTheAppSoTheNoUpdateCheckClaimStaysTrue", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
+        Assert.Contains("TheAppAsksTheInternetOnlyForTheListOfReleasesAndDownloadsNothing", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
+        Assert.Contains(ReleaseFeed.Address, Read("PRIVACY.md"), StringComparison.Ordinal);
+        Assert.Contains(ReleaseFeed.Address, Read("docs/for-it-departments.md"), StringComparison.Ordinal);
+        Assert.DoesNotContain("no update check", Read("PRIVACY.md"), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

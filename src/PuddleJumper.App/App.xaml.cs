@@ -22,6 +22,7 @@ public partial class App : Application, IDisposable
     internal string? StartNote { get; init; }
     private UnexpectedErrors? _errors;
     private IDisposable? _look;
+    private ReleaseWatch? _releases;
 
     /// <inheritdoc />
     protected override void OnStartup(StartupEventArgs e)
@@ -35,6 +36,7 @@ public partial class App : Application, IDisposable
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
+        ReleaseNews news = new();   // a newer version, found by the timed check or About's button (#111)
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy (#68)
@@ -44,7 +46,7 @@ public partial class App : Application, IDisposable
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
-            () => new MainWindowHost(new MainWindow(proxy)),
+            () => new MainWindowHost(new MainWindow(proxy, news)),
             actions => new TrayHost(proxy, TrayParts.Real(), actions),
             changed => new LookWatcher(Dispatcher, changed),
             () => { if (ownsSignIn) { startup.Refresh(exe, SignInEntry.ProgramName); } },
@@ -52,6 +54,18 @@ public partial class App : Application, IDisposable
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
         if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running: its tray icon is the one
         if (StartNote is { } note) { _shell.Say(note); }
+        // A random while after each start, then about once a day while it runs, unless turned off in Settings (#111). A newer version found while the window is not on screen is said once in the
+        // tray's notification; the window's card says it whenever the window is open.
+        news.Found += (_, _) => { if (_shell is { WindowOpen: false } shell && news.Newer is { } newer) { shell.Say(TrayNewer(newer)); } };
+        _releases = new ReleaseWatch(news);
+        _ = _releases.RunAsync();
+    }
+
+    /// <summary>What the tray's notification says when a newer version is found while the window is not on screen (#111): one sentence, as every notification is.</summary>
+    internal static string TrayNewer(ReleaseVersion newer)
+    {
+        ArgumentNullException.ThrowIfNull(newer);
+        return "Puddle Jumper " + newer.Text + " is out: open Puddle Jumper to get it.";
     }
 
     /// <summary>
@@ -86,6 +100,8 @@ public partial class App : Application, IDisposable
     /// <summary>Removes the tray icon, lets go of the one-copy lock and stops following Windows' colours.</summary>
     public void Dispose()
     {
+        _releases?.Dispose();   // a check under way is cut short
+        _releases = null;
         _errors?.Dispose();
         _errors = null;
         _look?.Dispose();   // stops following Windows' colours (#120)

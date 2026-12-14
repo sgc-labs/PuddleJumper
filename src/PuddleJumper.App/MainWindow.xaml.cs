@@ -50,9 +50,19 @@ public partial class MainWindow : Window
     /// <summary>Creates the window on a status the tray shares, so the two never disagree.</summary>
     /// <param name="status">What is known about the proxy between readings.</param>
     public MainWindow(ProxyStatus status)
+        : this(status, new ReleaseNews())
+    {
+    }
+
+    /// <summary>Creates the window on a status the tray shares and on the app's news of a newer version (#111).</summary>
+    /// <param name="status">What is known about the proxy between readings.</param>
+    /// <param name="news">The newer version found while the app runs, if any.</param>
+    internal MainWindow(ProxyStatus status, ReleaseNews news)
     {
         ArgumentNullException.ThrowIfNull(status);
+        ArgumentNullException.ThrowIfNull(news);
         _status = status;
+        News = news;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: true);   // the band says the name, so the title bar's text is drawn in the bar's own colour (the window keeps its Title)
@@ -77,8 +87,12 @@ public partial class MainWindow : Window
         IsVisibleChanged += (_, _) => Resume();
         StateChanged += (_, _) => Resume();
         _look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(RefreshLook); } };
+        EventHandler found = (_, _) => ShowRelease();
+        News.Found += found;
+        ShowRelease();   // one found before the window was made is on show from the start
         Closed += (_, _) =>
         {
+            News.Found -= found;
             _timer.Stop();
             SystemParameters.StaticPropertyChanged -= _look;
             cancel.Cancel();
@@ -767,18 +781,42 @@ public partial class MainWindow : Window
     /// Opens the page Puddle Jumper is downloaded from in the person's browser: the button "Needs an update" offers, since a newer version is what reads a state this one does not know.
     /// The same page and button words as the refused-permission fix (<see cref="RefusalFixes.InstallAgain"/>); a test swaps it.
     /// </summary>
-    internal Action OpenDownloadPage { get; set; } = () =>
+    internal Action OpenDownloadPage { get; set; } = OpenTheDownloadPage;
+
+    /// <summary>What <see cref="OpenDownloadPage"/> does unless a test sets its own; About's button for a newer version does the same.</summary>
+    internal static void OpenTheDownloadPage()
     {
         if (TestOpenDownloadPage is { } fake) { fake(); return; }
         RealPc.Counts.Reached(RealPcSeam.DownloadPage);
         RefusalFixes.Apply(RefusalFixes.InstallAgain);
-    };
+    }
 
     /// <summary>What a screen reader says the download page button does.</summary>
     internal const string DownloadPageHelp = "Opens the page Puddle Jumper is downloaded from, in your browser.";
 
     /// <summary>What every window a test builds does for <see cref="OpenDownloadPage"/> unless the test sets its own; null in the app (issue #1).</summary>
     internal static Action? TestOpenDownloadPage { get; set; }
+
+    /// <summary>The newer version found while the app runs (#111), shared with the timed check, the tray and About.</summary>
+    internal ReleaseNews News { get; }
+
+    /// <summary>The line on the card that says a newer version is out (#111).</summary>
+    internal static string ReleaseLine(ReleaseVersion newer)
+    {
+        ArgumentNullException.ThrowIfNull(newer);
+        return "Puddle Jumper " + newer.Text + " is out.";
+    }
+
+    /// <summary>Shows the card for a newer version once one is found; said to a screen reader as it appears or changes, without moving the keyboard.</summary>
+    private void ShowRelease()
+    {
+        if (News.Newer is not { } newer) { return; }
+        ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
+        LiveRegion.Say(AReleaseText, ReleaseLine(newer));
+    }
+
+    /// <summary>The card's button: the fixed download page, in the browser.</summary>
+    private void OnGetRelease(object sender, RoutedEventArgs e) => OpenDownloadPage();
 
     /// <summary>
     /// Windows' own address for Windows Security, where a file an antivirus stopped is allowed again (Microsoft Learn, "Launch the Windows Settings app": ms-settings:windowsdefender). No
@@ -828,7 +866,7 @@ public partial class MainWindow : Window
             if (saveReport) { _ = open.SaveReportSafelyAsync(); }
             return;
         }
-        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport };
+        _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport, News = News, OpenDownloadPage = () => OpenDownloadPage() };
         try { _ = ShowModal(_about); }
         finally { _about = null; }
     }
@@ -840,7 +878,7 @@ public partial class MainWindow : Window
     };
 
     /// <summary>Makes the settings window the Settings button shows; a test swaps it for one that touches nothing on this PC.</summary>
-    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, RealPc.HomeEdition(), SignInStart.Read());
+    internal Func<SnowflakeSettings, int?, SettingsWindow> NewSettingsWindow { get; set; } = (current, speed) => new SettingsWindow(current, speed, RealPc.HomeEdition(), SignInStart.Read(), ReleaseChoice.Read());
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {

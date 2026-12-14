@@ -40,8 +40,8 @@ public sealed class RealAboutProgressTests
     {
         AboutWindow w = About();
         int shown = Shown(w);
-        Assert.True(shown <= 54, $"{shown} words on show in the real About window, budget 54");
-        Assert.True(shown >= 53, $"{shown} words is more than one under the budget of 54: set the budget to the true number");
+        Assert.True(shown <= 59, $"{shown} words on show in the real About window, budget 59");
+        Assert.True(shown >= 58, $"{shown} words is more than one under the budget of 59: set the budget to the true number");
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;
@@ -58,7 +58,7 @@ public sealed class RealAboutProgressTests
         AboutWindow w = About();
         AboutMock mock = new();
         Assert.Equal(mock.AWhat.Text, w.AWhat.Text);
-        foreach ((Button real, Button drawn) in new[] { (w.ALicence, mock.ALicence), (w.ASource, mock.ASource), (w.ANotices, mock.ANotices), (w.AReport, mock.AReport), (w.AClose, mock.AClose) })
+        foreach ((Button real, Button drawn) in new[] { (w.ALicence, mock.ALicence), (w.ASource, mock.ASource), (w.ANotices, mock.ANotices), (w.AReport, mock.AReport), (w.ACheckNew, mock.ACheckNew), (w.AClose, mock.AClose) })
         {
             Assert.Equal(drawn.Content, real.Content);
             Assert.Equal(System.Windows.Automation.AutomationProperties.GetName(drawn), System.Windows.Automation.AutomationProperties.GetName(real));

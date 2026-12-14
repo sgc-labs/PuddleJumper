@@ -43,6 +43,8 @@ Installing starts no sharing and makes no service, scheduled task, firewall rule
 
 When a person sets sharing up, or switches on **Start when I sign in** in Settings, the app writes one value, `PuddleJumper`, in that person's own `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`. Only the installed copy (`Program Files\PuddleJumper\current`) offers that choice or changes that value; a copy run from anywhere else leaves it alone.
 
+When a person switches off **Check for new versions** in Settings, the app writes `CheckForNewVersions` = 0 (a DWORD) in that person's own `HKCU\Software\SGC Labs\Puddle Jumper`. Switching it on again deletes the value, and the two keys if they are left empty. Removing the app leaves the value, so the choice holds after a reinstall. Setting the value yourself turns the timed check off for that person.
+
 The installed copy also removes, at each start and as the person who opened it, what the 0.8.0 beta left in that person's profile: `%LOCALAPPDATA%\PuddleJumper`, only when it holds nothing but Velopack's `Update.exe` (by its version information) and, if there, an empty `packages` folder, or only what is left of that once `Update.exe` has gone (an empty `packages` folder, or nothing), and `%LOCALAPPDATA%\velopack\velopack_PuddleJumper.log`, then that `velopack` folder if it is left empty. It never follows a link or deletes recursively, and does nothing when the app runs as SYSTEM or with an administrator's full token (`EarlierBetaLeftovers`, the library's `VelopackLeftovers`, #142). By the code and tests with made-up folders, and seen in a Windows 10 virtual machine (13 Dec 2026).
 
 ## The elevated helper
@@ -71,7 +73,7 @@ Three things to know:
 | the Tor Project's probe server | UDP, any port | the same network check: a short test connection (WebRTC), at start and once a day, whose address comes back from the check on 8443 |
 | the people being helped | UDP, any port | the connection to each person (WebRTC) |
 
-The app itself contacts only the status page on the same PC. It opens `github.com` (and `www.gnu.org` if the licence file is missing) in the browser, only when a person presses a button. The installer needs no network, and set-up finishes without one (both tested).
+The app itself contacts the status page on the same PC and one internet address: `https://github.com/sgc-labs/PuddleJumper/releases.atom` (TCP 443), GitHub's public list of Puddle Jumper's releases. It asks a random 5 minutes to 6 hours after each start of the app, then every 20 to 28 hours while it runs (nothing is kept between runs, so each start brings its own first check), and when a person presses **Check for a newer version** in About. Each check is one GET with the User-Agent `PuddleJumper`, no cookies and nothing that identifies the person or PC; redirects are followed only to `github.com` over HTTPS, at most 3; the answer may be at most 1 MB and the whole check at most 20 seconds. It goes through .NET's default proxy: `HTTPS_PROXY` if set, otherwise the person's Windows proxy settings (not tested). It downloads and installs nothing: when a newer version is listed, the window offers **Open the download page**, which opens a fixed address on `github.com`. **Check for new versions** in Settings (above) turns the timed check off. It opens `github.com` (and `www.gnu.org` if the licence file is missing) in the browser, only when a person presses a button. The installer needs no network, and set-up finishes without one (both tested).
 
 **Proxies, TLS inspection and VPNs.** None of these has been tested. By the code: there is no proxy setting; the sharing program does not read Windows' proxy settings, and it follows `HTTPS_PROXY` and `NO_PROXY` (from the service's environment) for its HTTPS and WebSocket connections. UDP never goes through them. Certificates are checked by Windows, with no pinning, so an inspecting proxy whose root certificate Windows trusts would be accepted. Puddle Jumper does not look for a VPN; what the Tor Project asks of volunteers who use one is in issue 295, and the main window says it in short under Learn more while sharing works. A network that blocks all UDP, a sign-in page and an IPv6-only network have not been tried (issue 294).
 
@@ -169,7 +171,7 @@ The removal also ends every running copy of the installed app, in every session 
 
 ## Updates
 
-There is no update check and no automatic update. To update, run the newer setup program: it replaces the older version in one step. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update Snowflake** in Settings or in the main window (tested).
+There is no automatic update. A while after each start, then about once a day while it runs, the app checks GitHub's list of releases (see "Network") and, when a newer version is out, says so and offers its download page; **Check for new versions** in Settings, or the registry value above, turns that off. To update, run the newer setup program: it replaces the older version in one step. The sharing program that is already set up is not replaced by that: the account that set it up presses **Update Snowflake** in Settings or in the main window (tested).
 
 ## Limits, and who may change them
 

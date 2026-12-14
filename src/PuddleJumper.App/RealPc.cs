@@ -62,6 +62,12 @@ internal enum RealPcSeam
 
     /// <summary>Windows Security, opened by the button "Blocked by your antivirus" offers (<see cref="MainWindow.OpenWindowsSecurity"/>, #82).</summary>
     WindowsSecurity,
+
+    /// <summary>The list of releases on GitHub, the app's one request to the internet, asked a while after each start, about once a day while the app runs, and by About's button (<see cref="ReleaseCheck.NewestAsync"/>, #111).</summary>
+    ReleaseFeed,
+
+    /// <summary>The person's choice to check for new versions, read and written by Settings and read before each timed check (<see cref="ReleaseChoice"/>, #111).</summary>
+    ReleaseChoice,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>

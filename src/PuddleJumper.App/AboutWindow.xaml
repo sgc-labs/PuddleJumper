@@ -69,6 +69,15 @@
                                  Visibility="Collapsed" />
                     </Grid>
 
+                    <!-- Is a newer version out (#111): asks once per press, whether or not the timed check is on in Settings. What it found is said under it; once a newer version
+                         is found, the download page's button shows. Nothing is downloaded or installed by the app. -->
+                    <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
+                            AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
+                    <TextBlock x:Name="ANewState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                               AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                    <Button x:Name="AGetNew" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
+                            AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." Visibility="Collapsed" />
+
                     <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
                          notice that names it), and that this is not the Tor Project's. Closed until the person opens it. -->
                     <d:Disclosure x:Name="ASmallPrint" Header="Legal, and what is shared" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"

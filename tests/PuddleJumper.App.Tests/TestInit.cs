@@ -53,6 +53,9 @@ internal static class TestInit
         SignInStart.TestWrite = _ => { };
         MainWindow.TestOpenDownloadPage = () => { };   // and no browser is opened
         MainWindow.TestOpenWindowsSecurity = () => { };   // nor Windows Security
+        ReleaseCheck.TestNewest = _ => Task.FromResult<ReleaseVersion?>(null);   // and the internet is never asked for the newest version (#111): nothing is found
+        ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
+        ReleaseChoice.TestWrite = _ => { };
         Sta.Prepare = XamlWarmUp.Run;   // runs before the first test body (not here: this thread holds the module's start-up lock), with the Text size already fixed
     }
 }

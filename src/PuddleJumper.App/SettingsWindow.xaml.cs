@@ -37,6 +37,9 @@ public partial class SettingsWindow : Window
     /// <summary>Whether Puddle Jumper started at sign-in as the window opened, or since the last save; null when this copy does not offer it (#95).</summary>
     private bool? _signIn;
 
+    /// <summary>Whether the app checks for new versions, as the window opened or since the last save (#111).</summary>
+    private bool _checkReleases;
+
     /// <summary>
     /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
     /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
@@ -59,7 +62,8 @@ public partial class SettingsWindow : Window
     /// <param name="speedMbit">The speed limit Windows holds now, in megabits a second (0 for none), or null when it could not be read.</param>
     /// <param name="homeEdition">True on Windows Home, which never applies a speed limit (issue #93): the switch is off, cannot be used, and says why.</param>
     /// <param name="signIn">Whether Puddle Jumper starts when the person signs in; null when this copy does not offer it (#95).</param>
-    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false, bool? signIn = null)
+    /// <param name="checkReleases">Whether the app checks for new versions (#111).</param>
+    public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false, bool? signIn = null, bool checkReleases = true)
     {
         ArgumentNullException.ThrowIfNull(current);
         _settings = current;
@@ -68,6 +72,7 @@ public partial class SettingsWindow : Window
         _speedKnown = speedMbit is not null;
         _home = homeEdition;
         _signIn = signIn;
+        _checkReleases = checkReleases;
         BrandWindow.Prepare(this);   // a window with no application look (a test) wears one of its own
         InitializeComponent();
         BrandWindow.ColourTitleBar(this, hideTitle: false);   // no band, so the title bar shows the title: only its colours are the brand's
@@ -103,7 +108,9 @@ public partial class SettingsWindow : Window
         AKeepLogs.IsChecked = _form.KeepLogs;
         ASignIn.IsChecked = _signIn == true;
         ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
+        ACheckReleases.IsChecked = _checkReleases;
         ALogsNote.Text = LogsNoteText;
+        AReleasesNote.Text = ReleasesNoteText;
         ADeleteLogsNote.Text = DeleteLogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
         ASpeedGuide.Text = SpeedGuideText;
@@ -114,7 +121,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
-        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs, ASignIn })
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs, ASignIn, ACheckReleases })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
@@ -124,7 +131,7 @@ public partial class SettingsWindow : Window
         ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
         {
-            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (ACountryInfo, ACountryNotes),
+            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
         })
         {
             glyph.Checked += (_, _) => ShowNote(note, open: true);
@@ -183,28 +190,46 @@ public partial class SettingsWindow : Window
     /// another way (<c>010</c> for <c>10</c>), saves nothing, so it asks nothing. A number that is not one still asks: Save would refuse it, and the person is leaving it unsaid.
     /// The form is read without a message and without moving the keyboard: closing is not saving.
     /// </summary>
-    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null || SignInChanged;
+    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null || SignInChanged || ReleasesChanged;
 
     /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
     private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
 
+    /// <summary>Whether "Check for new versions" differs from the person's saved choice (#111).</summary>
+    private bool ReleasesChanged => (ACheckReleases.IsChecked == true) != _checkReleases;
+
     /// <summary>Writes the person's Run entry (#95); a test swaps it.</summary>
     internal Action<bool> WriteSignIn { get; init; } = SignInStart.Write;
 
-    /// <summary>Said when Windows refuses to change the sign-in entry.</summary>
+    /// <summary>Writes the person's choice to check for new versions (#111); a test swaps it.</summary>
+    internal Action<bool> WriteReleaseChoice { get; init; } = ReleaseChoice.Write;
+
+    /// <summary>Said when Windows refuses to change the sign-in entry or the choice to check for new versions.</summary>
     internal const string SignInRefused = "Windows would not let Puddle Jumper change that.";
 
     /// <summary>Saves the sign-in switch, which needs no permission; false (with the reason said) when Windows refused.</summary>
     private bool SaveSignIn()
     {
         bool on = ASignIn.IsChecked == true;
-        try { WriteSignIn(on); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException)
-        {
-            Say(SignInRefused, isProblem: true);
-            return false;
-        }
+        if (!TryWrite(WriteSignIn, on)) { Say(SignInRefused, isProblem: true); return false; }
         _signIn = on;
+        return true;
+    }
+
+    /// <summary>Saves "Check for new versions", which needs no permission; false (with the reason said) when Windows refused.</summary>
+    private bool SaveReleases()
+    {
+        bool on = ACheckReleases.IsChecked == true;
+        if (!TryWrite(WriteReleaseChoice, on)) { Say(SignInRefused, isProblem: true); return false; }
+        _checkReleases = on;
+        return true;
+    }
+
+    /// <summary>Writes one of the person's own choices; false when Windows refused.</summary>
+    private static bool TryWrite(Action<bool> write, bool on)
+    {
+        try { write(on); }
+        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException or InvalidOperationException) { return false; }
         return true;
     }
 
@@ -352,6 +377,9 @@ public partial class SettingsWindow : Window
 
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
     internal const string SpreadWithoutAmount = "After a thirtieth of the monthly amount is used, it stops until midnight.";
+
+    /// <summary>Behind the "i" of "Check for new versions" (#111): what is asked, of whom, how often, what they see, and that nothing is fetched.</summary>
+    internal const string ReleasesNoteText = "A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";
 
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
@@ -698,7 +726,14 @@ public partial class SettingsWindow : Window
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave))) { return; }
         bool? signInWas = SignInChanged ? _signIn : null;
+        bool? releasesWas = ReleasesChanged ? _checkReleases : null;
         if (signInWas is not null && !SaveSignIn()) { return; }   // the person's own entry: no permission needed, so it is saved first, and a refusal of it stops the rest
+        if (releasesWas is not null && !SaveReleases())
+        {
+            // as a refusal of the sign-in entry does, a refusal of this one stops the rest, and what was saved just now is put back
+            if (signInWas is { } back && !PutSignInBack(back)) { Say(OnlySignInChanged, isProblem: true); }
+            return;
+        }
         if (changes is null)
         {
             Close();   // nothing else differs: nothing more to do
@@ -708,17 +743,40 @@ public partial class SettingsWindow : Window
         {
             ElevatedOutcome outcome = await AskHelper(() => RunSave(changes));
             if (outcome.Result.Done) { CloseAfterProgress(); return; }
-            bool putBack = signInWas is not { } was || PutSignInBack(was);   // the window says nothing was changed: so the sign-in choice is as it was too (#118)
+            string? left = PutOwnChoicesBack(signInWas, releasesWas);   // the window says nothing was changed: so the person's own choices are as they were too (#118)
             SayNotDone(outcome);
-            if (!putBack) { Say(OnlySignInChanged, isProblem: true); }   // Windows would not even put it back: say exactly what did change
+            if (left is not null) { Say(left, isProblem: true); }   // Windows would not even put them back: say exactly what did change
         }, failed: () =>
         {
-            if (signInWas is { } was && !PutSignInBack(was)) { Say(OnlySignInChanged, isProblem: true); }
-        });
+            if (PutOwnChoicesBack(signInWas, releasesWas) is { } left) { Say(left, isProblem: true); }
+        }, leftIfFailedThrows: () => OnlyOwnChoicesChanged(signInWas is { } s && _signIn != s, releasesWas is { } r && _checkReleases != r));
     }
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
     internal const string OnlySignInChanged = "Only Start when I sign in was changed.";
+
+    /// <summary>Said in the rare case that a save did not go through and Windows would not put the choice to check for new versions back either (#111).</summary>
+    internal const string OnlyReleasesChanged = "Only Check for new versions was changed.";
+
+    /// <summary>Said in the rare case that a save did not go through and Windows would put neither of the person's own choices back.</summary>
+    internal const string OnlyBothChanged = "Only Start when I sign in and Check for new versions were changed.";
+
+    /// <summary>What to say when the person's own choices named stayed as saved, or null for neither.</summary>
+    internal static string? OnlyOwnChoicesChanged(bool signIn, bool releases) => (signIn, releases) switch
+    {
+        (true, true) => OnlyBothChanged,
+        (true, false) => OnlySignInChanged,
+        (false, true) => OnlyReleasesChanged,
+        _ => null,
+    };
+
+    /// <summary>Puts each of the person's own choices that this save wrote back as it was; what to say about any that Windows would not put back, or null.</summary>
+    private string? PutOwnChoicesBack(bool? signInWas, bool? releasesWas)
+    {
+        bool signInLeft = signInWas is { } s && !PutSignInBack(s);
+        bool releasesLeft = releasesWas is { } r && !PutReleasesBack(r);
+        return OnlyOwnChoicesChanged(signInLeft, releasesLeft);
+    }
 
     /// <summary>
     /// Writes the sign-in entry back as it was before a save that did not go through; the switch keeps the person's choice, unsaved, as every other edit
@@ -726,9 +784,16 @@ public partial class SettingsWindow : Window
     /// </summary>
     private bool PutSignInBack(bool was)
     {
-        try { WriteSignIn(was); }
-        catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or System.IO.IOException or ArgumentException) { return false; }
+        if (!TryWrite(WriteSignIn, was)) { return false; }
         _signIn = was;
+        return true;
+    }
+
+    /// <summary>Writes the choice to check for new versions back as it was before a save that did not go through, as <see cref="PutSignInBack"/> does.</summary>
+    private bool PutReleasesBack(bool was)
+    {
+        if (!TryWrite(WriteReleaseChoice, was)) { return false; }
+        _checkReleases = was;
         return true;
     }
 
@@ -927,7 +992,10 @@ public partial class SettingsWindow : Window
     /// <summary>Closes Settings once the progress window that says how the run ended is closed (Settings is held until then), or at once when there is none.</summary>
     private void CloseAfterProgress() => RefusalFixes.AfterProgress(this, () => { if (!_closed.IsCancellationRequested) { Close(); } });
 
-    private async Task RunBusyAsync(Func<Task> work, Action? failed = null)
+    /// <param name="work">What the button does.</param>
+    /// <param name="failed">What puts things back when <paramref name="work"/> throws.</param>
+    /// <param name="leftIfFailedThrows">What to say, or null, when <paramref name="failed"/> throws too: which of the person's own choices are still as saved.</param>
+    private async Task RunBusyAsync(Func<Task> work, Action? failed = null, Func<string?>? leftIfFailedThrows = null)
     {
         _busy = true;
         _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
@@ -946,7 +1014,11 @@ public partial class SettingsWindow : Window
             {
                 SayNotDone(new ElevatedOutcome(result, Declined: false));
                 try { failed?.Invoke(); }
-                catch (Exception) { Say(OnlySignInChanged, isProblem: true); }   // the one thing there is to put back
+                catch (Exception)
+                {
+                    // what there is to put back is the person's own choices: say only those still as saved (the window keeps what was saved last)
+                    if (leftIfFailedThrows?.Invoke() is { } left) { Say(left, isProblem: true); }
+                }
             }
         }
         finally

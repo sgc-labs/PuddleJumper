@@ -6,6 +6,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Media;
+using PuddleJumper.Core;
 using Sgc.Shell;
 using Sgc.Shell.Design;
 
@@ -22,7 +23,7 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 54 words, section 10; the longer account of what it is stays in the setup notice).</summary>
+    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 59 words, section 10; the longer account of what it is stays in the setup notice).</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
@@ -64,6 +65,9 @@ public partial class AboutWindow : Window
         _start = start;
         _programDir = programDir;
         _prefersStill = prefersStill;
+        CancellationTokenSource closing = new();   // as the main window's: cancelled once, when the window closes, and left to the collector after
+        _closing = closing.Token;
+        _close = closing.Cancel;
         _motionChanged = OnSystemParameterChanged;
         _tierChanged = (_, _) => RefreshMotion();
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
@@ -115,6 +119,7 @@ public partial class AboutWindow : Window
         }
         _seen?.Dispose();
         _seen = null;
+        _close();                                     // a check still asking is let go: nothing is said into a closed window
         Mark?.Stop();                                 // nothing keeps animating once it is closed
         Mark = null;
         AMark.Child = null;
@@ -284,6 +289,72 @@ public partial class AboutWindow : Window
         AReportState.Visibility = Visibility.Visible;
         LiveRegion.Say(AReportState, sentence, always: true);
     }
+
+    /// <summary>Said while About asks whether a newer version is out (#111).</summary>
+    internal const string CheckingText = "Checking…";
+
+    /// <summary>Said when this is the newest version.</summary>
+    internal const string NewestText = "This is the newest version.";
+
+    /// <summary>Said when the list of releases could not be read: offline, an error, or an answer that was not as expected.</summary>
+    internal const string CouldNotCheckText = "Could not check. Try again later.";
+
+    /// <summary>Asks for the newest published version; null when it could not be found. <see cref="ReleaseCheck.NewestAsync"/> unless a test sets its own.</summary>
+    internal Func<CancellationToken, Task<ReleaseVersion?>> CheckReleases { get; init; } = ReleaseCheck.NewestAsync;
+
+    /// <summary>The app's news of a newer version, shared with the main window and the tray; a window of its own when About is opened by itself (a test).</summary>
+    internal ReleaseNews News { get; init; } = new();
+
+    /// <summary>Opens the fixed download page; the main window's own when it opens About.</summary>
+    internal Action OpenDownloadPage { get; init; } = MainWindow.OpenTheDownloadPage;
+
+    private readonly CancellationToken _closing;
+    private readonly Action _close;
+
+    private async void OnCheckNew(object sender, RoutedEventArgs e) => await CheckNewAsync();
+
+    /// <summary>
+    /// The "Check for a newer version" button: one request for the list of releases, what it found said under the button, and the download page's button once a newer
+    /// version is found. Never throws; nothing alarming is said when it cannot check.
+    /// </summary>
+    internal async Task CheckNewAsync()
+    {
+        if (!ACheckNew.IsEnabled) { return; }
+        ACheckNew.IsEnabled = false;   // not twice at once
+        ShowNewState(CheckingText);
+        string said;
+        try
+        {
+            ReleaseVersion? newest = await CheckReleases(_closing);
+            if (_closing.IsCancellationRequested) { return; }
+            if (newest is null || !News.KnowsRunning) { said = CouldNotCheckText; }   // without this copy's own version, nothing can be compared
+            else
+            {
+                _ = News.Offer(newest);   // the main window's card and the tray hear of it too
+                said = News.Newer is { } newer ? MainWindow.ReleaseLine(newer) : NewestText;
+            }
+        }
+        catch (OperationCanceledException) { return; }   // the window was closed while it asked
+        catch (Exception e) when (e is not OutOfMemoryException) { said = CouldNotCheckText; }
+        finally
+        {
+            if (!_closing.IsCancellationRequested)
+            {
+                ACheckNew.IsEnabled = true;
+                _ = ACheckNew.Focus();   // keyboard focus stays on the button that was pressed
+            }
+        }
+        if (News.Newer is not null) { AGetNew.Visibility = Visibility.Visible; }   // shown before it is said, so a screen reader can find it
+        ShowNewState(said);
+    }
+
+    private void ShowNewState(string sentence)
+    {
+        ANewState.Visibility = Visibility.Visible;
+        LiveRegion.Say(ANewState, sentence, always: true);   // again, if the same answer comes again on the next press
+    }
+
+    private void OnGetNew(object sender, RoutedEventArgs e) => OpenDownloadPage();
 
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 

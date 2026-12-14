@@ -49,6 +49,17 @@
                     </shell:EdgeRow>
                 </ContentControl>
 
+                <!-- A newer Puddle Jumper is out (#111): the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
+                     page; nothing is downloaded or installed by the app. Said as it appears, without taking the keyboard. -->
+                <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
+                    <shell:EdgeRow Gap="12">
+                        <TextBlock x:Name="AReleaseText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
+                                   AutomationProperties.LiveSetting="Polite" />
+                        <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Click="OnGetRelease"
+                                AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." />
+                    </shell:EdgeRow>
+                </ContentControl>
+
                 <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
                 <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
                     <Grid.ColumnDefinitions>

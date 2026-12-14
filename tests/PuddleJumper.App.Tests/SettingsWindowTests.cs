@@ -75,6 +75,21 @@ public sealed partial class SettingsWindowTests
         /// <summary>When set, writing the sign-in entry works this many times and then throws an access refusal (Windows refusing to put it back).</summary>
         public int? SignInWritesBeforeRefusal { get; set; }
 
+        /// <summary>Each value Save wrote to the choice to check for new versions (#111).</summary>
+        public List<bool> ReleaseWrites { get; } = [];
+
+        /// <summary>What writing that choice throws; null when it works.</summary>
+        public Exception? ReleasesThrows { get; set; }
+
+        /// <summary>When set, writing that choice works this many times and then throws an access refusal (or <see cref="ReleaseRefusal"/>).</summary>
+        public int? ReleaseWritesBeforeRefusal { get; set; }
+
+        /// <summary>What writing that choice throws once <see cref="ReleaseWritesBeforeRefusal"/> is reached, when not an access refusal.</summary>
+        public Exception? ReleaseRefusal { get; set; }
+
+        /// <summary>What the save through the helper throws; null when it answers.</summary>
+        public Exception? SaveThrows { get; set; }
+
         /// <summary>What a run of the helper that does not finish came to (null: the sentence "no", put back).</summary>
         public ElevatedResult? Failure { get; set; }
 
@@ -137,12 +152,13 @@ public sealed partial class SettingsWindowTests
         public TaskCompletionSource? HoldHelper { get; set; }
     }
 
-    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false, bool? signIn = false)
+    private static SettingsWindow Make(Probe p, SnowflakeSettings? settings = null, int? speed = 0, bool home = false, bool? signIn = false, bool checkReleases = true)
     {
-        SettingsWindow w = new(settings ?? Now, speed, home, signIn)
+        SettingsWindow w = new(settings ?? Now, speed, home, signIn, checkReleases)
         {
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
-            RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
+            WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw p.ReleaseRefusal ?? new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
+            RunSave = c => { if (p.SaveThrows is { } thrown) { throw thrown; } p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = notice => { p.Told.Add(notice); return p.PressesFix && notice.Fix is not null; },
             ProgramCheck = p.Version,
