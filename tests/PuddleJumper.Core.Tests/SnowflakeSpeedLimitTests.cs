@@ -76,6 +76,47 @@ public sealed class SnowflakeSpeedLimitTests
         Assert.Equal(1, pc.Limits[Name].BitsPerSecond);
     }
 
+    [Fact]
+    public async Task ASetupMakesAgainALimitLeftForItsOwnProgram()
+    {
+        FakePc pc = new();
+        Assert.True((await SetUpAsync(pc, 5)).Done);
+        string exe = pc.Limits[Name].ExePath;
+        FakePc again = new();
+        again.Limits[Name] = new SpeedLimit(exe.ToUpperInvariant(), 1);
+        ElevatedResult r = await SetUpAsync(again, 7);
+        Assert.True(r.Done);
+        Assert.Equal(new SpeedLimit(exe, 7_000_000), again.Limits[Name]);
+    }
+
+    [Fact]
+    public async Task ALimitMadeForAnotherProgramAfterTheCheckIsLeftAlone()
+    {
+        FakePc pc = new();
+        SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask,
+            random: _ => { pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1); return 1; }, inventory: pc, limits: pc);   // the port is picked after the check has looked
+        ElevatedResult r = await RunAsync(setup, [("userSid", FakePc.UserSid), ("capacity", 10), ("capGB", 0), ("capDay", 1), ("pauseOnBattery", false), ("rateMbit", 5)]);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Null(pc.ServiceState);
+        Assert.Equal(new SpeedLimit(@"C:\Other\x.exe", 1), pc.Limits[Name]);
+    }
+
+    [Fact]
+    public async Task ASetupWithoutASpeedTakesAwayOnlyALimitLeftForItsOwnProgram()
+    {
+        FakePc pc = new();
+        pc.Limits[Name] = new SpeedLimit(Exe, 1);
+        Assert.True((await SetUpAsync(pc, 0)).Done);
+        Assert.Empty(pc.Limits);
+        FakePc other = new();
+        other.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
+        Assert.True((await SetUpAsync(other, 0)).Done);
+        Assert.Equal(new SpeedLimit(@"C:\Other\x.exe", 1), other.Limits[Name]);
+        FakePc silent = new() { FindLimitFault = new UnauthorizedAccessException() };
+        Assert.True((await SetUpAsync(silent, 0)).Done);   // no limit was asked for, so this is no reason to stop
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(10001)]

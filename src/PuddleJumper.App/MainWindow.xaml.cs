@@ -728,7 +728,7 @@ public partial class MainWindow : Window
             SpeedLimit? limit = new WindowsSpeedLimits().Find(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName));
             return limit is null ? 0 : (int)Math.Min(SnowflakeProxy.MostMbit, (limit.BitsPerSecond + 999_999) / 1_000_000);
         }
-        catch (Exception e) when (e is System.Management.ManagementException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException or InvalidOperationException)
+        catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e) || e is InvalidOperationException)
         {
             return null;   // not "no limit": the window then says the limit cannot be read
         }

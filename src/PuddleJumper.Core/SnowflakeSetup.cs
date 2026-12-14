@@ -91,7 +91,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
-            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is not null) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
+            // A speed limit for this proxy's program is left from a removal cut short, and is made again, as the block below; one for another program is not this setup's to replace.
+            if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
             // A home network block for this proxy's program is left from a removal cut short, and is made again; one of the name for another program is not this setup's to replace.
             if (setup.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(setup.Service)) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             try { _exe = setup.Exe.Read(); }
@@ -188,6 +189,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             }
             setup.Files.Create(setup.Root, _serviceSid, contents);
             _folderMade = true;
+            if (rateMbit == 0) { ClearLeftLimit(); }
             return Task.CompletedTask;
         }
 
@@ -199,9 +201,26 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private Task MakeLimit(CancellationToken ct)
         {
+            string name = SnowflakeProxy.SpeedLimitName(setup.Service);
+            if (setup.Limits!.Find(name) is { } left)
+            {
+                if (!setup.IsOurExe(left.ExePath)) { throw new InvalidOperationException("Another program's speed limit has the name."); }   // made since Check looked: the undo must not take it
+                setup.Limits.Remove(name);
+            }
             _limitMade = true;   // before the call, so a limit half-made by a failure is still taken away
-            setup.Limits!.Create(SnowflakeProxy.SpeedLimitName(setup.Service), Path.Combine(setup.Root, SnowflakeLayout.ExeName), rateMbit * 1_000_000L);
+            setup.Limits.Create(name, Path.Combine(setup.Root, SnowflakeLayout.ExeName), rateMbit * 1_000_000L);
             return Task.CompletedTask;
+        }
+
+        /// <summary>No limit was asked for: one left for this program by a removal cut short would hold the new proxy to its old rate. Windows not answering about speed limits never stops a set-up without one.</summary>
+        private void ClearLeftLimit()
+        {
+            try
+            {
+                string name = SnowflakeProxy.SpeedLimitName(setup.Service);
+                if (setup.Limits?.Find(name) is { } left && setup.IsOurExe(left.ExePath)) { setup.Limits.Remove(name); }
+            }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { }
         }
 
         private Task UndoLimit(CancellationToken ct)

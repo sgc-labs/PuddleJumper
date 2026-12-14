@@ -102,7 +102,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
 
         /// <summary>
         /// The speed limit of this proxy's name, or null. Windows not answering about speed limits is read as none, so a removal is never held up by it.
-        /// A limit left that way names a program that is gone; removing sharing again, once Windows answers, takes it away.
+        /// A limit left that way names a program that is gone; the next set-up with a limit makes it again.
         /// </summary>
         private SpeedLimit? FindLimit()
         {
