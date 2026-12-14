@@ -40,8 +40,8 @@ public sealed class RealAboutProgressTests
     {
         AboutWindow w = About();
         int shown = Shown(w);
-        Assert.True(shown <= 59, $"{shown} words on show in the real About window, budget 59");
-        Assert.True(shown >= 58, $"{shown} words is more than one under the budget of 59: set the budget to the true number");
+        Assert.True(shown <= 63, $"{shown} words on show in the real About window, budget 63");   // 59 until #89 added the closed "Is it safe for me?"
+        Assert.True(shown >= 62, $"{shown} words is more than one under the budget of 63: set the budget to the true number");
         Assert.False(w.ASmallPrint.IsExpanded);                               // closed until a person opens it
         Assert.False(w.ALegal.IsVisible || w.AShare.IsVisible || w.ASnowflake.IsVisible || w.ANotAffiliated.IsVisible);
         w.ASmallPrint.IsExpanded = true;
@@ -73,6 +73,13 @@ public sealed class RealAboutProgressTests
         Assert.Equal(SharingNotice.Both, drawnPrint[1]);
         Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[2]);
         Assert.Equal(drawnPrint, realPrint);
+        // and the answers behind "Is it safe for me?" (#89), with the legal FAQ's button in the same place
+        Assert.Equal(mock.ASafe.Header, w.ASafe.Header);
+        Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
+        Assert.Equal(w.Answers, ((StackPanel)mock.ASafe.Content).Children.OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text))));   // a line built from runs has no Text of its own
+        Assert.Equal(mock.AAnswers.Children.IndexOf(mock.ALegalFaq), w.AAnswers.Children.IndexOf(w.ALegalFaq));
+        Assert.Equal(mock.ALegalFaq.Content, w.ALegalFaq.Content);
+        Assert.Equal(System.Windows.Automation.AutomationProperties.GetHelpText(mock.ALegalFaq), System.Windows.Automation.AutomationProperties.GetHelpText(w.ALegalFaq));
         w.Close();
     });
 
@@ -273,14 +280,16 @@ public sealed class RealAboutProgressTests
     public void TheRealAboutWindowDrawsClosedAndOpen(BrandMode mode) => Sta.Run(() =>
     {
         Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the small print makes room for it");
+        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the answers makes room for them");
         Scenes.Sheet(mode, "real-about", s =>
         [
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
+            Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),   // the answers, #89
         ]);
     });
 
-    /// <summary>About, its small print closed and open, at the biggest text size (225%): the window with the most words to read (#121).</summary>
+    /// <summary>About, closed, with its small print open and with its answers open (#89), at the biggest text size (225%): the window with the most words to read (#121).</summary>
     [Fact]
     public void TheRealAboutWindowDrawsAtTheBiggestText() => Sta.Run(() =>
     {
@@ -289,7 +298,8 @@ public sealed class RealAboutProgressTests
         [
             Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
-        ], width: 2400);
+            Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
+        ], width: 3600);
     });
 
     /// <summary>

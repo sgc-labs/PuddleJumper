@@ -218,7 +218,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Check for a newer version", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Check for a newer version", "Is it safe for me", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -234,7 +234,7 @@ public sealed class WindowAccessTests
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
         Assert.Equal("Legal, and what is shared", order[^1]);
-        Assert.Equal(7, order.Length);
+        Assert.Equal(8, order.Length);   // and "Is it safe for me" (#89)
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();

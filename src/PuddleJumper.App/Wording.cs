@@ -35,6 +35,63 @@ internal static class SharingNotice
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 }
 
+/// <summary>
+/// A cautious beginner's questions before they share, answered in About behind "Is it safe for me?" (sgc-labs/PuddleJumper#89), and in the README's "Questions before you share", word for word
+/// (<c>PjSafetyAnswersTests</c> holds the two the same). About is the one window a person can open both before Set up and at any time after. Each answer is only as strong as its source:
+/// <list type="bullet">
+/// <item>Not using Tor: the sharing program only passes on what other people send (<c>snowflake\host\host.go</c>); nothing in Puddle Jumper sends this PC's own traffic anywhere.</item>
+/// <item>Encrypted: the people helped reach this PC over WebRTC, whose data channels are always encrypted (DTLS), and it is passed on to the Tor Project's server only over TLS
+/// (<c>RelayDomainNamePattern</c> and no <c>AllowNonTLSRelay</c> in <c>host.go</c>); inside both is Tor's own encrypted connection, which the sharing program has no key for.</item>
+/// <item>Data: no limit until one is set, and the three Settings switches named here (<c>SettingsWindow.xaml</c>); Windows Home applies no speed limit (#93).</item>
+/// <item>The address: <see cref="SharingNotice.Address"/>. The internet provider seeing the connections but not their content follows from the encryption above; no Tor Project page says it.</item>
+/// <item>Networks: the VPN request is the Tor Project's (its support page on running a Snowflake proxy, as <see cref="PuddleJumper.Core.SnowflakeSummary.VpnMore"/>); the rest is the README's own advice.</item>
+/// <item>The law: Puddle Jumper gives no legal advice. <see cref="LegalFaq"/> is "The Legal FAQ for Tor Relay Operators" on the Tor Project's site, which describes "the legal issues surrounding Tor in
+/// the United States" and says it "does not constitute legal advice"; no Tor Project page speaks to the law and Snowflake.</item>
+/// <item>Travel: the sharing service starts by itself after Windows starts, and a pause ends at a restart (<see cref="SetupNotice.StartsWithWindows"/>), so it says remove, not pause.</item>
+/// </list>
+/// </summary>
+internal static class SafetyAnswers
+{
+    /// <summary>The name of the closed disclosure in About that holds the answers (the same words are its <c>Header</c> in <c>AboutWindow.xaml</c>, where the names a document may quote are read).</summary>
+    internal const string Header = "Is it safe for me?";
+
+    /// <summary>The disclosure's name for a screen reader and a voice command: its header without the question mark, as no name in the app ends like a sentence (<c>AccessibleNamesTests</c>).</summary>
+    internal const string HeaderName = "Is it safe for me";
+
+    /// <summary>One question, shown in bold, and its answer.</summary>
+    /// <param name="Question">What a beginner asks.</param>
+    /// <param name="Reply">The answer.</param>
+    internal sealed record Answer(string Question, string Reply)
+    {
+        /// <summary>The whole line, as a screen reader is given it.</summary>
+        internal string Text => Question + " " + Reply;
+    }
+
+    /// <summary>The question about the law, after which About offers <see cref="LegalFaqButton"/>.</summary>
+    internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you. The Tor Project's site has a legal FAQ for people who run Tor relays, about the law in the United States. It is not legal advice.");
+
+    /// <summary>The answers, top to bottom.</summary>
+    internal static IReadOnlyList<Answer> All { get; } =
+    [
+        new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
+        new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
+        new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
+        new("Who can see my network address?", "The people you help, the Tor Project's servers, and two servers run by Google and BlackBerry. Your internet provider can see that this PC connects to them, but not what passes through."),
+        new("Which networks can I share on?", "Only a connection that is yours, and check your internet provider's terms first. Not a work, school or public network. If you use a VPN, pause sharing while it is connected, as the Tor Project asks."),
+        Legal,
+        new("What if I take this PC to work, school or abroad?", "Sharing starts again by itself after a restart, wherever this PC is. Before you use it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
+    ];
+
+    /// <summary>The Tor Project's page the answer about the law points to.</summary>
+    internal const string LegalFaq = "https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/";
+
+    /// <summary>The button under that answer (the same words are its <c>Content</c> in <c>AboutWindow.xaml</c>).</summary>
+    internal const string LegalFaqButton = "Open the legal FAQ";
+
+    /// <summary>What a screen reader says the button does.</summary>
+    internal const string LegalFaqHelp = "Opens the Tor Project's legal FAQ for Tor relay operators in your browser.";
+}
+
 /// <summary>What pausing and continuing do, in the words the buttons and the tray give a screen reader (the facts: <c>docs\proxy-host-facts.md</c>).</summary>
 internal static class PauseNotes
 {
@@ -94,7 +151,7 @@ internal static class SetupNotice
 
     /// <summary>
     /// Said on a PC with a battery, before <see cref="LineNext"/> (sgc-labs/PuddleJumper#89): sharing starts by itself after every restart, wherever the PC is by then, and a pause ends at a restart, so
-    /// it says remove, not pause. The README keeps the fuller advice (a work or school network, a country that blocks Tor, and the two buttons that remove sharing).
+    /// it says remove, not pause. About's "Is it safe for me?" and the README keep the fuller advice (<see cref="SafetyAnswers"/>: the button in Settings, and the README the second one too).
     /// </summary>
     internal const string LineTravels = "Going to work, school or abroad? Remove sharing first.";
 

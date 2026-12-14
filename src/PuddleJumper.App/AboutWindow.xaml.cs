@@ -5,6 +5,8 @@ using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Controls;
 using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Shell;
@@ -14,7 +16,8 @@ namespace PuddleJumper.App;
 
 /// <summary>
 /// The About window (issues #33 and #24): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
-/// source and the notices for the software it carries, and the button that saves a record for troubleshooting. The small print is behind a closed disclosure: the notice GPL-3.0 asks for
+/// source and the notices for the software it carries, and the button that saves a record for troubleshooting. A beginner's questions before they share are answered behind "Is it safe for me?" (#89).
+/// The small print is behind a closed disclosure: the notice GPL-3.0 asks for
 /// (copyright, no warranty, the right to pass it on), what sharing means for the person who installs it, and that it is not the Tor Project's.
 /// </summary>
 public partial class AboutWindow : Window
@@ -77,10 +80,34 @@ public partial class AboutWindow : Window
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
+        AddAnswers();
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();
     }
+
+    /// <summary>
+    /// Puts a beginner's questions behind "Is it safe for me?" (#89): each a line that leads with the question in bold, as the setup notice's "Exactly what is shared" does, and the button
+    /// that opens the Tor Project's legal FAQ straight under the answer about the law.
+    /// </summary>
+    private void AddAnswers()
+    {
+        AAnswers.Children.Remove(ALegalFaq);
+        bool first = true;
+        foreach (SafetyAnswers.Answer answer in SafetyAnswers.All)
+        {
+            TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Caption", string.Empty, top: first ? 0 : 8);
+            line.Inlines.Add(new System.Windows.Documents.Run(answer.Question) { FontWeight = FontWeights.SemiBold });
+            line.Inlines.Add(new System.Windows.Documents.Run(" " + answer.Reply));
+            AutomationProperties.SetName(line, answer.Text);   // a line built from runs has no Text of its own: a screen reader is given the whole line as its name
+            _ = AAnswers.Children.Add(line);
+            if (answer == SafetyAnswers.Legal) { _ = AAnswers.Children.Add(ALegalFaq); }
+            first = false;
+        }
+    }
+
+    /// <summary>The lines behind "Is it safe for me?", top to bottom, each as a screen reader is given it (the button under the answer about the law left out).</summary>
+    internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(AutomationProperties.GetName)];
 
     /// <summary>The mark now shown, moving or still.</summary>
     internal PuddleJumperMark? Mark { get; private set; }
@@ -362,6 +389,8 @@ public partial class AboutWindow : Window
     internal void OnLicence(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "LICENSE", LicenceOnline), LicenceOnline);
 
     internal void OnSource(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SourceOnline) { UseShellExecute = true }, SourceOnline);
+
+    internal void OnLegalFaq(object sender, RoutedEventArgs e) => Open(new ProcessStartInfo(SafetyAnswers.LegalFaq) { UseShellExecute = true }, SafetyAnswers.LegalFaq);
 
     internal void OnNotices(object sender, RoutedEventArgs e) => Open(StartFor(_programDir, "THIRD-PARTY-NOTICES.md", NoticesOnline), NoticesOnline);
 }

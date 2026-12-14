@@ -223,11 +223,11 @@ public sealed class PjClaimsTests
         string[] sources = [.. folders
             .SelectMany(d => Directory.EnumerateFiles(Repo.File(d), "*.cs", SearchOption.AllDirectories)).Where(Built)];
         Assert.Contains(sources, f => Path.GetFileName(f) == "ReleaseFeed.cs");
-        // the addresses the code names: the list of releases, the two pages About opens when pressed, the status page on this PC, the unreachable
+        // the addresses the code names: the list of releases, the three pages About opens in the browser when pressed (the legal FAQ, #89), the status page on this PC, the unreachable
         // addresses of a test configuration, and Atom's name for itself (a name, never asked for)
         HashSet<string> named = new(StringComparer.Ordinal)
         {
-            ReleaseFeed.Address, AboutWindow.SourceOnline, AboutWindow.LicenceOnline, "http://www.w3.org/2005/Atom", "http://127.0.0.1:9/", "ws://127.0.0.1:9/",
+            ReleaseFeed.Address, AboutWindow.SourceOnline, AboutWindow.LicenceOnline, SafetyAnswers.LegalFaq, "http://www.w3.org/2005/Atom", "http://127.0.0.1:9/", "ws://127.0.0.1:9/",
         };
         Assert.Equal("https://github.com/sgc-labs/PuddleJumper/releases.atom", ReleaseFeed.Address);
         Assert.Equal(AboutWindow.SourceOnline + "/releases", RefusalFixes.DownloadPage);   // the page opened is fixed, never taken from the list

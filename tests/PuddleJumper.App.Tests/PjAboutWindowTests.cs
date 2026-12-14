@@ -437,8 +437,9 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void OpeningTheSmallPrintNeverPushesCloseOffTheScreen() => Sta.Run(() =>
     {
-        // a screen 700 tall that is not there, with About sitting low on it: the small print adds height, and the window moves up to make room for it
-        Rect screen = new(-10000, -10000, 1000, 700);
+        // a screen 800 tall that is not there, with About sitting low on it: the small print adds height, and the window moves up to make room for it (700 until
+        // #89's "Is it safe for me?" made About, closed, as tall as that screen, where opening anything could add no height)
+        Rect screen = new(-10000, -10000, 1000, 800);
         using IDisposable area = Sgc.Shell.ScrollAccess.UseWorkArea(_ => screen);
         PjAbout w = About();
         w.WindowStartupLocation = WindowStartupLocation.Manual;
@@ -449,11 +450,12 @@ public sealed class PjAboutWindowTests
         w.UpdateLayout();
         Assert.Equal(screen.Height, w.MaxHeight);   // what FitToScreen itself makes of this screen: never taller than it, scrolling inside it instead
         double closedHeight = w.ActualHeight;
+        Assert.True(closedHeight < screen.Height - 20, $"closed, About ({closedHeight}) is shorter than the screen ({screen.Height}), or opening the small print could not add height");
         w.Top = screen.Bottom - closedHeight - 10;   // sitting low on the screen, with a little room under it
         Assert.True(w.Top + closedHeight <= screen.Bottom + 0.5, "closed, it fits: " + closedHeight);
         w.ASmallPrint.IsExpanded = true;
         w.UpdateLayout();
-        Assert.True(w.ActualHeight > closedHeight, "the small print adds height");
+        Assert.True(w.ActualHeight > closedHeight, $"the small print adds height: {closedHeight} closed, {w.ActualHeight} open");
         Rect close = w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize));
         double closeBottom = w.Top + (w.ActualHeight - w.RenderSize.Height) + close.Bottom;   // the window's own frame above the content, then Close inside it
         Assert.True(w.Top + w.ActualHeight <= screen.Bottom + 0.5, "the window ends at " + (w.Top + w.ActualHeight) + " on a screen that ends at " + screen.Bottom);
