@@ -379,7 +379,7 @@ public partial class SettingsWindow : Window
     internal const string SpreadWithoutAmount = "After a thirtieth of the monthly amount is used, it stops until midnight.";
 
     /// <summary>Behind the "i" of "Check for new versions" (#111): what is asked, of whom, how often, what they see, and that nothing is fetched.</summary>
-    internal const string ReleasesNoteText = "Once a day, at a random time, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";
+    internal const string ReleasesNoteText = "A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";
 
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
@@ -749,7 +749,7 @@ public partial class SettingsWindow : Window
         }, failed: () =>
         {
             if (PutOwnChoicesBack(signInWas, releasesWas) is { } left) { Say(left, isProblem: true); }
-        });
+        }, leftIfFailedThrows: () => OnlyOwnChoicesChanged(signInWas is { } s && _signIn != s, releasesWas is { } r && _checkReleases != r));
     }
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
@@ -992,7 +992,10 @@ public partial class SettingsWindow : Window
     /// <summary>Closes Settings once the progress window that says how the run ended is closed (Settings is held until then), or at once when there is none.</summary>
     private void CloseAfterProgress() => RefusalFixes.AfterProgress(this, () => { if (!_closed.IsCancellationRequested) { Close(); } });
 
-    private async Task RunBusyAsync(Func<Task> work, Action? failed = null)
+    /// <param name="work">What the button does.</param>
+    /// <param name="failed">What puts things back when <paramref name="work"/> throws.</param>
+    /// <param name="leftIfFailedThrows">What to say, or null, when <paramref name="failed"/> throws too: which of the person's own choices are still as saved.</param>
+    private async Task RunBusyAsync(Func<Task> work, Action? failed = null, Func<string?>? leftIfFailedThrows = null)
     {
         _busy = true;
         _ifThrown = new ElevatedResult(false, ElevatedRunner.CouldNotGoAhead, Undone: true);
@@ -1011,7 +1014,11 @@ public partial class SettingsWindow : Window
             {
                 SayNotDone(new ElevatedOutcome(result, Declined: false));
                 try { failed?.Invoke(); }
-                catch (Exception) { Say(OnlyBothChanged, isProblem: true); }   // what there is to put back is the person's own choices: neither may be as it was
+                catch (Exception)
+                {
+                    // what there is to put back is the person's own choices: say only those still as saved (the window keeps what was saved last)
+                    if (leftIfFailedThrows?.Invoke() is { } left) { Say(left, isProblem: true); }
+                }
             }
         }
         finally

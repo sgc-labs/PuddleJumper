@@ -112,7 +112,7 @@ internal static class ReleaseChoice
 }
 
 /// <summary>
-/// The newer version found while the app runs, shared by the daily check, About's button, the window's line and the tray's notification. Each newer version
+/// The newer version found while the app runs, shared by the timed check, About's button, the window's line and the tray's notification. Each newer version
 /// is told once; one that is not newer than this copy, or than one already told, changes nothing. Used on the window's thread only.
 /// </summary>
 internal sealed class ReleaseNews
@@ -127,6 +127,9 @@ internal sealed class ReleaseNews
 
     /// <summary>News for a copy of the version given (for the tests).</summary>
     internal ReleaseNews(ReleaseVersion? running) => _running = running;
+
+    /// <summary>Whether this copy's own version is known; when it is not, no version found can be called newer or not.</summary>
+    internal bool KnowsRunning => _running is not null;
 
     /// <summary>The newest version found that is newer than this copy; null until one is.</summary>
     internal ReleaseVersion? Newer { get; private set; }
@@ -145,7 +148,7 @@ internal sealed class ReleaseNews
 }
 
 /// <summary>
-/// The daily check (#111): the first a random 5 minutes to 6 hours after the app starts, then every 20 to 28 hours, each at a random time, so the copies
+/// The timed check (#111): the first a random 5 minutes to 6 hours after each start of the app (nothing is kept between runs), then every 20 to 28 hours, each at a random time, so the copies
 /// that are out there do not all ask at once and no two checks of one PC fall at the same hour. Before each, the person's choice is read again; while it is
 /// off nothing is sent. What is found goes to <see cref="ReleaseNews"/>; a failed check is not said anywhere and is tried again at the next.
 /// </summary>

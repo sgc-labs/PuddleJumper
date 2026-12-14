@@ -327,7 +327,7 @@ public partial class AboutWindow : Window
         {
             ReleaseVersion? newest = await CheckReleases(_closing);
             if (_closing.IsCancellationRequested) { return; }
-            if (newest is null) { said = CouldNotCheckText; }
+            if (newest is null || !News.KnowsRunning) { said = CouldNotCheckText; }   // without this copy's own version, nothing can be compared
             else
             {
                 _ = News.Offer(newest);   // the main window's card and the tray hear of it too

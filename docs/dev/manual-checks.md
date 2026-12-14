@@ -158,4 +158,4 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 | The same on a build of the newest version | "This is the newest version." | design 11.5 | |
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
 | Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
-| Leave the app running with the window closed until the daily check (5 minutes to 6 hours after it starts) | One tray notification: "Puddle Jumper 0.9.x is out: open Puddle Jumper to get it." | `App.xaml.cs` `TrayNewer`; `ReleaseWatch` | |
+| Leave the app running with the window closed until the first timed check (5 minutes to 6 hours after it starts) | One tray notification: "Puddle Jumper 0.9.x is out: open Puddle Jumper to get it." | `App.xaml.cs` `TrayNewer`; `ReleaseWatch` | |

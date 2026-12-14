@@ -182,6 +182,7 @@ public static class ReleaseFeed
     }, disposeHandler: true)
     {
         Timeout = Limit,
+        MaxResponseContentBufferSize = MostBytes,   // a second guard: the body is read as a stream below, never buffered whole by the client
     };
 
     /// <summary>The newest version the feed lists, or null when it cannot be read or lists none (offline, an error, an odd answer).</summary>
@@ -208,7 +209,11 @@ public static class ReleaseFeed
             {
                 using HttpRequestMessage request = new(HttpMethod.Get, at);
                 request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-                using HttpResponseMessage response = await http.SendAsync(request, timeout.Token).ConfigureAwait(false);
+                // an HttpClient would otherwise read the whole body before it returns (its SendAsync waits for the content); the headers are enough here,
+                // and the body is read below, at most MostBytes of it
+                using HttpResponseMessage response = await (http is HttpClient client
+                    ? client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
+                    : http.SendAsync(request, timeout.Token)).ConfigureAwait(false);
                 if (IsRedirect(response.StatusCode))
                 {
                     if (Allowed(at, response.Headers.Location) is not { } next) { return null; }

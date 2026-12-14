@@ -12,8 +12,8 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Telling people when a newer Puddle Jumper is out (#111): the person's choice, kept in their part of the registry; the news shared by the daily check, About's
-/// button, the main window's card and the tray; the daily check's timing and its switch; About's button and what it says. No test reaches the internet: the
+/// Telling people when a newer Puddle Jumper is out (#111): the person's choice, kept in their part of the registry; the news shared by the timed check, About's
+/// button, the main window's card and the tray; the timed check's timing and its switch; About's button and what it says. No test reaches the internet: the
 /// list of releases is always a stand-in.
 /// </summary>
 public sealed class ReleaseCheckTests
@@ -138,7 +138,7 @@ public sealed class ReleaseCheckTests
         Assert.Equal(PjAbout.VersionOf(typeof(PjAbout).Assembly), ReleaseCheck.Running.Text);
     }
 
-    // --- the daily check ---
+    // --- the timed check ---
 
     private sealed class Clock
     {
@@ -266,6 +266,19 @@ public sealed class ReleaseCheckTests
         Click(w.ACheckNew);
         Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
         Assert.Equal(PjAbout.NewestText, w.ANewState.Text);
+        Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void AboutNeverSaysThisIsTheNewestWhenItsOwnVersionIsNotKnown() => Sta.Run(() =>
+    {
+        // a copy whose own version cannot be read cannot tell whether what GitHub lists is newer: it could not check
+        Sta.UseDispatcherContext();
+        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), new ReleaseNews(running: null));
+        Click(w.ACheckNew);
+        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
+        Assert.Equal(PjAbout.CouldNotCheckText, w.ANewState.Text);
         Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
         w.Close();
     });

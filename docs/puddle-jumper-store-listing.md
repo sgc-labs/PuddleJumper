@@ -47,7 +47,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - The people you help can see your PC's network address. The websites they visit cannot: those see the address of a Tor server.
 - The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people.
 - What passes through is other people's data, on its way to the Tor Project's server. Check your internet provider's terms, and whose connection it is, before you start.
-- Puddle Jumper has no accounts and no analytics. Once a day it asks GitHub for its list of releases, and tells you when a newer version is out; it never downloads or installs one. A switch in Settings turns that off.
+- Puddle Jumper has no accounts and no analytics. A while after it starts, then about once a day while it runs, it asks GitHub for its list of releases, and tells you when a newer version is out; it never downloads or installs one. A switch in Settings turns that off.
 
 **Safety**
 
@@ -113,7 +113,7 @@ The long description repeats the release notes, so the sources are in the table 
 | Tried on Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home; Windows 10 Home and Pro out of Microsoft's support and not supported by .NET | The 0.9.0 release notes' Tested on line and its line on Windows 10 Home and Pro, with their rows in its table (one real PC, Windows 11 Pro; the virtual machines of #16 and #93; Microsoft's lifecycle pages and .NET's lists of supported Windows, read 10 Dec 2026, sgc-labs/sgc-shared#68) |
 | What Snowflake is | `docs\proxy-host-facts.md`; https://snowflake.torproject.org (read 4 Dec 2026) |
 | Websites see the far end's Tor address, the people helped see this PC's | The program only joins a visitor to the Tor Project's Snowflake server (`docs\proxy-host-facts.md`); Tor itself goes on from there |
-| Once a day asks GitHub for the list of releases, tells of a newer version, never downloads or installs; a switch in Settings | `ReleaseFeed` (one address, `ReleaseFeed.Address`), `ReleaseWatch`, `ReleaseChoice` and the switch in Settings (#111); `PjClaimsTests` keeps the address the only one |
+| After it starts, then about once a day while it runs, asks GitHub for the list of releases, tells of a newer version, never downloads or installs; a switch in Settings | `ReleaseFeed` (one address, `ReleaseFeed.Address`), `ReleaseWatch`, `ReleaseChoice` and the switch in Settings (#111); `PjClaimsTests` keeps the address the only one |
 | Free software, GPL-3.0-or-later | `LICENSE`; sgc-labs/Chappaai#96 |
 | Repository public since 5 Dec 2026; Microsoft Store not planned; GitHub first | sgc-labs/Chappaai#97, sgc-labs/Chappaai#143 |
 | Icon sizes | `assets\logo-pj\png` (icon-16 to icon-256 present) |

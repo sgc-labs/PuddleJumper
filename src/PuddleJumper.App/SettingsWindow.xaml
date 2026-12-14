@@ -203,7 +203,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="ACheckReleases" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Check for new versions" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="When on, it asks GitHub once a day if a newer version is out." />
+                                      AutomationProperties.HelpText="When on, it asks GitHub about once a day if a newer version is out." />
                             <d:InfoGlyphButton x:Name="AReleasesInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>

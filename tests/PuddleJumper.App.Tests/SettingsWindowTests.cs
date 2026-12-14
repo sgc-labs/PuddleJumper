@@ -81,8 +81,14 @@ public sealed partial class SettingsWindowTests
         /// <summary>What writing that choice throws; null when it works.</summary>
         public Exception? ReleasesThrows { get; set; }
 
-        /// <summary>When set, writing that choice works this many times and then throws an access refusal.</summary>
+        /// <summary>When set, writing that choice works this many times and then throws an access refusal (or <see cref="ReleaseRefusal"/>).</summary>
         public int? ReleaseWritesBeforeRefusal { get; set; }
+
+        /// <summary>What writing that choice throws once <see cref="ReleaseWritesBeforeRefusal"/> is reached, when not an access refusal.</summary>
+        public Exception? ReleaseRefusal { get; set; }
+
+        /// <summary>What the save through the helper throws; null when it answers.</summary>
+        public Exception? SaveThrows { get; set; }
 
         /// <summary>What a run of the helper that does not finish came to (null: the sentence "no", put back).</summary>
         public ElevatedResult? Failure { get; set; }
@@ -151,8 +157,8 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = new(settings ?? Now, speed, home, signIn, checkReleases)
         {
             WriteSignIn = on => { if (p.SignInThrows is { } e) { throw e; } if (p.SignInWritesBeforeRefusal is { } n && p.SignInWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.SignInWrites.Add(on); },
-            WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
-            RunSave = c => { p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
+            WriteReleaseChoice = on => { if (p.ReleasesThrows is { } e) { throw e; } if (p.ReleaseWritesBeforeRefusal is { } n && p.ReleaseWrites.Count >= n) { throw p.ReleaseRefusal ?? new UnauthorizedAccessException(); } p.ReleaseWrites.Add(on); },
+            RunSave = c => { if (p.SaveThrows is { } thrown) { throw thrown; } p.Saved.Add(c); return Task.FromResult(Result(p, p.SaveDone)); },
             RunRemove = async () => { p.Removed++; if (p.HoldRemove is { } hold) { await hold.Task; } return Result(p, p.RemoveDone); },
             Tell = notice => { p.Told.Add(notice); return p.PressesFix && notice.Fix is not null; },
             ProgramCheck = p.Version,

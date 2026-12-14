@@ -797,7 +797,7 @@ public partial class MainWindow : Window
     /// <summary>What every window a test builds does for <see cref="OpenDownloadPage"/> unless the test sets its own; null in the app (issue #1).</summary>
     internal static Action? TestOpenDownloadPage { get; set; }
 
-    /// <summary>The newer version found while the app runs (#111), shared with the daily check, the tray and About.</summary>
+    /// <summary>The newer version found while the app runs (#111), shared with the timed check, the tray and About.</summary>
     internal ReleaseNews News { get; }
 
     /// <summary>The line on the card that says a newer version is out (#111).</summary>

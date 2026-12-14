@@ -257,6 +257,53 @@ public sealed class ReleaseFeedTests
         }
     }
 
+    /// <summary>
+    /// A body read as a stream, as the real handler's is: made as it is read, and counted, so a test sees how much of it was taken. Read whole by a client
+    /// that buffers (<see cref="SerializeToStreamAsync"/>), it is all taken.
+    /// </summary>
+    private sealed class Streamed(long bytes) : HttpContent
+    {
+        public long Taken { get; private set; }
+
+        protected override Task<Stream> CreateContentReadStreamAsync() => Task.FromResult<Stream>(new Made(this, bytes));
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+        {
+            using Stream made = new Made(this, bytes);
+            await made.CopyToAsync(stream);
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
+
+        private sealed class Made(Streamed owner, long bytes) : Stream
+        {
+            private long _left = bytes;
+
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = (int)Math.Min(count, _left);
+                Array.Fill(buffer, (byte)'x', offset, n);
+                _left -= n;
+                owner.Taken += n;
+                return n;
+            }
+        }
+    }
+
     private static HttpResponseMessage Ok(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body, Encoding.UTF8, "application/atom+xml") };
 
     private static HttpResponseMessage Redirect(string to, HttpStatusCode code = HttpStatusCode.Found)
@@ -360,6 +407,23 @@ public sealed class ReleaseFeedTests
         Assert.Null(await Ask(said));
         Stand unsaid = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new Unsized(ReleaseFeed.MostBytes + 1) });
         Assert.Null(await Ask(unsaid));
+    }
+
+    [Fact]
+    public async Task ThroughARealHttpClientALongBodyIsNotTakenPastTheLimit()
+    {
+        // the app sends through an HttpClient, whose plain SendAsync reads the whole body before it returns: the limit must hold through one too
+        Streamed long32 = new(32L << 20);
+        Stand stand = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = long32 });
+        using (HttpClient client = new(stand, disposeHandler: false))
+        {
+            Assert.Null(await ReleaseFeed.NewestAsync(client, TimeSpan.FromSeconds(10), CancellationToken.None));
+        }
+        Assert.InRange(long32.Taken, ReleaseFeed.MostBytes, ReleaseFeed.MostBytes + (64 << 10));
+
+        Stand feed = new(_ => Ok(Feed(Entry("puddle-jumper-v0.9.2"))));
+        using HttpClient real = new(feed, disposeHandler: false);
+        Assert.Equal("0.9.2", (await ReleaseFeed.NewestAsync(real, TimeSpan.FromSeconds(10), CancellationToken.None))?.Text);
     }
 
     [Fact]

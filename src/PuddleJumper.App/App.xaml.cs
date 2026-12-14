@@ -36,7 +36,7 @@ public partial class App : Application, IDisposable
         TextScale.Watch();   // Windows' Text size, read now and again whenever the person changes it
         _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         ProxyStatus proxy = new();
-        ReleaseNews news = new();   // a newer version, found by the daily check or About's button (#111)
+        ReleaseNews news = new();   // a newer version, found by the timed check or About's button (#111)
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)
         bool ownsSignIn = SignInEntry.Owns(exe, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles));   // only the installed copy (#68)
@@ -54,7 +54,7 @@ public partial class App : Application, IDisposable
         SessionEnding += (_, _) => _shell.OnSessionEnding();   // Windows is logging off or shutting down: never hold it up
         if (!_shell.Start(e.Args)) { Shutdown(); return; }   // another copy is running: its tray icon is the one
         if (StartNote is { } note) { _shell.Say(note); }
-        // Once a day, at a random time, unless turned off in Settings (#111). A newer version found while the window is not on screen is said once in the
+        // A random while after each start, then about once a day while it runs, unless turned off in Settings (#111). A newer version found while the window is not on screen is said once in the
         // tray's notification; the window's card says it whenever the window is open.
         news.Found += (_, _) => { if (_shell is { WindowOpen: false } shell && news.Newer is { } newer) { shell.Say(TrayNewer(newer)); } };
         _releases = new ReleaseWatch(news);

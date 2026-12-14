@@ -29,7 +29,7 @@ public sealed partial class SettingsWindowTests
     public void TheReleasesNoteSaysWhatIsAskedOfWhomAndThatNothingIsDownloaded()
     {
         string note = SettingsWindow.ReleasesNoteText;
-        Assert.Contains("Once a day", note, StringComparison.Ordinal);
+        Assert.Contains("after it starts, then about once a day while it runs", note, StringComparison.Ordinal);
         Assert.Contains("GitHub", note, StringComparison.Ordinal);
         Assert.Contains("internet address", note, StringComparison.Ordinal);
         Assert.Contains("Nothing is downloaded or installed.", note, StringComparison.Ordinal);
@@ -140,6 +140,23 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
         Assert.Equal(SettingsWindow.OnlyReleasesChanged, w.AProblem.Text);
         Assert.InRange(w.AProblem.Text.Split(' ').Length, 1, 8);
+        w.Close();
+    });
+
+    [Fact]
+    public void WhenPuttingBackFailsUnexpectedlyTheWindowNamesOnlyTheChoiceStillChanged() => Sta.Run(() =>
+    {
+        // the save throws, and putting the choice back throws something no one expected: only the choice that was written, and is still as saved, is named
+        Sta.UseDispatcherContext();
+        Probe p = new() { SaveThrows = new InvalidOperationException(), ReleaseWritesBeforeRefusal = 1, ReleaseRefusal = new NotSupportedException() };
+        SettingsWindow w = Make(p, signIn: false, checkReleases: true);
+        w.ACheckReleases.IsChecked = false;
+        w.APeople.Text = "20";
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => w.AProblem.Visibility == Visibility.Visible && w.ASave.IsEnabled));
+        Assert.Empty(p.SignInWrites);
+        Assert.Equal([false], p.ReleaseWrites);
+        Assert.Equal(SettingsWindow.OnlyReleasesChanged, w.AProblem.Text);
         w.Close();
     });
 

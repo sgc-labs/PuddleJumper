@@ -106,7 +106,7 @@
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="ACheckReleases" Style="{StaticResource Brand.Style.Switch}" Content="Check for new versions" IsChecked="True"
-                                  AutomationProperties.HelpText="When on, it asks GitHub once a day if a newer version is out." />
+                                  AutomationProperties.HelpText="When on, it asks GitHub about once a day if a newer version is out." />
                         <d:InfoGlyphButton x:Name="AReleasesInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions" />
                     </shell:EdgeRow>
                     <TextBlock x:Name="AReleasesNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="76,-4,20,12"
