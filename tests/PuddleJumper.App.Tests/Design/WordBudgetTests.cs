@@ -188,7 +188,7 @@ public sealed class WordBudgetTests
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
-    [InlineData("warning, tries again", 5, 65)]
+    [InlineData("warning, tries again", 5, 70)]   // the retry time and the stricter network, and who to ask (#82)
     [InlineData("warning, unreachable", 5, 65)]
     [InlineData("problem", 5, 40)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>

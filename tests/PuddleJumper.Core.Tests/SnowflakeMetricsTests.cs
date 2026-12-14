@@ -388,7 +388,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
         // a filtering name server gives this state with the internet working (#82): what may be blocking the servers is named too
-        Assert.EndsWith("If it lasts an hour, check the internet connection, firewall and web filters.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("If it lasts an hour, check the internet connection, firewall and web filters, or ask your internet provider.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -396,7 +396,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
-        Assert.EndsWith("check the internet connection, firewall and web filters.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("check the internet connection, firewall and web filters, or ask your internet provider.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -59,10 +59,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>
     /// What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the person can check their connection and what may be blocking the servers
     /// (sgc-labs/PuddleJumper#82). Any failed request to the Tor Project's server lands here (<c>docs\proxy-host-facts.md</c>), and the sharing program's name lookups go through Windows, so a
-    /// filtering name server on the network (a web filter) gives this state with the internet working (seen in a VM), as does a firewall that blocks the sharing program. Twelve words, as
-    /// the sentence it replaced: the warning's Learn more is at its word budget when the time it tries again is said.
+    /// filtering name server on the network (a web filter) gives this state with the internet working (seen in a VM), as does a firewall that blocks the sharing program. An internet provider
+    /// can block or filter those servers too, so it is named. With the time it tries again, the warning's Learn more is at its word budget: another word is a change to that budget.
     /// </summary>
-    internal const string CheckConnection = "If it lasts an hour, check the internet connection, firewall and web filters.";
+    internal const string CheckConnection = "If it lasts an hour, check the internet connection, firewall and web filters, or ask your internet provider.";
 
     /// <summary>What a pause comes to, which the person should know after pressing Pause: it moves anyone using it to another volunteer (a pause stops the proxy's run, #126), it lasts until Continue (the host keeps it only in memory, so it ends when Windows restarts, which starts the proxy again), and it then waits at least 3 minutes before it helps again (see <c>docs\proxy-host-facts.md</c>).</summary>
     internal const string PausedMore = "Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
