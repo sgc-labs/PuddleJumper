@@ -187,6 +187,11 @@
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks your permission." />
                         </DockPanel>
+                        <!-- said whenever it applies, not behind the "i": the button is greyed out and a person needs to know why -->
+                        <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ADeleteLogsNote}">
+                            <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
+                            <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        </DockPanel>
                     </StackPanel>
                 </ContentControl>
 

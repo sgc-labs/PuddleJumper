@@ -59,6 +59,7 @@ public sealed class PjVocabularyTests
         yield return AppUninstall.NoLabel;
         yield return PjShell.ClosedToTrayNote;
         yield return SettingsWindow.LogsNoteText;
+        yield return SettingsWindow.DeleteLogsNoteText;
         yield return SettingsWindow.SpeedNoteText;
         yield return SettingsWindow.CountsNotShown;
         yield return SettingsWindow.PermissionNotGiven;

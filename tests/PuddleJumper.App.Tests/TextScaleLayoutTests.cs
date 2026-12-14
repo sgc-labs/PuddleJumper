@@ -289,6 +289,7 @@ public sealed class TextScaleLayoutTests
         Assert.Equal(words, Left(w.ASpreadNote), 0.6);
         Assert.Equal(words, Left(w.ASpreadInfoNote), 0.6);
         Assert.Equal(words, Left(Visuals(w.ADeleteLogs).OfType<TextBlock>().Single()), 0.6);   // the button's own padding is fixed, so it is the words that line up
+        Assert.Equal(words, Left(w.ADeleteLogsNote), 0.6);                        // on show while the logs are kept
         // and the other cards' switches put their words in the same place, so the whole window has one left edge for words
         Assert.Equal(words, Left(Visuals(w.ALimitSpeed).OfType<TextBlock>().Single()), 0.6);
         w.Close();

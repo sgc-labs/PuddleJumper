@@ -102,6 +102,7 @@
                                Visibility="{Binding IsChecked, ElementName=ALogsInfo, Converter={StaticResource AShow}}" />
                     <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
                             AutomationProperties.HelpText="Turn Keep logs off first. Then it asks you to confirm and deletes the logs kept so far." />
+                    <TextBlock Text="Turn Keep logs off to delete them." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12" />
                 </StackPanel>
             </ContentControl>
 

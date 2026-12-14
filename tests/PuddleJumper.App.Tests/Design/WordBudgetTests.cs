@@ -238,7 +238,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 60);
+        Assert.InRange(closed, 40, 65);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their six glyphs, and the mock opens all six");
     });
 
@@ -286,20 +286,20 @@ public sealed class WordBudgetTests
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window is 60, which the usual state is
-    // well under; the states that put a line on show are over it only by that line, and the worst of them together is 103 (97 until the installed copy's line under Start when I sign in, #89).
+    // under; the states that put a line on show are over it only by that line, and the worst of them together is 110 (97 until the installed copy's line under Start when I sign in, #89, and 103 until the line under Delete logs).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 52, "current", true },
-        { "usual, installed copy", true, false, false, 67, "current", true },
-        { "usual, no battery", false, false, false, 49, "current", false },
-        { "speed unreadable", false, false, true, 62, "current", true },
-        { "spread ticked", false, true, false, 68, "current", true },
-        { "speed limit on", false, false, false, 63, "current", true },
-        { "country button", false, false, false, 58, "missing", true },
-        { "countries could not be checked", false, false, false, 60, "none", true },
-        { "list of countries old", false, false, false, 61, "old", true },
-        { "everything at once", true, true, false, 103, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 101, "none", true },
+        { "usual", false, false, false, 59, "current", true },
+        { "usual, installed copy", true, false, false, 74, "current", true },
+        { "usual, no battery", false, false, false, 56, "current", false },
+        { "speed unreadable", false, false, true, 69, "current", true },
+        { "spread ticked", false, true, false, 75, "current", true },
+        { "speed limit on", false, false, false, 70, "current", true },
+        { "country button", false, false, false, 65, "missing", true },
+        { "countries could not be checked", false, false, false, 67, "none", true },
+        { "list of countries old", false, false, false, 68, "old", true },
+        { "everything at once", true, true, false, 110, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 108, "none", true },
     };
 
     [Theory]
@@ -336,6 +336,7 @@ public sealed class WordBudgetTests
         [
             ("speed could not be read", SettingsWindow.SpeedUnknownText),
             ("speed limit is a guide", w.ASpeedGuide.Text),
+            ("why Delete logs is greyed out", w.ADeleteLogsNote.Text),
             ("spread, with an amount", w.ASpreadNote.Text),
             ("spread, with no amount yet", SettingsWindow.SpreadWithoutAmount),
             ("countries old", w.ACountryReason.Text),

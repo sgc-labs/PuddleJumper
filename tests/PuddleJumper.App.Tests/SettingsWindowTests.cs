@@ -307,6 +307,9 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(new Probe());
         Assert.True(w.AKeepLogs.IsChecked);
         Assert.False(w.ADeleteLogs.IsEnabled);   // logs being written are not deleted from under the proxy
+        Assert.Equal(Visibility.Visible, w.ADeleteLogsNote.Visibility);   // and it says why on show
+        Assert.Equal(SettingsWindow.DeleteLogsNoteText, w.ADeleteLogsNote.Text);
+        Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.ADeleteLogsNote));
         Assert.Equal(SettingsWindow.LogsNoteText, w.ALogsNote.Text);
         Assert.Contains("still helps people", w.ALogsNote.Text, StringComparison.Ordinal);
         Assert.Contains("totals still add up", w.ALogsNote.Text, StringComparison.Ordinal);
@@ -325,8 +328,10 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(new Probe(), Now with { KeepLogs = false });
         Assert.False(w.AKeepLogs.IsChecked);
         Assert.True(w.ADeleteLogs.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, w.ADeleteLogsNote.Visibility);   // nothing to explain while the button works
         w.AKeepLogs.IsChecked = true;
         Assert.False(w.ADeleteLogs.IsEnabled);
+        Assert.Equal(Visibility.Visible, w.ADeleteLogsNote.Visibility);
         w.Close();
     });
 

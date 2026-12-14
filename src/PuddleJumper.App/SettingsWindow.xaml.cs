@@ -104,6 +104,7 @@ public partial class SettingsWindow : Window
         ASignIn.IsChecked = _signIn == true;
         ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
         ALogsNote.Text = LogsNoteText;
+        ADeleteLogsNote.Text = DeleteLogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
         ASpeedGuide.Text = SpeedGuideText;
         // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue sgc-labs/Chappaai#224).
@@ -320,7 +321,8 @@ public partial class SettingsWindow : Window
         ASpeed.IsEnabled = SpeedUsable && ALimitSpeed.IsChecked == true;
         ALimitSpeed.IsEnabled = SpeedUsable;
         ADeleteLogs.IsEnabled = !_busy && AKeepLogs.IsChecked != true;   // deleting is for logs that are off: while they are kept Puddle Jumper is writing them
-        ASpeedUnknown.Visibility = SpeedUsable ? Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
+        ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
+        ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
         ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
     }
 
@@ -350,6 +352,9 @@ public partial class SettingsWindow : Window
 
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
     internal const string SpreadWithoutAmount = "After a thirtieth of the monthly amount is used, it stops until midnight.";
+
+    /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
+    internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
 
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
     internal const string SpeedGuideText = "Treat this limit as a guide: it has not been measured.";
