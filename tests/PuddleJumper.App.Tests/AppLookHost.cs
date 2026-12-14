@@ -307,7 +307,8 @@ internal static class AppLookHost
     {
         menu.ApplyTemplate();   // false when it was applied before: the card is there either way
         Assert.True(VisualTreeHelper.GetChildrenCount(menu) == 1, "the menu's template was not applied");
-        return Assert.IsType<Border>(VisualTreeHelper.GetChild(menu, 0));
+        Grid root = Assert.IsType<Grid>(VisualTreeHelper.GetChild(menu, 0));   // the card, over the element that casts its shadow
+        return Assert.IsType<Border>(root.Children[root.Children.Count - 1]);
     }
 
     private static void Settle(Window w)

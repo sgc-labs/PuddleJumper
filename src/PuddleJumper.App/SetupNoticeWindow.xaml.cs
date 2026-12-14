@@ -2,7 +2,6 @@
 // Copyright (C) 2026 SGC Labs contributors
 using System.Windows;
 using System.Windows.Automation;
-using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using Sgc.Shell;
 
@@ -40,7 +39,7 @@ public partial class SetupNoticeWindow : Window
         // and the panel of lines shows them to the eye but gives a reader no children, so reading the window through says the consent once, not three times. Pointing at the lines finds the
         // heading, so a reader's mouse or touch reading says the consent there too.
         AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
-        ALines.SaidBy = AHeading;
+        ASaid.SaidBy = AHeading;
         AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is the heading's name, said once, not again at every button
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
         AExact.Header = SetupNotice.ExactlyHeader;
@@ -108,40 +107,5 @@ public partial class SetupNoticeWindow : Window
     {
         base.OnSourceInitialized(e);
         if (Owner is null) { WindowStartupLocation = WindowStartupLocation.CenterScreen; }   // no window to centre over (it is in the tray)
-    }
-}
-
-/// <summary>
-/// A panel of lines whose words a screen reader is given elsewhere (issue #15): the setup notice names its heading with the question and every line, so the lines themselves are shown to the eye
-/// and left out of the tree a reader walks. Without this, reading the window through said each line twice: in the heading's name and as text of its own. Pointing at the lines (a screen reader's
-/// mouse or touch reading, which asks what is under a point) finds <see cref="SaidBy"/>, the element whose name holds them, so pointing at them reads them rather than an unnamed group.
-/// </summary>
-public sealed class SaidByHeading : StackPanel
-{
-    /// <summary>The element whose name says these lines (the setup notice's heading): what pointing at them finds.</summary>
-    public UIElement? SaidBy { get; set; }
-
-    /// <inheritdoc />
-    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
-
-    private sealed class Peer(SaidByHeading owner) : FrameworkElementAutomationPeer(owner)
-    {
-        protected override List<AutomationPeer>? GetChildrenCore() => null;   // the words are the heading's name
-
-        /// <summary>A point on the lines is a point on the words the heading's name says: the heading, not this unnamed group.</summary>
-        protected override AutomationPeer? GetPeerFromPointCore(Point point)
-        {
-            AutomationPeer? here = base.GetPeerFromPointCore(point);   // this group when the point is on the lines, else nothing
-            if (here is null || owner.SaidBy is null) { return here; }
-            return UIElementAutomationPeer.CreatePeerForElement(owner.SaidBy) ?? here;
-        }
-
-        protected override bool IsControlElementCore() => false;
-
-        protected override bool IsContentElementCore() => false;
-
-        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Group;
-
-        protected override string GetClassNameCore() => nameof(SaidByHeading);
     }
 }

@@ -49,7 +49,8 @@
                     </shell:EdgeRow>
                 </ContentControl>
 
-                <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed">
+                <!-- The two tiles share their row heights, so their figures stand level when one name takes two lines. -->
+                <Grid x:Name="AFigures" Margin="0,16,0,0" Visibility="Collapsed" Grid.IsSharedSizeScope="True">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="12" />

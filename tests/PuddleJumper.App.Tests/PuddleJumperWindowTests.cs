@@ -305,6 +305,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(string.Empty, w.AHero.Line);
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
+        Assert.True(System.Windows.Controls.Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
         Assert.Equal("Connections today", w.AToday.Header);
         Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now (issue #47): never fewer than the headline
         Assert.Equal("350 KB shared", w.AToday.Detail);
