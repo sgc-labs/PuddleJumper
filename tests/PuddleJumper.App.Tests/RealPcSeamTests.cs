@@ -32,6 +32,7 @@ public sealed class RealPcSeamTests
         RealPcSeam.WindowsEdition => RealPc.TestHomeEdition is not null,
         RealPcSeam.SignInStart => SignInStart.TestRead is not null && SignInStart.TestWrite is not null,
         RealPcSeam.DownloadPage => MainWindow.TestOpenDownloadPage is not null,
+        RealPcSeam.WindowsSecurity => MainWindow.TestOpenWindowsSecurity is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
 
@@ -84,6 +85,7 @@ public sealed class RealPcSeamTests
             Assert.Null(main.CheckTor());
             main.OpenNewVersion();
             main.OpenDownloadPage();
+            main.OpenWindowsSecurity();
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);

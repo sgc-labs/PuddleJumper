@@ -92,6 +92,8 @@ Do it during the boot of check 6: when the window offers Start sharing and `Get-
 | Press Start sharing | Accepted (a "service already running" answer counts as done); "Starting up", "This can take a few minutes.", no button, for 30 s | design 11.1 (Did not stay on row); `SnowflakeServiceControl.ResultOf` (1056) | |
 | Service still starting after 30 s | Still "Starting up" for up to 3 minutes while Windows says it is starting or running; never "Did not stay on" | `ProxyStatus.StartPatience` | |
 | Service stopped after the press | "Did not stay on", "Start it again.", Start sharing, once Windows is asked again (every 30 s) | same | |
+| In a test VM only: stop sharing, rename `sgc-snowflake.exe` away, open the window | "Snowflake is missing", "Put it back to share again.", Put back Snowflake; pressing it asks, Windows asks permission, and sharing starts if it was switched on (#81) | design 11.1 (Snowflake is missing row) | |
+| In a test VM only: have the antivirus block the program (the EICAR test file is not the program, so record how it was blocked), press Start sharing | "Blocked by your antivirus", Open Windows Security, which opens it (#82); if this cannot be made to happen, record not known | design 11.1 (Blocked row) | |
 | What the window says if you then end the service yourself (`sc stop`, administrator prompt) and Windows restarts it by its own recovery setting | Not known: record | none | |
 
 ## 8. Upgrade with the app open

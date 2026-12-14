@@ -97,9 +97,18 @@ internal static class ConfirmWords
         "Replace Snowflake",
         "Not now");
 
+    /// <summary>Copy the sharing program back from the app's folder when it has gone from its own (#81, the main window's Put back Snowflake): nobody is being helped then, since it cannot run.</summary>
+    internal static ConfirmCopy PutBackSharing { get; } = new(
+        "Put back Snowflake?",
+        "Snowflake is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
+        "Your settings and totals are kept. Windows asks for your permission next.",
+        "Put back Snowflake",
+        "Not now");
+
     /// <summary>The question for the sharing program's button in each state that offers it.</summary>
     internal static ConfirmCopy ForSharing(SharingProgramState state) => state switch
     {
+        SharingProgramState.Missing => PutBackSharing,
         SharingProgramState.NeedsRepair => FinishUpdate,
         SharingProgramState.Different => ReplaceSharing,
         _ => UpdateSharing,

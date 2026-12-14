@@ -512,13 +512,92 @@ public sealed class SnowflakeUpdateTests
         Assert.Empty(Moves(pc));
     }
 
-    [Fact]
-    public async Task AFolderWithNoProgramAndNothingToPutBackIsNotOneToActOn()
+    /// <summary>A proxy whose program has gone with nothing beside it (#81: an antivirus took it, say): Windows has stopped the service, since it could not run.</summary>
+    private static async Task<FakePc> WithProgramGoneAsync()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder!.Remove(SnowflakeLayout.ExeName);
+        pc.ServiceState = "STOPPED";
+        pc.Log.Clear();
+        return pc;
+    }
+
+    [Fact]
+    public async Task AProgramThatIsGoneIsPutBackFromThePinnedOneAndStartedWhenSharingWasOn()
+    {
+        FakePc pc = await WithProgramGoneAsync();
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        AssertNothingBesideTheProgram(pc);
+        Assert.Equal("RUNNING", pc.ServiceState);
+        Assert.Equal(   // not stopped (it could not run), nothing kept or put back first, started once in place; then the usual tidying of both names
+            ["program write sgc-snowflake.exe.new", "program rename sgc-snowflake.exe.new sgc-snowflake.exe", "sc start", "wait up", "program delete sgc-snowflake.exe.old", "program delete sgc-snowflake.exe.new"],
+            Moves(pc));
+    }
+
+    [Fact]
+    public async Task AProgramThatIsGoneIsPutBackButNotStartedWhenSharingWasSwitchedOffOrTheServiceIsDisabled()
+    {
+        foreach ((string what, Action<FakePc> change) in new (string, Action<FakePc>)[]
+        {
+            ("switched off in the settings", pc => pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(pc.Settings() with { Enabled = false }))),
+            ("disabled service", pc => pc.StartType = "disabled"),
+        })
+        {
+            FakePc pc = await WithProgramGoneAsync();
+            change(pc);
+            Assert.True((await RunAsync(pc)).Done, what);
+            Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+            AssertNothingBesideTheProgram(pc);
+            Assert.Equal("STOPPED", pc.ServiceState);
+            Assert.DoesNotContain("sc start", pc.Log);
+        }
+    }
+
+    [Fact]
+    public async Task AProgramPutBackStaysEvenWhenSharingDoesNotAnswer()
+    {
+        FakePc pc = await WithProgramGoneAsync();
+        pc.BrokenProgram = FakePc.ExeBytes;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.True(r.Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.False(pc.Folder!.ContainsKey(SnowflakeLayout.NewExeName));
+    }
+
+    [Fact]
+    public async Task AProgramThatCannotBeWrittenBackLeavesNothingBehind()
+    {
+        FakePc pc = await WithProgramGoneAsync();
+        pc.FailProgramWrite = true;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Null(pc.ProgramInUse);
+        Assert.DoesNotContain(pc.Folder!.Keys, k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal));
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public async Task AProgramThatComesBackWhileItIsBeingPutBackIsNeverReplacedOrTakenAway()
+    {
+        // An antivirus restoring it from quarantine between the look and the rename, say
+        FakePc pc = await WithProgramGoneAsync();
+        byte[] theirs = [1, 2, 3];
+        pc.AfterProgramWrite = () => pc.Folder![SnowflakeLayout.ExeName] = theirs;
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(theirs, pc.ProgramInUse);
+        Assert.False(pc.Folder!.ContainsKey(SnowflakeLayout.NewExeName));
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public async Task AFolderWithNoProgramIsStillNeverActedOnWhenItIsNotThisProxys()
+    {
+        FakePc pc = await WithProgramGoneAsync();
+        pc.Folder!.Remove(SnowflakeLayout.MarkerName);
         Assert.Equal(ElevatedWhy.NotThisProxy, (await RunAsync(pc)).Why);
-        Assert.DoesNotContain(pc.Log, l => l is "sc stop" || l.StartsWith("program ", StringComparison.Ordinal));
+        Assert.DoesNotContain(pc.Log, l => l is "sc stop" or "sc start" || l.StartsWith("program ", StringComparison.Ordinal));
+        Assert.False(pc.Folder.ContainsKey(SnowflakeLayout.ExeName));
     }
 
     [Fact]

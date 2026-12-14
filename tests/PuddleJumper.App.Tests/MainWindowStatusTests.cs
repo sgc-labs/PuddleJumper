@@ -491,6 +491,99 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void AMissingProgramIsTheHeadlineAndItsButtonAsksThenPutsItBackOnce() => Sta.Run(() =>
+    {
+        // #81: an antivirus took the program; Windows says the service is stopped, and a look at the folder finds it gone
+        SharingProgramState state = SharingProgramState.Missing;
+        int runs = 0, asked = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        w.ConfirmUpdate = () => { asked++; return true; };
+        w.RunUpdate = _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        Assert.Equal("Put back Snowflake", w.AAction.Content);
+        Assert.Equal(PjWindow.PutBackHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // said once, in the hero, not again in the strip
+        Assert.Same(ConfirmWords.PutBackSharing, ConfirmWords.ForSharing(SharingProgramState.Missing));
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(1, asked);
+        Assert.NotEqual(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // looked at again: it is back
+        Assert.Equal(PjWindow.SharingBack, w.AHero.Line);
+        Assert.Contains(PjWindow.SharingBack, PjWindow.AllNotes);
+        w.Close();
+    });
+
+    [Fact]
+    public void PutBackLooksAgainSoAProgramAlreadyBackIsNotPutBack() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.Missing;
+        int asked = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        w.ConfirmUpdate = () => { asked++; return true; };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        state = SharingProgramState.UpToDate;   // put back from the antivirus while the window stayed open
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.ProgramMissing.Headline));
+        Assert.Equal(0, asked);
+        w.Close();
+    });
+
+    [Fact]
+    public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersToPutItBackWhenItCan() => Sta.Run(() =>
+    {
+        foreach (SharingProgramState found in new[] { SharingProgramState.Missing, SharingProgramState.Unknown })
+        {
+            SharingProgramState state = SharingProgramState.UpToDate;
+            (PjWindow w, _) = Stopped((_, _) => { state = found; return Task.FromResult(ControlResult.ProgramMissing); });
+            w.ReadSharingProgram = _ => Task.FromResult(state);
+            Poll(w);
+            Assert.Equal("Start sharing", w.AAction.Content);
+            Click(w.AAction);
+            Assert.True(Sta.Until(() => !w.IsActing));
+            if (found == SharingProgramState.Missing)
+            {
+                Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // the headline says it: the note does not say it again
+                Assert.Equal("Put back Snowflake", w.AAction.Content);
+            }
+            else
+            {
+                // the copy that comes with the app cannot be put back from (not the pinned one): no button, but what Windows found is said
+                Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), w.AHero.Line);
+                Assert.NotEqual("Put back Snowflake", w.AAction.Content);
+            }
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void AStartAnAntivirusStoppedSaysSoOffersWindowsSecurityAndThenStartAgain() => Sta.Run(() =>
+    {
+        // #82: Windows answered ERROR_VIRUS_INFECTED
+        int opened = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
+        w.OpenWindowsSecurity = () => opened++;
+        Poll(w);
+        Assert.Equal("Start sharing", w.AAction.Content);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Headline == SnowflakeSummary.ProgramBlocked.Headline));
+        Assert.Equal(SnowflakeSummary.ProgramBlocked.Line, w.AHero.Line);   // the headline says it: the note does not say it again
+        Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.OpenSecurityLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Equal(PjWindow.OpenSecurityHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
+        Click(w.AAction);
+        Assert.Equal(1, opened);
+        Assert.Equal("Start sharing", w.AAction.Content);   // for once it is allowed
+        Assert.NotEqual(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);
+        Assert.Equal("ms-settings:windowsdefender", PjWindow.WindowsSecurityAddress);
+        w.Close();
+    });
+
+    [Fact]
     public void UpdateSharingOnTheMainWindowAsksFirstRunsTheUpdateOnceLooksAgainAndSaysItIsUpToDate() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.UpdateReady;

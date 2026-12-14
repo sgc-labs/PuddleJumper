@@ -246,6 +246,7 @@ internal static class ConfirmCopies
         new("Update Snowflake", ConfirmWords.UpdateSharing),
         new("Finish updating Snowflake", ConfirmWords.FinishUpdate),
         new("Replace Snowflake", ConfirmWords.ReplaceSharing),
+        new("Put back Snowflake", ConfirmWords.PutBackSharing),
         new("Open the new version", ConfirmWords.OpenNewVersion),
         new("Close Settings without saving", ConfirmWords.CloseUnsaved),
         new("Update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries")),

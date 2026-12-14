@@ -57,6 +57,77 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AMissingProgramIsSaidAtOnceWithPutBackUntilAReadingOrAnAcceptedStart()
+    {
+        // #81: nothing can start until it is put back, so there is no grace and Start is not offered
+        ProxyStatus s = new();
+        Assert.False(s.NoteProgramMissing(false));
+        Assert.True(s.NoteProgramMissing(true));
+        Assert.False(s.NoteProgramMissing(true));
+        Assert.True(s.IsProgramMissing);
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;
+        Assert.Equal(SnowflakeSummary.ProgramMissing, v.Summary);
+        Assert.Equal(ControlAction.PutBack, v.Action);
+        Assert.Equal(SummaryLevel.Problem, v.Summary.Level);
+        s.NoteStopped(true);   // what Windows says of a service whose program is gone changes nothing
+        Assert.Equal(ControlAction.PutBack, s.Show(null, T.AddSeconds(2)).Action);
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(3)).Action);   // it answers: put back
+        Assert.False(s.IsProgramMissing);
+
+        ProxyStatus started = new();
+        _ = started.NoteProgramMissing(true);
+        started.NoteStartAccepted(T);
+        Assert.False(started.IsProgramMissing);
+
+        ProxyStatus notSetUp = new();
+        _ = notSetUp.NoteProgramMissing(true);
+        notSetUp.NoteNotInstalled();   // nothing set up says more than a missing program
+        Assert.Equal(ControlAction.SetUp, notSetUp.Show(null, T).Action);
+
+        ProxyStatus back = new();
+        _ = back.NoteProgramMissing(true);
+        Assert.True(back.NoteProgramMissing(false));   // a later look found it again
+        Assert.NotEqual(ControlAction.PutBack, back.Show(null, T).Action);
+    }
+
+    [Fact]
+    public void ABlockedProgramOffersWindowsSecurityAtOnceAndThePressPutsStartBack()
+    {
+        // #82: an antivirus would not let it run; allowing it is the fix, then Start
+        ProxyStatus s = new();
+        Assert.False(s.NoteProgramBlocked(false));
+        Assert.True(s.NoteProgramBlocked(true));
+        Assert.False(s.NoteProgramBlocked(true));
+        Assert.True(s.IsProgramBlocked);
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;   // no grace: it will not start by itself
+        Assert.Equal(SnowflakeSummary.ProgramBlocked, v.Summary);
+        Assert.Equal(ControlAction.OpenSecurity, v.Action);
+        Assert.Equal(SummaryLevel.Problem, v.Summary.Level);
+        Assert.True(s.NoteProgramBlocked(false));   // Open Windows Security was pressed
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(2)).Action);
+
+        ProxyStatus read = new();
+        _ = read.NoteProgramBlocked(true);
+        Assert.Equal(ControlAction.Pause, read.Show(Running(), T).Action);   // it answers: allowed after all
+        Assert.False(read.IsProgramBlocked);
+
+        ProxyStatus started = new();
+        _ = started.NoteProgramBlocked(true);
+        started.NoteStartAccepted(T);
+        Assert.False(started.IsProgramBlocked);
+
+        ProxyStatus gone = new();
+        _ = gone.NoteProgramBlocked(true);
+        _ = gone.NoteProgramMissing(true);   // then removed: putting it back comes first
+        Assert.Equal(ControlAction.PutBack, gone.Show(null, T).Action);
+
+        ProxyStatus notSetUp = new();
+        _ = notSetUp.NoteProgramBlocked(true);
+        notSetUp.NoteNotInstalled();
+        Assert.Equal(ControlAction.SetUp, notSetUp.Show(null, T).Action);
+    }
+
+    [Fact]
     public void AStoppedServiceWindowsStartsByItselfSoonIsStartingSoonWithStartAndNotNotRunning()
     {
         // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong (#159).

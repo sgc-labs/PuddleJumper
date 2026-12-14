@@ -18,7 +18,9 @@ namespace PuddleJumper.Core;
 /// is first run the next time it is started). The country lists that come with the app are put in at the same stop when
 /// <see cref="SnowflakeGeoIpUpdate"/> would. Any failure puts back, newest first, what was changed, and starts the old program again.
 /// A run cut short (power, a kill) is finished by the next one: a folder with the program missing and the old one beside it has it put
-/// back first (and, as that run had stopped a running service, the service is started again when sharing was on). The old program is never taken
+/// back first (and, as that run had stopped a running service, the service is started again when sharing was on). A folder with the program gone and nothing
+/// beside it (#81: an antivirus removed it, say) has the pinned program put back in its place, and the service is started when sharing was on; a run that does not
+/// finish takes the program it put back away again, so the folder is as it was found. The old program is never taken
 /// away before the new one has answered, so a service that is stopped keeps it, and a file that cannot be deleted at that moment is kept too. Such a
 /// leftover beside a program that is the right one (up to <see cref="SharingProgramUpdate.MostBytes"/>) stays until the next change of the program (a
 /// later update deletes it first) or the removal of sharing (which knows both names): the app reads that state as up to date and offers no button
@@ -80,7 +82,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
-        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew, _confBad, _recoverStart, _answered;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew, _confBad, _recoverStart, _answered, _restore;
         private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
@@ -135,8 +137,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             _exeMissing = inUse is null;
             if (inUse is null)
             {
-                // A run cut short between its two renames: the old program is beside, and goes back first. With nothing to go back, it is not a folder to act on.
-                if (!op.Program.Exists(op.Root, SnowflakeLayout.OldExeName)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                // A run cut short between its two renames: the old program is beside, and goes back first. With nothing beside it the program is gone (#81), for example taken by an
+                // antivirus, and the pinned one is put in its place: the service, the folder, the marker and the person were checked as for any update, so it is this app's proxy.
+                _restore = !op.Program.Exists(op.Root, SnowflakeLayout.OldExeName);
                 _work = Work.Swap;
             }
             else if (SnowflakeLayout.IsPinned(inUse, op.PinnedSha256)) { _work = leftovers ? Work.Tidy : Work.Nothing; }
@@ -181,7 +184,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 // Stays stopped, except after a run cut short between its renames: that run stopped a running service and never started it again, so sharing is
                 // silently off. It is started when the person had sharing on (the settings say so and the service is not disabled). With the program in
-                // its place nothing shows a run was cut short, so a service a person stopped by hand is never started here.
+                // its place nothing shows a run was cut short, so a service a person stopped by hand is never started here. A program that was gone (#81) could not
+                // run at all, so once it is put back the service is started on the same terms.
                 _recoverStart = _exeMissing && _current.Enabled && _startType != "disabled";
                 return;
             }
@@ -216,6 +220,18 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private Task Swap(CancellationToken ct)
         {
             if (_work != Work.Swap) { return Task.CompletedTask; }
+            if (_restore)
+            {
+                // Nothing to keep: the pinned program is written beside and renamed into the empty name, and checked there. The rename never replaces:
+                // a file that reached the name since it was looked at (an antivirus putting the program back, say) stays, and the run fails having changed nothing.
+                _newWritten = true;
+                op.Program.Write(op.Root, SnowflakeLayout.NewExeName, _pinned);
+                op.Program.Rename(op.Root, SnowflakeLayout.NewExeName, SnowflakeLayout.ExeName, replace: false);
+                _movedNew = true;   // after the rename, which is one step: only a program this run put there is taken away again
+                byte[]? back = op.Program.Read(op.Root, SnowflakeLayout.ExeName);
+                if (back is null || !SnowflakeLayout.IsPinned(back, op.PinnedSha256)) { throw new IOException("The program was not put back."); }
+                return Task.CompletedTask;
+            }
             if (_exeMissing) { op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName); }   // a run that was cut short: the old program goes back first
             else if (op.Program.Exists(op.Root, SnowflakeLayout.OldExeName)) { op.Program.Delete(op.Root, SnowflakeLayout.OldExeName); }   // a leftover of a run that was cut short is not the program that is in use
             _newWritten = true;   // before each call: a step that fails part-way is put back
@@ -237,6 +253,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName);
             }
+            // A program put back where there was none (#81) goes again, so a run that did not finish leaves the folder as it found it: the steps after this one were undone first,
+            // so the service is stopped.
+            if (_restore && _movedNew) { op.Program.Delete(op.Root, SnowflakeLayout.ExeName); }
             if (_newWritten) { op.Program.Delete(op.Root, SnowflakeLayout.NewExeName); }
             _movedOld = _movedNew = _newWritten = false;
             return Task.CompletedTask;
@@ -272,7 +291,12 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             _startTried = true;
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            if (why.Length != 0)
+            {
+                // A program that was put back where there was none (#81) is what was asked for, and it has been checked against the pin: it stays, and the window says whether sharing is on.
+                if (_restore) { return; }
+                throw new InvalidOperationException($"Sharing did not start: {why}.");
+            }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             _answered = state is "RUNNING" or "PAUSED";   // seen running with its page answering: only now is the old program not needed
             if (_wasPaused) { await PauseAsync(ct).ConfigureAwait(false); }

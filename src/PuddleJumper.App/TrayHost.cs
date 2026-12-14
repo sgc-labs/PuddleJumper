@@ -110,6 +110,8 @@ internal sealed class TrayHost : ITrayHost
             else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
             pressing = false;
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
+            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // #81: the icon then says it is missing, and Open offers to put it back
+            if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // #82: the icon then says an antivirus blocked it, and Open offers Windows Security
             Say(SnowflakeServiceControl.Sentence(result));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync();
@@ -153,6 +155,8 @@ internal sealed class TrayHost : ITrayHost
                 // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (sgc-labs/Chappaai#228): the tray,
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
+                else if (probed == ControlResult.NotRunning) { await LookAtProgramAsync(_stop.Token); }   // stopped may be a program that is gone (#81); asked as seldom as the probe itself
+                if (_disposed) { return; }
                 // Windows gave an answer (there and stopped, there and not stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until a
                 // reading has come and gone. A service that stays stopped would otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through
                 // Puddle Jumper says "not set up" itself. Only a probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace.
@@ -164,6 +168,17 @@ internal sealed class TrayHost : ITrayHost
         {
             _asking = false;
         }
+    }
+
+    /// <summary>Looks whether sharing's program is missing and tells the status (#81). A look that fails tells it nothing.</summary>
+    private async Task LookAtProgramAsync(CancellationToken stop)
+    {
+        if (_parts.Program is not { } program) { return; }
+        SharingProgramState state;
+        try { state = await program(stop); }
+        catch (Exception) { return; }   // Puddle Jumper is closing, or the look failed: nothing is told
+        if (_disposed || stop.IsCancellationRequested) { return; }
+        _ = _status.NoteProgramMissing(state == SharingProgramState.Missing);
     }
 
     /// <summary>Removes the icon from the tray and stops asking.</summary>

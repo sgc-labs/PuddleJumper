@@ -96,6 +96,8 @@ public sealed class TrayHostTests
         public Func<ControlAction, CancellationToken, Task<ControlResult>> Control = (_, _) => Task.FromResult(ControlResult.Done);
         public Func<CancellationToken, Task<ControlResult>> Probe = _ => Task.FromResult(ControlResult.Done);   // Windows: the service is there and not stopped, which the tray is not told
         public int Probes;
+        public Func<CancellationToken, Task<SharingProgramState>> Program = _ => Task.FromResult(SharingProgramState.UpToDate);
+        public int ProgramLooks;
         public Func<TrayLook> Look = () => DarkLook();
         public Exception? ActionThrows;
         public bool WindowOpen;
@@ -120,7 +122,8 @@ public sealed class TrayHostTests
                 },
                 TimeSpan.Zero,
                 () => Clock,
-                token => { Probes++; return Probe(token); });
+                token => { Probes++; return Probe(token); },
+                token => { ProgramLooks++; return Program(token); });
             Host = new TrayHost(Status, parts, new TrayActions(
                 () => WindowOpen,
                 () => Do("open"),
@@ -250,6 +253,51 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - Checking", rig.Icon.ToolTips[^1]);                // the grace is the tray's: a stopped service does not end it (sgc-labs/Chappaai#228)
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
         Assert.False(rig.Status.IsStopped);                                              // and the shared status is not told, so the window's view is its own
+    }
+
+    [Fact]
+    public async Task AStoppedServiceWhoseProgramIsGoneIsSaidAtOnceWithOpenAndNoStartAndALookOnlyAtEachProbe()
+    {
+        // #81: an antivirus took the program; the window, opened from the menu, offers to put it back
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Program = _ => Task.FromResult(SharingProgramState.Missing) };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));   // in the first minutes: no grace, nothing can start by itself
+        Assert.Equal(1, rig.ProgramLooks);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramMissing.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal(SummaryLevel.Problem, rig.Made[^1].Level);
+        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);
+        rig.Clock = rig.Clock.AddSeconds(30);
+        await rig.Host.AskAsync();
+        Assert.Equal(1, rig.ProgramLooks);   // looked at as seldom as Windows is asked
+        rig.Read = _ => Task.FromResult<SnowflakeReading?>(Running());   // put back from the window
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - Helping 2 people", rig.Icon.ToolTips[^1]);
+        Assert.False(rig.Status.IsProgramMissing);
+    }
+
+    [Fact]
+    public async Task AStartWindowsCannotFindTheProgramForLooksAndSaysItIsMissing()
+    {
+        Rig rig = new() { Control = (_, _) => Task.FromResult(ControlResult.ProgramMissing), Program = _ => Task.FromResult(SharingProgramState.Missing) };
+        using Rig built = rig.Build();
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramMissing.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.Contains(rig.Icon.Notes, n => n.Contains(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AStartAnAntivirusStoppedSaysSoAndTheIconSaysItIsBlocked()
+    {
+        // #82: Windows answered ERROR_VIRUS_INFECTED; Open offers Windows Security in the window
+        Rig rig = new() { Control = (_, _) => Task.FromResult(ControlResult.ProgramBlocked) };
+        using Rig built = rig.Build();
+        Assert.Contains("Start sharing", rig.Icon.MenuText);
+        await rig.Host.RunAsync(TrayCommand.Start);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.ProgramBlocked.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.Contains(rig.Icon.Notes, n => n.Contains(SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), StringComparison.Ordinal));
+        Assert.True(rig.Status.IsProgramBlocked);
     }
 
     [Fact]

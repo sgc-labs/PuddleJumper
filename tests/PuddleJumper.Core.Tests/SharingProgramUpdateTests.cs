@@ -111,6 +111,23 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
+    public void AProgramGoneWithNothingBesideItInAFolderSetupMadeIsMissingAndOfferedOnlyWithThePinnedCopy()
+    {
+        // #81: an antivirus took it, say
+        using TestFolder root = new();
+        using TestFolder app = new();
+        string good = Program(app, "good.exe", Current);
+        string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, good));   // no marker: not a folder this app's setup made
+        _ = Program(root, SnowflakeLayout.MarkerName, Encoding.ASCII.GetBytes("marker"));
+        Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin, good));
+        Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin));
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: no button
+        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("gone-too.exe")));   // the app's own copy went too: nothing to put back
+        _ = Program(root, SnowflakeLayout.OldExeName, Older);
+        Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));   // the old one beside it: a run cut short, as before
+    }
+    [Fact]
     public void AProgramInPlaceIsNeverARepairWhateverIsBesideIt()
     {
         using TestFolder root = new();

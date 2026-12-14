@@ -27,6 +27,18 @@ public enum ControlResult
 
     /// <summary>Anything else: it did not take the request, or did not answer in time.</summary>
     Failed,
+
+    /// <summary>
+    /// The service is there but the program it runs is not (#81): Windows could not find the file to start (ERROR_FILE_NOT_FOUND or ERROR_PATH_NOT_FOUND, which StartService documents as
+    /// "the service binary file could not be found"), for example because an antivirus removed it.
+    /// </summary>
+    ProgramMissing,
+
+    /// <summary>
+    /// The program is there but an antivirus would not let it run (#82): Windows answered ERROR_VIRUS_INFECTED (225), which Microsoft documents as "the file contains a virus or potentially
+    /// unwanted software". Only this number is taken to mean that: a VPN, filter or firewall that stops sharing leaves no such sign, so it is never guessed at.
+    /// </summary>
+    ProgramBlocked,
 }
 
 /// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
@@ -61,6 +73,18 @@ public enum ControlAction
     /// button that fixes it). The same page the refused-permission fixes open. The window's own; the tray offers it through Open.
     /// </summary>
     GetUpdate,
+
+    /// <summary>
+    /// Put the sharing program back (#81): the service is there but its program is not, for example because an antivirus removed it, and Puddle Jumper's own copy can replace it (needs
+    /// Windows' permission, as an update does). The window's own; the tray offers it through Open.
+    /// </summary>
+    PutBack,
+
+    /// <summary>
+    /// Open Windows Security (#82): an antivirus would not let the program run, and allowing it there is the fix, which only the person can do. The window's own; the tray offers it through
+    /// Open. Pressing it also puts Start back, for once it is allowed.
+    /// </summary>
+    OpenSecurity,
 }
 
 /// <summary>
@@ -238,6 +262,8 @@ public static partial class SnowflakeServiceControl
         ControlResult.NotInstalled => "Sharing is not set up yet.",
         ControlResult.NotRunning => "Sharing is not running right now.",
         ControlResult.Refused => "Sharing cannot do that in its current state.",
+        ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
+        ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
         _ => "Windows did not take that, so try again.",
     };
 
@@ -245,6 +271,9 @@ public static partial class SnowflakeServiceControl
     internal static ControlResult ResultOf(int error) => error switch
     {
         0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
+        2 or 3 => ControlResult.ProgramMissing,           // ERROR_FILE_NOT_FOUND; ERROR_PATH_NOT_FOUND: the program the service runs is not there (#81)
+        226 => ControlResult.ProgramMissing,              // ERROR_VIRUS_DELETED: an antivirus removed the file (#81, #82)
+        225 => ControlResult.ProgramBlocked,              // ERROR_VIRUS_INFECTED: an antivirus would not let it run (#82)
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST
         1062 => ControlResult.NotRunning,                 // ERROR_SERVICE_NOT_ACTIVE
