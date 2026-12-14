@@ -18,12 +18,12 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 ## Download
 
-The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for 64-bit Windows. Its release notes say which Windows it was tested on. Windows in S mode cannot run it.
+The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for 64-bit Windows on an Intel or AMD processor (x64). Its release notes say which Windows it was tested on. Windows 11 on an Arm processor may run it through emulation, but that has not been tested. Windows 10 on Arm and Windows in S mode cannot run it.
 
 The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft ended support for Windows 10 Home and Pro in October 2025, and .NET, which Puddle Jumper is built on, does not support them. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
 
 1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`; the 0.8.0 beta was `PuddleJumper-win.msi`.
-2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
+2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. It may say this again for each new version until Puddle Jumper is signed. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
 4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
 
@@ -34,7 +34,7 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
 - **One button to set it up.** Press **Set up**, then say yes when Windows asks for your permission.
 - **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery.
-- **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. The sharing program runs with few rights on
+- **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It stops while the PC sleeps. The sharing program runs with few rights on
   your PC.
 - **One button to remove it**, with everything it set up.
 
