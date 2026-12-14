@@ -103,10 +103,15 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	}
 }
 
-// newMetricsRegistry registers everything once, for the life of the process.
-func newMetricsRegistry(upstream prometheus.Collector, host *hostCollector) *prometheus.Registry {
+// newMetricsRegistry registers everything once, for the life of the process. The page
+// carries what the app reads; Go's own series and the process's are added for a test run,
+// for the soak harness (docs/dev/soak.md).
+func newMetricsRegistry(upstream prometheus.Collector, host *hostCollector, testRun bool) *prometheus.Registry {
 	reg := prometheus.NewRegistry()
-	reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}), upstream, host)
+	reg.MustRegister(upstream, host)
+	if testRun {
+		reg.MustRegister(collectors.NewGoCollector(), collectors.NewProcessCollector(collectors.ProcessCollectorOpts{}))
+	}
 	return reg
 }
 

@@ -48,7 +48,7 @@ func getPage(t *testing.T, h http.Handler, method, host, path string) (int, stri
 func TestMetricsPage(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
-	reg := newMetricsRegistry(up, hc)
+	reg := newMetricsRegistry(up, hc, false)
 	h := metricsHandler(reg, 9981)
 
 	// a run: running, NAT moderate, broker and bridge answering, two people connected
@@ -98,13 +98,23 @@ func TestMetricsPage(t *testing.T) {
 		"tor_snowflake_proxy_connection_timeouts_total 1",
 		"tor_snowflake_proxy_traffic_inbound_bytes_total 30",
 		"tor_snowflake_proxy_traffic_outbound_bytes_total 70",
-		// Go's and the process's
-		"process_start_time_seconds ",
-		"go_goroutines ",
 	}
 	for _, w := range want {
 		if !strings.Contains(page, w) {
 			t.Errorf("page lacks %q", w)
+		}
+	}
+	// outside a test run the page has the host's series and upstream's, and no others
+	for _, line := range strings.Split(page, "\n") {
+		if line != "" && !strings.HasPrefix(line, "#") && !strings.HasPrefix(line, "sgc_snowflake_") && !strings.HasPrefix(line, "tor_snowflake_") {
+			t.Errorf("a series the app does not read: %q", line)
+		}
+	}
+	// a test run adds Go's and the process's, which the soak harness records
+	_, soak := getPage(t, metricsHandler(newMetricsRegistry(up, hc, true), 9981), "GET", "127.0.0.1:9981", "/metrics")
+	for _, w := range []string{"process_start_time_seconds ", "go_goroutines ", "go_memstats_heap_alloc_bytes ", "go_gc_duration_seconds_count "} {
+		if !strings.Contains(soak, w) {
+			t.Errorf("a test run's page lacks %q", w)
 		}
 	}
 	times := map[string]time.Time{
@@ -139,7 +149,7 @@ func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
 	hc.ledger.since = 0
-	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
 	code, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 	if code != 200 {
 		t.Fatalf("status %d", code)
@@ -155,7 +165,7 @@ func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 func TestMetricsStates(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
-	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
 	_, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 	for _, w := range []string{`sgc_snowflake_state{state="starting"} 1`, `sgc_snowflake_nat_type{type="unknown"} 1`,
 		"sgc_snowflake_broker_ok -1", "sgc_snowflake_bridge_ok -1", "sgc_snowflake_broker_last_ok_seconds 0"} {
@@ -202,7 +212,7 @@ func TestClientsNeverBelowZero(t *testing.T) {
 func TestMetricsHandlerRefusals(t *testing.T) {
 	now := time.Now()
 	hc, up := testCollector(now)
-	h := metricsHandler(newMetricsRegistry(up, hc), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
 	cases := []struct {
 		method, host, path string
 		code               int

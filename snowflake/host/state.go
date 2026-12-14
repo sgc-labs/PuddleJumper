@@ -76,8 +76,7 @@ import (
 // (dropSince, as below), and each Save tries again before it writes state.json. Until a try
 // succeeds, the state.json beside it holds the new totals, so a start that follows a run in
 // which every try failed can give its time. The time is never changed afterwards, by a new
-// period, a new CapDay or a clock that moves forward; a clock that comes before it drops it
-// for good (below).
+// period, a new CapDay or a clock that moves forward or back.
 //
 // At start the since-file is used only if the totals read from state.json can be the ones it
 // describes (sinceMatches): their day is not before the day they were made (the day only
@@ -85,8 +84,8 @@ import (
 // held that day (a new CapDay moves the period back, but never before that; see setCapDay).
 // A state.json that fails either, or that is version 1 (older than any since-file), is not
 // the totals the since-file describes, so the time is not given, and the since-file is
-// deleted as one from a clock that was ahead is (below): at once, or failing that at the next
-// Save, before state.json is written. It has to go: the host moves the day and the period
+// deleted: at once, or failing that at the next Save, before state.json is written
+// (dropSince). It has to go: the host moves the day and the period
 // forward and saves them, and the totals it saves could then pass the check at the next
 // start and give a time that has nothing to do with them. A since-file that is there but
 // cannot be read is deleted the same way, as it could not be checked. A since-file that is
@@ -94,18 +93,16 @@ import (
 // later state.json can make it fit): none is guessed, and the app then names the period's
 // start, as before.
 //
-// A clock that was wrong: the time is the clock's when the totals were made, and a clock
-// that was ahead then (a wrong date, or the wrong time zone) gives a time later than
-// counting began. The day in state.json comes from the same clock and only moves forward, so
-// sinceMatches cannot see it. What the host can see is the clock coming before that time: at
-// start (the since-file's time is later than now) or while it runs (any reading of the clock
-// before it, in roll). Then the time is dropped for good: the host gives no time from then
-// on and deletes the since-file (at start, or failing that at the next Save, before
-// state.json is written), so it never comes back when the clock passes it again. Whether the
-// clock was ahead then or is behind now cannot be told, so the time is dropped either way,
-// and the app names the period's start, as before. A clock that was ahead and is put right
-// while the host is not running, and stays off until the clock has passed that time again,
-// is not seen: the time stays, later than counting began.
+// A clock that is wrong: the time is the clock's when the totals were made. While the clock,
+// at its last reading, is before that time, the host gives no time, and the since-file stays.
+// A clock that is behind for a while (a flat battery before Windows has set it, a virtual
+// machine put back to a checkpoint, another system that keeps the hardware clock its own way)
+// says nothing against the time, so it is given again once the clock has passed it (issue
+// sgc-labs/PuddleJumper#84). What that costs: a clock that was ahead when the totals were
+// made (a wrong date) gives a time later than counting began. It is hidden while the clock,
+// put right, is before it, and given again once the clock passes it. The day in state.json
+// comes from the same clock and only moves forward, so nothing the host keeps tells the two
+// cases apart.
 //
 // What the check cannot see either: an older host that makes new totals (state.json missing
 // or unusable) while the since-file stays makes totals that look like these ones carried on,
@@ -162,11 +159,14 @@ type Ledger struct {
 	// since is when the totals were first made (unix seconds), 0 not known; made is what to
 	// write in the since-file for totals made here, nil once written or for totals read;
 	// dropSince says the since-file is to be deleted at the next Save, before state.json is
-	// written (the clock came before the time, the file is not the one for these totals, or
-	// RecordSince could not delete the one from before: see the top of this file)
+	// written (the file is not the one for these totals, or RecordSince could not delete the
+	// one from before: see the top of this file)
 	since     int64
 	made      *sinceRecord
 	dropSince bool
+	// seen is the clock at the last reading (unix seconds), set by roll: while it is before
+	// since, Since gives no time
+	seen int64
 	// pending: connections that have ended but are not in a traffic report yet (issue
 	// PJ#83). Ended adds them, Add takes them away as the report counts them, both under mu,
 	// so Shown's day and period counts never fall while the day and period stay the same.
@@ -241,19 +241,16 @@ func NextPeriodStart(start time.Time, capDay int) time.Time {
 func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	l := &Ledger{capKB: capGB * 1000000}
 	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
-	l.since = now.Unix()
+	l.since, l.seen = now.Unix(), now.Unix()
 	l.made = &sinceRecord{Version: sinceVersion, Created: l.since, CapDay: l.t.CapDay, PeriodStart: l.t.PeriodStart, Day: l.t.Day}
 	return l
 }
 
 // roll moves the totals forward into the period and day that contain now, if they are later
-// than the saved ones. It never moves them back (see the top of this file). A now before the
-// time the totals were made drops that time for good (see the top of this file). Caller
-// holds mu.
+// than the saved ones. It never moves them back (see the top of this file). It keeps now as
+// the clock's last reading, for Since. Caller holds mu.
 func (l *Ledger) roll(now time.Time) {
-	if l.since > 0 && now.Unix() < l.since {
-		l.since, l.made, l.dropSince = 0, nil, true
-	}
+	l.seen = now.Unix()
 	if cur := PeriodStart(now, l.t.CapDay).Unix(); cur > l.t.PeriodStart {
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
@@ -462,9 +459,10 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 }
 
 // readSince returns the time in the since-file at path if the totals t, as read from
-// state.json, can be the ones it describes; 0 otherwise (see the top of this file). drop
-// says the file is there and is never to be used, so it is to be deleted: it holds a time
-// later than now, it is not the one for these totals, or it could not be read.
+// state.json, can be the ones it describes; 0 otherwise (see the top of this file). The time
+// may be later than now: Since holds it back until the clock has passed it. drop says the
+// file is there and is never to be used, so it is to be deleted: it is not the one for these
+// totals, or it could not be read.
 func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
 	data, err := os.ReadFile(path)
 	if err != nil {
@@ -478,9 +476,6 @@ func readSince(path string, t Totals, now time.Time) (since int64, drop bool) {
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&r); err != nil || dec.More() {
 		return 0, false
-	}
-	if r.Created > now.Unix() {
-		return 0, true
 	}
 	day, ok := sinceDay(r, now.Location())
 	if !ok {
@@ -511,10 +506,14 @@ func sinceMatches(r sinceRecord, day time.Time, t Totals) bool {
 	return t.Day >= r.Day && t.PeriodStart >= PeriodStart(day, t.CapDay).Unix()
 }
 
-// Since is when the totals were first made (unix seconds), or 0 when that is not known.
+// Since is when the totals were first made (unix seconds), or 0 when that is not known, or
+// while the clock at its last reading is before it.
 func (l *Ledger) Since() int64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	if l.seen < l.since {
+		return 0
+	}
 	return l.since
 }
 

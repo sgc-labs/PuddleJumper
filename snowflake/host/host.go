@@ -31,7 +31,7 @@ import (
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "3"
+	hostVersion     = "4"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
@@ -304,7 +304,7 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h.ledger.SetSpread(cfg.CapSpread)
 	h.upstream = sf.NewMetrics()
 	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
-	reg := newMetricsRegistry(h.upstream, hc)
+	reg := newMetricsRegistry(h.upstream, hc, cfg.TestRun)
 	ln, err := listenMetrics(cfg.MetricsPort)
 	if err != nil {
 		h.logFile.Close()
