@@ -885,11 +885,8 @@ public partial class SettingsWindow : Window
     /// <summary>Said while counts are on: where they are shown. The main window says which countries people connected from, once there is someone to say it of (and says nothing before).</summary>
     internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";
 
-    /// <summary>
-    /// What the speed limit is, in plain words: how a megabit compares with a megabyte, that it is a Windows rule for the proxy's own program (so the rest of the
-    /// internet is not slowed), and that whether it holds everything the proxy sends was not measured (issue #38).
-    /// </summary>
-    internal const string SpeedNoteText = "8 megabits a second is about 1 megabyte a second. The limit is a Windows rule for Puddle Jumper's own program, so the rest of your internet is not slowed. We have not yet measured whether it holds everything Puddle Jumper sends, so treat it as a guide.";
+    /// <summary>What the speed limit holds back: the policy names the proxy's own program. That it was not measured is said on show while the limit is on (issue #38).</summary>
+    internal const string SpeedNoteText = "Only Puddle Jumper is limited, not the rest of your internet.";
 
     /// <summary>
     /// What the logs are, what is lost with them off and what is not (issue sgc-labs/Chappaai#202). Said only as true as the code: the proxy's log and its record of crashes

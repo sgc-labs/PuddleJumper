@@ -800,14 +800,11 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheSpeedNoteGivesTheOneConversionAndPromisesNothingItDidNotMeasure() => Sta.Run(() =>
+    public void TheSpeedNoteSaysWhatIsLimitedAndNothingElse() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Contains("8 megabits a second is about 1 megabyte a second.", w.ASpeedNote.Text, StringComparison.Ordinal);
-        Assert.Contains("We have not yet measured whether it holds everything Puddle Jumper sends", w.ASpeedNote.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("gentle", w.ASpeedNote.Text, StringComparison.Ordinal);   // an opinion with no source
-        Assert.DoesNotContain("never the rest", w.ASpeedNote.Text, StringComparison.Ordinal);   // a promise that was not measured
+        Assert.Equal("Only Puddle Jumper is limited, not the rest of your internet.", w.ASpeedNote.Text);   // no unit and no reason (#172)
         w.Close();
     });
 
@@ -815,7 +812,7 @@ public sealed partial class SettingsWindowTests
     public void TheMonthlyLimitSaysWhatItCounts() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
-        Assert.Contains("1,000,000,000 bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // behind the "i", not on show
+        Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README (#172)
         Assert.Contains("Counts data sent and received, with the people helped and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
         Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (#32: what, not why)

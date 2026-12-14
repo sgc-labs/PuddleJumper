@@ -451,9 +451,9 @@ Behind the glyphs (all closed):
 | Glyph | Note |
 |---|---|
 | Limit people at once | The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one moves anyone using it now to another volunteer. |
-| Limit data each month | Counts data sent and received, with the people helped and with Tor. 1 GB is 1,000,000,000 bytes. |
-| Spread it across the month | So the monthly amount is not used up in the first days: each day gets a thirtieth of it, and a day you use less does not add to the next. |
-| Limit speed | That 8 megabits a second is about 1 megabyte a second, that the limit is a Windows rule for Puddle Jumper's own program so the rest of the internet is not slowed, and that it has not been measured, so treat it as a guide (the whole `SpeedNoteText`). |
+| Limit data each month | Counts data sent and received, with the people helped and with Tor. |
+| Spread it across the month | Each day gets a thirtieth of the monthly amount, and a day you use less does not add to the next. |
+| Limit speed | Only Puddle Jumper is limited, not the rest of your internet. |
 | Keep logs | What the logs are, what still works with them off and what is lost, and that Delete logs works once they are off (the whole `LogsNoteText`). |
 | Country counts | Whether counts are on and why, the date of the list, that the main window shows the countries once there are some, and what the button does, including that sharing stops for a moment. |
 

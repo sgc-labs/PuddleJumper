@@ -78,7 +78,7 @@
                             <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
-                        <TextBlock x:Name="AMonthNote" Text="Counts data sent and received, with the people helped and with Tor. 1 GB is 1,000,000,000 bytes." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                        <TextBlock x:Name="AMonthNote" Text="Counts data sent and received, with the people helped and with Tor." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Grid Margin="20,0,20,4">
                             <Grid.ColumnDefinitions>
@@ -117,7 +117,7 @@
                         </DockPanel>
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ASpreadInfoNote}">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
-                            <TextBlock x:Name="ASpreadInfoNote" Text="So the monthly amount is not used up in the first days: each day gets a thirtieth of it, and a day you use less does not add to the next."
+                            <TextBlock x:Name="ASpreadInfoNote" Text="Each day gets a thirtieth of the monthly amount, and a day you use less does not add to the next."
                                        Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
