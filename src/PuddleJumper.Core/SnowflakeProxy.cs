@@ -125,9 +125,28 @@ public static class SnowflakeProxy
         }
     }
 
-    /// <summary>The proxy's reading using the installed settings, or null.</summary>
+    /// <summary>
+    /// The proxy's reading using the installed settings, or null. As set-up does, it believes the page only when the service's own
+    /// process is what listens on the port.
+    /// </summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
-        await Task.Run(ReadInstalledPort, CancellationToken.None).ConfigureAwait(false) is { } port   // file work off the UI thread
+        await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } port   // file and Windows work off the UI thread
             ? await FetchAsync(port, cancel).ConfigureAwait(false)
             : null;
+
+    private static int? OwnPort() =>
+        ReadInstalledPort() is { } port && IsServicesPort(port, new WindowsServiceQuery().Status, ProxyListeners.Read) ? port : null;
+
+    /// <summary>Whether only the service's own process listens on <paramref name="port"/>. Windows not saying counts as no.</summary>
+    internal static bool IsServicesPort(int port, Func<string, ServiceStatus?> status, Func<IReadOnlyList<TcpListenerEntry>> listeners)
+    {
+        try
+        {
+            return status(ServiceName) is { ProcessId: > 0 } service && ProxyListeners.Problem(listeners(), port, service.ProcessId) is null;
+        }
+        catch (Exception)
+        {
+            return false;   // read every few seconds, and must never end the app
+        }
+    }
 }

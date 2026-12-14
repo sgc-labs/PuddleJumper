@@ -185,6 +185,20 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
+    public void TheWindowsReadingBelievesOnlyTheServicesOwnProcess()
+    {
+        Func<string, ServiceStatus?> running = name => name == SnowflakeProxy.ServiceName ? new ServiceStatus(4, 7654) : null;
+        Func<IReadOnlyList<TcpListenerEntry>> ours = () => [new(IPAddress.Loopback, 10000, 7654)];
+        Assert.True(SnowflakeProxy.IsServicesPort(10000, running, ours));
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => [new(IPAddress.Loopback, 10000, 99)]));   // another program has the port
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => []));
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => null, ours));
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => new ServiceStatus(1, 0), ours));   // stopped: no process to believe
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => throw new System.ComponentModel.Win32Exception(5), ours));
+        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => throw new InvalidDataException()));
+    }
+
+    [Fact]
     public async Task ASettingsChangeAsksTheStatusPageAboutTheServicesOwnProcessOnly()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 7654, Source = EventSourceKind.Own, Answer = string.Empty };
