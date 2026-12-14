@@ -36,12 +36,12 @@
                     <TextBlock x:Name="AWhat" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" HorizontalAlignment="Center" />
 
                     <!-- a wrapping row: with a long translation or a big font the three buttons go onto a second line, never off the edge -->
-                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,0">
-                        <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnLicence"
+                    <WrapPanel HorizontalAlignment="Center" Margin="0,16,0,-8">
+                        <Button x:Name="ALicence" Content="Licence" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnLicence"
                                 AutomationProperties.HelpText="Opens the licence, GNU GPL version 3 or later." />
-                        <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnSource"
+                        <Button x:Name="ASource" Content="Source code" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnSource"
                                 AutomationProperties.HelpText="Opens the source code page in your browser." />
-                        <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0" Click="OnNotices"
+                        <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnNotices"
                                 AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
                     </WrapPanel>
                     <!-- What the button is for is said on show, in one line under it (issue 252): "support report" read like a request for help or a self test, and it is neither. The name is short and
@@ -54,13 +54,20 @@
                                AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
                     <!-- What went wrong opening one of them. A box a person can select and copy from (the address is in it), announced to a screen
                          reader when it appears. It looks like text; its name is the sentence itself, which is what a screen reader reads out, and it is announced as text, not as a field to type in
-                         (StatusText). -->
-                    <shell:StatusText x:Name="AProblem" IsReadOnly="True" TextWrapping="Wrap" TextAlignment="Center" Margin="0,12,0,0"
-                             Foreground="{DynamicResource Brand.DangerText}"
-                             BorderThickness="0" Background="Transparent" Padding="0"
-                             AutomationProperties.LiveSetting="Assertive"
-                             AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
-                             Visibility="Collapsed" />
+                         (StatusText). A diamond goes with it, so it is not said by colour alone. -->
+                    <Grid HorizontalAlignment="Center" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=AProblem}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <d:StateMark x:Name="AProblemMark" Style="{DynamicResource Brand.Style.StateMark}" Level="Problem" Margin="0,0,8,0" VerticalAlignment="Top" />
+                        <shell:StatusText x:Name="AProblem" Grid.Column="1" IsReadOnly="True" TextWrapping="Wrap" shell:TextScale.FontSize="{DynamicResource Brand.Size.Body}"
+                                 Foreground="{DynamicResource Brand.DangerText}" CaretBrush="{DynamicResource Brand.Text}"
+                                 BorderThickness="0" Background="Transparent" Padding="0"
+                                 AutomationProperties.LiveSetting="Assertive"
+                                 AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                 Visibility="Collapsed" />
+                    </Grid>
 
                     <!-- The small print: the notice GPL-3.0 asks for, who sees the address and where the data goes, what Snowflake is (the one place besides the setup
                          notice that names it), and that this is not the Tor Project's. Closed until the person opens it. -->

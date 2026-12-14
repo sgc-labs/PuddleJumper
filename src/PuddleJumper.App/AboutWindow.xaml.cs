@@ -179,7 +179,8 @@ public partial class AboutWindow : Window
         catch (Exception e) when (e is Win32Exception or InvalidOperationException)
         {
             AProblem.Visibility = Visibility.Visible;   // shown before it is said: a hidden line is not in what a screen reader sees
-            LiveRegion.Say(AProblem, "It could not be opened here. You can find it at " + online, always: true);   // again, if it happens again
+            // The address starts its own line, so it never breaks right after "https://".
+            LiveRegion.Say(AProblem, "It could not be opened here. You can find it at\n" + online, always: true);   // again, if it happens again
         }
     }
 

@@ -168,7 +168,7 @@ Segoe UI Variable Text where Windows has it (Windows 11), Segoe UI otherwise (`B
 | `Hero` | 28 / 34 (Display face) | Semibold | the one headline of a window |
 | `Numeric` | 32 / 36 (Display face) | Semibold, tabular figures | the figure in a tile |
 | `Title` | 20 / 26 | Semibold | a dialog's question, "Settings" |
-| `Subtitle` | 16 / 22 | Regular | the step in the progress window |
+| `Subtitle` | 16 / 22 | Semibold | the step in the progress window |
 | `Body` | 14 / 20 | Regular | everything a person reads first |
 | `Secondary` | 13 / 18 | Regular | notes behind a disclosure, units |
 | `Caption` | 12 / 16 | Regular | "Updated 10:42", legal text |
@@ -421,7 +421,7 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 
 The content scrolls; the footer does not. The number boxes line up in one column on the right of every row, units are a fixed width, and the info glyphs are the last column. Every explanation is behind its glyph, which opens a note under its row (the note is a read-only line of text; pressing the glyph again closes it). The sub-rows (the month's start day, Spread it across the month, the notes, Delete logs) are indented by a spacer made the way the switch is made (a 44-wide part that grows with the text, and the 12 gap after it, which does not), so the words of a sub-row start where the words of the switch above start; `TextScaleLayoutTests` measures it at 100%, 125%, 150%, 200% and 225%. The two removal buttons are one above the other at every width, each as wide as the wider (#119), and the month's start day box is on the number boxes' column. Each number box keeps a 12 px gap (`Brand.Space.3`) after the words of its label, and the window opens 512 wide, so at 100% text every label beside a box is on one line; at bigger text a label may wrap. `TextScaleLayoutTests` measures the gap at 100% and 225% and the one line at 100%.
 
-The glyph is a toggle that a screen reader says is expanded or collapsed (it has the expand and collapse pattern, not the toggle one), and open is shown by a shape and not by colour alone: a closed glyph is an "i" in a thin ring, an open one is a cross in a thick ring. The tests press it with the keyboard.
+The glyph is a toggle that a screen reader says is expanded or collapsed (it has the expand and collapse pattern, not the toggle one), and open is shown by a shape and not by colour alone: a closed glyph is an "i", an open one is a cross on a filled circle, and high contrast also draws a ring round the open one (and round the one under the pointer). The tests press it with the keyboard.
 
 Every box is named by its visible label first, so a screen reader and a voice command say what is on screen: "Limit people at once, how many", "Limit data each month, in gigabytes, sent and received together", "Month starts on day" (labelled by the text beside it) and "Limit speed, in megabits a second".
 
@@ -702,6 +702,6 @@ Before the application phase starts: run the gallery with `PJ_DESIGN_OUT` to see
 - The Fluent theme is a base, not a rule. Controls that matter are restyled; the library depends on nothing new (no package, no download, no font that Windows does not have: Segoe UI Variable and Segoe Fluent Icons fall back to Segoe UI and Segoe MDL2 Assets).
 - No dark-only or light-only look: the band is the same dark surface in both, the page follows Windows.
 - The state is never colour alone, in any set.
-- The breath is the only motion, and it is off whenever Windows or the machine asks for stillness.
+- Motion is quiet and follows DESIGN_SYSTEM §9: the only loops are the breath while sharing works and the picture in About, and nothing moves when Windows or the machine asks for stillness.
 - The brand is used once (a line and a ring) so that it stays a signature.
 - Not done here, and not proposed: QR codes, a speed test, and anything that adds a feature. Every string above is a shortening of a string the app already has.

@@ -72,7 +72,18 @@ public sealed class PjAboutWindowTests
         Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
         Click(w.ASource);
         Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
-        Assert.Contains(PjAbout.SourceOnline, w.AProblem.Text, StringComparison.Ordinal);
+        Assert.EndsWith("\n" + PjAbout.SourceOnline, w.AProblem.Text, StringComparison.Ordinal);   // on its own line, not broken after "https://"
+        Assert.Equal(Visibility.Visible, ((System.Windows.Controls.Grid)w.AProblem.Parent).Visibility);   // the diamond beside it shows with it
+        w.Close();
+    });
+
+    /// <summary>When the three link buttons wrap, the rows keep 8 px apart, as the buttons do across (DESIGN_SYSTEM §5).</summary>
+    [Fact]
+    public void TheLinkButtonsKeepTheirGapWhenTheyWrap() => Sta.Run(() =>
+    {
+        PjAbout w = new(_ => throw new Win32Exception(1155), Path.GetTempPath());
+        foreach (System.Windows.Controls.Button link in new[] { w.ALicence, w.ASource, w.ANotices }) { Assert.Equal(new Thickness(4, 0, 4, 8), link.Margin); }
+        Assert.Equal(-8, ((System.Windows.Controls.WrapPanel)w.ALicence.Parent).Margin.Bottom);
         w.Close();
     });
 
