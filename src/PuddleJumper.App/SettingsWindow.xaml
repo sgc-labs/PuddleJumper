@@ -192,6 +192,22 @@
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
+                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+
+                        <!-- The app's one request to the internet (#111): on unless turned off, kept for the person, saved without permission, as "Start when I sign in" is. -->
+                        <Grid Margin="20,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="ACheckReleases" Grid.ColumnSpan="3" Style="{DynamicResource Brand.Style.Switch}" Content="Check for new versions" VerticalAlignment="Center"
+                                      AutomationProperties.HelpText="When on, it asks GitHub once a day if a newer version is out." />
+                            <d:InfoGlyphButton x:Name="AReleasesInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions"
+                                          AutomationProperties.HelpText="Shows or hides a note about this setting." />
+                        </Grid>
+                        <TextBlock x:Name="AReleasesNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </ContentControl>
 

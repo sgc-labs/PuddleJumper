@@ -238,8 +238,8 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 65);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line
-        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their six glyphs, and the mock opens all six");
+        Assert.InRange(closed, 40, 69);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111)
+        Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
     private static readonly SnowflakeSettings Usual = new(10, 12345, 0, 1, true, true);
@@ -285,21 +285,22 @@ public sealed class WordBudgetTests
     }
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
-    // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window is 60, which the usual state is
-    // under; the states that put a line on show are over it only by that line, and the worst of them together is 110 (97 until the installed copy's line under Start when I sign in, #89, and 103 until the line under Delete logs).
+    // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window was 60, which the usual state was
+    // under until the switch Check for new versions (#111) added its 4 words (63); the states that put a line on show are over it only by that line, and the worst of them together is 114 (97 until the installed
+    // copy's line under Start when I sign in, #89, 103 until the line under Delete logs, and 110 until #111).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 59, "current", true },
-        { "usual, installed copy", true, false, false, 74, "current", true },
-        { "usual, no battery", false, false, false, 56, "current", false },
-        { "speed unreadable", false, false, true, 69, "current", true },
-        { "spread ticked", false, true, false, 75, "current", true },
-        { "speed limit on", false, false, false, 70, "current", true },
-        { "country button", false, false, false, 65, "missing", true },
-        { "countries could not be checked", false, false, false, 67, "none", true },
-        { "list of countries old", false, false, false, 68, "old", true },
-        { "everything at once", true, true, false, 110, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 108, "none", true },
+        { "usual", false, false, false, 63, "current", true },
+        { "usual, installed copy", true, false, false, 78, "current", true },
+        { "usual, no battery", false, false, false, 60, "current", false },
+        { "speed unreadable", false, false, true, 73, "current", true },
+        { "spread ticked", false, true, false, 79, "current", true },
+        { "speed limit on", false, false, false, 74, "current", true },
+        { "country button", false, false, false, 69, "missing", true },
+        { "countries could not be checked", false, false, false, 71, "none", true },
+        { "list of countries old", false, false, false, 72, "old", true },
+        { "everything at once", true, true, false, 114, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 112, "none", true },
     };
 
     [Theory]
@@ -473,7 +474,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 54, the line under Save a record for troubleshooting being 24 of them (issue sgc-labs/Chappaai#252)
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 58, 59);   // exact: 59, the line under Save a record for troubleshooting being 24 of them (issue sgc-labs/Chappaai#252) and Check for a newer version 5 (#111)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

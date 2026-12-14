@@ -218,7 +218,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Check for a newer version", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -234,7 +234,7 @@ public sealed class WindowAccessTests
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
         Assert.Equal("Legal, and what is shared", order[^1]);
-        Assert.Equal(6, order.Length);
+        Assert.Equal(7, order.Length);
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();
@@ -312,11 +312,11 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Keep logs", "About logs", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
+             "Pause on battery", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
-        Assert.Equal(["Keep logs", "About logs", "Delete logs", "About country counts"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
+        Assert.Equal(["Keep logs", "About logs", "Delete logs", "Check for new versions"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
         w.AKeepLogs.IsChecked = true;
         w.ALimitMonth.IsChecked = true;
         _ = Looks.Focused(w);

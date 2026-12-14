@@ -403,7 +403,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void TheLineUnderTheButtonIsTheDesignsWordsAndTheMockUpsToo() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (24 words: rule 1 of the design's section 10 counts them in About's budget of 54)
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (24 words: rule 1 of the design's section 10 counts them in About's budget of 59)
         const string Line = "A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent.";
         Assert.Equal(Line, SupportReportFile.WhatItIs);
         Assert.Equal(24, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);

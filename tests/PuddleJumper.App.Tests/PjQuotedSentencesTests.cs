@@ -51,7 +51,6 @@ public sealed class PjQuotedSentencesTests
             ["What it shares"] = "a section of the release notes",
             ["Not verified"] = "a heading in issues",
             ["none in 0.9.0"] = "one of the plan's decisions",
-            ["updates"] = "one of the plan's decisions",
             ["the proxy program"] = "a word of the plan",
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["SGC Labs"] = "a file property",
@@ -317,8 +316,8 @@ public sealed class PjQuotedSentencesTests
         Assert.False(Listed(new("docs/release-notes-puddle-jumper-0.9.0.md", 1, "put back")));
         Assert.True(Listed(new("docs/puddle-jumper-store-listing.md", 1, "proxy")));
         Assert.False(Listed(new("docs/proxy-host-facts.md", 1, "proxy")));
-        Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "updates")));
-        Assert.False(Listed(new("docs/elevated-helper.md", 1, "updates")));
+        Assert.True(Listed(new("docs/release-puddle-jumper.md", 1, "none in 0.9.0")));
+        Assert.False(Listed(new("docs/elevated-helper.md", 1, "none in 0.9.0")));
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 

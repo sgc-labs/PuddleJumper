@@ -36,7 +36,7 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Open About | Keyboard is on Close; Enter or Esc closes | `WindowAccessTests.TabVisitsTheAboutWindowTopToBottomAndEndsOnClose`, `EnterAndEscBothCloseTheAboutWindow` | |
-| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
+| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Check for a newer version, Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
 | Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (commit `842fc2b` made the names the labels; design 11.5 says the same.) | `AboutWindow.xaml` lines 39-50 | |
 | Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
 | Logo | Named "Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", heard once | `AboutWindow.xaml` line 27 | |
@@ -145,3 +145,17 @@ The app no longer reads any label `sc` prints (#58), because Windows translates 
 | Hover the icon | "Puddle Jumper - " and the headline, at most 127 characters; drawn by Windows, so whether it grows: not known | `TrayModel.Fit`; design 11.7 | |
 | Narrator on the icon | Named by the current tooltip only, not two joined: seen in a VM's accessibility tree, Narrator not run | design 11.7 | |
 | Close the window | Windows notification "Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on."; how Windows draws it at 225%: not known | `PjShell.cs` | |
+
+## 12. A newer version on GitHub
+
+On a PC or VM with internet, an installed build whose version is lower than the newest release on the Releases page (pre-releases count). The tests give the feed to the code; only this shows GitHub's real feed being read.
+
+| Step | Expected | Where from | Result |
+|---|---|---|---|
+| Open About and press Check for a newer version | "Checking…", then "Puddle Jumper 0.9.x is out." (the newest version) and the button "Open the download page"; Narrator says the line | `AboutWindow.xaml.cs`; design 11.5 | |
+| Press Open the download page | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
+| Main window, after the press above | A card: the same line and the same button | `MainWindow.xaml.cs` `ShowRelease`; design 11.1 | |
+| The same on a build of the newest version | "This is the newest version." | design 11.5 | |
+| With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
+| Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
+| Leave the app running with the window closed until the daily check (5 minutes to 6 hours after it starts) | One tray notification: "Puddle Jumper 0.9.x is out: open Puddle Jumper to get it." | `App.xaml.cs` `TrayNewer`; `ReleaseWatch` | |

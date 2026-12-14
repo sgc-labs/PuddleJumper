@@ -33,6 +33,8 @@ public sealed class RealPcSeamTests
         RealPcSeam.SignInStart => SignInStart.TestRead is not null && SignInStart.TestWrite is not null,
         RealPcSeam.DownloadPage => MainWindow.TestOpenDownloadPage is not null,
         RealPcSeam.WindowsSecurity => MainWindow.TestOpenWindowsSecurity is not null,
+        RealPcSeam.ReleaseFeed => ReleaseCheck.TestNewest is not null,
+        RealPcSeam.ReleaseChoice => ReleaseChoice.TestRead is not null && ReleaseChoice.TestWrite is not null,
         _ => throw new InvalidOperationException($"{seam} has no stand-in listed here: add it to TestInit and to this test."),
     };
 
@@ -55,8 +57,14 @@ public sealed class RealPcSeamTests
         int before = Reached();
         MainWindow main = new();
         SettingsWindow settings = new(new SnowflakeSettings(7, 1234, 0, 1, false, true), 0);
+        AboutWindow about = new(_ => null, System.IO.Path.GetTempPath());
         try
         {
+            // the check for a newer version (#111): the list of releases is never asked for, and the person's choice is neither read nor written
+            Assert.Null(about.CheckReleases(CancellationToken.None).GetAwaiter().GetResult());
+            Assert.True(ReleaseChoice.Read());
+            settings.WriteReleaseChoice(false);
+            about.OpenDownloadPage();
             Assert.Null(main.Read(CancellationToken.None).GetAwaiter().GetResult());
             // the stand-in for the service's answer is one that has not come yet (a window's first moments on a PC that never set sharing up), until the window gives up waiting
             using CancellationTokenSource gaveUp = new();
@@ -99,6 +107,7 @@ public sealed class RealPcSeamTests
         {
             main.Close();
             settings.Close();
+            about.Close();
         }
     });
 

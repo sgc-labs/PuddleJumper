@@ -103,6 +103,14 @@
                     <Button x:Name="ADeleteLogs" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Delete logs…" IsEnabled="False" HorizontalAlignment="Left" Margin="62,-4,0,10"
                             AutomationProperties.HelpText="Turn Keep logs off first. Then it asks you to confirm and deletes the logs kept so far." />
                     <TextBlock Text="Turn Keep logs off to delete them." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12" />
+                    <Separator Style="{StaticResource Brand.Style.Divider}" />
+                    <shell:EdgeRow Style="{StaticResource ARow}">
+                        <CheckBox x:Name="ACheckReleases" Style="{StaticResource Brand.Style.Switch}" Content="Check for new versions" IsChecked="True"
+                                  AutomationProperties.HelpText="When on, it asks GitHub once a day if a newer version is out." />
+                        <d:InfoGlyphButton x:Name="AReleasesInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About checking for new versions" />
+                    </shell:EdgeRow>
+                    <TextBlock x:Name="AReleasesNote" Text="x" Style="{StaticResource Brand.Style.Text.Secondary}" TextWrapping="Wrap" Margin="76,-4,20,12"
+                               Visibility="{Binding IsChecked, ElementName=AReleasesInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>
 

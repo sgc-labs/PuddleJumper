@@ -16,17 +16,20 @@ Puddle Jumper helps people whose own internet is censored. This page says what i
 - A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, only while sharing runs: the count is not written to disk. It keeps no list of the people it helped.
 - While **Start when I sign in** is on, one value in your own Windows sign-in list. Setting sharing up turns it on for you; Settings turns it off.
+- While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
 
-**Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself. Removing it from Windows' list of apps does the same, except that it leaves sharing the Chappa'ai app set up (with its totals and logs), and sharing that could not be stopped within about a minute. A sign-in value is removed only for accounts signed in at the time.
+**Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself and the value that says **Check for new versions** is off, which stays so that the choice holds if Puddle Jumper is installed again. Removing it from Windows' list of apps does the same, except that it leaves sharing the Chappa'ai app set up (with its totals and logs), and sharing that could not be stopped within about a minute. A sign-in value is removed only for accounts signed in at the time.
 
 ## What its window and tray contact
 
-Only the sharing on your own PC. The window opens a web page only when you press a button for one: Source code in About, Licence or Other software in About when their files are not beside the program, or Open the download page when a copy that is not installed is refused. The setup program opens Microsoft's .NET Framework 4.8 page only when that is missing from Windows and you say yes to Windows' message.
+The sharing on your own PC, and one address on the internet: Puddle Jumper's list of releases on GitHub, `https://github.com/sgc-labs/PuddleJumper/releases.atom`. It asks for it once a day, at a random time, and when you press **Check for a newer version** in About. The request carries no account, no cookie and nothing that identifies you or your PC; GitHub sees your internet address, as any website does, and GitHub's own privacy statement governs what it does with it. If a newer version is out, Puddle Jumper says so and offers **Open the download page**. It never downloads or installs anything. **Check for new versions** in Settings turns the daily check off; the button in About still asks when you press it.
 
-There are no accounts and no analytics. This version has no update check: to update, install the next release.
+The window opens a web page only when you press a button for one: Source code in About, Licence or Other software in About when their files are not beside the program, or Open the download page when a newer version is out or a copy that is not installed is refused. The setup program opens Microsoft's .NET Framework 4.8 page only when that is missing from Windows and you say yes to Windows' message.
+
+There are no accounts and no analytics. Updates are never automatic: to update, install the next release.
 
 ## Questions
 
@@ -34,4 +37,4 @@ Ask in an issue at https://github.com/sgc-labs/PuddleJumper/issues. If it must n
 
 ## What was checked, and what was not
 
-Checked against the code: the servers the sharing program contacts (the Tor Project's Snowflake library, version 2.15.4, used unchanged); the files kept, their folders and sizes; the Keep logs and Delete logs switches; that the window and tray contact only the sharing on this PC, apart from links you press; that there is no update check. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it; their own policies govern that. A lawyer has not read this text.
+Checked against the code: the servers the sharing program contacts (the Tor Project's Snowflake library, version 2.15.4, used unchanged); the files kept, their folders and sizes; the Keep logs and Delete logs switches; that the window and tray contact only the sharing on this PC and the one list of releases, apart from links you press; what that one request carries, and that nothing is downloaded or installed by it. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it; their own policies govern that. A lawyer has not read this text.
