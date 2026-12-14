@@ -251,7 +251,7 @@ public static partial class SnowflakeServiceControl
         ControlResult.Refused => "Sharing cannot do that in its current state.",
         ControlResult.ProgramMissing => "Snowflake is missing from this PC.",
         ControlResult.ProgramBlocked => "Your antivirus stopped Snowflake from starting.",
-        _ =>"Windows did not take that, so try again.",
+        _ => "Windows did not take that, so try again.",
     };
 
     /// <summary>Windows' error number for a start, pause or continue (0 when it was accepted) as a result.</summary>
@@ -259,7 +259,7 @@ public static partial class SnowflakeServiceControl
     {
         0 or 1056 => ControlResult.Done,                  // 1056: ERROR_SERVICE_ALREADY_RUNNING, which is what a start wanted
         2 or 3 => ControlResult.ProgramMissing,           // ERROR_FILE_NOT_FOUND; ERROR_PATH_NOT_FOUND: the program the service runs is not there (#81)
-        226 => ControlResult.ProgramMissing,              // ERROR_VIRUS_DELETED: an antivirus removed the file (#82)
+        226 => ControlResult.ProgramMissing,              // ERROR_VIRUS_DELETED: an antivirus removed the file (#81, #82)
         225 => ControlResult.ProgramBlocked,              // ERROR_VIRUS_INFECTED: an antivirus would not let it run (#82)
         5 => ControlResult.NotAllowed,                    // ERROR_ACCESS_DENIED
         1060 => ControlResult.NotInstalled,               // ERROR_SERVICE_DOES_NOT_EXIST

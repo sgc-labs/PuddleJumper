@@ -512,6 +512,23 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
+    public void PutBackLooksAgainSoAProgramAlreadyBackIsNotPutBack() => Sta.Run(() =>
+    {
+        SharingProgramState state = SharingProgramState.Missing;
+        int asked = 0;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        w.ConfirmUpdate = () => { asked++; return true; };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
+        state = SharingProgramState.UpToDate;   // put back from the antivirus while the window stayed open
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.ProgramMissing.Headline));
+        Assert.Equal(0, asked);
+        w.Close();
+    });
+
+    [Fact]
     public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersToPutItBackWhenItCan() => Sta.Run(() =>
     {
         foreach (SharingProgramState found in new[] { SharingProgramState.Missing, SharingProgramState.Unknown })

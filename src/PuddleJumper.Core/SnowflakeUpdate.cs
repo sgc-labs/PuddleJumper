@@ -291,7 +291,12 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             _startTried = true;
             _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-            if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            if (why.Length != 0)
+            {
+                // A program that was put back where there was none (#81) is what was asked for, and it has been checked against the pin: it stays, and the window says whether sharing is on.
+                if (_restore) { return; }
+                throw new InvalidOperationException($"Sharing did not start: {why}.");
+            }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             _answered = state is "RUNNING" or "PAUSED";   // seen running with its page answering: only now is the old program not needed
             if (_wasPaused) { await PauseAsync(ct).ConfigureAwait(false); }

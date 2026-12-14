@@ -556,15 +556,14 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramPutBackThatDoesNotAnswerIsTakenAwayAgainSoTheFolderIsAsItWasFound()
+    public async Task AProgramPutBackStaysEvenWhenSharingDoesNotAnswer()
     {
         FakePc pc = await WithProgramGoneAsync();
         pc.BrokenProgram = FakePc.ExeBytes;
         ElevatedResult r = await RunAsync(pc);
-        Assert.False(r.Done);
-        Assert.Null(pc.ProgramInUse);
-        Assert.DoesNotContain(pc.Folder!.Keys, k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal));
-        Assert.Equal("STOPPED", pc.ServiceState);
+        Assert.True(r.Done);
+        Assert.Equal(FakePc.ExeBytes, pc.ProgramInUse);
+        Assert.False(pc.Folder!.ContainsKey(SnowflakeLayout.NewExeName));
     }
 
     [Fact]

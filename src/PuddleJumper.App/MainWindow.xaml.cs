@@ -1124,7 +1124,9 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task UpdateSharingAsync()
     {
-        if (_acting || !(OffersSharingButton(_sharing) || _sharing == SharingProgramState.Missing)) { return; }   // Missing: the hero's Put back Snowflake (#81)
+        // Put back Snowflake (#81): looked at again first, as the tray may have noticed it gone before this window did, or it may be back by now.
+        if (!_acting && (_status.IsProgramMissing || _sharing == SharingProgramState.Missing)) { await LookAgainAtSharingAsync(); }
+        if (_acting || !(OffersSharingButton(_sharing) || _sharing == SharingProgramState.Missing)) { return; }   // Missing: the hero's button
         _acting = true;
         SharingProgramState was = _sharing;
         bool hadFocus = AUpdateNow.IsKeyboardFocused || AAction.IsKeyboardFocused;
