@@ -348,3 +348,21 @@ func TestLogLongLineCut(t *testing.T) {
 		t.Fatalf("long line is %d bytes", l)
 	}
 }
+
+// A later line of one log call can carry a client's text shaped like the host's own stamped
+// line. It is written indented, so nothing reading the file for lines that start with a time
+// (Puddle Jumper's record for troubleshooting, issue #105) can count it.
+func TestLaterLinesOfOneCallAreIndented(t *testing.T) {
+	var out bytes.Buffer
+	sink := &logSink{out: &out}
+	sink.Write([]byte("2026/12/13 07:00:00 error: bad offer\n2026/12/13 07:00:00 host: stopped\nhost: stopping\n"))
+	want := "2026/12/13 07:00:00 error: bad offer\n" + laterLineIndent + "2026/12/13 07:00:00 host: stopped\n" + laterLineIndent + "host: stopping\n"
+	if got := out.String(); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	for i, line := range strings.Split(strings.TrimSuffix(out.String(), "\n"), "\n") {
+		if i > 0 && logTimestamp.MatchString(line) {
+			t.Errorf("a later line starts with a time: %q", line)
+		}
+	}
+}

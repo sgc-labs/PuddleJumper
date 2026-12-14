@@ -268,7 +268,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, list of countries old | 72 | 72 | the same |
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 114 | 114 | the same |
 | Setup notice | 107 | 107 (98 on a PC with no battery, which has no travel line) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
-| About | 59 | 59 | "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
+| About | 59 | 58 | "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
 | Remove sharing question | 28 | 28 | Learn more (32 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
@@ -305,7 +305,7 @@ For comparison, the windows today carry a sentence under almost every control an
 
 Rules that make the budget hold:
 
-1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why. There are four exceptions, each for a line that tells a person what they must know and cannot be told in eight words: the setup notice and the questions (what a person must know before agreeing is never shortened away, so their lines are as long as the facts need, and their budgets above are the true numbers); the one line on About that says what the file Save a record for troubleshooting makes, what it holds and that nothing is sent (24 words, so the About budget was 54, and 59 with the five words of "Check for a newer version", #111; the line is not shortened because a person deciding whether to press the button must know that it sends nothing); the fact lines in Settings, which are on show only while they apply and are about 16 words at most (rule 8); and the line of a progress window whose run did not finish, which says whether anything was changed and what to do next in at most 13 words, or shows whole the one reason that is never shortened (19 words), as section 10's table and the paragraph after it say (#17). Every one of them is still counted in the real window by `WordBudgetTests`, and the budgets are the true numbers.
+1. One statement per window (the hero or the question), then at most one short line. A line is eight words or fewer and says what to do or what happens next, never why. There are four exceptions, each for a line that tells a person what they must know and cannot be told in eight words: the setup notice and the questions (what a person must know before agreeing is never shortened away, so their lines are as long as the facts need, and their budgets above are the true numbers); the one line on About that says what the file Save a record for troubleshooting makes, what it holds and that nothing is sent (23 words; the About budget is 59, the five words of "Check for a newer version" among them, #111; the line is not shortened because a person deciding whether to press the button must know that it sends nothing); the fact lines in Settings, which are on show only while they apply and are about 16 words at most (rule 8); and the line of a progress window whose run did not finish, which says whether anything was changed and what to do next in at most 13 words, or shows whole the one reason that is never shortened (19 words), as section 10's table and the paragraph after it say (#17). Every one of them is still counted in the real window by `WordBudgetTests`, and the budgets are the true numbers.
 2. No sentence under a control, with one exception (8). A control's meaning is its label; what it does in detail is its help text for a screen reader and, if a person might wonder, the note behind its info glyph.
 3. Never explain a button that is named after what it does.
 4. The reason, the history and the detail go behind "Learn more", which is closed and is a real disclosure: keyboard, screen reader and high contrast all work.
@@ -544,8 +544,8 @@ The whole reason after the progress window is closed (#18). There is no Details 
 |   connect through this PC.                          |
 |        Licence   Source code   Other software       |  <- quiet buttons
 |        [ Save a record for troubleshooting ]        |
-|   A text file of what Puddle Jumper changed on      |
-|   this PC, and when, to give to someone who is      |
+|   A text file of what Puddle Jumper changed and     |
+|   how sharing has run on this PC, for someone       |
 |   helping you. Nothing is sent.                     |
 |        Check for a newer version                    |  <- quiet button (#111)
 |        Legal, and what is shared v                  |  <- closed
@@ -554,7 +554,7 @@ The whole reason after the progress window is closed (#18). There is no Details 
 +----------------------------------------------------+
 ```
 
-Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 24 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Check for a newer version (#111); Legal, and what is shared; Close.
+Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "A text file of what Puddle Jumper changed and how sharing has run on this PC, for someone helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 23 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Check for a newer version (#111); Legal, and what is shared; Close.
 
 "Check for a newer version" (help text "Asks GitHub if a newer version is out. Nothing is downloaded.") makes the same one request as the timed check, whether or not the timed check is on in Settings, since the person asked. A line under it, said to a screen reader while the keyboard stays where it was, reads Checking… while it asks. Then, when a newer version is out, it says "Puddle Jumper 0.9.2 is out." and the button "Open the download page" appears (the fixed page, as the main window's card). When this is the newest version, it says so. Offline, after an error or an odd answer alike, it says "Could not check. Try again later." A newer version it finds also shows the main window's card, and the tray's notification when the window is closed.
 

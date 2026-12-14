@@ -198,6 +198,9 @@ public partial class AboutWindow : Window
     /// <summary>True when the person turned logs off in Settings (issue sgc-labs/Chappaai#202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
     internal Func<bool> LogsAreOff { get; set; } = () => PuddleJumper.Core.SnowflakeLogChoice.TurnedOff(PuddleJumper.Core.SnowflakeProxy.ConfPath);
 
+    /// <summary>The record's part about the sharing program (issue #105); this PC's unless a test says otherwise.</summary>
+    internal Func<string> SharingPart { get; set; } = PuddleJumper.Core.SharingRecord.ThisPc;
+
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
     internal Func<DateTime> UtcNow { get; set; } = () => DateTime.UtcNow;
 
@@ -237,7 +240,7 @@ public partial class AboutWindow : Window
         {
             string version = VersionOf(typeof(AboutWindow).Assembly);
             DateTime now = UtcNow();
-            string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogCheck));
+            string? report = await Task.Run(() => SupportReportFile.Make(_programDir, version, now, LogCheck, SharingPart));
             if (report is null)
             {
                 ShowReportState(LogsAreOff() ? SupportReportFile.NothingBecauseOff : SupportReportFile.NothingYet);
