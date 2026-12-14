@@ -73,6 +73,7 @@ internal static class PjUiNames
         Add(ConfirmWindow.CloseLabel, pressed: true);
         Add(AppUninstall.OpenInstalledAppsLabel, pressed: true);
         Add(UpdatedWhileOpen.Button, pressed: true);
+        Add(MainWindow.OpenSecurityLabel, pressed: true);
         Add(SetupNotice.Heading);   // a heading, not a button
         Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens
         Add(AppUninstall.YesLabel, pressed: true);
