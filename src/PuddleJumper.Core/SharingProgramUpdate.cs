@@ -37,6 +37,12 @@ public enum SharingProgramState
     /// with the app can be put back with one button (Windows asks once); it is offered only when that is the pinned one, as for <see cref="UpdateReady"/>.
     /// </summary>
     Missing,
+
+    /// <summary>
+    /// Sharing is set up but its program is not at its name, and the copy that comes with the app cannot be put there: that copy is gone too, or is not the pinned one
+    /// (#192). Nothing here can start or repair it: installing Puddle Jumper again brings the copy back.
+    /// </summary>
+    NoCopy,
 }
 
 /// <summary>
@@ -85,12 +91,13 @@ public static class SharingProgramUpdate
                 string old = Path.Combine(proxyRoot, SnowflakeLayout.OldExeName);
                 if (!Path.Exists(old))
                 {
-                    // Gone with nothing beside it (#81), for example taken by an antivirus: offered only in a folder this app's setup made (its marker), as the helper requires.
-                    return File.Exists(Path.Combine(proxyRoot, SnowflakeLayout.MarkerName)) && Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.Missing : SharingProgramState.Unknown;
+                    // Gone with nothing beside it (#81), for example taken by an antivirus: said only of a folder this app's setup made (its marker), as the helper requires.
+                    if (!File.Exists(Path.Combine(proxyRoot, SnowflakeLayout.MarkerName))) { return SharingProgramState.Unknown; }
+                    return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.Missing : SharingProgramState.NoCopy;
                 }
                 // A run cut short between its renames: no program at its name, and the old one (a plain file) beside it.
                 if (Hash(old, cancel) is null) { return SharingProgramState.Unknown; }
-                return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.NeedsRepair : SharingProgramState.Unknown;
+                return Offerable(pinnedSha256, installedExe, cancel) ? SharingProgramState.NeedsRepair : SharingProgramState.NoCopy;
             }
             if (string.Equals(inUse, pinnedSha256, StringComparison.Ordinal)) { return SharingProgramState.UpToDate; }
             if (!Offerable(pinnedSha256, installedExe, cancel)) { return SharingProgramState.Unknown; }

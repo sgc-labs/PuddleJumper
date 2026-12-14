@@ -109,6 +109,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     };
 
     /// <summary>
+    /// What to show when the sharing program is gone and the copy that comes with the app cannot replace it (#192): installing Puddle Jumper again brings that copy
+    /// back, so the download page is offered (<see cref="ControlAction.GetUpdate"/>) and never Start.
+    /// </summary>
+    public static SnowflakeSummary ProgramAndCopyMissing { get; } = new(SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.")
+    {
+        More = "An antivirus may have removed it. Allow it there first (Windows Security: Virus & threat protection, Protection history). After installing, press Put back Snowflake.",
+    };
+
+    /// <summary>
     /// What to show when an antivirus would not let the sharing program start (#82, <see cref="ControlResult.ProgramBlocked"/>): allowing it is the fix, and only the person can do it, so
     /// Open Windows Security is offered (<see cref="ControlAction.OpenSecurity"/>), the place Microsoft documents for it (Protection history).
     /// </summary>

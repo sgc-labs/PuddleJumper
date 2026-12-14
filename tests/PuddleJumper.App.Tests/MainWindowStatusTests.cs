@@ -535,7 +535,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersToPutItBackWhenItCan() => Sta.Run(() =>
     {
-        foreach (SharingProgramState found in new[] { SharingProgramState.Missing, SharingProgramState.Unknown })
+        foreach (SharingProgramState found in new[] { SharingProgramState.Missing, SharingProgramState.NoCopy, SharingProgramState.Unknown })
         {
             SharingProgramState state = SharingProgramState.UpToDate;
             (PjWindow w, _) = Stopped((_, _) => { state = found; return Task.FromResult(ControlResult.ProgramMissing); });
@@ -549,9 +549,16 @@ public sealed class MainWindowStatusTests
                 Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // the headline says it: the note does not say it again
                 Assert.Equal("Put back Snowflake", w.AAction.Content);
             }
+            else if (found == SharingProgramState.NoCopy)
+            {
+                // #192: the app's own copy is gone too: installing again is offered, never Start
+                Assert.Equal(SnowflakeSummary.ProgramAndCopyMissing.Headline, w.AHero.Headline);
+                Assert.Equal(SnowflakeSummary.ProgramAndCopyMissing.Line, w.AHero.Line);
+                Assert.Equal(RefusalFixes.InstallAgain.ButtonText, w.AAction.Content);
+            }
             else
             {
-                // the copy that comes with the app cannot be put back from (not the pinned one): no button, but what Windows found is said
+                // it could not be told: no button for putting it back, but what Windows found is said
                 Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), w.AHero.Line);
                 Assert.NotEqual("Put back Snowflake", w.AAction.Content);
             }

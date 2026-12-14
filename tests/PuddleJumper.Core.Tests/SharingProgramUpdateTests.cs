@@ -105,7 +105,7 @@ public sealed class SharingProgramUpdateTests
         string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin));
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
-        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse the run: no button
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse the run: install again (#192)
         _ = Program(root, SnowflakeLayout.NewExeName, Current);   // the new file beside it changes nothing
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
     }
@@ -122,10 +122,11 @@ public sealed class SharingProgramUpdateTests
         _ = Program(root, SnowflakeLayout.MarkerName, Encoding.ASCII.GetBytes("marker"));
         Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin, good));
         Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin));
-        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: no button
-        Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("gone-too.exe")));   // the app's own copy went too: nothing to put back
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: install again (#192)
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("gone-too.exe")));   // the app's own copy went too: nothing to put back
         _ = Program(root, SnowflakeLayout.OldExeName, Older);
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));   // the old one beside it: a run cut short, as before
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // and nothing to finish it with
     }
     [Fact]
     public void AProgramInPlaceIsNeverARepairWhateverIsBesideIt()
