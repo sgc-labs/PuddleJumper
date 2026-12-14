@@ -1205,7 +1205,8 @@ public partial class MainWindow : Window
         bool appears = AUpdate.Visibility != Visibility.Visible;
         _sharing = state;
         // A missing program (#81) is the state itself, not a line beside it: the hero says so and its button puts it back. Shown at once while nothing answers (the tray hears of it too).
-        if (_status.NoteProgramMissing(state == SharingProgramState.Missing) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+        if (_status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy)
+            && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
         bool offer = OffersSharingButton(state);
         bool focused = AUpdateNow.IsKeyboardFocused;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about

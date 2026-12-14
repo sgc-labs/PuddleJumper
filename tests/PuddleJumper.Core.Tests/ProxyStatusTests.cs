@@ -57,6 +57,20 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AMissingProgramWithNoCopyToPutBackOffersInstallingAgainAndNeverStart()
+    {
+        // #192
+        ProxyStatus s = new();
+        Assert.True(s.NoteProgramMissing(true));
+        Assert.True(s.NoteProgramMissing(true, noCopy: true));   // the copy went since the last look
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;
+        Assert.Equal(SnowflakeSummary.ProgramAndCopyMissing, v.Summary);
+        Assert.Equal(ControlAction.GetUpdate, v.Action);
+        Assert.True(s.NoteProgramMissing(true));   // installed again: it can be put back
+        Assert.Equal(ControlAction.PutBack, s.Show(null, T.AddSeconds(2)).Action);
+    }
+
+    [Fact]
     public void AMissingProgramIsSaidAtOnceWithPutBackUntilAReadingOrAnAcceptedStart()
     {
         // #81: nothing can start until it is put back, so there is no grace and Start is not offered

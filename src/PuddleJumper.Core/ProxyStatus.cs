@@ -45,6 +45,7 @@ public sealed class ProxyStatus
     private DateTimeOffset? _began;
     private bool _notInstalled;
     private bool _programMissing;
+    private bool _noCopy;
     private bool _programBlocked;
     private bool _stopped;
     private bool _startsSoon;
@@ -130,13 +131,13 @@ public sealed class ProxyStatus
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !missing;
         SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
             : starting ? SnowflakeSummary.StartingUp
-            : missing ? SnowflakeSummary.ProgramMissing
+            : missing ? (_noCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : blocked ? SnowflakeSummary.ProgramBlocked
             : gone ? SnowflakeSummary.NotStaying
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
-        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : missing ? ControlAction.PutBack
+        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
             : blocked ? ControlAction.OpenSecurity : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = new(reading, summary, action, now);
         Current = view;
@@ -220,11 +221,13 @@ public sealed class ProxyStatus
     /// or an accepted Start clears it.
     /// </summary>
     /// <param name="missing">Whether it is gone.</param>
+    /// <param name="noCopy">Whether the copy that comes with the app cannot be put there either (#192): installing again is then what is offered.</param>
     /// <returns>True when this changed what was known.</returns>
-    public bool NoteProgramMissing(bool missing)
+    public bool NoteProgramMissing(bool missing, bool noCopy = false)
     {
-        bool changed = _programMissing != missing;
+        bool changed = _programMissing != missing || _noCopy != noCopy;
         _programMissing = missing;
+        _noCopy = noCopy;
         return changed;
     }
 
