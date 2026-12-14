@@ -68,7 +68,7 @@ In a clone you already have, run `git submodule update --init` first. The sharin
 separately with Go: see [docs/release-puddle-jumper.md](docs/release-puddle-jumper.md).
 
 Package versions are locked: each project's `packages.lock.json` lists every package it uses, with its hash, and the build on
-GitHub stops when a restore would take anything else. After changing a package on purpose, here or in the shared library,
+GitHub stops when a restore would take anything else. After changing a package or the SDK version in `global.json`, here or in the shared library,
 refresh the lock files and commit them with the change:
 
 ```powershell
