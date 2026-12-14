@@ -49,7 +49,7 @@
                     </shell:EdgeRow>
                 </ContentControl>
 
-                <!-- A newer Puddle Jumper is out (#111): the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
+                <!-- A newer Puddle Jumper is out (issue 111): the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
                      page; nothing is downloaded or installed by the app. Said as it appears, without taking the keyboard. -->
                 <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
