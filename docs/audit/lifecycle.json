@@ -26,7 +26,7 @@
     "close": "AClose",
     "expect": [ "service=^SgcSnowflake$", "firewall=^SgcLabs-SgcSnowflake-HomeNetwork$" ],
     "services": [ "SgcSnowflake" ],
-    "prove": { "status": "AHero", "ready": "^(Ready to share|Helping )", "seconds": 720 },
+    "prove": { "status": "AHero", "ready": "^(Ready to share|Helping (?!.*New people cannot connect just now))","seconds": 720 },
     "supportLog": "C:\\Program Files\\PuddleJumper\\current\\support\\support.log"
   },
   "owns": {
