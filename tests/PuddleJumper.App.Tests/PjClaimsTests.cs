@@ -117,7 +117,7 @@ public sealed class PjClaimsTests
         Assert.Contains("That is normal for sharing like this.", readme, StringComparison.Ordinal);
         Assert.Contains("The sharing program does not browse or open your files", readme, StringComparison.Ordinal);
         Assert.Contains("does not show who the people are and does not save a list of them", readme, StringComparison.Ordinal);
-        Assert.Contains("not seen in a live Resource Monitor or firewall log", readme, StringComparison.Ordinal);   // what was and was not checked, as the rest of the README says
+        Assert.Contains("has not been seen in a live Resource Monitor or firewall log", Flat(Read("docs/proxy-host-facts.md")), StringComparison.Ordinal);   // what was and was not checked
         Assert.DoesNotContain("**Resource Monitor**", readme, StringComparison.Ordinal);   // bold names in the README must be real buttons
         Assert.Contains(SnowflakeSummary.AddressesMore, Flat(Read("docs/design/puddle-jumper-design.md")), StringComparison.Ordinal);
         Assert.Contains("Resource Monitor", Read("docs/release-notes-puddle-jumper-0.9.0.md"), StringComparison.Ordinal);
