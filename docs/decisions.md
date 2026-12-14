@@ -4,6 +4,8 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 ## 14 Dec 2026
 
+**Too old a Windows is refused by the setup engine** (developer agent, #184). The 0.9.0 setup showed its "needs a newer Windows" page on Windows 7 SP1 and Windows then said it had stopped working. The cause is not known and there is no Windows 7 machine here. The bundle now carries `Condition="WindowsBuildNumber >= 14393"`, which WiX checks before the engine creates its window or starts the setup window, so nothing that came before the crash runs. It shows Windows' own message and ends with `0x8007047E`, the long form of 1150. The setup window's page for this stays in the shared library. Not tried on Windows 7, 8 or 8.1.
+
 **Release tags need the audit check** (Product Owner's approval, for #149). The repository ruleset "release tags: only on an audited commit" (id 29470364) covers `refs/tags/puddle-jumper-v*`: a tag cannot be moved or deleted, and is accepted only on a commit whose `audit` check passed on GitHub Actions (integration 15368). Nobody can bypass it. It was switched on after the first attestation had been read on a real commit and before the 0.9.0 tag.
 
 ## 13 Dec 2026

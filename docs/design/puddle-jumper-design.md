@@ -631,7 +631,7 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 | Removal cancelled (as Not removed) | 17 | none |
 | A newer one is installed | 12 | none |
 | Windows needs its updates (its button opens Windows Update) | 19 | Learn more (18 words) |
-| Windows older than Windows 10 1607 | 14 | Learn more (13 words) |
+| Windows older than Windows 10 1607 (from 0.9.1 Windows' own message, from the setup engine; no setup window) | none | none |
 | The setup could not open its window (Windows' own message, before the window; its OK is Windows') | 11 | none |
 | .NET Framework 4.8 is missing (Windows' own message, before the window; its Yes and No, No first, are Windows') | 13 | none |
 

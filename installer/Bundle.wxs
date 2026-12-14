@@ -3,9 +3,14 @@
      Copyright (C) 2026 SGC Labs contributors
 
      Puddle Jumper's setup .exe (#109, sgc-labs/sgc-shared#42): WiX's Burn engine with the family's setup window (PuddleJumper.Setup, on sgc-shared's Sgc.Setup)
-     around the MSI. The one download of a release. Its entry is the one in Windows' Apps list. -->
+     around the MSI. The one download of a release. Its entry is the one in Windows' Apps list.
+
+     Condition (#184): on a Windows older than 10 version 1607 (build 14393, sgc-shared's WindowsUpdates.FirstSupportedBuild) Burn shows Windows' own "needs
+     a newer version of Windows" message and ends with 0x8007047E (1150) before it creates its window or starts the setup window. The 0.9.0 setup, which refused with the
+     setup window's page, then crashed on Windows 7. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Bundle Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{52886EC8-B836-4757-A111-2FD85949E850}"
+          Condition="WindowsBuildNumber >= 14393"
           IconSourceFile="$(var.Icon)" DisableModify="yes" AboutUrl="https://github.com/sgc-labs/PuddleJumper"
           HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="Copyright (C) 2026 SGC Labs contributors">
     <BootstrapperApplication SourceFile="$(var.Setup)\PuddleJumper.Setup.exe">

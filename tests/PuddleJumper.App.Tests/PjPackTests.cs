@@ -448,6 +448,14 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
+    public void TheEngineItselfRefusesAWindowsOlderThanTheAppStartsOn()
+    {
+        // before the setup window is started (#184): the 0.9.0 setup, which refused from that window, then crashed on Windows 7
+        XElement bundle = XDocument.Load(Repo.File("installer/Bundle.wxs")).Root!.Element(XName.Get("Bundle", "http://wixtoolset.org/schemas/v4/wxs"))!;
+        Assert.Equal($"WindowsBuildNumber >= {Sgc.Setup.WindowsUpdates.FirstSupportedBuild}", (string?)bundle.Attribute("Condition"));
+    }
+
+    [Fact]
     public void WixsCommandLineIsTheOneThePinnedPackageCarriesAndReadsTheSetupBackWithTheLicenceAccepted()
     {
         string home = Path.Combine(_scratch, "home"), mine = Path.Combine(_scratch, "packages");
