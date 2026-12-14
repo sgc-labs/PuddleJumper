@@ -67,6 +67,14 @@ dotnet build PuddleJumper.sln -c Release -warnaserror
 In a clone you already have, run `git submodule update --init` first. The sharing program is in `snowflake` and is built
 separately with Go: see [docs/release-puddle-jumper.md](docs/release-puddle-jumper.md).
 
+Package versions are locked: each project's `packages.lock.json` lists every package it uses, with its hash, and the build on
+GitHub stops when a restore would take anything else. After changing a package on purpose, here or in the shared library,
+refresh the lock files and commit them with the change:
+
+```powershell
+dotnet restore PuddleJumper.sln --force-evaluate
+```
+
 A clone of your own fork looks for the library beside it, under your account, because `.gitmodules` gives its address
 relative to the repository's own. If you have not forked sgc-shared too, point your clone at ours (this changes no file):
 

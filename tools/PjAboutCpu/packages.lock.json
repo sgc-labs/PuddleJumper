@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net11.0-windows7.0": {
+      "H.GeneratedIcons.System.Drawing": {
+        "type": "Transitive",
+        "resolved": "2.4.1",
+        "contentHash": "gjYhuwHQzISqKhcNYaRdDhzKCoqLZii+6TTHP0MQf4Q9+H6z4f4A5Xu/j8B8XpFPQ1grCMlQYREvNyNJT9Q/Bg=="
+      },
+      "H.NotifyIcon": {
+        "type": "Transitive",
+        "resolved": "2.4.1",
+        "contentHash": "nNPgNzo5UHcWYpVLO3AsRlH8fKE9shBA7/WLpZrFZUFbzpKGcLnz15Kmg0pQ851aboAfm3YuHjYFsYQges/pyw==",
+        "dependencies": {
+          "H.GeneratedIcons.System.Drawing": "2.4.1"
+        }
+      },
+      "H.NotifyIcon.Wpf": {
+        "type": "Transitive",
+        "resolved": "2.4.1",
+        "contentHash": "aDfDSHCCOWgQoIvAApiog/MhriXibacqANQm+b5GaRCgRg92u5J2QcoW2C+wIblgxhtGx3o32/DCKWRR5C/KLw==",
+        "dependencies": {
+          "H.NotifyIcon": "2.4.1"
+        }
+      },
+      "System.Management": {
+        "type": "Transitive",
+        "resolved": "11.0.1",
+        "contentHash": "jHh/AtKO2R9moMhMPHVSXVzF65iJdVHvLS8Fx7o8lGU41iveMNxUR5GPMSNR6BwC5UMcBAExcd8jai7//pYMrA=="
+      },
+      "puddlejumper.app": {
+        "type": "Project",
+        "dependencies": {
+          "H.NotifyIcon.Wpf": "[2.4.1, )",
+          "PuddleJumper.Core": "[0.9.0, )",
+          "Sgc.Core": "[0.9.0, )",
+          "Sgc.Shell": "[0.9.0, )"
+        }
+      },
+      "puddlejumper.core": {
+        "type": "Project",
+        "dependencies": {
+          "Sgc.Core": "[0.9.0, )",
+          "System.Management": "[11.0.1, )"
+        }
+      },
+      "sgc.core": {
+        "type": "Project"
+      },
+      "sgc.shell": {
+        "type": "Project",
+        "dependencies": {
+          "Sgc.Core": "[0.9.0, )"
+        }
+      }
+    }
+  }
+}

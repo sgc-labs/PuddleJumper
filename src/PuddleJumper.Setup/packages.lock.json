@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "dependencies": {
+    ".NETFramework,Version=v4.8": {
+      "Microsoft.NETFramework.ReferenceAssemblies": {
+        "type": "Direct",
+        "requested": "[1.0.3, )",
+        "resolved": "1.0.3",
+        "contentHash": "vUc9Npcs14QsyOD01tnv/m8sQUnGTGOw1BCmKcv77LBJY7OxhJ+zJF7UD/sCL3lYNFuqmQEVlkfS4Quif6FyYg==",
+        "dependencies": {
+          "Microsoft.NETFramework.ReferenceAssemblies.net48": "1.0.3"
+        }
+      },
+      "Microsoft.NETFramework.ReferenceAssemblies.net48": {
+        "type": "Transitive",
+        "resolved": "1.0.3",
+        "contentHash": "zMk4D+9zyiEWByyQ7oPImPN/Jhpj166Ky0Nlla4eXlNL8hI/BtSJsgR8Inldd4NNpIAH3oh8yym0W2DrhXdSLQ=="
+      },
+      "WixToolset.BootstrapperApplicationApi": {
+        "type": "Transitive",
+        "resolved": "7.0.1",
+        "contentHash": "/f7J6Lek4N3Vr1TSFcmM4QFuSc3ZP/irZAxq+v18ATUlQqnRNmOgTWCvr6XsBSGCupBh+J7+w+s9Va2ZHdJbFQ=="
+      },
+      "sgc.setup": {
+        "type": "Project",
+        "dependencies": {
+          "Sgc.Shell": "[0.9.0, )",
+          "WixToolset.BootstrapperApplicationApi": "[7.0.1, )"
+        }
+      },
+      "sgc.shell": {
+        "type": "Project"
+      }
+    },
+    ".NETFramework,Version=v4.8/win-x64": {
+      "WixToolset.BootstrapperApplicationApi": {
+        "type": "Transitive",
+        "resolved": "7.0.1",
+        "contentHash": "/f7J6Lek4N3Vr1TSFcmM4QFuSc3ZP/irZAxq+v18ATUlQqnRNmOgTWCvr6XsBSGCupBh+J7+w+s9Va2ZHdJbFQ=="
+      }
+    },
+    "net11.0-windows7.0": {
+      "Microsoft.NET.ILLink.Tasks": {
+        "type": "Direct",
+        "requested": "[11.0.1, )",
+        "resolved": "11.0.1",
+        "contentHash": "ip8/LkbVXCEuHXMQnySmDfEk0ggxwmpE91sv5gyiDr0V9YHocO2Sy0GqrT6RYunyuIMpIjse5To5t3mom8NtSg=="
+      },
+      "WixToolset.BootstrapperApplicationApi": {
+        "type": "Transitive",
+        "resolved": "7.0.1",
+        "contentHash": "/f7J6Lek4N3Vr1TSFcmM4QFuSc3ZP/irZAxq+v18ATUlQqnRNmOgTWCvr6XsBSGCupBh+J7+w+s9Va2ZHdJbFQ=="
+      },
+      "sgc.core": {
+        "type": "Project"
+      },
+      "sgc.setup": {
+        "type": "Project",
+        "dependencies": {
+          "Sgc.Shell": "[0.9.0, )",
+          "WixToolset.BootstrapperApplicationApi": "[7.0.1, )"
+        }
+      },
+      "sgc.shell": {
+        "type": "Project",
+        "dependencies": {
+          "Sgc.Core": "[0.9.0, )"
+        }
+      }
+    },
+    "net11.0-windows7.0/win-x64": {
+      "WixToolset.BootstrapperApplicationApi": {
+        "type": "Transitive",
+        "resolved": "7.0.1",
+        "contentHash": "/f7J6Lek4N3Vr1TSFcmM4QFuSc3ZP/irZAxq+v18ATUlQqnRNmOgTWCvr6XsBSGCupBh+J7+w+s9Va2ZHdJbFQ=="
+      }
+    }
+  }
+}

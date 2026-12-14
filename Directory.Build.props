@@ -52,4 +52,26 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.App' Or '$(MSBuildProjectName)' == 'PuddleJumper.Elevated'">
     <SgcSharedRuntimeLayout>true</SgcSharedRuntimeLayout>
   </PropertyGroup>
+  <!-- Package versions are locked (#116): each project of this repository keeps a packages.lock.json beside it, with every package it
+       uses, direct or through another, and that package's hash. A restore on GitHub (GITHUB_ACTIONS) is in locked mode, so it fails
+       when a package, a version or a hash differs from what is committed instead of quietly taking another. Dependabot's own restore
+       also runs under GITHUB_ACTIONS, but its updater image sets DEPENDABOT, and it must be free to rewrite the lock files it updates.
+       Only the C# projects: the two WiX projects share the installer folder and so could not each keep their own lock file.
+       To change a package on purpose, change its version in the project and refresh the lock files as README.md says ("Building from source"). -->
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj'">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectExtension)' == '.csproj' And '$(GITHUB_ACTIONS)' == 'true' And '$(DEPENDABOT)' != 'true'">
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+  <!-- The app and the helper are published for win-x64 (-p:ReleasePublish=true sets the RuntimeIdentifier, src\Release.Publish.props). Every
+       restore of them also resolves for win-x64, so a plain restore and a publish give the same lock file and a publish never rewrites it. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.App' Or '$(MSBuildProjectName)' == 'PuddleJumper.Elevated'">
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <!-- For the same reason, the .NET 11 build of the setup window always has the single-file analyzer that a publish of it as one file turns on, so its
+       restore always takes the package the analyzer comes in (Microsoft.NET.ILLink.Tasks). The 4.8 build has no such analyzer. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.Setup' And '$(TargetFramework)' != 'net48'">
+    <EnableSingleFileAnalyzer>true</EnableSingleFileAnalyzer>
+  </PropertyGroup>
 </Project>
