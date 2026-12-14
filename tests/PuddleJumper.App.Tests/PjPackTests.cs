@@ -580,7 +580,7 @@ internal sealed class FakeMsi : IMsiTables
         {
             ("TARGETDIR", "", "SourceDir"), ("ProgramFiles64Folder", "TARGETDIR", "PFiles64"), ("InstallFolder", "ProgramFiles64Folder", "jnqqx4ql|PuddleJumper"),
             ("CurrentFolder", "InstallFolder", "current"), ("SnowflakeFolder", "CurrentFolder", "snowflake"), ("ProgramMenuFolder", "TARGETDIR", "."),
-            ("SupportFolder", "CurrentFolder", "support"),
+            ("SupportFolder", "CurrentFolder", "support"), ("DesktopFolder", "TARGETDIR", "Desktop"),
         })
         {
             msi.Add("Directory", ("Directory", id), ("Directory_Parent", parent), ("DefaultDir", dir));
@@ -602,7 +602,12 @@ internal sealed class FakeMsi : IMsiTables
             msi.Add("File", ("File", key), ("Component_", component), ("FileName", "short" + n + "|" + Path.GetFileName(file)));
             n++;
         }
-        msi.Add("Shortcut", ("Shortcut", "StartMenu"), ("Directory_", "ProgramMenuFolder"), ("Name", "4yih8ecb|Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"));
+        msi.Add("Shortcut", ("Shortcut", "StartMenu"), ("Directory_", "ProgramMenuFolder"), ("Name", "4yih8ecb|Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"), ("Component_", "StartMenuShortcut"));
+        // the desktop shortcut, made only when asked for, and the read-back that keeps it over an update or a repair
+        msi.Add("Shortcut", ("Shortcut", "Desktop"), ("Directory_", "DesktopFolder"), ("Name", "4yih8ecb|Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"), ("Component_", "DesktopShortcut"));
+        msi.Add("Component", ("Component", "DesktopShortcut"), ("Directory_", "DesktopFolder"), ("Condition", "DESKTOPSHORTCUT=\"1\""));
+        msi.Add("AppSearch", ("Property", "DESKTOPSHORTCUT"), ("Signature_", "DesktopShortcutKept"));
+        msi.Add("RegLocator", ("Signature_", "DesktopShortcutKept"), ("Root", "2"), ("Key", @"Software\SGC Labs\PuddleJumper"), ("Name", "DesktopShortcut"), ("Type", "18"));
         msi.Add("Registry", ("Root", "-1"), ("Key", @"Software\SGC Labs\PuddleJumper"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", version), ("ActionProperty", "WIX_UPGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
@@ -680,6 +685,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
             new XElement(B + "Chain",
                 new XElement(B + "MsiPackage", new XAttribute("Id", "PuddleJumper_" + version + ".msi"), new XAttribute("Cache", "remove"), new XAttribute("Scope", "perMachine"), new XAttribute("Permanent", "no"), new XAttribute("Vital", "yes"),
                     new XElement(B + "MsiProperty", new XAttribute("Id", "ARPSYSTEMCOMPONENT"), new XAttribute("Value", "1")),
+                    new XElement(B + "MsiProperty", new XAttribute("Id", "DESKTOPSHORTCUT"), new XAttribute("Value", "[DesktopShortcut]")),
                     new XElement(B + "MsiProperty", new XAttribute("Id", "MSIFASTINSTALL"), new XAttribute("Value", "7")),
                     new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "no")),
                     new XElement(B + "RelatedPackage", new XAttribute("Id", PackFacts.MsiUpgradeCode), new XAttribute("OnlyDetect", "yes")),
@@ -755,6 +761,14 @@ public sealed class PjReleaseInspectorTests : IDisposable
         XDocument manifest = Manifest();
         manifest.Descendants(B + "MsiProperty").First(p => (string?)p.Attribute("Id") == "ARPSYSTEMCOMPONENT").Remove();
         Assert.Contains(ManifestProblems(manifest), p => p.Contains("two entries", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ASetupProgramThatDoesNotPassOnTheDesktopShortcutChoiceIsAProblem()
+    {
+        XDocument manifest = Manifest();
+        manifest.Descendants(B + "MsiProperty").First(p => (string?)p.Attribute("Id") == "DESKTOPSHORTCUT").Remove();
+        Assert.Contains(ManifestProblems(manifest), p => p.Contains("desktop shortcut's choice", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -857,11 +871,22 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("Registry", ("Root", "2"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Run"))), p => p.Contains("start-with-Windows", StringComparison.Ordinal));
 
     [Fact]
-    public void AnyShortcutButTheOneInTheStartMenuIsAProblem()
+    public void AnyShortcutButTheStartMenusAndTheDesktopsIsAProblem()
     {
-        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Shortcut", ("Shortcut", "Desktop"), ("Directory_", "DesktopFolder"), ("Name", "Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"))), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
-        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Shortcut", "Shortcut", "StartMenu", "Target", "[CurrentFolder]PuddleJumper.Elevated.exe")), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
-        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Shortcut", "Shortcut", "StartMenu")), p => p.Contains("exactly one shortcut", StringComparison.Ordinal));
+        Assert.Empty(MsiProblems(FakeMsi.Real()));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Add("Shortcut", ("Shortcut", "Startup"), ("Directory_", "StartupFolder"), ("Name", "Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"))), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Shortcut", "Shortcut", "StartMenu", "Target", "[CurrentFolder]PuddleJumper.Elevated.exe")), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Shortcut", "Shortcut", "Desktop", "Target", "[CurrentFolder]PuddleJumper.Elevated.exe")), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Shortcut", "Shortcut", "StartMenu")), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("Shortcut", "Shortcut", "Desktop")), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ADesktopShortcutNobodyAskedForOrThatAnUpdateWouldDropIsAProblem()
+    {
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("Component", "Component", "DesktopShortcut", "Condition", "")), p => p.Contains("whether or not it was asked for", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Without("AppSearch", "Property", "DESKTOPSHORTCUT")), p => p.Contains("would not keep the desktop shortcut", StringComparison.Ordinal));
+        Assert.Contains(MsiProblems(FakeMsi.Real().Set("RegLocator", "Signature_", "DesktopShortcutKept", "Name", "Other")), p => p.Contains("would not keep the desktop shortcut", StringComparison.Ordinal));
     }
 
     [Fact]

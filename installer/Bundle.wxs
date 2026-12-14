@@ -21,9 +21,14 @@
         <Exclude Files="$(var.Setup)\PuddleJumper.Setup.exe" />
       </Payloads>
     </BootstrapperApplication>
+    <!-- "Add a desktop shortcut" under the setup window's Options: the window sets it to 1 for a first install that asked, and the MSI takes it from here
+         (Package.wxs). Empty otherwise, and the MSI keeps what it has. -->
+    <Variable Name="DesktopShortcut" Type="string" Value="" />
     <Chain>
       <!-- Burn keeps no copy of the MSI once it is installed: only the setup .exe is kept, for removal from the Apps list -->
-      <MsiPackage SourceFile="$(var.Msi)" Cache="remove" />
+      <MsiPackage SourceFile="$(var.Msi)" Cache="remove">
+        <MsiProperty Name="DESKTOPSHORTCUT" Value="[DesktopShortcut]" />
+      </MsiPackage>
     </Chain>
   </Bundle>
 </Wix>

@@ -45,6 +45,20 @@ internal static class ReleaseChoice
 
     private const string FamilyPath = @"Software\SGC Labs";
 
+    /// <summary>
+    /// The arguments that make this program save the choice and end, showing nothing: what a setup that runs with other rights than the person's starts it
+    /// with, as them, since it never writes into their part of the registry itself (the setup window's switch, sgc-shared's <c>SetupChoice</c>).
+    /// </summary>
+    internal const string OnArgument = "--check-for-new-versions=on", OffArgument = "--check-for-new-versions=off";
+
+    /// <summary>The choice <paramref name="args"/> ask to be saved (<see cref="OnArgument"/>, <see cref="OffArgument"/>), or null when they ask for none.</summary>
+    internal static bool? Asked(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+        if (args.Contains(OffArgument, StringComparer.Ordinal)) { return false; }
+        return args.Contains(OnArgument, StringComparer.Ordinal) ? true : null;
+    }
+
     /// <summary>What every window a test builds answers for <see cref="Read"/>; null in the app (issue #1).</summary>
     internal static Func<bool>? TestRead { get; set; }
 

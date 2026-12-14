@@ -218,7 +218,7 @@ public sealed class WindowAccessTests
         Assert.False(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), $"{w.AScroll.ScrollableHeight} out of view on a screen 4000 tall");
         Assert.False(w.AScroll.IsTabStop);
         Assert.False(w.AScroll.Focusable);
-        Assert.Equal(["Licence", "Source code", "Other software", "Save a record for troubleshooting", "Check for a newer version", "Is it safe for me", "Legal, and what is shared"], TabOrder(w));
+        Assert.Equal(["Check for a newer version", "Licence", "Source code", "Other software", "Save a record for troubleshooting", "Is it safe for me", "Legal, and what is shared"], TabOrder(w));
         Assert.Same(w.AClose, Looks.Focused(w));   // and it ends back on Close
         w.Close();
     });
@@ -280,7 +280,7 @@ public sealed class WindowAccessTests
         Assert.False(scroll.IsTabStop);
         Assert.False(scroll.Focusable);
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
-        Assert.Equal("Licence", TabOrder(w)[0]);   // Tab goes from Close straight to the page
+        Assert.Equal("Check for a newer version", TabOrder(w)[0]);   // Tab goes from Close straight to the page, whose first button is under the version
         w.Close();
 
         height = natural - 6;   // a few units too short: a line's foot is out of view, and the keyboard must reach it

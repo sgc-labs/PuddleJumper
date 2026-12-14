@@ -120,6 +120,9 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `HeaderText` #F2F4F6 / #F2F4F6 | `Header` #1E2227 / #1E2227 | the name in the brand header | 14.50 | 14.50 | 4.5 |
 | `HeaderMuted` #A3A9AF / #A3A9AF | `Header` #1E2227 / #1E2227 | header links | 6.74 | 6.74 | 4.5 |
 | `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderHover` #2B3037 / #2B3037 | a header link, hovered | 12.05 | 12.05 | 4.5 |
+| `HeaderText` #F2F4F6 / #F2F4F6 | `HeaderPressed` #383E47 / #383E47 | a header link, pressed | 9.78 | 9.78 | 4.5 |
+| `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderHover` #2B3037 / #2B3037 | the edged header button, hovered | 5.60 | 5.60 | 3 |
+| `HeaderMuted` #A3A9AF / #A3A9AF | `HeaderPressed` #383E47 / #383E47 | the edged header button, pressed | 4.54 | 4.54 | 3 |
 | `AccentText` #165CB8 / #6AADF5 | `Well` #E9EDF2 / #0F1215 | quiet buttons, Learn more and the info glyph, hovered | 5.48 | 7.97 | 4.5 |
 | `DangerText` #B42828 / #FF8D8D | `Well` #E9EDF2 / #0F1215 | removal buttons, hovered | 5.45 | 8.45 | 4.5 |
 | `Text` #14181D / #F2F4F6 | `Pressed` #D9DFE6 / #2D333B | secondary button label, pressed | 13.28 | 11.56 | 4.5 |
@@ -410,7 +413,7 @@ Moved behind Learn more from the main window as it is today: the sentence under 
 |  | [on ] Pause on battery                           | |  <- only when Windows reports a battery
 |  +------------------------------------------------+ |
 |  Windows                                            |  <- only in the installed copy (#68)
-|  | [on ] Start when I sign in                       |  <- Set up turns it on (#158)
+|  | [on ] Start when I sign in                       |  <- Set up turns it on unless turned off (#158)
 |  | Sharing starts with Windows either way.                   |  <- on show either way (#89)
 |  Privacy                                            |
 |  | [on ] Keep logs                               (i)|
@@ -539,6 +542,7 @@ The whole reason after the progress window is closed (#18). There is no Details 
 |   .       *          [mark]        .      *         |  <- banner: stars, mark, name, version
 |                   Puddle Jumper                     |
 |                    Version 0.9.0                    |
+|           [ Check for a newer version ]             |  <- on the band, under the version (#111)
 +====================================================+
 |   Lets people whose internet is censored            |
 |   connect through this PC.                          |
@@ -547,7 +551,6 @@ The whole reason after the progress window is closed (#18). There is no Details 
 |   Saves a text file about setup and sharing on     |
 |   this PC, for someone helping you. Nothing is      |
 |   sent.                                             |
-|        Check for a newer version                    |  <- quiet button (#111)
 |        Is it safe for me? v                         |  <- closed (#89)
 |        Legal, and what is shared v                  |  <- closed
 +----------------------------------------------------+
@@ -555,9 +558,9 @@ The whole reason after the progress window is closed (#18). There is no Details 
 +----------------------------------------------------+
 ```
 
-Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 18 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Check for a newer version (#111); Is it safe for me? (#89); Legal, and what is shared; Close.
+Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Check for a newer version (#111); Save a record for troubleshooting; "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 18 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Is it safe for me? (#89); Legal, and what is shared; Close.
 
-"Check for a newer version" (help text "Asks GitHub if a newer version is out. Nothing is downloaded.") makes the same one request as the timed check, whether or not the timed check is on in Settings, since the person asked. A line under it, said to a screen reader while the keyboard stays where it was, reads Checking… while it asks. Then, when a newer version is out, it says "Puddle Jumper 0.9.2 is out." and the button "Open the download page" appears (the fixed page, as the main window's card). When this is the newest version, it says so. Offline, after an error or an odd answer alike, it says "Could not check. Try again later." A newer version it finds also shows the main window's card, and the tray's notification when the window is closed.
+"Check for a newer version" (help text "Asks GitHub if a newer version is out. Nothing is downloaded.") makes the same one request as the timed check, whether or not the timed check is on in Settings, since the person asked. It stands right under the version, on the band, as the edged header button. A line under it, said to a screen reader while the keyboard stays where it was, reads Checking… while it asks. When this is the newest version, the line says so. Offline, after an error or an odd answer alike, it says "Could not check. Try again later." Once a newer version is known, from this check or the timed one, a button that names it, as in "Get version 0.9.2", takes its place (help text "Opens the page Puddle Jumper is downloaded from, in your browser.", the fixed page, as the main window's card), with no line under it; the keyboard moves to it if it was on the check. A newer version the check finds also shows the main window's card, and the tray's notification when the window is closed.
 
 Behind "Is it safe for me?" (closed, #89): a beginner's seven questions before they share, each a line led in bold by its question and answered in a sentence or three: whether they use Tor themselves, whether they can see what passes through, how much data it uses and the limits Settings has, who can see their network address (and what their internet provider sees), which networks to share on (their own, never work, school or public, and not while a VPN is connected), whether it is legal where they live, and what to do before taking the PC to work, school or abroad. The words are `SafetyAnswers.All` in `Wording.cs`, with the source of each fact beside them; the README's "Questions before you share" has them word for word, and `PjSafetyAnswersTests` holds the two together. Puddle Jumper gives no legal advice: under the question about the law, the quiet button "Open the legal FAQ" (help text "Opens the Tor Project's legal FAQ for Tor relay operators in your browser.") opens the Tor Project's copy of the EFF's Legal FAQ for Tor Relay Operators, and the answer says that page is about the law in the United States and is not legal advice. A screen reader is given each line whole, question and answer, as its name. About is the place for them because it is the one window a person can open both before Set up (from the main window's band) and any time after.
 
@@ -627,12 +630,14 @@ None since 0.9.0. The MSI (`installer/Package.wxs`) has no pages of its own: the
 
 From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the MSI of `installer\Package.wxs`), and its window is the family's setup window (sgc-shared's `Sgc.Setup`, #42) with Puddle Jumper's name, its band mark (the same `PuddleJumperMark` the app's band draws) and its words (`src\PuddleJumper.Setup\SetupWording.cs`). It replaces the stock pages of 11.8. One statement per screen and a line of eight words or fewer; Install shows the three facts a person needs before installing (what it is for, the sentence about files that Set up gives, and that nothing is shared until it is set up), and Learn more holds the rest: that it is not made by the Tor Project, that removing it removes the sharing it set up, and that the licence need not be accepted (GPL-3.0 section 9) and is in About. There is no licence page. Over the 0.8.0 beta the run is an update: the MSI replaces the beta in the same install (an Upgrade row for the beta's upgrade code, `docs/decisions.md`, 10 Dec 2026), so the window shows the update page and its words.
 
+A first install also has a small **Options** link in the footer above the buttons, closed until it is pressed; nothing else about the choices is on the page. It holds three tick boxes and a **Privacy policy** link to `PRIVACY.md`: **Check for new versions**, ticked, with one line, "Asks GitHub daily; it sees your internet address." (#111); **Open Puddle Jumper when I sign in**, ticked; and **Add a desktop shortcut**, not ticked. The first two are the app's own choices (11.2, **Check for new versions** and **Start when I sign in** in Settings), so one kept from an earlier install shows as it was. Turned off here, starting at sign-in stays off: setting sharing up does not turn it on (#158). An update or a repair has no **Options** and keeps every choice. Setup saves a choice only after the job succeeded, and only in that person's own part of the registry: a setup that runs with administrator rights, or under another account, never writes it itself, and starts the installed app as the signed-in person to save it. When a choice cannot be saved, the last page says where to set it. The shortcut is the MSI's (`installer\Package.wxs`): an update or a repair keeps it, and removing the app removes it. A silent install reads and saves nothing. Where setup cannot tell who is signed in, **Options** is not shown.
+
 `PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, and the Windows updates sentence the release notes quote).
 
 | Setup screen | Budget | Behind a disclosure |
 |---|---|---|
 | Checking | 6 | none |
-| Install | 49 (32 of them the three facts, never cut) | Learn more (69 words) |
+| Install | 51 (32 of them the three facts, never cut) | Learn more (69 words); Options (three tick boxes and a link) |
 | Update | 15 | Learn more (14 words) |
 | Repair (already installed) | 19 | Learn more (7 words: that Puddle Jumper closes while it is repaired) |
 | Remove | 16 | Learn more (27 words) |

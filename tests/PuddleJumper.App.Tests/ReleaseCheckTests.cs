@@ -3,6 +3,7 @@
 using System.IO;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.TestSupport;
@@ -18,6 +19,15 @@ namespace PuddleJumper.App.Tests;
 /// </summary>
 public sealed class ReleaseCheckTests
 {
+    /// <summary>The switch's answer is saved only by a copy without an administrator's elevated half (#73, #111).</summary>
+    [Theory]
+    [InlineData(nameof(StartOutcome.CarryOn), true)]
+    [InlineData(nameof(StartOutcome.SayRestartFailed), false)]
+    [InlineData(nameof(StartOutcome.SayStillElevated), false)]
+    [InlineData(nameof(StartOutcome.Ended), false)]
+    public void AnElevatedCopyThatCouldNotStartAgainSavesNothing(string outcome, bool saves) =>
+        Assert.Equal(saves, Program.MaySave(Enum.Parse<StartOutcome>(outcome)));
+
     private static ReleaseVersion V(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? v) ? v! : throw new ArgumentException(text, nameof(text));
 
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -93,6 +103,15 @@ public sealed class ReleaseCheckTests
             Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
         }
     }
+
+    [Theory]
+    [InlineData(new string[0], null)]
+    [InlineData(new[] { "--anything" }, null)]
+    [InlineData(new[] { "--check-for-new-versions" }, null)]
+    [InlineData(new[] { ReleaseChoice.OnArgument }, true)]
+    [InlineData(new[] { ReleaseChoice.OffArgument }, false)]
+    [InlineData(new[] { ReleaseChoice.OnArgument, ReleaseChoice.OffArgument }, false)]   // asked both ways: off, which sends nothing
+    public void TheArgumentsSetupStartsTheAppWithAskForTheChoiceTheyName(string[] args, bool? asked) => Assert.Equal(asked, ReleaseChoice.Asked(args));
 
     // --- the news ---
 
@@ -240,21 +259,31 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AboutSaysANewerVersionIsOutAndOffersTheDownloadPage() => Sta.Run(() =>
+    public void AboutPutsTheButtonThatGetsANewerVersionInPlaceOfTheCheck() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int opened = 0;
         ReleaseNews news = new(V("0.9.0"));
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), news, () => opened++);
         Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
-        Assert.Equal("Puddle Jumper 0.9.2 is out.", w.ANewState.Text);
-        Assert.Equal(Visibility.Visible, w.ANewState.Visibility);
-        Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
-        Assert.Equal("Open the download page", w.AGetNew.Content);
+        Assert.True(Sta.Until(() => w.AGetNew.Visibility == Visibility.Visible));
+        Assert.Equal("Get version 0.9.2", w.AGetNew.Content);
+        Assert.Equal("Opens the page Puddle Jumper is downloaded from, in your browser.", AutomationProperties.GetHelpText(w.AGetNew));
+        Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ANewState.Visibility);   // the button says it
         Assert.Equal("0.9.2", news.Newer?.Text);   // the main window and the tray hear of it too
         Click(w.AGetNew);
         Assert.Equal(1, opened);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheButtonForANewerVersionStandsRightUnderThisCopysVersion() => Sta.Run(() =>
+    {
+        // the two versions are read together (#111): version, then what gets the newer one, in the banner
+        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
+        StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
+        Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewState }, actions.Children.Cast<UIElement>());
         w.Close();
     });
 
@@ -315,17 +344,29 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AboutAlreadyShowsTheDownloadButtonForANewerVersionFoundEarlierOnceChecked() => Sta.Run(() =>
+    public void AboutOpensWithTheButtonForANewerVersionFoundEarlier() => Sta.Run(() =>
     {
-        Sta.UseDispatcherContext();
         ReleaseNews news = new(V("0.9.0"));
         Assert.True(news.Offer(V("0.9.3")));
-        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(V("0.9.2")), news);   // a list that is behind says nothing older over what is known
-        Click(w.ACheckNew);
-        Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled && w.ANewState.Text != PjAbout.CheckingText));
-        Assert.Equal("Puddle Jumper 0.9.3 is out.", w.ANewState.Text);
+        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
         Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
+        Assert.Equal("Get version 0.9.3", w.AGetNew.Content);
+        Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
         w.Close();
+    });
+
+    [Fact]
+    public void AnOpenAboutShowsAVersionTheTimedCheckFindsAndLetsGoOfTheNewsWhenClosed() => Sta.Run(() =>
+    {
+        ReleaseNews news = new(V("0.9.0"));
+        PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);
+        Assert.True(news.Offer(V("0.9.1")));
+        Assert.Equal("Get version 0.9.1", w.AGetNew.Content);
+        Assert.Equal(Visibility.Visible, w.AGetNew.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ACheckNew.Visibility);
+        w.Close();
+        Assert.True(news.Offer(V("0.9.2")));
+        Assert.Equal("Get version 0.9.1", w.AGetNew.Content);   // a closed window is not told
     });
 
     // --- the main window's card and the tray ---

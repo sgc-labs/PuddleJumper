@@ -15,7 +15,11 @@
     <StackPanel>
         <d:BrandHeader x:Name="ABanner" Style="{StaticResource Brand.Style.Banner}" Title="Puddle Jumper">
             <d:BrandHeader.Actions>
-                <TextBlock x:Name="AVersion" />
+                <StackPanel>
+                    <TextBlock x:Name="AVersion" TextAlignment="Center" />
+                    <Button x:Name="ACheckNew" Style="{StaticResource Brand.Style.Button.Header.Edged}" Content="Check for a newer version" HorizontalAlignment="Center" Margin="0,12,0,0"
+                            AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
+                </StackPanel>
             </d:BrandHeader.Actions>
         </d:BrandHeader>
         <StackPanel Margin="28,24,28,0">
@@ -34,8 +38,6 @@
                     AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
-            <Button x:Name="ACheckNew" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Check for a newer version" HorizontalAlignment="Center" Margin="0,12,0,0"
-                    AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
             <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">
                 <StackPanel x:Name="AAnswers" Width="384">
                     <Button x:Name="ALegalFaq" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Open the legal FAQ" HorizontalAlignment="Left" Margin="0,4,0,0"

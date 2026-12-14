@@ -24,7 +24,7 @@ public sealed partial class PjSetupWordingTests
     public static TheoryData<SetupStep, SetupJob, SetupRefusal, int> Screens() => new()
     {
         { SetupStep.Checking, SetupJob.Install, SetupRefusal.None, 6 },
-        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 53 },
+        { SetupStep.Ready, SetupJob.Install, SetupRefusal.None, 51 },
         { SetupStep.Ready, SetupJob.Update, SetupRefusal.None, 15 },
         { SetupStep.Ready, SetupJob.Repair, SetupRefusal.None, 19 },
         { SetupStep.Ready, SetupJob.Remove, SetupRefusal.None, 16 },
@@ -56,6 +56,7 @@ public sealed partial class PjSetupWordingTests
         {
             // a finished install, update or repair says where the app is, with the folder the real setup gives it (#160)
             string folder = step == SetupStep.Done && job != SetupJob.Remove ? PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\") : "";
+            w.Offer([true, true]);   // the "Options" link, on show wherever the window offers it, closed
             w.Present(SetupScreens.For(step, job, refusal, W, 1603, installFolder: folder));
             if (step == SetupStep.Working) { w.Progress(40); w.Step(W.Working[job].Line); }
             Looks.ShowOutOfSight(w);
@@ -153,6 +154,55 @@ public sealed partial class PjSetupWordingTests
         Assert.Contains(".NET Framework 4.8", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
         // only the setup window runs on 4.8; the app carries its own .NET, so the message says whose need it is, as WindowFailed does
         Assert.StartsWith("Puddle Jumper's setup ", W.FrameworkNeeded.Headline, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// What a first install offers under "Options" (#111): the app's own two choices, under the names Settings gives them or says they do, and the desktop shortcut
+    /// the MSI makes. Each choice names the value the app reads in the person's part of the registry and the arguments the app takes when the setup starts it as them.
+    /// </summary>
+    [Fact]
+    public void TheOptionsAreTheAppsOwnChoicesAndTheMsisShortcut()
+    {
+        SetupOptions options = PjSetup.SetupWording.Facts.Options!;
+        Assert.Equal("Options", options.Button);
+        string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
+        Assert.Equal(2, options.Choices.Count);
+        SetupChoice versions = options.Choices[0], signIn = options.Choices[1];
+
+        Assert.Equal("Check for new versions", versions.Label);
+        Assert.Contains("Content=\"" + versions.Label + "\"", settings, StringComparison.Ordinal);
+        Assert.Equal(ReleaseChoice.KeyPath, versions.Key);
+        Assert.Equal(ReleaseChoice.ValueName, versions.Value);
+        Assert.Equal(ReleaseChoice.OnArgument, versions.OnArguments);
+        Assert.Equal(ReleaseChoice.OffArgument, versions.OffArguments);
+        Assert.False(versions.DoneByProgram);   // no value is on, so a setup running as the person need not start anything for it
+        Assert.Contains("GitHub", versions.Line, StringComparison.Ordinal);   // to whom
+        Assert.Contains("internet address", versions.Line, StringComparison.Ordinal);   // what, as PRIVACY.md says it
+
+        Assert.Equal("Open Puddle Jumper when I sign in", signIn.Label);
+        Assert.Equal(ReleaseChoice.KeyPath, signIn.Key);
+        Assert.Equal(SignInStart.ValueName, signIn.Value);
+        Assert.Equal(SignInStart.OnArgument, signIn.OnArguments);
+        Assert.Equal(SignInStart.OffArgument, signIn.OffArguments);
+        Assert.True(signIn.DoneByProgram);   // only the app can write the entry that starts it
+        Assert.Equal(PuddleJumper.Core.SnowflakeOperations.StartEntryName, signIn.RunValue);   // and that entry is how setup knows it did
+
+        // where to set each when setup could not: Settings, under the name it has there
+        foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Start when I sign in") })
+        {
+            Assert.Contains("Content=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
+            Assert.Contains(inSettings + " in Settings", choice.NotSaved, StringComparison.Ordinal);
+            Assert.True(choice.Line.Split(' ').Length <= 8, choice.Line);
+        }
+
+        SetupAddition shortcut = Assert.Single(options.Additions);
+        Assert.Equal("Add a desktop shortcut", shortcut.Label);
+        Assert.Contains("<Variable Name=\"" + shortcut.Variable + "\"", File.ReadAllText(Repo.File("installer/Bundle.wxs")), StringComparison.Ordinal);
+        Assert.Contains("<MsiProperty Name=\"DESKTOPSHORTCUT\" Value=\"[" + shortcut.Variable + "]\"", File.ReadAllText(Repo.File("installer/Bundle.wxs")), StringComparison.Ordinal);
+
+        // the policy the page links to is the one in this repository
+        Assert.Equal("https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md", options.PrivacyPage);
+        Assert.True(File.Exists(Repo.File("PRIVACY.md")));
     }
 
     [Fact]

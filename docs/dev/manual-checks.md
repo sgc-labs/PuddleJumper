@@ -36,7 +36,7 @@ On a PC or VM where sharing is not set up (main window says "Not set up yet"), p
 | Step | Expected | Where from | Result |
 |---|---|---|---|
 | Open About | Keyboard is on Close; Enter or Esc closes | `WindowAccessTests.TabVisitsTheAboutWindowTopToBottomAndEndsOnClose`, `EnterAndEscBothCloseTheAboutWindow` | |
-| Tab round | Licence, Source code, Other software, Save a record for troubleshooting, Check for a newer version, Is it safe for me (named without its question mark), Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
+| Tab round | Check for a newer version (under the version), Licence, Source code, Other software, Save a record for troubleshooting, Is it safe for me (named without its question mark), Legal, and what is shared, then Close (a scrolling area comes first only when About scrolls on this screen) | same test | |
 | Listen to Licence and Save a record... | Names are the labels ("Licence", "Source code", "Other software"), with the detail as help text (Licence: opens the GNU General Public License, version 3 or later); the save button's help says nothing is sent and the file has no folders, account or computer names or addresses. (commit `842fc2b` made the names the labels; design 11.5 says the same.) | `AboutWindow.xaml` lines 39-50 | |
 | Open "Is it safe for me?" | Expand state is said; seven lines, each heard whole, question first; "Open the legal FAQ" comes straight after the question about the law and opens the Tor Project's legal FAQ in the browser; Close stays on the screen | design 11.5, `PjSafetyAnswersTests` | |
 | Open "Legal, and what is shared" | Expand state is said; the small print includes what Snowflake is; Close stays on the screen | design 11.5 | |
@@ -154,10 +154,17 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 
 | Step | Expected | Where from | Result |
 |---|---|---|---|
-| Open About and press Check for a newer version | "Checking…", then "Puddle Jumper 0.9.x is out." (the newest version) and the button "Open the download page"; Narrator says the line | `AboutWindow.xaml.cs`; design 11.5 | |
-| Press Open the download page | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
+| Open About and press Check for a newer version | "Checking…" under the button, then the button becomes "Get version 0.9.x" (the newest version), right under this copy's version; the keyboard stays on it and Narrator says its name | `AboutWindow.xaml.cs`; design 11.5 | |
+| Press Get version 0.9.x | The browser opens https://github.com/sgc-labs/PuddleJumper/releases | `RefusalFixes.DownloadPage` | |
 | Main window, after the press above | A card: the same line and the same button | `MainWindow.xaml.cs` `ShowRelease`; design 11.1 | |
 | The same on a build of the newest version | "This is the newest version." | design 11.5 | |
 | With the network off, press the button | "Could not check. Try again later."; nothing else is said | design 11.5 | |
 | Settings: switch Check for new versions off and press Save, then look at `HKCU\Software\SGC Labs\Puddle Jumper` | `CheckForNewVersions` = 0; switched on and saved again, the value is gone | `ReleaseChoice`; design 11.2 | |
+| Setup, a first install: look at the page, then open **Options** | Nothing about choices on the page until then; **Check for new versions** and **Open Puddle Jumper when I sign in** ticked, **Add a desktop shortcut** not; **Privacy policy** opens `PRIVACY.md` in the browser | design 11.10 | |
+| Same install, with the first two unticked and the shortcut ticked | `CheckForNewVersions` = 0 and `StartAtSignIn` = 0 in the signed-in person's registry, no Run value, one shortcut on the desktop; Settings shows both off, and sign-in start stays off after Set up | sgc-shared `SetupChoice`; `SignInStart.cs`; `Package.wxs` | |
+| A first install with everything left as it is | `StartAtSignIn` = 1 and a Run value naming the installed app; no desktop shortcut | `SignInStart.cs` | |
+| Setup over an install with both choices off and a desktop shortcut: update, then repair | No **Options** either time; the values and the shortcut stay | design 11.10; `Package.wxs` | |
+| Remove the app while the desktop shortcut is there | The shortcut is gone | `Package.wxs` | |
+| The setup file with `/quiet`, over an install with the choices off and on a clean PC | The values are as they were (absent on a clean PC); no Run value and no desktop shortcut are added | design 11.10 | |
+| A standard user's setup, approved with an administrator's password, both choices unticked | The values are in the standard user's registry, none in the administrator's | design 11.10 | |
 | Leave the app running with the window closed until the first timed check (5 minutes to 6 hours after it starts) | One tray notification: "Puddle Jumper 0.9.x is out: open Puddle Jumper to get it." | `App.xaml.cs` `TrayNewer`; `ReleaseWatch` | |

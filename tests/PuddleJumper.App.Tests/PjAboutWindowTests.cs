@@ -354,7 +354,8 @@ public sealed class PjAboutWindowTests
         Assert.Same(Resolved(w, "Brand.Style.Banner"), w.ABanner.Style);
         Assert.Same(w.AMark, w.ABanner.Mark);                        // the mark in the band is the one the window moves
         Assert.Equal("Puddle Jumper", w.ABanner.Title);
-        Assert.Same(w.AVersion, w.ABanner.Actions);                  // the version sits under the name, in the band's muted colour
+        Assert.Same(w.AVersion.Parent, w.ABanner.Actions);           // the version sits under the name, in the band's muted colour, with the newer version's button under it (#111)
+        Assert.Same(w.AVersion, ((System.Windows.Controls.StackPanel)w.ABanner.Actions!).Children[0]);
         w.Show();
         Assert.True(w.Mark!.IsMoving);                               // in motion, as before, while shown
         Assert.Same(w.Mark.Root, w.AMark.Child);

@@ -176,6 +176,8 @@ public static class ReleaseInspector
             return;
         }
         string hidden = package.Elements(Burn + "MsiProperty").FirstOrDefault(p => A(p, "Id") == "ARPSYSTEMCOMPONENT") is { } p ? A(p, "Value") : string.Empty;
+        Expect(package.Elements(Burn + "MsiProperty").Any(p => A(p, "Id") == "DESKTOPSHORTCUT" && A(p, "Value") == "[DesktopShortcut]"),
+            "The setup program does not pass the desktop shortcut's choice to the MSI: no DESKTOPSHORTCUT property from [DesktopShortcut].", problems);
         string[] codes = [.. package.Elements(Burn + "RelatedPackage").Select(r => A(r, "Id")).Distinct(StringComparer.OrdinalIgnoreCase)];
         report.Add($"It installs one MSI, for {A(package, "Scope")}, cached {A(package, "Cache")}, kept out of the Apps list: {(hidden == "1" ? "yes" : "no")}, its upgrade code {string.Join(", ", codes)}");
         Expect(A(package, "Scope") == "perMachine", "The MSI inside is not for everyone on the PC.", problems);
@@ -285,6 +287,18 @@ public static class ReleaseInspector
         return (windows10, perMonitorV2);
     }
 
+    // the desktop shortcut is made only when the person asked (DESKTOPSHORTCUT), and an update or a repair reads that back from what the shortcut's own
+    // component wrote, so it is kept
+    private static void InspectDesktopShortcut(IMsiTables msi, string[][] shortcuts, List<string> problems)
+    {
+        string component = shortcuts.FirstOrDefault(s => s[1] == "DesktopFolder") is { } desktop ? desktop[4] : string.Empty;
+        Expect(msi.Rows("Component", "Component", "Condition").Any(c => c[0] == component && c[1] == "DESKTOPSHORTCUT=\"1\""),
+            "The MSI makes the desktop shortcut whether or not it was asked for: its component's condition is not DESKTOPSHORTCUT=\"1\".", problems);
+        string signature = msi.Rows("AppSearch", "Property", "Signature_").FirstOrDefault(r => r[0] == "DESKTOPSHORTCUT") is { } found ? found[1] : string.Empty;
+        Expect(msi.Rows("RegLocator", "Signature_", "Root", "Key", "Name").Any(r => r[0] == signature && r[1] == "2" && r[2] == @"Software\SGC Labs\PuddleJumper" && r[3] == "DesktopShortcut"),
+            "An update or a repair would not keep the desktop shortcut: the MSI does not read back whether it was asked for.", problems);
+    }
+
     /// <summary>The MSI's tables: who it is, where it puts the app, what it runs and what it changes on the PC.</summary>
     public static void InspectMsi(IMsiTables msi, string version, List<string> report, List<string> problems)
     {
@@ -343,10 +357,12 @@ public static class ReleaseInspector
         }
         report.Add("It sets no permissions of its own: the folders get Program Files' (no LockPermissions table), and it makes no service, no start-with-Windows entry and no environment change.");
 
-        string[][] shortcuts = [.. msi.Rows("Shortcut", "Shortcut", "Directory_", "Name", "Target")];
+        string[][] shortcuts = [.. msi.Rows("Shortcut", "Shortcut", "Directory_", "Name", "Target", "Component_")];
         report.Add($"Shortcuts: {string.Join("; ", shortcuts.Select(s => $"{LongName(s[2])} in [{s[1]}] to {s[3]}"))}");
-        Expect(shortcuts is [{ } only] && only[1] == "ProgramMenuFolder" && LongName(only[2]) == PackFacts.Title && only[3].EndsWith("]" + PackFacts.MainExe, StringComparison.OrdinalIgnoreCase),
-            $"The MSI does not make exactly one shortcut, \"{PackFacts.Title}\" in the Start menu to {PackFacts.MainExe} (and none on the desktop).", problems);
+        bool Ours(string[] s, string folder) => s[1] == folder && LongName(s[2]) == PackFacts.Title && s[3].EndsWith("]" + PackFacts.MainExe, StringComparison.OrdinalIgnoreCase);
+        Expect(shortcuts.Length == 2 && shortcuts.Count(s => Ours(s, "ProgramMenuFolder")) == 1 && shortcuts.Count(s => Ours(s, "DesktopFolder")) == 1,
+            $"The MSI does not make exactly two shortcuts, \"{PackFacts.Title}\" to {PackFacts.MainExe}: one in the Start menu and one on the desktop.", problems);
+        InspectDesktopShortcut(msi, shortcuts, problems);
 
         string[][] upgrade = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMax", "ActionProperty")];
         string[][] sequence = [.. msi.Rows("InstallExecuteSequence", "Action", "Condition")];

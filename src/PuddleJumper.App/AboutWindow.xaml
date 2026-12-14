@@ -27,8 +27,18 @@
                         <shell:MarkView x:Name="AMark" Stretch="Uniform"
                                         AutomationProperties.Name="Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it" />
                     </d:BrandHeader.Mark>
+                    <!-- The version, and right under it what there is to do about a newer one (issue 111): the check, or once a newer version is known the button that gets it.
+                         What a check came to is said under the button, where the person is looking. Nothing is downloaded or installed by the app. -->
                     <d:BrandHeader.Actions>
-                        <TextBlock x:Name="AVersion" TextAlignment="Center" TextWrapping="Wrap" />
+                        <StackPanel>
+                            <TextBlock x:Name="AVersion" TextAlignment="Center" TextWrapping="Wrap" />
+                            <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
+                                    AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
+                            <Button x:Name="AGetNew" Style="{DynamicResource Brand.Style.Button.Header.Edged}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
+                                    AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." Visibility="Collapsed" />
+                            <TextBlock x:Name="ANewState" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
+                                       AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
+                        </StackPanel>
                     </d:BrandHeader.Actions>
                 </d:BrandHeader>
 
@@ -68,15 +78,6 @@
                                  AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}"
                                  Visibility="Collapsed" />
                     </Grid>
-
-                    <!-- Is a newer version out (issue 111): asks once per press, whether or not the timed check is on in Settings. What it found is said under it; once a newer version
-                         is found, the download page's button shows. Nothing is downloaded or installed by the app. -->
-                    <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
-                            AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
-                    <TextBlock x:Name="ANewState" Style="{DynamicResource Brand.Style.Text.Body}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
-                               AutomationProperties.LiveSetting="Polite" Visibility="Collapsed" />
-                    <Button x:Name="AGetNew" Content="Open the download page" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnGetNew"
-                            AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." Visibility="Collapsed" />
 
                     <!-- A beginner's questions before they share (#89), one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
                          legal FAQ under the answer about the law. Closed until the person opens it. -->

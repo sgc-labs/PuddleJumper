@@ -71,6 +71,8 @@ public partial class AboutWindow : Window
         CancellationTokenSource closing = new();   // as the main window's: cancelled once, when the window closes, and left to the collector after
         _closing = closing.Token;
         _close = closing.Cancel;
+        _found = (_, _) => ShowNewer();
+        _news.Found += _found;
         _motionChanged = OnSystemParameterChanged;
         _tierChanged = (_, _) => RefreshMotion();
         _seen = BrandMotion.WatchSeen(this, UpdateMotion);   // shown or hidden, minimised or restored, the PC locked or disconnected: the mark moves only while someone can see it
@@ -147,6 +149,7 @@ public partial class AboutWindow : Window
         _seen?.Dispose();
         _seen = null;
         _close();                                     // a check still asking is let go: nothing is said into a closed window
+        News.Found -= _found;                         // the news outlives the window: it lets go of it
         Mark?.Stop();                                 // nothing keeps animating once it is closed
         Mark = null;
         AMark.Child = null;
@@ -333,7 +336,38 @@ public partial class AboutWindow : Window
     internal Func<CancellationToken, Task<ReleaseVersion?>> CheckReleases { get; init; } = ReleaseCheck.NewestAsync;
 
     /// <summary>The app's news of a newer version, shared with the main window and the tray; a window of its own when About is opened by itself (a test).</summary>
-    internal ReleaseNews News { get; init; } = new();
+    internal ReleaseNews News
+    {
+        get => _news;
+        init
+        {
+            _news.Found -= _found;
+            _news = value;
+            _news.Found += _found;
+            ShowNewer();   // one found before the window was made is on show from the start
+        }
+    }
+
+    private ReleaseNews _news = new();
+    private readonly EventHandler _found;
+
+    /// <summary>The words on the button that gets a newer version, under this copy's own version.</summary>
+    internal static string GetVersionText(ReleaseVersion newer) => "Get version " + newer;
+
+    /// <summary>
+    /// Once a newer version is known, the button that gets it stands under the version in place of the check. A keyboard that was on the check moves with it, so a
+    /// screen reader says what is there now; a find by the timed check is said by the main window.
+    /// </summary>
+    private void ShowNewer()
+    {
+        if (News.Newer is not { } newer) { return; }
+        bool wasOnCheck = ACheckNew.IsKeyboardFocused;
+        AGetNew.Content = GetVersionText(newer);
+        AGetNew.Visibility = Visibility.Visible;   // shown before it takes the focus, so it can
+        ACheckNew.Visibility = Visibility.Collapsed;
+        ANewState.Visibility = Visibility.Collapsed;
+        if (wasOnCheck) { _ = AGetNew.Focus(); }
+    }
 
     /// <summary>Opens the fixed download page; the main window's own when it opens About.</summary>
     internal Action OpenDownloadPage { get; init; } = MainWindow.OpenTheDownloadPage;
@@ -344,8 +378,8 @@ public partial class AboutWindow : Window
     private async void OnCheckNew(object sender, RoutedEventArgs e) => await CheckNewAsync();
 
     /// <summary>
-    /// The "Check for a newer version" button: one request for the list of releases, what it found said under the button, and the download page's button once a newer
-    /// version is found. Never throws; nothing alarming is said when it cannot check.
+    /// The "Check for a newer version" button: one request for the list of releases, then either the button that gets the newer version in its place, or what it came to
+    /// said under it. Never throws; nothing alarming is said when it cannot check.
     /// </summary>
     internal async Task CheckNewAsync()
     {
@@ -361,20 +395,22 @@ public partial class AboutWindow : Window
             else
             {
                 _ = News.Offer(newest);   // the main window's card and the tray hear of it too
-                said = News.Newer is { } newer ? MainWindow.ReleaseLine(newer) : NewestText;
+                said = NewestText;
             }
         }
         catch (OperationCanceledException) { return; }   // the window was closed while it asked
         catch (Exception e) when (e is not OutOfMemoryException) { said = CouldNotCheckText; }
         finally
         {
-            if (!_closing.IsCancellationRequested)
-            {
-                ACheckNew.IsEnabled = true;
-                _ = ACheckNew.Focus();   // keyboard focus stays on the button that was pressed
-            }
+            if (!_closing.IsCancellationRequested) { ACheckNew.IsEnabled = true; }
         }
-        if (News.Newer is not null) { AGetNew.Visibility = Visibility.Visible; }   // shown before it is said, so a screen reader can find it
+        if (News.Newer is not null)
+        {
+            ShowNewer();
+            _ = AGetNew.Focus();   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version
+            return;
+        }
+        _ = ACheckNew.Focus();   // keyboard focus stays on the button that was pressed
         ShowNewState(said);
     }
 

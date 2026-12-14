@@ -40,6 +40,44 @@ internal static class SetupWording
     /// <summary>Installing shares nothing: the app asks first, with Set up (the setup notice).</summary>
     internal const string NothingYet = "Nothing is shared until you set it up.";
 
+    // Under "Options" on a first install's page, never on an update or a repair, and never read or saved by a silent install. The keys, values and arguments are the
+    // app's ReleaseChoice and SignInStart, which this program does not compile in.
+
+    /// <summary>The app's own choice (Settings' "Check for new versions", #111), on unless turned off, with what the check sends and to whom (PRIVACY.md).</summary>
+    internal static SetupChoice NewVersions { get; } = new()
+    {
+        Label = "Check for new versions",
+        Line = "Asks GitHub daily; it sees your internet address.",
+        Key = @"Software\SGC Labs\Puddle Jumper",
+        Value = "CheckForNewVersions",
+        OnArguments = "--check-for-new-versions=on",
+        OffArguments = "--check-for-new-versions=off",
+        NotSaved = "Set Check for new versions in Settings.",
+    };
+
+    /// <summary>
+    /// Settings' "Start when I sign in" (#95), on unless turned off. The app writes it itself (the Run entry names the installed program), and once turned off, setting
+    /// sharing up leaves it off (#158).
+    /// </summary>
+    internal static SetupChoice StartAtSignIn { get; } = new()
+    {
+        Label = "Open Puddle Jumper when I sign in",
+        DoneByProgram = true,
+        RunValue = "PuddleJumper",   // SnowflakeOperations.StartEntryName: the entry the app writes
+        Key = @"Software\SGC Labs\Puddle Jumper",
+        Value = "StartAtSignIn",
+        OnArguments = "--start-at-sign-in=on",
+        OffArguments = "--start-at-sign-in=off",
+        NotSaved = "Set Start when I sign in in Settings.",
+    };
+
+    /// <summary>A shortcut on the desktop, not ticked. The MSI makes it, keeps it over an update or a repair and removes it with the app (installer\Package.wxs).</summary>
+    internal static SetupAddition DesktopShortcut { get; } = new()
+    {
+        Label = "Add a desktop shortcut",
+        Variable = "DesktopShortcut",
+    };
+
     private static SetupPage Page(string headline, string line = "", string[]? facts = null, string[]? more = null, string primary = "") =>
         new(headline, line, facts ?? [], more ?? [], primary);
 
@@ -172,5 +210,17 @@ internal static class SetupWording
     };
 
     /// <summary>What the family's setup window is given. The 0.8.0 beta was a Velopack release: once opened, it left Velopack's copy in the person's profile, which an update with the window removes (sgc-labs/PuddleJumper#141).</summary>
-    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath) { EarlierVelopackAppId = "PuddleJumper" };
+    internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath)
+    {
+        EarlierVelopackAppId = "PuddleJumper",
+        Options = new SetupOptions
+        {
+            Button = "Options",
+            Saving = "Saving your choices",
+            Choices = [NewVersions, StartAtSignIn],
+            Additions = [DesktopShortcut],
+            PrivacyLabel = "Privacy policy",
+            PrivacyPage = "https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md",
+        },
+    };
 }
