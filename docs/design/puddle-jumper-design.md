@@ -268,7 +268,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Settings, list of countries old | 72 | 72 | the same |
 | Settings, all of it at once (installed copy, spread, speed limit, list old) | 109 | 109 | the same |
 | Setup notice | 107 | 107 (98 on a PC with no battery, which has no travel line) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
-| About | 63 | 63 (58 until #89 added the closed "Is it safe for me?") | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
+| About | 58 | 58 (63 until #198 shortened the line under Save a record for troubleshooting) | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
 | Remove sharing question | 28 | 28 | Learn more (19 words); the other questions have their own budgets, below |
 | Progress: working | 8 | 4 | none |
 | Progress: done | 4 | 2 | none |
@@ -447,7 +447,7 @@ Lines on show only while they apply (rule 6 in section 10), each in the row it i
 | Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
 | Not available on Windows Home. | on Windows Home (#93): the speed switch is off and greyed out beside it, and Save never asks for a limit |
 | Treat this limit as a guide. | the speed limit is on |
-| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After a thirtieth of the monthly amount is used, it stops until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
+| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After 1/30 of the monthly amount is used, it stops until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
 | Close and reopen Settings to try again. | the countries could not be checked |
 | There is no list of countries on this PC. | there is no list and no button to add one |
 | The list of countries could not be read. | the list is damaged |
@@ -544,9 +544,9 @@ The whole reason after the progress window is closed (#18). There is no Details 
 |   connect through this PC.                          |
 |        Licence   Source code   Other software       |  <- quiet buttons
 |        [ Save a record for troubleshooting ]        |
-|   A text file of what Puddle Jumper changed and     |
-|   how sharing has run on this PC, for someone       |
-|   helping you. Nothing is sent.                     |
+|   Saves a text file about setup and sharing on     |
+|   this PC, for someone helping you. Nothing is      |
+|   sent.                                             |
 |        Check for a newer version                    |  <- quiet button (#111)
 |        Is it safe for me? v                         |  <- closed (#89)
 |        Legal, and what is shared v                  |  <- closed
@@ -555,7 +555,7 @@ The whole reason after the progress window is closed (#18). There is no Details 
 +----------------------------------------------------+
 ```
 
-Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "A text file of what Puddle Jumper changed and how sharing has run on this PC, for someone helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 23 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Check for a newer version (#111); Is it safe for me? (#89); Legal, and what is shared; Close.
+Exact copy on show: Puddle Jumper; Version 0.9.0; "Lets people whose internet is censored connect through this PC."; Licence; Source code; Other software; Save a record for troubleshooting; "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." (issue sgc-labs/Chappaai#252, 18 words, as rule 1 in section 10 counts it: the button has a short name and the detail in its help text, so a screen reader and a voice command have the label that is on the button); Check for a newer version (#111); Is it safe for me? (#89); Legal, and what is shared; Close.
 
 "Check for a newer version" (help text "Asks GitHub if a newer version is out. Nothing is downloaded.") makes the same one request as the timed check, whether or not the timed check is on in Settings, since the person asked. A line under it, said to a screen reader while the keyboard stays where it was, reads Checking… while it asks. Then, when a newer version is out, it says "Puddle Jumper 0.9.2 is out." and the button "Open the download page" appears (the fixed page, as the main window's card). When this is the newest version, it says so. Offline, after an error or an odd answer alike, it says "Could not check. Try again later." A newer version it finds also shows the main window's card, and the tray's notification when the window is closed.
 

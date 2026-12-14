@@ -81,7 +81,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    private static readonly string[] SpreadFacts = ["stops for the rest of the day", "a thirtieth of the monthly amount", "starts again at midnight"];
+    private static readonly string[] SpreadFacts = ["stops for the rest of the day", "1/30 of the monthly amount", "starts again at midnight"];
 
     [Fact]
     public void WhatSpreadDoesAtItsLimitIsInTheHelpTextOfItsSwitch() => Sta.Run(() =>

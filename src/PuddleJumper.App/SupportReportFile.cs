@@ -20,7 +20,7 @@ internal static class SupportReportFile
     internal const string ButtonLabel = "Save a record for troubleshooting";
 
     /// <summary>The one line under the button in About: what the file is and that nothing is sent (it is true: the file is only written where the person chooses).</summary>
-    internal const string WhatItIs = "A text file of what Puddle Jumper changed and how sharing has run on this PC, for someone helping you. Nothing is sent.";
+    internal const string WhatItIs = "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent.";
 
     /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
     internal const string NothingYet = "Puddle Jumper has not recorded anything yet.";

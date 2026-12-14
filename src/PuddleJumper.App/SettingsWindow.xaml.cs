@@ -376,7 +376,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
-    internal const string SpreadWithoutAmount = "After a thirtieth of the monthly amount is used, it stops until midnight.";
+    internal const string SpreadWithoutAmount = "After 1/30 of the monthly amount is used, it stops until midnight.";
 
     /// <summary>Behind the "i" of "Check for new versions" (#111): what is asked, of whom, how often, what they see, and that nothing is fetched.</summary>
     internal const string ReleasesNoteText = "A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";

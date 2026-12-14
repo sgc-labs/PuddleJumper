@@ -33,7 +33,7 @@
                     AutomationProperties.Name="Save a record for troubleshooting"
                     AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
             <TextBlock x:Name="AReportAbout" Style="{StaticResource Brand.Style.Text.Secondary}" TextAlignment="Center" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="A text file of what Puddle Jumper changed and how sharing has run on this PC, for someone helping you. Nothing is sent." />
+                       Text="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
             <Button x:Name="ACheckNew" Style="{StaticResource Brand.Style.Button.Quiet}" Content="Check for a newer version" HorizontalAlignment="Center" Margin="0,12,0,0"
                     AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
             <Expander x:Name="ASafe" Header="Is it safe for me?" Style="{StaticResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalAlignment="Center">

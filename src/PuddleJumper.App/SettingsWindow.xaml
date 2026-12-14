@@ -104,7 +104,7 @@
                             <DockPanel Grid.ColumnSpan="3">
                                 <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                                 <CheckBox x:Name="ASpread" Style="{DynamicResource Brand.Style.Switch}" Content="Spread it across the month" VerticalAlignment="Center"
-                                          AutomationProperties.HelpText="When on, it stops for the rest of the day after a thirtieth of the monthly amount, and starts again at midnight." />
+                                          AutomationProperties.HelpText="When on, it stops for the rest of the day after 1/30 of the monthly amount, and starts again at midnight." />
                             </DockPanel>
                             <d:InfoGlyphButton x:Name="ASpreadInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About spreading it across the month"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
