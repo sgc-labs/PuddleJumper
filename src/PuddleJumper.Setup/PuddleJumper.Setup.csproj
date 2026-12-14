@@ -37,6 +37,9 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- the family's few newer calls, for 4.8 only (sgc-shared's Sgc.Shell compiles the same file) -->
     <Compile Include="$(SgcRoot)src\Sgc.Shell\Compat\Net48.cs" Link="Compat\Net48.cs" />
+    <!-- Named here, not left to the SDK (issue 116): the SDK adds it only on a PC with no .NET Framework 4.8 targeting pack, so the locked restore differed
+         between PCs. With it named, every PC builds against the same reference assemblies, and packages.lock.json matches. -->
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>
 
   <ItemGroup>
