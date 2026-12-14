@@ -2,6 +2,10 @@
 
 Puddle Jumper's own design and architecture decisions, newest first. The family's are in `lib/sgc-shared/docs/decisions.md`. Each says what was decided, by whom, and why. A decision here is changed only by a newer one above it.
 
+## 14 Dec 2026
+
+**Release tags need the audit check** (Product Owner's approval, for #149). The repository ruleset "release tags: only on an audited commit" (id 29470364) covers `refs/tags/puddle-jumper-v*`: a tag cannot be moved or deleted, and is accepted only on a commit whose `audit` check passed on GitHub Actions (integration 15368). Nobody can bypass it. It was switched on after the first attestation had been read on a real commit and before the 0.9.0 tag.
+
 ## 13 Dec 2026
 
 **A stopped or failed removal's page reads "Puddle Jumper was not removed. Sharing may be off. Open Puddle Jumper."** (developer, for #167). It replaces the 9 Dec entry's "Open it to check.", where "it" read as sharing. The app is named, so the sentence says what to open, and since 13 Dec 2026 the page has that button, "Open Puddle Jumper" beside Close, when the program is there. The finished removal page is its title alone: a removal from Windows' list goes on when the sharing step cannot finish, so the page does not say sharing went.

@@ -20,6 +20,8 @@ Puddle Jumper is not made, endorsed or supported by the Tor Project.
 
 The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases), for 64-bit Windows. Its release notes say which Windows it was tested on. Windows in S mode cannot run it.
 
+The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines. Microsoft ended support for Windows 10 Home and Pro in October 2025, and .NET, which Puddle Jumper is built on, does not support them. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
+
 1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`; the 0.8.0 beta was `PuddleJumper-win.msi`.
 2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
 3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
