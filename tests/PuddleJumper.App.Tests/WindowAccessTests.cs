@@ -274,7 +274,9 @@ public sealed class WindowAccessTests
         PjAbout w = AboutOn(height);
         ScrollViewer scroll = w.AScroll;
         double hidden = scroll.ExtentHeight - scroll.ViewportHeight;   // worked out from what is laid out, not from the property the rule reads
-        Assert.True(hidden > pixel / 2 && hidden <= ScrollAccess.ScrollTolerance + ScrollAccess.ScrollEpsilon, $"{hidden} units out of view: the test is only worth something if a pixel is");
+        Assert.True(hidden > pixel / 2 && hidden <= ScrollAccess.ScrollTolerance + ScrollAccess.ScrollEpsilon,
+            $"{hidden} units out of view: the test is only worth something if a pixel is. Natural height {natural}, a pixel {pixel}, window {w.ActualWidth} by {w.ActualHeight}, "
+            + $"viewport {scroll.ViewportWidth} by {scroll.ViewportHeight}, content {scroll.ExtentHeight} tall, scroll bar {scroll.ComputedVerticalScrollBarVisibility}");
         Assert.False(scroll.IsTabStop);
         Assert.False(scroll.Focusable);
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
