@@ -14,6 +14,9 @@ public sealed class PjAboutSupportReportTests
 {
     private const string Log = "run 2026-12-02T10:15Z SnowflakeSetup\nbegin 1/2 CheckPc\nstep 1/2 CheckPc ok 12\nbegin 2/2 StartProxy\nstep 2/2 StartProxy TimedOut 30000\nundo 1/2 CheckPc ok 1\nend PutBack exit=1 30100\n";
 
+    /// <summary>The part about the sharing program the tests give the window in place of this PC's (SharingRecordTests in the Core tests check the real one).</summary>
+    private const string Sharing = "\r\nThe sharing program, when this record was made\r\n\r\nWhat Windows says:\r\n  It is running.\r\n";
+
     private static readonly string[] Leaks = ["alice", "secret", "DESKTOP", "192.168", "8080", "S-1-5"];
 
     [Fact]
@@ -44,6 +47,7 @@ public sealed class PjAboutSupportReportTests
             ChooseFile = choose,
             LogCheck = _ => null,   // the folder is a scratch one: the real check (admin-only all the way up) is tested where it can pass
             LogsAreOff = () => logsOff,   // never the real proxy's settings file on this PC
+            SharingPart = () => Sharing,   // nor the real sharing program
             UtcNow = () => new DateTime(2026, 12, 3, 8, 30, 0, DateTimeKind.Utc),
             WindowStartupLocation = WindowStartupLocation.Manual,
             Left = -20000,
@@ -89,6 +93,7 @@ public sealed class PjAboutSupportReportTests
                 ChooseFile = name => { offered.Add(name); return null; },   // they cancel: nothing written, nothing said
                 LogCheck = _ => null,
                 LogsAreOff = () => false,
+                SharingPart = () => Sharing,
                 WindowStartupLocation = WindowStartupLocation.Manual,
                 Left = -20000,
                 Top = -20000,
@@ -128,6 +133,42 @@ public sealed class PjAboutSupportReportTests
         }
         finally { Directory.Delete(dir, recursive: true); }
     });
+
+    [Fact]
+    public void TheSavedRecordEndsWithWhatTheSharingProgramSaysAfterTheHelpersEntries() => Sta.Run(() =>
+    {
+        // issue #105: a sharing program that stopped or crashed is in the record too, after what the helper did
+        Sta.UseDispatcherContext();
+        string dir = NewFolder();
+        try
+        {
+            PlaceLog(dir, Log);
+            string target = Path.Combine(dir, "mine.txt");
+            PjAbout w = Window(dir, _ => target);
+            Finish(w.SaveReportAsync());
+            string text = File.ReadAllText(target);
+            Assert.EndsWith(Sharing, text, StringComparison.Ordinal);
+            Assert.True(text.IndexOf("Entry 1:", StringComparison.Ordinal) < text.IndexOf("The sharing program, when this record was made", StringComparison.Ordinal));
+            w.Close();
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    });
+
+    [Fact]
+    public void WithNothingFromTheHelperNoRecordIsMadeAndTheSharingProgramIsNotAsked()
+    {
+        // the record is made only when the helper has something to say: with logs off and nothing kept, About still says so and saves nothing (issue sgc-labs/Chappaai#202)
+        string dir = NewFolder();
+        try
+        {
+            bool asked = false;
+            Assert.Null(SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, _ => null, () => { asked = true; return Sharing; }));
+            Assert.False(asked);
+            PlaceLog(dir, Log);
+            Assert.EndsWith(Sharing, SupportReportFile.Make(dir, "0.9.1", DateTime.UtcNow, _ => null, () => Sharing), StringComparison.Ordinal);
+        }
+        finally { Directory.Delete(dir, recursive: true); }
+    }
 
     [Fact]
     public void TheFileIsPlainTextWithNoByteOrderMarkThatEveryEditorOpens() => Sta.Run(() =>
@@ -380,6 +421,7 @@ public sealed class PjAboutSupportReportTests
     {
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
+        Assert.Contains("how sharing has run", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);   // issue #105: SharingRecordTests in the Core tests
         Assert.Contains("Nothing was sent", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("no folders, account or computer names or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
@@ -403,10 +445,10 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void TheLineUnderTheButtonIsTheDesignsWordsAndTheMockUpsToo() => Sta.Run(() =>
     {
-        // the exact words, so the design document, the mock-up and the window cannot drift apart (24 words: rule 1 of the design's section 10 counts them in About's budget of 54)
-        const string Line = "A text file of what Puddle Jumper changed on this PC, and when, to give to someone who is helping you. Nothing is sent.";
+        // the exact words, so the design document, the mock-up and the window cannot drift apart (23 words: rule 1 of the design's section 10 counts them in About's budget of 54)
+        const string Line = "A text file of what Puddle Jumper changed and how sharing has run on this PC, for someone helping you. Nothing is sent.";
         Assert.Equal(Line, SupportReportFile.WhatItIs);
-        Assert.Equal(24, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
+        Assert.Equal(23, Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length);
         Assert.Equal(Line, new Design.AboutMock().AReportAbout.Text);
     });
 

@@ -473,7 +473,7 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 54, the line under Save a record for troubleshooting being 24 of them (issue sgc-labs/Chappaai#252)
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 53, 54);   // exact: 53, the line under Save a record for troubleshooting being 23 of them (issue sgc-labs/Chappaai#252; #105 for how sharing has run)
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 

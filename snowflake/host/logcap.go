@@ -135,6 +135,9 @@ func (c *cappedFile) Close() error {
 	return err
 }
 
+// laterLineIndent starts every line of a message after its first, in the file.
+const laterLineIndent = "  "
+
 var logTimestamp = regexp.MustCompile(`^[0-9]{4}/[0-9]{2}/[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} `)
 
 // Lines left out of the file: the headers of multi-line SDP dumps (their bodies are
@@ -154,7 +157,10 @@ type logSink struct {
 // Write takes one log call's text: the log package writes each call once, and the scrubber
 // passes it on whole. Only its first line is read for the broker and bridge state. Later
 // lines are the rest of a message that had a line break in it, which may carry text from a
-// client or the network (pion repeats bad SDP input in its errors), so they never count.
+// client or the network (pion repeats bad SDP input in its errors), so they never count,
+// and they are written indented: a reader of the file (Puddle Jumper's record for
+// troubleshooting, issue #105) counts only lines that start with a time, so such text can
+// never pass for one of the host's own lines.
 func (s *logSink) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -176,6 +182,9 @@ func (s *logSink) Write(p []byte) (int, error) {
 		line = string(safelog.Scrub([]byte(line)))
 		if len(line) > maxLogLineLen {
 			line = line[:maxLogLineLen] + "..."
+		}
+		if i > 0 {
+			buf.WriteString(laterLineIndent)
 		}
 		buf.WriteString(line)
 		buf.WriteByte('\n')
