@@ -194,7 +194,7 @@
                         </DockPanel>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- The app's one request to the internet (#111): on unless turned off, kept for the person, saved without permission, as "Start when I sign in" is. -->
+                        <!-- The app's one request to the internet (issue 111): on unless turned off, kept for the person, saved without permission, as "Start when I sign in" is. -->
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

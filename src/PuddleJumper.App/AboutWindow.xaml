@@ -69,7 +69,7 @@
                                  Visibility="Collapsed" />
                     </Grid>
 
-                    <!-- Is a newer version out (#111): asks once per press, whether or not the timed check is on in Settings. What it found is said under it; once a newer version
+                    <!-- Is a newer version out (issue 111): asks once per press, whether or not the timed check is on in Settings. What it found is said under it; once a newer version
                          is found, the download page's button shows. Nothing is downloaded or installed by the app. -->
                     <Button x:Name="ACheckNew" Content="Check for a newer version" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Center" Margin="0,12,0,0" Click="OnCheckNew"
                             AutomationProperties.HelpText="Asks GitHub if a newer version is out. Nothing is downloaded." />
