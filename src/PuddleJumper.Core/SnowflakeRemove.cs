@@ -77,7 +77,7 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
             // Chappa'ai sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
             // proxy of anyone's, and what is left of one (a record, a speed limit) is taken away as before.
             if (remove.OnlyPuddleJumpers && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-            if (remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)) is { } limit)
+            if (FindLimit() is { } limit)
             {
                 if (!string.Equals(limit.ExePath, Path.Combine(remove.Root, SnowflakeLayout.ExeName), StringComparison.OrdinalIgnoreCase)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 _hasLimit = true;
@@ -98,6 +98,16 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         {
             if (_hasLimit) { remove.Limits!.Remove(SnowflakeProxy.SpeedLimitName(remove.Service)); }
             return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// The speed limit of this proxy's name, or null. Windows not answering about speed limits is read as none, so a removal is never held up by it.
+        /// A limit left that way names a program that is gone; removing sharing again, once Windows answers, takes it away.
+        /// </summary>
+        private SpeedLimit? FindLimit()
+        {
+            try { return remove.Limits?.Find(SnowflakeProxy.SpeedLimitName(remove.Service)); }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return null; }
         }
 
         /// <summary>

@@ -169,6 +169,29 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
+    public async Task RemovingGoesThroughWhenWindowsDoesNotAnswerAboutSpeedLimits()
+    {
+        FakePc pc = await WithProxyAsync(5);
+        pc.FindLimitFault = new System.Management.ManagementException();
+        Assert.True((await RunAsync(Remove(pc))).Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);
+        Assert.DoesNotContain("limit-remove", pc.Log);   // one that could not be looked at is not touched
+
+        pc.FindLimitFault = null;
+        Assert.True((await RunAsync(Remove(pc))).Done);   // removing again, once Windows answers, takes what is left
+        Assert.Empty(pc.Limits);
+    }
+
+    [Theory]
+    [InlineData(typeof(System.Management.ManagementException), true)]
+    [InlineData(typeof(System.Runtime.InteropServices.COMException), true)]
+    [InlineData(typeof(UnauthorizedAccessException), true)]
+    [InlineData(typeof(InvalidOperationException), false)]
+    public void OnlyWindowsNotAnsweringCountsAsAFailedLookup(Type kind, bool counts) =>
+        Assert.Equal(counts, WindowsSpeedLimits.IsLookupFailure((Exception)Activator.CreateInstance(kind)!));
+
+    [Fact]
     public async Task RemovingRefusesBeforeChangingAnythingWhenTheLimitIsForAnotherProgram()
     {
         FakePc pc = await WithProxyAsync(null);

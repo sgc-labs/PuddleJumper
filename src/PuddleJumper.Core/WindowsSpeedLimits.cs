@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 using System.Management;
+using System.Runtime.InteropServices;
 using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
@@ -13,6 +14,9 @@ namespace PuddleJumper.Core;
 public sealed partial class WindowsSpeedLimits : ISpeedLimits
 {
     private const string Scope = @"\\.\root\StandardCimv2", Class = "MSFT_NetQosPolicySettingData", LocalStore = "GPO:localhost";
+
+    /// <summary>Whether this is Windows' speed limit management failing to answer, rather than a fault here.</summary>
+    public static bool IsLookupFailure(Exception e) => e is ManagementException or COMException or UnauthorizedAccessException;
 
     /// <inheritdoc />
     public SpeedLimit? Find(string name)

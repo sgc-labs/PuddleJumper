@@ -228,7 +228,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     // ---- speed limits
     public Dictionary<string, SpeedLimit> Limits { get; } = [];
 
-    public SpeedLimit? Find(string name) => Limits.GetValueOrDefault(name);
+    public Exception? FindLimitFault { get; set; }
+
+    public SpeedLimit? Find(string name) => FindLimitFault is { } fault ? throw fault : Limits.GetValueOrDefault(name);
 
     public bool FailRemoveLimit { get; set; }
 
