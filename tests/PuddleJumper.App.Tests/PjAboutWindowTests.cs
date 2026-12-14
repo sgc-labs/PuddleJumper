@@ -31,7 +31,7 @@ public sealed class PjAboutWindowTests
         Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
         Assert.Contains("the Tor Project's servers Puddle Jumper talks to", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("to the Tor Project's Snowflake server, and nowhere else", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("goes only to the Tor Project's server", w.AShare.Text, StringComparison.Ordinal);
         Assert.NotNull(w.Mark);
         Assert.Same(w.Mark.Root, w.AMark.Child);
         w.Close();
@@ -403,7 +403,7 @@ public sealed class PjAboutWindowTests
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
-        Assert.Contains("nowhere else", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("goes only to the Tor Project's server", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("not affiliated with the Tor Project", w.ANotAffiliated.Text, StringComparison.Ordinal);
         w.Close();
     });

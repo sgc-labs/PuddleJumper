@@ -198,7 +198,7 @@ public partial class MainWindow : Window
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Updated " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         AAction.Content = _action switch
@@ -1115,7 +1115,7 @@ public partial class MainWindow : Window
     internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text (#97); Settings says the whole sentence
 
     /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission.";
+    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission.";
 
     /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
     internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks your permission.";
@@ -1136,7 +1136,7 @@ public partial class MainWindow : Window
     internal const string SharingDifferentLine = "Snowflake is a different version.";
 
     /// <summary>The button's help then: it puts back the one that comes with this app.</summary>
-    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped carries on after a short pause. Asks first, and Windows asks your permission.";
+    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission.";
 
     /// <summary>The button's words: "Replace Snowflake" for a different version (it may be newer, so it is not an update), "Update Snowflake" otherwise.</summary>
     internal static string SharingButton(SharingProgramState state) => state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake";

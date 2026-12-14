@@ -39,7 +39,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
         "Anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
-        "Puddle Jumper stays on this PC. If the Chappa'ai app set this up, it is removed for Chappa'ai too. You can set it up again later. Windows asks for your permission next.",
+        "Puddle Jumper stays on this PC. You can set it up again later. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
         Removes: true);
@@ -50,14 +50,14 @@ internal static class ConfirmWords
         ? new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
-            "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
+            "Then Puddle Jumper closes and Windows removes it. Windows asks for your permission for each of the two steps. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
             Removes: true)
         : new(
             "Remove Puddle Jumper from this PC?",
             "Sharing is removed first, then Windows' list of installed apps opens and you remove Puddle Jumper there. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted.",
-            "If the Chappa'ai app set sharing up, it is removed for Chappa'ai too. In the list, you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots). Windows asks for your permission for each step. You can install it and set it up again later.",
+            "In the list, you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots). Windows asks for your permission for each step. You can install it and set it up again later.",
             AppUninstall.YesLabel,
             AppUninstall.NoLabel,
             Removes: true);
@@ -81,8 +81,8 @@ internal static class ConfirmWords
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "Anyone Puddle Jumper is helping carries on after a short pause. Paused sharing runs for up to 30 seconds, then pauses again.",
-        "They are moved to another volunteer. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
 
@@ -92,8 +92,8 @@ internal static class ConfirmWords
     /// </summary>
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
-        "Anyone Puddle Jumper is helping carries on after a short pause. Paused sharing runs for up to 30 seconds, then pauses again.",
-        "They are moved to another volunteer. Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now");
 
@@ -149,8 +149,8 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "If Puddle Jumper is sharing, it stops for a moment, and anyone it is helping carries on after a short pause.",
-            "It adds or updates the list of countries used for counts. Paused sharing runs for up to 30 seconds, then pauses again. Windows asks for your permission first.",
+            "Sharing stops for a moment, and anyone being helped moves to another volunteer.",
+            "It adds or updates the list of countries used for counts. If paused, sharing runs up to 30 seconds, then pauses again. Windows asks for your permission first.",
             add ? "Add" : "Update",
             "Not now");
     }

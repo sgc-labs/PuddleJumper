@@ -52,7 +52,7 @@ internal static class SetupWording
             [
                 "It uses Tor's Snowflake technology, and is not made by the Tor Project.",
                 "Removing Puddle Jumper later, from the app or from Windows' list of installed apps, also removes the sharing it set up.",
-                "It is free software under the GNU General Public License, version 3 or later. You do not need to accept the licence to install or use it; About shows it once Puddle Jumper is installed.",
+                "It is free, open-source software. About shows its licence once Puddle Jumper is installed.",
             ],
             "Install"),
         // "closes": the setup ends the open copies its account may end just before the package runs (#147), and the MSI ends any left before its files are
@@ -141,7 +141,7 @@ internal static class SetupWording
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
         NotOpened = "Open {name} from the Start menu.",
         // Windows took the start but had not answered when the setup stopped waiting: it may still open, so this says only that it has not yet
-        NotOpenedYet = "{name} has not opened yet.",
+        NotOpenedYet = "{name} is taking a while to open.",
         SettingsName = "Settings",
     };
 

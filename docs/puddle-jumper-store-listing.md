@@ -24,11 +24,11 @@ Lend a little of your PC's internet to people whose own is censored.
 
 ## Short description (about 250 characters)
 
-A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that block the open internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
+A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that censor the internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
-Puddle Jumper lets you help people in countries that block the open internet. They can connect to the Tor network through your PC, for a little while each, then move on. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
+Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC, for a little while each, then move on. It uses Tor's Snowflake technology, and is not made by the Tor Project. You do not have to run a Tor relay, open ports on your router or keep a browser tab open.
 
 Snowflake is the Tor Project's network of volunteers: each one lends a bit of their own connection, and Tor hands it out to people whose country blocks Tor. Puddle Jumper is a Windows app for being one of those volunteers.
 

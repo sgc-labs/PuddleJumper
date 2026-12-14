@@ -385,7 +385,7 @@ public partial class SettingsWindow : Window
     internal const string DeleteLogsNoteText = "Turn Keep logs off to delete them.";
 
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
-    internal const string SpeedGuideText = "Treat this limit as a guide: it has not been measured.";
+    internal const string SpeedGuideText = "Treat this limit as a guide.";
 
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
@@ -616,7 +616,7 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
-    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping carries on after a short pause.";
+    internal const string SharingUpdateText = "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
 
     /// <summary>How much of the window the messages above the footer may take before they scroll inside it, so the choices always have room: two fifths of the tallest the window may be.</summary>
     internal const double StripsShare = 0.4;
@@ -627,7 +627,7 @@ public partial class SettingsWindow : Window
     internal const string SharingUpdated = "Sharing is up to date.";
 
     /// <summary>Said above the footer while a different version of Snowflake is in use (#97): one the app does not know, so not called older.</summary>
-    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping carries on after a short pause.";
+    internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
     internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest (#97)
@@ -753,13 +753,13 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
-    internal const string OnlySignInChanged = "Only Start when I sign in was changed.";
+    internal const string OnlySignInChanged = "Only Start when I sign in was saved.";
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the choice to check for new versions back either (#111).</summary>
-    internal const string OnlyReleasesChanged = "Only Check for new versions was changed.";
+    internal const string OnlyReleasesChanged = "Only Check for new versions was saved.";
 
     /// <summary>Said in the rare case that a save did not go through and Windows would put neither of the person's own choices back.</summary>
-    internal const string OnlyBothChanged = "Only Start when I sign in and Check for new versions were changed.";
+    internal const string OnlyBothChanged = "Only Start when I sign in and Check for new versions were saved.";
 
     /// <summary>What to say when the person's own choices named stayed as saved, or null for neither.</summary>
     internal static string? OnlyOwnChoicesChanged(bool signIn, bool releases) => (signIn, releases) switch

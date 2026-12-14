@@ -288,7 +288,7 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
     {
         GeoIpState.NotThere => "Puddle Jumper has no list of countries, so it cannot tell which countries the people it helps are in. It works the same without one.",
         GeoIpState.Unreadable => "Puddle Jumper's list of countries could not be read, so it cannot tell which countries the people it helps are in. It works the same without one.",
-        GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (Puddle Jumper's is from {Date(g)})" : string.Empty)}.",
+        GeoIpState.UpdateAvailable => $"A newer list of countries is ready{(Generated is { } g ? $" (yours is from {Date(g)})" : string.Empty)}.",
         GeoIpState.Old => $"Puddle Jumper's list of countries is from {Date(Generated!.Value)}, so it may be out of date.",
         _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
     };

@@ -6,9 +6,9 @@
 </h1>
 
 **Lend a little of your PC's internet to people whose own is censored.** Puddle Jumper is a Windows app for Snowflake, the
-Tor Project's volunteer network: people in countries that block the open internet can connect to the Tor network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
+Tor Project's volunteer network: people in countries that censor the internet can connect to the Tor network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-**Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper does not show it to you. They cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
+**Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper cannot read it. They cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical set-up. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
@@ -58,10 +58,10 @@ The same answers are in Puddle Jumper's About window, under **Is it safe for me?
 - **Do I use Tor myself?** No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor.
 - **Can I see what they send?** No. It is encrypted, and neither you nor Puddle Jumper can read it.
 - **How much data does it use?** As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed.
-- **Who can see my network address?** The people you help, the Tor Project's servers, and two servers run by Google and BlackBerry. Your internet provider can see that this PC connects to them, but not what passes through.
-- **Which networks can I share on?** Only a connection that is yours, and check your internet provider's terms first. Not a work, school or public network. If you use a VPN, pause sharing while it is connected, as the Tor Project asks.
-- **Is it legal where I live?** Puddle Jumper cannot tell you. The Tor Project's site has a legal FAQ for people who run Tor relays, about the law in the United States. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
-- **What if I take this PC to work, school or abroad?** Sharing starts again by itself after a restart, wherever this PC is. Before you use it on a work or school network, or in a country that blocks Tor, open Settings and press **Remove sharing but keep the app…**. To take the app off as well, press **Remove Puddle Jumper…** instead.
+- **Who can see my network address?** The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through.
+- **Which networks can I share on?** Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks.
+- **Is it legal where I live?** Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice. [The Legal FAQ for Tor Relay Operators](https://community.torproject.org/relay/community-resources/eff-tor-legal-faq/)
+- **What if I take this PC to work, school or abroad?** Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press **Remove sharing but keep the app…**. To take the app off as well, press **Remove Puddle Jumper…** instead.
 
 ## Building from source
 

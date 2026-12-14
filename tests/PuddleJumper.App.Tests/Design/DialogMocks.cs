@@ -77,7 +77,7 @@ public partial class ProgressMock : UserControl
                 AHero.Level = SummaryLevel.Problem;
                 AHero.Headline = "It did not finish";
                 AHero.Visibility = Visibility.Visible;
-                ASay.Text = "The changes were put back. Try again.";
+                ASay.Text = "The changes were undone. Try again.";
                 ASay.Style = (Style)FindResource("Brand.Style.Text.Body");
                 ASay.HorizontalAlignment = HorizontalAlignment.Center;
                 ASay.TextAlignment = TextAlignment.Center;

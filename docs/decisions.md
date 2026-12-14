@@ -30,7 +30,7 @@ Puddle Jumper's own design and architecture decisions, newest first. The family'
 
 **The setup window ends the app's open copies just before its package runs** (developer, for #147; the design is in `lib/sgc-shared/docs/decisions.md`, 13 Dec 2026). The installer test of 13 Dec showed an update over the beta removing the beta's program about five seconds before the MSI's closing step ended the open app: the beta's package has no closing step of its own, and Windows Installer removes it first. The MSI's step (#139, 10 Dec, below) stays for copies the setup's account cannot end.
 
-**The setup notice says there is no data or speed limit unless one is set in Settings** (developer, for #164). Its line now reads "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause or remove it any time." True to the code: the setup passes no limit or speed to the app, Home has no speed limit, and the account's limits are off until set. The number of people at a time stays in the detail text (`DefaultsFor`).
+**The setup notice says there is no data or speed limit unless one is set in Settings** (developer, for #164). Its line now reads "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings." True to the code: the setup passes no limit or speed to the app, Home has no speed limit, and the account's limits are off until set. The number of people at a time stays in the detail text (`DefaultsFor`).
 
 ## 12 Dec 2026
 

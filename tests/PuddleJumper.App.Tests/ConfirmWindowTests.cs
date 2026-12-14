@@ -128,7 +128,7 @@ public sealed class ConfirmWindowTests
         // #12: the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
         Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
         Assert.StartsWith("Puddle Jumper stays on this PC", remove.More, StringComparison.Ordinal);
-        Assert.Contains("removed for Chappa'ai too", remove.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
         Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
         Assert.Contains("Puddle Jumper stays", remove.More, StringComparison.Ordinal);
@@ -142,7 +142,7 @@ public sealed class ConfirmWindowTests
             Assert.Contains("Sharing is removed first", app.Line, StringComparison.Ordinal);
             Assert.Contains("moved to another volunteer", app.Line, StringComparison.Ordinal);
             Assert.Contains("deleted", app.Line, StringComparison.Ordinal);   // what is deleted is on show, not behind Learn more
-            Assert.Contains("removed for Chappa'ai too", app.More, StringComparison.Ordinal);
+            Assert.DoesNotContain("Chappa'ai", app.More, StringComparison.Ordinal);
             Assert.Contains("Windows asks for your permission for each", app.More, StringComparison.Ordinal);
             Assert.Contains("set it up again later", app.More, StringComparison.Ordinal);
             string how = kind == UninstallKind.Package ? "Windows removes it" : "Uninstall";   // what happens second differs between the two, and it is said
@@ -174,7 +174,7 @@ public sealed class ConfirmWindowTests
 
         ConfirmCopy updateSharing = ConfirmWords.UpdateSharing;
         Assert.Equal("Update Snowflake", updateSharing.Yes);
-        Assert.Contains("Anyone Puddle Jumper is helping carries on after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line (#125)
+        Assert.Contains("Anyone being helped moves to another volunteer after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line (#125)
         Assert.Contains("up to 30 seconds", updateSharing.Line, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", updateSharing.More, StringComparison.Ordinal);
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
@@ -185,8 +185,8 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Update", update.Yes);
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.Contains("carries on after a short pause", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
-        Assert.Contains("Paused sharing runs for up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does (#62), behind Learn more for the word budget
+        Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
+        Assert.Contains("If paused, sharing runs up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does (#62), behind Learn more for the word budget
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }

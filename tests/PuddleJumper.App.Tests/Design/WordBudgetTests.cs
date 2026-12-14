@@ -295,11 +295,11 @@ public sealed class WordBudgetTests
         { "usual, no battery", false, false, false, 60, "current", false },
         { "speed unreadable", false, false, true, 73, "current", true },
         { "spread ticked", false, true, false, 79, "current", true },
-        { "speed limit on", false, false, false, 74, "current", true },
+        { "speed limit on", false, false, false, 69, "current", true },
         { "country button", false, false, false, 69, "missing", true },
         { "countries could not be checked", false, false, false, 71, "none", true },
         { "list of countries old", false, false, false, 72, "old", true },
-        { "everything at once", true, true, false, 114, "old", true },
+        { "everything at once", true, true, false, 109, "old", true },
         { "everything at once, speed unreadable", true, true, true, 112, "none", true },
     };
 
@@ -432,20 +432,20 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (31, 32),
-        ["Remove Puddle Jumper (package)"] = (37, 42),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 47),   // #89: 40 until the Windows 11 three dots
+        ["Remove sharing"] = (31, 19),
+        ["Remove Puddle Jumper (package)"] = (37, 29),
+        ["Remove Puddle Jumper (installed apps)"] = (47, 34),   // #89: 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (30, 33),   // #125: what the update does to people being helped, as tested
+        ["Update Snowflake"] = (30, 27),   // #125: what the update does to people being helped, as tested
         ["Finish updating Snowflake"] = (22, 6),
-        ["Replace Snowflake"] = (30, 48),   // #97: as Update Snowflake, and that the version that comes back may be older
+        ["Replace Snowflake"] = (30, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (26, 12),   // #81: the program gone, copied again from the app's folder
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (31, 28),
-        ["Add the list of countries"] = (31, 28),
+        ["Update the list of countries"] = (23, 28),
+        ["Add the list of countries"] = (23, 28),
         ["Changed number of people"] = (35, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),

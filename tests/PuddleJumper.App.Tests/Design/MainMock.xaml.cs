@@ -41,7 +41,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>Sharing, but a Tor Project server did not answer.</summary>
     public static MainMockState Warning { get; } = new("warning", SummaryLevel.Warning, "Sharing, with a warning", "New people cannot connect just now.", "Pause sharing", true,
-        "A Tor Project server did not answer as expected. This usually clears by itself. If it lasts an hour, check the internet connection, firewall and web filters, or ask your internet provider.");
+        "A Tor Project server did not answer as expected. This usually clears by itself. If this lasts an hour, your network, internet provider or security software may be blocking it.");
 
     /// <summary>It ran into an error and tries again by itself.</summary>
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a record for troubleshooting", true,
@@ -83,7 +83,7 @@ public partial class MainMock : UserControl
         ASince.Header = "Connections since 1 Dec";
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "0 KB shared" : "4.6 MB shared";
-        AUpdated.Text = state == MainMockState.NotSetUp ? string.Empty : "Updated 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
+        AUpdated.Text = state == MainMockState.NotSetUp ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
         AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
         AAction.Content = state.Action;
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }

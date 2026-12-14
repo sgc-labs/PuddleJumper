@@ -16,13 +16,13 @@ namespace PuddleJumper.App;
 internal static class SharingNotice
 {
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
-    internal const string What = "Puddle Jumper lets you help people in countries that block the open internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
+    internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
     /// <summary>Who sees the PC's address.</summary>
     internal const string Address = "People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
-    internal const string Data = "What the people send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is other people's data, and Puddle Jumper does not show it. Sites they visit see a Tor address, not yours.";
+    internal const string Data = "What the people send passes through this PC, encrypted, and goes only to the Tor Project's server. It is other people's data, and Puddle Jumper cannot read it. Sites they visit do not see your address.";
 
     /// <summary>What the About window says: both facts.</summary>
     internal const string Both = Address + " " + Data;
@@ -68,7 +68,7 @@ internal static class SafetyAnswers
     }
 
     /// <summary>The question about the law, after which About offers <see cref="LegalFaqButton"/>.</summary>
-    internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you. The Tor Project's site has a legal FAQ for people who run Tor relays, about the law in the United States. It is not legal advice.");
+    internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice.");
 
     /// <summary>The answers, top to bottom.</summary>
     internal static IReadOnlyList<Answer> All { get; } =
@@ -76,10 +76,10 @@ internal static class SafetyAnswers
         new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
         new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
         new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
-        new("Who can see my network address?", "The people you help, the Tor Project's servers, and two servers run by Google and BlackBerry. Your internet provider can see that this PC connects to them, but not what passes through."),
-        new("Which networks can I share on?", "Only a connection that is yours, and check your internet provider's terms first. Not a work, school or public network. If you use a VPN, pause sharing while it is connected, as the Tor Project asks."),
+        new("Who can see my network address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
+        new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks."),
         Legal,
-        new("What if I take this PC to work, school or abroad?", "Sharing starts again by itself after a restart, wherever this PC is. Before you use it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
+        new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
     ];
 
     /// <summary>The Tor Project's page the answer about the law points to.</summary>
@@ -137,14 +137,14 @@ internal static class SetupNotice
     /// The second line: what they can see, who else learns the address (the Tor Project's servers, and the two helper servers run by Google and BlackBerry), and that the person does not
     /// see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).
     /// </summary>
-    internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through, and Puddle Jumper does not show it to you.";
+    internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
     /// The third line: that nothing caps data or speed until the person sets a limit in Settings (the setup sends no monthly cap and no speed limit, <see cref="MainWindow.SetupArguments"/>; on Windows Home
     /// Settings offers no speed limit, so there is none), that it starts with Windows (the sharing service starts by itself after Windows starts), and that it can be paused or removed. How many people at once,
     /// a number a line on show read as a maximum the app imposes (#157), is said with the other choices it starts with in <see cref="Defaults"/>, behind "Exactly what is shared".
     /// </summary>
-    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause or remove it any time.";
+    internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
 
     /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;
@@ -191,15 +191,24 @@ internal static class SetupNotice
 
     /// <summary>
     /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue sgc-labs/Chappaai#253),
-    /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC.
+    /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC. The speed limit is left out on Windows Home, which cannot apply one (issue #93).
     /// </summary>
-    internal static string Defaults => DefaultsFor(BatteryPresence.Reported());
+    internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
-    /// <summary>The choices it starts with, with or without the one that needs a battery.</summary>
+    /// <summary>The choices it starts with, with or without the one that needs a battery and the one Windows Home cannot apply.</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    internal static string DefaultsFor(bool battery) => battery
-        ? $"It starts with {People} people at once, no monthly limit, no speed limit, and paused while this PC runs on battery. You can change all four in Settings."
-        : $"It starts with {People} people at once, no monthly limit and no speed limit. You can change all three in Settings.";
+    /// <param name="home">True on Windows Home.</param>
+    internal static string DefaultsFor(bool battery, bool home = false)
+    {
+        string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
+        if (battery)
+        {
+            return $"It starts with {People} people at once, {limits}, and paused while this PC runs on battery. You can change all {(home ? "three" : "four")} in Settings.";
+        }
+        return home
+            ? $"It starts with {People} people at once and no monthly limit. You can change both in Settings."
+            : $"It starts with {People} people at once, {limits.Replace(", ", " and ", StringComparison.Ordinal)}. You can change all three in Settings.";
+    }
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>
     internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Continue sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
@@ -224,7 +233,7 @@ internal static class SetupNotice
     /// </summary>
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [
-        new("Some of your internet connection.", "What the people you help send passes through this PC to the Tor Project's Snowflake server, and nowhere else. It is their data, and Puddle Jumper does not show it to you. Sites they visit see a Tor address, not yours."),
+        new("Some of your internet connection.", "What the people you help send passes through this PC, encrypted, and goes only to the Tor Project's server. It is their data, and Puddle Jumper cannot read it. Sites they visit do not see your address."),
         new("This PC's network address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
         new("Nothing else.", "None of your files, and nothing about you or what you do on this PC."),
     ];

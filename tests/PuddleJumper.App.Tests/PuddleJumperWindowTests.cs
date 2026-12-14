@@ -285,7 +285,7 @@ public sealed class PuddleJumperWindowTests
             DateTime day = new(2026, 12, 2, 10, 42, 37, DateTimeKind.Unspecified);
             DateTimeOffset local = new(day, TimeZoneInfo.Local.GetUtcOffset(day));
             w.Apply(Reading(), local);
-            Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
+            Assert.StartsWith("Checked ", w.AUpdated.Text, StringComparison.Ordinal);
             Assert.Matches(@"(10|22):42", w.AUpdated.Text);          // the minute, in a 12-hour or a 24-hour clock
             Assert.DoesNotMatch(@":\d\d:\d\d", w.AUpdated.Text);   // never "10:42:37"
             w.Close();
@@ -315,7 +315,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
         Assert.Contains("Your network does not limit who can connect", w.ADetails.Text, StringComparison.Ordinal);
-        Assert.StartsWith("Updated ", w.AUpdated.Text, StringComparison.Ordinal);
+        Assert.StartsWith("Checked ", w.AUpdated.Text, StringComparison.Ordinal);
         w.Close();
     });
 
@@ -456,7 +456,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(SummaryLevel.Problem, w.AHero.Level);   // nothing updates a hidden window
         w.Show();
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);
-        Assert.Equal("Updated " + Taken.AddMinutes(5).ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), w.AUpdated.Text);
+        Assert.Equal("Checked " + Taken.AddMinutes(5).ToLocalTime().ToString("t", System.Globalization.CultureInfo.CurrentCulture), w.AUpdated.Text);
         w.Close();
     });
 
@@ -856,7 +856,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
         Assert.Contains("Google", all, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", all, StringComparison.Ordinal);
-        Assert.Contains("passes through this PC to the Tor Project's Snowflake server, and nowhere else", all, StringComparison.Ordinal);
+        Assert.Contains("passes through this PC, encrypted, and goes only to the Tor Project's server", all, StringComparison.Ordinal);
         // it starts with Windows (DelayedStart) and how to stop it
         Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
         Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);

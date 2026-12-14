@@ -39,8 +39,8 @@ public sealed class PjSafetyAnswersTests
         Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print (PjVocabularyTests)
         Assert.DoesNotContain("proxy", all, StringComparison.OrdinalIgnoreCase);
         // the law: no answer of our own, and the page it points to described as what it is
-        Assert.StartsWith("Puddle Jumper cannot tell you.", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
-        Assert.Contains("for people who run Tor relays, about the law in the United States", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
+        Assert.StartsWith("Puddle Jumper cannot tell you", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
+        Assert.Contains("about United States law, for people who run parts of Tor", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
         Assert.EndsWith("It is not legal advice.", SafetyAnswers.Legal.Reply, StringComparison.Ordinal);
         Assert.StartsWith("https://community.torproject.org/", SafetyAnswers.LegalFaq, StringComparison.Ordinal);
         // the address: the same three as the small print, and the VPN request as the main window says it

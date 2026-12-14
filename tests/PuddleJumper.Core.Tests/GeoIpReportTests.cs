@@ -77,7 +77,7 @@ public sealed class GeoIpReportTests
         Assert.Equal(GeoIpState.UpdateAvailable, r.State);
         Assert.True(r.Fixable);
         Assert.Equal("Update the list of countries", r.ButtonText);
-        Assert.Equal("A newer list of countries is ready (Puddle Jumper's is from 13 Nov 2026).", r.Sentence);
+        Assert.Equal("A newer list of countries is ready (yours is from 13 Nov 2026).", r.Sentence);
         Assert.Equal(GeoIpState.UpdateAvailable, Of(Named, Made, Made, GeoIpTestLists.Pair(Made.AddDays(40)), now: Made.AddYears(2)).State);   // an update beats "old"
     }
 

@@ -183,7 +183,7 @@ public sealed class ScreenReaderTreeTests
         // headline and line (one statement), the two figures, Learn more, when, then what to do; the band's name and links come first
         Assert.Equal(["Settings", "About"], texts.Where(t => t is "Settings" or "About"));
         Assert.Equal("Pause sharing", texts[^1]);
-        Assert.StartsWith("Updated ", texts[^2], StringComparison.Ordinal);
+        Assert.StartsWith("Checked ", texts[^2], StringComparison.Ordinal);
         Assert.Contains("Helping 3 people", texts);
         Assert.Contains("8 connections today, 350 KB shared", texts);
         Assert.Contains(texts, t => t.StartsWith("44 connections this period", StringComparison.Ordinal));

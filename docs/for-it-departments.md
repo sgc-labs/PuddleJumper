@@ -6,7 +6,7 @@ Written for version 0.9.0. 0.9.0 is installed with a setup program built with Wi
 
 ## What it is, and is not
 
-Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer proxy in Snowflake, the Tor Project's volunteer network. While it is sharing, people in countries that block the open internet connect to the Tor network through that PC. It is not made or endorsed by the Tor Project.
+Puddle Jumper is a Windows app and a Windows service that make a PC a volunteer proxy in Snowflake, the Tor Project's volunteer network. While it is sharing, people in countries that censor the internet connect to the Tor network through that PC. It is not made or endorsed by the Tor Project.
 
 - It carries other people's internet traffic on the connection it is installed on. If your rules do not allow that, see "How to block it".
 - It is not a VPN, and does not send the PC's own traffic anywhere.

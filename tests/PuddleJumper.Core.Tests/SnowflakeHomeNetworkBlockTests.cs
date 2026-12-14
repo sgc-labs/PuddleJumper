@@ -158,7 +158,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     {
         FakePc pc = new();
         List<string> says = [.. new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: new FakeHomeNetworkBlocks()).Plan(Args()).Select(s => s.Say)];
-        Assert.Equal("Removing its home network block", says[^1]);
+        Assert.Equal("Removing your home network protection", says[^1]);
     }
 
     [Fact]
@@ -181,8 +181,8 @@ public sealed class SnowflakeHomeNetworkBlockTests
         Assert.True((await RemoveAsync(pc, blocks)).Done);
         Assert.Empty(blocks.Rules);
         Assert.Null(pc.ServiceState);
-        Assert.Contains("Removing its home network block", new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: blocks).Plan(Args()).Select(s => s.Say));
-        Assert.Equal(SupportStep.RemoveHomeNetworkBlock, SupportVocabulary.StepOf("Removing its home network block"));
+        Assert.Contains("Removing your home network protection", new SnowflakeRemove(pc, pc, pc, Root, Service, blocks: blocks).Plan(Args()).Select(s => s.Say));
+        Assert.Equal(SupportStep.RemoveHomeNetworkBlock, SupportVocabulary.StepOf("Removing your home network protection"));
     }
 
     [Fact]

@@ -254,7 +254,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(w.ASpreadNote, said);   // a screen reader is told what ticking it does
         }
         Assert.Equal("That is about 1 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
-        Assert.Contains("a day you use less does not add to the next", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // issue 12: what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
+        Assert.Contains("Unused data does not carry over", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // issue 12: what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
         w.AGB.Text = "100";   // the figure follows what is typed
         Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
         w.AGB.Text = "1x";    // half-way through typing: no figure, but what happens is still said
@@ -704,7 +704,7 @@ public sealed partial class SettingsWindowTests
         string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
         Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
         Assert.Contains("Anyone using it is moved to another volunteer", said, StringComparison.Ordinal);
-        Assert.Contains("it is removed for Chappa'ai too", said, StringComparison.Ordinal);   // one name, folder and marker
+        Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);   // another app's name means nothing to most people here
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
     });
@@ -829,7 +829,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README (#172)
-        Assert.Contains("Counts data sent and received, with the people helped and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
+        Assert.Contains("Counts data sent and received with the people you help and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
         Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (#32: what, not why)
         w.Close();
@@ -953,8 +953,8 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("carries on after a short pause", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
-        Assert.Contains("Paused sharing runs for up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
+        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
+        Assert.Contains("If paused, sharing runs up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();

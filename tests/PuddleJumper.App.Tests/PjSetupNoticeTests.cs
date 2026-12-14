@@ -19,11 +19,11 @@ public sealed class PjSetupNoticeTests
     private static readonly string[] Acted =
     [
         "This PC's network address. The people you help can see it", "Tor Project's servers", "Google", "BlackBerry",
-        "passes through this PC to the Tor Project's Snowflake server, and nowhere else", "does not show it to you",
+        "passes through this PC, encrypted, and goes only to the Tor Project's server", "cannot read it",
         "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
         "press Pause sharing", "press Remove Puddle Jumper",
-        "Sites they visit see a Tor address, not yours.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
+        "Sites they visit do not see your address.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
     ];
 
     /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
@@ -118,11 +118,11 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("Google", shown, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", shown, StringComparison.Ordinal);
         Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
-        Assert.Contains("Puddle Jumper does not show it to you", shown, StringComparison.Ordinal);   // and that the person does not see it: the code's own claim
+        Assert.Contains("Puddle Jumper cannot read it", shown, StringComparison.Ordinal);   // and that the person cannot read it: it is encrypted to the server
         Assert.Contains("There is no data or speed limit unless you set one in Settings.", shown, StringComparison.Ordinal);   // that nothing caps data or speed until the person sets a limit
         Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum (#157)
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
-        Assert.Contains("Pause or remove it any time.", shown, StringComparison.Ordinal);
+        Assert.Contains("Pause it any time; remove it in Settings.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
         Assert.Contains($"{SetupNotice.People} people at once", SetupNotice.Defaults, StringComparison.Ordinal);   // the same number the setup sends, said in both places
         Dictionary<string, System.Text.Json.JsonElement> sent = MainWindow.SetupArguments("S-1-5-21-1-2-3-1001");
@@ -131,7 +131,7 @@ public sealed class PjSetupNoticeTests
         Assert.DoesNotContain(sent.Keys, key => key.Contains("rate", StringComparison.OrdinalIgnoreCase) || key.Contains("speed", StringComparison.OrdinalIgnoreCase));   // and no speed limit
         // each of the lines is a short form of a sentence in the account, so none says anything the account does not
         Assert.Contains("network address", SharingNotice.Address, StringComparison.Ordinal);
-        Assert.Contains("Puddle Jumper does not show it.", SharingNotice.Data, StringComparison.Ordinal);
+        Assert.Contains("Puddle Jumper cannot read it.", SharingNotice.Data, StringComparison.Ordinal);
         Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Pause sharing", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Remove Puddle Jumper", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
@@ -449,6 +449,14 @@ public sealed class PjSetupNoticeTests
         Assert.Equal(SetupNotice.Spoken, heading.GetName());
         w.Close();
     });
+
+    [Fact]
+    public void WindowsHomeIsPromisedNoSpeedLimitSettingAndTheCountMatches()
+    {
+        Assert.Contains("no monthly limit, and paused while this PC runs on battery. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
+        Assert.Contains("people at once and no monthly limit. You can change both in Settings.", SetupNotice.DefaultsFor(battery: false, home: true), StringComparison.Ordinal);
+        Assert.DoesNotContain("speed", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
+    }
 
     // ---- issue 253: the account leaves out the battery on a PC that has none
 
