@@ -16,7 +16,7 @@
     <ApplicationIcon>..\..\assets\logo-pj\PuddleJumper.ico</ApplicationIcon>
     <ApplicationManifest>$(SgcRoot)src\app.manifest</ApplicationManifest>
     <StartupHookSupport>false</StartupHookSupport>
-    <!-- WiX v7's packages refuse to build until the Open Source Maintenance Fee EULA is accepted: the Product Owner accepted it on 9 Dec 2026 (sgc-shared's
+    <!-- WiX v7's packages refuse to build until the Open Source Maintenance Fee EULA is accepted: it was accepted on 9 Dec 2026 (sgc-shared's
          src/Sgc.Setup/Sgc.Setup.csproj says more) -->
     <AcceptEula>wix7</AcceptEula>
   </PropertyGroup>

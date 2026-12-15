@@ -208,7 +208,7 @@ public static class WixTool
 
     /// <summary>
     /// <c>wix burn extract</c>: the setup window and Burn's manifest into <see cref="ReleaseInspector.ReadBackWindowFolder"/>, the MSI into
-    /// <see cref="ReleaseInspector.ReadBackPackageFolder"/>. WiX v7 asks for its licence to be accepted on every run (the owner accepted it, 9 Dec 2026).
+    /// <see cref="ReleaseInspector.ReadBackPackageFolder"/>. WiX v7 asks for its licence to be accepted on every run (accepted 9 Dec 2026).
     /// </summary>
     public static IReadOnlyList<string> ReadBackArguments(string setup, string into) =>
         ["burn", "extract", setup, "-o", into, "-oba", Path.Combine(into, ReleaseInspector.ReadBackWindowFolder), "-acceptEula", "wix7"];

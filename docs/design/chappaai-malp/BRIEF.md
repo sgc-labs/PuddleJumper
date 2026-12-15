@@ -5,7 +5,7 @@ Round 3 of sgc-labs/Chappaai#162, 4 Dec 2026. Rounds 1 and 2 drew small desktop 
 ## Fixed before drawing (decided in sgc-labs/Chappaai#162, not re-opened)
 
 - Chappa'ai's window shows: the relay's state and people connected; in and out speed with the relay's traffic graph (on by default, can be turned off in Settings; then the window shrinks to a compact card toward its anchored corner, with no empty gap); data used this month; the one-line health.
-- MALP's window shows: down and up speed with the graph; connection quality; allowance used; today's total. The owner chose the three-column row **Today, Quality, Allowance** (round 2, option B). Every MALP option keeps that row; only its form changes.
+- MALP's window shows: down and up speed with the graph; connection quality; allowance used; today's total. It has the three-column row **Today, Quality, Allowance** (round 2, option B). Every MALP option keeps that row; only its form changes.
 - Everything else lives in the hover card, the menu, Settings or History.
 - Theme is Match Windows, Light or Dark only (sgc-labs/Chappaai#160). Windows' high contrast is followed with system colours.
 - Uninstall is in no menu.

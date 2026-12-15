@@ -96,7 +96,7 @@ Take them from a build, with no personal paths, names or addresses on screen (th
 | Channel | State |
 |---|---|
 | GitHub Releases | First, as a pre-release, once the checklist is done (the repository is public since 5 Dec 2026) |
-| winget and any other package index | Only after the release is signed (sgc-labs/Chappaai#98) and the owner approves; each has its own rules to read at the time |
+| winget and any other package index | Only after the release is signed (sgc-labs/Chappaai#98); each has its own rules to read at the time |
 | Microsoft Store | Not planned (sgc-labs/Chappaai#143) |
 
 ---

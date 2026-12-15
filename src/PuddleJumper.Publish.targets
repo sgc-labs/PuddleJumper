@@ -98,7 +98,7 @@
     <Error Condition="'$(_PjHaveExe)' == 'true' And !Exists('$(PjSnowflakeLicence)')" Code="PJ0008"
            Text="The proxy library's licence is not there: $(PjSnowflakeLicence)." />
 
-    <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS (the owner approves a pair by putting it there) -->
+    <!-- Tor's country lists: both or neither, and exactly the pair named in assets\geoip\SHA256SUMS (a pair is chosen by putting it there) -->
     <PropertyGroup>
       <_PjHaveGeoIp4>false</_PjHaveGeoIp4>
       <_PjHaveGeoIp4 Condition="Exists('$(PjGeoIpFolder)geoip')">true</_PjHaveGeoIp4>

@@ -5,7 +5,7 @@ Paused until the Puddle Jumper 0.9.0 pre-release is out. Nothing is pushed or me
 ## Done
 
 - **Plans:** `docs/plan-chappaai-exe.md` and `docs/plan-malp-exe.md`, from an inventory of `Chappaai.ps1`, the `tools` scripts and `src` (242 features). Each was checked against the code by a second Opus agent in four rounds; round 4's corrections were applied but not checked again.
-- **Owner's answers** (4 Dec 2026), recorded in section 8 of the Chappa'ai plan:
+- **Decided** (4 Dec 2026), recorded in section 8 of the Chappa'ai plan:
   1. Chappa'ai's .exe ships before MALP. The release order can change for a good reason.
   2. Pause, and the metered pause, are left out of the first .exe. The person's account never gets tor's control cookie.
   3. The helper uses the sgc-labs/Chappaai#183 native launcher, not a service.

@@ -1,6 +1,6 @@
 # Country lists that ship with Puddle Jumper (sgc-labs/Chappaai#178)
 
-Decided with the owner: the two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Counting which countries people connect from." once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
+The two lists (`geoip`, `geoip6`) **ship inside the install**. They are not downloaded at setup, and nothing in the elevated helper touches the network. **The pair is in the repository** (`assets\geoip`, from the Tor Expert Bundle 16.0.3, 2 Dec 2026; the record is below), so a build now carries it and the Settings window can say "Counting which countries people connect from." once a proxy has it. This page is how the pair got there, how to change it, and what the code does with it.
 
 ## How it fits together
 - `assets\geoip\` holds exactly four files, written together by `tools\GeoIpExtract` (a small C# console project in `Chappaai.sln`, never shipped):

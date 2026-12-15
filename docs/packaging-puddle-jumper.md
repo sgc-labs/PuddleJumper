@@ -80,7 +80,7 @@ Nothing is downloaded by the publish. It needs the runtime pack for `win-x64` in
 
 ## The installer (a WiX setup program, per machine; #109)
 
-From 0.9.0 a release is one file, `PuddleJumperSetup-<version>.exe`, built with the WiX Toolset 7.0.1 (`WixToolset.Sdk`, MS-RL; its builder's licence, the OSMF EULA, was accepted by the owner on 9 Dec 2026 and costs nothing below US$10,000 a year of revenue). It replaces the Velopack MSI of the 0.8.0 beta and the test builds, which `docs\decisions.md` explains. Nothing of Velopack is left: no library in the app, no `vpk` tool, no `Update.exe` or launcher in the install.
+From 0.9.0 a release is one file, `PuddleJumperSetup-<version>.exe`, built with the WiX Toolset 7.0.1 (`WixToolset.Sdk`, MS-RL; its builder's licence, the OSMF EULA, was accepted on 9 Dec 2026 and costs nothing below US$10,000 a year of revenue). It replaces the Velopack MSI of the 0.8.0 beta and the test builds, which `docs\decisions.md` explains. Nothing of Velopack is left: no library in the app, no `vpk` tool, no `Update.exe` or launcher in the install.
 
 ### What it is made of
 
