@@ -14,7 +14,8 @@ Tor Project's volunteer network: people in countries that censor the internet ca
 
 > Status: pre-release, for testing. The newest version is on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases).
 
-Puddle Jumper is not made, endorsed or supported by the Tor Project.
+Puddle Jumper is not made, endorsed or supported by the Tor Project, and is not affiliated with it. Tor is a
+trademark of [The Tor Project](https://www.torproject.org/), Inc.
 
 ## Download
 
@@ -37,6 +38,23 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
 - **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It stops while the PC sleeps. The sharing program runs with few rights on
   your PC.
 - **One button to remove it**, with everything it set up.
+
+## What runs on your PC
+
+Installing Puddle Jumper starts no sharing. When you press **Set up** and say yes to Windows, it adds:
+
+- The sharing program, `sgc-snowflake.exe`, as a Windows service. It starts with Windows, even when nobody is signed in,
+  and runs as the Windows Local Service account, with few rights.
+- A Windows Firewall rule for that program. It only blocks: it keeps the people you help off your home network.
+- If you choose a speed limit (not on Windows Home), a Windows setting that holds that program to it.
+
+Puddle Jumper itself shows an icon by the clock, and opens when you sign in unless you turn that off.
+
+The sharing program keeps totals and short logs on your PC (**Keep logs** in Settings turns the logs off). It has a status
+page with counts and no addresses, which programs on your PC can read and nothing outside it can.
+[PRIVACY.md](PRIVACY.md) lists what is kept, and [Network](docs/for-it-departments.md#network) lists every server and port.
+The sharing program is the Tor Project's Snowflake library, unchanged, run as a Windows service:
+[what differs from their command-line program](snowflake/host/UPSTREAM.txt).
 
 ## What it shares, and with whom
 
@@ -74,8 +92,17 @@ git clone --recurse-submodules https://github.com/sgc-labs/PuddleJumper.git
 dotnet build PuddleJumper.sln -c Release -warnaserror
 ```
 
-In a clone you already have, run `git submodule update --init` first. The sharing program is in `snowflake` and is built
-separately with Go: see [docs/release-puddle-jumper.md](docs/release-puddle-jumper.md).
+In a clone you already have, run `git submodule update --init` first.
+
+The sharing program is in `snowflake` and is built separately with Go. In a folder with a short path, run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 -Check
+```
+
+It downloads the Go version it names, tests, builds the program twice, and stops unless both match `snowflake\SHA256SUMS`.
+To check a release, check out its tag first: the hash of your `sgc-snowflake.exe` is then the one in the release's
+`SHA256SUMS.txt`.
 
 Package versions are locked: each project's `packages.lock.json` lists every package it uses, with its hash, and the build on
 GitHub stops when a restore would take anything else. After changing a package or the SDK version in `global.json`, here or in the shared library,
