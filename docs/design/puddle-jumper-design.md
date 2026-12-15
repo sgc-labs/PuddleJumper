@@ -149,6 +149,7 @@ Every pairing the design uses is listed in `BrandContrast.Pairings` and checked 
 | `Problem` #C23030 / #FF7B7B | `Window` #F3F5F8 / #14171B | not working shape on the window | 5.11 | 7.17 | 3 |
 | `Problem` #C23030 / #FF7B7B | `Card` #FFFFFF / #1D2127 | not working shape on a card | 5.59 | 6.44 | 3 |
 | `KnobOn` #FFFFFF / #0A1220 | `Accent` #1B66C9 / #4C9AF2 | switch knob when on | 5.54 | 6.44 | 3 |
+| `KnobOn` #FFFFFF / #0A1220 | `TextDisabled` #7C8591 / #79818B | switch knob when on and greyed out, on its grey track | 3.74 | 4.75 | 3 |
 | `KnobOff` #5A6472 / #C5CCD5 | `Well` #E9EDF2 / #0F1215 | switch knob when off, in a sunken area | 5.10 | 11.61 | 3 |
 | `KnobOff` #5A6472 / #C5CCD5 | `Card` #FFFFFF / #1D2127 | switch knob when off, on a card | 6.00 | 9.99 | 3 |
 | `Blue` #338CED / #338CED | `Header` #1E2227 / #1E2227 | the hairline's blue end on the header | 4.66 | 4.66 | 3 |
