@@ -201,7 +201,8 @@ public sealed class PjQuotedSentencesTests
             yield return q.Copy.Line;
             yield return q.Copy.More;
         }
-        foreach (string p in SetupNotice.LinesFor(true).Concat(SetupNotice.ParagraphsFor(true)).Concat(SetupNotice.ParagraphsFor(false))) { yield return p; }
+        foreach (string p in SetupNotice.LinesFor(true).Concat(SetupNotice.ParagraphsFor(true)).Concat(SetupNotice.ParagraphsFor(false))
+            .Concat(SetupNotice.LinesFor(true, home: true)).Concat(SetupNotice.ParagraphsFor(true, home: true)).Concat(SetupNotice.ParagraphsFor(false, home: true))) { yield return p; }
         foreach (ElevatedWhy why in ElevatedReasons.All) { yield return ElevatedReasons.Say(why); }
         foreach (SupportStep step in Enum.GetValues<SupportStep>()) { yield return SupportVocabulary.SentenceOf(step); }   // the progress window's sentences
         foreach (SupportError e in Enum.GetValues<SupportError>()) { yield return RecordWords(e); }

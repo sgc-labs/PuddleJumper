@@ -141,10 +141,13 @@ internal static class SetupNotice
 
     /// <summary>
     /// The third line: that nothing caps data or speed until the person sets a limit in Settings (the setup sends no monthly cap and no speed limit, <see cref="MainWindow.SetupArguments"/>; on Windows Home
-    /// Settings offers no speed limit, so there is none), that it starts with Windows (the sharing service starts by itself after Windows starts), and that it can be paused or removed. How many people at once,
+    /// Settings offers no speed limit, so the line there is <see cref="LineLimitsHome"/>, issue #93), that it starts with Windows (the sharing service starts by itself after Windows starts), and that it can be paused or removed. How many people at once,
     /// a number a line on show read as a maximum the app imposes (#157), is said with the other choices it starts with in <see cref="Defaults"/>, behind "Exactly what is shared".
     /// </summary>
     internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
+
+    /// <summary><see cref="LineLimits"/> on Windows Home, which cannot apply a speed limit, so none is spoken of (issue #93).</summary>
+    internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
 
     /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;
@@ -156,13 +159,16 @@ internal static class SetupNotice
     internal const string LineTravels = "Going to work, school or abroad? Remove sharing first.";
 
     /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
-    internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported());
+    internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
     /// <summary>The lines on show for a PC with or without a battery: only one with a battery is likely to be carried somewhere else.</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    internal static IReadOnlyList<string> LinesFor(bool battery) => battery
-        ? [LineWho, LineSees, LineLimits, LineTravels, LineNext]
-        : [LineWho, LineSees, LineLimits, LineNext];
+    /// <param name="home">True on Windows Home.</param>
+    internal static IReadOnlyList<string> LinesFor(bool battery, bool home = false)
+    {
+        string limits = home ? LineLimitsHome : LineLimits;
+        return battery ? [LineWho, LineSees, limits, LineTravels, LineNext] : [LineWho, LineSees, limits, LineNext];
+    }
 
     /// <summary>
     /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #15): the window has no
@@ -239,9 +245,10 @@ internal static class SetupNotice
     ];
 
     /// <summary>The paragraphs, top to bottom.</summary>
-    internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported());
+    internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
     /// <summary>The paragraphs for a PC with or without a battery: the three lines of what is shared, then what Puddle Jumper is, the choices it starts with and that it starts with Windows. What comes next is the notice's own last line (<see cref="LineNext"/>), on show above, so it is not said twice (#119).</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    internal static IReadOnlyList<string> ParagraphsFor(bool battery) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery), StartsWithWindows];
+    /// <param name="home">True on Windows Home.</param>
+    internal static IReadOnlyList<string> ParagraphsFor(bool battery, bool home = false) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery, home), StartsWithWindows];
 }

@@ -458,6 +458,31 @@ public sealed class PjSetupNoticeTests
         Assert.DoesNotContain("speed", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(true, "no monthly limit, and paused while this PC runs on battery. You can change all three in Settings.")]
+    [InlineData(false, "people at once and no monthly limit. You can change both in Settings.")]
+    public void TheNoticeOnWindowsHomeSpeaksOfNoSpeedLimit(bool battery, string ending) => Sta.Run(() =>
+    {
+        Func<bool>? before = RealPc.TestHomeEdition;
+        RealPc.TestHomeEdition = () => true;
+        try
+        {
+            using (BatteryPresence.Force(battery))
+            {
+                SetupNoticeWindow w = new();
+                Assert.Contains(ending, Disclosure(w), StringComparison.Ordinal);
+                Assert.Contains(SetupNotice.LineLimitsHome, OnShow(w), StringComparison.Ordinal);
+                string heard = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.AHeading).GetName();
+                Assert.DoesNotContain("speed", OnShow(w) + Disclosure(w) + heard, StringComparison.OrdinalIgnoreCase);
+                w.Close();
+            }
+        }
+        finally
+        {
+            RealPc.TestHomeEdition = before;
+        }
+    });
+
     // ---- issue 253: the account leaves out the battery on a PC that has none
 
     [Fact]

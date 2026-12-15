@@ -57,6 +57,18 @@ public sealed class DialogWindowPictureTests
         SetupNoticeWindow open = new();
         open.AExact.IsExpanded = true;
         Draw(open, mode, "real-setup-notice-open");
+        Func<bool>? edition = RealPc.TestHomeEdition;   // Windows Home, which has no speed limit to speak of (issue #93)
+        RealPc.TestHomeEdition = () => true;
+        try
+        {
+            SetupNoticeWindow home = new();
+            home.AExact.IsExpanded = true;
+            Draw(home, mode, "real-setup-notice-home-open");
+        }
+        finally
+        {
+            RealPc.TestHomeEdition = edition;
+        }
     });
 
     [Theory]

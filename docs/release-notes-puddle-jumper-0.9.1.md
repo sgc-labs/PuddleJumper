@@ -20,7 +20,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** a wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
+- **Fixes:** a wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
 
 ### Privacy: what it contacts
 
@@ -97,6 +97,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 | A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |
 | A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `git diff puddle-jumper-v0.9.0 -- snowflake/host`: the settings keys (`config.go`) and `Totals` are as they were, so 0.9.0's program and the new one read each other's files |
 | Windows' Startup apps | `SignInStart.Refused` (#204) |
+| The notice on Windows Home | `SetupNotice.LinesFor` and `ParagraphsFor` (#93) |
 | A leftover speed limit | `SnowflakeSetup` and the removal's check before it starts (#189, #190) |
 | Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 4, and was 3) |
 | Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |
