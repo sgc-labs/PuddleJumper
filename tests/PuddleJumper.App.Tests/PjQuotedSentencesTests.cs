@@ -118,6 +118,7 @@ public sealed class PjQuotedSentencesTests
         },
         ["docs/release-notes-puddle-jumper-0.9.0.md"] = new(StringComparer.Ordinal)
         {
+            ["Start when I sign in"] = "0.9.0's name for the sign-in switch in Settings, since renamed to match setup's tick box",
             ["SGC Labs Snowflake proxy"] = "a name Windows shows",
             ["Tor Snowflake, run by Puddle Jumper"] = "a name Windows shows (the sharing program's file description, snowflake/verinfo/main.go)",
             ["Puddle Jumper needs the latest Windows updates"] = "the setup window's words, not the app's (SetupWording.WindowsUpdatesMore, checked below)",
@@ -141,7 +142,7 @@ public sealed class PjQuotedSentencesTests
             ["Stargate"] = "a word that is never used",
             ["Windows protected your PC"] = "SmartScreen",
             ["unknown publisher"] = "what Windows' own permission question says about an unsigned program",
-            ["Start when I sign in to Windows"] = "0.8.0's tray menu entry, which 0.9.0 moved into Settings as Start when I sign in (#95)",
+            ["Start when I sign in to Windows"] = "0.8.0's tray menu entry, which 0.9.0 moved into Settings (#95)",
             ["standalone (not browser-based)"] = "the Tor Project's README",
             ["i"] = "the small button of a setting",
             ["Sent and received count together."] = "0.8.0's note on the monthly data limit, which 0.9.0 changed when the Tor side of the relay began to count",
@@ -385,7 +386,7 @@ public sealed class PjQuotedSentencesTests
     [InlineData("Not running")]
     [InlineData("Sharing is not set up yet.")]
     [InlineData("Nothing is wrong, and nothing needs changing.")]
-    [InlineData("Start when I sign in")]
+    [InlineData("Open Puddle Jumper when I sign in")]
     [InlineData("Remove Puddle Jumper...")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC, such as Downloads.")]
     [InlineData("This copy of the app is running from a folder that is not safe for making changes to your PC")]

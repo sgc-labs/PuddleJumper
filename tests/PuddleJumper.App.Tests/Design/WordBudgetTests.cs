@@ -287,11 +287,11 @@ public sealed class WordBudgetTests
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window was 60, which the usual state was
     // under until the switch Check for new versions (#111) added its 4 words (63); the states that put a line on show are over it only by that line, and the worst of them together is 114 (97 until the installed
-    // copy's line under Start when I sign in, #89, 103 until the line under Delete logs, and 110 until #111).
+    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, and 112 until the sign-in switch took setup's name).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 63, "current", true },
-        { "usual, installed copy", true, false, false, 78, "current", true },
+        { "usual, installed copy", true, false, false, 80, "current", true },
         { "usual, no battery", false, false, false, 60, "current", false },
         { "speed unreadable", false, false, true, 73, "current", true },
         { "spread ticked", false, true, false, 79, "current", true },
@@ -299,8 +299,8 @@ public sealed class WordBudgetTests
         { "country button", false, false, false, 69, "missing", true },
         { "countries could not be checked", false, false, false, 71, "none", true },
         { "list of countries old", false, false, false, 72, "old", true },
-        { "everything at once", true, true, false, 109, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 112, "none", true },
+        { "everything at once", true, true, false, 111, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 114, "none", true },
     };
 
     [Theory]

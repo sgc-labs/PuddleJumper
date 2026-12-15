@@ -753,13 +753,13 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
-    internal const string OnlySignInChanged = "Only Start when I sign in was saved.";
+    internal const string OnlySignInChanged = "Only the sign-in choice was saved.";
 
     /// <summary>Said in the rare case that a save did not go through and Windows would not put the choice to check for new versions back either (#111).</summary>
     internal const string OnlyReleasesChanged = "Only Check for new versions was saved.";
 
     /// <summary>Said in the rare case that a save did not go through and Windows would put neither of the person's own choices back.</summary>
-    internal const string OnlyBothChanged = "Only Start when I sign in and Check for new versions were saved.";
+    internal const string OnlyBothChanged = "Only the sign-in and new-version choices were saved.";
 
     /// <summary>What to say when the person's own choices named stayed as saved, or null for neither.</summary>
     internal static string? OnlyOwnChoicesChanged(bool signIn, bool releases) => (signIn, releases) switch

@@ -157,7 +157,7 @@
                 <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid Margin="20,4">
-                            <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Start when I sign in" VerticalAlignment="Center"
+                            <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="Opens the app in the tray. Sharing starts with Windows either way." />
                         </Grid>
                         <!-- on show, not only in the help text (rule 8): the switch is only about the app in the tray; sharing starts with Windows either way -->
@@ -194,7 +194,7 @@
                         </DockPanel>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- The app's one request to the internet (issue 111): on unless turned off, kept for the person, saved without permission, as "Start when I sign in" is. -->
+                        <!-- The app's one request to the internet (issue 111): on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in" is. -->
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />

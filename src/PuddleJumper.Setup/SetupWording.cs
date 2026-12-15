@@ -56,7 +56,7 @@ internal static class SetupWording
     };
 
     /// <summary>
-    /// Settings' "Start when I sign in" (#95), on unless turned off. The app writes it itself (the Run entry names the installed program), and once turned off, setting
+    /// Settings' "Open Puddle Jumper when I sign in" (#95), on unless turned off. The app writes it itself (the Run entry names the installed program), and once turned off, setting
     /// sharing up leaves it off (#158).
     /// </summary>
     internal static SetupChoice StartAtSignIn { get; } = new()
@@ -68,7 +68,7 @@ internal static class SetupWording
         Value = "StartAtSignIn",
         OnArguments = "--start-at-sign-in=on",
         OffArguments = "--start-at-sign-in=off",
-        NotSaved = "Set Start when I sign in in Settings.",
+        NotSaved = "In Settings, choose whether it opens at sign-in.",
     };
 
     /// <summary>A shortcut on the desktop, not ticked. The MSI makes it, keeps it over an update or a repair and removes it with the app (installer\Package.wxs).</summary>

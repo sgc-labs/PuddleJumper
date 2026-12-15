@@ -72,7 +72,7 @@ Two screens at different scaling (for example 100% and 150%), the second smaller
 
 ## 6. A delayed-start boot
 
-Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Start when I sign in" on (Set up turned it on, #158); restart, sign in, and note the time.
+Sharing is set up, and its service starts automatically after a delay (start type 2 with the delayed flag, set at setup: `SnowflakeSetup.cs`). On an English Windows `sc qc SgcSnowflake` says `AUTO_START (DELAYED)`; the label is translated on a Windows in another language. Settings shows "Open Puddle Jumper when I sign in" on (Set up turned it on, #158); restart, sign in, and note the time.
 
 | Time after Puddle Jumper started | Expected (tray) | Expected (window opened by hand, if you do) | Where from | Result |
 |---|---|---|---|---|

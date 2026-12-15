@@ -188,10 +188,11 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(PuddleJumper.Core.SnowflakeOperations.StartEntryName, signIn.RunValue);   // and that entry is how setup knows it did
 
         // where to set each when setup could not: Settings, under the name it has there
-        foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Start when I sign in") })
+        Assert.Equal("Set Check for new versions in Settings.", versions.NotSaved);
+        Assert.Equal("In Settings, choose whether it opens at sign-in.", signIn.NotSaved);   // the name with "Set" and "in Settings" is over eight words
+        foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in") })
         {
             Assert.Contains("Content=\"" + inSettings + "\"", settings, StringComparison.Ordinal);
-            Assert.Contains(inSettings + " in Settings", choice.NotSaved, StringComparison.Ordinal);
             Assert.True(choice.Line.Split(' ').Length <= 8, choice.Line);
         }
 

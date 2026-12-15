@@ -7,7 +7,7 @@ using Sgc.Core;
 
 namespace PuddleJumper.App;
 
-/// <summary>Settings' "Start when I sign in" (#95): the person's own Run entry, which needs no permission. Only the installed copy offers it (#68).</summary>
+/// <summary>Settings' "Open Puddle Jumper when I sign in" (#95): the person's own Run entry, which needs no permission. Only the installed copy offers it (#68).</summary>
 internal static class SignInStart
 {
     /// <summary>
