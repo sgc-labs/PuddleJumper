@@ -37,7 +37,11 @@ public partial class App : Application, IDisposable
         _look = BrandTheme.FollowWhile(Resources);   // the family's look in Windows' light, dark or high contrast colours, and again whenever Windows changes them
         // Under Windows' Administrator protection an administrator's everyday token can look like a standard account's: Set up is then still offered, and says
         // itself that it cannot run there, rather than telling an administrator to sign in as one (#201).
-        ProxyStatus proxy = new() { AccountCanSetUp = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn() };
+        ProxyStatus proxy = new()
+        {
+            AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn(),
+            MayControl = () => SnowflakeServiceControl.MayControl(),
+        };
         ReleaseNews news = new();   // a newer version, found by the timed check or About's button (#111)
         string exe = Environment.ProcessPath ?? string.Empty;
         StartWithWindows startup = new(SnowflakeOperations.StartEntryName);   // the name the removal by the installer takes away (sgc-labs/Chappaai#310)

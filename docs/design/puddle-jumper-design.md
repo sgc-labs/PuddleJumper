@@ -264,6 +264,7 @@ The main window's rows are counted on the real window, with real readings (the p
 | Main, warning, nobody can reach it | 36 | 36 | Learn more (55 words) |
 | Main, problem | 37 | 37 | Learn more (19 words) |
 | Settings, usual | 63 | 63 (80 for the installed copy, which has a second removal button and Open Puddle Jumper when I sign in with its line) | an info glyph beside each of seven settings (about 220 words, the speed and logs notes being the longest) |
+| Settings, standard account (sgc-labs/PuddleJumper#206) | 55 | 55 (69 for the installed copy): the usual words, the line under the title, and no Remove section | the same |
 | Settings, speed could not be read | 73 | 73 | the same |
 | Settings, spread ticked | 79 | 79 | the same |
 | Settings, speed limit on | 69 | 69 | the same |
@@ -395,6 +396,17 @@ At the biggest text size the emblem grows with the text but never past one and a
 
 Moved behind Learn more from the main window as it is today: the sentence under the headline that explains the state, the second paragraph of what to do, and the two-line totals text. Moved out of the window entirely: the sharing program's version ("Proxy version 1" meant nothing to a person and sat under the wrong name, sgc-labs/Chappaai#220; About shows the app's own version).
 
+**A standard account is offered nothing Windows would only refuse it** (sgc-labs/PuddleJumper#206). It is the same account as in the row above; an administrator, elevated or not, sees everything as written. Where a button needs an administrator there is none, and the line says who can do it:
+
+| State | Line | Under Learn more |
+|---|---|---|
+| Switched off | An administrator can switch sharing on. | nothing |
+| Snowflake is gone, a copy is here | An administrator has to put it back. | An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history). |
+| Snowflake and its copy are gone | unchanged, with Get the update: installing needs no button of ours | it ends "After installing, an administrator has to put Snowflake back." |
+| An update is ready, cut short, or Snowflake was changed | An administrator has to update (repair, replace) Snowflake. | the card has no button |
+
+Start, Pause and Continue are another matter: setup gives Windows' right to them to the account that set sharing up, and Windows is asked whether this account holds it (`SnowflakeServiceControl.MayControl`, only when one of those buttons would be offered; an answer it cannot give leaves the button). Without the right there is no button, and no line or Learn more asks for one: where the line named the press it is "Use the Windows account that set up sharing." ("Wait a minute." while sharing is not ready yet). The tray menu follows the window, so it offers none of these either.
+
 ### 11.2 Settings
 
 ```
@@ -445,6 +457,8 @@ Exact copy on show: Settings (title); Limits; Limit people at once, people; Limi
 
 The footer says Close, not Cancel (#46): a person who opened Settings to look, or to press a removal button, has nothing to cancel. Close leaves without saving. When Save would change something (#69), closing it with Close, Esc, the title bar's X or Alt+F4 first asks "Close without saving?", says under it that what was changed in Settings is not saved, and offers the buttons "Close without saving" and "Go back" (Go back leaves the window as it was, changes and all). The question follows what Save would do, not what is typed: a change typed back to what it was, a limit switched on, edited and off again, or the same number written another way (`010` for `10`) saves nothing and asks nothing, while a number typed in wrong still asks (Save would refuse it). The window closing itself, after a save or a removal or with the app, asks nothing. `SettingsCloseTests` holds each of these.
 
+"Month starts on day" is drawn in the disabled colour whenever its box cannot be used, for every account.
+
 Lines on show only while they apply (rule 6 in section 10), each in the row it is about:
 
 | Line | When |
@@ -475,6 +489,8 @@ Behind the glyphs (all closed):
 The same sentences as help text (for a screen reader) stay on the controls; the removal buttons' help text keeps "Asks you to confirm … Windows asks your permission first". Problems (a number out of range, a failed save) appear in the existing read-only error box above the footer, with a live setting, not in a dialog. A permission that was not given says "Windows did not get your permission, so nothing was changed." (it is said when the helper did not start, which is also what happens when Windows refused). It goes at the next press, and also at the first edit of any box or switch in the window made at least three seconds after it was said (`SettingsWindow.PermissionSentenceHold`: it is announced when it is said, and a line that is gone before a screen reader fetches it is heard as nothing); an edit made inside those three seconds does not leave it up for good: it goes when they are over, if it is still what is shown (a one-shot timer, stopped when anything else is said or the window closes), because it is about the form as it was when Windows was asked (sgc-labs/Chappaai#260). An edit does not clear any other line.
 
 Delete logs asks first and says what is deleted and that the totals are not. When other things in the window were changed, the question also says "Your other changes in this window are saved with it", because they are. Turning Keep logs off is not "another change": it is why the button is there, so a person who has only done that is not told so. A test presses the button after turning logs off in a window that started with them on.
+
+**A standard account** (#206) has a line under the title, "Only an administrator can change or remove sharing." The limits, Pause on battery and Keep logs show what is set and cannot be changed: the switches, the boxes and their names are drawn in the disabled colours (the units beside the boxes keep their grey). The note behind Keep logs ends before its sentence about Delete logs. Delete logs, the button for the list of countries and the whole Remove section are not there, and the card for Snowflake to update says "An administrator has to update (repair, replace) Snowflake." with no button. Open Puddle Jumper when I sign in and Check for new versions are the person's own, so they are changed and saved as anyone's are, and Save never asks Windows for anything. The keyboard starts on the first of those two.
 
 **Pause on battery is shown only when Windows reports a battery** (sgc-labs/Chappaai#253): `GetSystemPowerStatus` says "no system battery" for a desktop PC, and the choice is then hidden, together with its divider, so a desktop is not asked about something that cannot happen. Anything else, and every failure or "unknown" answer, shows it (nothing is hidden on a guess; a UPS that Windows reports as a battery counts as one, and pausing on it is right). Hiding it never changes what is saved: the setting stays as it is, a drive moved to a laptop still pauses on battery, and saving from a desktop leaves it alone. It is read each time the window opens, so a PC that gains or loses a battery follows. The setup notice's account of what it starts with leaves "paused while this PC runs on battery" out, and says "change all three", on a PC that has no battery, and says it as before otherwise (`Wording.DefaultsFor`); the release notes say the choice is shown only on a PC that has a battery. The tests run both with a battery and without one.
 

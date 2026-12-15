@@ -422,7 +422,7 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void AStandardAccountIsNotOfferedSetUp() => Sta.Run(() =>
     {
-        var w = new PjWindow(new ProxyStatus { AccountCanSetUp = false });
+        var w = new PjWindow(new ProxyStatus { AccountCanApprove = false });
         w.NoteNotInstalled();
         w.Apply(null, Taken);
         Assert.Equal("Not set up yet", w.AHero.Headline);

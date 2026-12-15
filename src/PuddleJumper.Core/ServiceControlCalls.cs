@@ -52,6 +52,20 @@ internal static class ServiceControlCalls
         return accepted ? 0 : Marshal.GetLastPInvokeError();
     }
 
+    /// <summary>
+    /// Whether this account may ask the service to start and to pause: opens it with those two rights and asks nothing. Returns 0 when Windows gives them, else its
+    /// error number (5, access denied, is an account that was not given them).
+    /// </summary>
+    /// <param name="service">The service's name.</param>
+    internal static int Rights(string service)
+    {
+        ArgumentNullException.ThrowIfNull(service);
+        using ServiceHandle manager = NativeMethods.OpenSCManagerW(null, null, ScManagerConnect);
+        if (manager.IsInvalid) { return Marshal.GetLastPInvokeError(); }
+        using ServiceHandle handle = NativeMethods.OpenServiceW(manager, service, ServiceStart | ServicePauseContinue);
+        return handle.IsInvalid ? Marshal.GetLastPInvokeError() : 0;
+    }
+
     private sealed class ServiceHandle : SafeHandleZeroOrMinusOneIsInvalid
     {
         public ServiceHandle()

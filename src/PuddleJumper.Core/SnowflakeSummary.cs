@@ -143,6 +143,49 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.",
     };
 
+    /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
+    internal const string OtherAccountLine = "Use the Windows account that set up sharing.";
+
+    private const string VpnMoreOtherAccount = "If this PC uses a VPN, the account that set up sharing should pause it while the VPN is connected, as the Tor Project asks.";
+
+    private const string PausedMoreOtherAccount = "Anyone who was being helped was moved to another volunteer. After sharing continues, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself.";
+
+    /// <summary>
+    /// The same state for a standard account where the fix needs an administrator, so no button is offered (sgc-labs/PuddleJumper#206): switched off, or the program gone.
+    /// Any other state is returned as it is.
+    /// </summary>
+    internal SnowflakeSummary NeedingAnAdministrator()
+    {
+        if (Equals(ProgramMissing))
+        {
+            return this with
+            {
+                Line = "An administrator has to put it back.",
+                More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
+            };
+        }
+        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = string.Empty } : this;
+    }
+
+    /// <summary>The same state for a standard account where installing again is offered: putting Snowflake back afterwards is an administrator's, so no button is named.</summary>
+    internal SnowflakeSummary AfterInstallingAsStandard() => Equals(ProgramAndCopyMissing)
+        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." }
+        : this;
+
+    /// <summary>
+    /// The same state for a standard account Windows gives no right to start or pause sharing (another account set it up): no line and nothing under Learn more asks for a
+    /// button that is not there.
+    /// </summary>
+    internal SnowflakeSummary WithoutTheButtons()
+    {
+        if (Equals(NotAnsweringYet)) { return this with { Line = "Wait a minute." }; }
+        if (Equals(StartingSoon)) { return this with { More = "Windows starts sharing a minute or two after this PC starts." }; }
+        if (Equals(NotRunningYet)) { return this with { Line = OtherAccountLine, More = "If Windows has only just started, sharing may start by itself in a few minutes." }; }
+        if (Headline is "Not running" or "Did not stay on") { return this with { Line = OtherAccountLine }; }
+        if (More == PausedMore) { return this with { Line = OtherAccountLine, More = PausedMoreOtherAccount }; }
+        return this with { More = More.Replace(VpnMore, VpnMoreOtherAccount, StringComparison.Ordinal) };
+    }
+
     /// <summary>Whether nothing is set up, whoever is looking: there is no time to show and no Settings.</summary>
     public bool IsNotSetUp => Equals(NotSetUp) || Equals(NeedsAdministrator);
 

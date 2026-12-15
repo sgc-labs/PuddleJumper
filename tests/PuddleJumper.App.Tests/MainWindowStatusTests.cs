@@ -469,6 +469,35 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
+    public void AStandardAccountIsToldWhoCanUpdateSharingAndGivenNoButton(SharingProgramState state, string line) => Sta.Run(() =>
+    {
+        // sgc-labs/PuddleJumper#206: the helper would only refuse it
+        Sta.UseDispatcherContext();
+        int runs = 0;
+        PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
+        {
+            Probe = _ => Task.FromResult(ControlResult.Done),
+            Settle = TimeSpan.Zero,
+            Read = _ => Task.FromResult<SnowflakeReading?>(Reading()),
+            ReadSharingProgram = _ => Task.FromResult(state),
+            ConfirmUpdate = () => true,
+            RunUpdate = _ => { runs++; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); },
+        };
+        w.Apply(Reading(), Taken);
+        Wait(w.CheckSharingAsync());
+        Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
+        Assert.Equal(line, w.AUpdateText.Text);
+        Assert.InRange(Words(line), 1, 8);
+        Assert.Equal(Visibility.Collapsed, w.AUpdateNow.Visibility);
+        Wait(w.UpdateSharingAsync());
+        Assert.Equal(0, runs);
+        w.Close();
+    });
+
     [Fact]
     public void PuttingBackTheVersionThatComesWithTheAppSaysSoAndNotThatItIsUpToDate() => Sta.Run(() =>
     {

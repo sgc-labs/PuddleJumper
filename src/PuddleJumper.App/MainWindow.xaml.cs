@@ -884,6 +884,7 @@ public partial class MainWindow : Window
     {
         SettingsWindow window = NewSettingsWindow(current, speed);
         window.Owner = this;
+        if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do (#206)
         window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue sgc-labs/Chappaai#311)
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;
@@ -1157,6 +1158,14 @@ public partial class MainWindow : Window
         _ => SharingUpdateHelp,
     };
 
+    /// <summary>The line for a standard account, which is given no button (#206): who can do it.</summary>
+    internal static string SharingStandardLine(SharingProgramState state) => state switch
+    {
+        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake.",
+        SharingProgramState.Different => "An administrator has to replace Snowflake.",
+        _ => "An administrator has to update Snowflake.",
+    };
+
     /// <summary>Whether a state offers the button: an update, a repair, or putting back the app's own version.</summary>
     internal static bool OffersSharingButton(SharingProgramState state) => state is SharingProgramState.UpdateReady or SharingProgramState.NeedsRepair or SharingProgramState.Different;
 
@@ -1212,10 +1221,11 @@ public partial class MainWindow : Window
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, so a screen reader can find what it was told about
         if (offer)
         {
+            AUpdateNow.Visibility = _status.AccountCanApprove ? Visibility.Visible : Visibility.Collapsed;   // a standard account is told, and given no button (#206)
             AUpdateNow.Content = SharingButton(state);
             AutomationProperties.SetHelpText(AUpdateNow, SharingHelp(state));
             // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
-            LiveRegion.Say(AUpdateText, SharingLine(state), always: appears);
+            LiveRegion.Say(AUpdateText, _status.AccountCanApprove ? SharingLine(state) : SharingStandardLine(state), always: appears);
         }
         else if (focused) { _ = AAction.IsVisible ? AAction.Focus() : Focus(); }   // the button went with the keyboard on it: keep it somewhere
     }
@@ -1228,6 +1238,7 @@ public partial class MainWindow : Window
     /// </summary>
     internal async Task UpdateSharingAsync()
     {
+        if (!_status.AccountCanApprove) { return; }   // the helper would only refuse it (#206)
         // Put back Snowflake (#81): looked at again first, as the tray may have noticed it gone before this window did, or it may be back by now.
         if (!_acting && (_status.IsProgramMissing || _sharing == SharingProgramState.Missing)) { await LookAgainAtSharingAsync(); }
         if (_acting || !(OffersSharingButton(_sharing) || _sharing == SharingProgramState.Missing)) { return; }   // Missing: the hero's button

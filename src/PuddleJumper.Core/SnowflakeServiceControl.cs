@@ -245,6 +245,43 @@ public static partial class SnowflakeServiceControl
 
     private const int AccessDenied = 5;   // ERROR_ACCESS_DENIED
 
+    private static readonly TimeSpan RightsWait = TimeSpan.FromSeconds(1);
+
+    private static readonly ControlRight ThisService = new(() => ServiceControlCalls.Rights(SnowflakeProxy.ServiceName), RightsWait);
+
+    /// <summary>
+    /// Whether Windows lets this account start and pause the service. False only when Windows refuses the right itself: not being able to tell (no service, an error, no
+    /// answer yet) keeps what was last known, at first true, so the button stays and Windows answers the press. Asked while the window is being drawn, so the wait is
+    /// short and a call still out is not asked again.
+    /// </summary>
+    public static bool MayControl() => ThisService.Held();
+
+    /// <summary>One right, asked of Windows one call at a time: a service manager that does not answer costs one short wait and one thread, not one of each per look.</summary>
+    /// <param name="ask">Asks Windows; returns 0 or its error number.</param>
+    /// <param name="wait">How long a look waits for a new call.</param>
+    internal sealed class ControlRight(Func<int> ask, TimeSpan wait)
+    {
+        private readonly Lock _gate = new();
+        private Task<int>? _out;
+        private bool _held = true;
+
+        public bool Held()
+        {
+            lock (_gate)
+            {
+                if (_out is null)
+                {
+                    _out = Task.Run(ask);
+                    if (!_out.Wait(wait)) { return _held; }
+                }
+                else if (!_out.IsCompleted) { return _held; }
+                _held = _out.Result != AccessDenied;
+                _out = null;
+                return _held;
+            }
+        }
+    }
+
     /// <summary>Starts the service.</summary>
     public static Task<ControlResult> StartAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => RunAsync(ServiceRequest.Start, service, cancel);
 

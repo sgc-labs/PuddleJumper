@@ -25,7 +25,7 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
@@ -48,6 +48,7 @@ public sealed class RealSettingsPicturesTests
             w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
             w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
         }
+        if (standard) { w.ForStandardAccount(); }
         Looks.ShowOutOfSight(w);
         if (problem)
         {
@@ -109,6 +110,18 @@ public sealed class RealSettingsPicturesTests
             w.Close();
         }
         Assert.True(heights[true] > heights[false], "opening the notes should add their sentences to the window");
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void TheRealSettingsWindowOfAStandardAccountDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, standard: true);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w);
+        Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
     });
 
     [Theory]

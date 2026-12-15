@@ -185,7 +185,7 @@ public sealed partial class PjSetupWordingTests
         while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "src", "PuddleJumper.Setup", "Program.cs"))) { repository = repository.Parent; }
         Assert.NotNull(repository);
         string source = Path.Combine(repository.FullName, "src");
-        Assert.Contains("AccountCanSetUp = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
+        Assert.Contains("AccountCanApprove = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.App", "App.xaml.cs")), StringComparison.Ordinal);
         Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess())",
             File.ReadAllText(Path.Combine(source, "PuddleJumper.Setup", "Program.cs")), StringComparison.Ordinal);

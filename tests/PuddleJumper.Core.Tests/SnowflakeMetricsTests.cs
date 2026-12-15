@@ -459,6 +459,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
                 all.Add(replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|')));
             }
         }
+        // what a standard account is told where it gets no button (sgc-labs/PuddleJumper#206)
+        all.AddRange([SnowflakeSummary.ProgramMissing.NeedingAnAdministrator(), Summary("off").NeedingAnAdministrator(), SnowflakeSummary.NotAnsweringYet.WithoutTheButtons(), SnowflakeSummary.Of(null).WithoutTheButtons(),
+            SnowflakeSummary.NotStaying.WithoutTheButtons(), SnowflakeSummary.NotRunningYet.WithoutTheButtons(), SnowflakeSummary.StartingSoon.WithoutTheButtons(), Summary("paused_user").WithoutTheButtons()]);
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);

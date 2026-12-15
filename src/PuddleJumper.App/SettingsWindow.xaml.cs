@@ -166,6 +166,32 @@ public partial class SettingsWindow : Window
         RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed);
     }
 
+    /// <summary>Said under the title to a standard account (#206).</summary>
+    internal const string StandardText = "Only an administrator can change or remove sharing.";
+
+    /// <summary>Save's help for a standard account, whose save never asks Windows for anything.</summary>
+    internal const string StandardSaveHelp = "Saves your changes.";
+
+    /// <summary>True once the window was made the one a standard account gets.</summary>
+    private bool _standard;
+
+    /// <summary>
+    /// Makes this the window a standard account gets (#206), before it is shown: the choices about sharing show what is set and cannot be changed, and nothing the
+    /// helper would refuse is offered. The person's own choices (opening at sign-in, checking for new versions) are changed and saved as anyone's are.
+    /// </summary>
+    internal void ForStandardAccount()
+    {
+        _standard = true;
+        AStandardNote.Text = StandardText;
+        AStandardNote.Visibility = Visibility.Visible;
+        ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
+        ARemoveTitle.Visibility = ARemovals.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
+        ALogsNote.Text = StandardLogsNoteText;
+        Sync();
+        FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
+    }
+
     /// <summary>True once the proxy was removed from this PC through this window.</summary>
     public bool Removed { get; private set; }
 
@@ -190,7 +216,7 @@ public partial class SettingsWindow : Window
     /// another way (<c>010</c> for <c>10</c>), saves nothing, so it asks nothing. A number that is not one still asks: Save would refuse it, and the person is leaving it unsaid.
     /// The form is read without a message and without moving the keyboard: closing is not saving.
     /// </summary>
-    internal bool HasUnsavedChanges => !ReadFormQuietly() || _form.Changes() is not null || SignInChanged || ReleasesChanged;
+    internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
 
     /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
     private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
@@ -349,6 +375,13 @@ public partial class SettingsWindow : Window
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
         ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
+        if (_standard)
+        {
+            ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
+            ALimitSpeed.IsEnabled = ASpeed.IsEnabled = APause.IsEnabled = AKeepLogs.IsEnabled = false;
+            ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
+        }
+        ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
     }
 
     /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
@@ -647,6 +680,8 @@ public partial class SettingsWindow : Window
                 SharingProgramState.Different => SharingDifferentText,
                 _ => SharingUpdateText,
             };
+            if (_standard) { text = MainWindow.SharingStandardLine(state); }
+            AUpdateNow.Visibility = _standard ? Visibility.Collapsed : Visibility.Visible;
             AUpdateNow.Content = MainWindow.SharingButton(state);
             // what the window opens with is read with it, not announced over it (as the country lists are, issue sgc-labs/Chappaai#245); a change after that is a change and is announced
             if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
@@ -662,7 +697,7 @@ public partial class SettingsWindow : Window
 
     private async Task UpdateSharingAsync()
     {
-        if (_busy || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
+        if (_busy || _standard || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
         SharingProgramState was = _sharing;
         if (!Confirm(ConfirmWords.ForSharing(was))) { return; }
         await RunBusyAsync(async () =>
@@ -709,7 +744,7 @@ public partial class SettingsWindow : Window
     /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
     private async Task SaveAsync(bool deleteKept = false)
     {
-        if (_busy || !ReadForm()) { return; }
+        if (_busy || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
         if ((deleteKept || _form.Changes() is not null) && await StopIfReplacedAsync()) { return; }   // nothing to change, nothing to stop for
         _form.DeleteKept = false;
         if (deleteKept)
@@ -892,9 +927,9 @@ public partial class SettingsWindow : Window
             SayCountryState(report.Headline);
             ACountryText.Text = report.Sentence;
             ACountryButton.Content = report.ButtonText;
-            ACountryButton.Visibility = report.Fixable ? Visibility.Visible : Visibility.Collapsed;
+            ACountryButton.Visibility = report.Fixable && !_standard ? Visibility.Visible : Visibility.Collapsed;
         }
-        ACountryHelp.Visibility = report is { Fixable: true } ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
+        ACountryHelp.Visibility = report is { Fixable: true } && !_standard ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"
@@ -958,7 +993,10 @@ public partial class SettingsWindow : Window
     /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
     /// monthly limit counts from, are kept either way.
     /// </summary>
-    internal const string LogsNoteText = "Logs are short notes for working out what went wrong: Puddle Jumper's log, its record of crashes and a note of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the record for troubleshooting in About gets nothing new. Delete logs works once this is off.";
+    internal const string LogsNoteText = StandardLogsNoteText + " Delete logs works once this is off.";
+
+    /// <summary>The same note for a standard account, which has no Delete logs (#206).</summary>
+    internal const string StandardLogsNoteText = "Logs are short notes for working out what went wrong: Puddle Jumper's log, its record of crashes and a note of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the record for troubleshooting in About gets nothing new.";
 
     private async Task UpdateCountriesAsync()
     {

@@ -124,7 +124,7 @@ public sealed class WordBudgetTests
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);   // this test's own thread: Sta.Run gives each test one
         try
         {
-            MainWindow w = new(new ProxyStatus { AccountCanSetUp = state != "needs administrator" });
+            MainWindow w = new(new ProxyStatus { AccountCanApprove = state != "needs administrator" });
             if (state is "not set up" or "needs administrator") { w.NoteNotInstalled(); }
             if (state == "not answering yet")
             {
@@ -265,7 +265,7 @@ public sealed class WordBudgetTests
     /// The real Settings window with a countries report that the window itself looks up (so its own Loaded handler can only say the same), laid out and counted: the
     /// words on show as it opens and the words behind its "i" buttons.
     /// </summary>
-    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true)
+    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true, bool standard = false)
     {
         Sta.UseDispatcherContext();
         using IDisposable power = BatteryPresence.Force(battery);   // read as the window is made: "Pause on battery" is there only on a PC that has a battery
@@ -276,6 +276,7 @@ public sealed class WordBudgetTests
             ReadCountries = (_, _) => Task.FromResult(report),
         };
         if (installed) { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); }   // the installed copy's second removal button
+        if (standard) { w.ForStandardAccount(); }
         Looks.ShowOutOfSight(w);
         Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown");   // so the count is of the state that is meant
         FrameworkElement content = (FrameworkElement)w.Content;
@@ -294,6 +295,8 @@ public sealed class WordBudgetTests
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 63, "current", true },
+        { "standard account", false, false, false, 55, "current", true },
+        { "standard account, installed copy", true, false, false, 69, "current", true },
         { "usual, installed copy", true, false, false, 80, "current", true },
         { "usual, no battery", false, false, false, 60, "current", false },
         { "speed unreadable", false, false, true, 73, "current", true },
@@ -312,7 +315,7 @@ public sealed class WordBudgetTests
     {
         GeoIpReport? report = countries switch { "current" => CountsCurrent, "missing" => ListMissing, "old" => ListOld, _ => null };
         int? speed = speedUnknown ? null : state is "speed limit on" or "everything at once" ? 20 : 0;
-        (int shown, int behind) = RealSettings(installed, spread ? Spread : Usual, speed, report, battery);
+        (int shown, int behind) = RealSettings(installed, spread ? Spread : Usual, speed, report, battery, standard: state.StartsWith("standard account", StringComparison.Ordinal));
         Assert.True(shown <= budget, $"{state}: {shown} words on show in the real Settings window, budget {budget}");
         Assert.True(shown >= budget - 1, $"{state}: {shown} words on show, which is more than one under its budget {budget}: the budget is the true number, so change it on purpose (and the design's table)");
         Assert.True(shown >= 40, $"{state}: {shown} words is too few to be the window");

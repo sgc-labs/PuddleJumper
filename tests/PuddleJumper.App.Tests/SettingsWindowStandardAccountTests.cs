@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 SGC Labs contributors
+using System.Windows;
+using System.Windows.Controls;
+using PuddleJumper.Core;
+using Sgc.Shell;
+
+namespace PuddleJumper.App.Tests;
+
+/// <summary>What a standard account gets (sgc-labs/PuddleJumper#206): the choices about sharing to read, and nothing the helper would only refuse.</summary>
+public sealed partial class SettingsWindowTests
+{
+    private static readonly string[] CloseAndSave = ["AClose", "ASave"];
+    private static readonly bool[] OffThenOn = [false, true];
+
+    private static SettingsWindow Standard(Probe p, int? speed = 0, bool home = false, bool? signIn = false)
+    {
+        SettingsWindow w = Make(p, speed: speed, home: home, signIn: signIn);
+        w.ForStandardAccount();
+        return w;
+    }
+
+    [Theory]
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
+    public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo(SharingProgramState state, string line) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = state, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Standard(p, speed: 10);
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible && p.Looked.Count == 1));
+        Settle(Looked(w));
+        Assert.Equal(line, w.AUpdateText.Text);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText, w.AStandardNote.Text);
+        Assert.True(w.AStandardNote.IsVisible);
+        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
+        Assert.Same(w.FindResource("Brand.TextDisabled"), w.ADayLabel.Foreground);
+        Assert.True(w.ASignIn.IsEnabled);
+        Assert.True(w.ACheckReleases.IsEnabled);
+        // the only buttons left are the two that close the window: none that the helper would refuse
+        Assert.Equal(CloseAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.False(w.ARemoveTitle.IsVisible);
+        Assert.False(w.ADeleteLogsNote.IsVisible);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardLogsNoteText, w.ALogsNote.Text);
+        Assert.False(w.ACountryHelp.IsVisible);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardSaveHelp, HelpOf(w.ASave));
+        Assert.False(w.HasUnsavedChanges);
+        w.Close();
+    });
+
+    [Fact]
+    public void TheDayOfTheMonthIsGreyedOnlyWhileItsBoxIs() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        foreach (bool on in OffThenOn)
+        {
+            w.ALimitMonth.IsChecked = on;
+            w.UpdateLayout();
+            Assert.Equal(on, w.ADay.IsEnabled);
+            Assert.Same(w.FindResource(on ? "Brand.Text" : "Brand.TextDisabled"), w.ADayLabel.Foreground);
+        }
+        w.ALimitMonth.IsChecked = false;
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 10)]   // Windows Home shows a stored speed limit as off: that is not a change for an account that cannot make one
+    public void AStandardAccountSavesItsOwnChoicesAndNeverAsksTheHelper(bool home, int speed) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new();
+        SettingsWindow w = Standard(p, speed: speed, home: home);
+        Looks.ShowOutOfSight(w);
+        Assert.False(w.HasUnsavedChanges);
+        w.ASignIn.IsChecked = true;
+        w.ACheckReleases.IsChecked = false;
+        Assert.True(w.HasUnsavedChanges);
+        bool closed = false;
+        w.Closed += (_, _) => closed = true;
+        Click(w.ASave);
+        Assert.True(Sta.Until(() => closed));
+        Assert.Equal([true], p.SignInWrites);
+        Assert.Equal([false], p.ReleaseWrites);
+        Assert.Empty(p.Saved);
+        Assert.Empty(p.HelperRuns);
+        Assert.Empty(p.Asked);
+    });
+}

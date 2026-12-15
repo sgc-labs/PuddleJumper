@@ -39,10 +39,16 @@ public sealed class ProxyStatus
     public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
 
     /// <summary>
-    /// Whether this Windows account can approve Set up (<see cref="Sgc.Core.WindowsElevation.CanApproveItself()"/>). False only for a standard account, which is told that an
-    /// administrator has to set up sharing and offered no button (sgc-labs/PuddleJumper#201).
+    /// Whether this Windows account can approve what needs an administrator (<see cref="Sgc.Core.WindowsElevation.CanApproveItself()"/>). False only for a standard
+    /// account, which is offered no button that could only refuse (sgc-labs/PuddleJumper#201, sgc-labs/PuddleJumper#206).
     /// </summary>
-    public bool AccountCanSetUp { get; init; } = true;
+    public bool AccountCanApprove { get; init; } = true;
+
+    /// <summary>
+    /// Whether Windows lets this account start and pause sharing (<see cref="SnowflakeServiceControl.MayControl"/>). Asked only for a standard account, and only when one of
+    /// those buttons would be offered: set up gives the right to one account, so another standard account has none.
+    /// </summary>
+    public Func<bool> MayControl { get; init; } = () => true;
 
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _pressing;
@@ -91,7 +97,7 @@ public sealed class ProxyStatus
             bool wasStopped = forWindow ? _windowShowsStopped : _trayShowsStopped;
             if (forWindow) { _windowShowsStopped = false; } else { _trayShowsStopped = false; }
             if (wasStopped && !forWindow) { return ShowLooking(now); }   // the tray's "Not running" was for a service that is stopped no longer
-            if (forWindow && now - _began.Value >= WindowPatience) { return new ProxyView(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now); }
+            if (forWindow && now - _began.Value >= WindowPatience) { return Offered(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now); }
             return wasStopped ? new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, now) : null;
         }
         _misses = 0;
@@ -135,7 +141,7 @@ public sealed class ProxyStatus
         // An antivirus would not let it run (#82): allowing it is the fix, offered until a reading, an accepted Start or the press that opens Windows Security. A program that is gone
         // outranks it: putting it back comes first.
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !missing;
-        SnowflakeSummary summary = notSetUp ? (AccountCanSetUp ? SnowflakeSummary.NotSetUp : SnowflakeSummary.NeedsAdministrator)
+        SnowflakeSummary summary = notSetUp ? (AccountCanApprove ? SnowflakeSummary.NotSetUp : SnowflakeSummary.NeedsAdministrator)
             : starting ? SnowflakeSummary.StartingUp
             : missing ? (_noCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : blocked ? SnowflakeSummary.ProgramBlocked
@@ -143,12 +149,28 @@ public sealed class ProxyStatus
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
-        ControlAction action = notSetUp ? (AccountCanSetUp ? ControlAction.SetUp : ControlAction.None) : starting ? ControlAction.None : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
+        ControlAction action = notSetUp ? (AccountCanApprove ? ControlAction.SetUp : ControlAction.None) : starting ? ControlAction.None : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
             : blocked ? ControlAction.OpenSecurity : SnowflakeServiceControl.ActionFor(reading);
-        ProxyView view = new(reading, summary, action, now);
+        ProxyView view = Offered(reading, summary, action, now);
         Current = view;
         Changed?.Invoke(view);
         return view;
+    }
+
+    /// <summary>
+    /// The view as this account gets it: unchanged for one that can approve. A standard account is not offered what needs an administrator, nor Start, Pause or
+    /// Continue without Windows' right to them, and the words say what happens instead.
+    /// </summary>
+    private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
+    {
+        if (AccountCanApprove) { return new(reading, summary, action, now); }
+        if (action is ControlAction.SwitchOn or ControlAction.PutBack) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
+        if (action == ControlAction.GetUpdate) { return new(reading, summary.AfterInstallingAsStandard(), action, now); }
+        if (action is ControlAction.Start or ControlAction.Pause or ControlAction.Continue && !MayControl())
+        {
+            return new(reading, summary.WithoutTheButtons(), ControlAction.None, now);
+        }
+        return new(reading, summary, action, now);
     }
 
     /// <summary>

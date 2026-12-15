@@ -9,6 +9,8 @@ public sealed class ProxyStatusTests
 
     private static SnowflakeReading Running() => new() { State = ProxyState.Running, ClientsNow = 1 };
 
+    private static SnowflakeReading Off() => new() { State = ProxyState.Off };
+
     [Fact]
     public void AGoodReadingGivesItsSummaryAndAction()
     {
@@ -403,7 +405,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AStandardAccountIsToldAnAdministratorHasToSetItUpAndIsNotOfferedSetUp()
     {
-        ProxyStatus s = new() { AccountCanSetUp = false };
+        ProxyStatus s = new() { AccountCanApprove = false };
         s.NoteNotInstalled();
         ProxyView v = s.Show(null, T);
         Assert.Equal("Not set up yet", v.Summary.Headline);
@@ -411,6 +413,111 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, v.Action);   // Set up would only refuse (sgc-labs/PuddleJumper#201)
         Assert.True(v.Summary.IsNotSetUp);
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);   // once an administrator has set it up, it is as for anyone
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
+    }
+
+    // ---- sgc-labs/PuddleJumper#206: a standard account is offered only what will work for it ----
+
+    [Fact]
+    public void AStandardAccountIsNotOfferedToSwitchSharingOn()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false };
+        ProxyView v = s.Show(Off(), T);
+        Assert.Equal(ControlAction.None, v.Action);
+        Assert.Equal("An administrator can switch sharing on.", v.Summary.Line);
+        Assert.Equal(string.Empty, v.Summary.More);
+    }
+
+    [Fact]
+    public void AStandardAccountIsNotOfferedToPutSnowflakeBack()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false };
+        Assert.True(s.NoteProgramMissing(true));
+        ProxyView v = s.Show(null, T);
+        Assert.Equal(ControlAction.None, v.Action);
+        Assert.Equal("An administrator has to put it back.", v.Summary.Line);
+    }
+
+    [Fact]
+    public void AStandardAccountWithoutTheRightToStartOrPauseIsGivenNeitherButtonNorALineNamingOne()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => false };
+        ProxyView[] views = [s.Show(Running(), T), s.Show(null, T.AddSeconds(5)), s.Show(Running() with { State = ProxyState.PausedByUser }, T.AddSeconds(10))];
+        Assert.All(views, v =>
+        {
+            Assert.Equal(ControlAction.None, v.Action);
+            Assert.DoesNotMatch("(?i)press (start|pause|continue)|start it|continue when|you press", v.Summary.Line + " " + v.Summary.More);
+        });
+        Assert.Contains("the account that set up sharing should pause it", views[0].Summary.More, StringComparison.Ordinal);   // the VPN advice names who can
+        Assert.Equal("Use the Windows account that set up sharing.", views[1].Summary.Line);
+        Assert.Equal("Use the Windows account that set up sharing.", views[2].Summary.Line);
+        Assert.StartsWith("Anyone who was being helped was moved to another volunteer. After sharing continues,", views[2].Summary.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStandardAccountWithoutTheRightIsNotToldToPressAButtonBeforeTheFirstAnswer()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => false };
+        Assert.Null(s.Observe(null, T, forWindow: true)?.Summary.Line);
+        ProxyView v = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
+        Assert.Equal(ControlAction.None, v.Action);
+        Assert.Equal("Sharing is not ready yet", v.Summary.Headline);
+        Assert.Equal("Wait a minute.", v.Summary.Line);
+    }
+
+    [Fact]
+    public void TheWordsForAStandardAccountWithoutTheRightNameNoButtonInAnyOfTheNotRunningStates()
+    {
+        Assert.Equal("Wait a minute.", SnowflakeSummary.NotAnsweringYet.WithoutTheButtons().Line);
+        Assert.Equal("Windows starts sharing a minute or two after this PC starts.", SnowflakeSummary.StartingSoon.WithoutTheButtons().More);
+        SnowflakeSummary notYet = SnowflakeSummary.NotRunningYet.WithoutTheButtons();
+        Assert.Equal("Use the Windows account that set up sharing.", notYet.Line);
+        Assert.Equal("If Windows has only just started, sharing may start by itself in a few minutes.", notYet.More);
+        Assert.Equal("Use the Windows account that set up sharing.", SnowflakeSummary.NotStaying.WithoutTheButtons().Line);
+    }
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(5, false)]   // access denied: Windows refuses the right itself
+    [InlineData(1060, true)]   // no such service: not being able to tell keeps the button
+    public void TheRightToStartAndPauseIsRefusedOnlyByAccessDenied(int code, bool held) =>
+        Assert.Equal(held, new SnowflakeServiceControl.ControlRight(() => code, TimeSpan.FromSeconds(30)).Held());
+
+    [Fact]
+    public void AServiceManagerThatDoesNotAnswerIsAskedOnceAndItsLateAnswerIsUsed()
+    {
+        using ManualResetEventSlim started = new();
+        using ManualResetEventSlim answer = new();
+        int asked = 0;
+        SnowflakeServiceControl.ControlRight right = new(() =>
+        {
+            Interlocked.Increment(ref asked);
+            started.Set();
+            answer.Wait(TimeSpan.FromSeconds(30));
+            return 5;
+        }, TimeSpan.FromMilliseconds(20));
+        Assert.True(right.Held());
+        Assert.True(right.Held());
+        Assert.True(started.Wait(TimeSpan.FromSeconds(30)));
+        Assert.Equal(1, Volatile.Read(ref asked));   // the second look did not ask again
+        answer.Set();
+        Assert.True(SpinWait.SpinUntil(() => !right.Held(), TimeSpan.FromSeconds(30)));
+    }
+
+    [Fact]
+    public void AStandardAccountThatSetUpSharingKeepsPauseAndStart()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => true };
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T).Action);
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(5)).Action);
+    }
+
+    [Fact]
+    public void AnAdministratorIsOfferedEveryButtonWithoutAskingWhetherThisAccountMay()
+    {
+        ProxyStatus s = new() { MayControl = () => throw new InvalidOperationException("asked") };
+        Assert.Equal(ControlAction.SwitchOn, s.Show(Off(), T).Action);
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
     }
 

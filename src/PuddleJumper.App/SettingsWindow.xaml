@@ -28,6 +28,8 @@
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
             <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
+                <!-- only for a standard account (issue 206): why the choices about sharing cannot be changed -->
+                <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" />
 
                 <!-- Sharing that is not the program this version comes with: one button puts it right (issue 289). First, under the title, so it is in sight as the window
                      opens and far from the Remove buttons at the end; the main window says it too, in its own scrolling part, under the headline. Said as it appears, but the keyboard is not
@@ -182,7 +184,7 @@
                         </Grid>
                         <TextBlock x:Name="ALogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <!-- the button's own padding is fixed (16), so its box starts that much before the switch's words, at any text size -->
-                        <DockPanel Margin="4,0,20,8" HorizontalAlignment="Left">
+                        <DockPanel x:Name="ADeleteLogsRow" Margin="4,0,20,8" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
                                     AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks your permission." />
@@ -243,7 +245,7 @@
                     </StackPanel>
                 </ContentControl>
 
-                <TextBlock Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
+                <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
                 <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. One above the other, each as wide as the wider, at every text size (issue 119). -->
                 <StackPanel x:Name="ARemovals" HorizontalAlignment="Left">
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,0,12"

@@ -59,6 +59,7 @@ public sealed class PjVocabularyTests
         yield return AppUninstall.NoLabel;
         yield return PjShell.ClosedToTrayNote;
         yield return SettingsWindow.LogsNoteText;
+        yield return SettingsWindow.StandardLogsNoteText;
         yield return SettingsWindow.DeleteLogsNoteText;
         yield return SettingsWindow.SpeedNoteText;
         yield return SettingsWindow.CountsNotShown;
@@ -74,6 +75,15 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.SharingDifferentText;
         yield return MainWindow.SharingDifferentLine;
         yield return MainWindow.SharingDifferentHelp;
+        yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons (sgc-labs/PuddleJumper#206)
+        yield return SettingsWindow.StandardSaveHelp;
+        foreach (SharingProgramState state in new[] { SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different }) { yield return MainWindow.SharingStandardLine(state); }
+        foreach (SnowflakeSummary standard in StandardAccountSummaries())
+        {
+            yield return standard.Headline;
+            yield return standard.Line;
+            yield return standard.More;
+        }
         yield return MainWindow.SharingPutBack;
         yield return MainWindow.SharingBack;
         yield return MainWindow.PutBackHelp;
@@ -123,6 +133,20 @@ public sealed class PjVocabularyTests
         yield return TorOnPc.FoundAfterAllWarning;
     }
 
+    /// <summary>What the window says to a standard account that is offered no button (sgc-labs/PuddleJumper#206).</summary>
+    private static IEnumerable<SnowflakeSummary> StandardAccountSummaries()
+    {
+        DateTimeOffset now = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
+        SnowflakeReading?[] readings = [null, new() { State = ProxyState.Off }, new() { State = ProxyState.Running }, new() { State = ProxyState.PausedByUser }];
+        foreach (SnowflakeReading? reading in readings) { yield return new ProxyStatus { AccountCanApprove = false, MayControl = () => false }.Show(reading, now).Summary; }
+        foreach (bool noCopy in new[] { false, true })
+        {
+            ProxyStatus gone = new() { AccountCanApprove = false };
+            gone.NoteProgramMissing(true, noCopy);
+            yield return gone.Show(null, now).Summary;
+        }
+    }
+
     [Fact]
     public void NoWindowsTextSaysProxy()
     {
@@ -154,6 +178,8 @@ public sealed class PjVocabularyTests
         SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
         ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // #81: the program gone and put back
         SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp,   // #82: allowed again
+        MainWindow.SharingStandardLine(SharingProgramState.UpdateReady), MainWindow.SharingStandardLine(SharingProgramState.NeedsRepair), MainWindow.SharingStandardLine(SharingProgramState.Different),
+        .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // #206: the same things said to a standard account
     ];
 
     [Fact]
