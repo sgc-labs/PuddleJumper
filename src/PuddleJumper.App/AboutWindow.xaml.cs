@@ -7,6 +7,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using PuddleJumper.Core;
 using Sgc.Shell;
@@ -407,11 +408,18 @@ public partial class AboutWindow : Window
         if (News.Newer is not null)
         {
             ShowNewer();
-            _ = AGetNew.Focus();   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version
+            FocusUnlessMoved(AGetNew);   // the pressed button is gone, so the keyboard goes to the one in its place, which says the newer version
             return;
         }
-        _ = ACheckNew.Focus();   // keyboard focus stays on the button that was pressed
+        FocusUnlessMoved(ACheckNew);   // keyboard focus stays on the button that was pressed
         ShowNewState(said);
+    }
+
+    /// <summary>Puts the keyboard on <paramref name="to"/>, unless the person moved it to something else in the window while it asked (which can take ten seconds).</summary>
+    private void FocusUnlessMoved(Button to)
+    {
+        if (FocusManager.GetFocusedElement(this) is UIElement { IsEnabled: true, IsVisible: true } now && now != this && now != ACheckNew) { return; }
+        _ = to.Focus();
     }
 
     private void ShowNewState(string sentence)

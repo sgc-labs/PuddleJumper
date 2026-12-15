@@ -52,7 +52,7 @@ internal static class TestInit
         SignInStart.TestRead = () => false;
         SignInStart.TestWrite = _ => { };
         MainWindow.TestOpenDownloadPage = () => { };   // and no browser is opened
-        MainWindow.TestOpenWindowsSecurity = () => { };   // nor Windows Security
+        MainWindow.TestOpenWindowsSecurity = () => true;   // nor Windows Security
         ReleaseCheck.TestNewest = _ => Task.FromResult<ReleaseVersion?>(null);   // and the internet is never asked for the newest version (#111): nothing is found
         ReleaseChoice.TestRead = () => true;   // the person's choice to check is the one a new PC has, and is never written
         ReleaseChoice.TestWrite = _ => { };

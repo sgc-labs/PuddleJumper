@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Input;
 using Microsoft.Win32;
 using PuddleJumper.Core;
 using Sgc.TestSupport;
@@ -274,6 +275,30 @@ public sealed class ReleaseCheckTests
         Assert.Equal("0.9.2", news.Newer?.Text);   // the main window and the tray hear of it too
         Click(w.AGetNew);
         Assert.Equal(1, opened);
+        w.Close();
+    });
+
+    [Theory]
+    [InlineData("0.9.2", true)]
+    [InlineData("0.9.2", false)]
+    [InlineData("0.9.0", true)]
+    [InlineData("0.9.0", false)]
+    public void AboutLeavesTheKeyboardWhereThePersonTookItWhileItAsked(string found, bool moved) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<ReleaseVersion?> answer = new();
+        PjAbout w = About(_ => answer.Task);
+        (w.WindowStartupLocation, w.Left, w.Top, w.ShowActivated, w.ShowInTaskbar) = (WindowStartupLocation.Manual, -20000, -20000, false, false);
+        w.Show();   // off screen: only a control on show can take the keyboard
+        FocusManager.SetFocusedElement(w, w.ACheckNew);
+        Task checking = w.CheckNewAsync();
+        // WPF takes the keyboard off a button that can no longer be pressed, a moment later; a person may have put it elsewhere meanwhile
+        Assert.True(Sta.Until(() => Keyboard.FocusedElement != w.ACheckNew));
+        if (moved) { FocusManager.SetFocusedElement(w, w.AClose); }
+        answer.SetResult(V(found));
+        Assert.True(Sta.Until(() => checking.IsCompleted));
+        UIElement expected = moved ? w.AClose : found == "0.9.2" ? w.AGetNew : w.ACheckNew;
+        Assert.Same(expected, FocusManager.GetFocusedElement(w));
         w.Close();
     });
 

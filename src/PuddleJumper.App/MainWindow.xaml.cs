@@ -828,19 +828,23 @@ public partial class MainWindow : Window
     internal const string OpenSecurityLabel = "Open Windows Security";
 
     /// <summary>What a screen reader says that button does.</summary>
-    internal const string OpenSecurityHelp = "Opens Windows Security, where you can allow Snowflake. Then start sharing again.";
+    internal const string OpenSecurityHelp = "Opens Windows Security. Once Snowflake is allowed, start sharing again.";
 
-    /// <summary>Opens Windows Security (#82); a test sets its own. Nothing is said when it cannot be opened: the words already say where it is.</summary>
-    internal Action OpenWindowsSecurity { get; set; } = () =>
+    /// <summary>Opens Windows Security (#82), and says whether it did; a test sets its own. Nothing is said when it cannot be opened: the words already say where it is, and they stay.</summary>
+    internal Func<bool> OpenWindowsSecurity { get; set; } = () =>
     {
-        if (TestOpenWindowsSecurity is { } fake) { fake(); return; }
+        if (TestOpenWindowsSecurity is { } fake) { return fake(); }
         RealPc.Counts.Reached(RealPcSeam.WindowsSecurity);
-        try { using Process? _ = Process.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true }); }
-        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { /* no handler for the address on this PC */ }
+        try
+        {
+            using Process? _ = Process.Start(new ProcessStartInfo(WindowsSecurityAddress) { UseShellExecute = true });
+            return true;
+        }
+        catch (Exception e) when (e is Win32Exception or InvalidOperationException) { return false; }   // no handler for the address on this PC
     };
 
     /// <summary>What every window a test builds does for <see cref="OpenWindowsSecurity"/> unless the test sets its own; null in the app (issue #1).</summary>
-    internal static Action? TestOpenWindowsSecurity { get; set; }
+    internal static Func<bool>? TestOpenWindowsSecurity { get; set; }
 
     /// <summary>A Start was stopped by an antivirus (#82): the hero says so and offers Windows Security, when nothing answers (it never would: the start did not happen).</summary>
     private void ShowProgramBlocked()
@@ -848,10 +852,10 @@ public partial class MainWindow : Window
         if (_status.NoteProgramBlocked(true) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
 
-    /// <summary>Open Windows Security was pressed: it opens, and Start is offered again for once Snowflake is allowed.</summary>
+    /// <summary>Open Windows Security was pressed: it opens, and Start is offered again for once Snowflake is allowed. When it does not open, what to do stays on show.</summary>
     private void OpenSecurityPressed()
     {
-        OpenWindowsSecurity();
+        if (!OpenWindowsSecurity()) { return; }
         if (_status.NoteProgramBlocked(false) && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
     }
 

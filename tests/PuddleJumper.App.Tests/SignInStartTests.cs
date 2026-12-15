@@ -61,6 +61,27 @@ public sealed class SignInStartTests
         }
     }
 
+    [Theory]
+    [InlineData(3, true)]    // what Windows writes when the person switches it off in Startup apps
+    [InlineData(2, false)]   // and when they switch it on
+    public void SwitchedOffInWindowsStartupAppsSetUpLeavesItOff(byte flag, bool refused)
+    {
+        string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
+        try
+        {
+            using RegistryKey user = Registry.CurrentUser.CreateSubKey(root, writable: true);
+            using (RegistryKey approved = user.CreateSubKey(Sgc.Core.StartWithWindows.ApprovedKeyPath, writable: true))
+            {
+                approved.SetValue(PuddleJumper.Core.SnowflakeOperations.StartEntryName, new byte[] { flag, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, RegistryValueKind.Binary);
+            }
+            Assert.Equal(refused, SignInStart.Refused(user));
+        }
+        finally
+        {
+            Registry.CurrentUser.DeleteSubKeyTree(root, throwOnMissingSubKey: false);
+        }
+    }
+
     [Fact]
     public void AChoiceWindowsDidNotTakeIsNotKept()
     {

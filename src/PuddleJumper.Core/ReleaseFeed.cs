@@ -186,8 +186,9 @@ public static class ReleaseFeed
     };
 
     /// <summary>The newest version the feed lists, or null when it cannot be read or lists none (offline, an error, an odd answer).</summary>
+    /// <remarks>Asked on a thread of its own: the first request looks up this PC's proxy settings before it waits for anything, and that can take seconds, with the window that asked standing still.</remarks>
     /// <param name="cancel">Ends the request; a cancel asked for is thrown.</param>
-    public static Task<ReleaseVersion?> NewestAsync(CancellationToken cancel = default) => NewestAsync(Http, Limit, cancel);
+    public static Task<ReleaseVersion?> NewestAsync(CancellationToken cancel = default) => Task.Run(() => NewestAsync(Http, Limit, cancel), cancel);
 
     /// <summary>The rule of <see cref="NewestAsync(CancellationToken)"/>, with what sends the requests and the time limit given (for the tests).</summary>
     internal static async Task<ReleaseVersion?> NewestAsync(HttpMessageInvoker http, TimeSpan limit, CancellationToken cancel)

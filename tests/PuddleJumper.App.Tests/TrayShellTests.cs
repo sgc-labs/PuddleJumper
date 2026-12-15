@@ -197,6 +197,18 @@ public sealed class TrayShellTests
     });
 
     [Fact]
+    public void PressingTheIconAndPressingItsNotificationBothOpenTheWindow() => Sta.Run(() =>
+    {
+        using ShellTrayIcon icon = new();
+        int clicks = 0;
+        icon.Clicked += () => clicks++;
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayLeftMouseUpEvent));
+        Assert.Equal(1, clicks);
+        icon.Taskbar.RaiseEvent(new RoutedEventArgs(TaskbarIcon.TrayBalloonTipClickedEvent));
+        Assert.Equal(2, clicks);
+    });
+
+    [Fact]
     public void ANewMenuReplacesTheOldOne() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();

@@ -123,6 +123,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal ShellTrayIcon()
     {
         _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
+        _icon.TrayBalloonTipClicked += (_, _) => Clicked?.Invoke();   // a notification says what there is to see in the window, so pressing it opens the window
         _icon.PreviewTrayContextMenuOpen += (_, _) =>
         {
             // A right-click again means the menu that was open is gone. If its "closed" was never told to us (IsOpen left true), the entries that waited for it go in now, before this

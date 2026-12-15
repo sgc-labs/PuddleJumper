@@ -601,7 +601,8 @@ public sealed class MainWindowStatusTests
         // #82: Windows answered ERROR_VIRUS_INFECTED
         int opened = 0;
         (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
-        w.OpenWindowsSecurity = () => opened++;
+        bool opens = false;
+        w.OpenWindowsSecurity = () => { opened++; return opens; };
         Poll(w);
         Assert.Equal("Start sharing", w.AAction.Content);
         Click(w.AAction);
@@ -613,6 +614,11 @@ public sealed class MainWindowStatusTests
         Assert.Equal(SummaryLevel.Problem, w.AHero.Level);
         Click(w.AAction);
         Assert.Equal(1, opened);
+        Assert.Equal(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);   // it did not open: what to do stays on show
+        Assert.Equal(PjWindow.OpenSecurityLabel, w.AAction.Content);
+        opens = true;
+        Click(w.AAction);
+        Assert.Equal(2, opened);
         Assert.Equal("Start sharing", w.AAction.Content);   // for once it is allowed
         Assert.NotEqual(SnowflakeSummary.ProgramBlocked.Headline, w.AHero.Headline);
         Assert.Equal("ms-settings:windowsdefender", PjWindow.WindowsSecurityAddress);

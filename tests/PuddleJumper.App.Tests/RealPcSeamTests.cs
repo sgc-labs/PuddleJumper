@@ -93,7 +93,7 @@ public sealed class RealPcSeamTests
             Assert.Null(main.CheckTor());
             main.OpenNewVersion();
             main.OpenDownloadPage();
-            main.OpenWindowsSecurity();
+            _ = main.OpenWindowsSecurity();
             settings.OpenNewVersion();
             Dictionary<string, JsonElement> none = [];
             Assert.True(settings.RunSave(none).GetAwaiter().GetResult().Declined);

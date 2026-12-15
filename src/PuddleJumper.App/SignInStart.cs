@@ -14,7 +14,7 @@ internal static class SignInStart
     /// The value, in the person's key (<see cref="ReleaseChoice.KeyPath"/>), that keeps what they last chose: 1 on, 0 off, none until they choose. The Run entry alone
     /// cannot tell "never chosen" from "turned off", and setup reads this to show their choice.
     /// </summary>
-    internal const string ValueName = "StartAtSignIn";
+    internal const string ValueName = SnowflakeOperations.StartAtSignInName;
 
     /// <summary>
     /// The arguments that make this program save the choice and end, showing nothing: what a first install's setup starts it with, as the person (the setup window's
@@ -53,7 +53,7 @@ internal static class SignInStart
 
     /// <summary>
     /// Turns it on once sharing is set up (#158): the person who set sharing up then finds Puddle Jumper in the tray after a restart, saying how sharing is going, without
-    /// having to find the setting first. A copy that does not offer the choice, a person for whom it is already on, or one who turned it off (in setup or in Settings)
+    /// having to find the setting first. A copy that does not offer the choice, a person for whom it is already on, or one who turned it off (in setup, in Settings or in Windows' Startup apps)
     /// is left as it is. Windows refusing the write leaves it off, as before, and sharing itself is set up either way.
     /// </summary>
     /// <returns>True when it was turned on here.</returns>
@@ -66,14 +66,21 @@ internal static class SignInStart
         return Refused(Registry.CurrentUser);
     }
 
-    /// <summary>Whether the person turned it off, by the key given (for the tests). A choice that cannot be read counts as off: nothing is turned on.</summary>
+    /// <summary>Whether Windows' Startup apps switch is off for Puddle Jumper: the first byte of its value is odd (as sgc-shared's <see cref="StartWithWindows"/> reads it).</summary>
+    private static bool SwitchedOffInWindows(RegistryKey user)
+    {
+        using RegistryKey? approved = user.OpenSubKey(StartWithWindows.ApprovedKeyPath);
+        return approved?.GetValue(SnowflakeOperations.StartEntryName) is byte[] { Length: > 0 } flags && (flags[0] & 1) == 1;
+    }
+
+    /// <summary>Whether the person turned it off, here or in Windows' own list of startup apps, by the key given (for the tests). A choice that cannot be read counts as off: nothing is turned on.</summary>
     internal static bool Refused(RegistryKey user)
     {
         ArgumentNullException.ThrowIfNull(user);
         try
         {
             using RegistryKey? key = user.OpenSubKey(ReleaseChoice.KeyPath);
-            return key?.GetValue(ValueName) is int value && value == 0;
+            return (key?.GetValue(ValueName) is int value && value == 0) || SwitchedOffInWindows(user);
         }
         catch (Exception e) when (e is System.Security.SecurityException or UnauthorizedAccessException or IOException)
         {
