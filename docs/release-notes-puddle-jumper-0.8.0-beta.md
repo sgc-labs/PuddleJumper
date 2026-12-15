@@ -1,8 +1,10 @@
 # Puddle Jumper 0.8.0 beta (pre-release): release notes
 
-Published on 5 Dec 2026 with the long text kept below, then shortened on 6 Dec 2026 to what a beginner needs before installing: what it is, how to install it, what it shares, its known problems and how to check the download. Everything between the two rules below is the text on the release page now. Every sentence in it is taken from the long text, which was checked against the code at the tagged commit (ba207c3); the long text and the table naming the source of each of its sentences are kept below the second rule. Left out of the short text: the sign-in start sentence and the sentence on when the installer runs Puddle Jumper with administrator rights (#57), both under review. The word "Stargate" is never used in release text (`docs\decisions.md` line 6).
+Published on 5 Dec 2026 with the long text kept below, then shortened on 6 Dec 2026 to what a beginner needs before installing: what it is, how to install it, what it shares, its known problems and how to check the download. Everything between the two rules below is the text on the release page now. Its first line, saying that the beta is out of date, was added on 16 Dec 2026 and is not in the long text. Every sentence in it is taken from the long text, which was checked against the code at the tagged commit (ba207c3); the long text and the table naming the source of each of its sentences are kept below the second rule. Left out of the short text: the sign-in start sentence and the sentence on when the installer runs Puddle Jumper with administrator rights (#57), both under review. The word "Stargate" is never used in release text (`docs\decisions.md` line 6).
 
 ---
+
+**Out of date. Use [Puddle Jumper 0.9.0](https://github.com/sgc-labs/PuddleJumper/releases/tag/puddle-jumper-v0.9.0) instead.** Only the newest release is supported.
 
 ## Puddle Jumper 0.8.0 beta
 

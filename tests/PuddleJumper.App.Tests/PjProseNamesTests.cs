@@ -65,9 +65,9 @@ public sealed class PjProseNamesTests
     /// </summary>
     private static readonly (string File, string Name, int Line, string Now)[] Retired =
     [
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 83, "Open Puddle Jumper when I sign in, in Settings (#95)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 82, "Update Snowflake (#102)"),
-        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 120, "Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Start when I sign in to Windows", 85,"Open Puddle Jumper when I sign in, in Settings (#95)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 84,"Update Snowflake (#102)"),
+        ("docs/release-notes-puddle-jumper-0.8.0-beta.md", "Update sharing", 122,"Update Snowflake (#102)"),
     ];
 
     [Fact]
