@@ -82,7 +82,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
         private byte[] _oldConf = [], _pinned = [];
         private Work _work = Work.Nothing;
-        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _movedNew, _confBad, _recoverStart, _answered, _restore;
+        private bool _lists, _exeMissing, _wasPaused, _stopTried, _startTried, _newWritten, _movedOld, _renaming, _movedNew, _confBad, _recoverStart, _answered, _restore;
         private string _startType = "demand";
 
         private bool Stopping => _work == Work.Swap && _stopTried;
@@ -226,6 +226,7 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 // a file that reached the name since it was looked at (an antivirus putting the program back, say) stays, and the run fails having changed nothing.
                 _newWritten = true;
                 op.Program.Write(op.Root, SnowflakeLayout.NewExeName, _pinned);
+                _renaming = true;
                 op.Program.Rename(op.Root, SnowflakeLayout.NewExeName, SnowflakeLayout.ExeName, replace: false);
                 _movedNew = true;   // after the rename, which is one step: only a program this run put there is taken away again
                 byte[]? back = op.Program.Read(op.Root, SnowflakeLayout.ExeName);
@@ -254,12 +255,15 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
                 op.Program.Rename(op.Root, SnowflakeLayout.OldExeName, SnowflakeLayout.ExeName);
             }
             // A program put back where there was none (#81) goes again, so a run that did not finish leaves the folder as it found it: the steps after this one were undone first,
-            // so the service is stopped.
-            if (_restore && _movedNew) { op.Program.Delete(op.Root, SnowflakeLayout.ExeName); }
+            // so the service is stopped. A rename that reported an error may still have been made: then the file this run wrote is no longer at the name it was written to,
+            // and what is at the program's name is that file. Any other program there came from elsewhere (an antivirus putting it back, say) and stays.
+            if (_restore && (_movedNew || (_renaming && !op.Program.Exists(op.Root, SnowflakeLayout.NewExeName) && InUseIsPinned()))) { op.Program.Delete(op.Root, SnowflakeLayout.ExeName); }
             if (_newWritten) { op.Program.Delete(op.Root, SnowflakeLayout.NewExeName); }
-            _movedOld = _movedNew = _newWritten = false;
+            _movedOld = _movedNew = _newWritten = _renaming = false;
             return Task.CompletedTask;
         }
+
+        private bool InUseIsPinned() => op.Program.Read(op.Root, SnowflakeLayout.ExeName) is { } now && SnowflakeLayout.IsPinned(now, op.PinnedSha256);
 
         private Task Save(CancellationToken ct)
         {

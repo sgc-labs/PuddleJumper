@@ -96,7 +96,14 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
 
         private Task RemoveLimit(CancellationToken ct)
         {
-            if (_hasLimit) { remove.Limits!.Remove(SnowflakeProxy.SpeedLimitName(remove.Service)); }
+            try
+            {
+                if (_hasLimit) { remove.Limits!.Remove(SnowflakeProxy.SpeedLimitName(remove.Service)); }
+            }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e))
+            {
+                // left in Windows: it names a program that is gone once the next step is done, and a set-up takes it away or makes it again
+            }
             return Task.CompletedTask;
         }
 

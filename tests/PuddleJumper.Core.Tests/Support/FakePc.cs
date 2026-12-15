@@ -234,6 +234,9 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool FailRemoveLimit { get; set; }
 
+    /// <summary>What taking a limit away throws when <see cref="FailRemoveLimit"/> is set.</summary>
+    public Exception RemoveLimitFault { get; set; } = new InvalidOperationException("denied");
+
     public void Create(string name, string exePath, long bitsPerSecond)
     {
         Log.Add("limit-create");
@@ -249,7 +252,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     public void Remove(string name)
     {
         Log.Add("limit-remove");
-        if (FailRemoveLimit) { throw new InvalidOperationException("denied"); }
+        if (FailRemoveLimit) { throw RemoveLimitFault; }
         _ = Limits.Remove(name);
     }
 

@@ -212,15 +212,14 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             return Task.CompletedTask;
         }
 
-        /// <summary>No limit was asked for: one left for this program by a removal cut short would hold the new proxy to its old rate. Windows not answering about speed limits never stops a set-up without one.</summary>
+        /// <summary>No limit was asked for: one left for this program by a removal cut short would hold the new proxy to its old rate. Windows not answering about speed limits never stops a set-up without one; a limit that is found and cannot be taken away does, or sharing would be slowed with no word of it.</summary>
         private void ClearLeftLimit()
         {
-            try
-            {
-                string name = SnowflakeProxy.SpeedLimitName(setup.Service);
-                if (setup.Limits?.Find(name) is { } left && setup.IsOurExe(left.ExePath)) { setup.Limits.Remove(name); }
-            }
-            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { }
+            string name = SnowflakeProxy.SpeedLimitName(setup.Service);
+            SpeedLimit? left;
+            try { left = setup.Limits?.Find(name); }
+            catch (Exception e) when (WindowsSpeedLimits.IsLookupFailure(e)) { return; }
+            if (left is not null && setup.IsOurExe(left.ExePath)) { setup.Limits!.Remove(name); }
         }
 
         private Task UndoLimit(CancellationToken ct)

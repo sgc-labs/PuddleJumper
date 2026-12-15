@@ -578,6 +578,19 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
+    public async Task AProgramPutBackGoesAgainWhenTheRenameIsMadeAndThenReportsAnError()
+    {
+        FakePc pc = await WithProgramGoneAsync();
+        pc.ProgramRenameFailsOnceMade = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.True(r.Undone);
+        Assert.Null(pc.ProgramInUse);   // as it was found, which is what "undone" says
+        Assert.DoesNotContain(pc.Folder!.Keys, k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal));   // and nothing left beside its name
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
     public async Task AProgramThatComesBackWhileItIsBeingPutBackIsNeverReplacedOrTakenAway()
     {
         // An antivirus restoring it from quarantine between the look and the rename, say
@@ -587,6 +600,22 @@ public sealed class SnowflakeUpdateTests
         Assert.False((await RunAsync(pc)).Done);
         Assert.Equal(theirs, pc.ProgramInUse);
         Assert.False(pc.Folder!.ContainsKey(SnowflakeLayout.NewExeName));
+        Assert.DoesNotContain("sc start", pc.Log);
+    }
+
+    [Fact]
+    public async Task AProgramThatComesBackWhileTheNewFileIsTakenAwayIsNotTakenAway()
+    {
+        // An antivirus taking the file this run wrote, with the old program back at its name: the rename is never made
+        FakePc pc = await WithProgramGoneAsync();
+        byte[] theirs = [1, 2, 3];
+        pc.AfterProgramWrite = () =>
+        {
+            pc.Folder![SnowflakeLayout.ExeName] = theirs;
+            pc.Folder.Remove(SnowflakeLayout.NewExeName);
+        };
+        Assert.False((await RunAsync(pc)).Done);
+        Assert.Equal(theirs, pc.ProgramInUse);
         Assert.DoesNotContain("sc start", pc.Log);
     }
 

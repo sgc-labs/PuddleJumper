@@ -117,6 +117,17 @@ public sealed class SnowflakeSpeedLimitTests
         Assert.True((await SetUpAsync(silent, 0)).Done);   // no limit was asked for, so this is no reason to stop
     }
 
+    [Fact]
+    public async Task ASetupWithoutASpeedFailsWhenALimitLeftForItsProgramCannotBeTakenAway()
+    {
+        // it would hold the new proxy to the old rate while the settings say "no limit"
+        FakePc pc = new() { FailRemoveLimit = true, RemoveLimitFault = new UnauthorizedAccessException() };
+        pc.Limits[Name] = new SpeedLimit(Exe, 1);
+        ElevatedResult r = await SetUpAsync(pc, 0);
+        Assert.False(r.Done);
+        Assert.Null(pc.ServiceState);
+    }
+
     [Theory]
     [InlineData(-1)]
     [InlineData(10001)]
@@ -222,6 +233,16 @@ public sealed class SnowflakeSpeedLimitTests
         pc.FindLimitFault = null;
         Assert.True((await RunAsync(Remove(pc))).Done);   // removing again, once Windows answers, takes what is left
         Assert.Empty(pc.Limits);
+    }
+
+    [Fact]
+    public async Task RemovingGoesThroughWhenWindowsStopsAnsweringBeforeTheLimitIsTakenAway()
+    {
+        FakePc pc = await WithProxyAsync(5);
+        (pc.FailRemoveLimit, pc.RemoveLimitFault) = (true, new System.Management.ManagementException());
+        Assert.True((await RunAsync(Remove(pc))).Done);
+        Assert.Null(pc.ServiceState);
+        Assert.Null(pc.FolderRoot);   // the files go too: the service is gone by then
     }
 
     [Theory]

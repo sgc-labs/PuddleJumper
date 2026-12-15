@@ -8,6 +8,9 @@ internal sealed partial class FakePc : IProxyProgram
     /// <summary>The nth rename of the program (counting from 1) fails, after the ones before it were made; 0 for none.</summary>
     public int FailProgramRenameNumber { get; set; }
 
+    /// <summary>Every rename of the program is made, and then reported as failed.</summary>
+    public bool ProgramRenameFailsOnceMade { get; set; }
+
     /// <summary>Writing the new program fails (after the file is made, as a full disk would).</summary>
     public bool FailProgramWrite { get; set; }
 
@@ -50,6 +53,7 @@ internal sealed partial class FakePc : IProxyProgram
         if (!replace && Folder!.ContainsKey(newName)) { throw new IOException("already there"); }
         if (!Folder!.Remove(from, out byte[]? bytes)) { throw new FileNotFoundException(from); }
         Folder[newName] = bytes;   // what was at the new name is replaced
+        if (ProgramRenameFailsOnceMade) { throw new IOException("the handle could not be closed"); }
     }
 
     void IProxyProgram.Delete(string root, string name)
