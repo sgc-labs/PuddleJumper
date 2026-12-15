@@ -63,8 +63,8 @@ The sharing program is the Tor Project's Snowflake library, unchanged, run as a 
   server, not yours. If you look at Resource Monitor or your firewall's log, you may see addresses you do not recognise next to sgc-snowflake.exe. Many will be
   the people being helped and the servers sharing uses, which is normal for sharing like this. The sharing program
   does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.
-- What passes through is other people's data, on its way to the Tor Project's Snowflake server. Puddle Jumper does not show it
-  to you. Check your internet provider's terms, and whose connection it is, before you start.
+- What passes through is other people's data, on its way to the Tor Project's Snowflake server. It is encrypted, and Puddle
+  Jumper cannot read it. Check your internet provider's terms, and whose connection it is, before you start.
 - No accounts and no analytics.
 
 What it shares, keeps and contacts, in one page: [PRIVACY.md](PRIVACY.md). Everything it does, the limits of each setting and what was and was not checked: [the app's README](src/PuddleJumper.App/README.md).

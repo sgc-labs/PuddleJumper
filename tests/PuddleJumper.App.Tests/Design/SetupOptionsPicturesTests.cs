@@ -15,7 +15,8 @@ namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
 /// The pictures of the setup window before a first install, with **Options** closed and open, in Puddle Jumper's own words. With <c>PJ_DESIGN_OUT</c> set they are written
-/// as <c>setup-options-closed-*.png</c> and <c>setup-options-open-*.png</c>, at 100% and 150%, in the three colour sets.
+/// as <c>setup-options-closed-*.png</c> and <c>setup-options-open-*.png</c>, at 100% and 150%, in the three colour sets; open also
+/// at the biggest text (<c>setup-options-open-225-*.png</c>) and with the privacy page's address, shown when no browser opens (<c>setup-options-address-*.png</c>).
 /// </summary>
 public sealed class SetupOptionsPicturesTests
 {
@@ -45,6 +46,28 @@ public sealed class SetupOptionsPicturesTests
             options.IsExpanded = true;
             Looks.Settle(w);
             Save(w, "setup-options-open", mode);
+
+            w.ShowPrivacyAddress();
+            Looks.Settle(w);
+            Save(w, "setup-options-address", mode);
+        }
+        finally { w.MayClose = true; w.Close(); }
+    });
+
+    [Fact]
+    public void TheFirstPageWithOptionsOpenIsDrawnAtTheBiggestText() => Sta.Run(() =>
+    {
+        using IDisposable brand = BrandTheme.Force(BrandMode.Light);
+        using IDisposable size = TextScale.Force(225);
+        SetupWindow w = new(PjSetup.SetupWording.Facts);
+        try
+        {
+            w.Offer([true, true]);
+            w.Present(SetupScreens.For(SetupStep.Ready, SetupJob.Install, SetupRefusal.None, PjSetup.SetupWording.Words, 0));
+            Looks.ShowOutOfSight(w);
+            Assert.IsAssignableFrom<Expander>(w.FindName("AOptions")).IsExpanded = true;
+            Looks.Settle(w);
+            Save(w, "setup-options-open-225", BrandMode.Light);
         }
         finally { w.MayClose = true; w.Close(); }
     });

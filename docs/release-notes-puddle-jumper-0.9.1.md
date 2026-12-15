@@ -1,0 +1,102 @@
+# Puddle Jumper 0.9.1 (pre-release): draft release notes
+
+**Draft: 0.9.1 is not released.** Everything between the two rules below is the text for the release page, in the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1 except where the list after the second rule says otherwise; the table at the end names the source of each sentence that is new or changed. Before publishing, `[add the values]` is filled in from the build, and the line on where it was tested is checked against the installer test's record for the exact file.
+
+---
+
+## Puddle Jumper 0.9.1
+
+**A pre-release.** Try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says.
+
+Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
+
+Nobody browses from your internet address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake software in the background on Windows.
+
+### What's new
+
+- **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
+- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in** and **Add a desktop shortcut**.
+- **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
+- **Is it safe for me?** in About answers the questions people ask before they share.
+- **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
+- **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
+- **Fixes:** a wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps.
+
+### Privacy: what it contacts
+
+This is new in 0.9.1, so please read it.
+
+Puddle Jumper asks GitHub for its list of releases a while after it starts, then about once a day while it runs, and when you press **Check for a newer version** in About. The request carries no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
+
+**Check for new versions** in Settings turns the daily check off. It is on unless you turn it off, also when you update from 0.9.0. A first install has it under **Options** too. The button in About still asks when you press it.
+
+Apart from that, its window and tray contact only the sharing on your own PC, and open a web page only when you press a button for one. There are no accounts and no analytics. The whole page: [PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md).
+
+### Install
+
+1. Download `PuddleJumperSetup-0.9.1.exe` below and run it.
+2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
+3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+
+On Windows 10, install the latest Windows updates first. Without them the installer says so and stops.
+
+If Smart App Control blocks it, it can't be installed while Smart App Control is on.
+
+### If you have 0.9.0 or the 0.8.0 beta
+
+Install 0.9.1 over it. Sharing and your settings are kept, and sharing goes on with the Snowflake program you have. Press **Update Snowflake** in Settings to take the new one: until then, the fix for a wrong clock doesn't apply.
+
+### Remove it
+
+Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
+
+### Before you set it up
+
+- The people you help, and the Tor Project's servers, can see your PC's internet address. Google's and BlackBerry's servers also help set up each connection.
+- It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
+- It doesn't make your own browsing private.
+- If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
+
+### Known problems
+
+- It doesn't update itself. To update, run the next version's installer.
+- It has been tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines.
+- Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
+- The speed limit is not available on Windows Home (#93).
+- It can't make changes from a Microsoft Entra work or school account. Sign in to a local or Microsoft account.
+- Antivirus programs may wrongly flag it (#3). Before restoring a file, check its SHA-256 (see Check the download).
+- More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
+
+### Check the download (optional)
+
+If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The result must match `SHA256SUMS.txt` below. `[add the values]`
+
+Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
+
+---
+
+## What differs from 0.9.0's long text
+
+- **What its window and tray contact.** 0.9.0 had no update check. 0.9.1 asks GitHub for `https://github.com/sgc-labs/PuddleJumper/releases.atom` (#111). `PRIVACY.md` has the full statement, under the same heading.
+- **The installer.** A first install has a closed **Options** link with three choices: checking for new versions (ticked), opening Puddle Jumper at sign-in (ticked) and a desktop shortcut (not ticked). An update, a repair and a silent install ask nothing and change none of them (#111, #196, #200).
+- Settings and setup use the same name for opening at sign-in. Turned off in setup, it stays off when sharing is set up.
+- **A standard account** is not offered Set up (#201). With an administrator's password the installer itself works from one: tried on Windows 11 Home in a virtual machine (#199).
+- **The sharing program** is the same Snowflake library, 2.15.4, unchanged; three things of ours around it changed (its own version is build 4, in 0.9.0 it was build 3 of 2.15.4). A clock that was behind for a while no longer loses the date the totals started (#84). Its status page on this PC carries only what the app reads, no longer the Go runtime's own figures. In its log, every line of a message after the first is indented, so text from the network can't pass for one of its own lines (#105). An update of the app leaves the sharing program as it is: all three apply once **Update Snowflake** in Settings has been pressed. Everything else in 0.9.1 works with 0.9.0's program.
+
+## For the person publishing: where each new or changed sentence comes from
+
+| Sentence or fact | Source |
+|---|---|
+| Says when a new version is out; offers the download page; never downloads or installs | `src\PuddleJumper.App\ReleaseCheck.cs`, `src\PuddleJumper.Core\ReleaseFeed.cs`; the page opened is fixed, never a link from the feed (#111) |
+| When it asks, what the request carries, the switch, the button in About | `ReleaseCheck.cs`; `PRIVACY.md`, on what its window and tray contact |
+| On unless turned off, after an update too | `ReleaseCheck.cs` (`ReleaseChoice`: only a choice to turn it off is stored, so an installed copy that never asked is on) |
+| Options on a first install, and its three choices | `src\PuddleJumper.Setup\SetupWording.cs`; `installer\Package.wxs` (the shortcut) |
+| Snowflake removed or blocked by an antivirus, and the two buttons | `SnowflakeSummary.cs` (`ProgramMissing`, `ProgramBlocked`); `ProxyStatus.cs` (#81, #82) |
+| Is it safe for me? | `Wording.cs`; `AboutWindow.xaml` (#89) |
+| The record for troubleshooting | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
+| A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |
+| A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `git diff puddle-jumper-v0.9.0 -- snowflake/host`: the settings keys (`config.go`) and `Totals` are as they were, so 0.9.0's program and the new one read each other's files |
+| Windows' Startup apps | `SignInStart.Refused` (#204) |
+| A leftover speed limit | `SnowflakeSetup` and the removal's check before it starts (#189, #190) |
+| Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 4, and was 3) |
+| Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |

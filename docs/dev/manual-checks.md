@@ -165,6 +165,7 @@ On a PC or VM with internet, an installed build whose version is lower than the 
 | A first install with everything left as it is | `StartAtSignIn` = 1 and a Run value naming the installed app; no desktop shortcut | `SignInStart.cs` | |
 | Setup over an install with both choices off and a desktop shortcut: update, then repair | No **Options** either time; the values and the shortcut stay | design 11.10; `Package.wxs` | |
 | Remove the app while the desktop shortcut is there | The shortcut is gone | `Package.wxs` | |
+| Remove the app with both choices off, signed in as the person who chose | `HKCU\Software\SGC Labs\Puddle Jumper` is gone, and `HKCU\Software\SGC Labs` when nothing else is in it | `SnowflakeOperations.UninstallRemoval`; sgc-shared `PersonalValues` | |
 | The setup file with `/quiet`, over an install with the choices off and on a clean PC | The values are as they were (absent on a clean PC); no Run value and no desktop shortcut are added | design 11.10 | |
 | A standard user's setup, approved with an administrator's password, both choices unticked | The values are in the standard user's registry, none in the administrator's | design 11.10 | |
 | Leave the app running with the window closed until the first timed check (5 minutes to 6 hours after it starts) | One tray notification: "Puddle Jumper 0.9.x is out: open Puddle Jumper to get it." | `App.xaml.cs` `TrayNewer`; `ReleaseWatch` | |

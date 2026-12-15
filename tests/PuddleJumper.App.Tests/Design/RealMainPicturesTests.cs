@@ -58,6 +58,12 @@ public sealed class RealMainPicturesTests
             soon.ApplyView(status.Observe(null, Taken, forWindow: true)!);
             return soon;
         }
+        if (MainMockState.WithoutProgram(state.Name) is { } without)
+        {
+            MainWindow stuck = new(without);
+            stuck.ApplyView(without.Show(null, Taken));
+            return stuck;
+        }
         MainWindow w = new(new ProxyStatus { AccountCanApprove = state != MainMockState.NeedsAdministrator });
         if (state.IsNotSetUp) { w.NoteNotInstalled(); }
         w.Apply(ReadingOf(state), Taken);

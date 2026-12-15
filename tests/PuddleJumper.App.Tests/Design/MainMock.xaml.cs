@@ -59,11 +59,34 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.", "Open the download page", true,
         "This version does not know what Puddle Jumper reported.");
 
+    /// <summary>The sharing program is gone, and the app's own copy can be put back (#81).</summary>
+    public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Put it back to share again.", "Put back Snowflake", false,
+        "An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
+
+    /// <summary>The sharing program is gone and so is the app's own copy (#192).</summary>
+    public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
+        "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, press Put back Snowflake.");
+
+    /// <summary>An antivirus would not let the sharing program start (#82).</summary>
+    public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Snowflake to share again.", "Open Windows Security", false,
+        "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
+
+    /// <summary>What the app has been told when the sharing program cannot run in the state called <paramref name="name"/>; null for every other state.</summary>
+    internal static ProxyStatus? WithoutProgram(string name)
+    {
+        ProxyStatus status = new();
+        if (name == ProgramMissing.Name) { _ = status.NoteProgramMissing(true); }
+        else if (name == ProgramAndCopyMissing.Name) { _ = status.NoteProgramMissing(true, noCopy: true); }
+        else if (name == ProgramBlocked.Name) { _ = status.NoteProgramBlocked(true); }
+        else { return null; }
+        return status;
+    }
+
     /// <summary>Nothing is set up yet, in either kind of account: no Settings, and no time it was last looked at.</summary>
     public bool IsNotSetUp => this == NotSetUp || this == NeedsAdministrator;
 
-    /// <summary>The ten states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, NeedsAdministrator, StartingSoon,Ready, Limited, Helping, Paused, Warning, Problem, Update];
+    /// <summary>The thirteen states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, NeedsAdministrator, StartingSoon, Ready, Limited, Helping, Paused, Warning, Problem, Update, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>
@@ -106,6 +129,8 @@ public partial class MainMock : UserControl
         "Save a record for troubleshooting" => PuddleJumper.App.SupportReportFile.WhatItIs,
         "Start sharing" => "Turns sharing on.",
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
+        "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,
+        PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,
         _ => "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.",
     };
 }

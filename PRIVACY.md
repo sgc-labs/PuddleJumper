@@ -8,7 +8,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 - The people you help can see your PC's network address. That is how this kind of sharing works.
 - The Tor Project's servers know it too. The sharing program contacts the Tor Project's server that matches people with volunteers, a server that checks your network, and the Tor Project's Snowflake server, which receives the data you pass on. Two more servers help set up each connection by finding your PC's public address: one run by Google and one by BlackBerry.
-- What passes through is other people's data. It goes from them, through your PC, to the Tor Project's Snowflake server, and the sharing program refuses any other destination. Puddle Jumper does not show it to you and does not save it.
+- What passes through is other people's data. It goes from them, through your PC, to the Tor Project's Snowflake server, and the sharing program refuses any other destination. It is encrypted: Puddle Jumper cannot read it, and does not save it.
 
 ## What it keeps on your PC
 
@@ -18,7 +18,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 - A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, only while sharing runs: the count is not written to disk. It keeps no list of the people it helped.
 - While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**, and so does setting sharing up unless you turned it off; Settings turns it off.
-- Once you have chosen whether it starts when you sign in, in the setup window or in Settings, one value in your own part of the Windows registry that holds the choice.
+- Once whether it starts when you sign in has been set, in the setup window, in Settings or by setting sharing up, one value in your own part of the Windows registry that holds the choice. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
@@ -26,10 +26,10 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 To remove it:
 
-- **Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself and the values that hold your two choices (checking for new versions, when off, and starting when you sign in). Those stay, so that your choices hold if you install Puddle Jumper again.
+- **Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself.
 - Removing it from Windows' list of apps does the same, with two exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute.
 
-A sign-in value is removed only for accounts signed in at the time.
+The sign-in value and the two choices are removed only for accounts signed in at the time.
 
 ## What its window and tray contact
 

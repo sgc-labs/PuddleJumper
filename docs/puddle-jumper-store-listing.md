@@ -87,7 +87,7 @@ Take them from a build, with no personal paths, names or addresses on screen (th
 
 ## Links
 
-- Release notes: `docs\release-notes-puddle-jumper-0.9.0.md` (on the release page).
+- Release notes: `docs\release-notes-puddle-jumper-<VERSION>.md` for the version listed (on the release page).
 - Privacy: `PRIVACY.md`.
 - Licence: `LICENSE`. Other software: `THIRD-PARTY-NOTICES.md`.
 

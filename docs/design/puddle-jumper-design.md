@@ -193,7 +193,7 @@ Rules: one size step between neighbours at most; sentence case everywhere; no al
 |---|---|---|
 | 0 | the page | none |
 | 1 | a card or tile | a 1 px `Border` line, and a shadow of blur 18, depth 3, opacity `Brand.ShadowOpacity` (0.10 light, 0.35 dark, 0 in high contrast) |
-| 2 | a menu, a tooltip | a slightly deeper shadow (depth 4), with a `BorderControl` line |
+| 2 | a menu, a tooltip | the same colour and opacity of shadow: a menu's is level 1's, a tooltip's smaller (blur 12, depth 2); with a `BorderControl` line |
 
 Dialogs are not elevated: they are windows, and Windows draws their shadow.
 
@@ -264,15 +264,19 @@ The main window's rows are counted on the real window, with real readings (the p
 | Main, warning, retry time and stricter network | 36 | 35 | Learn more (70 words) |
 | Main, warning, nobody can reach it | 36 | 36 | Learn more (55 words) |
 | Main, problem | 37 | 37 | Learn more (19 words) |
+| Main, Snowflake missing | 21 | 21 | Learn more (32 words) |
+| Main, Snowflake missing and its copy too | 20 | 20 | Learn more (25 words) |
+| Main, Snowflake blocked by an antivirus | 21 | 21 | Learn more (22 words) |
 | Settings, usual | 63 | 63 (80 for the installed copy, which has a second removal button and Open Puddle Jumper when I sign in with its line) | an info glyph beside each of seven settings (about 220 words, the speed and logs notes being the longest) |
 | Settings, standard account (sgc-labs/PuddleJumper#206) | 55 | 55 (69 for the installed copy): the usual words, the line under the title, and no Remove section | the same |
 | Settings, speed could not be read | 73 | 73 | the same |
-| Settings, spread ticked | 79 | 79 | the same |
+| Settings, spread switched on | 79 | 79 | the same |
 | Settings, speed limit on | 69 | 69 | the same |
 | Settings, list of countries missing (the button shows) | 69 | 69 | the same |
 | Settings, countries could not be checked | 71 | 71 | the same |
 | Settings, list of countries old | 72 | 72 | the same |
-| Settings, all of it at once (installed copy, spread, speed limit, list old) | 109 | 109 | the same |
+| Settings, all of it at once (installed copy, spread, speed limit, list old) | 111 | 111 | the same |
+| Settings, all of it at once, speed could not be read | 114 | 114 | the same |
 | Setup notice | 107 | 107 (98 on a PC with no battery, which has no travel line) | "Exactly what is shared" (the full account; at least 120 words, held by `WordBudgetTests`) |
 | About | 58 | 58 (63 until #198 shortened the line under Save a record for troubleshooting) | "Is it safe for me?" (seven short answers, #89) and "Legal, and what is shared" (about 160 words, including what Snowflake is and that sites see a Tor address, #171) |
 | Remove sharing question | 28 | 28 | Learn more (19 words); the other questions have their own budgets, below |
@@ -467,7 +471,7 @@ Lines on show only while they apply (rule 6 in section 10), each in the row it i
 | Could not read the speed limit. Close and reopen Settings. | the speed could not be read; the speed switch is greyed out beside it |
 | Not available on Windows Home. | on Windows Home (#93): the speed switch is off and greyed out beside it, and Save never asks for a limit |
 | Treat this limit as a guide. | the speed limit is on |
-| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After 1/30 of the monthly amount is used, it stops until midnight.) | Spread it across the month is ticked with a monthly amount; said again to a screen reader when it appears |
+| That is {share}. When that much is used, it stops until midnight. (or, with no amount yet: After 1/30 of the monthly amount is used, it stops until midnight.) | Spread it across the month is on with a monthly amount; said again to a screen reader when it appears |
 | Close and reopen Settings to try again. | the countries could not be checked |
 | There is no list of countries on this PC. | there is no list and no button to add one |
 | The list of countries could not be read. | the list is damaged |
@@ -608,7 +612,7 @@ The safe choice is the primary button and holds the keyboard: Enter and Escape b
 | Remove sharing but keep the app | Remove sharing from this PC? | Anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted. | You can set it up again later. Windows asks for your permission next. | Remove sharing, Keep it |
 | Remove Puddle Jumper | Remove Puddle Jumper from this PC? | Sharing is removed first, then Puddle Jumper. Anyone using it is moved to another volunteer, and its program, settings, logs and totals are deleted. | Windows asks for your permission for each step. | Remove Puddle Jumper, Keep it |
 | Delete logs | Delete the logs? | Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not. (When other changes are waiting: Your other changes in this window are saved with it. When Save was pressed with logs turned off: Turning logs off is saved either way, sgc-labs/Chappaai#286.) | The logs are the short notes kept for working out what went wrong. Windows asks for your permission with the save. | Delete logs, Keep them (or Keep what is there) |
-| Update the country lists | Update the list of countries? | Anyone being helped moves to another volunteer after a short pause. | It adds or updates the list of countries used for counts. If paused, sharing runs up to 30 seconds, then pauses again. Windows asks for your permission first. | Update, Not now |
+| Update the country lists | Update the list of countries? | Sharing stops for a moment, and anyone being helped moves to another volunteer. | It adds or updates the list of countries used for counts. If paused, sharing runs up to 30 seconds, then pauses again. Windows asks for your permission first. | Update, Not now |
 
 The first row is in the mock-up and is word-for-word from the existing strings. The others keep the facts of the existing confirmations (what happens, that Windows asks) and say more than before where a person needs it (Delete logs went from about 10 words on show to about 30), so each has a word budget of its own in section 10; the application phase checked each against the existing wording.
 
@@ -651,7 +655,7 @@ From 0.9.0 the download is one setup `.exe` (`installer\Bundle.wxs`, around the 
 
 In a standard account setup's first page says "Nothing is shared until an administrator sets it up.", and the Installed page's line is "An administrator has to set up sharing." in place of "Open it to set up sharing." (sgc-labs/PuddleJumper#201), decided from the setup program's own Windows token (`SetupWording.FactsFor`). A setup run elevated as another account than the one signed in ("Run as administrator" in a standard account) says the same: "Open Puddle Jumper" starts the app as the signed-in person (`SignedInAccount`).
 
-A first install also has a small **Options** link in the footer above the buttons, closed until it is pressed; nothing else about the choices is on the page. It holds three tick boxes and a **Privacy policy** link to `PRIVACY.md`: **Check for new versions**, ticked, with one line, "Asks GitHub daily; it sees your internet address." (#111); **Open Puddle Jumper when I sign in**, ticked; and **Add a desktop shortcut**, not ticked. The first two are the app's own choices (11.2, **Check for new versions** and **Open Puddle Jumper when I sign in** in Settings), so one kept from an earlier install shows as it was. Turned off here, starting at sign-in stays off: setting sharing up does not turn it on (#158). An update or a repair has no **Options** and keeps every choice. Setup saves a choice only after the job succeeded, and only in that person's own part of the registry: a setup that runs with administrator rights, or under another account, never writes it itself, and starts the installed app as the signed-in person to save it. When a choice cannot be saved, the last page says where to set it. The shortcut is the MSI's (`installer\Package.wxs`): an update or a repair keeps it, and removing the app removes it. A silent install reads and saves nothing. Where setup cannot tell who is signed in, **Options** is not shown.
+A first install also has a small **Options** link at the end of the page, above the buttons, closed until it is pressed; nothing else about the choices is on the page. It holds three tick boxes and a **Privacy policy** link to `PRIVACY.md`: **Check for new versions**, ticked, with one line, "Asks GitHub daily; it sees your internet address." (#111); **Open Puddle Jumper when I sign in**, ticked; and **Add a desktop shortcut**, not ticked. The first two are the app's own choices (11.2, **Check for new versions** and **Open Puddle Jumper when I sign in** in Settings), so one kept from an earlier install shows as it was. Turned off here, starting at sign-in stays off: setting sharing up does not turn it on (#158). An update or a repair has no **Options** and keeps every choice. Setup saves a choice only after the job succeeded, and only in that person's own part of the registry: a setup that runs with administrator rights, or under another account, never writes it itself, and starts the installed app as the signed-in person to save it. When a choice cannot be saved, the last page says where to set it. The shortcut is the MSI's (`installer\Package.wxs`): an update or a repair keeps it, and removing the app removes it. A silent install reads and saves nothing. Where setup cannot tell who is signed in, **Options** is not shown.
 
 `PjSetupWordingTests` counts every screen on the real window and holds the words to the app's own where both say the same thing (`SharingNotice.NoFiles`, the Tor Project sentence of `SharingNotice.What`, and the Windows updates sentence the release notes quote).
 
@@ -702,7 +706,7 @@ Used with hide for the main window, the setup notice and About (which have the b
 
 Never shipped; in `tests/PuddleJumper.App.Tests/Design/` and `tests/Sgc.Shell.Tests/Design/`.
 
-- `DesignGalleryTests` draws every component (`components`), the real main window in ten states (`main-states`: not set up, not set up in a standard account, starting soon, ready, limited, helping, paused, warning, problem, needs an update), the real Settings with its notes closed and open (`settings`) and the real tray menu for each thing a state offers (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. No picture is drawn from a mock-up (#121): the mock-ups stay only as the tests' record of what each window says. Set `PJ_DESIGN_OUT` to a folder to write the PNGs, each at 100% and drawn again at 150% (`-150`, for the audit; `docs/design/` keeps the 100% ones); without it the tests only check that everything draws.
+- `DesignGalleryTests` draws every component (`components`), the real main window in thirteen states (`main-states`: not set up, not set up in a standard account, starting soon, ready, limited, helping, paused, warning, problem, needs an update, the sharing program missing, missing with its copy gone too, and blocked), the real Settings with its notes closed and open (`settings`) and the real tray menu for each thing a state offers (`tray`), each in light, dark and high contrast, as `docs/design/<name>-<set>.png`. No picture is drawn from a mock-up (#121): the mock-ups stay only as the tests' record of what each window says. Set `PJ_DESIGN_OUT` to a folder to write the PNGs, each at 100% and drawn again at 150% (`-150`, for the audit; `docs/design/` keeps the 100% ones); without it the tests only check that everything draws.
 - `RealAboutProgressTests.TheRealDialogsSheetDrawsEveryOtherWindow` writes the kept `dialogs-*.png` (sgc-labs/Chappaai#239, sgc-labs/Chappaai#240): eight cells, each the real setup notice, About, removal question and progress window (made-up data only), put in the gallery's window frame.
 - `BrandTokenTests`: every pairing in `BrandContrast.Pairings` meets its ratio in light and in dark; the three sets hold the same keys; every token a style uses is in every set; high contrast holds only system colours, follows whatever colours Windows gives, and the styles contain no colour of their own; every style resolves and builds its control in all three sets; the text styles follow Windows' text size; the sets swap.
 - `BrandControlTests`: what a screen reader is told by the hero and the tile; the halo breathes only while Good and only while Windows allows motion; the title bar never throws.

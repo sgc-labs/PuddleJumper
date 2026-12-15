@@ -71,6 +71,9 @@ public sealed class WordBudgetTests
     [InlineData("paused", 32)]
     [InlineData("warning", 36)]
     [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("program missing", 21)]
+    [InlineData("program and copy missing", 20)]
+    [InlineData("program blocked", 21)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -124,9 +127,11 @@ public sealed class WordBudgetTests
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);   // this test's own thread: Sta.Run gives each test one
         try
         {
-            MainWindow w = new(new ProxyStatus { AccountCanApprove = state != "needs administrator" });
+            ProxyStatus? without = MainMockState.WithoutProgram(state);
+            MainWindow w = new(without ?? new ProxyStatus { AccountCanApprove = state != "needs administrator" });
             if (state is "not set up" or "needs administrator") { w.NoteNotInstalled(); }
-            if (state == "not answering yet")
+            if (without is not null) { w.ApplyView(without.Show(null, Taken)); }
+            else if (state == "not answering yet")
             {
                 ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (sgc-labs/Chappaai#274)
                 _ = status.Observe(null, Taken, forWindow: true);
@@ -170,6 +175,9 @@ public sealed class WordBudgetTests
     [InlineData("warning, tries again", 36)]
     [InlineData("warning, unreachable", 36)]   // #85
     [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("program missing", 21)]
+    [InlineData("program and copy missing", 20)]
+    [InlineData("program blocked", 21)]
     public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -194,6 +202,9 @@ public sealed class WordBudgetTests
     [InlineData("warning, tries again", 5, 70)]   // the retry time and the stricter network, and who to ask (#82)
     [InlineData("warning, unreachable", 5, 65)]
     [InlineData("problem", 5, 40)]
+    [InlineData("program missing", 5, 40)]
+    [InlineData("program and copy missing", 5, 40)]
+    [InlineData("program blocked", 5, 40)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
         (_, int behind, _) = RealMain(state);

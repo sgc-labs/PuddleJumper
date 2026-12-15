@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
 /// The pictures of a newer version being out (#111): the real main window with its card, and About after its button found one. With <c>PJ_DESIGN_OUT</c> set
-/// they are written as <c>main-new-version-*.png</c> and <c>about-new-version-*.png</c>, at 100% and 150%, in the three colour sets.
+/// they are written as <c>main-new-version-*.png</c>, <c>about-new-version-*.png</c> and, for the button's other answers, <c>about-check-*.png</c>, at 100% and 150%, in the three colour sets.
 /// </summary>
 public sealed class NewVersionPicturesTests
 {
@@ -69,6 +69,28 @@ public sealed class NewVersionPicturesTests
             return w;
         });
     });
+
+    /// <summary>The button's other three answers: while it asks, when this is the newest, and when GitHub could not be asked.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void AboutWhileItsButtonAsksAndWithItsOtherAnswersIsDrawn(BrandMode mode) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        TaskCompletionSource<ReleaseVersion?> never = new();
+        Draw(mode, "about-check-asking", () => Pressed(_ => never.Task, answered: false));
+        Draw(mode, "about-check-newest", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(V("0.9.1")), answered: true));
+        Draw(mode, "about-check-failed", () => Pressed(_ => Task.FromResult<ReleaseVersion?>(null), answered: true));
+    });
+
+    private static AboutWindow Pressed(Func<CancellationToken, Task<ReleaseVersion?>> check, bool answered)
+    {
+        AboutWindow w = new(_ => null, Path.GetTempPath(), () => true) { News = new ReleaseNews(V("0.9.1")), CheckReleases = check };
+        w.ACheckNew.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        if (answered) { Assert.True(Sta.Until(() => w.ACheckNew.IsEnabled)); }
+        else { Assert.False(w.ACheckNew.IsEnabled); }
+        Assert.Equal(Visibility.Collapsed, w.AGetNew.Visibility);
+        return w;
+    }
 
     private static void Draw(BrandMode mode, string name, Func<Window> make)
     {
