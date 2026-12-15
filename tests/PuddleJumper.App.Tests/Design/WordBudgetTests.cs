@@ -64,6 +64,7 @@ public sealed class WordBudgetTests
     // the budget of each window: what is on show when it opens (docs\design\puddle-jumper-design.md, "Word budget")
     [Theory]
     [InlineData("not set up", 18)]
+    [InlineData("needs administrator", 18)]
     [InlineData("ready", 33)]
     [InlineData("limited", 35)]
     [InlineData("helping", 28)]
@@ -123,15 +124,15 @@ public sealed class WordBudgetTests
         System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.GetCultureInfo(culture);   // this test's own thread: Sta.Run gives each test one
         try
         {
-            MainWindow w = new();
-            if (state == "not set up") { w.NoteNotInstalled(); }
+            MainWindow w = new(new ProxyStatus { AccountCanSetUp = state != "needs administrator" });
+            if (state is "not set up" or "needs administrator") { w.NoteNotInstalled(); }
             if (state == "not answering yet")
             {
                 ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (sgc-labs/Chappaai#274)
                 _ = status.Observe(null, Taken, forWindow: true);
                 w.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
             }
-            else if (state != "checking") { w.Apply(state == "not set up" ? null : RealStates[state], Taken); }
+            else if (state != "checking") { w.Apply(state is "not set up" or "needs administrator" ? null : RealStates[state], Taken); }
             if (note is not null) { w.Note(note); }
             Looks.ShowOutOfSight(w);
             FrameworkElement content = (FrameworkElement)w.Content;
@@ -157,6 +158,7 @@ public sealed class WordBudgetTests
     [InlineData("checking", 10)]
     [InlineData("not answering yet", 21)]
     [InlineData("not set up", 18)]
+    [InlineData("needs administrator", 18)]
     [InlineData("ready", 33)]
     [InlineData("limited", 35)]
     [InlineData("helping", 28)]
@@ -180,6 +182,7 @@ public sealed class WordBudgetTests
 
     [Theory]
     [InlineData("not set up", 5, 40)]
+    [InlineData("needs administrator", 5, 40)]
     [InlineData("ready", 5, 104)]
     [InlineData("limited", 5, 127)]
     [InlineData("helping", 5, 104)]

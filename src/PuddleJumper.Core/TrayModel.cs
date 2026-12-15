@@ -62,7 +62,7 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
             case ControlAction.SwitchOn: menu.Add(new("Switch sharing on", TrayCommand.SwitchOn)); break;
         }
         // as in the window: nothing to change before it is set up, nor while it is still checking whether it is (the window's Settings is not there yet either)
-        if (action != ControlAction.SetUp && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
+        if (!summary.IsNotSetUp && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
         // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is. It is also the icon's name for a screen

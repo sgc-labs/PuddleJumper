@@ -136,6 +136,62 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
+    /// In a standard account a first install says that an administrator sets sharing up, before and after, not to open Puddle Jumper and do it: Set up there
+    /// could only refuse (sgc-labs/PuddleJumper#201). An administrator, elevated or not, and a token Windows would not read get the usual words, and no other
+    /// page differs. The token is the setup program's own: Windows' type 1 is a token that is not split, 2 the full half of a split one, 3 the filtered half.
+    /// </summary>
+    [Fact]
+    public void AStandardAccountsFinishedInstallSaysAnAdministratorHasToSetUpSharing()
+    {
+        SetupFacts standard = PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false));
+        SetupPage done = standard.Words.Done[SetupJob.Install];
+        Assert.Equal("An administrator has to set up sharing.", done.Line);
+        Assert.Equal(W.Done[SetupJob.Install].Headline, done.Headline);
+        Assert.Equal(W.Done[SetupJob.Install].Primary, done.Primary);   // still opens the app, which says the same
+        foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair, SetupJob.Remove }) { Assert.Equal(W.Done[job], standard.Words.Done[job]); }
+        Assert.Equal("Open it to set up sharing.", W.Done[SetupJob.Install].Line);
+        foreach (Sgc.Core.ProcessToken? administrator in new Sgc.Core.ProcessToken?[] { new(3, false), new(2, true), new(1, true), null })
+        {
+            Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(administrator));
+        }
+        Assert.Contains(PjSetup.SetupWording.NothingYet, W.Install.Facts);
+        Assert.Contains("Nothing is shared until an administrator sets it up.", standard.Words.Install.Facts);
+        Assert.DoesNotContain(PjSetup.SetupWording.NothingYet, standard.Words.Install.Facts);
+        Assert.Equal(W.Install.Facts.Count, standard.Words.Install.Facts.Count);
+    }
+
+    /// <summary>
+    /// "Run as administrator" in a standard account, with an administrator's password: the setup's token is an administrator's, but "Open Puddle Jumper" starts
+    /// the app as the signed-in person, so the setup says what holds for any account. Not elevated, the app is started as the setup's own account.
+    /// </summary>
+    [Fact]
+    public void ASetupElevatedAsAnotherAccountSaysAnAdministratorHasToSetUpSharing()
+    {
+        Assert.Equal("An administrator has to set up sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true).Words.Done[SetupJob.Install].Line);
+        Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(3, false), signedInIsAnother: true));
+
+        Assert.True(PjSetup.SignedInAccount.IsAnother("PC", "Sam", "PC", "Admin"));
+        Assert.True(PjSetup.SignedInAccount.IsAnother("OTHER", "Sam", "PC", "Sam"));
+        Assert.False(PjSetup.SignedInAccount.IsAnother("pc", "sam", "PC", "Sam"));
+        Assert.False(PjSetup.SignedInAccount.IsAnother(null, null, "PC", "Sam"));   // Windows named nobody
+        Assert.False(PjSetup.SignedInAccount.IsAnother("", "", "PC", "Sam"));
+    }
+
+    /// <summary>The app and the setup each ask Windows about the account where they start; the words above are of no use to a person if they do not.</summary>
+    [Fact]
+    public void TheAppAndTheSetupAskWindowsAboutTheAccount()
+    {
+        DirectoryInfo? repository = new(AppContext.BaseDirectory);
+        while (repository is not null && !File.Exists(Path.Combine(repository.FullName, "src", "PuddleJumper.Setup", "Program.cs"))) { repository = repository.Parent; }
+        Assert.NotNull(repository);
+        string source = Path.Combine(repository.FullName, "src");
+        Assert.Contains("AccountCanSetUp = WindowsElevation.CanApproveItself() || WindowsElevation.AdministratorProtectionOn()",
+            File.ReadAllText(Path.Combine(source, "PuddleJumper.App", "App.xaml.cs")), StringComparison.Ordinal);
+        Assert.Contains("SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess())",
+            File.ReadAllText(Path.Combine(source, "PuddleJumper.Setup", "Program.cs")), StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The two messages Windows' own box shows before the window can (the window failed; .NET Framework 4.8 is missing) keep to a budget of words, headline and
     /// line together, the buttons being Windows'. Where 4.8 is missing the line asks the one question the message's Yes and No answer.
     /// </summary>

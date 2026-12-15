@@ -401,6 +401,20 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AStandardAccountIsToldAnAdministratorHasToSetItUpAndIsNotOfferedSetUp()
+    {
+        ProxyStatus s = new() { AccountCanSetUp = false };
+        s.NoteNotInstalled();
+        ProxyView v = s.Show(null, T);
+        Assert.Equal("Not set up yet", v.Summary.Headline);
+        Assert.Equal("An administrator has to set up sharing.", v.Summary.Line);
+        Assert.Equal(ControlAction.None, v.Action);   // Set up would only refuse (sgc-labs/PuddleJumper#201)
+        Assert.True(v.Summary.IsNotSetUp);
+        Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);   // once an administrator has set it up, it is as for anyone
+        Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
+    }
+
+    [Fact]
     public void AcceptingStartForgetsNotSetUp()
     {
         ProxyStatus s = new();

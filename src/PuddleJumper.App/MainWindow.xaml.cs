@@ -198,7 +198,7 @@ public partial class MainWindow : Window
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = _action == ControlAction.SetUp ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        AUpdated.Text = summary.IsNotSetUp ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         AAction.Content = _action switch
@@ -240,7 +240,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
-        ASettings.Visibility = _action == ControlAction.SetUp || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        ASettings.Visibility = summary.IsNotSetUp || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
     }
 
     /// <summary>
@@ -657,7 +657,7 @@ public partial class MainWindow : Window
     /// is still working or the settings are already open: the person never gets two. While a run's progress window is up it brings that forward instead
     /// (<see cref="BringProgressForward"/>). Settings is offered only once sharing is known to be set up, by the same rule as the
     /// tray's menu (<see cref="SettingsOffered"/>, on the state the tray shares): when nothing is known yet (the window was only just brought forward by the tray, at sign-in) it
-    /// asks once and waits for the answer, and says "Still working" when that is still only Checking; when nothing is set up, the window says so and has its own Set up button (PuddleJumper#21).
+    /// asks once and waits for the answer, and says "Still working" when that is still only Checking; when nothing is set up, the window says so, with its own Set up button (PuddleJumper#21) where the account can give the approval (#201).
     /// </summary>
     internal async Task OpenSettingsAsync()
     {
@@ -712,7 +712,7 @@ public partial class MainWindow : Window
         ProxyView? shared = _status.Current;
         ProxyView? view = _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
         unknown = view is null || view.Summary.IsLooking;
-        return !unknown && view!.Action != ControlAction.SetUp;
+        return !unknown && !view!.Summary.IsNotSetUp;
     }
 
     private bool _settingsOpen;

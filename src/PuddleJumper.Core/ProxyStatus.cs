@@ -38,6 +38,12 @@ public sealed class ProxyStatus
     /// </summary>
     public static readonly TimeSpan WindowPatience = TimeSpan.FromSeconds(15);
 
+    /// <summary>
+    /// Whether this Windows account can approve Set up (<see cref="Sgc.Core.WindowsElevation.CanApproveItself()"/>). False only for a standard account, which is told that an
+    /// administrator has to set up sharing and offered no button (sgc-labs/PuddleJumper#201).
+    /// </summary>
+    public bool AccountCanSetUp { get; init; } = true;
+
     private DateTimeOffset _startPressed = DateTimeOffset.MinValue;
     private bool _pressing;
     private int _pressesWaiting;
@@ -129,7 +135,7 @@ public sealed class ProxyStatus
         // An antivirus would not let it run (#82): allowing it is the fix, offered until a reading, an accepted Start or the press that opens Windows Security. A program that is gone
         // outranks it: putting it back comes first.
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !missing;
-        SnowflakeSummary summary = notSetUp ? SnowflakeSummary.NotSetUp
+        SnowflakeSummary summary = notSetUp ? (AccountCanSetUp ? SnowflakeSummary.NotSetUp : SnowflakeSummary.NeedsAdministrator)
             : starting ? SnowflakeSummary.StartingUp
             : missing ? (_noCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
             : blocked ? SnowflakeSummary.ProgramBlocked
@@ -137,7 +143,7 @@ public sealed class ProxyStatus
             : reading is null && startsSoon ? SnowflakeSummary.StartingSoon
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
-        ControlAction action = notSetUp ? ControlAction.SetUp : starting ? ControlAction.None : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
+        ControlAction action = notSetUp ? (AccountCanSetUp ? ControlAction.SetUp : ControlAction.None) : starting ? ControlAction.None : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
             : blocked ? ControlAction.OpenSecurity : SnowflakeServiceControl.ActionFor(reading);
         ProxyView view = new(reading, summary, action, now);
         Current = view;

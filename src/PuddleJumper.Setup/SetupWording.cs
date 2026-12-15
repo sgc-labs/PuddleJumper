@@ -14,6 +14,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using PuddleJumper.App;
+using Sgc.Core;
 using Sgc.Setup;
 
 namespace PuddleJumper.Setup;
@@ -39,6 +40,9 @@ internal static class SetupWording
 
     /// <summary>Installing shares nothing: the app asks first, with Set up (the setup notice).</summary>
     internal const string NothingYet = "Nothing is shared until you set it up.";
+
+    /// <summary><see cref="NothingYet"/> where the person cannot set it up (<see cref="FactsFor"/>).</summary>
+    internal const string NothingUntilAnAdministrator = "Nothing is shared until an administrator sets it up.";
 
     // Under "Options" on a first install's page, never on an update or a repair, and never read or saved by a silent install. The keys, values and arguments are the
     // app's ReleaseChoice and SignInStart, which this program does not compile in.
@@ -223,4 +227,24 @@ internal static class SetupWording
             PrivacyPage = "https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md",
         },
     };
+
+    /// <summary>
+    /// The facts for the person who will open the app. A standard account cannot approve Set up there, so the install's first page and its finished page say that
+    /// an administrator sets sharing up, not that the person does (sgc-labs/PuddleJumper#201). <see cref="Facts"/> for an administrator, elevated or not, and
+    /// when Windows would not say.
+    /// </summary>
+    /// <param name="token">The setup program's own token, which Burn starts as the person who opened the setup.</param>
+    /// <param name="signedInIsAnother">The setup runs as another account than the one signed in (<see cref="SignedInAccount"/>). Elevated as well, "Open Puddle
+    /// Jumper" starts the app as the signed-in person, whose account this token says nothing about: the words that hold for any account are used.</param>
+    internal static SetupFacts FactsFor(ProcessToken? token, bool signedInIsAnother = false) =>
+        token is { CanApproveItself: false } || (token is { Elevated: true } && signedInIsAnother)
+            ? Facts with
+            {
+                Words = Words with
+                {
+                    Install = Words.Install with { Facts = [.. Words.Install.Facts.Select(fact => fact == NothingYet ? NothingUntilAnAdministrator : fact)] },
+                    Done = Words.Done.ToDictionary(page => page.Key, page => page.Key == SetupJob.Install ? page.Value with { Line = "An administrator has to set up sharing." } : page.Value),
+                },
+            }
+            : Facts;
 }

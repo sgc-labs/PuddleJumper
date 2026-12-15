@@ -72,6 +72,7 @@ public sealed class DesignGalleryTests
     private static readonly (SnowflakeSummary Summary, ControlAction Action)[] TrayStates =
     [
         (SnowflakeSummary.NotSetUp, ControlAction.SetUp),
+        (SnowflakeSummary.NeedsAdministrator, ControlAction.None),
         (SnowflakeSummary.Of(null), ControlAction.Start),
         (SnowflakeSummary.Of(null), ControlAction.Pause),
         (SnowflakeSummary.Of(null), ControlAction.Continue),

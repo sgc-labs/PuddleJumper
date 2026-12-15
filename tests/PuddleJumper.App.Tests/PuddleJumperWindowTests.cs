@@ -420,6 +420,20 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void AStandardAccountIsNotOfferedSetUp() => Sta.Run(() =>
+    {
+        var w = new PjWindow(new ProxyStatus { AccountCanSetUp = false });
+        w.NoteNotInstalled();
+        w.Apply(null, Taken);
+        Assert.Equal("Not set up yet", w.AHero.Headline);
+        Assert.Equal("An administrator has to set up sharing.", w.AHero.Line);
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Set up would only refuse (sgc-labs/PuddleJumper#201)
+        Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
+        Assert.Equal(string.Empty, w.AUpdated.Text);
+        w.Close();
+    });
+
+    [Fact]
     public void ItAsksTheProxyOnlyWhileItIsOnScreenAndNotMinimised() => Sta.Run(() =>
     {
         var w = new PjWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -20000, Top = -20000, ShowActivated = false, ShowInTaskbar = false };

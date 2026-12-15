@@ -108,7 +108,7 @@ public sealed class PjVocabularyTests
             yield return summary.Line;
             yield return summary.More;
         }
-        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.ProgramMissing,
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator, SnowflakeSummary.ProgramMissing,
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),

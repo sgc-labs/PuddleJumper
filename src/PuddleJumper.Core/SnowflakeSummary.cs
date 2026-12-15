@@ -137,6 +137,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.",
     };
 
+    /// <summary>Nothing is set up, and this Windows account cannot approve it: said instead of offering a Set up that could only refuse (sgc-labs/PuddleJumper#201).</summary>
+    public static SnowflakeSummary NeedsAdministrator { get; } = new(SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.")
+    {
+        More = "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.",
+    };
+
+    /// <summary>Whether nothing is set up, whoever is looking: there is no time to show and no Settings.</summary>
+    public bool IsNotSetUp => Equals(NotSetUp) || Equals(NeedsAdministrator);
+
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: it did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>
     /// <param name="now">The time the reading was taken (for how far off a retry is); the clock when omitted.</param>

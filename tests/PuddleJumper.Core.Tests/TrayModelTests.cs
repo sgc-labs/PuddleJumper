@@ -42,6 +42,8 @@ public sealed class TrayModelTests
         TrayModel notSetUp = TrayModel.Of(SnowflakeSummary.NotSetUp, ControlAction.SetUp);
         Assert.DoesNotContain(notSetUp.Menu, i => i.Command == TrayCommand.Settings);   // the same as the window's Settings button
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
+        TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's (sgc-labs/PuddleJumper#201)
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], standard.Menu.Select(i => i.Command).ToArray());
         foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
         {
             TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);
@@ -108,6 +110,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.StartingUp;
         yield return SnowflakeSummary.NotStaying;
         yield return SnowflakeSummary.NotSetUp;
+        yield return SnowflakeSummary.NeedsAdministrator;
     }
 
     [Fact]

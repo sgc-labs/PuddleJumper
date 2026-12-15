@@ -10,6 +10,7 @@
 // permission to convey the resulting work. Corresponding Source for a non-source form of
 // such a combination shall include the source code for the parts of those libraries used
 // as well as that of the covered work.
+using Sgc.Core;
 using Sgc.Setup;
 
 namespace PuddleJumper.Setup;
@@ -21,5 +22,5 @@ internal static class Program
     /// The whole program: the family's setup window with Puddle Jumper's facts. Not <c>[STAThread]</c>: Burn's thread is not one, and the window makes its
     /// own (sgc-labs/sgc-shared#42).
     /// </summary>
-    private static void Main() => SetupApplication.Run(SetupWording.Facts);
+    private static void Main() => SetupApplication.Run(SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess()));
 }

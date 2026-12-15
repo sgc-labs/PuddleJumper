@@ -451,7 +451,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void EveryStatementIsAHeadlineOfAtMostFiveWordsAndALineOfAtMostEightWithTheExplanationBehindLearnMore()
     {
-        List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp];
+        List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator];
         foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })

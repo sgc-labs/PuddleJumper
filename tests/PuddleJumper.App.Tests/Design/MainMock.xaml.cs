@@ -23,6 +23,10 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.", "Set up", false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.");
 
+    /// <summary>The same in a standard account, which cannot set it up: no button (sgc-labs/PuddleJumper#201).</summary>
+    public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.", null, false,
+        "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.");
+
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
         "Your network does not limit who can connect. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore);
@@ -55,8 +59,11 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.", "Open the download page", true,
         "This version does not know what Puddle Jumper reported.");
 
-    /// <summary>The nine states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, StartingSoon, Ready, Limited, Helping, Paused, Warning, Problem, Update];
+    /// <summary>Nothing is set up yet, in either kind of account: no Settings, and no time it was last looked at.</summary>
+    public bool IsNotSetUp => this == NotSetUp || this == NeedsAdministrator;
+
+    /// <summary>The ten states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, NeedsAdministrator, StartingSoon,Ready, Limited, Helping, Paused, Warning, Problem, Update];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>
@@ -75,7 +82,7 @@ public partial class MainMock : UserControl
         AHero.Line = state.Line;
         AutomationProperties.SetName(ALearn, "Learn more");
         ALearnText.Text = state.Learn;
-        ASettings.Visibility = state == MainMockState.NotSetUp ? Visibility.Collapsed : Visibility.Visible;
+        ASettings.Visibility = state.IsNotSetUp ? Visibility.Collapsed : Visibility.Visible;
         AFigures.Visibility = state.Figures ? Visibility.Visible : Visibility.Collapsed;
         AToday.Header = "Connections today";
         AToday.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "8" : "5";
@@ -83,8 +90,8 @@ public partial class MainMock : UserControl
         ASince.Header = "Connections since 1 Dec";
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "0 KB shared" : "4.6 MB shared";
-        AUpdated.Text = state == MainMockState.NotSetUp ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
-        AAction.Visibility = state.Action is null ? Visibility.Collapsed : Visibility.Visible;
+        AUpdated.Text = state.IsNotSetUp ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
+        AAction.Visibility = state.Action is null ? Visibility.Hidden : Visibility.Visible;   // hidden as in the real window: the footer keeps its height
         AAction.Content = state.Action;
         if (state.Action is { } action) { AutomationProperties.SetHelpText(AAction, HelpFor(action)); }
     }
