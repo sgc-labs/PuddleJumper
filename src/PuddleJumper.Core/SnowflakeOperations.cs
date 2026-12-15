@@ -71,10 +71,23 @@ public static class SnowflakeOperations
         delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, onlyPuddleJumpers: true),
         () => SnowflakeLogChoice.KeepingSafely(SnowflakeProxy.ConfPath),
         appEnder: new InstalledAppEnder(new WindowsProcessTable()),
-        startEntry: StartEntryName);
+        startEntry: StartEntryName,
+        personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName));
 
     /// <summary>The name of Puddle Jumper's value in the person's Run key (start when they sign in to Windows): the app writes it, a removal by the installer takes it away (sgc-labs/Chappaai#310).</summary>
     public const string StartEntryName = "PuddleJumper";
+
+    /// <summary>
+    /// The key, under a person's own part of the registry, that keeps what they chose. The app writes the values named below; a removal by the installer takes them away
+    /// (sgc-shared's <see cref="PersonalValues"/>), from the accounts signed in at the time. A value added here must be in <see cref="UninstallRemoval"/> too.
+    /// </summary>
+    public const string PersonalKeyPath = @"Software\SGC Labs\Puddle Jumper";
+
+    /// <summary>The value that keeps whether the person wants Puddle Jumper to open when they sign in: 1 on, 0 off, none until they choose.</summary>
+    public const string StartAtSignInName = "StartAtSignIn";
+
+    /// <summary>The value that, at 0, turns the check for new versions off.</summary>
+    public const string CheckForNewVersionsName = "CheckForNewVersions";
 
     /// <summary>The removal of a proxy, on the real PC's seams (the allowlist's and the installer's removal are made here, so they differ only in what is passed).</summary>
     private static SnowflakeRemove MakeRemove(WindowsServiceManager sc, RegistryEventSources events, ProxyFolder files, WindowsSpeedLimits limits, WindowsHomeNetworkBlocks blocks, Func<TimeSpan, CancellationToken, Task>? delay = null, bool onlyPuddleJumpers = false) =>

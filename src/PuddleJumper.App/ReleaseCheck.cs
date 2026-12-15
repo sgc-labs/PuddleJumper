@@ -38,10 +38,10 @@ internal static class ReleaseCheck
 internal static class ReleaseChoice
 {
     /// <summary>The person's key the choice is kept in.</summary>
-    internal const string KeyPath = @"Software\SGC Labs\Puddle Jumper";
+    internal const string KeyPath = SnowflakeOperations.PersonalKeyPath;
 
     /// <summary>The value that, at 0, turns the check off.</summary>
-    internal const string ValueName = "CheckForNewVersions";
+    internal const string ValueName = SnowflakeOperations.CheckForNewVersionsName;
 
     private const string FamilyPath = @"Software\SGC Labs";
 

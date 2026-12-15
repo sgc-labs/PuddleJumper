@@ -59,6 +59,22 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
+    public void TheRemovalByTheInstallerTakesAwayEveryChoiceTheAppKeepsForAPerson()
+    {
+        PersonalValues personal = Assert.IsType<PersonalValues>(SnowflakeOperations.UninstallRemoval.Personal);
+        Assert.Equal(@"Software\SGC Labs\Puddle Jumper", personal.KeyPath);   // once released, a new name would strand what people have
+        Assert.Equal(["StartAtSignIn", "CheckForNewVersions"], personal.Names);
+        // the app writes nothing else there: each place that names the key takes the name of its value from the same list
+        string[] naming = [.. Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs").Where(f => File.ReadAllText(f).Contains("SnowflakeOperations.PersonalKeyPath", StringComparison.Ordinal)).Select(f => Path.GetFileName(f)!)];
+        Assert.Equal(["ReleaseCheck.cs"], naming);
+        Assert.DoesNotContain(Directory.EnumerateFiles(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.App"), "*.cs"), f => File.ReadAllText(f).Contains("@\"Software\\SGC Labs\\", StringComparison.Ordinal));
+        // and setup, which cannot use this project, writes the same names
+        string setup = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Setup", "SetupWording.cs"));
+        Assert.Equal(2, setup.Split("Key = @\"" + personal.KeyPath + "\"").Length - 1);
+        Assert.All(personal.Names, n => Assert.Contains("\"" + n + "\"", setup, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void PuddleJumpersHelperIsGivenTheInstallersJobAndNothingElseIsAddedToItsMain()
     {
         string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
