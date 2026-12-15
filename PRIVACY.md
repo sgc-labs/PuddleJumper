@@ -2,6 +2,8 @@
 
 Puddle Jumper helps people whose own internet is censored. This page says what it shares, what it keeps and what it contacts. Puddle Jumper is made by SGC Labs, not by the Tor Project.
 
+This page describes the newest code. The release you can download now, 0.9.0, does not check for new versions: apart from pages you open yourself, its window and tray contact only the sharing on your own PC.
+
 ## What it shares
 
 - The people you help can see your PC's network address. That is how this kind of sharing works.
@@ -22,13 +24,29 @@ Puddle Jumper helps people whose own internet is censored. This page says what i
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
 
-**Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself and the values that hold your two choices (checking for new versions, when off, and starting when you sign in), which stay so that the choices hold if Puddle Jumper is installed again. Removing it from Windows' list of apps does the same, except that it leaves sharing the Chappa'ai app set up (with its totals and logs), and sharing that could not be stopped within about a minute. A sign-in value is removed only for accounts signed in at the time.
+To remove it:
+
+- **Remove Puddle Jumper…** in Settings removes all of this, except a file you saved yourself and the values that hold your two choices (checking for new versions, when off, and starting when you sign in). Those stay, so that your choices hold if you install Puddle Jumper again.
+- Removing it from Windows' list of apps does the same, with two exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute.
+
+A sign-in value is removed only for accounts signed in at the time.
 
 ## What its window and tray contact
 
-The sharing on your own PC, and one address on the internet: Puddle Jumper's list of releases on GitHub, `https://github.com/sgc-labs/PuddleJumper/releases.atom`. It asks for it a while after Puddle Jumper starts, then about once a day while it runs, and when you press **Check for a newer version** in About. The request carries no account, no cookie and nothing that identifies you or your PC; GitHub sees your internet address, as any website does, and GitHub's own privacy statement governs what it does with it. If a newer version is out, Puddle Jumper says so and offers **Open the download page**. It never downloads or installs anything. **Check for new versions** turns those checks off. It is in Settings. The setup window has it too, on a first install only, under **Options**; an update, a repair and a silent install leave your choice as it is. The button in About still asks when you press it.
+The sharing on your own PC, and one thing on the internet: Puddle Jumper's list of releases on GitHub, to see whether a newer version is out.
 
-The window opens a web page only when you press a button for one: Source code in About, Open the legal FAQ in About (the Tor Project's legal FAQ for Tor relay operators), Licence or Other software in About when their files are not beside the program, or Open the download page when a newer version is out or a copy that is not installed is refused. The setup program opens Microsoft's .NET Framework 4.8 page only when that is missing from Windows and you say yes to Windows' message.
+- It asks a while after Puddle Jumper starts, then about once a day while it runs, and when you press **Check for a newer version** in About.
+- The request has no account and nothing that identifies you or your PC. GitHub sees your internet address, as any website does, and GitHub's own privacy statement says what it does with it.
+- If a newer version is out, Puddle Jumper says so and offers **Open the download page**. It never downloads or installs anything.
+- **Check for new versions**, in Settings, turns the automatic checks off. On a first install the setup window has it too, under **Options**. An update, a repair and an install without windows leave your choice as it is. The button in About still asks when you press it.
+
+A web page opens only when you press a button or a link for it:
+
+- **Source code** in About, and **Open the legal FAQ** there (on the Tor Project's website, about United States law).
+- **Licence** or **Other software** in About, if their files are missing from your PC.
+- **Open the download page**, when a newer version is out, or when the fix for a problem is to get Puddle Jumper again.
+- **Privacy policy**, under **Options** in the setup window.
+- A page on Microsoft's website, if something the setup program needs from Windows is missing and you answer Yes when it asks.
 
 There are no accounts and no analytics. Updates are never automatic: to update, install the next release.
 
@@ -39,3 +57,9 @@ Ask in an issue at https://github.com/sgc-labs/PuddleJumper/issues. If it must n
 ## What was checked, and what was not
 
 Checked against the code: the servers the sharing program contacts (the Tor Project's Snowflake library, version 2.15.4, used unchanged); the files kept, their folders and sizes; the Keep logs and Delete logs switches; that the window and tray contact only the sharing on this PC and the one list of releases, apart from links you press; what that one request carries, and that nothing is downloaded or installed by it. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it; their own policies govern that. A lawyer has not read this text.
+
+## Technical details
+
+- The list of releases is at `https://github.com/sgc-labs/PuddleJumper/releases.atom`. The request sends no cookie.
+- **Licence** and **Other software** open the files installed with the program; the web page opens only when they are not there.
+- The setup program needs .NET Framework 4.8, and the Microsoft page is the one for it.
