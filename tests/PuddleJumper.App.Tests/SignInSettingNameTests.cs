@@ -38,9 +38,9 @@ public sealed class SignInSettingNameTests
             {
                 string rel = Path.GetRelativePath(root, file).Replace('\\', '/');
                 if (Kept.Contains(rel) || !IsText(rel) || rel.Contains("/bin/", StringComparison.Ordinal) || rel.Contains("/obj/", StringComparison.Ordinal)
-                    || rel.StartsWith("docs/audit/", StringComparison.Ordinal) || rel.StartsWith("docs/design/chappaai-malp/", StringComparison.Ordinal))
+                    || rel.StartsWith("docs/audit/", StringComparison.Ordinal))
                 {
-                    continue;   // the Chappa'ai and MALP concepts are those apps' own words
+                    continue;   // audit reports and pictures quote what was there when they were made
                 }
                 string text = File.ReadAllText(file);
                 found.AddRange(OldNames.Where(n => text.Contains(n, StringComparison.Ordinal)).Select(n => $"{rel}: \"{n}\""));
