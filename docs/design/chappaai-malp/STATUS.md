@@ -1,6 +1,6 @@
 # Chappa'ai and MALP layouts and .exe plans: status (paused 4 Dec 2026)
 
-Paused until the Puddle Jumper 0.9.0 pre-release is out, to save the weekly limit. Nothing is pushed or merged.
+Paused until the Puddle Jumper 0.9.0 pre-release is out. Nothing is pushed or merged.
 
 ## Done
 

@@ -17,7 +17,7 @@ logcap.go take its place (GPL-3.0-or-later). They set the library up as upstream
 with its defaults, except where noted:
 
   upstream flag                     the host
-  -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (Chappa'ai's default 10)
+  -capacity 0 (no limit)            Capacity from snowflake.conf, 0 to 200 (default 10)
   -broker, -relay, -stun,           upstream's defaults, always; snowflake.conf can change them
   -nat-probe-server                 only with TestRun=1, and only to 127.0.0.1
   -summary-interval 1h              10 s, so traffic counts move every 10 s; the summary line
@@ -42,7 +42,7 @@ with its defaults, except where noted:
   -covertdtls-fingerprint
 
 Country lists: the library only asks (GeoIP interface, GetCountryByAddr, once per connection that
-ends); the host loads the two files itself, with geolist.go (sorted arrays, issue sgc-labs/Chappaai#227), not the
+ends); the host loads the two files itself, with geolist.go (sorted arrays), not the
 Tor Project's geoip package, whose answers it keeps one for one (geolist_test.go compares them).
 
 Library behaviour the host depends on (checked against v2.15.4; check again on every update):
@@ -86,7 +86,7 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     its NetDialContext once to count each connection's bytes (bridgecount.go), and the data
     cap counts both sides.
 
-What Chappa'ai (step 4) must do with the host's files:
+What the app must know about the host's files:
   - data\crash.log and crash.log.1 hold the Go runtime's crash output. The runtime writes a
     panic's own text as it is, and that text can hold an address. The host scrubs both
     files with its log's scrubber (safelog.Scrub) each time it starts, before any run,
@@ -100,8 +100,8 @@ What Chappa'ai (step 4) must do with the host's files:
     a change made while it runs: the month's totals are kept, and the cap still holds.
   - sgc_snowflake_period_start_seconds can be later than now, after a clock that was
     ahead is put back; the cap then holds until that period ends, and a new CapDay does
-    not move it back to the clock. Chappa'ai shows the period's start when it is later than
-    now; raising the cap, or CapGB=0, releases the cap at once.
+    not move it back to the clock. Puddle Jumper does not name a start more than a day
+    ahead; raising the cap, or CapGB=0, releases the cap at once.
   - data\totals-since.json keeps when the totals were first made (issue
     sgc-labs/PuddleJumper#55), written only when the host makes new totals itself and
     never guessed for older ones; the metrics page gives it as
@@ -109,6 +109,6 @@ What Chappa'ai (step 4) must do with the host's files:
     state.json cannot be the totals it describes. state.json's format is unchanged, so an
     older host reads a file this one wrote and keeps the totals; it never reads
     totals-since.json. Removing sharing deletes the data folder with both files.
-  - CapSpread=1 (issue sgc-labs/Chappaai#204) adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
+  - CapSpread=1 adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
     at it the host pauses (state paused_cap) until local midnight. It uses the day totals the
     host already keeps; the metrics page is unchanged. The month's cap still holds on its own.

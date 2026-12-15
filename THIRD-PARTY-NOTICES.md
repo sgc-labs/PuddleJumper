@@ -191,7 +191,7 @@ These are data files, not code. Puddle Jumper copies them, unchanged, into the p
 
 ### Elevated launcher
 
-`PuddleJumper.Elevated.exe` (built as `sgc-launcher.exe` from `lib\sgc-shared\src\Sgc.Launcher`, sgc-labs/Chappaai#183) is a small program of our own, under
+`PuddleJumper.Elevated.exe` (built as `sgc-launcher.exe` from `lib\sgc-shared\src\Sgc.Launcher`) is a small program of our own, under
 this project's licence. It is built with Go 1.27.5 and holds Go's runtime and part of its standard
 library, and no other module. Copyright 2009 The Go Authors, BSD-3-Clause: the text is [G1](#g1)
 below, with the Go patent grant, as for the Snowflake proxy.
