@@ -58,7 +58,7 @@ public sealed class TrayHostTests
 
         public void Notify(string title, string text)
         {
-            Assert.Equal("Puddle Jumper", title);
+            Assert.Empty(title);   // Windows puts the app's name at the top itself
             Notes.Add(text);
         }
 

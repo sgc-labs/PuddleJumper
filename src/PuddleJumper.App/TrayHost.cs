@@ -55,11 +55,14 @@ internal sealed class TrayHost : ITrayHost
     /// <summary>The kinds of icon drawn and kept so far (one per badge seen, none included, until the look changes).</summary>
     internal int CachedIcons => _icons.Count;
 
-    /// <summary>Says something in a notification next to the tray icon.</summary>
+    /// <summary>
+    /// Says something in a notification next to the tray icon. No title and no icon of its own: Windows already puts the
+    /// app's name and mark at the top of the notification.
+    /// </summary>
     public void Say(string text)
     {
         if (_disposed || text.Length == 0) { return; }
-        _parts.Icon.Notify("Puddle Jumper", text);
+        _parts.Icon.Notify(string.Empty, text);
     }
 
     /// <summary>

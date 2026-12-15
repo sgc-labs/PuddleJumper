@@ -320,7 +320,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         && menu.Items.OfType<MenuItem>().Zip(items).All(p => p.First.Tag is TrayCommand c && c == p.Second.Command && Equals(p.First.Header, p.Second.Text));
 
     /// <inheritdoc />
-    public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.Info);
+    public void Notify(string title, string text) => _icon.ShowNotification(title, text, NotificationIcon.None);
 
     /// <inheritdoc />
     public void Dispose()
