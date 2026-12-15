@@ -194,6 +194,7 @@ public partial class MainWindow : Window
         // opened on, nor for one it was still checking (that state was already reached). The hero plays it only where it can be seen and Windows allows motion.
         if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
         ShowFigures(reading);
+        ShowPast(reading?.PastMonths ?? []);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -306,6 +307,55 @@ public partial class MainWindow : Window
         Fill(AToday, figures[0]);
         Fill(ASince, figures[1]);
     }
+
+    /// <summary>The months on show, so the rows are made again only when they are different ones: a person reading them is not disturbed by each look at the proxy.</summary>
+    private IReadOnlyList<PastMonth> _past = [];
+
+    /// <summary>Shows the months that are over, newest first (issue #22), or nothing while there is none or no reading.</summary>
+    private void ShowPast(IReadOnlyList<PastMonth> months)
+    {
+        APast.Visibility = months.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (months.Count == 0) { APast.IsExpanded = false; }
+        if (months.SequenceEqual(_past)) { return; }
+        _past = months;
+        APastRows.Children.Clear();
+        foreach (PastMonth month in months) { _ = APastRows.Children.Add(PastRow(month)); }
+        APastState.Text = string.Empty;   // what was copied is no longer what is on show
+        APastState.Visibility = Visibility.Collapsed;
+    }
+
+    private static EdgeRow PastRow(PastMonth month)
+    {
+        TextBlock title = new() { Text = month.Title };
+        title.SetResourceReference(StyleProperty, "Brand.Style.Text.Body");
+        TextBlock detail = new() { Text = month.Detail };
+        detail.SetResourceReference(StyleProperty, "Brand.Style.Text.Secondary");
+        return new EdgeRow { Gap = 12, Margin = new Thickness(0, 4, 0, 4), Children = { title, detail } };
+    }
+
+    /// <summary>Said when the past months are on the clipboard.</summary>
+    internal const string PastCopied = "Copied.";
+
+    /// <summary>Said when they are not: another program was using the clipboard.</summary>
+    internal const string PastNotCopied = "Could not copy. Try again.";
+
+    private void OnCopyPast(object sender, RoutedEventArgs e)
+    {
+        APastState.Visibility = Visibility.Visible;
+        LiveRegion.Say(APastState, CopyToClipboard(PastMonths.CopyText(_past)) ? PastCopied : PastNotCopied, always: true);   // again, if it is pressed again
+    }
+
+    /// <summary>Puts text on the clipboard; false when Windows would not (another program has it open). A test sets its own.</summary>
+    internal Func<string, bool> CopyToClipboard { get; set; } = text =>
+    {
+        if (TestCopyToClipboard is { } fake) { return fake(text); }
+        RealPc.Counts.Reached(RealPcSeam.Clipboard);
+        try { Clipboard.SetText(text); return true; }
+        catch (System.Runtime.InteropServices.ExternalException) { return false; }
+    };
+
+    /// <summary>What every window a test builds does for <see cref="CopyToClipboard"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<string, bool>? TestCopyToClipboard { get; set; }
 
     private static void Fill(StatTile tile, SnowflakeSummary.Figure figure)
     {
@@ -529,7 +579,7 @@ public partial class MainWindow : Window
     /// <summary>The name on the progress window and the questions the app asks.</summary>
     internal const string AppName = "Puddle Jumper";
 
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained (the same ones <see cref="SetupNotice"/> tells the person).</summary>
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery and on a metered connection (the same ones <see cref="SetupNotice"/> tells the person).</summary>
     /// <remarks>The person's yes to a warning about Tor is passed on as what it covers (<see cref="TorYes"/>): <c>torWarningAccepted</c> for the bridge warning, <c>torNotCheckedAccepted</c> for Tor whose settings could not be checked, and nothing otherwise.</remarks>
     internal static Dictionary<string, JsonElement> SetupArguments(string userSid, TorYes tor = TorYes.None)
     {
@@ -540,6 +590,7 @@ public partial class MainWindow : Window
         ["capGB"] = JsonSerializer.SerializeToElement(SetupNotice.MonthlyGB),
         ["capDay"] = JsonSerializer.SerializeToElement(SetupNotice.MonthStartsOnDay),
         ["pauseOnBattery"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnBattery),
+        ["pauseOnMetered"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnMetered),
         };
         if (tor == TorYes.Bridge) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
         else if (tor == TorYes.NotChecked) { args["torNotCheckedAccepted"] = JsonSerializer.SerializeToElement(true); }
@@ -890,6 +941,7 @@ public partial class MainWindow : Window
         SettingsWindow window = NewSettingsWindow(current, speed);
         window.Owner = this;
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do (#206)
+        window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue sgc-labs/Chappaai#311)
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;

@@ -124,7 +124,7 @@ internal static class PauseNotes
 /// </summary>
 internal static class SetupNotice
 {
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit (so any day starts the month), a speed limit of none, and paused on battery so a laptop is not drained.</summary>
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit (so any day starts the month), a speed limit of none, paused on battery so a laptop is not drained, and paused on a metered connection so a phone's data is not used.</summary>
     internal const int People = 10;
 
     /// <summary>No monthly limit.</summary>
@@ -135,6 +135,9 @@ internal static class SetupNotice
 
     /// <summary>Whether it pauses on battery.</summary>
     internal const bool PauseOnBattery = true;
+
+    /// <summary>Whether it pauses on a connection Windows calls metered (issue #23).</summary>
+    internal const bool PauseOnMetered = true;
 
     /// <summary>
     /// The window's title (issue #15): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
@@ -225,11 +228,9 @@ internal static class SetupNotice
         string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
         if (battery)
         {
-            return $"It starts with {People} people at once, {limits}, and paused while this PC runs on battery. You can change all {(home ? "three" : "four")} in Settings.";
+            return $"It starts with {People} people at once, {limits}, and paused while this PC is on battery or a metered connection. You can change all {(home ? "four" : "five")} in Settings.";
         }
-        return home
-            ? $"It starts with {People} people at once and no monthly limit. You can change both in Settings."
-            : $"It starts with {People} people at once, {limits.Replace(", ", " and ", StringComparison.Ordinal)}. You can change all three in Settings.";
+        return $"It starts with {People} people at once, {limits}, and paused while this PC is on a metered connection. You can change all {(home ? "three" : "four")} in Settings.";
     }
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>

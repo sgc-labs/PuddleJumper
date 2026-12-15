@@ -28,11 +28,11 @@ import (
 
 // The host: one controller goroutine owns the proxy's life. It starts a proxy run (a fresh
 // sf.SnowflakeProxy with a fresh event dispatcher) when the proxy should run, and stops it
-// for a user pause, battery, the data cap or "off". Everything else (metrics, totals,
+// for a user pause, battery, a metered connection, the data cap or "off". Everything else (metrics, totals,
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "4"
+	hostVersion     = "5"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
@@ -100,8 +100,11 @@ type Host struct {
 	retiring      []*proxyRun
 	userPaused    bool
 	batteryPaused bool
+	meteredPaused bool
 	capPaused     bool
 	battery       batteryDebounce
+	metered       meteredDebounce
+	cost          string // the last answer about the connection's cost (metered.go)
 	notBefore     time.Time
 	restartWanted bool
 	lastErr       error
@@ -121,6 +124,7 @@ type Host struct {
 	onClientEvent  func(gen int, connected bool)       // every client event, before filtering
 	onRunExit      func(gen int, err error)            // when a run's Start returns
 	onRunStoppable func(gen int, p *sf.SnowflakeProxy) // when a run can be stopped
+	readHint       func() (connectionHint, error)      // readConnectionHint unless a test fakes Windows' answer
 }
 
 type proxyRun struct {
@@ -376,6 +380,7 @@ func (h *Host) Run() int {
 	now := h.now()
 	h.lastSave, h.lastSummary = now, now
 	h.checkPower(now, true)
+	h.checkMetered(now)
 	h.checkCap(now)
 	h.reconcile()
 	for !h.quit {
@@ -446,15 +451,21 @@ func (h *Host) reload() {
 			log.Printf("host: people at once changes from %s to %s: the proxy restarts with it the first moment nobody is connected", capacityText(o.Capacity), capacityText(n.Capacity))
 		}
 	}
-	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
-		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery)
+	if n.PauseOnBattery != o.PauseOnBattery || n.PauseOnMetered != o.PauseOnMetered || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
+		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v PauseOnMetered=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery, n.PauseOnMetered)
 	}
 	h.cfg = n
 	h.checkLimit()
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
+	if n.CapDay != o.CapDay { // saved at once: past.go
+		if err := h.ledger.Save(h.statePath(), false); err != nil {
+			log.Printf("host: could not save the totals: %v", err)
+		}
+	}
 	h.ledger.SetSpread(n.CapSpread)
 	h.checkPower(now, true)
+	h.checkMetered(now)
 	h.checkCap(now)
 }
 
@@ -518,6 +529,7 @@ func (h *Host) tick() {
 	if h.cur == nil && len(h.retiring) == 0 {
 		h.countBridgeLeft(now) // no run left to report it
 	}
+	h.checkMetered(now)
 	h.checkCap(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
@@ -592,6 +604,48 @@ func (h *Host) checkPower(now time.Time, force bool) {
 	}
 }
 
+// checkMetered asks Windows how the connection is charged, at start, at a reload and at every
+// tick (the call takes well under a millisecond, so no tick skips it), and pauses or resumes
+// as metered.go says. With PauseOnMetered off Windows is not asked, and the page says
+// "unchecked".
+func (h *Host) checkMetered(now time.Time) {
+	cost := CostUnchecked
+	if h.cfg.PauseOnMetered {
+		read := h.readHint
+		if read == nil {
+			read = readConnectionHint
+		}
+		cost = costOf(read())
+	}
+	if cost != h.cost && cost != CostUnchecked {
+		// each new answer once, not every reading: the answer is what a person asks about later
+		switch cost {
+		case CostUnknown:
+			log.Printf("host: Windows does not say whether this connection is metered: sharing carries on")
+		case CostNoNetwork:
+			log.Printf("host: Windows says this PC has no network")
+		default:
+			log.Printf("host: Windows says this connection is %s", cost)
+		}
+	}
+	h.cost = cost
+	h.status.setCost(cost)
+	if cost == CostUnchecked {
+		h.metered.Reset()
+		h.meteredPaused = false
+		return
+	}
+	was := h.meteredPaused
+	h.meteredPaused = h.metered.Update(now, cost)
+	if h.meteredPaused != was {
+		if h.meteredPaused {
+			log.Printf("host: metered connection: paused")
+		} else {
+			log.Printf("host: not on a metered connection for %v: resuming", meteredSettle)
+		}
+	}
+}
+
 func (h *Host) checkCap(now time.Time) {
 	was := h.capPaused
 	hit := h.ledger.CapHit(now)
@@ -612,7 +666,7 @@ func (h *Host) checkCap(now time.Time) {
 }
 
 func (h *Host) desired() bool {
-	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.capPaused
+	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.meteredPaused && !h.capPaused
 }
 
 // smallerLimit reports whether a run with the people-at-once limit next would let fewer people in
@@ -686,6 +740,8 @@ func (h *Host) state() string {
 		return StatePausedCap
 	case h.batteryPaused:
 		return StatePausedBattery
+	case h.meteredPaused:
+		return StatePausedMetered
 	case h.cur != nil && h.cur.stoppable && !h.cur.stopped:
 		return StateRunning
 	case h.cur == nil && h.lastErr != nil:

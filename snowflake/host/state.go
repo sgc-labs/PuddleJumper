@@ -109,6 +109,8 @@ import (
 // so the time stays. It is then earlier than counting began. The app names the later of it
 // and the period's start, so the label can be no earlier than it was before this change, and
 // the data cap, which counts from state.json alone, is not touched by it.
+//
+// A period's totals are kept when it ends, in a third file: past.go.
 
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
@@ -177,6 +179,14 @@ type Ledger struct {
 	// dropped when the day or the period starts again, so a new one never counts less than it
 	// carried.
 	carryIn, carryOut int64
+	// past: the periods that have ended, oldest first; from: the first day counted in the running
+	// one; pastDirty: past-months.json is to be written at the next Save; pastUnread: the file is
+	// there and could not be read yet; pastKeep: it is a newer host's (all five: past.go)
+	past       []PastMonth
+	from       string
+	pastDirty  bool
+	pastUnread bool
+	pastKeep   bool
 }
 
 // Ended counts n connections that ended (or, negative, takes back a run's leftover when it
@@ -243,6 +253,7 @@ func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 	l.t = Totals{Version: stateVersion, CapDay: capDay, PeriodStart: PeriodStart(now, capDay).Unix(), Day: now.Format("2006-01-02")}
 	l.since, l.seen = now.Unix(), now.Unix()
 	l.made = &sinceRecord{Version: sinceVersion, Created: l.since, CapDay: l.t.CapDay, PeriodStart: l.t.PeriodStart, Day: l.t.Day}
+	l.from, l.pastDirty = l.t.Day, true
 	return l
 }
 
@@ -252,10 +263,16 @@ func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 func (l *Ledger) roll(now time.Time) {
 	l.seen = now.Unix()
 	if cur := PeriodStart(now, l.t.CapDay).Unix(); cur > l.t.PeriodStart {
+		l.endPeriod(now.Location())
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
 		l.carryIn, l.carryOut = 0, 0
 		l.dirty = true
+		// not earlier than before: after a change of time zone the same days can start again
+		if first := time.Unix(cur, 0).In(now.Location()).Format(dayLayout); first > l.from {
+			l.from = first
+		}
+		l.pastDirty = true
 	}
 	// YYYY-MM-DD strings compare in date order
 	if day := now.Format("2006-01-02"); day > l.t.Day {
@@ -342,7 +359,7 @@ func (l *Ledger) setCapDay(now time.Time, capDay int) {
 	}
 	l.t.CapDay = capDay
 	l.t.PeriodStart = start.Unix()
-	l.dirty = true
+	l.dirty, l.pastDirty = true, true // the file of past months names the period
 }
 
 // SetCap changes the cap and the day it starts again.
@@ -424,9 +441,22 @@ var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 // new totals are made now, and RecordSince records that. One that is there but cannot be
 // opened or read gives errStateUnread: the host does not start on it (NewHost). Totals that are read take their
 // time from the since-file beside them when it matches them, and otherwise have none, and a
-// since-file that does not match them is deleted (see the top of this file). A capDay that differs from the one in the file is applied as
-// SetCap does, keeping the totals.
+// since-file that does not match them is deleted (see the top of this file). A capDay that
+// differs from the one in the file is applied as SetCap does, keeping the totals. The months
+// that have ended are read from their own file whatever state.json is; if that file cannot be
+// used the error says so, and the totals are not touched by it (see past.go).
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
+	l, err := loadTotals(path, now, capGB, capDay)
+	past, pastErr := readPast(PastPath(path))
+	l.setPast(past, pastErr, now.Location())
+	l.setCapDay(now, capDay)
+	l.roll(now)
+	return l, errors.Join(err, pastErr)
+}
+
+// loadTotals is LoadLedger without the past months, and with the totals as state.json has them:
+// not moved to capDay or rolled forward yet.
+func loadTotals(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l := NewLedger(now, capGB, capDay)
 	f, err := os.Open(path)
 	if errors.Is(err, os.ErrNotExist) {
@@ -472,8 +502,7 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 	} else {
 		l.since, l.dropSince = readSince(SincePath(path), t, now)
 	}
-	l.setCapDay(now, capDay)
-	l.roll(now)
+	l.from = l.firstDay(now.Location())
 	if l.dropSince { // a since-file not used: delete it now, or failing that at the next Save
 		if err := os.Remove(SincePath(path)); err == nil || errors.Is(err, os.ErrNotExist) {
 			l.dropSince = false
@@ -562,7 +591,8 @@ func (l *Ledger) RecordSince(statePath string) error {
 		l.mu.Unlock()
 		return err
 	}
-	if err := l.Save(statePath, true); err != nil {
+	// if the past months cannot be written, the next Save tries again and says so
+	if _, err := l.save(statePath, true); err != nil {
 		return err
 	}
 	data, err := json.MarshalIndent(made, "", "  ")
@@ -578,22 +608,34 @@ func (l *Ledger) RecordSince(statePath string) error {
 	return nil
 }
 
-// Save writes state.json through a temporary file in the same folder, then renames it, so
-// a crash never leaves a half-written file. It writes only when something changed, unless
-// force is set. A since-file that is to be deleted (dropSince) is deleted first, before
-// state.json is written (see the top of this file).
+// Save writes the past months if they changed (past.go), then state.json. A failure of the
+// first does not stop the second.
 func (l *Ledger) Save(path string, force bool) error {
+	pastErr, err := l.save(path, force)
+	return errors.Join(pastErr, err)
+}
+
+// save is Save with the two errors apart. What both files are to hold is taken at one moment, so
+// a period that ends during the writing is in neither. Each is written through a temporary file
+// in the same folder, then renamed, so a crash never leaves a half-written file; and only when
+// something changed (state.json also when force is set). A since-file that is to be deleted
+// (dropSince) is deleted before state.json is written (see the top of this file).
+func (l *Ledger) save(path string, force bool) (pastErr, err error) {
+	pastErr = l.readPastAgain(path)
 	l.mu.Lock()
+	past, perr := l.pastData()
 	drop := l.dropSince
-	if !l.dirty && !force && !drop {
-		l.mu.Unlock()
-		return nil
+	write := l.dirty || force || drop
+	var data []byte
+	if write {
+		if data, err = json.MarshalIndent(l.t, "", "  "); err == nil {
+			l.dirty = false
+		}
 	}
-	data, err := json.MarshalIndent(l.t, "", "  ")
-	l.dirty = false
 	l.mu.Unlock()
-	if err != nil {
-		return err
+	pastErr = errors.Join(pastErr, perr, l.writePast(path, past))
+	if !write || err != nil {
+		return pastErr, err
 	}
 	var dropErr error
 	if drop {
@@ -609,7 +651,7 @@ func (l *Ledger) Save(path string, force bool) error {
 		l.dirty = true
 		l.mu.Unlock()
 	}
-	return errors.Join(dropErr, err)
+	return pastErr, errors.Join(dropErr, err)
 }
 
 // writeReplacing writes data to path through a temporary file in the same folder (named by

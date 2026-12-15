@@ -31,6 +31,7 @@ type Config struct {
 	CapDay         int    // day of the month the cap starts again (1 to 28)
 	CapSpread      bool   // also stop for the rest of the day at a thirtieth of the cap (see DailyShareKB); only with CapGB > 0
 	PauseOnBattery bool   // pause while the PC runs on battery
+	PauseOnMetered bool   // pause while Windows says the connection is metered (metered.go); off unless the file says so
 	GeoIP          string // file name beside the conf, or "" for none
 	GeoIPv6        string
 	Enabled        bool
@@ -138,6 +139,10 @@ func (c *Config) set(key, value string) error {
 		v, err := parseBool(value)
 		c.PauseOnBattery = v
 		return err
+	case "PauseOnMetered":
+		v, err := parseBool(value)
+		c.PauseOnMetered = v
+		return err
 	case "Enabled":
 		v, err := parseBool(value)
 		c.Enabled = v
@@ -222,6 +227,9 @@ func (c Config) Format() string {
 		c.Capacity, c.MetricsPort, c.CapGB, c.CapDay, b(c.PauseOnBattery), b(c.Enabled))
 	if c.CapSpread { // written only when on, as Chappa'ai writes it, so a file without it stays as it was
 		s.WriteString("CapSpread=1\n")
+	}
+	if c.PauseOnMetered { // the same: written only when on, so a file from before it stays as it was
+		s.WriteString("PauseOnMetered=1\n")
 	}
 	if c.GeoIP != "" {
 		fmt.Fprintf(&s, "GeoIP=%s\n", c.GeoIP)

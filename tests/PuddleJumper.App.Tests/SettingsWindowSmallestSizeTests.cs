@@ -184,7 +184,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = 5000;
         Looks.ShowOutOfSight(w);
-        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.ASignIn, w.AKeepLogs }
+        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs }
             .Where(s => s.IsVisible).Select(s => (FrameworkElement)s.Parent).ToArray();
         Assert.True(rows.Length >= 4, $"{percent}%: only {rows.Length} rows are on show");
         double height = w.ALimitPeople.Parent is FrameworkElement first ? first.ActualHeight : 0;

@@ -14,6 +14,7 @@ const (
 	StateRunning       = "running"
 	StatePausedUser    = "paused_user"
 	StatePausedBattery = "paused_battery"
+	StatePausedMetered = "paused_metered"
 	StatePausedCap     = "paused_cap"
 	StateOff           = "off"
 	StateError         = "error"
@@ -42,10 +43,11 @@ type Status struct {
 	starts        int64  // proxy runs started in this process
 	httpErrors    int64  // "remote returned status code" lines in this process
 	settings      string // SHA-256 (hex) of the settings file in use; "" before one is read
+	cost          string // Windows' last answer about the connection's cost (metered.go)
 }
 
 func newStatus() *Status {
-	return &Status{state: StateStarting, nat: "unknown", brokerOK: -1, bridgeOK: -1}
+	return &Status{state: StateStarting, nat: "unknown", brokerOK: -1, bridgeOK: -1, cost: CostUnchecked}
 }
 
 // StatusView is a copy of Status for the metrics page.
@@ -61,13 +63,14 @@ type StatusView struct {
 	Starts        int64
 	HTTPErrors    int64
 	Settings      string
+	Cost          string
 }
 
 func (s *Status) View() StatusView {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	v := StatusView{State: s.state, NAT: s.nat, BrokerOK: s.brokerOK, BrokerLastOK: s.brokerLastOK,
-		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings}
+		BridgeOK: s.bridgeOK, BridgeRetryAt: s.bridgeRetryAt, Starts: s.starts, HTTPErrors: s.httpErrors, Settings: s.settings, Cost: s.cost}
 	if s.state == StateRunning || s.state == StateStarting {
 		v.Clients = max(0, s.connected-s.over)
 		v.Unopened = s.unopened
@@ -113,6 +116,12 @@ func (s *Status) clearClients() int64 {
 func (s *Status) setSettings(sum string) {
 	s.mu.Lock()
 	s.settings = sum
+	s.mu.Unlock()
+}
+
+func (s *Status) setCost(c string) {
+	s.mu.Lock()
+	s.cost = c
 	s.mu.Unlock()
 }
 

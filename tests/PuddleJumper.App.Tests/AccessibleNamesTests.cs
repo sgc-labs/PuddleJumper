@@ -64,6 +64,11 @@ public sealed class AccessibleNamesTests
         yield return ("main, ready", () => MainWith(Reading(ProxyState.Running)));
         yield return ("main, helping", () => MainWith(Reading(ProxyState.Running, people: 3)));
         yield return ("main, stricter network", () => MainWith(Reading(ProxyState.Running, nat: "moderate")));
+        yield return ("main, past months", () => MainWith(Reading(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] }, w =>
+        {
+            w.APast.IsExpanded = true;
+            w.APastCopy.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));   // and what it says when it has copied
+        }));
         yield return ("main, paused", () => MainWith(Reading(ProxyState.PausedByUser)));
         yield return ("main, warning", () => MainWith(Reading(ProxyState.Running, brokerOk: false)));
         yield return ("main, problem", () => MainWith(Reading(ProxyState.Error)));
@@ -80,6 +85,7 @@ public sealed class AccessibleNamesTests
         {
             foreach (System.Windows.Controls.Primitives.ToggleButton glyph in Looks.Walk(w).OfType<System.Windows.Controls.Primitives.ToggleButton>()) { glyph.IsChecked = true; }
         }));
+        yield return ("settings, metered connection not known", () => Settings(w => w.ShowCost(ConnectionCost.Unknown)));
         yield return ("settings, with a problem", () => Settings(w => w.Say("Type a number from 1 to 200, or turn the limit off.", isProblem: true)));
         yield return ("settings, with a note", () => Settings(w => w.Say("Saved.", isProblem: false)));
         yield return ("about", () => new PjAbout(_ => null, Path.GetTempPath(), () => true));

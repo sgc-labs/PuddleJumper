@@ -6,7 +6,7 @@ namespace PuddleJumper.Core;
 
 /// <summary>
 /// What the settings window holds while the person edits: the proxy's settings as choices a beginner understands (a limit on people at
-/// once, a monthly limit, battery), what is wrong with them in a plain sentence, and exactly the settings that changed, ready for the
+/// once, a monthly limit, battery, a metered connection), what is wrong with them in a plain sentence, and exactly the settings that changed, ready for the
 /// elevated helper's <c>snowflake-settings</c>.
 /// </summary>
 public sealed class SnowflakeSettingsForm
@@ -29,6 +29,7 @@ public sealed class SnowflakeSettingsForm
         MonthStartsOnDay = original.CapDay;
         SpreadMonth = original.CapSpread;
         PauseOnBattery = original.PauseOnBattery;
+        PauseOnMetered = original.PauseOnMetered;
         KeepLogs = original.KeepLogs;
     }
 
@@ -75,6 +76,9 @@ public sealed class SnowflakeSettingsForm
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
+    /// <summary>Whether it pauses while Windows says this PC's connection is metered (issue #23).</summary>
+    public bool PauseOnMetered { get; set; }
+
     /// <summary>Whether the proxy's log and crash log, and the helper's support log, are kept (issue sgc-labs/Chappaai#202); on unless the person turns it off.</summary>
     public bool KeepLogs { get; set; }
 
@@ -106,6 +110,7 @@ public sealed class SnowflakeSettingsForm
         bool spread = LimitMonth ? SpreadMonth : _original.CapSpread;   // like the day: with the limit off its box is greyed out, so it is not a choice
         if (spread != _original.CapSpread) { changes["capSpread"] = JsonSerializer.SerializeToElement(spread); }
         if (PauseOnBattery != _original.PauseOnBattery) { changes["pauseOnBattery"] = JsonSerializer.SerializeToElement(PauseOnBattery); }
+        if (PauseOnMetered != _original.PauseOnMetered) { changes["pauseOnMetered"] = JsonSerializer.SerializeToElement(PauseOnMetered); }
         int speed = LimitSpeed ? SpeedMbit : 0;
         if (speed != _originalSpeed) { changes["rateMbit"] = JsonSerializer.SerializeToElement(speed); }
         if (KeepLogs != _original.KeepLogs) { changes["keepLogs"] = JsonSerializer.SerializeToElement(KeepLogs); }

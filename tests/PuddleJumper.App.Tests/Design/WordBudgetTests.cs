@@ -105,6 +105,7 @@ public sealed class WordBudgetTests
     private static readonly Dictionary<string, SnowflakeReading?> RealStates = new()
     {
         ["ready"] = Counted(ProxyState.Running),
+        ["ready, past months"] = Counted(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] },   // closed, as it opens: its two words (#22)
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
@@ -168,6 +169,7 @@ public sealed class WordBudgetTests
     [InlineData("limited", 35)]
     [InlineData("helping", 28)]
     [InlineData("helping, limited", 35)]
+    [InlineData("ready, past months", 35)]
     [InlineData("paused", 32)]
     [InlineData("warning", 36)]
     [InlineData("warning, helping", 34)]
@@ -252,7 +254,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 69);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111)
+        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111), 71 since Pause on a metered connection (#23)
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
@@ -301,23 +303,23 @@ public sealed class WordBudgetTests
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window was 60, which the usual state was
-    // under until the switch Check for new versions (#111) added its 4 words (63); the states that put a line on show are over it only by that line, and the worst of them together is 114 (97 until the installed
-    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, and 112 until the sign-in switch took setup's name).
+    // under until the switch Check for new versions (#111) added its 4 words (63, and 68 since #23); the states that put a line on show are over it only by that line, and the worst of them together is 119 (97 until the installed
+    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, 112 until the sign-in switch took setup's name, and 114 until Pause on a metered connection, #23, added its 5 words to every state).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 63, "current", true },
-        { "standard account", false, false, false, 55, "current", true },
-        { "standard account, installed copy", true, false, false, 69, "current", true },
-        { "usual, installed copy", true, false, false, 80, "current", true },
-        { "usual, no battery", false, false, false, 60, "current", false },
-        { "speed unreadable", false, false, true, 73, "current", true },
-        { "spread ticked", false, true, false, 79, "current", true },
-        { "speed limit on", false, false, false, 69, "current", true },
-        { "country button", false, false, false, 69, "missing", true },
-        { "countries could not be checked", false, false, false, 71, "none", true },
-        { "list of countries old", false, false, false, 72, "old", true },
-        { "everything at once", true, true, false, 111, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 114, "none", true },
+        { "usual", false, false, false, 68, "current", true },
+        { "standard account", false, false, false, 60, "current", true },
+        { "standard account, installed copy", true, false, false, 74, "current", true },
+        { "usual, installed copy", true, false, false, 85, "current", true },
+        { "usual, no battery", false, false, false, 65, "current", false },
+        { "speed unreadable", false, false, true, 78, "current", true },
+        { "spread ticked", false, true, false, 84, "current", true },
+        { "speed limit on", false, false, false, 74, "current", true },
+        { "country button", false, false, false, 74, "missing", true },
+        { "countries could not be checked", false, false, false, 76, "none", true },
+        { "list of countries old", false, false, false, 77, "old", true },
+        { "everything at once", true, true, false, 116, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 119, "none", true },
     };
 
     [Theory]
@@ -353,6 +355,7 @@ public sealed class WordBudgetTests
         List<(string Name, string Text)> lines =
         [
             ("speed could not be read", SettingsWindow.SpeedUnknownText),
+            ("connection cost could not be read", SettingsWindow.MeteredUnknownText),
             ("speed limit is a guide", w.ASpeedGuide.Text),
             ("why Delete logs is greyed out", w.ADeleteLogsNote.Text),
             ("spread, with an amount", w.ASpreadNote.Text),

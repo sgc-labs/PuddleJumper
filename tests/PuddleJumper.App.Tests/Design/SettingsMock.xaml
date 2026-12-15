@@ -87,6 +87,11 @@
                     <shell:EdgeRow Style="{StaticResource ARow}">
                         <CheckBox x:Name="APause" Style="{StaticResource Brand.Style.Switch}" Content="Pause on battery" IsChecked="True" />
                     </shell:EdgeRow>
+                    <Separator Style="{StaticResource Brand.Style.Divider}" />
+
+                    <shell:EdgeRow Style="{StaticResource ARow}">
+                        <CheckBox x:Name="AMetered" Style="{StaticResource Brand.Style.Switch}" Content="Pause on a metered connection" IsChecked="True" />
+                    </shell:EdgeRow>
                 </StackPanel>
             </ContentControl>
 

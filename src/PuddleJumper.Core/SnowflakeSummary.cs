@@ -43,6 +43,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
 
     /// <summary>
+    /// What a pause for a metered connection comes to (issue #23): what Windows means by it, in Windows' own word, and where the choice is. Windows marks a phone's hotspot and mobile data as
+    /// metered, and a person can mark any network (Microsoft Support, "Metered connections in Windows").
+    /// </summary>
+    internal const string PausedOnMeteredMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, switch off Pause on a metered connection in Settings.";
+
+    /// <summary>
     /// The advice for a PC that uses a VPN, said under Learn more while sharing works (sgc-labs/Chappaai#295), in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
@@ -207,6 +213,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
+            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused: this connection is metered", "It continues when the connection is not metered.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")

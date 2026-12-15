@@ -354,6 +354,7 @@ public sealed class PuddleJumperWindowTests
     [Theory]
     [InlineData(ProxyState.PausedByUser, SummaryLevel.Paused, "Not helping right now")]
     [InlineData(ProxyState.PausedOnBattery, SummaryLevel.Paused, "Not helping right now")]
+    [InlineData(ProxyState.PausedOnMetered, SummaryLevel.Paused, "Not helping right now")]
     [InlineData(ProxyState.Error, SummaryLevel.Problem, "Not working")]
     public void EachStateTellsAScreenReaderTheLevelAsWellAsTheShape(ProxyState state, SummaryLevel level, string name) => Sta.Run(() =>
     {
@@ -382,6 +383,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.Starting, "Pause sharing")]
     [InlineData(ProxyState.PausedByUser, "Continue sharing")]
     [InlineData(ProxyState.PausedOnBattery, null)]
+    [InlineData(ProxyState.PausedOnMetered, null)]
     [InlineData(ProxyState.PausedByCap, null)]
     [InlineData(ProxyState.Off, "Switch sharing on")]
     [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button (#119)
@@ -881,8 +883,9 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(10, args["capacity"].GetInt32());
         Assert.Equal(0, args["capGB"].GetInt32());
         Assert.True(args["pauseOnBattery"].GetBoolean());
+        Assert.True(args["pauseOnMetered"].GetBoolean());
         Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
-        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", all, StringComparison.Ordinal);
+        Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", all, StringComparison.Ordinal);
         // who sees the address (library names and host.go:583-586) and where the data goes
         Assert.Contains("This PC's network address. The people you help can see it.", all, StringComparison.Ordinal);
         Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
@@ -1240,7 +1243,7 @@ public sealed class PuddleJumperWindowTests
     public void TheSetupAsksForTheNumbersANewProxyStartsWithAndNothingElse()
     {
         var args = PjWindow.SetupArguments("S-1-5-21-1-2-3-1001");
-        Assert.Equal(["capDay", "capGB", "capacity", "pauseOnBattery", "userSid"], args.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(["capDay", "capGB", "capacity", "pauseOnBattery", "pauseOnMetered", "userSid"], args.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(10, args["capacity"].GetInt32());
         Assert.True(args["pauseOnBattery"].GetBoolean());
         Assert.Equal("S-1-5-21-1-2-3-1001", args["userSid"].GetString());

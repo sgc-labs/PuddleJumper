@@ -398,4 +398,31 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal(["config", Service, "start=", "delayed-auto"], SnowflakeServiceCommands.StartType(Service, "delayed-auto"));
         _ = Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.StartType(Service, "auto obj= x"));
     }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public async Task PauseOnMeteredIsWrittenTheProxyShowsItTookTheFileAndTurningItOffRemovesTheLine()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", false))).Done);
+        Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        SnowflakeSettings before = Conf(pc);
+        Assert.False(before.PauseOnMetered);
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
+        Assert.Equal(before with { PauseOnMetered = true }, Conf(pc));
+        Assert.Contains("PauseOnMetered=1", Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData("yes")]
+    public async Task APauseOnMeteredThatIsNotTrueOrFalseIsRefusedAndNothingIsDone(object value)
+    {
+        FakePc pc = await WithProxyAsync();
+        ElevatedResult r = await RunAsync(pc, ("pauseOnMetered", value));
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        Assert.Empty(pc.Log);
+    }
 }

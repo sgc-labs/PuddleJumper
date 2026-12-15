@@ -68,6 +68,9 @@ internal enum RealPcSeam
 
     /// <summary>The person's choice to check for new versions, read and written by Settings and read before each timed check (<see cref="ReleaseChoice"/>, #111).</summary>
     ReleaseChoice,
+
+    /// <summary>The clipboard, which "Copy" under Past months writes to (<see cref="MainWindow.CopyToClipboard"/>, #22).</summary>
+    Clipboard,
 }
 
 /// <summary>How many times each <see cref="RealPcSeam"/> was reached; one instance counts for the whole program (<see cref="RealPc"/>).</summary>

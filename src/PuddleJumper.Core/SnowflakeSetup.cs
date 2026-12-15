@@ -34,6 +34,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
 
+    /// <summary>
+    /// Whether a new proxy pauses on a metered connection when the request does not say (issue #23): it does, so a set-up from an app that does not ask
+    /// does not use a phone's data. A proxy set up before the setting has no line for it and keeps sharing on a metered connection, as it always did.
+    /// </summary>
+    public const bool PauseOnMeteredUnlessSaid = true;
+
     /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
 
@@ -48,10 +54,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted");
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted", "pauseOnMetered");
         string userSid = ElevatedArgs.Text(args, "userSid");
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
-        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
+        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true,
+            PauseOnMetered: args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : PauseOnMeteredUnlessSaid);
         _ = SnowflakeConf.Write(settings);   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;

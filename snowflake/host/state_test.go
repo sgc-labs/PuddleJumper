@@ -533,7 +533,7 @@ func TestLedgerSaveLoad(t *testing.T) {
 	}
 	// no temporary files left behind
 	entries, _ := os.ReadDir(dir)
-	if len(entries) != 1 {
+	if len(entries) != 2 || entries[0].Name() != pastName || entries[1].Name() != "state.json" {
 		t.Fatalf("files left: %v", entries)
 	}
 

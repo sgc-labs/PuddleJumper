@@ -72,6 +72,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("running", ProxyState.Running)]
     [InlineData("paused_user", ProxyState.PausedByUser)]
     [InlineData("paused_battery", ProxyState.PausedOnBattery)]
+    [InlineData("paused_metered", ProxyState.PausedOnMetered)]
     [InlineData("paused_cap", ProxyState.PausedByCap)]
     [InlineData("off", ProxyState.Off)]
     [InlineData("error", ProxyState.Error)]
@@ -433,7 +434,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NoSentenceNamesAWindowsServiceOrTorJargon()
     {
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
@@ -452,7 +453,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void EveryStatementIsAHeadlineOfAtMostFiveWordsAndALineOfAtMostEightWithTheExplanationBehindLearnMore()
     {
         List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator];
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
             {
@@ -474,6 +475,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("starting", SummaryLevel.Paused, "Starting up")]
     [InlineData("paused_user", SummaryLevel.Paused, "Paused")]   // its line is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
+    [InlineData("paused_metered", SummaryLevel.Paused, "Paused: this connection is metered")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
     [InlineData("off", SummaryLevel.Paused, "Switched off")]
     [InlineData("error", SummaryLevel.Problem, "Something went wrong")]
@@ -647,4 +649,24 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("at midnight", s.More, StringComparison.Ordinal);
         Assert.Contains("new period", s.More, StringComparison.Ordinal);
     }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public void APauseForAMeteredConnectionIsItsOwnState() =>
+        Assert.Equal(ProxyState.PausedOnMetered, SnowflakeMetrics.Parse(With("paused_metered")).State);
+
+    [Theory]
+    [InlineData("unchecked", ConnectionCost.NotChecked)]
+    [InlineData("unmetered", ConnectionCost.Unmetered)]
+    [InlineData("metered", ConnectionCost.Metered)]
+    [InlineData("no_network", ConnectionCost.NoNetwork)]
+    [InlineData("unknown", ConnectionCost.Unknown)]
+    [InlineData("something_new", ConnectionCost.Unknown)]
+    public void WhatWindowsSaidAboutTheConnectionIsRead(string cost, ConnectionCost expected) =>
+        Assert.Equal(expected, SnowflakeMetrics.Parse(Page + "\nsgc_snowflake_connection_cost{cost=\"" + cost + "\"} 1\n").ConnectionCost);
+
+    [Fact]
+    public void APageWithoutTheConnectionsCostIsFromAProgramBeforeTheSetting() =>
+        Assert.Equal(ConnectionCost.NotReported, SnowflakeMetrics.Parse(Page).ConnectionCost);
 }

@@ -269,4 +269,22 @@ public sealed class SnowflakeSettingsFormTests
         SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake");
         Assert.NotEmpty(op.Plan(changes));
     }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public void PauseOnMeteredStartsAsInUseAndOnlyAChangeIsSent()
+    {
+        Assert.False(new SnowflakeSettingsForm(Now).PauseOnMetered);
+        SnowflakeSettingsForm on = new(Now with { PauseOnMetered = true });
+        Assert.True(on.PauseOnMetered);
+        Assert.Null(on.Changes());
+        on.PauseOnMetered = false;
+        IReadOnlyDictionary<string, JsonElement> c = on.Changes()!;
+        Assert.Equal(["pauseOnMetered"], c.Keys);
+        Assert.False(c["pauseOnMetered"].GetBoolean());
+        Assert.Null(on.Warning);   // it applies at once and nobody is dropped by the change itself
+        SnowflakeSettingsForm off = new(Now) { PauseOnMetered = true };
+        Assert.True(off.Changes()!["pauseOnMetered"].GetBoolean());
+    }
 }

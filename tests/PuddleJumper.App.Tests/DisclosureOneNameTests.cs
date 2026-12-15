@@ -77,6 +77,15 @@ public sealed class DisclosureOneNameTests
     });
 
     [Fact]
+    public void PastMonthsInTheMainWindowIsOneButton() => Sta.Run(() =>
+    {
+        PjMain w = new();
+        w.Apply(Running with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] }, DateTimeOffset.Now);
+        w.APastCopy.IsTabStop = false;   // what it opens has a button of its own, which is a stop of its own: the header is what is asked about here
+        ShowAndOpenAndClose(w, w.APast, "Past months");
+    });
+
+    [Fact]
     public void LegalAndWhatIsSharedInAboutIsOneButton() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);

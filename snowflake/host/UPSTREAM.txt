@@ -109,7 +109,16 @@ What the app must know about the host's files:
     sgc_snowflake_totals_since_seconds, which is absent when there is none or when
     state.json cannot be the totals it describes. state.json's format is unchanged, so an
     older host reads a file this one wrote and keeps the totals; it never reads
-    totals-since.json. Removing sharing deletes the data folder with both files.
-  - CapSpread=1 adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
+    totals-since.json. Removing sharing deletes the data folder with every file in it.
+  - data\past-months.json keeps the totals of each cap period that has ended, the newest 24
+    (issue sgc-labs/PuddleJumper#22, past.go): its first and last day, KB in and out, and
+    connections, nothing finer. The metrics page gives them as sgc_snowflake_past_month_kb
+    and sgc_snowflake_past_month_connections, which are absent until one has ended. An older
+    host never reads the file and leaves it alone.
+  - CapSpread=1 (issue sgc-labs/Chappaai#204) adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
     at it the host pauses (state paused_cap) until local midnight. It uses the day totals the
     host already keeps; the metrics page is unchanged. The month's cap still holds on its own.
+  - PauseOnMetered=1 (issue sgc-labs/PuddleJumper#23) pauses (state paused_metered) while
+    Windows says the connection is metered (GetNetworkConnectivityHint, asked at every 10 s
+    tick while it is on) and resumes after 60 s of answers that are not metered.
+    sgc_snowflake_connection_cost{cost} says what Windows last answered.

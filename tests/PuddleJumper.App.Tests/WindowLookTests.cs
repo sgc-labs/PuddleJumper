@@ -347,6 +347,7 @@ public sealed partial class WindowLookTests
             PjSettings settings = Settings();
             PjMain main = Shown();
             main.ALearn.IsExpanded = true;   // what is behind Learn more is text too
+            main.APast.IsExpanded = true;
             settings.ASpeedInfo.IsChecked = true;   // and so is what is behind an "i"
             about.ASmallPrint.IsExpanded = true;   // and what is behind the small print
             foreach (Window w in new Window[] { about, settings, main })

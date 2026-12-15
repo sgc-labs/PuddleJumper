@@ -50,6 +50,7 @@ public partial class App : Application, IDisposable
         // the window and the tray icon are made, so nothing that goes wrong with them can leave it undone. A second copy, which only wakes the first, starts it too:
         // it is safe to run twice, and once the files are gone it finds nothing to do.
         EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);
+        Placement.Use(SupportReportFile.AppName);   // the windows reopen where they were left (sgc-labs/sgc-shared#58); setup deletes the file under the same name (SetupWording.Facts)
         _shell = new AppShell<IMainWindowHost>(PjShell.Parts(
             show => SingleInstance.TryAcquire("SGCLabs.PuddleJumper", () => Dispatcher.BeginInvoke(show)),   // a second copy wakes this one's window
             () => new MainWindowHost(new MainWindow(proxy, news)),

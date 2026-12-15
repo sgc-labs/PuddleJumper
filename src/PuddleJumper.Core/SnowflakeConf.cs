@@ -17,7 +17,8 @@ namespace PuddleJumper.Core;
 /// <param name="TestRun">A test proxy: its broker, relay, STUN and NAT probe are a closed port on 127.0.0.1, so nothing leaves the PC.</param>
 /// <param name="KeepLogs">The proxy writes its log and its crash log (data\snowflake.log, data\crash.log); false sends both nowhere. Its totals (data\state.json) are kept either way. On when the conf does not say.</param>
 /// <param name="CapSpread">Also stop for the rest of the day once the day has used a thirtieth of the cap (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days; only with a cap (issue sgc-labs/Chappaai#204). Written only when on.</param>
-public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false)
+/// <param name="PauseOnMetered">Pause while Windows says this PC's connection is metered (issue #23): off when the conf does not say, so a proxy set up before the setting keeps doing what it did; written only when on. A new proxy is set up with it on (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>).</param>
+public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false)
 {
     /// <summary>
     /// A day's share of a monthly cap of <paramref name="capGB"/> GB (1 GB is 1,000,000 KB) when it is spread across the month: a thirtieth of it,
@@ -64,6 +65,7 @@ public static partial class SnowflakeConf
             text.Append(key).Append('=').Append(values[i]).Append("\r\n");
         }
         if (s.CapSpread) { text.Append("CapSpread=1\r\n"); }   // only when on, as the proxy's own Format writes it
+        if (s.PauseOnMetered) { text.Append("PauseOnMetered=1\r\n"); }   // the same: a conf from before the setting is the file it always was
         if (s.GeoIP) { text.Append("GeoIP=geoip\r\n"); }
         if (s.GeoIPv6) { text.Append("GeoIPv6=geoip6\r\n"); }
         if (!s.KeepLogs) { text.Append("KeepLogs=0\r\n"); }   // written only when off: a conf that keeps logs is the file it always was
@@ -104,6 +106,8 @@ public static partial class SnowflakeConf
         }
         bool spread = false;
         if (seen.Remove("CapSpread", out string? sp)) { if (sp is not ("0" or "1")) { why = "CapSpread is not 0 or 1"; return false; } spread = sp == "1"; }
+        bool metered = false;
+        if (seen.Remove("PauseOnMetered", out string? pm)) { if (pm is not ("0" or "1")) { why = "PauseOnMetered is not 0 or 1"; return false; } metered = pm == "1"; }
         bool geo = false, geo6 = false;
         if (seen.Remove("GeoIP", out string? g)) { if (g != "geoip") { why = "GeoIP is not geoip"; return false; } geo = true; }
         if (seen.Remove("GeoIPv6", out string? g6)) { if (g6 != "geoip6") { why = "GeoIPv6 is not geoip6"; return false; } geo6 = true; }
@@ -118,7 +122,7 @@ public static partial class SnowflakeConf
             if (!test && has) { why = $"{key} may only be set for a test proxy"; return false; }
         }
         if (seen.Count > 0) { why = $"a key Chappa'ai does not write: {seen.Keys.First()}"; return false; }
-        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread);
+        settings = new SnowflakeSettings(numbers["Capacity"], numbers["MetricsPort"], numbers["CapGB"], numbers["CapDay"], numbers["PauseOnBattery"] == 1, numbers["Enabled"] == 1, geo, geo6, test, keepLogs, spread, metered);
         return true;
     }
 

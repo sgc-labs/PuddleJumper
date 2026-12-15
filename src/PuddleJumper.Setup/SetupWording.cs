@@ -217,6 +217,7 @@ internal static class SetupWording
     internal static SetupFacts Facts { get; } = new("Puddle Jumper", BandMark, Words, ProgramPath)
     {
         EarlierVelopackAppId = "PuddleJumper",
+        WindowPlacesApp = "Puddle Jumper",   // the name the app gives Placement.Use
         Options = new SetupOptions
         {
             Button = "Options",

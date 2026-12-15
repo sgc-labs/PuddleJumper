@@ -104,7 +104,7 @@ public static partial class SnowflakeServiceControl
         ProxyState.PausedByUser => ControlAction.Continue,
         ProxyState.Off => ControlAction.SwitchOn,
         ProxyState.Error => ControlAction.SaveRecord,
-        ProxyState.PausedOnBattery or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
+        ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
         _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
 
     };

@@ -105,6 +105,8 @@ public partial class SettingsWindow : Window
         ALimitSpeed.IsChecked = !_home && _form.LimitSpeed;   // a limit Windows Home keeps does nothing there, so it is not shown as on
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
+        AMetered.IsChecked = _form.PauseOnMetered;
+        ShowCost(ConnectionCost.NotReported);
         AKeepLogs.IsChecked = _form.KeepLogs;
         ASignIn.IsChecked = _signIn == true;
         ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
@@ -121,7 +123,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
-        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs, ASignIn, ACheckReleases })
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AMetered, AKeepLogs, ASignIn, ACheckReleases })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
@@ -420,6 +422,24 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
     internal const string SpeedGuideText = "Treat this limit as a guide.";
 
+    /// <summary>What the metered switch does, for a screen reader: Windows' own word, with the case most people meet.</summary>
+    internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
+
+    /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: sharing carries on.</summary>
+    internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so sharing carries on.";
+
+    /// <summary>
+    /// Says what the proxy last heard from Windows about the connection, when that is that it cannot tell. The proxy asks only while the saved choice is on, so anything
+    /// else says nothing here.
+    /// </summary>
+    internal void ShowCost(ConnectionCost cost)
+    {
+        bool unknown = cost == ConnectionCost.Unknown;
+        AMeteredUnknown.Text = unknown ? MeteredUnknownText : string.Empty;
+        AMeteredUnknown.Visibility = unknown ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(AMetered, unknown ? MeteredHelp + " " + MeteredUnknownText : MeteredHelp);
+    }
+
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
@@ -439,6 +459,7 @@ public partial class SettingsWindow : Window
         _form.LimitMonth = ALimitMonth.IsChecked == true;
         _form.SpreadMonth = ASpread.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
+        _form.PauseOnMetered = AMetered.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
         _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
         // On Windows Home the limit is not the person's to change: the form keeps what Windows holds, so Save never asks for a limit there and the window

@@ -289,4 +289,25 @@ public sealed class SnowflakeSetupTests
         Assert.Equal(ElevatedRunner.NotUnderstood, (await RunAsync(pc, Args(a => a["root"] = @"C:\Windows"))).Result.Reason);
         Assert.Empty(pc.Log);
     }
+
+    // ---- issue 23: a new proxy pauses on a metered connection unless the request says otherwise
+
+    [Fact]
+    public async Task ANewProxyPausesOnAMeteredConnectionUnlessTheRequestSaysNot()
+    {
+        FakePc pc = new();
+        Assert.True((await RunAsync(pc)).Result.Done);   // an app from before the setting
+        string conf = Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]);
+        Assert.Contains("PauseOnMetered=1\r\n", conf, StringComparison.Ordinal);
+        Assert.True(SnowflakeConf.TryParse(conf, out SnowflakeSettings? s, out _) && s!.PauseOnMetered);
+
+        FakePc off = new();
+        Assert.True((await RunAsync(off, Args(a => a["pauseOnMetered"] = false))).Result.Done);
+        Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(off.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+
+        FakePc bad = new();
+        (ElevatedResult r, _) = await RunAsync(bad, Args(a => a["pauseOnMetered"] = 1));
+        Assert.Equal(ElevatedRunner.NotUnderstood, r.Reason);
+        Assert.Empty(bad.Log);
+    }
 }

@@ -53,7 +53,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
     /// <summary>How long the proxy has to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs"];
+    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs", "pauseOnMetered"];
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -72,7 +72,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null,
             args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null,
             args.ContainsKey("keepLogs") ? ElevatedArgs.Bool(args, "keepLogs") : null,
-            args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"));
+            args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"),
+            args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : null);
         if (changes.RateMbit is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
         // Logs are only ever deleted for a proxy that keeps none: the request says so itself, so a request that would delete the log of a proxy that goes on writing one is not understood.
@@ -83,7 +84,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         return new Run(this, changes).Steps();
     }
 
-    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false)
+    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false, bool? PauseOnMetered = null)
     {
         public SnowflakeSettings ApplyTo(SnowflakeSettings s) => s with
         {
@@ -94,6 +95,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             PauseOnBattery = PauseOnBattery ?? s.PauseOnBattery,
             Enabled = Enabled ?? s.Enabled,
             KeepLogs = KeepLogs ?? s.KeepLogs,
+            PauseOnMetered = PauseOnMetered ?? s.PauseOnMetered,
         };
     }
 

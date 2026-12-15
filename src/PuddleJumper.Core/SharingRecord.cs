@@ -51,6 +51,12 @@ public enum HostEvent
     /// <summary>"host: on battery: paused".</summary>
     PausedOnBattery,
 
+    /// <summary>"host: metered connection: paused".</summary>
+    PausedOnMetered,
+
+    /// <summary>"host: not on a metered connection for ...: resuming".</summary>
+    ResumedOffMetered,
+
     /// <summary>"host: on mains for ...: resuming".</summary>
     ResumedOnMains,
 
@@ -345,6 +351,7 @@ public static partial class SharingRecord
         "host: paused" => HostEvent.Paused,
         "host: resumed" => HostEvent.Resumed,
         "host: on battery: paused" => HostEvent.PausedOnBattery,
+        "host: metered connection: paused" => HostEvent.PausedOnMetered,
         "host: the data cap period or day started again (or the cap changed): resuming" => HostEvent.ResumedAfterCap,
         "host: stopping" => HostEvent.Stopping,
         "host: stopped" => HostEvent.Stopped,
@@ -355,6 +362,7 @@ public static partial class SharingRecord
         _ when RunStoppedLine().IsMatch(message) => HostEvent.RunStopped,
         _ when message.StartsWith("host: the proxy could not run: ", StringComparison.Ordinal) => HostEvent.RunFailed,
         _ when OnMainsLine().IsMatch(message) => HostEvent.ResumedOnMains,
+        _ when OffMeteredLine().IsMatch(message) => HostEvent.ResumedOffMetered,
         _ when CapLine().IsMatch(message) => HostEvent.PausedByCap,
         _ when RestartLine().IsMatch(message) => HostEvent.Restarting,
         _ when message.StartsWith("host: the new settings were refused, the previous ones stay: ", StringComparison.Ordinal) => HostEvent.SettingsRefused,
@@ -523,6 +531,7 @@ public static partial class SharingRecord
         ProxyState.Running => "sharing",
         ProxyState.PausedByUser => "paused",
         ProxyState.PausedOnBattery => "paused while the PC is on battery",
+        ProxyState.PausedOnMetered => "paused while the connection is metered",
         ProxyState.PausedByCap => "paused because the data cap is used",
         ProxyState.Off => "switched off in its settings",
         ProxyState.Error => "something went wrong",
@@ -540,6 +549,8 @@ public static partial class SharingRecord
         HostEvent.Resumed => "continued",
         HostEvent.PausedOnBattery => "paused because the PC went on battery",
         HostEvent.ResumedOnMains => "continued because the PC was back on mains power",
+        HostEvent.PausedOnMetered => "paused because the connection was metered",
+        HostEvent.ResumedOffMetered => "continued because the connection was no longer metered",
         HostEvent.PausedByCap => "paused because the data cap was used",
         HostEvent.ResumedAfterCap => "continued because a new data cap period or day began, or the cap changed",
         HostEvent.Stopping => "the sharing program was asked to stop",
@@ -568,6 +579,9 @@ public static partial class SharingRecord
 
     [GeneratedRegex(@"^host: on mains for [0-9a-z.]+: resuming\z", RegexOptions.CultureInvariant)]
     private static partial Regex OnMainsLine();
+
+    [GeneratedRegex(@"^host: not on a metered connection for [0-9a-z.]+: resuming\z", RegexOptions.CultureInvariant)]
+    private static partial Regex OffMeteredLine();
 
     [GeneratedRegex(@"^host: (data cap of [0-9]+ GB reached|the day's share of the data cap \(a thirtieth of [0-9]+ GB\) is used); paused until ", RegexOptions.CultureInvariant)]
     private static partial Regex CapLine();

@@ -744,6 +744,7 @@ public sealed partial class SettingsWindowTests
         ("spread switch", w => w.ASpread.IsChecked = w.ASpread.IsChecked != true),
         ("speed switch", w => w.ALimitSpeed.IsChecked = w.ALimitSpeed.IsChecked != true),
         ("battery switch", w => w.APause.IsChecked = w.APause.IsChecked != true),
+        ("metered switch", w => w.AMetered.IsChecked = w.AMetered.IsChecked != true),
         ("logs switch", w => w.AKeepLogs.IsChecked = w.AKeepLogs.IsChecked != true),
     ];
 

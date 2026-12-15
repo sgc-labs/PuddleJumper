@@ -6,7 +6,7 @@
         xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="512" SizeToContent="Height" MinWidth="460" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (issue 230, docs\design\puddle-jumper-design.md section 11.2): cards of switches and number boxes in one column, no sentence on show (each is behind
          the small "i" of its setting), the removals as quiet danger buttons in their own section, and Cancel and Save in a footer that is always in view. The choices
@@ -151,6 +151,12 @@
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, it pauses on battery and carries on when plugged in." />
                         </Grid>
+                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                        <Grid Margin="20,4">
+                            <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a metered connection" VerticalAlignment="Center" />
+                        </Grid>
+                        <!-- on show only when Windows did not say whether the connection is metered (issue 23): sharing carries on then -->
+                        <TextBlock x:Name="AMeteredUnknown" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </ContentControl>
 

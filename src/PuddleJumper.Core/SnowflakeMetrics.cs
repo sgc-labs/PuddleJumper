@@ -23,6 +23,9 @@ public enum ProxyState
     /// <summary>Paused while the PC runs on battery.</summary>
     PausedOnBattery,
 
+    /// <summary>Paused while Windows says this PC's connection is metered (issue #23); it continues by itself a minute after it is not.</summary>
+    PausedOnMetered,
+
     /// <summary>Paused because the data cap for this period is used.</summary>
     PausedByCap,
 
@@ -31,6 +34,31 @@ public enum ProxyState
 
     /// <summary>The proxy library failed.</summary>
     Error,
+}
+
+/// <summary>
+/// What the proxy last heard from Windows about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>, issue #23), so a window can say whether pausing on a
+/// metered connection can work here. The proxy asks only while that setting is on.
+/// </summary>
+public enum ConnectionCost
+{
+    /// <summary>The page does not say: a proxy program from before the setting, which would also refuse a settings file that has it.</summary>
+    NotReported,
+
+    /// <summary>The setting is off, so Windows is not asked.</summary>
+    NotChecked,
+
+    /// <summary>Windows says the connection is not metered.</summary>
+    Unmetered,
+
+    /// <summary>Windows says the connection is metered (charged by the amount used, or with a data limit) or roaming.</summary>
+    Metered,
+
+    /// <summary>Windows says this PC has no network.</summary>
+    NoNetwork,
+
+    /// <summary>Windows does not say (or could not be asked): sharing carries on as if it were not metered.</summary>
+    Unknown,
 }
 
 /// <summary>
@@ -127,6 +155,15 @@ public sealed record SnowflakeReading
     /// <summary>The host's version, from sgc_snowflake_info; empty if absent.</summary>
     public string Version { get; init; } = string.Empty;
 
+    /// <summary>
+    /// The months that are over, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and
+    /// <c>sgc_snowflake_past_month_connections</c>, issue #22). Empty until the first one ends, and for a proxy from before it.
+    /// </summary>
+    public IReadOnlyList<PastMonth> PastMonths { get; init; } = [];
+
+    /// <summary>What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not say.</summary>
+    public ConnectionCost ConnectionCost { get; init; }
+
     /// <summary>The SHA-256 of the settings file the host last read and took (64 lowercase hex digits), or empty when the page does not say (a host older than this series).</summary>
     public string SettingsSha256 { get; init; } = string.Empty;
 }
@@ -156,8 +193,10 @@ public static partial class SnowflakeMetrics
         ProxyState? state = null;
         Dictionary<string, double> plain = new(StringComparer.Ordinal);
         Dictionary<string, long> countries = new(StringComparer.Ordinal);
+        Dictionary<(DateOnly From, DateOnly To), (double In, double Out, double Connections)> past = [];
         double dayIn = 0, dayOut = 0, periodIn = 0, periodOut = 0;
         string nat = "unknown", version = string.Empty, settingsSha = string.Empty;
+        ConnectionCost cost = ConnectionCost.NotReported;
         foreach (string raw in text.Split('\n'))
         {
             string line = raw.Trim();
@@ -183,6 +222,9 @@ public static partial class SnowflakeMetrics
                 case "sgc_snowflake_nat_type":
                     if (value >= 1 && labels.TryGetValue("type", out string? t)) { nat = t; }
                     break;
+                case "sgc_snowflake_connection_cost":
+                    if (value >= 1 && labels.TryGetValue("cost", out string? c)) { cost = CostOf(c); }
+                    break;
                 case "sgc_snowflake_settings":
                     if (value >= 1 && labels.TryGetValue("sha256", out string? sha) && Sha256Text().IsMatch(sha)) { settingsSha = sha; }
                     break;
@@ -194,6 +236,17 @@ public static partial class SnowflakeMetrics
                     break;
                 case "sgc_snowflake_month_kb":
                     Add(labels, value, ref periodIn, ref periodOut);
+                    break;
+                case "sgc_snowflake_past_month_kb":
+                    if (Days(labels) is { } kbDays)
+                    {
+                        (double pastIn, double pastOut, double ended) = past.GetValueOrDefault(kbDays);
+                        Add(labels, value, ref pastIn, ref pastOut);
+                        past[kbDays] = (pastIn, pastOut, ended);
+                    }
+                    break;
+                case "sgc_snowflake_past_month_connections":
+                    if (Days(labels) is { } days) { past[days] = past.GetValueOrDefault(days) with { Connections = value }; }
                     break;
                 default:
                     plain[name] = value;
@@ -222,6 +275,9 @@ public static partial class SnowflakeMetrics
             Countries = [.. countries.OrderBy(c => c.Key, StringComparer.Ordinal).Select(c => new CountryCount(c.Key, c.Value))],
             Version = version,
             SettingsSha256 = settingsSha,
+            ConnectionCost = cost,
+            PastMonths = [.. past.OrderByDescending(m => m.Key.To).ThenByDescending(m => m.Key.From).Take(Core.PastMonths.Most)
+                .Select(m => new PastMonth(m.Key.From, m.Key.To, Whole(m.Value.In + m.Value.Out), Whole(m.Value.Connections)))],
         };
         return true;
     }
@@ -232,11 +288,28 @@ public static partial class SnowflakeMetrics
         "running" => ProxyState.Running,
         "paused_user" => ProxyState.PausedByUser,
         "paused_battery" => ProxyState.PausedOnBattery,
+        "paused_metered" => ProxyState.PausedOnMetered,
         "paused_cap" => ProxyState.PausedByCap,
         "off" => ProxyState.Off,
         "error" => ProxyState.Error,
         _ => ProxyState.Unknown,
     };
+
+    private static ConnectionCost CostOf(string name) => name switch
+    {
+        "unchecked" => ConnectionCost.NotChecked,
+        "unmetered" => ConnectionCost.Unmetered,
+        "metered" => ConnectionCost.Metered,
+        "no_network" => ConnectionCost.NoNetwork,
+        _ => ConnectionCost.Unknown,   // "unknown", or an answer this version does not know: not metered, as the proxy treats it
+    };
+
+    /// <summary>The days a line about a month that is over is for, or null when they are not two days in order.</summary>
+    private static (DateOnly From, DateOnly To)? Days(Dictionary<string, string> labels) =>
+        labels.TryGetValue("from", out string? from) && labels.TryGetValue("to", out string? to)
+        && DateOnly.TryParseExact(from, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly first)
+        && DateOnly.TryParseExact(to, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out DateOnly last)
+        && first <= last ? (first, last) : null;
 
     private static void Add(Dictionary<string, string> labels, double value, ref double inKb, ref double outKb)
     {

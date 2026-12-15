@@ -81,6 +81,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.Starting, ControlAction.Pause)]
     [InlineData(ProxyState.PausedByUser, ControlAction.Continue)]
     [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
+    [InlineData(ProxyState.PausedOnMetered, ControlAction.None)]   // the same: it continues by itself a minute after the connection is not metered
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
     [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
     [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button (#119): the record to give to whoever helps

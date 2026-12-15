@@ -5,7 +5,7 @@
         xmlns:d="clr-namespace:Sgc.Shell.Design;assembly=Sgc.Shell"
         Title="Puddle Jumper" Width="480" Height="580" MinWidth="400" MinHeight="400"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True">
+        WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:Placement.Remembers="main">
     <!-- The main window (issue 230, docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, the two figures, and everything that
          explains behind a closed Learn more, with the one action always in view in the footer. Every style is a dynamic resource: the application holds the
          family's look (App.xaml), and a window built without one (a test) is given it by BrandWindow.Prepare. -->
@@ -75,6 +75,17 @@
 
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
                 <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,12,0,0" Visibility="Collapsed" />
+
+                <!-- The totals of the months that are over (issue 22): closed until the person opens it, and not there before there is one. Its rows are made in code. -->
+                <d:Disclosure x:Name="APast" Header="Past months" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
+                          AutomationProperties.Name="Past months">
+                    <StackPanel>
+                        <StackPanel x:Name="APastRows" />
+                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast"
+                                AutomationProperties.Name="Copy past months" />
+                        <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                    </StackPanel>
+                </d:Disclosure>
 
                 <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. Centred under the centred hero, as About's small print is under its banner (issue 119). -->
                 <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"

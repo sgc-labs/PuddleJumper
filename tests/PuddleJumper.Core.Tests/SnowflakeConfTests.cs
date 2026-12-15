@@ -139,4 +139,29 @@ public sealed class SnowflakeConfTests
         Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? s, out _));
         Assert.Equal(new SnowflakeSettings(10, 2000, 0, 1, false, true), s);
     }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public void PauseOnMeteredIsWrittenOnlyWhenOnAndTheHostsOwnTestFileAgrees()
+    {
+        SnowflakeSettings s = new(10, 20000, 0, 1, PauseOnBattery: true, Enabled: true, PauseOnMetered: true);
+        Assert.Equal(Host("chappaai-written-metered.conf"), Crlf(SnowflakeConf.Write(s)));
+        Assert.DoesNotContain("PauseOnMetered", SnowflakeConf.Write(s with { PauseOnMetered = false }), StringComparison.Ordinal);   // off is the file it always was
+        Assert.True(SnowflakeConf.TryParse(Host("chappaai-written-metered.conf"), out SnowflakeSettings? back, out _));
+        Assert.Equal(s, back);
+        Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? old, out _));
+        Assert.False(old!.PauseOnMetered);   // a proxy set up before the setting is not changed by it
+        Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\nPauseOnMetered=0\n", out SnowflakeSettings? off, out _));
+        Assert.False(off!.PauseOnMetered);
+    }
+
+    [Theory]
+    [InlineData("MetricsPort=2000\nPauseOnMetered=2\n")]
+    [InlineData("MetricsPort=2000\nPauseOnMetered=yes\n")]
+    [InlineData("MetricsPort=2000\nPauseOnMetered=\n")]
+    [InlineData("MetricsPort=2000\nPauseOnMetered=1\nPauseOnMetered=1\n")]
+    [InlineData("MetricsPort=2000\npauseonmetered=1\n")]
+    public void APauseOnMeteredThatIsNotZeroOrOneOrIsGivenTwiceIsRefused(string text) =>
+        Assert.False(SnowflakeConf.TryParse(text, out _, out _));
 }
