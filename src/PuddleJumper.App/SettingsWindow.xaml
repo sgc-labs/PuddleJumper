@@ -160,10 +160,10 @@
                     <StackPanel>
                         <Grid Margin="20,4">
                             <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in" VerticalAlignment="Center"
-                                      AutomationProperties.HelpText="Opens the app in the tray. Sharing starts with Windows either way." />
+                                      AutomationProperties.HelpText="Opens the app in the tray. Does not start or stop sharing." />
                         </Grid>
-                        <!-- on show, not only in the help text (rule 8): the switch is only about the app in the tray; sharing starts with Windows either way -->
-                        <TextBlock x:Name="ASignInNote" Text="Sharing starts with Windows either way." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
+                        <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is (issue 210) -->
+                        <TextBlock x:Name="ASignInNote" Text="Does not start or stop sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
                     </StackPanel>
                 </ContentControl>
 
