@@ -79,6 +79,18 @@ public sealed class PastMonthsTests : IDisposable
     }
 
     [Fact]
+    public void ALineGroupsThousandsInTheConnections()
+    {
+        CultureInfo before = CultureInfo.CurrentCulture;
+        CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-AU");
+        try
+        {
+            Assert.StartsWith("9,874 connections, ", new PastMonth(new(2026, 11, 1), new(2026, 11, 30), 0, 9874).Detail, StringComparison.Ordinal);
+        }
+        finally { CultureInfo.CurrentCulture = before; }
+    }
+
+    [Fact]
     public void TheCopiedTextIsAHeadingAndOneLineForEachMonth()
     {
         string text = PastMonths.CopyText(Read(Month("2026-10-01", "2026-10-31", 100, 200, 3) + Month("2026-11-01", "2026-11-30", 1200, 3400, 41)));
