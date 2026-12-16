@@ -91,16 +91,20 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             new("Starting sharing", Start, UndoStart),
         ];
 
+        // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
+        private ElevatedWhy Unsafe() => setup.Files.ParentExists(setup.Root) && setup.Files.ParentProblem(setup.Root) is not null
+            ? ElevatedWhy.SharedFolderBlocks : ElevatedWhy.FolderNotSafe;
+
         private async Task Check(CancellationToken ct)
         {
             if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
             if (setup.Files.Exists(setup.Root) && !setup.Files.LeftEmptyByAnother(setup.Root))
             {
                 // Uninstalling clears only a folder of our own, so it is not advised for one that other accounts can change.
-                throw new ElevatedRefusal(setup.Files.FolderProblem(setup.Root) is null ? ElevatedWhy.FolderInTheWay : ElevatedWhy.FolderNotSafe);
+                throw new ElevatedRefusal(setup.Files.FolderProblem(setup.Root) is null ? ElevatedWhy.FolderInTheWay : Unsafe());
             }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
-            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             // A speed limit for this proxy's program is left from a removal cut short, and is made again, as the block below; one for another program is not this setup's to replace.
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }

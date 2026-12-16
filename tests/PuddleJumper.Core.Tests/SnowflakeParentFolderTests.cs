@@ -36,6 +36,17 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
+    public async Task ALeftoverFolderAboveThatOthersCanChangeIsNamedAsTheOneToDelete()
+    {
+        FakePc withOurs = new() { FolderRoot = Root, FolderUnsafe = "others can change it", Parent = "others can change it" };
+        Assert.Equal(ElevatedWhy.SharedFolderBlocks, (await SetUp(withOurs)).Why);
+        FakePc parentOnly = new() { Parent = "others can change it" };
+        Assert.Equal(ElevatedWhy.SharedFolderBlocks, (await SetUp(parentOnly)).Why);
+        FakePc notThere = new() { Parent = "cannot be made", ParentFolderExists = false };
+        Assert.Equal(ElevatedWhy.FolderNotSafe, (await SetUp(notThere)).Why);   // nothing to delete
+    }
+
+    [Fact]
     public async Task ASetupThatMakesTheFolderAboveItKeepsIt()
     {
         FakePc pc = new() { ParentFolderExists = false };
