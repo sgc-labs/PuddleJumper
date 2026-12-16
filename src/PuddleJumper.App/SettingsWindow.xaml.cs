@@ -185,7 +185,7 @@ public partial class SettingsWindow : Window
     internal void ForStandardAccount()
     {
         _standard = true;
-        AStandardNote.Text = StandardText;
+        AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
         AStandardNote.Visibility = Visibility.Visible;
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemovals.Visibility = Visibility.Collapsed;

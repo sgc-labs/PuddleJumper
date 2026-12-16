@@ -75,6 +75,7 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.SharingDifferentText;
         yield return MainWindow.SharingDifferentLine;
         yield return MainWindow.SharingDifferentHelp;
+        yield return PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator;
         yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons (sgc-labs/PuddleJumper#206)
         yield return SettingsWindow.StandardSaveHelp;
         foreach (SharingProgramState state in new[] { SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different }) { yield return MainWindow.SharingStandardLine(state); }

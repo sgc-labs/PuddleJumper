@@ -25,7 +25,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
 
     /// <summary>The same in a standard account, which cannot set it up: no button (sgc-labs/PuddleJumper#201).</summary>
     public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.", null, false,
-        "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.");
+        "Puddle Jumper lets people whose internet is censored connect through this PC. " + SnowflakeSummary.AskAnAdministrator);
 
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,

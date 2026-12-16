@@ -34,7 +34,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible && p.Looked.Count == 1));
         Settle(Looked(w));
         Assert.Equal(line, w.AUpdateText.Text);
-        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText, w.AStandardNote.Text);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
         Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
         Assert.Same(w.FindResource("Brand.TextDisabled"), w.ADayLabel.Foreground);

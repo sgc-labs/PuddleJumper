@@ -456,7 +456,7 @@ public sealed class ProxyStatusTests
         ProxyView v = s.Show(Off(), T);
         Assert.Equal(ControlAction.None, v.Action);
         Assert.Equal("An administrator can switch sharing on.", v.Summary.Line);
-        Assert.Equal(string.Empty, v.Summary.More);
+        Assert.Equal(SnowflakeSummary.AskAnAdministrator, v.Summary.More);
     }
 
     [Fact]

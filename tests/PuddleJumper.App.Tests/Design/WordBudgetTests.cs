@@ -308,8 +308,8 @@ public sealed class WordBudgetTests
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 68, "current", true },
-        { "standard account", false, false, false, 60, "current", true },
-        { "standard account, installed copy", true, false, false, 74, "current", true },
+        { "standard account", false, false, false, 75, "current", true },
+        { "standard account, installed copy", true, false, false, 89, "current", true },
         { "usual, installed copy", true, false, false, 85, "current", true },
         { "usual, no battery", false, false, false, 65, "current", false },
         { "speed unreadable", false, false, true, 78, "current", true },

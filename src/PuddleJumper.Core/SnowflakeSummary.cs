@@ -149,10 +149,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.",
     };
 
+    /// <summary>How a standard account gets what needs an administrator (sgc-labs/PuddleJumper#212): under Learn more where the line says an administrator is needed, and in Settings. No Windows steps: they differ, and the app cannot tell which account is one.</summary>
+    public const string AskAnAdministrator = "Ask the person who looks after this PC, or sign in with an administrator account.";
+
     /// <summary>Nothing is set up, and this Windows account cannot approve it: said instead of offering a Set up that could only refuse (sgc-labs/PuddleJumper#201).</summary>
     public static SnowflakeSummary NeedsAdministrator { get; } = new(SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.")
     {
-        More = "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.",
+        More = "Puddle Jumper lets people whose internet is censored connect through this PC. " + AskAnAdministrator,
     };
 
     /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
@@ -173,15 +176,15 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             return this with
             {
                 Line = "An administrator has to put it back.",
-                More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
+                More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history)." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
             };
         }
-        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = string.Empty } : this;
+        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;
     }
 
     /// <summary>The same state for a standard account where installing again is offered: putting Snowflake back afterwards is an administrator's, so no button is named.</summary>
     internal SnowflakeSummary AfterInstallingAsStandard() => Equals(ProgramAndCopyMissing)
-        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." }
+        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." + Environment.NewLine + Environment.NewLine + AskAnAdministrator }
         : this;
 
     /// <summary>
