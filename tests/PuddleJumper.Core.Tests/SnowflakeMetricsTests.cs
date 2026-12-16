@@ -449,6 +449,16 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
     }
 
+    private const string MeteredLine = "This connection is metered. Sharing will continue when it is not.";
+
+    [Fact]
+    public void TheMeteredPauseSaysPausedWithTheReasonOnTheLineUnderIt()
+    {
+        SnowflakeSummary s = Summary("paused_metered");
+        Assert.Equal("Paused", s.Headline);
+        Assert.Equal(MeteredLine, s.Line);
+    }
+
     [Fact]
     public void EveryStatementIsAHeadlineOfAtMostFiveWordsAndALineOfAtMostEightWithTheExplanationBehindLearnMore()
     {
@@ -466,7 +476,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
-            Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);
+            // the metered pause says why and what comes next, in the Product Owner's words: the one line over eight
+            if (s.Line != MeteredLine) { Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8); }
             Assert.False(s.Headline.EndsWith('.'), s.Headline);   // a headline is not a sentence
         }
     }
@@ -475,7 +486,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("starting", SummaryLevel.Paused, "Starting up")]
     [InlineData("paused_user", SummaryLevel.Paused, "Paused")]   // its line is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
-    [InlineData("paused_metered", SummaryLevel.Paused, "Paused: this connection is metered")]
+    [InlineData("paused_metered", SummaryLevel.Paused, "Paused")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
     [InlineData("off", SummaryLevel.Paused, "Switched off")]
     [InlineData("error", SummaryLevel.Problem, "Something went wrong")]

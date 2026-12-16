@@ -213,7 +213,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
             ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
-            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused: this connection is metered", "It continues when the connection is not metered.") { More = PausedOnMeteredMore },
+            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This connection is metered. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")

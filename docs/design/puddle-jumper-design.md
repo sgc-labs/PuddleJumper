@@ -360,7 +360,7 @@ The hero's emblem: circle (Good), ring (Paused), triangle (Warning), diamond (Pr
 
 #### States and their exact copy
 
-Headline is at most five words; the line is at most eight; the button is the one the status offers. "Learn more" is closed in every state.
+Headline is at most five words; the line is at most eight (the metered pause's is longer, on the Product Owner's word); the button is the one the status offers. "Learn more" is closed in every state.
 
 | State | Shape | Headline | Line | Button | Behind Learn more |
 |---|---|---|---|---|---|
@@ -373,6 +373,7 @@ Headline is at most five words; the line is at most eight; the button is the one
 | Helping | circle | Helping 3 people (1 person) | none | Pause sharing | Your network does not limit who can connect. The VPN sentence follows, then the Resource Monitor sentence. |
 | Paused by you | ring | Paused | Continue when you are ready. | Continue sharing | Anyone who was being helped was moved to another volunteer. After you press Continue sharing, it can take a few minutes to start again. If this PC restarts, sharing starts again by itself. |
 | Paused on battery | ring | Paused on battery | It continues when this PC is plugged in. | none | none |
+| Paused on a metered connection (#23) | ring | Paused | This connection is metered. Sharing will continue when it is not. | none | Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, switch off Pause on a metered connection in Settings. |
 | Paused, data limit used | ring | Paused for now | The data limit is used up. | none | It continues by itself: at midnight if the limit is spread across the month, or when a new period starts. |
 | Switched off | ring | Switched off | Switch it on to share again. | Switch sharing on | Windows asks for your permission first. |
 | Snowflake is missing (#81) | diamond | Snowflake is missing | Put it back to share again. | Put back Snowflake | An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history). (Said when the program is not at its name and Puddle Jumper's own copy is the right one. The window and the tray look at the program file for this. The button looks again, then asks as Update Snowflake does. The program put back stays even if sharing does not answer.) |
