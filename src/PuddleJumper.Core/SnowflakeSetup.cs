@@ -87,7 +87,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private async Task Check(CancellationToken ct)
         {
             if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
-            if (setup.Files.Exists(setup.Root)) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
+            if (setup.Files.Exists(setup.Root) && !setup.Files.LeftEmptyByAnother(setup.Root))
+            {
+                // Uninstalling clears only a folder of our own, so it is not advised for one that other accounts can change.
+                throw new ElevatedRefusal(setup.Files.FolderProblem(setup.Root) is null ? ElevatedWhy.FolderInTheWay : ElevatedWhy.FolderNotSafe);
+            }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails

@@ -37,6 +37,9 @@ public interface IProxyFiles
     /// <summary>Why the folder the proxy's folder goes in is not safe (or does not exist), or null.</summary>
     string? ParentProblem(string root);
 
+    /// <summary>True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.</summary>
+    bool LeftEmptyByAnother(string root);
+
     /// <summary>Makes the proxy's folder with its permissions set at creation, its data folder, and these files (name to content), none of them an existing one.</summary>
     /// <param name="root">The folder to make.</param>
     /// <param name="serviceSid">The service's own identity.</param>

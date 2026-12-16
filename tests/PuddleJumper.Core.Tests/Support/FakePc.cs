@@ -187,6 +187,10 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string? ParentProblem(string root) => Parent;
 
+    public bool LeftEmpty;
+
+    public bool LeftEmptyByAnother(string root) => LeftEmpty && FolderRoot == root;
+
     public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");

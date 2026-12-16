@@ -388,6 +388,37 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
+    public async Task AnEmptyFolderAnotherAccountMadeUnderTheProxysOwnNameIsReplacedButOneWithAnythingInItIsNot()
+    {
+        string squatted = @"C:\ChappaaiTest-" + Guid.NewGuid().ToString("N")[..12];
+        string root = Path.Combine(squatted, "Snowflake");
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        try
+        {
+            _ = Directory.CreateDirectory(root);
+            Assert.True(folder.LeftEmptyByAnother(root));
+            Assert.Null(folder.ParentProblem(root));   // it holds nothing but that empty folder
+            folder.Create(root, ServiceSid, FakePc.UserSid, Files);
+            Assert.Null(AdminOnly.Check(squatted));
+            Assert.Null(AdminOnly.Check(root));
+            Assert.False(folder.LeftEmptyByAnother(root));
+            await folder.RemoveAsync(root, CancellationToken.None);
+            Assert.True(folder.RemoveEmptyParent(root));
+
+            _ = Directory.CreateDirectory(root);
+            File.WriteAllText(Path.Combine(root, "theirs.txt"), "theirs");
+            Assert.False(folder.LeftEmptyByAnother(root));
+            Assert.NotNull(folder.ParentProblem(root));
+            _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
+            Assert.True(File.Exists(Path.Combine(root, "theirs.txt")));
+        }
+        finally
+        {
+            if (Directory.Exists(squatted)) { Directory.Delete(squatted, recursive: true); }
+        }
+    }
+
+    [ElevatedFact]
     public void AFolderAboveTheProxysThatIsALinkIsNeverFollowedOrRemoved()
     {
         using TestFolder temp = new();

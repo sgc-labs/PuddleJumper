@@ -25,6 +25,17 @@ public sealed class SnowflakeParentFolderTests
             new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     [Fact]
+    public async Task UninstallingIsAdvisedOnlyForAFolderOfOurOwnAndAnEmptyOneOfAnothersDoesNotStopASetup()
+    {
+        FakePc ours = new() { FolderRoot = Root };
+        Assert.Equal(ElevatedWhy.FolderInTheWay, (await SetUp(ours)).Why);
+        FakePc theirs = new() { FolderRoot = Root, FolderUnsafe = "others can change it" };
+        Assert.Equal(ElevatedWhy.FolderNotSafe, (await SetUp(theirs)).Why);
+        FakePc empty = new() { FolderRoot = Root, FolderUnsafe = "others can change it", LeftEmpty = true };
+        Assert.True((await SetUp(empty)).Done);
+    }
+
+    [Fact]
     public async Task ASetupThatMakesTheFolderAboveItKeepsIt()
     {
         FakePc pc = new() { ParentFolderExists = false };

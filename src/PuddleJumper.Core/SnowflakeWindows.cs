@@ -109,25 +109,37 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         if (Exists(parent))
         {
             string? problem = AdminOnly.CheckChain(parent);
-            return problem is not null && IsEmptyFolderOfAnother(parent) ? null : problem;   // a folder some other account made first and left empty is replaced (Create)
+            return problem is not null && IsEmptyFolderOfAnother(parent, Path.GetFileName(root)) ? null : problem;   // a folder some other account made first and left empty is replaced (Create)
         }
         string? above = Path.GetDirectoryName(parent);
         // The folder above (ProgramData) is a parent: it lets every account add folders, which the strict rule for the folder itself would refuse.
         return above is not null && Exists(above) ? AdminOnly.CheckParentChain(above) : $"{parent} cannot be made.";
     }
 
+    /// <inheritdoc />
+    public bool LeftEmptyByAnother(string root)
+    {
+        string? parent = Path.GetDirectoryName(root);
+        return parent is not null && Exists(root) && AdminOnly.Check(root) is not null
+            && (IsEmptyFolderOfAnother(root) || IsEmptyFolderOfAnother(parent, Path.GetFileName(root)));
+    }
+
     /// <summary>
-    /// True for a folder that is not a link and has nothing in it: one any account could have made first in a folder that lets every account add
+    /// True for a folder that is not a link and has nothing in it, or nothing but an empty folder named <paramref name="only"/>: one any account could have made first in a folder that lets every account add
     /// folders, to keep the proxy's own from ever being made. Only such a folder is replaced; a folder with anything in it is never touched.
     /// </summary>
-    private static bool IsEmptyFolderOfAnother(string folder)
+    private static bool IsEmptyFolderOfAnother(string folder, string? only = null)
     {
         try
         {
             string? above = Path.GetDirectoryName(folder);
             if (above is null || AdminOnly.CheckParentChain(above) is not null) { return false; }
             using SafeNode node = SafeFs.OpenRoot(folder, directory: true);   // a link is refused here
-            return SafeFs.ListChildren(node).Count == 0;
+            IReadOnlyList<SafeEntry> entries = SafeFs.ListChildren(node);
+            if (entries.Count == 0) { return true; }
+            if (only is null || entries is not [{ IsDirectory: true, IsLink: false } one] || !one.Name.Equals(only, StringComparison.OrdinalIgnoreCase)) { return false; }
+            using SafeNode inner = SafeFs.OpenChild(node, one.Name, directory: true);
+            return SafeFs.ListChildren(inner).Count == 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -140,12 +152,17 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     /// handle of the folder above, which Windows refuses if anything has been put inside it since it was looked at, and the new one is made with
     /// permissions set at creation, which Windows refuses if one has appeared since. True when it was taken away.
     /// </summary>
-    private static bool ReplaceEmptyFolderOfAnother(string folder)
+    private static bool ReplaceEmptyFolderOfAnother(string folder, string? only = null)
     {
-        if (!IsEmptyFolderOfAnother(folder)) { return false; }
+        if (!IsEmptyFolderOfAnother(folder, only)) { return false; }
         try
         {
             using SafeNode above = SafeFs.OpenRoot(Path.GetDirectoryName(folder)!, directory: true);
+            if (only is not null)
+            {
+                using SafeNode node = SafeFs.OpenChild(above, Path.GetFileName(folder), directory: true);
+                if (SafeFs.ListChildren(node) is [var one]) { SafeFs.DeleteChild(node, one.Name); }   // refused if something was put in it
+            }
             SafeFs.DeleteChild(above, Path.GetFileName(folder));
             return true;
         }
@@ -200,7 +217,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using SafeNode above = SafeFs.OpenRoot(parent, directory: true);
             parentReason = AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(above), parent: true);
         }
-        if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
+        if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent, name)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
         if (parentReason is not null || !parentThere)
         {
             AdminOnly.CreateFolder(parent);   // fails if one has appeared since: it is never used
@@ -214,6 +231,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             // Checked again on the very handle the folder is made through, so whatever happened at that path since the look above, the folder
             // built in is owned by administrators and no one else can delete or rename what is in it or change its permissions.
             if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
+            // An empty folder another account made under the proxy's own name is taken away; one that stays makes the creating fail.
+            if (Exists(full) && AdminOnly.Check(full) is not null) { _ = ReplaceEmptyFolderOfAnother(full); }
             made = SafeFs.CreateChild(parentNode, name, directory: true, rootSecurity);
             // The folder is ours (creating one that exists fails), and is checked before anything goes in it.
             if (AdminOnly.Check(full) is { } reason) { throw new UnsafePathException($"Refusing {full}: {reason}"); }
