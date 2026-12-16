@@ -100,7 +100,7 @@ internal static class SetupWording
         // "closes": the setup ends the open copies its account may end just before the package runs (#147), and the MSI ends any left before its files are
         // replaced (installer\Package.wxs, #139), in an update and a repair alike; nothing starts it again but "Open Puddle Jumper" on the last page
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
-            more: ["Sharing carries on as it is set up, with the same settings and totals."], primary: "Update"),
+            more: ["If sharing is set up, it carries on with the same settings and totals."], primary: "Update"),
         Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // the removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval, onlyPuddleJumpers): sharing the Chappa'ai app set up stays. The page does not say so (#182): a person the app sent to Windows' list has just had all sharing removed, so the line misled them. Someone who opens the list on their own still keeps the Chappa'ai app's sharing; the app's README and the long release notes say so
         Remove = Page("Remove Puddle Jumper?", "The sharing it set up goes too.",
@@ -115,7 +115,7 @@ internal static class SetupWording
         Done = new Dictionary<SetupJob, SetupPage>
         {
             [SetupJob.Install] = Page("Puddle Jumper is installed", "Open it to set up sharing.", primary: "Open Puddle Jumper"),
-            [SetupJob.Update] = Page("Puddle Jumper is updated", "Sharing carries on as it was set up.", primary: "Open Puddle Jumper"),
+            [SetupJob.Update] = Page("Puddle Jumper is updated", "If sharing was set up, it carries on.", primary: "Open Puddle Jumper"),
             [SetupJob.Repair] = Page("Puddle Jumper is repaired", "Its files are back in place.", primary: "Open Puddle Jumper"),
             [SetupJob.Remove] = Page("Puddle Jumper is removed"),
         },

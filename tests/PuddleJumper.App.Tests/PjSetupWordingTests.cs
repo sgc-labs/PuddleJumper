@@ -94,6 +94,14 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
+    /// <summary>The setup cannot tell whether sharing was ever set up, so an update's two lines about sharing say so only of sharing that was (sgc-labs/PuddleJumper#217).</summary>
+    [Fact]
+    public void AnUpdateDoesNotSayThatSharingWasSetUp()
+    {
+        Assert.Equal("If sharing is set up, it carries on with the same settings and totals.", Assert.Single(W.Update.LearnMore));
+        Assert.Equal("If sharing was set up, it carries on.", W.Done[SetupJob.Update].Line);
+    }
+
     /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>
     [Fact]
     public void AnUpdateOrRepairStoppedPartwayNeverSaysNothingWasChanged()
