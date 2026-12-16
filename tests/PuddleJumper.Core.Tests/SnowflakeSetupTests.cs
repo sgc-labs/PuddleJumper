@@ -53,23 +53,28 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task SharingStartsWithWindowsOnlyOnceItsFolderIsThereAndItAnswers()
+    public async Task SharingIsSetToStartWithWindowsOnceItsFilesAreThereAndBeforeItIsStarted()
     {
-        // A set-up cut short by power or a restart must never leave a service Windows starts by itself with no folder: another account could make one.
+        // A set-up cut short by power or a restart must never leave a service Windows starts by itself with no folder (another account could make one), and one cut
+        // short while it starts or is waited for must not leave sharing that does not start with Windows: set-up again refuses, and nothing else sets it.
         FakePc pc = new();
         _ = await RunAsync(pc);
         int delayed = pc.Log.IndexOf("sc config");
         Assert.True(pc.Log.IndexOf("folder create") < delayed);
-        Assert.True(pc.Log.IndexOf("wait up") < delayed);
+        Assert.True(pc.Log.IndexOf("sc sdset") < delayed);
+        Assert.True(delayed < pc.Log.IndexOf("sc start"));
         Assert.Equal(delayed, pc.Log.LastIndexOf("sc config"));
+        Assert.Equal("delayed-auto", pc.StartType);
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotAnswerIsNeverSetToStartWithWindows()
+    public async Task AProxyThatDoesNotAnswerIsSetBackToStartByHandBeforeItsFolderIsTakenAway()
     {
         FakePc pc = new() { Answer = "nothing listens on its port" };
         _ = await RunAsync(pc);
-        Assert.DoesNotContain("sc config", pc.Log);   // so the folder is never taken away from a service that Windows would start
+        Assert.Equal("demand", pc.StartType);   // so the folder is never taken away from a service that Windows would start
+        Assert.True(pc.Log.LastIndexOf("sc config") < pc.Log.IndexOf("folder remove"));
+        AssertPcAsFound(pc);
     }
 
     [Fact]

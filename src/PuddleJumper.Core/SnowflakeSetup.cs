@@ -69,7 +69,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _startsWithWindows, _parentExisted = true;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -81,7 +81,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             new("Letting you start and pause it", GrantUser),
-            new("Starting sharing", Start, ct => _service.StopAsync(setup.Service, ct)),
+            new("Starting sharing", Start, UndoStart),
         ];
 
         private async Task Check(CancellationToken ct)
@@ -261,12 +261,24 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private async Task Start(CancellationToken ct)
         {
+            // Set to start with Windows only now that the folder is there with its program, and before the proxy is started: until here the service is started by hand
+            // only, so a set-up cut short (power, a restart) never leaves Windows to start, on its own, a program that is not there yet (any account could make the folders
+            // above it and put one there), and one cut short from here on leaves sharing starting with Windows.
+            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
+            _startsWithWindows = true;
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
-            // Last of all, once the folder is there and the proxy runs from it: until then the service is started by hand only, so a set-up cut short (power, a restart)
-            // never leaves Windows to start, on its own, a program that is not there yet. Any account could make the folders above it and put one there.
-            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
+        }
+
+        private async Task UndoStart(CancellationToken ct)
+        {
+            // Back to started by hand before the folder is taken away, so an undo cut short leaves no service that Windows starts with no folder.
+            try
+            {
+                if (_startsWithWindows) { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
+            }
+            finally { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
         }
     }
 
