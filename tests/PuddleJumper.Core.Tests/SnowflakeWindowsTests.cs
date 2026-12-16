@@ -394,6 +394,20 @@ public sealed class SnowflakeWindowsTests
 
     private static string Dacl(FileSystemSecurity security) => security.GetSecurityDescriptorSddlForm(AccessControlSections.Access);
 
+    // What an elevated test makes is owned by Administrators, which is not "another account's": the folders are handed to this account, as a
+    // standard account's own would be.
+    private static void MakeAsAnother(string folder, string top)
+    {
+        _ = Directory.CreateDirectory(folder);
+        for (string? path = folder; path is not null && path.Length >= top.Length; path = Path.GetDirectoryName(path))
+        {
+            DirectoryInfo directory = new(path);
+            DirectorySecurity security = directory.GetAccessControl(AccessControlSections.Owner);
+            security.SetOwner(System.Security.Principal.WindowsIdentity.GetCurrent().User!);
+            directory.SetAccessControl(security);
+        }
+    }
+
     [ElevatedFact]
     public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
     {
@@ -403,7 +417,7 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
-            _ = Directory.CreateDirectory(squatted);
+            MakeAsAnother(squatted, squatted);
             Assert.Null(folder.ParentProblem(root));   // empty and not a link: it can be replaced
             folder.Create(root, ServiceSid, FakePc.UserSid, Files);
             Assert.Null(AdminOnly.Check(squatted));   // the folder is now an administrator-only one, made at once with its permissions
@@ -412,7 +426,7 @@ public sealed class SnowflakeWindowsTests
             Assert.True(folder.RemoveEmptyParent(root));
             Assert.False(Directory.Exists(squatted));
 
-            _ = Directory.CreateDirectory(squatted);
+            MakeAsAnother(squatted, squatted);
             File.WriteAllText(Path.Combine(squatted, "theirs.txt"), "theirs");
             Assert.NotNull(folder.ParentProblem(root));   // anything in it, and it is theirs: never touched
             _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
@@ -433,7 +447,7 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
-            _ = Directory.CreateDirectory(root);
+            MakeAsAnother(root, squatted);
             Assert.True(folder.LeftEmptyByAnother(root));
             Assert.Null(folder.ParentProblem(root));   // it holds nothing but that empty folder
             folder.Create(root, ServiceSid, FakePc.UserSid, Files);
@@ -443,7 +457,7 @@ public sealed class SnowflakeWindowsTests
             await folder.RemoveAsync(root, CancellationToken.None);
             Assert.True(folder.RemoveEmptyParent(root));
 
-            _ = Directory.CreateDirectory(root);
+            MakeAsAnother(root, squatted);
             File.WriteAllText(Path.Combine(root, "theirs.txt"), "theirs");
             Assert.False(folder.LeftEmptyByAnother(root));
             Assert.NotNull(folder.ParentProblem(root));
