@@ -111,7 +111,8 @@ public static class SnowflakeOperations
         [
             new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks),
             MakeRemove(sc, events, files, limits, blocks),
-            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder)),
+            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder),
+                program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
             new SnowflakeUpdate(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks),
         ];

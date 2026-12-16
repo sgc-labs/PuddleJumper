@@ -32,6 +32,40 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(!saved, sent.Value.GetBoolean());
     });
 
+    // An earlier sharing program refuses a settings file with the line, so the switch cannot be used until the program in use is the one that comes with this version.
+    [Theory]
+    [InlineData(SharingProgramState.UpToDate, true, "")]
+    [InlineData(SharingProgramState.UpdateReady, false, "Update Snowflake first.")]
+    [InlineData(SharingProgramState.NeedsRepair, false, "Update Snowflake first.")]
+    [InlineData(SharingProgramState.Different, false, "Replace Snowflake first.")]
+    [InlineData(SharingProgramState.Unknown, false, "Not available right now.")]
+    public void PauseOnAMeteredConnectionIsGreyedOutUnlessTheSharingProgramKnowsTheSettingAndSaysWhy(SharingProgramState state, bool usable, string note) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        w.ReadSharingProgram = _ => Task.FromResult(state);
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => w.AMetered.IsEnabled == usable && w.AMeteredNote.Text == note));
+        Assert.Equal(note.Length > 0, w.AMeteredNote.IsVisible);
+        Assert.Equal(note.Length > 0 ? SettingsWindow.MeteredHelp + " " + note : SettingsWindow.MeteredHelp, HelpOf(w.AMetered));
+        w.Close();
+    });
+
+    [Fact]
+    public void PauseOnAMeteredConnectionCannotBeUsedBeforeTheSharingProgramHasBeenLookedAt() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        TaskCompletionSource<SharingProgramState> look = new();
+        w.ReadSharingProgram = _ => look.Task;
+        Looks.ShowOutOfSight(w);
+        Assert.False(w.AMetered.IsEnabled);
+        Assert.False(w.AMeteredNote.IsVisible);   // nothing is known yet, so nothing is said
+        look.SetResult(SharingProgramState.UpToDate);
+        Assert.True(Sta.Until(() => w.AMetered.IsEnabled));
+        w.Close();
+    });
+
     [Fact]
     public void PauseOnAMeteredConnectionIsThereOnAPcWithNoBattery() => Sta.Run(() =>
     {
@@ -53,8 +87,8 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(new Probe(), Now with { PauseOnMetered = true });
         w.ShowCost(cost);
         Looks.ShowOutOfSight(w);
-        Assert.Equal(shown, w.AMeteredUnknown.IsVisible);
-        Assert.Equal(shown ? SettingsWindow.MeteredUnknownText : string.Empty, w.AMeteredUnknown.Text);
+        Assert.Equal(shown, w.AMeteredNote.IsVisible);
+        Assert.Equal(shown ? SettingsWindow.MeteredUnknownText : string.Empty, w.AMeteredNote.Text);
         Assert.StartsWith(SettingsWindow.MeteredHelp, HelpOf(w.AMetered), StringComparison.Ordinal);
         Assert.Equal(shown, HelpOf(w.AMetered).Contains(SettingsWindow.MeteredUnknownText, StringComparison.Ordinal));   // and to a reader, on the switch itself
         w.Close();

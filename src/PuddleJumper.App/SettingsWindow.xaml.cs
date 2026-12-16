@@ -428,16 +428,37 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: sharing carries on.</summary>
     internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so sharing carries on.";
 
+    /// <summary>Said under the metered switch, greyed out, when it cannot be told that the sharing program in use is one that knows the setting, and no button here would change that.</summary>
+    internal const string MeteredUnavailableText = "Not available right now.";
+
+    /// <summary>Said under the metered switch, greyed out, while the button above the footer would put the right sharing program in place: "Update Snowflake first."</summary>
+    internal static string MeteredFirstText(SharingProgramState state) => MainWindow.SharingButton(state) + " first.";
+
+    private ConnectionCost _cost = ConnectionCost.NotReported;
+
     /// <summary>
     /// Says what the proxy last heard from Windows about the connection, when that is that it cannot tell. The proxy asks only while the saved choice is on, so anything
     /// else says nothing here.
     /// </summary>
     internal void ShowCost(ConnectionCost cost)
     {
-        bool unknown = cost == ConnectionCost.Unknown;
-        AMeteredUnknown.Text = unknown ? MeteredUnknownText : string.Empty;
-        AMeteredUnknown.Visibility = unknown ? Visibility.Visible : Visibility.Collapsed;
-        AutomationProperties.SetHelpText(AMetered, unknown ? MeteredHelp + " " + MeteredUnknownText : MeteredHelp);
+        _cost = cost;
+        ShowMetered();
+    }
+
+    /// <summary>
+    /// The metered switch can be changed only while the sharing program in use is the one that comes with this version: an earlier one refuses a settings file with that
+    /// line, so the helper writes it for no other. A switch that is greyed out says why once the program has been looked at.
+    /// </summary>
+    private void ShowMetered()
+    {
+        bool usable = _sharing == SharingProgramState.UpToDate;
+        AMetered.IsEnabled = usable;
+        string note = _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) ? MeteredFirstText(_sharing) : MeteredUnavailableText)
+            : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
+        AMeteredNote.Text = note;
+        AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
     }
 
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
@@ -711,6 +732,7 @@ public partial class SettingsWindow : Window
         }
         else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
         _sharingLooked = true;
+        ShowMetered();
     }
 
     /// <summary>Whether the first look at the sharing program has been shown (as <see cref="_countriesShown"/> is for the country lists): what it found as the window opened is not announced, what it finds later is.</summary>

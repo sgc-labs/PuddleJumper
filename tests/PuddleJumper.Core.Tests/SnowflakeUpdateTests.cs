@@ -30,6 +30,7 @@ public sealed class SnowflakeUpdateTests
         {
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
             ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
+            ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),   // an earlier version's set-up writes no such line
         };
         Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
         pc.Folder![SnowflakeLayout.ExeName] = OldProgram;
@@ -417,6 +418,8 @@ public sealed class SnowflakeUpdateTests
         Assert.False(r.Done);
         Assert.Equal(ElevatedRunner.PutBack, r.Reason);
         Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        // The program that is put back may be one that refuses a line it does not know: the file it gets has none.
+        Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(conf), StringComparison.Ordinal);
         Assert.False(pc.Folder.ContainsKey(GeoIpLists.V4Name));
         Assert.False(pc.Folder.ContainsKey(GeoIpLists.V6Name));
         Assert.Equal(OldProgram, pc.ProgramInUse);

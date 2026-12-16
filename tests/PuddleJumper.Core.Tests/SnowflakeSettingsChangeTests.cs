@@ -11,7 +11,7 @@ public sealed class SnowflakeSettingsChangeTests
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
     private const string Service = "SgcSnowflake";
 
-    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc);
+    private static SnowflakeSettingsChange Change(FakePc pc) => new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha);
 
     private static Dictionary<string, JsonElement> Args(params (string Key, object Value)[] values) =>
         values.ToDictionary(v => v.Key, v => JsonSerializer.SerializeToElement(v.Value));
@@ -413,6 +413,36 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal(before with { PauseOnMetered = true }, Conf(pc));
         Assert.Contains("PauseOnMetered=1", Encoding.ASCII.GetString(pc.Folder![SnowflakeLayout.ConfName]), StringComparison.Ordinal);
         Assert.Equal(SnowflakeLayout.Sha256(pc.Folder![SnowflakeLayout.ConfName]), pc.TookSha);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ThePauseIsNotWrittenForAProgramThatIsNotThePinnedOneAndNothingIsDone(bool there)
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", false))).Done);
+        byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
+        if (there) { pc.Folder[SnowflakeLayout.ExeName] = [1, 2, 3]; }
+        else { pc.Folder.Remove(SnowflakeLayout.ExeName); }
+        pc.Log.Clear();
+        ElevatedResult r = await RunAsync(pc, ("pauseOnMetered", true), ("capacity", 7));
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedWhy.NotThisProxy, r.Why);
+        Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        Assert.DoesNotContain("conf write", pc.Log);
+    }
+
+    [Fact]
+    public async Task APauseAlreadyInTheFileIsTakenOutWhenTheProgramIsNotThePinnedOne()
+    {
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
+        pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3];
+        Assert.True((await RunAsync(pc, ("capacity", 7))).Done);
+        Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        Assert.False(Conf(pc).PauseOnMetered);
+        Assert.Equal(7, Conf(pc).Capacity);
     }
 
     [Theory]
