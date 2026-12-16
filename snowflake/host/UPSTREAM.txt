@@ -63,13 +63,14 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     run and exits with code 3 after 50 runs in one process, so the service manager starts a
     clean one.
   - SignalingServer.Post returns on any status other than 200 without closing the response
-    body, so every error answer from the broker (a poll or an answer) or the NAT probe
-    leaves an HTTP connection open for the life of the process (measured: one per error
-    answer, over HTTP/1.1 on 127.0.0.1; over HTTP/2, which the real broker may use, an
-    unclosed body holds a stream instead and has not been measured). Each one logs a line
-    ending "remote returned status code NNN"; the host counts those lines and exits with
-    code 3 after 200, whichever protocol it is. A fix belongs upstream (close the body
-    before returning).
+    body. Over HTTP/1.1 an error answer that has a body then keeps its connection open for
+    the life of the process (measured with Go 1.27.4 on 127.0.0.1: one per such answer; with
+    an empty body, or over HTTP/2, they stayed at one connection). The broker's own error
+    answers to a poll or an answer are empty, so in the normal setup this has no effect in
+    practice. Each error answer logs a line ending "remote returned status code NNN"; the
+    host counts those lines and exits with code 3 after 200, whatever the body and protocol.
+    Upstream issue 40593; the fix, merge request 767 (close the body before returning), was
+    open and not merged on 16 December 2026.
   - Log lines the host reads, only the first line of each log call: the prefixes "Error
     polling broker", "Poll interval set to", "Connection to bridge at ... failed" and
     "Connected to relay"; and, matched whole from start to end, the four forms of an error
