@@ -99,7 +99,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void ASharingThatIsStillStartingStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesIsNotRunning() => Sta.Run(() =>
+    public void ASharingThatIsStillStartingStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
         Poll(w);
@@ -120,12 +120,13 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Visible, w.ASettings.Visibility);
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Not running", w.AHero.Headline);                              // the grace is over for the window too
+        Assert.Equal("Sharing is on", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void StartSharingPressedWhileTheServiceIsStillStartingIsNotFollowedByDidNotStayOnThirtySecondsLaterAndIsAfterThreeMinutesOrWhenWindowsSaysItStopped() => Sta.Run(() =>
+    public void StartSharingPressedWhileTheServiceIsStillStartingIsNotFollowedByDidNotStayOnThirtySecondsLaterAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
     {
         (PjWindow w, Func<DateTimeOffset> now, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: START_PENDING or RUNNING, yet nothing answers
         Poll(w);
@@ -146,8 +147,8 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Did not stay on", w.AHero.Headline);              // up for three minutes and silent: it did not come up
-        Assert.Equal("Start sharing", w.AAction.Content);
+        Assert.Equal("Sharing is on", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         w.Close();
     });
 

@@ -94,7 +94,7 @@ public sealed class TrayHostTests
         public readonly List<string> Actions = [];
         public Func<CancellationToken, Task<SnowflakeReading?>> Read = _ => Task.FromResult<SnowflakeReading?>(null);
         public Func<ControlAction, CancellationToken, Task<ControlResult>> Control = (_, _) => Task.FromResult(ControlResult.Done);
-        public Func<CancellationToken, Task<ControlResult>> Probe = _ => Task.FromResult(ControlResult.Done);   // Windows: the service is there and not stopped, which the tray is not told
+        public Func<CancellationToken, Task<ControlResult>> Probe = _ => Task.FromResult(ControlResult.NotRunning);   // Windows: the service is there and stopped
         public int Probes;
         public Func<CancellationToken, Task<SharingProgramState>> Program = _ => Task.FromResult(SharingProgramState.UpToDate);
         public int ProgramLooks;
@@ -278,6 +278,7 @@ public sealed class TrayHostTests
     public async Task AStartWindowsCannotFindTheProgramForLooksAndSaysItIsMissing()
     {
         Rig rig = new() { Control = (_, _) => Task.FromResult(ControlResult.ProgramMissing), Program = _ => Task.FromResult(SharingProgramState.Missing) };
+        rig.Probe = _ => Task.FromResult(ControlResult.NotAllowed);   // the tray learns nothing before the press
         using Rig built = rig.Build();
         Assert.Contains("Start sharing", rig.Icon.MenuText);
         await rig.Host.RunAsync(TrayCommand.Start);
@@ -329,9 +330,23 @@ public sealed class TrayHostTests
         Assert.Equal(3, rig.Probes);                                                     // known not set up: no process every 30 seconds for as long as the tray runs
     }
 
+    [Fact]
+    public async Task AServiceThatIsUpAndSilentIsSaidToBeOnAndAskedAboutAgainSoAStopIsNotMissed()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        using Rig built = rig.Build();
+        rig.Clock = rig.Clock.AddMinutes(1);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        rig.Probe = _ => Task.FromResult(ControlResult.NotRunning);
+        rig.Clock = rig.Clock.AddMinutes(1);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
+    }
+
     [Theory]
     [InlineData(ControlResult.NotRunning)]
-    [InlineData(ControlResult.Done)]
     [InlineData(ControlResult.NotAllowed)]
     public async Task OnceWindowsSaidSharingIsThereTheTrayDoesNotAskAgainUntilAReadingHasComeAndGone(ControlResult there)
     {

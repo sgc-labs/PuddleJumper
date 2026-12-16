@@ -100,6 +100,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
 
+    /// <summary>
+    /// What to show when Windows says sharing's service is up and its status page does not answer (another program has the page's port, say): sharing runs, so
+    /// nothing says it is stopped, and there is nothing to start.
+    /// </summary>
+    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Sharing is on", "It cannot be checked just now.") { More = SupportMore };
+
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
 

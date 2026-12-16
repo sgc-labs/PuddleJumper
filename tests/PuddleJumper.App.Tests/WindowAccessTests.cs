@@ -333,7 +333,7 @@ public sealed class WindowAccessTests
     [Fact]
     public void TabInTheMainWindowGoesFromSettingsToAboutThenLearnMoreThenTheButtonThatActs() => Sta.Run(() =>
     {
-        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };   // shown, it asks Windows whether Puddle Jumper is set up: not on this PC
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.NotAllowed) };   // shown, it asks Windows about sharing and learns nothing
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
         w.ASettings.Focus();

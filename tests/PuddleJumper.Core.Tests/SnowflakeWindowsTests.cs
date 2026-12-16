@@ -356,11 +356,49 @@ public sealed class SnowflakeWindowsTests
         Assert.False(folder.HoldsOnlyOurFiles(third.Path));   // and a file where the data folder goes is not it either
     }
 
+    private static string UnderProgramData() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..12]);
+
+    [ElevatedFact]
+    public void ClosingADataFolderTakesReadFromOtherAccountsButLeavesAFileWithPermissionsOfItsOwn()
+    {
+        using TestFolder temp = new();
+        DirectoryInfo data = Directory.CreateDirectory(Path.Combine(temp.Path, "data"));
+        DirectorySecurity old = new();
+        old.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{Me})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
+        data.SetAccessControl(old);
+        FileInfo totals = new(Path.Combine(data.FullName, "state.json"));
+        File.WriteAllText(totals.FullName, "{}");
+        FileInfo own = new(Path.Combine(data.FullName, "crash.log"));
+        File.WriteAllText(own.FullName, "x");
+        FileSecurity kept = new();
+        kept.SetSecurityDescriptorSddlForm($"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{Me})", AccessControlSections.Access);
+        own.SetAccessControl(kept);
+        string before = Dacl(own.GetAccessControl());
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectData(temp.Path, ServiceSid, Me);
+
+        Assert.DoesNotContain(Users, Who(data.GetAccessControl()));
+        Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
+        Assert.Contains(Me, Who(totals.GetAccessControl()));
+        Assert.Equal(before, Dacl(own.GetAccessControl()));
+    }
+
+    private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+
+    private const string Users = "S-1-5-32-545";   // the group of every account on the PC
+
+    // By SID, not by the text of the permissions, which shortens some accounts (the built-in administrator reads as LA).
+    private static string[] Who(FileSystemSecurity security) =>
+        [.. security.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(r => r.IdentityReference.Value)];
+
+    private static string Dacl(FileSystemSecurity security) => security.GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+
     [ElevatedFact]
     public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
     {
-        // At the root of a drive every account may add folders (ProgramData is the same), so one can take the name the proxy's folder above needs.
-        string squatted = @"C:\ChappaaiTest-" + Guid.NewGuid().ToString("N")[..12];
+        // Every account may add folders to ProgramData, so one can take the name the proxy's folder above needs.
+        string squatted = UnderProgramData();
         string root = Path.Combine(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
@@ -390,7 +428,7 @@ public sealed class SnowflakeWindowsTests
     [ElevatedFact]
     public async Task AnEmptyFolderAnotherAccountMadeUnderTheProxysOwnNameIsReplacedButOneWithAnythingInItIsNot()
     {
-        string squatted = @"C:\ChappaaiTest-" + Guid.NewGuid().ToString("N")[..12];
+        string squatted = UnderProgramData();
         string root = Path.Combine(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try

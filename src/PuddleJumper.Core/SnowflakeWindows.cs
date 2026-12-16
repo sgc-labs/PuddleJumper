@@ -161,7 +161,12 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             if (only is not null)
             {
                 using SafeNode node = SafeFs.OpenChild(above, Path.GetFileName(folder), directory: true);
-                if (SafeFs.ListChildren(node) is [var one]) { SafeFs.DeleteChild(node, one.Name); }   // refused if something was put in it
+                if (SafeFs.ListChildren(node) is [var one])
+                {
+                    // Looked at again: only the empty folder is taken away, never a file or a link put where it was.
+                    if (!one.IsDirectory || one.IsLink || !one.Name.Equals(only, StringComparison.OrdinalIgnoreCase)) { return false; }
+                    SafeFs.DeleteChild(node, one.Name);   // refused if something was put in it
+                }
             }
             SafeFs.DeleteChild(above, Path.GetFileName(folder));
             return true;
