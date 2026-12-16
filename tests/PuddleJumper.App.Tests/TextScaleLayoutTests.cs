@@ -174,7 +174,7 @@ public sealed class TextScaleLayoutTests
             settings.AUpdateText.Text = PjSettings.SharingUpdateText;
             settings.ACountryReason.Visibility = Visibility.Visible;   // the longest of the reasons counts are off
             settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
+            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.AMeteredInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
             // the three strips and the footer sit outside the scrolling choices: with all of them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
             Assert.True(settings.AScroll.ViewportHeight >= 200, where + "Settings: the choices have only " + settings.AScroll.ViewportHeight + " of height left");

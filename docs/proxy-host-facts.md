@@ -14,6 +14,7 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 | running | polling the broker and helping whoever is sent |
 | paused_user | paused through the service manager by the person |
 | paused_battery | on battery; continues by itself about 60 s after mains returns |
+| paused_metered | `PauseOnMetered=1` and Windows says the connection is metered; continues by itself (below) |
 | paused_cap | the data cap for the period is used; continues when the next period starts, or when the cap is raised |
 | off | `Enabled=0` in the conf; also shown for an instant at shutdown |
 | error | the run died; the host retries by itself after 5 minutes (`errorRetry`) inside the same process |
@@ -31,6 +32,17 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 - The month's cap holds on its own as well. Thirty days of the daily share are at most the cap, but a 31-day period can use one more day's share than that, and then the month's cap is what ends it. When both are reached the month's cap is the one the log names.
 - The state is the same for both, so the app cannot tell a day from a month and says both (issue sgc-labs/Chappaai#252 review): "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts." The older sentence, "continues by itself when a new period starts", was untrue of a day's share, which ends at local midnight.
 - A proxy program built before this change refuses a `snowflake.conf` that has the line (an unknown key): the host keeps its previous settings and says so in its log, the helper sees that the new file was not taken and puts the old one back. A proxy set up by an earlier build keeps that program until it is set up again.
+
+## Metered connections (`PauseOnMetered` in `snowflake.conf`, issue sgc-labs/PuddleJumper#23)
+- `PauseOnMetered=1` pauses on a metered connection; 0, or no key, never does. A proxy program built before this change refuses a conf with the key, so the helper writes it only when the installed program is the one this build pins, by its hash (`SnowflakeSettingsChange`).
+- The host asks Windows (`GetNetworkConnectivityHint`, from Windows 10 version 2004) at start, when it reads its settings again, and every 10 seconds (`metered.go`). A fixed or variable cost, or roaming, is metered: it pauses at once. It resumes after 60 seconds of answers that are not metered, so 60 to 70 seconds after the connection is unmetered again (`meteredSettle`). No network keeps what was decided and starts that wait again.
+- An answer it cannot get (`unknown`, always the case before version 2004) never keeps it paused.
+- `sgc_snowflake_connection_cost{cost}` shows the last answer: `unmetered`, `metered`, `no_network` or `unknown`, and `unchecked` while the setting is off and Windows is not asked.
+
+## Past months (issue sgc-labs/PuddleJumper#22)
+- When a monthly period ends, its totals are kept as one entry: its first day counted and its last day, KB in and out, and connections. Nothing finer. The newest 24 are kept, and a period in which nothing was shared has none (`past.go`).
+- They are in `data\past-months.json`, a file of its own because older hosts refuse a `state.json` with a field they do not know. Removing sharing deletes it with the data folder; Delete logs leaves it.
+- The page shows them as `sgc_snowflake_past_month_kb{from,to,dir}` and `sgc_snowflake_past_month_connections{from,to}`; there are none before the first period ends.
 
 ## Numbers
 - `KB` means 1000 bytes (a cap of N GB is N times 1,000,000 KB). `sgc_snowflake_day_*` is today in local time; `month_*` is the **cap period**, which starts at local midnight on `CapDay` whether or not a cap is set.

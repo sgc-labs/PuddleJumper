@@ -12,7 +12,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 ## What it keeps on your PC
 
-- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`.
+- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`, with the totals of up to 24 months that have ended.
 - A short log in the same folder, about 2 MB at most, in which network addresses are scrubbed.
 - A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts, so the newest crash can hold one until then.
 - A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
@@ -23,7 +23,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 - Where you last left its windows on your screen, and their size if you changed it, in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
-**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
+**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals, past months included, stay.
 
 To remove it:
 

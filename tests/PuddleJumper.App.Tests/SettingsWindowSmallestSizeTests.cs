@@ -40,7 +40,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         w.ACountryReason.Visibility = Visibility.Visible;
         w.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
+        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
         return w;
     }
 

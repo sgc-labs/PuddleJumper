@@ -218,19 +218,30 @@ internal static class SetupNotice
     /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue sgc-labs/Chappaai#253),
     /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC. The speed limit is left out on Windows Home, which cannot apply one (issue #93).
     /// </summary>
-    internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
+    internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition(), WindowsTellsMetered);
 
-    /// <summary>The choices it starts with, with or without the one that needs a battery and the one Windows Home cannot apply.</summary>
+    /// <summary>Whether this Windows has the call the sharing program asks about a metered connection (GetNetworkConnectivityHint, from Windows 10 version 2004, build 19041).</summary>
+    internal static bool WindowsTellsMetered => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
+
+    /// <summary>The choices it starts with, with or without the one that needs a battery, the one Windows Home cannot apply and the one an old Windows cannot tell.</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
     /// <param name="home">True on Windows Home.</param>
-    internal static string DefaultsFor(bool battery, bool home = false)
+    /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>). Before that the sharing program never pauses for it, so it is not said.</param>
+    internal static string DefaultsFor(bool battery, bool home = false, bool metered = true)
     {
-        string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
-        if (battery)
+        string? pause = (battery, metered) switch
         {
-            return $"It starts with {People} people at once, {limits}, and paused while this PC is on battery or a metered connection. You can change all {(home ? "four" : "five")} in Settings.";
-        }
-        return $"It starts with {People} people at once, {limits}, and paused while this PC is on a metered connection. You can change all {(home ? "three" : "four")} in Settings.";
+            (true, true) => "on battery or a metered connection",
+            (true, false) => "on battery",
+            (false, true) => "on a metered connection",
+            _ => null,
+        };
+        string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
+        string all = ((home ? 2 : 3) + (battery ? 1 : 0) + (metered ? 1 : 0)) switch { 2 => "both", 3 => "all three", 4 => "all four", _ => "all five" };
+        string start = pause is null
+            ? $"It starts with {People} people at once{(home ? " and no monthly limit" : ", no monthly limit and no speed limit")}."
+            : $"It starts with {People} people at once, {limits}, and paused while this PC is {pause}.";
+        return $"{start} You can change {all} in Settings.";
     }
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>

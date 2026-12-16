@@ -456,6 +456,12 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("no monthly limit, and paused while this PC is on battery or a metered connection. You can change all four in Settings.", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
         Assert.Contains("people at once, no monthly limit, and paused while this PC is on a metered connection. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, home: true), StringComparison.Ordinal);
         Assert.DoesNotContain("speed", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
+
+        // before Windows 10 version 2004 the sharing program cannot tell, so no pause for it is said and it is not counted
+        Assert.Contains("no speed limit, and paused while this PC is on battery. You can change all four in Settings.", SetupNotice.DefaultsFor(battery: true, metered: false), StringComparison.Ordinal);
+        Assert.Contains("people at once, no monthly limit and no speed limit. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, metered: false), StringComparison.Ordinal);
+        Assert.Contains("no monthly limit, and paused while this PC is on battery. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: true, home: true, metered: false), StringComparison.Ordinal);
+        Assert.Contains("people at once and no monthly limit. You can change both in Settings.", SetupNotice.DefaultsFor(battery: false, home: true, metered: false), StringComparison.Ordinal);
     }
 
     [Theory]

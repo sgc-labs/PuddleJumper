@@ -115,6 +115,7 @@ public partial class SettingsWindow : Window
         AReleasesNote.Text = ReleasesNoteText;
         ADeleteLogsNote.Text = DeleteLogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
+        AMeteredAbout.Text = MeteredHelp;
         ASpeedGuide.Text = SpeedGuideText;
         // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue sgc-labs/Chappaai#224).
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, AKeepLogs })
@@ -133,7 +134,7 @@ public partial class SettingsWindow : Window
         ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
         {
-            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
+            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
         })
         {
             glyph.Checked += (_, _) => ShowNote(note, open: true);
@@ -422,7 +423,10 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
     internal const string SpeedGuideText = "Treat this limit as a guide.";
 
-    /// <summary>What the metered switch does, for a screen reader: Windows' own word, with the case most people meet.</summary>
+    /// <summary>What an "i" button does, for a screen reader, as the XAML says it of the others.</summary>
+    private const string NoteGlyphHelp = "Shows or hides a note about this setting.";
+
+    /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
     internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
 
     /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: sharing carries on.</summary>
@@ -459,6 +463,7 @@ public partial class SettingsWindow : Window
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
+        AutomationProperties.SetHelpText(AMeteredInfo, !usable && note.Length > 0 ? NoteGlyphHelp + " " + note : NoteGlyphHelp);   // Tab skips the greyed switch and lands on its "i"
     }
 
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>

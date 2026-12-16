@@ -1213,7 +1213,7 @@ public sealed partial class SettingsWindowTests
         Looks.ShowOutOfSight(w);
         (System.Windows.Controls.Primitives.ToggleButton Glyph, UIElement Note)[] pairs =
         [
-            (w.APeopleInfo, w.APeopleNote), (w.AMonthInfo, w.AMonthNote), (w.ASpreadInfo, w.ASpreadInfoNote), (w.ASpeedInfo, w.ASpeedNote), (w.ALogsInfo, w.ALogsNote),
+            (w.APeopleInfo, w.APeopleNote), (w.AMonthInfo, w.AMonthNote), (w.ASpreadInfo, w.ASpreadInfoNote), (w.ASpeedInfo, w.ASpeedNote), (w.AMeteredInfo, w.AMeteredAbout), (w.ALogsInfo, w.ALogsNote),
         ];
         foreach ((System.Windows.Controls.Primitives.ToggleButton glyph, UIElement note) in pairs)
         {
@@ -1453,7 +1453,7 @@ public sealed partial class SettingsWindowTests
         Rect[] boxes = [.. new[] { w.APeople, w.AGB, w.ADay, w.ASpeed }.Select(b => InClient(b, w))];
         Assert.All(boxes, b => Assert.Equal(boxes[0].Left, b.Left, 0.5));      // one column
         Assert.All(boxes, b => Assert.Equal(boxes[0].Width, b.Width, 0.5));
-        Rect[] glyphs = [.. new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.ALogsInfo, w.ACountryInfo }.Select(g => InClient(g, w))];
+        Rect[] glyphs = [.. new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }.Select(g => InClient(g, w))];
         Assert.All(glyphs, g => Assert.Equal(glyphs[0].Left, g.Left, 0.5));    // the "i" is the last column of every row
         Assert.All(glyphs, g => Assert.True(g.Left > boxes[0].Right));
         w.Close();

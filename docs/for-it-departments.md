@@ -105,10 +105,12 @@ The person at the PC sees counts (connections, finished and open now; data; coun
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
 | `...\data\state.json` | totals for the day and the month: data in and out (with the people helped and with Tor), connections ended |
 | `...\data\totals-since.json` | when those totals were first started, so the window does not name a day before sharing was set up |
+| `...\data\past-months.json` | for each of up to 24 months that have ended: its first and last day, data in and out, connections ended |
 | `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then; only administrators, SYSTEM and the service can open these files |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | 32 KB at most: what the helper did, in fixed words and numbers, with no names, paths or addresses |
 | Application event log, source `SgcSnowflake` | an error if the service could not start |
+| `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json`, in each account | where that person left the app's windows, and their size |
 
 Any signed-in user can read the files outside `data`. The files in `data` can be read by administrators, the service and the account that set sharing up, and the crash logs by administrators and the service only; only administrators (and, for `data`, the service) can change any of them. So a troubleshooting record made under another account says the log could not be read. A PC set up by 0.9.0 or earlier lets every signed-in user read `data` until sharing's update is run. No list of the people helped is kept. Their addresses are in memory while they are connected. Counts by country are in memory only. Logs are limited by size, not by age, and go only to these files: nothing is sent anywhere. **Keep logs** in Settings turns off the three logs. Whether any of this is personal data for your company is for your own privacy team to decide; nobody has made that assessment here.
 
