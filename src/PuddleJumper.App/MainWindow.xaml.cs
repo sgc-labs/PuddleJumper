@@ -343,6 +343,8 @@ public partial class MainWindow : Window
     {
         APastState.Visibility = Visibility.Visible;
         LiveRegion.Say(APastState, CopyToClipboard(PastMonths.CopyText(_past)) ? PastCopied : PastNotCopied, always: true);   // again, if it is pressed again
+        APastState.UpdateLayout();   // it was not there a moment ago, and it is under the button, which may be at the foot of what is seen
+        APastState.BringIntoView();
     }
 
     /// <summary>Puts text on the clipboard; false when Windows would not (another program has it open). A test sets its own.</summary>

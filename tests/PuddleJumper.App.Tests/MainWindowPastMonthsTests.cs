@@ -84,6 +84,8 @@ public sealed class MainWindowPastMonthsTests
         w.Apply(Reading(November, October), DateTimeOffset.Now);
         w.APast.IsExpanded = true;
         List<UIElement> said = [];
+        int shown = 0;
+        w.APastState.AddHandler(FrameworkElement.RequestBringIntoViewEvent, (RequestBringIntoViewEventHandler)((_, _) => shown++), handledEventsToo: true);
         using (LiveRegion.Watch(said))
         {
             Copy(w);
@@ -93,6 +95,7 @@ public sealed class MainWindowPastMonthsTests
         Assert.Equal(works ? PjMain.PastCopied : PjMain.PastNotCopied, w.APastState.Text);
         Assert.Equal(Visibility.Visible, w.APastState.Visibility);
         Assert.Equal(2, said.Count(e => ReferenceEquals(e, w.APastState)));   // said again when it is pressed again
+        Assert.Equal(2, shown);   // and scrolled to: it is under the button, at the foot of the window
         w.Close();
     });
 }
