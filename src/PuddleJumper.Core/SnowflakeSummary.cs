@@ -230,8 +230,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// text size the line under it can be scrolled out of view) and reads as a count over that time, never as people connected now beside a headline that says nobody can
     /// connect (#88). It says connections, not people: one person can make several, and the proxy counts connections.</param>
     /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
-    /// <param name="Detail">The data this PC sent and received: "350 KB shared".</param>
-    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB shared".</param>
+    /// <param name="Detail">The data this PC sent and received: "350 KB data used".</param>
+    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB data used".</param>
     public sealed record Figure(string Label, string Number, string Detail, string Spoken);
 
     /// <summary>
@@ -269,7 +269,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure("Connections " + when, number, data + " shared", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} shared");
+        return new Figure("Connections " + when, number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} data used");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)

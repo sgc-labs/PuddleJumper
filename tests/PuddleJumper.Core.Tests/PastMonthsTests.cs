@@ -73,8 +73,8 @@ public sealed class PastMonthsTests : IDisposable
     public void ALineSaysTheConnectionsAndTheTraffic()
     {
         PastMonth one = new(new(2026, 11, 1), new(2026, 11, 30), 350_000, 1);
-        Assert.Equal("1 connection, 350.0 MB shared", one.Detail);
-        Assert.Equal("November 2026: 1 connection, 350.0 MB shared", one.Line);
+        Assert.Equal("1 connection, 350.0 MB data used", one.Detail);
+        Assert.Equal("November 2026: 1 connection, 350.0 MB data used", one.Line);
         Assert.StartsWith("0 connections, ", (one with { Connections = 0, KB = 0 }).Detail, StringComparison.Ordinal);
     }
 

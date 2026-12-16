@@ -65,12 +65,12 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("not set up", 18)]
     [InlineData("needs administrator", 18)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 28)]
-    [InlineData("paused", 32)]
-    [InlineData("warning", 36)]
-    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("ready", 35)]
+    [InlineData("limited", 37)]
+    [InlineData("helping", 30)]
+    [InlineData("paused", 33)]
+    [InlineData("warning", 37)]
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
@@ -165,18 +165,18 @@ public sealed class WordBudgetTests
     [InlineData("not answering yet", 21)]
     [InlineData("not set up", 18)]
     [InlineData("needs administrator", 18)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 28)]
-    [InlineData("helping, limited", 35)]
-    [InlineData("ready, past months", 35)]
-    [InlineData("paused", 32)]
-    [InlineData("warning", 36)]
-    [InlineData("warning, helping", 34)]
-    [InlineData("warning, limited", 36)]
-    [InlineData("warning, tries again", 36)]
-    [InlineData("warning, unreachable", 36)]   // #85
-    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("ready", 35)]
+    [InlineData("limited", 37)]
+    [InlineData("helping", 30)]
+    [InlineData("helping, limited", 37)]
+    [InlineData("ready, past months", 37)]
+    [InlineData("paused", 33)]
+    [InlineData("warning", 37)]
+    [InlineData("warning, helping", 36)]
+    [InlineData("warning, limited", 37)]
+    [InlineData("warning, tries again", 37)]
+    [InlineData("warning, unreachable", 38)]   // #85
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
@@ -221,8 +221,8 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 33, ["limited"] = 35, ["helping"] = 28, ["helping, limited"] = 35, ["paused"] = 32,
-            ["warning"] = 36, ["warning, helping"] = 34, ["warning, limited"] = 36, ["warning, tries again"] = 36, ["warning, unreachable"] = 36, ["problem"] = 37,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 30, ["helping, limited"] = 37, ["paused"] = 33,
+            ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three

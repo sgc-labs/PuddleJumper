@@ -326,8 +326,8 @@ public sealed class PuddleJumperWindowTests
         Assert.True(System.Windows.Controls.Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
         Assert.Equal("Connections today", w.AToday.Header);
         Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now (issue #47): never fewer than the headline
-        Assert.Equal("350 KB shared", w.AToday.Detail);
-        Assert.Equal("8 connections today, 350 KB shared", AutomationProperties.GetName(w.AToday));
+        Assert.Equal("350 KB data used", w.AToday.Detail);
+        Assert.Equal("8 connections today, 350 KB data used", AutomationProperties.GetName(w.AToday));
         Assert.Equal("Connections this period", w.ASince.Header);   // no date for the start of the period in this reading
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);

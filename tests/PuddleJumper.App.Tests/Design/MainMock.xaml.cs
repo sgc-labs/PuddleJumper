@@ -109,10 +109,10 @@ public partial class MainMock : UserControl
         AFigures.Visibility = state.Figures ? Visibility.Visible : Visibility.Collapsed;
         AToday.Header = "Connections today";
         AToday.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "8" : "5";
-        AToday.Detail = state == MainMockState.Ready ? "0 KB shared" : "350 KB shared";
+        AToday.Detail = state == MainMockState.Ready ? "0 KB data used" : "350 KB data used";
         ASince.Header = "Connections since 1 Dec";
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
-        ASince.Detail = state == MainMockState.Ready ? "0 KB shared" : "4.6 MB shared";
+        ASince.Detail = state == MainMockState.Ready ? "0 KB data used" : "4.6 MB data used";
         AUpdated.Text = state.IsNotSetUp ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)
         AAction.Visibility = state.Action is null ? Visibility.Hidden : Visibility.Visible;   // hidden as in the real window: the footer keeps its height
         AAction.Content = state.Action;
