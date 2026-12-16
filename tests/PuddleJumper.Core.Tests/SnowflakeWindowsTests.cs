@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 
@@ -87,6 +89,53 @@ public sealed class SnowflakeWindowsTests
         Assert.False(folder.Exists(temp.Combine("none")));
         Assert.Null(folder.ReadMarker(temp.Combine("none")));
         Assert.True(folder.Exists(temp.Path));
+    }
+
+    // Issue #193: the sharing program makes crash.log, and the temporary file a scrub writes, with a list of their own (snowflake\host\crashacl_windows.go).
+    // The person running the tests stands in for the service's identity, in a folder with the data folder's own list. Elevated, the Administrators entry
+    // would allow it whatever the list said.
+    [NotElevatedFact]
+    public void TheDataFoldersListLetsTheServiceMakeAFileWithItsOwnList()
+    {
+        using TestFolder temp = new();
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        string me = identity.User!.Value;
+        string data = DataFolderFor(temp, "data", SnowflakeLayoutRights.DataSddl(ServiceSid), me);
+
+        foreach (string name in new[] { "crash.log", ".crash-1.tmp" })
+        {
+            string path = Path.Combine(data, name);
+            MakeWithOwnList(path, me);
+            FileSecurity made = new FileInfo(path).GetAccessControl();
+            Assert.True(made.AreAccessRulesProtected);
+            Assert.DoesNotContain(made.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(), r => r.IdentityReference.Value == "S-1-5-32-545");   // no other account reads it
+        }
+
+        // The service still cannot change the folder's own list.
+        DirectorySecurity wider = new();
+        wider.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;{me})", AccessControlSections.Access);
+        _ = Assert.ThrowsAny<UnauthorizedAccessException>(() => new DirectoryInfo(data).SetAccessControl(wider));
+
+        // Without that entry Windows refuses, which is what a PC set up by 0.9.0 showed.
+        string before = DataFolderFor(temp, "before", SnowflakeLayoutRights.DataSddl(ServiceSid).Replace($"(A;OIIO;WD;;;{ServiceSid})", string.Empty, StringComparison.Ordinal), me);
+        _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Combine(before, "crash.log"), me));
+    }
+
+    /// <summary>A real folder with the data folder's permissions, <paramref name="me"/> in the service's place. Its owner and group stay the test's.</summary>
+    private static string DataFolderFor(TestFolder temp, string name, string sddl, string me)
+    {
+        string folder = temp.MakeDirectory(name);
+        DirectorySecurity security = new();
+        security.SetSecurityDescriptorSddlForm(sddl[sddl.IndexOf("D:", StringComparison.Ordinal)..].Replace(ServiceSid, me, StringComparison.Ordinal), AccessControlSections.Access);
+        new DirectoryInfo(folder).SetAccessControl(security);
+        return folder;
+    }
+
+    private static void MakeWithOwnList(string path, string me)
+    {
+        FileSecurity security = new();
+        security.SetSecurityDescriptorSddlForm($"D:P(A;;FA;;;BA)(A;;FA;;;SY)(A;;0x1301bf;;;{me})(A;;RC;;;S-1-3-4)", AccessControlSections.Access);
+        using FileStream file = new FileInfo(path).Create(FileMode.CreateNew, FileSystemRights.AppendData | FileSystemRights.Synchronize, FileShare.ReadWrite, 1, FileOptions.None, security);
     }
 
     [NotElevatedFact]

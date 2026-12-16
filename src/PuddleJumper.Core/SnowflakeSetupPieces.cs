@@ -17,11 +17,15 @@ public static partial class SnowflakeLayoutRights
         return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;BU)";
     }
 
-    /// <summary>Its data folder: as the root, but the service may write its state and log there, and the folder's owner may only read its permissions.</summary>
+    /// <summary>
+    /// Its data folder: as the root, but the service may write its state and log there, and the folder's owner may only read its permissions. The service may
+    /// also set the permissions of the files there, not of the folder: it gives its crash records a list of their own as it makes them, and Windows refuses that
+    /// (issue #193) when the owner's limit above is inherited by new files and the maker has no such right from the folder.
+    /// </summary>
     public static string DataSddl(string serviceSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OICI;{ReadRights};;;BU)(A;OICI;RC;;;OW)";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid})(A;OICI;{ReadRights};;;BU)(A;OICI;RC;;;OW)";
     }
 
     private static void RequireServiceSid(string serviceSid)

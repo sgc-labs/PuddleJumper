@@ -16,7 +16,7 @@ public sealed class SnowflakeSetupPiecesTests
     [Fact]
     public void TheDataFolderLetsTheServiceWriteAndTheOwnerOnlyReadPermissions()
     {
-        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)", SnowflakeLayoutRights.DataSddl(Sid));
+        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1-2-3-4-5)(A;OIIO;WD;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)", SnowflakeLayoutRights.DataSddl(Sid));
     }
 
     [Theory]
