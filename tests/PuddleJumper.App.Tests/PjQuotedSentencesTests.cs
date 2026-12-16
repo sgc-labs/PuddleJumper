@@ -326,7 +326,7 @@ public sealed class PjQuotedSentencesTests
     /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (sgc-labs/Chappaai#295) follows it.</summary>
     private static string Network(SnowflakeSummary s)
     {
-        string tail = " " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore;
+        string tail = SnowflakeSummary.WorkingMore;
         Assert.EndsWith(tail, s.More, StringComparison.Ordinal);
         return s.More[..^tail.Length];
     }

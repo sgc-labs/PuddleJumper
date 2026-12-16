@@ -60,7 +60,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <c>docs\release-notes-puddle-jumper-0.9.0.md</c> (the evidence rows for #8): visitors reach this PC over UDP at their own addresses, the program also talks to the Tor Project's servers and
     /// to Google's and BlackBerry's, it passes the people's data on without showing it, and it shows no address and keeps none in its totals (counts only). The README says the same in more words.
     /// </summary>
-    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers sharing uses (the Tor Project's, Google's and BlackBerry's), which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+
+    /// <summary>What follows the network's sentence while sharing works: each subject in a paragraph of its own (sgc-labs/PuddleJumper#213).</summary>
+    public const string WorkingMore = "\r\n\r\n" + VpnMore + "\r\n\r\n" + AddressesMore;
 
     /// <summary>
     /// What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the person can check their connection and what may be blocking the servers
@@ -295,14 +298,14 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
                 ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + WorkingMore };
         }
         if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
         // The servers answer, but nobody sent here could connect (#85): what a network or a program on this PC that blocks the connections sharing needs looks like.
         // It is not "Ready to share", which would say this PC can help people when it can help no one. The stricter-router sentence is left out: it ends "Nothing is
         // wrong, and nothing needs changing", which this warning is not, and a network that blocks these connections is itself tested as strict.
         if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Sharing, with a warning", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
-        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
+        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
     }
 
     /// <summary>

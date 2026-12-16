@@ -1068,7 +1068,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = nat, Version = string.Empty }, Taken);
-        Assert.Equal(sentence + " " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, w.ADetails.Text);
+        Assert.Equal(sentence + SnowflakeSummary.WorkingMore, w.ADetails.Text);
         Assert.DoesNotContain("works with everyone", w.ADetails.Text, StringComparison.Ordinal);   // an open network can serve any visitor; it does not mean everyone is sent
         w.Close();
     });
@@ -1417,7 +1417,7 @@ public sealed class PuddleJumperWindowTests
     {
         var w = new PjWindow();
         w.Apply(Reading() with { NatType = "unknown", Version = string.Empty }, Taken);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, w.ADetails.Text);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows." + SnowflakeSummary.WorkingMore, w.ADetails.Text);
         w.Close();
     });
     [Theory]

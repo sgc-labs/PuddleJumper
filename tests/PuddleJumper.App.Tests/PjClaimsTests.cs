@@ -94,7 +94,7 @@ public sealed class PjClaimsTests
         Assert.Contains("Resource Monitor", s, StringComparison.Ordinal);   // only as what the person sees on screen
         Assert.Contains("firewall's log", s, StringComparison.Ordinal);
         Assert.Contains("addresses you do not recognise", s, StringComparison.Ordinal);
-        Assert.Contains("Many will be the people being helped and the servers sharing uses (the Tor Project's, Google's and BlackBerry's)", s, StringComparison.Ordinal);   // the visitors, the Tor Project's, Google's and BlackBerry's servers: not only people
+        Assert.Contains("Many will be the people being helped and the servers that help people find you", s, StringComparison.Ordinal);   // not only people; the companies are named on About and in setup (#213)
         Assert.Contains("normal for sharing like this", s, StringComparison.Ordinal);
         Assert.Contains("The sharing program does not browse or open your files", s, StringComparison.Ordinal);   // scoped to the program, not to every address on screen
         Assert.Contains("does not show who they are", s, StringComparison.Ordinal);   // the host exposes no address
