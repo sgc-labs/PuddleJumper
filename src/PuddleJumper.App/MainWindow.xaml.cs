@@ -871,6 +871,7 @@ public partial class MainWindow : Window
             return;
         }
         _about = new AboutWindow { Owner = this, SavesReportWhenShown = saveReport, News = News, OpenDownloadPage = () => OpenDownloadPage() };
+        if (!_status.AccountCanApprove) { _about.ForStandardAccount(_status.MayControl()); }   // no answer names a button this account does not have (#221)
         try { _ = ShowModal(_about); }
         finally { _about = null; }
     }

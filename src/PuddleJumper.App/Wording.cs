@@ -70,7 +70,7 @@ internal static class SafetyAnswers
     /// <summary>The question about the law, after which About offers <see cref="LegalFaqButton"/>.</summary>
     internal static Answer Legal { get; } = new("Is it legal where I live?", "Puddle Jumper cannot tell you: laws differ by country. The Tor Project has a legal FAQ about United States law, for people who run parts of Tor. It is not legal advice.");
 
-    /// <summary>The answers, top to bottom.</summary>
+    /// <summary>The answers, top to bottom, as an account that can approve gets them; the README gives the same.</summary>
     internal static IReadOnlyList<Answer> All { get; } =
     [
         new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
@@ -80,6 +80,22 @@ internal static class SafetyAnswers
         new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks."),
         Legal,
         new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
+    ];
+
+    /// <summary>
+    /// The answers for a standard account, which has no button to change a limit or remove sharing (sgc-labs/PuddleJumper#221): those name an administrator. Where
+    /// it may not pause either, the networks answer leaves pausing to the account that set up sharing, in the status's words (<see cref="SnowflakeSummary.VpnMore"/>).
+    /// </summary>
+    /// <param name="mayPause">Whether Windows lets this account start and pause sharing (<see cref="ProxyStatus.MayControl"/>).</param>
+    internal static IReadOnlyList<Answer> ForStandardAccount(bool mayPause) =>
+    [
+        All[0],
+        All[1],
+        All[2] with { Reply = "As much as the people you help need, unless a limit is set. An administrator can limit data each month, people at once and, except on Windows Home, speed." },
+        All[3],
+        mayPause ? All[4] : All[4] with { Reply = "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. The account that set up sharing should pause it while a VPN is connected, as the Tor Project asks." },
+        All[5],
+        All[6] with { Reply = "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, ask an administrator to remove sharing." },
     ];
 
     /// <summary>The Tor Project's page the answer about the law points to.</summary>

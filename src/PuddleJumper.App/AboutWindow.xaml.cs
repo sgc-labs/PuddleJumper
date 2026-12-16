@@ -83,7 +83,7 @@ public partial class AboutWindow : Window
         AShare.Text = ShareText;
         ALegal.Text = LegalText;
         ASnowflake.Text = SnowflakeText;
-        AddAnswers();
+        AddAnswers(SafetyAnswers.All);
         ScrollAccess.FitToScreen(this);
         ScrollAccess.KeyboardReachable(AScroll, "About Puddle Jumper, scrolling text");
         SetMark();
@@ -93,11 +93,11 @@ public partial class AboutWindow : Window
     /// Puts a beginner's questions behind "Is it safe for me?" (#89): each a line that leads with the question in bold, as the setup notice's "Exactly what is shared" does, and the button
     /// that opens the Tor Project's legal FAQ straight under the answer about the law.
     /// </summary>
-    private void AddAnswers()
+    private void AddAnswers(IReadOnlyList<SafetyAnswers.Answer> answers)
     {
-        AAnswers.Children.Remove(ALegalFaq);
+        AAnswers.Children.Clear();
         bool first = true;
-        foreach (SafetyAnswers.Answer answer in SafetyAnswers.All)
+        foreach (SafetyAnswers.Answer answer in answers)
         {
             TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Caption", string.Empty, top: first ? 0 : 8);
             line.Inlines.Add(new System.Windows.Documents.Run(answer.Question) { FontWeight = FontWeights.SemiBold });
@@ -108,6 +108,10 @@ public partial class AboutWindow : Window
             first = false;
         }
     }
+
+    /// <summary>Makes the answers the ones a standard account gets (<see cref="SafetyAnswers.ForStandardAccount"/>).</summary>
+    /// <param name="mayPause">Whether Windows lets this account start and pause sharing.</param>
+    internal void ForStandardAccount(bool mayPause) => AddAnswers(SafetyAnswers.ForStandardAccount(mayPause));
 
     /// <summary>The lines behind "Is it safe for me?", top to bottom, each as a screen reader is given it (the button under the answer about the law left out).</summary>
     internal IReadOnlyList<string> Answers => [.. AAnswers.Children.OfType<TextBlock>().Select(AutomationProperties.GetName)];

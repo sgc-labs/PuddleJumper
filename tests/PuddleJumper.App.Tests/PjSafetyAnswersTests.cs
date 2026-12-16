@@ -5,7 +5,9 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
+using PuddleJumper.Core;
 using PjAbout = PuddleJumper.App.AboutWindow;
+using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
@@ -13,6 +15,7 @@ namespace PuddleJumper.App.Tests;
 /// A beginner's questions before they share (issue #89): answered in About behind "Is it safe for me?", which a person can open before Set up and at any time after, and in the README's
 /// "Questions before you share", word for word, so the two cannot drift apart.
 /// </summary>
+[Trait("Screen", "Size")]   // it shows the window, so it is also run on the small screen emulated (tests\check.ps1)
 public sealed class PjSafetyAnswersTests
 {
     private static void Click(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
@@ -54,6 +57,47 @@ public sealed class PjSafetyAnswersTests
         Assert.Contains("Content=\"Remove sharing but keep the app…\"", settings, StringComparison.Ordinal);
         Assert.Contains("in a country that blocks Tor, open Settings and press Remove sharing but keep the app.", SafetyAnswers.All[^1].Reply, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AStandardAccountIsSentToNoButtonItDoesNotHave(bool mayPause) => Sta.Run(() =>
+    {
+        IReadOnlyList<SafetyAnswers.Answer> answers = SafetyAnswers.ForStandardAccount(mayPause);
+        Assert.Equal(SafetyAnswers.All.Select(a => a.Question), answers.Select(a => a.Question));
+        Assert.All(answers, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 40));
+        string all = string.Join(" ", answers.Select(a => a.Text));
+        Assert.DoesNotContain("Settings", all, StringComparison.Ordinal);   // it can change no limit and remove nothing there
+        Assert.Contains("An administrator can limit data each month, people at once", answers[2].Reply, StringComparison.Ordinal);
+        Assert.EndsWith("ask an administrator to remove sharing.", answers[^1].Reply, StringComparison.Ordinal);
+        Assert.Equal(mayPause, answers[4] == SafetyAnswers.All[4]);
+        Assert.Equal(!mayPause, answers[4].Reply.Contains("The account that set up sharing should pause it while a VPN is connected", StringComparison.Ordinal));
+        PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
+        w.ForStandardAccount(mayPause);
+        Assert.Equal(answers.Select(a => a.Text), w.Answers);
+        int legal = w.AAnswers.Children.IndexOf(w.ALegalFaq);
+        Assert.Equal(SafetyAnswers.Legal.Text, System.Windows.Automation.AutomationProperties.GetName((TextBlock)w.AAnswers.Children[legal - 1]));
+        w.Close();
+    });
+
+    /// <summary>The main window gives About the account it runs as, asking Windows about pausing only for a standard one.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, true)]
+    [InlineData(false, false)]
+    public void AboutIsOpenedForTheAccount(bool canApprove, bool mayPause) => Sta.Run(() =>
+    {
+        int asked = 0;
+        PjWindow main = new(new ProxyStatus { AccountCanApprove = canApprove, MayControl = () => { asked++; return mayPause; } });
+        IReadOnlyList<string> shown = [];
+        main.ShowModal = window => { shown = ((PjAbout)window).Answers; window.Close(); return true; };
+        Looks.ShowOutOfSight(main);
+        int before = asked;
+        Click(main.AAbout);
+        Assert.Equal((canApprove ? SafetyAnswers.All : SafetyAnswers.ForStandardAccount(mayPause)).Select(a => a.Text), shown);
+        Assert.Equal(canApprove ? 0 : 1, asked - before);
+        main.Close();
+    });
 
     [Fact]
     public void TheReadmeGivesTheSameAnswersInTheSameOrderAndTheSameLink()
