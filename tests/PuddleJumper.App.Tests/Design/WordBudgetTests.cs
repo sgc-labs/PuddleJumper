@@ -458,10 +458,10 @@ public sealed class WordBudgetTests
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (30, 27),   // #125: what the update does to people being helped, as tested
-        ["Finish updating Snowflake"] = (22, 6),
-        ["Replace Snowflake"] = (30, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
-        ["Put back Snowflake"] = (26, 12),   // #81: the program gone, copied again from the app's folder
+        ["Update Snowflake"] = (38, 27),   // #125: what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Finish updating Snowflake"] = (30, 6),
+        ["Replace Snowflake"] = (38, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
+        ["Put back Snowflake"] = (32, 12),   // #81: the program gone, copied again from the app's folder
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (23, 28),

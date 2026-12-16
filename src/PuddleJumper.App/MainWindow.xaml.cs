@@ -1220,9 +1220,9 @@ public partial class MainWindow : Window
     /// <summary>The line for a standard account, which is given no button (#206): who can do it.</summary>
     internal static string SharingStandardLine(SharingProgramState state) => state switch
     {
-        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake.",
-        SharingProgramState.Different => "An administrator has to replace Snowflake.",
-        _ => "An administrator has to update Snowflake.",
+        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake (the program that does the sharing).",
+        SharingProgramState.Different => "An administrator has to replace Snowflake (the program that does the sharing).",
+        _ => "An administrator has to update Snowflake (the program that does the sharing).",
     };
 
     /// <summary>Whether a state offers the button: an update, a repair, or putting back the app's own version.</summary>

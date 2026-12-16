@@ -81,7 +81,7 @@ internal static class ConfirmWords
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
-        "Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
         "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
@@ -92,7 +92,7 @@ internal static class ConfirmWords
     /// </summary>
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
-        "Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
+        "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
         "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now");
@@ -100,7 +100,7 @@ internal static class ConfirmWords
     /// <summary>Copy the sharing program back from the app's folder when it has gone from its own (#81, the main window's Put back Snowflake): nobody is being helped then, since it cannot run.</summary>
     internal static ConfirmCopy PutBackSharing { get; } = new(
         "Put back Snowflake?",
-        "Snowflake is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
+        "Snowflake (the program that does the sharing) is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
         "Your settings and totals are kept. Windows asks for your permission next.",
         "Put back Snowflake",
         "Not now");
@@ -117,7 +117,7 @@ internal static class ConfirmWords
     /// <summary>Finish an update that was cut short (the same button, the same operation): nobody is being helped then, since sharing cannot start until it is finished.</summary>
     internal static ConfirmCopy FinishUpdate { get; } = new(
         "Finish updating Snowflake?",
-        "Sharing cannot start until it is finished. Your settings and totals are kept.",
+        "Snowflake is the program that does the sharing. Sharing cannot start until it is finished. Your settings and totals are kept.",
         "Windows asks for your permission next.",
         "Finish updating",
         "Not now");

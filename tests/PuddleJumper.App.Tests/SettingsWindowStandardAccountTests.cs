@@ -21,9 +21,9 @@ public sealed partial class SettingsWindowTests
     }
 
     [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
     public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo(SharingProgramState state, string line) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

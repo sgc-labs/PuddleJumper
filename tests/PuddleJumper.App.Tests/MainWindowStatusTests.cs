@@ -470,9 +470,9 @@ public sealed class MainWindowStatusTests
     });
 
     [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
     public void AStandardAccountIsToldWhoCanUpdateSharingAndGivenNoButton(SharingProgramState state, string line) => Sta.Run(() =>
     {
         // sgc-labs/PuddleJumper#206: the helper would only refuse it
@@ -491,7 +491,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.Equal(line, w.AUpdateText.Text);
-        Assert.InRange(Words(line), 1, 8);
+        Assert.InRange(Words(line), 1, 12);   // #214: six more, to say what Snowflake is
         Assert.Equal(Visibility.Collapsed, w.AUpdateNow.Visibility);
         Wait(w.UpdateSharingAsync());
         Assert.Equal(0, runs);
