@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -88,6 +89,7 @@ type Host struct {
 	onKeepLogs func(keep bool)
 	srv        *http.Server
 	srvDone    chan struct{}
+	srvStop    chan struct{}
 
 	geo    sf.GeoIP
 	geoKey string
@@ -312,19 +314,12 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h.upstream = sf.NewMetrics()
 	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
 	reg := newMetricsRegistry(h.upstream, hc, cfg.TestRun)
-	ln, err := listenMetrics(cfg.MetricsPort)
-	if err != nil {
-		h.logFile.Close()
-		return nil, fmt.Errorf("metrics port: %w", err)
-	}
+	// Any program on the PC can take the port first. Sharing does not depend on the page,
+	// so it starts without it and takes the port when it is free.
+	ln, lnErr := listenMetrics(cfg.MetricsPort)
 	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort))
 	h.srvDone = make(chan struct{})
-	go func() {
-		defer close(h.srvDone)
-		if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("host: metrics server stopped: %v", err)
-		}
-	}()
+	h.srvStop = make(chan struct{})
 	test := ""
 	if cfg.TestRun {
 		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
@@ -332,7 +327,41 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	// worded without the address: the scrubber would hide the port with it
 	log.Printf("host: SGC Labs Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
 		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
+	if lnErr != nil {
+		log.Printf("host: the status page is off until its port is free: %v", lnErr)
+	}
+	go h.serveStatus(ln, cfg.MetricsPort, statusRetry)
 	return h, nil
+}
+
+// statusRetry is how often the host tries again for a status page port that was taken.
+var statusRetry = 5 * time.Second
+
+// serveStatus serves the status page until stopStatus, first waiting for the port when
+// ln is nil.
+func (h *Host) serveStatus(ln net.Listener, port int, retry time.Duration) {
+	defer close(h.srvDone)
+	for ln == nil {
+		select {
+		case <-h.srvStop:
+			return
+		case <-time.After(retry):
+		}
+		if l, err := listenMetrics(port); err == nil {
+			ln = l
+			log.Printf("host: the status page is on")
+		}
+	}
+	if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("host: metrics server stopped: %v", err)
+	}
+}
+
+// stopStatus ends the status page and waits for it to have ended. Call it once.
+func (h *Host) stopStatus() {
+	close(h.srvStop)
+	h.srv.Close()
+	<-h.srvDone
 }
 
 func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json") }
@@ -818,8 +847,7 @@ func (h *Host) shutdown() {
 	if err := h.ledger.Save(h.statePath(), false); err != nil {
 		log.Printf("host: could not save the totals: %v", err)
 	}
-	h.srv.Close()
-	<-h.srvDone
+	h.stopStatus()
 	log.Printf("host: stopped")
 	h.logFile.Close()
 }
