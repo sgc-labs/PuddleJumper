@@ -53,6 +53,26 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
+    public async Task SharingStartsWithWindowsOnlyOnceItsFolderIsThereAndItAnswers()
+    {
+        // A set-up cut short by power or a restart must never leave a service Windows starts by itself with no folder: another account could make one.
+        FakePc pc = new();
+        _ = await RunAsync(pc);
+        int delayed = pc.Log.IndexOf("sc config");
+        Assert.True(pc.Log.IndexOf("folder create") < delayed);
+        Assert.True(pc.Log.IndexOf("wait up") < delayed);
+        Assert.Equal(delayed, pc.Log.LastIndexOf("sc config"));
+    }
+
+    [Fact]
+    public async Task AProxyThatDoesNotAnswerIsNeverSetToStartWithWindows()
+    {
+        FakePc pc = new() { Answer = "nothing listens on its port" };
+        _ = await RunAsync(pc);
+        Assert.DoesNotContain("sc config", pc.Log);   // so the folder is never taken away from a service that Windows would start
+    }
+
+    [Fact]
     public async Task TheFolderHoldsTheCheckedProgramAConfThatTheHostWouldReadAndAMarkerForThisService()
     {
         FakePc pc = new();

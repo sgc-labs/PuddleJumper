@@ -154,7 +154,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates (issue #58)
         }
 
@@ -261,6 +260,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+            // Last of all, once the folder is there and the proxy runs from it: until then the service is started by hand only, so a set-up cut short (power, a restart)
+            // never leaves Windows to start, on its own, a program that is not there yet. Any account could make the folders above it and put one there.
+            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
         }
     }
 
