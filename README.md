@@ -8,7 +8,7 @@
 **Lend a little of your PC's internet to people whose own is censored.** Puddle Jumper is a Windows app for Snowflake, the
 Tor Project's volunteer network: people in countries that censor the internet can connect to the Tor network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-**Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper cannot read it. They cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. It starts with no monthly limit, so if your plan charges for data, set one in Settings once you have set it up. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
+**Is it safe for me?** Nobody browses from your network address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else, so the sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper cannot read it. They cannot reach your files. Windows Firewall keeps them off your home network (if the beta set up your sharing, press **Update Snowflake** once to add this). You choose how much data, how many people at once and (except on Windows Home) how fast. It starts with no monthly limit, so if your plan charges for data, set one in Settings once you have set it up. As with every Snowflake volunteer, your network address is seen by the person you help, by Tor's Snowflake servers and by the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical set-up. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
@@ -44,7 +44,7 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
 Installing Puddle Jumper starts no sharing. When you press **Set up** and say yes to Windows, it adds:
 
 - The sharing program, `sgc-snowflake.exe`, as a Windows service. It starts with Windows, even when nobody is signed in,
-  and runs as the Windows Local Service account, with few rights.
+  and runs as Local Service, a built-in Windows account with few rights.
 - A Windows Firewall rule for that program. It only blocks: it keeps the people you help off your home network.
 - If you choose a speed limit (not on Windows Home), a Windows setting that holds that program to it.
 
@@ -98,13 +98,15 @@ dotnet build PuddleJumper.sln -c Release -warnaserror
 
 In a clone you already have, run `git submodule update --init` first.
 
+Run the checks with `tests\check.ps1`. They need the .NET SDK installed for your account only, in `%LOCALAPPDATA%\Microsoft\dotnet`.
+
 The sharing program is in `snowflake` and is built separately with Go. In a folder with a short path, run:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1 -Check
 ```
 
-It downloads the Go version it names, tests, builds the program twice, and stops unless both match `snowflake\SHA256SUMS`.
+Run it from an ordinary window, not an administrator one. It downloads the Go version it names, tests, builds the program twice, and stops unless both match `snowflake\SHA256SUMS`.
 To check a release, check out its tag first: the hash of your `sgc-snowflake.exe` is then the one in the release's
 `SHA256SUMS.txt`.
 
