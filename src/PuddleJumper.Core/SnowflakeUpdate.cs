@@ -219,6 +219,9 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private Task Swap(CancellationToken ct)
         {
+            // A proxy set up by an earlier version let every account read its data folder (see SnowflakeLayoutRights.DataSddl): closed here, whether or not
+            // there is a program to replace. There is nothing to undo: a later failure is no reason to open it again.
+            op.Files.ProtectData(op.Root, ServiceIdentity.Sid(op.Service), userSid);
             if (_work != Work.Swap) { return Task.CompletedTask; }
             if (_restore)
             {

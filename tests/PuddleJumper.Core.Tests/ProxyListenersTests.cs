@@ -205,7 +205,7 @@ public sealed class ProxyListenersTests
         string root = @"C:\ProgramData\SGC Labs\Snowflake";
         pc.ImagePath = SnowflakeLayout.ImagePath(root);
         SnowflakeSettings settings = new(10, 10000, 0, 1, true, Enabled: true);
-        pc.Create(root, FakePc.ServiceSid, new Dictionary<string, byte[]>
+        pc.Create(root, FakePc.ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>
         {
             [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)),
             [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(SnowflakeProxy.ServiceName, DateTime.UtcNow, FakePc.ExeSha)),

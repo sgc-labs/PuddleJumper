@@ -16,7 +16,29 @@ public sealed class SnowflakeSetupPiecesTests
     [Fact]
     public void TheDataFolderLetsTheServiceWriteAndTheOwnerOnlyReadPermissions()
     {
-        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1-2-3-4-5)(A;OIIO;WD;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)", SnowflakeLayoutRights.DataSddl(Sid));
+        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1-2-3-4-5)(A;OIIO;WD;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)(A;OICI;RC;;;OW)", SnowflakeLayoutRights.DataSddl(Sid, User));
+    }
+
+    private const string User = "S-1-5-21-1-2-3-1001";
+
+    [Theory]
+    [InlineData("BU")]
+    [InlineData("S-1-5-32-545")]
+    [InlineData("S-1-1-0")]
+    [InlineData("S-1-5-21-1-2-3-1001)(A;;GA;;;WD")]
+    public void TheDataFolderIsOpenedToNoGroupOfAccounts(string user)
+    {
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataSddl(Sid, user));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataFileDacl(Sid, user));
+    }
+
+    [Fact]
+    public void AFileAlreadyInTheDataFolderGetsTheFoldersRightsAndOneWithItsOwnKeepsThem()
+    {
+        static byte[] Binary(string sddl) => SafeFs.FromSddl(sddl);
+        byte[] changed = ProxyFolder.WithFolderRights(Binary("O:LSG:SYD:AI(A;ID;0x1200a9;;;BU)"), SnowflakeLayoutRights.DataFileDacl(Sid, User))!;
+        Assert.Equal($"O:LSG:SYD:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;0x1301bf;;;{Sid})(A;ID;WD;;;{Sid})(A;ID;0x1200a9;;;{User})(A;ID;RC;;;OW)", SafeFs.ToSddl(changed));
+        Assert.Null(ProxyFolder.WithFolderRights(Binary("O:LSG:SYD:P(A;;FA;;;BA)(A;;FA;;;SY)"), SnowflakeLayoutRights.DataFileDacl(Sid, User)));
     }
 
     [Theory]
@@ -28,7 +50,7 @@ public sealed class SnowflakeSetupPiecesTests
     public void AnythingButAServiceSidIsRefusedSoNoRuleCanBeSmuggledIn(string sid)
     {
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootSddl(sid));
-        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataSddl(sid));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataSddl(sid, User));
     }
 
     [Fact]

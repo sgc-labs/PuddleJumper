@@ -294,7 +294,14 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
 
 	now := h.now()
-	h.ledger, err = LoadLedger(h.statePath(), now, cfg.CapGB, cfg.CapDay)
+	h.ledger, err = loadLedgerPatiently(h.statePath(), now, cfg.CapGB, cfg.CapDay, time.Sleep)
+	if errors.Is(err, errStateUnread) {
+		// Starting at zero would write over the totals and start the data limit again. The
+		// service ends instead, and Windows starts it again a minute later.
+		log.Printf("host: %v", err)
+		h.logFile.Close()
+		return nil, err
+	}
 	if err != nil {
 		log.Printf("host: %v", err)
 	}

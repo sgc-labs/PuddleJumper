@@ -186,7 +186,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 contents[GeoIpLists.V4Name] = _lists.V4;
                 contents[GeoIpLists.V6Name] = _lists.V6;
             }
-            setup.Files.Create(setup.Root, _serviceSid, contents);
+            setup.Files.Create(setup.Root, _serviceSid, userSid, contents);
             _folderMade = true;
             if (rateMbit == 0) { ClearLeftLimit(); }
             return Task.CompletedTask;

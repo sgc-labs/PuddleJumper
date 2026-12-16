@@ -112,7 +112,7 @@ public sealed class SnowflakeUpdateWindowsTests
             [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(SnowflakeSettings.Default(12345) with { Capacity = 7, CapGB = 3 })),
             [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(Service, Made, FakePc.ExeSha)),
         };
-        new ProxyFolder().Create(root, FakePc.ServiceSid, files);
+        new ProxyFolder().Create(root, FakePc.ServiceSid, FakePc.UserSid, files);
         return new FakePc
         {
             ServiceState = "RUNNING",

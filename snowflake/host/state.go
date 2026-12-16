@@ -397,11 +397,32 @@ func (l *Ledger) Snapshot(now time.Time) (Totals, int64) {
 	return l.t, l.capKB
 }
 
+// errStateUnread: state.json is there but could not be opened or read, so what is in it
+// is not known and must not be written over.
+var errStateUnread = errors.New("state file could not be read")
+
+// How long the host waits for a state file another program has open for a moment (a scanner).
+const (
+	stateTries = 10
+	stateRetry = 500 * time.Millisecond
+)
+
+// loadLedgerPatiently is LoadLedger, trying again while the file cannot be read.
+func loadLedgerPatiently(path string, now time.Time, capGB int64, capDay int, wait func(time.Duration)) (*Ledger, error) {
+	l, err := LoadLedger(path, now, capGB, capDay)
+	for i := 1; i < stateTries && errors.Is(err, errStateUnread); i++ {
+		wait(stateRetry)
+		l, err = LoadLedger(path, now, capGB, capDay)
+	}
+	return l, err
+}
+
 var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
 // LoadLedger reads state.json. A missing file starts empty totals; a corrupt one also
 // starts empty totals and returns an error saying so (the host logs it). Either way the
-// new totals are made now, and RecordSince records that. Totals that are read take their
+// new totals are made now, and RecordSince records that. One that is there but cannot be
+// opened or read gives errStateUnread: the host does not start on it (NewHost). Totals that are read take their
 // time from the since-file beside them when it matches them, and otherwise have none, and a
 // since-file that does not match them is deleted (see the top of this file). A capDay that differs from the one in the file is applied as
 // SetCap does, keeping the totals.
@@ -412,12 +433,15 @@ func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, e
 		return l, nil
 	}
 	if err != nil {
-		return l, fmt.Errorf("state file could not be read, totals start at zero: %w", err)
+		return l, fmt.Errorf("%w: %w", errStateUnread, err)
 	}
 	defer f.Close()
 	data, err := io.ReadAll(io.LimitReader(f, 64*1024+1))
-	if err != nil || len(data) > 64*1024 {
-		return l, errors.New("state file could not be read, totals start at zero")
+	if err != nil {
+		return l, fmt.Errorf("%w: %w", errStateUnread, err)
+	}
+	if len(data) > 64*1024 {
+		return l, errors.New("state file is too large, totals start at zero")
 	}
 	var t Totals
 	fromV1 := false

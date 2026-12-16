@@ -153,7 +153,7 @@ public sealed class ProxyListsWindowsTests
         using TestFolder temp = new();
         string root = Path.Combine(AdminParent(temp), "proxy");
         byte[] first = GeoIpTestLists.Make(true, Made);
-        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
         string list = Path.Combine(root, "geoip6");
         string daclBefore = ReplacedFileRights.Dacl(list);
         Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);

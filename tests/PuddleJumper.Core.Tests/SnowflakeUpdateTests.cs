@@ -59,6 +59,16 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
+    public async Task TheDataFolderOfAnEarlierSetUpIsClosedToAllButThisPersonAndNotForAnyoneElsesRequest()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.False((await RunAsync(pc, Args("S-1-5-21-9-9-9-1009"))).Done);
+        Assert.Null(pc.DataProtected);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.DataProtected);
+    }
+
+    [Fact]
     public async Task TheSettingsTheRightsTheSpeedLimitAndTheStartTypeAreNotTouchedAndTheServiceKeepsItsOwnProgramPath()
     {
         FakePc pc = await WithOldProgramAsync();

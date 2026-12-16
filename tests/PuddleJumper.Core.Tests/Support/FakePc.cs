@@ -58,7 +58,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool FailRemoveFolder { get; set; }
 
-    /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
+    /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
     public bool ParentFolderExists { get; set; } = true;
 
     /// <summary>Something else lives in the folder above the proxy's, so it is never removed.</summary>
@@ -187,7 +187,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string? ParentProblem(string root) => Parent;
 
-    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
@@ -206,6 +206,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         ParentFolderExists = false;
         return true;
     }
+
+    /// <summary>What <see cref="ProtectData"/> was last asked for, or null when it never was.</summary>
+    public (string Root, string ServiceSid, string UserSid)? DataProtected { get; private set; }
+
+    public void ProtectData(string root, string serviceSid, string userSid) => DataProtected = (root, serviceSid, userSid);
 
     public string? FolderProblem(string root) => FolderUnsafe;
 

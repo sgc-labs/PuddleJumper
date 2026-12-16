@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Security;
+using System.Security.AccessControl;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -178,14 +179,14 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix];
 
     /// <inheritdoc />
-    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         string full = Path.GetFullPath(root).TrimEnd('\\');
         string parent = Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder that can be made.", nameof(root));
         string name = Path.GetFileName(full);
         byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid));
-        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid));
+        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
         bool parentMade = false;
@@ -245,6 +246,43 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         {
             made?.Dispose();
         }
+    }
+
+    /// <inheritdoc />
+    public void ProtectData(string root, string serviceSid, string userSid)
+    {
+        byte[] folderSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
+        string fileRights = SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid);
+        SafeFs.EnablePrivileges();
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
+        using SafeNode data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity);
+        SafeFs.SetSecurity(data, folderSecurity);   // first, so a file made from here on starts with the new ones
+        foreach (SafeEntry entry in SafeFs.ListChildren(data))
+        {
+            if (entry.IsDirectory || entry.IsLink) { continue; }   // the program makes neither there
+            try
+            {
+                // Opened for its permissions only, which another program holding the file open cannot prevent.
+                using SafeNode file = SafeFs.OpenChild(data, entry.Name, directory: false, SafeAccess.SetSecurity);
+                if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+            }
+            catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals through a temporary file)
+        }
+    }
+
+    /// <summary>
+    /// A file's permissions with those it takes from its folder replaced by <paramref name="fileDacl"/> (owner and group as they were), or null for a file
+    /// with permissions of its own, which keeps them.
+    /// </summary>
+    internal static byte[]? WithFolderRights(byte[] current, string fileDacl)
+    {
+        RawSecurityDescriptor now = new(current, 0);
+        if ((now.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0) { return null; }
+        now.DiscretionaryAcl = new RawSecurityDescriptor(fileDacl).DiscretionaryAcl;
+        now.SetFlags(now.ControlFlags | ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclAutoInherited);
+        byte[] changed = new byte[now.BinaryLength];
+        now.GetBinaryForm(changed, 0);
+        return changed;
     }
 
     /// <inheritdoc />

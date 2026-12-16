@@ -310,7 +310,7 @@ public sealed class WriteThenRenameTests
         string parent = temp.Combine("admin");
         AdminOnly.CreateFolder(parent);
         string root = Path.Combine(parent, "proxy");
-        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, new Dictionary<string, byte[]> { [SnowflakeLayout.ConfName] = Old });
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { [SnowflakeLayout.ConfName] = Old });
         string conf = Path.Combine(root, SnowflakeLayout.ConfName);
         string daclBefore = ReplacedFileRights.Dacl(conf);
         Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);   // the starting point is a file the service can read
