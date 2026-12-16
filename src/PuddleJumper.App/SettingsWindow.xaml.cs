@@ -192,6 +192,7 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         ALogsNote.Text = StandardLogsNoteText;
         Sync();
+        ShowMetered();
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
     }
 
@@ -457,8 +458,9 @@ public partial class SettingsWindow : Window
     private void ShowMetered()
     {
         bool usable = _sharing == SharingProgramState.UpToDate;
-        AMetered.IsEnabled = usable;
-        string note = _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) ? MeteredFirstText(_sharing) : MeteredUnavailableText)
+        AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change (#206)
+        string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
+            : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) ? MeteredFirstText(_sharing) : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;

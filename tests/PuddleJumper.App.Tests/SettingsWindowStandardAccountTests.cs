@@ -36,7 +36,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(line, w.AUpdateText.Text);
         Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
-        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
+        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
         Assert.Same(w.FindResource("Brand.TextDisabled"), w.ADayLabel.Foreground);
         Assert.True(w.ASignIn.IsEnabled);
         Assert.True(w.ACheckReleases.IsEnabled);
