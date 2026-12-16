@@ -465,8 +465,8 @@ public sealed class PjSetupNoticeTests
     }
 
     [Theory]
-    [InlineData(true, "no monthly limit, and paused while this PC runs on battery. You can change all three in Settings.")]
-    [InlineData(false, "people at once and no monthly limit. You can change both in Settings.")]
+    [InlineData(true, "no monthly limit, and paused while this PC is on battery or a metered connection. You can change all four in Settings.")]
+    [InlineData(false, "people at once, no monthly limit, and paused while this PC is on a metered connection. You can change all three in Settings.")]
     public void TheNoticeOnWindowsHomeSpeaksOfNoSpeedLimit(bool battery, string ending) => Sta.Run(() =>
     {
         Func<bool>? before = RealPc.TestHomeEdition;
