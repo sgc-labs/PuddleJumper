@@ -160,6 +160,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
                 StartType = args[3];
+                if (FailsAfterStartingWithWindows && args[3] == "delayed-auto") { return Task.FromResult(new ScResult(5, "Access is denied.")); }
                 return Task.FromResult(new ScResult(0, "ok"));
             default:
                 return Task.FromResult(new ScResult(0, "ok"));
@@ -202,6 +203,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     }
 
     public bool ParentExists(string root) => ParentFolderExists;
+
+    /// <summary>Windows makes the change to start with it and then says it failed.</summary>
+    public bool FailsAfterStartingWithWindows;
+
+    /// <summary>The problem is in a folder above the one the proxy's goes in.</summary>
+    public bool ProblemIsFurtherUp;
+
+    public bool ParentAloneIsUnsafe(string root) => ParentFolderExists && Parent is not null && !ProblemIsFurtherUp;
 
     public bool RemoveEmptyParent(string root)
     {

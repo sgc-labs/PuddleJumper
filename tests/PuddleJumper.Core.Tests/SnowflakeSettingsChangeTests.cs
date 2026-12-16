@@ -434,6 +434,22 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
+    public async Task APauseAlreadyInTheFileStaysForAnEarlierProgramThatReadsIt()
+    {
+        // After the pin moves on, a PC that has not updated the sharing program yet keeps its pause when another setting is saved.
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
+        pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3];
+        SnowflakeSettingsChange change = new(pc, pc, pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask, logs: pc, program: pc, pinnedSha256: FakePc.ExeSha,
+            earlierMeteredSha256: [SnowflakeLayout.Sha256([1, 2, 3])]);
+        ElevatedResult r = await ElevatedRunner.RunAsync(change, new ElevatedRequest(SnowflakeSettingsChange.OperationName, Args(("capacity", 7)), Guid.NewGuid().ToString("D")),
+            _ => Task.CompletedTask, CancellationToken.None);
+        Assert.True(r.Done);
+        Assert.True(Conf(pc).PauseOnMetered);
+        Assert.Equal(7, Conf(pc).Capacity);
+    }
+
+    [Fact]
     public async Task APauseAlreadyInTheFileIsTakenOutWhenTheProgramIsNotThePinnedOne()
     {
         FakePc pc = await WithProxyAsync();

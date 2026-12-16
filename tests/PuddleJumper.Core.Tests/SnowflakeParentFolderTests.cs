@@ -42,6 +42,8 @@ public sealed class SnowflakeParentFolderTests
         Assert.Equal(ElevatedWhy.SharedFolderBlocks, (await SetUp(withOurs)).Why);
         FakePc parentOnly = new() { Parent = "others can change it" };
         Assert.Equal(ElevatedWhy.SharedFolderBlocks, (await SetUp(parentOnly)).Why);
+        FakePc furtherUp = new() { Parent = "others can change it", ProblemIsFurtherUp = true };
+        Assert.Equal(ElevatedWhy.FolderNotSafe, (await SetUp(furtherUp)).Why);   // deleting the SGC Labs folder would mend nothing
         FakePc notThere = new() { Parent = "cannot be made", ParentFolderExists = false };
         Assert.Equal(ElevatedWhy.FolderNotSafe, (await SetUp(notThere)).Why);   // nothing to delete
     }

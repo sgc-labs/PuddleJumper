@@ -22,6 +22,9 @@ public enum ControlResult
     /// <summary>The service is not running.</summary>
     NotRunning,
 
+    /// <summary>A look only: the service is there and between states (starting, stopping, pausing), so it is neither stopped nor running.</summary>
+    Changing,
+
     /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
     Refused,
 
@@ -152,7 +155,8 @@ public static partial class SnowflakeServiceControl
             return error is { } code ? code == AccessDenied ? ControlResult.NotAllowed : ControlResult.Failed
                 : status is null ? ControlResult.NotInstalled
                 : status.State == StoppedState ? ControlResult.NotRunning
-                : ControlResult.Done;
+                : status.State is RunningState or PausedState ? ControlResult.Done
+                : ControlResult.Changing;
         }
         catch (TimeoutException)
         {
@@ -242,6 +246,8 @@ public static partial class SnowflakeServiceControl
     private const int UnknownError = -1;   // not a Windows error number: the read failed some other way
 
     private const int StoppedState = 1;   // SERVICE_STOPPED
+    private const int RunningState = 4;   // SERVICE_RUNNING
+    private const int PausedState = 7;    // SERVICE_PAUSED
 
     private const int AccessDenied = 5;   // ERROR_ACCESS_DENIED
 

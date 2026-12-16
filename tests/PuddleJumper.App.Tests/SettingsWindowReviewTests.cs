@@ -76,6 +76,7 @@ public sealed partial class SettingsWindowTests
         Settle(Looked(w));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
         Assert.Equal(Visibility.Visible, w.AStale.Visibility);
+        Assert.Equal(SettingsWindow.MeteredUnavailableText, w.AMeteredNote.Text);   // not "Update Snowflake first": that button is not there
         w.Close();
     });
 

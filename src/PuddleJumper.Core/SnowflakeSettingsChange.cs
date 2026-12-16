@@ -39,11 +39,11 @@ public interface IProxyStatus
 /// <param name="limits">The proxy's speed limit, when this run may change it.</param>
 /// <param name="logs">What is deleted when a run asks for the logs kept so far to go (<c>deleteLogs</c>); none when this PC has no way to.</param>
 /// <param name="program">The proxy's program, read only to learn which one is installed. An older one refuses a settings file with a line it does not know, so
-/// <c>PauseOnMetered</c> is written only for the program this app was built with; without this and <paramref name="pinnedSha256"/> it is never written.</param>
+/// <c>PauseOnMetered</c> is written only for a program known to read it; without this and <paramref name="pinnedSha256"/> it is never written.</param>
 /// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
-    IProxyProgram? program = null, string? pinnedSha256 = null) : IElevatedOperation
+    IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SettingsOperationName;
@@ -157,7 +157,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _current = current!;
             _new = changes.ApplyTo(_current);
             // The program installed by an earlier version refuses a settings file with a line it does not know, and would not start again after a restart.
-            if (_new.PauseOnMetered && !op.PinnedProgramInstalled())
+            if (_new.PauseOnMetered && !op.ProgramReadsMetered())
             {
                 if (changes.PauseOnMetered == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
                 _new = _new with { PauseOnMetered = false };   // already in the file: it is taken out, never written again
@@ -335,10 +335,11 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
     private string Service => service;
 
-    private bool PinnedProgramInstalled()
+    private bool ProgramReadsMetered()
     {
         if (program is null || pinnedSha256 is null) { return false; }
-        try { return program.Read(root, SnowflakeLayout.ExeName) is { } installed && SnowflakeLayout.IsPinned(installed, pinnedSha256); }
+        try { return program.Read(root, SnowflakeLayout.ExeName) is { } installed
+            && (SnowflakeLayout.IsPinned(installed, pinnedSha256) || (earlierMeteredSha256 ?? SnowflakeOperations.EarlierMeteredExeSha256).Any(sha => SnowflakeLayout.IsPinned(installed, sha))); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // a program that cannot be read is not known to be it
     }
 

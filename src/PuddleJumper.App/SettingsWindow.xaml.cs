@@ -460,7 +460,7 @@ public partial class SettingsWindow : Window
         bool usable = _sharing == SharingProgramState.UpToDate;
         AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change (#206)
         string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
-            : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) ? MeteredFirstText(_sharing) : MeteredUnavailableText)
+            : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
         AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -648,6 +648,7 @@ public partial class SettingsWindow : Window
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
+        ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         // The notice sits below a message that is showing (a message is first in the strip, so it is never left below the fold), so it is scrolled into view: a person who is told only by a screen
         // reader, and sees a message and nothing of the update, is not told the same as one who looks.

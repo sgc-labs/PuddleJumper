@@ -72,6 +72,9 @@ public interface IProxyFiles
     /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\SGC Labs</c>) exists now.</summary>
     bool ParentExists(string root);
 
+    /// <summary>True when that folder is there, others can change it, and every folder above it is as it should be: deleting it is what helps.</summary>
+    bool ParentAloneIsUnsafe(string root);
+
     /// <summary>
     /// Removes the folder the proxy's folder goes in when it is empty (so a setup that made it, and failed, or a removal, leaves the PC as it
     /// was found), and only then: never anything inside it, never a link, never a folder others can change. True when it was removed.

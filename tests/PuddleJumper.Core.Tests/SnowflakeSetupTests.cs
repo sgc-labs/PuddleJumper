@@ -68,6 +68,16 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
+    public async Task AStartWithWindowsThatIsReportedFailedAfterItTookIsSetBackToStartByHand()
+    {
+        FakePc pc = new() { FailsAfterStartingWithWindows = true };
+        (ElevatedResult r, _) = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal("demand", pc.StartType);
+        AssertPcAsFound(pc);
+    }
+
+    [Fact]
     public async Task AProxyThatDoesNotAnswerIsSetBackToStartByHandBeforeItsFolderIsTakenAway()
     {
         FakePc pc = new() { Answer = "nothing listens on its port" };

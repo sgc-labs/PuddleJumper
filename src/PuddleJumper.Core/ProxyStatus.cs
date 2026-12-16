@@ -62,6 +62,7 @@ public sealed class ProxyStatus
     private bool _stopped;
     private bool _startsSoon;
     private bool _serviceUp;
+    private bool _changing;   // up only in that it is not stopped: between states, so not yet (or no longer) on
     private bool _windowShowsStopped;
     private bool _trayShowsStopped;
     private bool _shownReading;
@@ -149,7 +150,7 @@ public sealed class ProxyStatus
         // outranks it: putting it back comes first.
         bool blocked = reading is null && _programBlocked && !notSetUp && !starting && !missing;
         // Windows says the service is up and the page still does not answer: sharing runs, so it is neither "Not running" nor something Start would mend.
-        bool silent = reading is null && _serviceUp && !starting && !notSetUp && !missing && !blocked;
+        bool silent = reading is null && _serviceUp && !_changing && !starting && !notSetUp && !missing && !blocked;
         SnowflakeSummary summary = notSetUp ? (AccountCanApprove ? SnowflakeSummary.NotSetUp : SnowflakeSummary.NeedsAdministrator)
             : starting ? SnowflakeSummary.StartingUp
             : missing ? (_noCopy ? SnowflakeSummary.ProgramAndCopyMissing : SnowflakeSummary.ProgramMissing)
@@ -174,6 +175,7 @@ public sealed class ProxyStatus
     private ProxyView Offered(SnowflakeReading? reading, SnowflakeSummary summary, ControlAction action, DateTimeOffset now)
     {
         if (AccountCanApprove) { return new(reading, summary, action, now); }
+        if (summary.More == SnowflakeSummary.PausedOnMeteredMore) { return new(reading, summary.NeedingAnAdministrator(), action, now); }
         if (action is ControlAction.SwitchOn or ControlAction.PutBack) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
         if (action == ControlAction.GetUpdate) { return new(reading, summary.AfterInstallingAsStandard(), action, now); }
         if (action is ControlAction.Start or ControlAction.Pause or ControlAction.Continue && !MayControl())
@@ -315,6 +317,17 @@ public sealed class ProxyStatus
         _stopped = stopped;
         _startsSoon = stopped && startsSoon;
         _serviceUp = !stopped;
+        _changing = false;
+    }
+
+    /// <summary>
+    /// Windows says the service is there and between states. It counts as not stopped (after Start the view keeps "starting up" for
+    /// <see cref="StartPatience"/>), and it is not on, so it is never "Sharing is on".
+    /// </summary>
+    public void NoteChanging()
+    {
+        NoteStopped(false);
+        _changing = true;
     }
 
     /// <summary>True while Windows has said the service is stopped and nothing has answered or been pressed since: the window asks again sooner then, so "Not running" does not outlast the stop.</summary>

@@ -325,6 +325,22 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AStartThatIsStillOnlyStartingAfterThreeMinutesDidNotStayOnAndIsNeverSaidToBeOn()
+    {
+        ProxyStatus s = new();
+        s.NoteStartAccepted(T);
+        s.NoteChanging();                                                // START_PENDING
+        Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
+        ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
+        Assert.Equal("Did not stay on", gone.Summary.Headline);
+        Assert.Equal(ControlAction.Start, gone.Action);
+        s.NoteStopped(false);                                            // then it is running: on, and silent
+        Assert.Equal("Sharing is on", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
+        s.NoteChanging();                                                // stopping: no longer said to be on
+        Assert.NotEqual("Sharing is on", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
+    }
+
+    [Fact]
     public void AStartPressedWhileTheServiceIsStillStartingStaysStartingUpPastThirtySecondsForAsLongAsWindowsSaysItIsUp()
     {
         // sc start on a service that is already starting returns 1056, which counts as done: the press is accepted and the service can take longer than 30 seconds to answer.
@@ -457,6 +473,16 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, v.Action);
         Assert.Equal("An administrator can switch sharing on.", v.Summary.Line);
         Assert.Equal(SnowflakeSummary.AskAnAdministrator, v.Summary.More);
+    }
+
+    [Fact]
+    public void AStandardAccountPausedOnMeteredIsNotToldToUseAGreyedSwitch()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false };
+        ProxyView v = s.Show(Running() with { State = ProxyState.PausedOnMetered }, T);
+        Assert.Contains("an administrator has to switch off Pause on a metered connection", v.Summary.More, StringComparison.Ordinal);
+        Assert.Contains(SnowflakeSummary.AskAnAdministrator, v.Summary.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("in Settings", v.Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]

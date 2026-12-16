@@ -184,12 +184,14 @@ public sealed class SnowflakeServiceControlTests
 
     [Theory]
     [InlineData(1, ControlResult.NotRunning)]   // SERVICE_STOPPED: the only number that counts as stopped
-    [InlineData(2, ControlResult.Done)]         // starting: not stopped, so the grace stays
-    [InlineData(3, ControlResult.Done)]
+    [InlineData(2, ControlResult.Changing)]     // starting: not stopped, so the grace stays, and not yet on
+    [InlineData(3, ControlResult.Changing)]     // stopping: not "Sharing is on"
     [InlineData(4, ControlResult.Done)]
+    [InlineData(5, ControlResult.Changing)]
+    [InlineData(6, ControlResult.Changing)]
     [InlineData(7, ControlResult.Done)]
-    [InlineData(0, ControlResult.Done)]         // a number Windows does not document is not "stopped"
-    [InlineData(99, ControlResult.Done)]
+    [InlineData(0, ControlResult.Changing)]     // a number Windows does not document is neither "stopped" nor on
+    [InlineData(99, ControlResult.Changing)]
     public async Task OnlyStateOneIsStopped(int state, ControlResult expected)
     {
         Answers query = new(new ServiceStatus(state, 0));

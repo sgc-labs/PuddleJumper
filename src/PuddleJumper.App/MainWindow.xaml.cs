@@ -1354,6 +1354,7 @@ public partial class MainWindow : Window
                 if (newlyStopped) { await LookAgainAtSharingAsync(); }   // #81: stopped may be a program that is gone (once a stop, not at every poll)
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
+            case ControlResult.Changing: _status.NoteChanging(); break;
             default: break;
         }
     }

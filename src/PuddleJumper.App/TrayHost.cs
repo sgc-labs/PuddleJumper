@@ -164,6 +164,7 @@ internal sealed class TrayHost : ITrayHost
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
                 else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: "Sharing is on", not "Not running"
+                else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
@@ -175,7 +176,7 @@ internal sealed class TrayHost : ITrayHost
                 // new question (above: a reading come and gone, an accepted Start, the first minutes over, or the service said to be up). A service that stays stopped would
                 // otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through Puddle Jumper says "not set
                 // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent.
-                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done);
+                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing);
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }

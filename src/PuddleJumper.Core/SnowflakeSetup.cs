@@ -76,7 +76,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         private GeoIpFiles? _lists;
         private int _port;
         private string _serviceSid = string.Empty;
-        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _startsWithWindows, _parentExisted = true;
+        private bool _serviceMade, _sourceMade, _folderMade, _limitMade, _blockMade, _parentExisted = true;
 
         public IReadOnlyList<ElevatedStep> Steps() =>
         [
@@ -92,8 +92,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         ];
 
         // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
-        private ElevatedWhy Unsafe() => setup.Files.ParentExists(setup.Root) && setup.Files.ParentProblem(setup.Root) is not null
-            ? ElevatedWhy.SharedFolderBlocks : ElevatedWhy.FolderNotSafe;
+        private ElevatedWhy Unsafe() => setup.Files.ParentAloneIsUnsafe(setup.Root) ? ElevatedWhy.SharedFolderBlocks : ElevatedWhy.FolderNotSafe;
 
         private async Task Check(CancellationToken ct)
         {
@@ -276,7 +275,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // only, so a set-up cut short (power, a restart) never leaves Windows to start, on its own, a program that is not there yet (any account could make the folders
             // above it and put one there), and one cut short from here on leaves sharing starting with Windows.
             await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
-            _startsWithWindows = true;
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
@@ -287,7 +285,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             // Back to started by hand before the folder is taken away, so an undo cut short leaves no service that Windows starts with no folder.
             try
             {
-                if (_startsWithWindows) { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
+                // Windows is asked how it is set now, not what was tried: a change it made and then reported as failed is undone too, and one it refused is left alone.
+                if (_service.Config(setup.Service, ct)?.StartType is not "demand") { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
             }
             finally { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
         }

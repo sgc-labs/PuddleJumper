@@ -11,6 +11,12 @@ public static class SnowflakeOperations
     public const string PinnedExeSha256 = "7cbab3f3459134db29cce2d581b170c848d8bbf9ed337d6554758819e3ce257d";
 
     /// <summary>
+    /// The earlier programs that read the <c>PauseOnMetered</c> line, so a settings change keeps it for them. None yet: the pin is the first. When the pin
+    /// changes and the old pin reads the line, the old pin is added here in the same commit, or a settings change would switch the pause off without a word.
+    /// </summary>
+    public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } = [];
+
+    /// <summary>
     /// The SHA-256 of every sgc-snowflake.exe an earlier build of Puddle Jumper came with (the history of snowflake\SHA256SUMS; the 0.8.0 beta's is
     /// <c>7c491aaa…</c>). Only a program in this list is called older: the app says "a newer version of Snowflake is ready" for it, and for any other one
     /// that is not <see cref="PinnedExeSha256"/> (a newer version's, or a changed file) it says a different version is in use (issue #97). When the pin

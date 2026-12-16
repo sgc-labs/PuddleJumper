@@ -60,7 +60,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <c>docs\release-notes-puddle-jumper-0.9.0.md</c> (the evidence rows for #8): visitors reach this PC over UDP at their own addresses, the program also talks to the Tor Project's servers and
     /// to Google's and BlackBerry's, it passes the people's data on without showing it, and it shows no address and keeps none in its totals (counts only). The README says the same in more words.
     /// </summary>
-    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you or pass their traffic on, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
 
     /// <summary>What follows the network's sentence while sharing works: each subject in a paragraph of its own (sgc-labs/PuddleJumper#213).</summary>
     public const string WorkingMore = "\r\n\r\n" + VpnMore + "\r\n\r\n" + AddressesMore;
@@ -161,6 +161,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. " + AskAnAdministrator,
     };
 
+    /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
+    internal const string PausedOnMeteredStandardMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a metered connection. " + AskAnAdministrator;
+
     /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
     internal const string OtherAccountLine = "Use the Windows account that set up sharing.";
 
@@ -182,6 +185,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
                 More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history)." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
             };
         }
+        if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
         return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;
     }
 
