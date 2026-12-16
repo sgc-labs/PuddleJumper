@@ -80,7 +80,7 @@
                 <d:Disclosure x:Name="APast" Header="Past months" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
                           AutomationProperties.Name="Past months">
                     <StackPanel>
-                        <StackPanel x:Name="APastRows" />
+                        <shell:EdgeRowList x:Name="APastRows" />
                         <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast"
                                 AutomationProperties.Name="Copy past months"
                                 AutomationProperties.HelpText="Copies the past months' totals, so you can paste them somewhere else." />
