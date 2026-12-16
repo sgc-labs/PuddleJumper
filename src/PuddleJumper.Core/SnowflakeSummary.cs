@@ -75,7 +75,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (sgc-labs/Chappaai#274): true whether sharing is still starting or stuck,
-    /// with the Start sharing button beside it.
+    /// with the Start sharing button beside it (where Windows says it is up, without the button and the words about it).
     /// </summary>
     public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not ready yet", "Wait a minute, or press Start sharing.");
 

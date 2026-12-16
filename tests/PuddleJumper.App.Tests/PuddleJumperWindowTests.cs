@@ -99,9 +99,9 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void ASharingThatIsStillStartingStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
+    public void ASharingThatDoesNotAnswerStaysCheckingForFifteenSecondsThenSaysSoWithStartAndAfterThreeMinutesSaysNotRunning() => Sta.Run(() =>
     {
-        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Failed);   // Windows gives no answer either
         Poll(w);
         Assert.Equal("Checking…", w.AHero.Headline);
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);   // nothing to press while it is only a moment
@@ -118,6 +118,23 @@ public sealed class PuddleJumperWindowTests
         Assert.True(w.AAction.IsEnabled);
         Assert.Equal("Start sharing", System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(System.Windows.Visibility.Visible, w.ASettings.Visibility);
+        pass(TimeSpan.FromMinutes(3));
+        Poll(w);
+        Assert.Equal("Not running", w.AHero.Headline);
+        w.Close();
+    });
+
+    [Fact]
+    public void ASharingWindowsSaysIsUpButDoesNotAnswerIsNotOfferedAStartAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
+    {
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
+        Poll(w);
+        Assert.Equal("Checking…", w.AHero.Headline);
+        pass(TimeSpan.FromSeconds(20));
+        Poll(w);
+        Assert.Equal("Sharing is not ready yet", w.AHero.Headline);
+        Assert.Equal("Wait a minute.", w.AHero.Line);
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);   // Windows says it is up: nothing for Start to do, and the tray offers none
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Sharing is on", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
@@ -201,7 +218,7 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void TheNotAnsweringYetLineIsReadByAScreenReaderAsWhatItSaysAndNotAsAClaimAboutHelping() => Sta.Run(() =>
     {
-        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Failed);
         Poll(w);
         pass(TimeSpan.FromSeconds(20));
         Poll(w);

@@ -210,6 +210,24 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void AServiceSaidToBeUpIsNotOfferedAStartInTheFirstMinutes()
+    {
+        ProxyStatus s = new();
+        Assert.Null(s.Observe(null, T, forWindow: true));
+        ProxyView offered = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
+        Assert.Equal(ControlAction.Start, offered.Action);
+        s.NoteStopped(false);                                                           // Windows now says it is up, only not answering
+        ProxyView up = s.Observe(null, T.AddSeconds(61), forWindow: true)!;
+        Assert.Equal("Sharing is not ready yet", up.Summary.Headline);
+        Assert.Equal("Wait a minute.", up.Summary.Line);                                // the offer is taken back: there is nothing to start
+        Assert.Equal(ControlAction.None, up.Action);
+        Assert.Null(s.Observe(null, T.AddSeconds(62)));                                 // the tray's wording is its own: still checking
+        ProxyView after = s.Observe(null, T + ProxyStatus.SignInGrace, forWindow: true)!;
+        Assert.Equal(SnowflakeSummary.OnButSilent, after.Summary);
+        Assert.Equal(ControlAction.None, after.Action);
+    }
+
+    [Fact]
     public void TheNotAnsweringYetLineIsTrueAndWithinTheWordsOfALine()
     {
         SnowflakeSummary n = SnowflakeSummary.NotAnsweringYet;

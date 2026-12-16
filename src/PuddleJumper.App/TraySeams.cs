@@ -70,7 +70,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
-/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
+/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
 /// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing (#81).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,

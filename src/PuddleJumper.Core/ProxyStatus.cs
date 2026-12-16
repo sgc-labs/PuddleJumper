@@ -21,7 +21,7 @@ public sealed class ProxyStatus
     /// <summary>
     /// How long after Start was accepted that no answer is still "starting up" when Windows says the service is up (starting or running) and not stopped: a service that was already
     /// starting (Windows started it itself, or the press found it so: Windows' 1056) can take longer than the grace to answer, and "Did not stay on" would then be false.
-    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows whether the service is there (sgc-labs/Chappaai#282) or up, and says it stopped only of one it saw up; it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
+    /// A service that Windows says is stopped ends it at the grace, as before, as soon as the next answer from Windows is in. The tray asks Windows whether the service is there (sgc-labs/Chappaai#282) or up, and says it stopped only of one said to be up (by the tray, or by the open window); it shares what the open window learned, so with the window open it gets the same patience. While it waits no button is offered (nothing is known to be wrong yet).
     /// </summary>
     public static readonly TimeSpan StartPatience = TimeSpan.FromMinutes(3);
 
@@ -79,6 +79,7 @@ public sealed class ProxyStatus
     /// <see cref="SignInGrace"/> ago (still checking, unless Start was pressed, nothing is set up, or Windows says the service is stopped: those already know what they are
     /// waiting for). A window that is open (<paramref name="forWindow"/>) is also told, after <see cref="WindowPatience"/>, that sharing is not ready yet, with Start
     /// sharing; that view is the window's alone (it is not <see cref="Current"/> and does not raise <see cref="Changed"/>), so the tray keeps its own "Checking" until the grace is over (sgc-labs/Chappaai#274).
+    /// While Windows says the service is up there is nothing to start, so it says to wait a minute and has no button.
     /// A "Not running" that was shown because Windows said the service is stopped does not stay once Windows says otherwise (a service set to start after Windows does reads as stopped
     /// until its delay is over): the grace's own view takes its place at the next answer.
     /// </summary>
@@ -97,7 +98,13 @@ public sealed class ProxyStatus
             bool wasStopped = forWindow ? _windowShowsStopped : _trayShowsStopped;
             if (forWindow) { _windowShowsStopped = false; } else { _trayShowsStopped = false; }
             if (wasStopped && !forWindow) { return ShowLooking(now); }   // the tray's "Not running" was for a service that is stopped no longer
-            if (forWindow && now - _began.Value >= WindowPatience) { return Offered(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now); }
+            if (forWindow && now - _began.Value >= WindowPatience)
+            {
+                // Windows says it is up: Start has nothing to do (and the tray offers none), so the window only asks for a minute.
+                return _serviceUp
+                    ? Offered(null, SnowflakeSummary.NotAnsweringYet.WithoutTheButtons(), ControlAction.None, now)
+                    : Offered(null, SnowflakeSummary.NotAnsweringYet, ControlAction.Start, now);
+            }
             return wasStopped ? new ProxyView(null, SnowflakeSummary.Looking, ControlAction.None, now) : null;
         }
         _misses = 0;
@@ -225,9 +232,19 @@ public sealed class ProxyStatus
     /// <summary>True while a Start press is waiting for Windows' answer (so it is "Starting up"), including another press when one was just turned away.</summary>
     public bool IsStartWaiting => _pressing;
 
+    /// <summary>How many Start presses Windows has accepted: what was learned about the service before the latest one is out of date.</summary>
+    public int StartsAccepted { get; private set; }
+
+    /// <summary>True while Windows has said the service is up (starting or running) and nothing has answered or been pressed since.</summary>
+    public bool IsServiceUp => _serviceUp;
+
+    /// <summary>Whether <paramref name="now"/> is still within <see cref="SignInGrace"/> of the first thing this was told or asked.</summary>
+    public bool InSignInGrace(DateTimeOffset now) => _began is not { } began || now - began < SignInGrace;
+
     /// <summary>Starting was accepted at this time.</summary>
     public void NoteStartAccepted(DateTimeOffset at)
     {
+        StartsAccepted++;
         _pressing = false;
         _pressesWaiting = 0;
         _beforePress = null;
