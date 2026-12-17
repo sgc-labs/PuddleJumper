@@ -349,6 +349,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     public bool ParentAloneIsUnsafe(string root) => Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd('\\')) is { } parent && Exists(parent)
         && AdminOnly.Check(parent) is not null && Path.GetDirectoryName(parent) is { } above && AdminOnly.CheckParentChain(above) is null;
 
+    /// <inheritdoc />
     public bool ParentExists(string root) => Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd('\\')) is { } parent && Exists(parent);
 
     /// <inheritdoc />
