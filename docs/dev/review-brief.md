@@ -10,6 +10,14 @@ The checklist a strict reviewer works through for a change to a window, the tray
 - A test is only as good as the line whose removal fails it. For each new test, remove or invert that line in the scratch copy and watch it fail. A test you did not break is "read", not "checked": say which.
 - Say what you did not verify. Every finding is a concrete state that leads to something wrong a person sees.
 
+## What the general list leaves to this repository
+
+- A sentence that states a fact about the proxy host is in [`docs\proxy-host-facts.md`](../proxy-host-facts.md).
+- This repository's own tests that `tests\check.ps1 -Quick` leaves out: the text-size and screen matrix (`TextScaleLayoutTests`), the real publishes (`PublishLayoutTests`), the word-budget button presses (`WordBudgetTests`) and the confirmation window's questions (`ConfirmWindowTests`).
+- The tightest screen the manual checks name is 1366 x 768 ([`manual-checks.md`](manual-checks.md)); `TextScaleLayoutTests` makes it up.
+- One class by hand on the emulated small screen: `$env:SGC_EMULATE_SMALL_SCREEN = '1'; & "$env:LOCALAPPDATA\Microsoft\dotnet\dotnet.exe" test tests\PuddleJumper.App.Tests --filter "FullyQualifiedName~WindowAccess"; Remove-Item Env:\SGC_EMULATE_SMALL_SCREEN`.
+- The programs `check.ps1 -Publish` builds when they are missing: `sgc-launcher.exe` (`lib\sgc-shared\src\Sgc.Launcher`) and `snowflake\sgc-snowflake.exe`.
+
 ## The ten kinds of finding
 
 ### 1. Prose that says what the code does not do
