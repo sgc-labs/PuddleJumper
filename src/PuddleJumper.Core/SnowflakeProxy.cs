@@ -39,16 +39,17 @@ public static class SnowflakeProxy
     /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
     internal const int MostConfBytes = 4096, MostPageBytes = 1 << 20;
 
-    /// <summary>The process a fetch's connection must be taken by, carried from the request to <see cref="ConnectToOwnAsync"/>.</summary>
-    private static readonly HttpRequestOptionsKey<int> ExpectedServer = new("PuddleJumper.ExpectedServer");
-
-    private static readonly HttpClient Http = new(new SocketsHttpHandler
+    /// <summary>
+    /// A client for one fetch, whose every connection must be taken by <paramref name="processId"/>: each fetch has its own, so a connection opened for one fetch
+    /// is never handed to another fetch that expects another process.
+    /// </summary>
+    private static HttpClient ClientFor(int processId) => new(new SocketsHttpHandler
     {
         UseProxy = false,                 // the page is on this PC: never through a proxy server
         AllowAutoRedirect = false,
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(2),
-        ConnectCallback = ConnectToOwnAsync,
+        ConnectCallback = (context, cancel) => ConnectToOwnAsync(context, processId, cancel),
         PooledConnectionLifetime = TimeSpan.Zero,   // each fetch its own connection, checked as it is made: never one kept from an earlier fetch
     })
     {
@@ -137,9 +138,9 @@ public static class SnowflakeProxy
         try
         {
             using HttpRequestMessage request = new(HttpMethod.Get, $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}/metrics");
-            request.Options.Set(ExpectedServer, processId);
             request.Headers.ConnectionClose = true;   // and the connection is not kept for another fetch
-            using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            using HttpClient http = ClientFor(processId);
+            using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK) { return null; }
             if (response.Content.Headers.ContentLength > MostPageBytes) { return null; }
             using Stream body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
@@ -161,12 +162,12 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// Connects to 127.0.0.1 and, before a byte is sent, asks Windows which process took the connection: anything but the one the request names is refused,
+    /// Connects to 127.0.0.1 and, before a byte is sent, asks Windows which process took the connection: anything but <paramref name="expected"/> is refused,
     /// so a program that listens beside the proxy, or took its port while it was stopped, is never read as the proxy.
     /// </summary>
-    private static async ValueTask<Stream> ConnectToOwnAsync(SocketsHttpConnectionContext context, CancellationToken cancel)
+    private static async ValueTask<Stream> ConnectToOwnAsync(SocketsHttpConnectionContext context, int expected, CancellationToken cancel)
     {
-        if (!context.InitialRequestMessage.Options.TryGetValue(ExpectedServer, out int expected) || expected <= 0 || context.DnsEndPoint.Host != "127.0.0.1")
+        if (expected <= 0 || context.DnsEndPoint.Host != "127.0.0.1")
         {
             throw new HttpRequestException("Only the proxy's page on this PC is read.");
         }
