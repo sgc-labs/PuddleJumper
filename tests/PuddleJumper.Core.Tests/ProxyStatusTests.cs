@@ -224,7 +224,7 @@ public sealed class ProxyStatusTests
         Assert.Null(s.Observe(null, T.AddSeconds(62)));                                 // the tray's wording is its own: still checking
         ProxyView after = s.Observe(null, T + ProxyStatus.SignInGrace, forWindow: true)!;
         Assert.Equal(SnowflakeSummary.OnButSilent, after.Summary);
-        Assert.Equal(ControlAction.None, after.Action);
+        Assert.Equal(ControlAction.Pause, after.Action);                                // never Start; Pause, as it may still be sharing
     }
 
     [Fact]
@@ -352,19 +352,19 @@ public sealed class ProxyStatusTests
         Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
         ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
         Assert.Equal("Sharing's status cannot be read", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
-        Assert.Equal(ControlAction.None, gone.Action);                  // Start would do nothing
+        Assert.Equal(ControlAction.Pause, gone.Action);                 // Start would do nothing; it may still be sharing
         Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.StartPatience);
     }
 
     [Fact]
-    public void AServiceWindowsSaysIsUpAndThatDoesNotAnswerIsOnWithNothingToStartUntilWindowsSaysItStopped()
+    public void AServiceWindowsSaysIsUpAndThatDoesNotAnswerOffersPauseAndNothingToStartUntilWindowsSaysItStopped()
     {
         ProxyStatus s = new();
         _ = s.Observe(Running(), T);
         s.NoteStopped(false);
         ProxyView silent = s.Show(null, T.AddMinutes(10));
         Assert.Equal(SnowflakeSummary.OnButSilent, silent.Summary);
-        Assert.Equal(ControlAction.None, silent.Action);
+        Assert.Equal(ControlAction.Pause, silent.Action);   // it may still be sharing: Pause is how to be sure it is not
         s.NoteStopped(true);
         Assert.Equal("Not running", s.Show(null, T.AddMinutes(11)).Summary.Headline);
     }

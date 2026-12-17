@@ -138,7 +138,25 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
-        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
+        Assert.Equal("Pause sharing", w.AAction.Content);                                             // it may still be sharing: Pause is how to be sure it is not
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        w.Close();
+    });
+
+    [Fact]
+    public void PausingASharingWhoseStatusCannotBeReadPausesItAndOffersContinue() => Sta.Run(() =>
+    {
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);
+        ControlAction? ran = null;
+        w.RunAction = (action, _) => { ran = action; w.Probe = _ => Task.FromResult(ControlResult.Paused); return Task.FromResult(ControlResult.Done); };
+        Poll(w);
+        pass(TimeSpan.FromMinutes(4));
+        Poll(w);
+        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);
+        w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => w.AHero.Headline == "Paused"));
+        Assert.Equal(ControlAction.Pause, ran);
+        Assert.Equal("Continue sharing", w.AAction.Content);
         w.Close();
     });
 
@@ -185,7 +203,7 @@ public sealed class PuddleJumperWindowTests
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
         Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
-        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
+        Assert.Equal("Pause sharing", w.AAction.Content);
         w.Close();
     });
 

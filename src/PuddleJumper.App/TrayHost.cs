@@ -115,6 +115,7 @@ internal sealed class TrayHost : ITrayHost
             else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
             pressing = false;
             if (command == TrayCommand.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
+            if (command == TrayCommand.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // #81: the icon then says it is missing, and Open offers to put it back
             if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // #82: the icon then says an antivirus blocked it, and Open offers Windows Security

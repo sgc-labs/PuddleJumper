@@ -408,6 +408,7 @@ public partial class MainWindow : Window
             else if (pressing) { NotStarted(before); }
             pressing = false;
             if (action == ControlAction.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
+            if (action == ControlAction.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // #81: whether the one that comes with the app can be put back, which the window then offers
             if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }   // #82: an antivirus would not let it run, and the window offers Windows Security

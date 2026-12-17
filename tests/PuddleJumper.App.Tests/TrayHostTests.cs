@@ -339,10 +339,27 @@ public sealed class TrayHostTests
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
         Assert.DoesNotContain("Start sharing", rig.Icon.MenuText);
+        Assert.Contains("Pause sharing", rig.Icon.MenuText);                             // it may still be sharing: Pause is how to be sure it is not
         rig.Probe = _ => Task.FromResult(ControlResult.NotRunning);
         rig.Clock = rig.Clock.AddMinutes(1);
         await rig.Host.AskAsync();
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
+    }
+
+    [Fact]
+    public async Task PauseInTheTrayPausesAServiceWhoseStatusCannotBeRead()
+    {
+        List<ControlAction> ran = [];
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
+        rig.Control = (action, _) => { ran.Add(action); rig.Probe = _ => Task.FromResult(ControlResult.Paused); return Task.FromResult(ControlResult.Done); };
+        using Rig built = rig.Build();
+        rig.Clock = rig.Clock.AddMinutes(4);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        await rig.Host.RunAsync(TrayCommand.Pause);
+        Assert.Equal([ControlAction.Pause], ran);
+        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
+        Assert.Contains("Continue sharing", rig.Icon.MenuText);
     }
 
     [Fact]
