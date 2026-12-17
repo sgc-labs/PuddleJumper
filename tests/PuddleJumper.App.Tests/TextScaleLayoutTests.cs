@@ -87,12 +87,12 @@ public sealed class TextScaleLayoutTests
     /// <summary>Shows the window on a screen of that size and scale, and checks nothing is clipped, drawn off the window or left out.</summary>
     private static void CheckNothingClipped(Window w, string where, double scale, Looks.Theme theme, double workWidth, double workHeight)
     {
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, theme);
         // the screen is made up (a work area that holds the place the window is shown at), and the window is held to it by the rule that holds it in the app; a MaxHeight set here to the screen's
         // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it (sgc-labs/Chappaai#314)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, workWidth, workHeight));
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);   // after it is shown: before, only the window itself took the scale (sgc-labs/PuddleJumper#229)
         Size client = Frame(w).RenderSize;
         Assert.True(w.ActualHeight <= workHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + workHeight + " tall");
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + ": the window is " + w.ActualWidth + " wide on a screen " + workWidth + " wide");
@@ -373,7 +373,6 @@ public sealed class TextScaleLayoutTests
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
         w.AStale.Visibility = Visibility.Visible;
@@ -381,6 +380,7 @@ public sealed class TextScaleLayoutTests
         w.AUpdate.Visibility = Visibility.Visible;
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
         foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Type a number from 1 to 200, or turn the limit off.", true) })
@@ -416,12 +416,12 @@ public sealed class TextScaleLayoutTests
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20) { ProgramCheck = new Replaced() };
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
         w.AUpdate.Visibility = Visibility.Visible;
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);
         _ = Sta.Until(() => w.AStale.Visibility == Visibility.Visible, TimeSpan.FromMilliseconds(500));   // the look that runs as it opens finds the copy replaced
         w.AStale.Visibility = Visibility.Collapsed;
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";

@@ -288,7 +288,7 @@ public sealed partial class WindowLookTests
             foreach ((ProxyState state, string shape) in new[] { (ProxyState.Running, "AShapeGood"), (ProxyState.Error, "AShapeProblem") })
             {
                 w.Apply(Running with { State = state }, DateTimeOffset.Now);
-                w.UpdateLayout();
+                Looks.LayOutAt(w, 1);   // the box read below is then the picture's (sgc-labs/PuddleJumper#229)
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Rect box = Box(Part(w, shape), w, 1);
                 Assert.Equal(HighText, px.At((int)(box.X + (box.Width / 2)), (int)(box.Y + (box.Height / 2))));   // the theme's colour; the shape and the words say the level
@@ -364,6 +364,7 @@ public sealed partial class WindowLookTests
             foreach ((Window w, FrameworkElement primary, FrameworkElement secondary) in cases)
             {
                 if (!high) { continue; }   // outside high contrast every window wears the family's own colours (BrandTokenTests holds their contrast), not the theme's
+                Looks.LayOutAt(w, 1);
                 Looks.Pixels px = new(Looks.Picture(w, 1, HighBack));
                 Assert.Equal(HighBack, px.At(2, 2));   // the window is the theme's background colour
                 double p = Strength(px, Box(primary, w, 1), HighBack, HighText);
@@ -396,6 +397,7 @@ public sealed partial class WindowLookTests
     private static void CheckFits(Window w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons, ScrollViewer scroll)
     {
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);   // the layout checked is the one for that scale, not the machine's own (sgc-labs/PuddleJumper#229)
         Assert.True(w.ActualHeight <= w.MaxHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + w.MaxHeight + " tall");
         Size client = w.RenderSize;
         Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));
@@ -417,6 +419,7 @@ public sealed partial class WindowLookTests
     /// <summary>Buttons in the scrolling part: after scrolling to the end each is inside what the person sees, and drawn.</summary>
     private static void CheckReachedByScrolling(PjSettings w, string where, double scale, Looks.Theme theme, IEnumerable<Button> buttons)
     {
+        Looks.LayOutAt(w, scale);
         w.AScroll.ScrollToEnd();
         w.UpdateLayout();
         Looks.Pixels px = new(Looks.Picture(w, scale, Looks.Backdrop(theme)));

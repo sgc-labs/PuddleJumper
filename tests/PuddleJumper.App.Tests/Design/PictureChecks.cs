@@ -26,10 +26,13 @@ internal static class PictureChecks
 
     /// <summary>
     /// What the picture must show, read from its pixels and the drawn tree: every word that is on show is inside the window (or in a scroll area that scrolls), is drawn and has
-    /// at least <see cref="LeastContrast"/> to 1 against what is behind it, and the buttons are whole and inside the window.
+    /// at least <see cref="LeastContrast"/> to 1 against what is behind it, and the buttons are whole and inside the window. The picture is one at 100%, and the window is
+    /// left laid out for that, so a box read from it is the same box in the picture whatever the machine's own scale is (sgc-labs/PuddleJumper#229).
     /// </summary>
     internal static void AssertDrawnAndLegible(Window w, BitmapSource picture, string name)
     {
+        Assert.Equal(96, picture.DpiX, 3);   // a unit of the window is a pixel of the picture
+        Looks.LayOutAt(w, 1);
         Looks.Pixels pixels = new(picture);
         Size client = Looks.ClientSize(w);   // the window inside its frame, which is what the picture shows (sgc-labs/sgc-shared#57)
         Rect window = new(0, 0, client.Width, client.Height);

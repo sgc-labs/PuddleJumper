@@ -145,6 +145,7 @@ public sealed class RealSettingsPicturesTests
     public void TheTextOfTheRealSettingsWindowIsReadableAsDrawnInEveryColourSetAgainstWhatItSitsOn(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: true, problem: true);
+        Looks.LayOutAt(w, 1);   // the boxes read below are then the picture's
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
         Looks.Pixels pixels = new(picture);
         // the strongest pixel of each text against the colour it sits on (the commonest in its own box: the card, not the window behind it): what a person reads, not what the resources say.
@@ -168,6 +169,7 @@ public sealed class RealSettingsPicturesTests
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
         FrameworkElement label = TextOf(w.ALimitPeople);
         label.Opacity = 0.3;
+        Looks.LayOutAt(w, 1);
         BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
         (double best, int marks) = Measure(new Looks.Pixels(picture), Inside(label, w));
         Assert.True(marks >= 20, "the faded label should still be drawn");
@@ -183,6 +185,7 @@ public sealed class RealSettingsPicturesTests
         foreach (bool open in OpenOrNot)
         {
             SettingsWindow w = Shown(mode, open, problem: false);
+            Looks.LayOutAt(w, 1);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
             Looks.Pixels pixels = new(picture);
             foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(IsGlyph))
@@ -289,10 +292,13 @@ public sealed class RealSettingsPicturesTests
 
     /// <summary>
     /// The picture is of a window that was really drawn: its colour is its own, and the words are on it. It is not enough that something is not the window's colour (a card's own colour
-    /// and its border alone would be): the label of the first switch and the note under the logs are each measured, in their own box.
+    /// and its border alone would be): the label of the first switch and the note under the logs are each measured, in their own box. The window is left laid out for
+    /// the picture's 100%, so a box read from it is the same box in the picture (sgc-labs/PuddleJumper#229).
     /// </summary>
     private static void AssertDrawn(BitmapSource picture, SettingsWindow w)
     {
+        Assert.Equal(96, picture.DpiX, 3);
+        Looks.LayOutAt(w, 1);
         Assert.True(picture.PixelWidth > 300 && picture.PixelHeight > 300);
         Looks.Pixels pixels = new(picture);
         Color back = pixels.At(2, 2);
