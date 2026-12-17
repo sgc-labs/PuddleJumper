@@ -107,6 +107,55 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void SharingSetUpByAnotherAccountIsSaidAtOnceWithNothingOfferedForAnyAccount()
+    {
+        foreach (bool canApprove in new[] { true, false })
+        {
+            ProxyStatus s = new() { AccountCanApprove = canApprove, MayControl = () => true };
+            s.NoteSetUpByAnother();
+            Assert.True(s.IsSetUpByAnother);
+            ProxyView v = s.Observe(null, T.AddSeconds(1))!;   // no grace: it is not this account's to wait for
+            Assert.Equal(SnowflakeSummary.SetUpByAnother, v.Summary);
+            Assert.Equal(ControlAction.None, v.Action);
+            Assert.True(v.Summary.HasNoSharingHere);
+            Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
+            Assert.Equal("Someone else set sharing up", v.Summary.Headline);
+            Assert.Equal("Use the Windows account that set up sharing.", v.Summary.Line);
+        }
+
+        ProxyStatus pressed = new();
+        pressed.NoteStartAccepted(T);
+        pressed.NoteSetUpByAnother();   // what Windows says now outranks a press made before it
+        Assert.Equal(SnowflakeSummary.SetUpByAnother, pressed.Show(null, T.AddSeconds(1)).Summary);
+    }
+
+    [Fact]
+    public void AnyOtherAnswerFromWindowsEndsSetUpByAnotherAccountAndNotSetUpOutranksIt()
+    {
+        ProxyStatus removed = new();
+        removed.NoteSetUpByAnother();
+        removed.NoteNotInstalled();   // the other account removed sharing
+        Assert.False(removed.IsSetUpByAnother);
+        Assert.Equal(ControlAction.SetUp, removed.Show(null, T).Action);
+
+        ProxyStatus stopped = new();
+        stopped.NoteSetUpByAnother();
+        stopped.NoteStopped(true);   // this account may read it now (set up again by this account)
+        Assert.False(stopped.IsSetUpByAnother);
+        Assert.Equal(ControlAction.Start, stopped.Show(null, T).Action);
+
+        ProxyStatus paused = new();
+        paused.NoteSetUpByAnother();
+        paused.NotePaused();
+        Assert.Equal(ControlAction.Continue, paused.Show(null, T).Action);
+
+        ProxyStatus read = new();
+        read.NoteSetUpByAnother();
+        Assert.Equal(ControlAction.Pause, read.Show(Running(), T).Action);   // a reading says more than any look
+        Assert.False(read.IsSetUpByAnother);
+    }
+
+    [Fact]
     public void ABlockedProgramOffersWindowsSecurityAtOnceAndThePressPutsStartBack()
     {
         // #82: an antivirus would not let it run; allowing it is the fix, then Start

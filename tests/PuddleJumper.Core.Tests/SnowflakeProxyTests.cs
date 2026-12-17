@@ -9,6 +9,31 @@ namespace PuddleJumper.Core.Tests;
 /// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1 (issue #36).</summary>
 public sealed class SnowflakeProxyTests
 {
+    [Fact]
+    public void OnlyWindowsAccessDeniedIsARefusalOfTheSettings()
+    {
+        string folder = Path.Combine(Path.GetTempPath(), "pj-refused-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(folder);
+        string file = Path.Combine(folder, "snowflake.conf");
+        File.WriteAllText(file, "MetricsPort=2000\n");
+        FileInfo info = new(file);
+        System.Security.AccessControl.FileSecurity open = info.GetAccessControl();
+        try
+        {
+            Assert.False(SnowflakeProxy.SettingsRefused(file));                                  // readable
+            Assert.False(SnowflakeProxy.SettingsRefused(Path.Combine(folder, "missing.conf")));   // not there
+            System.Security.AccessControl.FileSecurity closed = new();
+            closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);         // no one but its owner may change it back
+            info.SetAccessControl(closed);
+            Assert.True(SnowflakeProxy.SettingsRefused(file));
+        }
+        finally
+        {
+            info.SetAccessControl(open);
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
     private const string GoodPage = "sgc_snowflake_state{state=\"running\"} 1\nsgc_snowflake_clients 2\n";
 
     /// <summary>The servers here run in the test's own process, so that is the process a fetch must find at the other end.</summary>

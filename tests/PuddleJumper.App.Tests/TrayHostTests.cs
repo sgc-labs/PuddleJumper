@@ -378,6 +378,20 @@ public sealed class TrayHostTests
         Assert.DoesNotContain("Continue sharing", rig.Icon.MenuText);
     }
 
+    [Fact]
+    public async Task SharingSetUpByAnotherAccountIsSaidInTheTrayWithNoSettingsAndAskedAboutAgain()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.SetUpByAnother) };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        await rig.Host.AskAsync();                                                       // at once: nothing here will change by itself
+        Assert.Equal("Puddle Jumper - Someone else set sharing up", rig.Icon.ToolTips[^1]);
+        Assert.Equal(["Open Puddle Jumper", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // no Start, Pause, Continue or Settings
+        rig.Probe = _ => Task.FromResult(ControlResult.NotInstalled);                    // the other account removed it since
+        rig.Clock = rig.Clock.Add(TrayParts.ProbeEvery);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.NotSetUp.Headline, rig.Icon.ToolTips[^1]);
+    }
+
     // ---- sharing that runs without its status page: the tray must come to say what the window says ----
 
     [Fact]

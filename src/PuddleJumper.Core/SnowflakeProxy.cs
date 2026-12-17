@@ -97,6 +97,30 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
+    /// Whether Windows refuses this account a read of the installed settings file: Windows' own "access denied", as when another Windows account set sharing up. A file that is not
+    /// there, or any other failure, is not a refusal.
+    /// </summary>
+    public static bool SettingsRefused() => SettingsRefused(ConfPath);
+
+    /// <summary>Whether Windows refuses this account a read of the file at <paramref name="path"/> (ERROR_ACCESS_DENIED, 5).</summary>
+    internal static bool SettingsRefused(string path)
+    {
+        try
+        {
+            using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
+            return false;
+        }
+        catch (IOException e) when (e.InnerException is System.ComponentModel.Win32Exception { NativeErrorCode: 5 })
+        {
+            return true;
+        }
+        catch (Exception)
+        {
+            return false;   // missing, or anything else: not a refusal
+        }
+    }
+
+    /// <summary>
     /// The proxy's reading from 127.0.0.1:<paramref name="port"/>, or null when nothing answers, the answer is not the host's page, or the connection was taken
     /// by any process but <paramref name="processId"/> (the service's own): the page is believed only from the process it is meant to come from.
     /// </summary>

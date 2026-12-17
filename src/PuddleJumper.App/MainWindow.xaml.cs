@@ -199,7 +199,7 @@ public partial class MainWindow : Window
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = summary.IsNotSetUp ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         AAction.Content = _action switch
@@ -241,7 +241,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
-        ASettings.Visibility = summary.IsNotSetUp || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        ASettings.Visibility = summary.HasNoSharingHere || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
     }
 
     /// <summary>
@@ -767,7 +767,7 @@ public partial class MainWindow : Window
         ProxyView? shared = _status.Current;
         ProxyView? view = _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
         unknown = view is null || view.Summary.IsLooking;
-        return !unknown && !view!.Summary.IsNotSetUp;
+        return !unknown && !view!.Summary.HasNoSharingHere;
     }
 
     private bool _settingsOpen;
@@ -1342,7 +1342,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,
     /// not after the minutes of grace; a service set to start after Windows does reads as stopped until its delay is over, so that view says it may still start by itself, and the window asks
-    /// again at every poll while it is up), it is there and paused (Continue sharing is offered at once), or it is there and neither (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
+    /// again at every poll while it is up), it is there and paused (Continue sharing is offered at once), it is there under another Windows account (said at once, with nothing offered), or it is there and neither (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
     /// itself shortly (#159).
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
@@ -1358,6 +1358,7 @@ public partial class MainWindow : Window
             case ControlResult.Done: _status.NoteStopped(false); break;
             case ControlResult.Changing: _status.NoteChanging(); break;
             case ControlResult.Paused: _status.NotePaused(); break;
+            case ControlResult.SetUpByAnother: _status.NoteSetUpByAnother(); break;
             default: break;
         }
     }

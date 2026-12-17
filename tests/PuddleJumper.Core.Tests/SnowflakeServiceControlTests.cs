@@ -222,6 +222,25 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Theory]
+    [InlineData(ControlResult.Done)]
+    [InlineData(ControlResult.Paused)]
+    [InlineData(ControlResult.NotRunning)]
+    [InlineData(ControlResult.Changing)]
+    public void AServiceThatIsThereWithItsSettingsRefusedIsSetUpByAnotherAccount(ControlResult probed)
+    {
+        Assert.Equal(ControlResult.SetUpByAnother, SnowflakeServiceControl.ForThisAccount(probed, () => true));
+        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => false));
+    }
+
+    [Theory]
+    [InlineData(ControlResult.NotInstalled)]
+    [InlineData(ControlResult.NotAllowed)]
+    [InlineData(ControlResult.Failed)]
+    public void AProbeThatFoundNoServiceNeverLooksAtTheSettings(ControlResult probed)
+    {
+        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => throw new InvalidOperationException("the settings were looked at")));
+    }
+    [Theory]
     [InlineData("")]
     [InlineData("a b")]
     [InlineData("a&b")]

@@ -167,6 +167,14 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. " + AskAnAdministrator,
     };
 
+    /// <summary>
+    /// What to show when sharing was set up under another Windows account, whose settings this account may not read: nothing here can be told or changed, so nothing is offered and
+    /// there are no figures. The line is the one Windows' refusal comes to (<see cref="OtherAccountLine"/>).
+    /// </summary>
+    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", OtherAccountLine)
+    {
+        More = "Only the Windows account that set up sharing can see how it is going and change its settings.",
+    };
     /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
     internal const string PausedOnMeteredStandardMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a metered connection. " + AskAnAdministrator;
 
@@ -216,6 +224,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>Whether nothing is set up, whoever is looking: there is no time to show and no Settings.</summary>
     public bool IsNotSetUp => Equals(NotSetUp) || Equals(NeedsAdministrator);
+
+    /// <summary>Whether there is no sharing this Windows account can see: nothing is set up, or another account set it up. There is no time to show and no Settings.</summary>
+    public bool HasNoSharingHere => IsNotSetUp || Equals(SetUpByAnother);
 
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: it did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>

@@ -168,6 +168,7 @@ internal sealed class TrayHost : ITrayHost
                 else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: its status cannot be read, not "Not running"
                 else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
                 else if (probed == ControlResult.Paused) { _status.NotePaused(); }
+                else if (probed == ControlResult.SetUpByAnother) { _status.NoteSetUpByAnother(); }   // there, under another Windows account: nothing here can be read
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
@@ -178,8 +179,8 @@ internal sealed class TrayHost : ITrayHost
                 // Windows gave an answer (there and stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until something makes it a
                 // new question (above: a reading come and gone, an accepted Start, the first minutes over, or the service said to be up). A service that stays stopped would
                 // otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through Puddle Jumper says "not set
-                // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent, or paused.
-                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused);
+                // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent, or paused, or one set up by another account (it may be removed).
+                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused or ControlResult.SetUpByAnother);
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }

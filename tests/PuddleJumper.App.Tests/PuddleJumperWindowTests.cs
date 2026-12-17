@@ -161,6 +161,17 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
+    public void SharingSetUpByAnotherAccountIsSaidInTheWindowWithNoButtonAndNoSettings() => Sta.Run(() =>
+    {
+        (PjWindow w, _, _) = Polling(ControlResult.SetUpByAnother);
+        Poll(w);
+        Assert.Equal("Someone else set sharing up", w.AHero.Headline);
+        Assert.NotEqual(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(System.Windows.Visibility.Collapsed, w.ASettings.Visibility);
+        w.Close();
+    });
+
+    [Fact]
     public void ASharingWindowsSaysIsPausedOffersContinueThoughItsPageDoesNotAnswerAndAnAcceptedContinueEndsThePause() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Paused);
