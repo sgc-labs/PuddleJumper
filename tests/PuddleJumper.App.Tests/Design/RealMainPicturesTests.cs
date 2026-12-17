@@ -180,6 +180,44 @@ public sealed class RealMainPicturesTests
         w.Close();
     });
 
+    /// <summary>The window while the status page does not answer and Windows says sharing is running (nobody can tell whether it shares) or paused, in every set and at the biggest text.</summary>
+    [Theory]
+    [InlineData(BrandMode.Light, 100)]
+    [InlineData(BrandMode.Dark, 100)]
+    [InlineData(BrandMode.HighContrast, 100)]
+    [InlineData(BrandMode.Light, 225)]
+    public void TheRealMainWindowDrawsWhatWindowsSaysWhenItsPageDoesNotAnswer(BrandMode mode, int text) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(text);
+        foreach ((string name, bool paused) in new[] { ("status-unreadable", false), ("paused-without-its-page", true) })
+        {
+            ProxyStatus status = new();
+            if (paused) { status.NotePaused(); } else { status.NoteStopped(false); }
+            MainWindow w;
+            using (BrandTheme.Force(mode))
+            using (Contrast.Force(mode == BrandMode.HighContrast))
+            {
+                w = new MainWindow(status) { MaxHeight = text > 100 ? 720 : double.PositiveInfinity };
+                w.ApplyView(status.Show(null, Taken));
+                if (mode == BrandMode.HighContrast)
+                {
+                    foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+                }
+                else
+                {
+                    Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+                }
+                Looks.ShowOutOfSight(w);
+            }
+            Assert.Equal(paused ? "Paused" : "Sharing's status cannot be read", w.AHero.Headline);
+            string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+            PictureChecks.AssertDrawnAndLegible(w, picture, file);
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+            w.Close();
+        }
+    });
+
     [Fact]
     public void TheRealMainWindowAtTheBiggestTextOnASmallScreenDraws() => Sta.Run(() =>
     {

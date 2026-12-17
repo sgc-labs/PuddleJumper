@@ -407,6 +407,7 @@ public partial class MainWindow : Window
             if (pressing && result == ControlResult.Done) { StartAccepted(Clock()); }   // the clock the press was noted by
             else if (pressing) { NotStarted(before); }
             pressing = false;
+            if (action == ControlAction.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // #81: whether the one that comes with the app can be put back, which the window then offers
             if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }   // #82: an antivirus would not let it run, and the window offers Windows Security
@@ -1340,7 +1341,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,
     /// not after the minutes of grace; a service set to start after Windows does reads as stopped until its delay is over, so that view says it may still start by itself, and the window asks
-    /// again at every poll while it is up), or it is there and not stopped (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
+    /// again at every poll while it is up), it is there and paused (Continue sharing is offered at once), or it is there and neither (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
     /// itself shortly (#159).
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
@@ -1355,6 +1356,7 @@ public partial class MainWindow : Window
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
             case ControlResult.Changing: _status.NoteChanging(); break;
+            case ControlResult.Paused: _status.NotePaused(); break;
             default: break;
         }
     }

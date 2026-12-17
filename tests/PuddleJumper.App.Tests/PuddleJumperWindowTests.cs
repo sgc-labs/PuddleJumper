@@ -125,7 +125,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void ASharingWindowsSaysIsUpButDoesNotAnswerIsNotOfferedAStartAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
+    public void ASharingWindowsSaysIsUpButDoesNotAnswerIsNotOfferedAStartAndAfterThreeMinutesSaysItsStatusCannotBeRead() => Sta.Run(() =>
     {
         (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: the service is there and not stopped, yet nothing answers
         Poll(w);
@@ -137,13 +137,33 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);   // Windows says it is up: nothing for Start to do, and the tray offers none
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
+        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                            // the grace is over: Windows says it runs, so it is not "Not running"
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         w.Close();
     });
 
     [Fact]
-    public void StartSharingPressedWhileTheServiceIsStillStartingIsNotFollowedByDidNotStayOnThirtySecondsLaterAndAfterThreeMinutesSaysItIsOn() => Sta.Run(() =>
+    public void ASharingWindowsSaysIsPausedOffersContinueThoughItsPageDoesNotAnswerAndAnAcceptedContinueEndsThePause() => Sta.Run(() =>
+    {
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.Paused);
+        ControlAction? ran = null;
+        w.RunAction = (action, _) => { ran = action; return Task.FromResult(ControlResult.Done); };
+        Poll(w);
+        Assert.Equal("Paused", w.AHero.Headline);
+        Assert.Equal("Continue sharing", w.AAction.Content);
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        w.AAction.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => w.AHero.Headline != "Paused"));
+        Assert.Equal(ControlAction.Continue, ran);
+        Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
+        pass(TimeSpan.FromMinutes(1));
+        Poll(w);
+        Assert.Equal("Paused", w.AHero.Headline);                                   // Windows is asked again, and says it is paused still
+        w.Close();
+    });
+
+    [Fact]
+    public void StartSharingPressedWhileTheServiceIsStillStartingIsNotFollowedByDidNotStayOnThirtySecondsLaterAndAfterThreeMinutesSaysItsStatusCannotBeRead() => Sta.Run(() =>
     {
         (PjWindow w, Func<DateTimeOffset> now, Action<TimeSpan> pass) = Polling(ControlResult.Done);   // Windows: START_PENDING or RUNNING, yet nothing answers
         Poll(w);
@@ -164,7 +184,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         pass(TimeSpan.FromMinutes(3));
         Poll(w);
-        Assert.Equal("Sharing is on", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
+        Assert.Equal("Sharing's status cannot be read", w.AHero.Headline);                // up for three minutes and silent: it runs and cannot be checked
         Assert.Equal(System.Windows.Visibility.Hidden, w.AAction.Visibility);
         w.Close();
     });

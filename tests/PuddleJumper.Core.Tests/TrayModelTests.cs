@@ -112,6 +112,7 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.NotSetUp;
         yield return SnowflakeSummary.NeedsAdministrator;
         yield return SnowflakeSummary.OnButSilent;
+        yield return SnowflakeSummary.PausedByPerson;
     }
 
     [Fact]

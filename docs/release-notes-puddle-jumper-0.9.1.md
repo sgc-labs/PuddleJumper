@@ -15,7 +15,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 ### What's new
 
 - **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
-- **It can pause on a metered connection**, such as a phone's hotspot. A new set-up starts with this on. If you update, press **Update Snowflake** first, then switch on **Pause on a metered connection** in Settings.
+- **It can pause on a metered connection**, such as a phone's hotspot. A new set-up starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
 - **Past months** in the main window shows the connections and data of each month that has ended.
 - **Its windows open where you left them.**
 - **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in** and **Add a desktop shortcut**.

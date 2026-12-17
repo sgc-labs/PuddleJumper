@@ -195,6 +195,7 @@ public sealed class PjQuotedSentencesTests
         }
         foreach (ControlResult r in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(r); }
         foreach (string note in MainWindow.AllNotes) { yield return note; }
+        foreach (SharingProgramState state in Enum.GetValues<SharingProgramState>()) { yield return SettingsWindow.MeteredFirstText(state); }   // put together from a button's label
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
             yield return q.Copy.Question;

@@ -25,6 +25,9 @@ public enum ControlResult
     /// <summary>A look only: the service is there and between states (starting, stopping, pausing), so it is neither stopped nor running.</summary>
     Changing,
 
+    /// <summary>A look only: the service is there and paused, which Windows is told only when a person pauses it.</summary>
+    Paused,
+
     /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
     Refused,
 
@@ -113,7 +116,7 @@ public static partial class SnowflakeServiceControl
     };
 
     /// <summary>
-    /// Whether the service exists and is up: Done when it exists and is not stopped, NotRunning when it exists and is stopped, NotInstalled when it does not
+    /// Whether the service exists and is up: Done when it is running, Paused when it is paused, NotRunning when it is stopped, Changing in between, NotInstalled when it does not
     /// exist, NotAllowed when Windows refuses this account a look, Failed when it could not be told otherwise, not within 15 seconds, or while an
     /// earlier read is still waiting for the service manager. Only Windows' state number for stopped (1) counts as stopped: any other, documented or
     /// not, leaves the first minutes of grace as they were.
@@ -155,7 +158,8 @@ public static partial class SnowflakeServiceControl
             return error is { } code ? code == AccessDenied ? ControlResult.NotAllowed : ControlResult.Failed
                 : status is null ? ControlResult.NotInstalled
                 : status.State == StoppedState ? ControlResult.NotRunning
-                : status.State is RunningState or PausedState ? ControlResult.Done
+                : status.State == RunningState ? ControlResult.Done
+                : status.State == PausedState ? ControlResult.Paused
                 : ControlResult.Changing;
         }
         catch (TimeoutException)

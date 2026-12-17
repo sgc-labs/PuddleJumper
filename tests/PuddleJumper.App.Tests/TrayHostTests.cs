@@ -331,7 +331,7 @@ public sealed class TrayHostTests
     }
 
     [Fact]
-    public async Task AServiceThatIsUpAndSilentIsSaidToBeOnAndAskedAboutAgainSoAStopIsNotMissed()
+    public async Task AServiceThatIsUpAndSilentIsSaidToHaveNoReadableStatusAndAskedAboutAgainSoAStopIsNotMissed()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
         using Rig built = rig.Build();
@@ -345,10 +345,26 @@ public sealed class TrayHostTests
         Assert.Equal("Puddle Jumper - Not running", rig.Icon.ToolTips[^1]);
     }
 
+    [Fact]
+    public async Task AServiceWindowsSaysIsPausedIsPausedInTheTrayWithContinueAndAskedAboutAgain()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.Paused) };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        rig.Clock = rig.Clock.AddMinutes(1);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - Paused", rig.Icon.ToolTips[^1]);
+        Assert.Contains("Continue sharing", rig.Icon.MenuText);
+        rig.Probe = _ => Task.FromResult(ControlResult.Done);                            // continued since, from somewhere else
+        rig.Clock = rig.Clock.Add(ProxyStatus.SignInGrace);
+        await rig.Host.AskAsync();
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.OnButSilent.Headline, rig.Icon.ToolTips[^1]);
+        Assert.DoesNotContain("Continue sharing", rig.Icon.MenuText);
+    }
+
     // ---- sharing that runs without its status page: the tray must come to say what the window says ----
 
     [Fact]
-    public async Task AServiceTheWindowSawUpThatThenStopsIsNotSaidToBeOnByTheTray()
+    public async Task AServiceTheWindowSawUpThatThenStopsIsNotSaidToBeUpByTheTray()
     {
         Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning) };
         using Rig built = rig.Build();                                                   // the tray learned "there and stopped"

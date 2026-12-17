@@ -334,10 +334,10 @@ public sealed class ProxyStatusTests
         ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
         Assert.Equal("Did not stay on", gone.Summary.Headline);
         Assert.Equal(ControlAction.Start, gone.Action);
-        s.NoteStopped(false);                                            // then it is running: on, and silent
-        Assert.Equal("Sharing is on", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
-        s.NoteChanging();                                                // stopping: no longer said to be on
-        Assert.NotEqual("Sharing is on", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
+        s.NoteStopped(false);                                            // then it is running, and silent
+        Assert.Equal("Sharing's status cannot be read", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
+        s.NoteChanging();                                                // stopping: no longer said to be up
+        Assert.NotEqual("Sharing's status cannot be read", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
     }
 
     [Fact]
@@ -351,7 +351,7 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, s.Current!.Action);
         Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
         ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
-        Assert.Equal("Sharing is on", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
+        Assert.Equal("Sharing's status cannot be read", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
         Assert.Equal(ControlAction.None, gone.Action);                  // Start would do nothing
         Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.StartPatience);
     }
@@ -367,6 +367,69 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, silent.Action);
         s.NoteStopped(true);
         Assert.Equal("Not running", s.Show(null, T.AddMinutes(11)).Summary.Headline);
+    }
+
+    [Fact]
+    public void AServiceWhoseStatusCannotBeReadIsNeverSaidToBeOn()
+    {
+        ProxyStatus s = new();
+        s.NoteStopped(false);
+        ProxyView silent = s.Show(null, T);
+        Assert.Equal("Sharing's status cannot be read", silent.Summary.Headline);
+        Assert.Equal("Sharing may still be on.", silent.Summary.Line);
+        Assert.DoesNotContain("is on", silent.Summary.Headline + silent.Summary.Line + silent.Summary.More, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void AServiceWindowsSaysIsPausedIsPausedWithContinueAtOnceThoughItsPageDoesNotAnswer(bool forWindow)
+    {
+        ProxyStatus s = new();
+        s.NotePaused();
+        ProxyView paused = s.Observe(null, T, forWindow)!;                // in the first seconds: what Windows said is known, so there is nothing to wait for
+        Assert.Equal(SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.PausedByUser }), paused.Summary);   // the words its own page would give
+        Assert.Equal("Paused", paused.Summary.Headline);
+        Assert.Equal(ControlAction.Continue, paused.Action);
+        s.NoteContinueAccepted();                                         // Windows took the Continue: it is up, and no longer said to be paused
+        ProxyView after = s.Observe(null, T.AddSeconds(2), forWindow)!;
+        Assert.NotEqual("Paused", after.Summary.Headline);
+        Assert.Equal(ControlAction.None, after.Action);
+        Assert.Equal(SnowflakeSummary.OnButSilent, s.Observe(null, T + ProxyStatus.SignInGrace, forWindow)!.Summary);
+    }
+
+    [Fact]
+    public void APauseIsForgottenOnceWindowsSaysSomethingElseOrAReadingComes()
+    {
+        ProxyStatus s = new();
+        s.NotePaused();
+        s.NoteStopped(false);
+        Assert.Equal(SnowflakeSummary.OnButSilent, s.Show(null, T).Summary);
+        s.NotePaused();
+        s.NoteStopped(true);
+        Assert.Equal("Not running", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        s.NoteChanging();
+        Assert.NotEqual("Paused", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        _ = s.Show(Running(), T);
+        Assert.NotEqual("Paused", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        s.NoteStartAccepted(T);
+        Assert.Equal("Starting up", s.Show(null, T).Summary.Headline);
+        s.NotePaused();                                                   // a start of a paused service changes nothing, and Windows then says it is paused
+        Assert.Equal("Paused", s.Show(null, T.AddSeconds(1)).Summary.Headline);
+    }
+
+    [Fact]
+    public void AStandardAccountWithoutTheRightToControlItIsToldItIsPausedAndOfferedNoButton()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => false };
+        s.NotePaused();
+        ProxyView paused = s.Show(null, T);
+        Assert.Equal("Paused", paused.Summary.Headline);
+        Assert.Equal(ControlAction.None, paused.Action);
+        Assert.DoesNotContain("Continue sharing", paused.Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]

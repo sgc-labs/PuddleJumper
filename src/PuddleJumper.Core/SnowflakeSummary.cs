@@ -110,10 +110,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
 
     /// <summary>
-    /// What to show when Windows says sharing's service is up and its status page does not answer (another program has the page's port, say): sharing runs, so
-    /// nothing says it is stopped, and there is nothing to start.
+    /// What to show when Windows says sharing's service is up and its status page does not answer (another program has the page's port, say): whether it
+    /// shares cannot be told, so neither that it is on nor that it is stopped is said, and there is nothing to start.
     /// </summary>
-    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Sharing is on", "It cannot be checked just now.") { More = SupportMore };
+    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Sharing's status cannot be read", "Sharing may still be on.") { More = SupportMore };
+
+    /// <summary>
+    /// What to show when a person paused sharing: its status page says so, or Windows does when the page does not answer (Windows is told of a pause only when a person asks for it, not
+    /// for a battery, a metered connection or the data limit).
+    /// </summary>
+    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
@@ -221,7 +227,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             ProxyState.Starting => StartingUp,
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
-            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
+            ProxyState.PausedByUser => PausedByPerson,
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
             ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This connection is metered. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },

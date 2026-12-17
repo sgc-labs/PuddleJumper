@@ -114,6 +114,7 @@ internal sealed class TrayHost : ITrayHost
             if (pressing && result == ControlResult.Done) { _status.NoteStartAccepted(_now()); }
             else if (pressing) { _status.NoteStartNotAccepted(); }   // what was shown before the press comes back
             pressing = false;
+            if (command == TrayCommand.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // #81: the icon then says it is missing, and Open offers to put it back
             if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // #82: the icon then says an antivirus blocked it, and Open offers Windows Security
@@ -163,8 +164,9 @@ internal sealed class TrayHost : ITrayHost
                 // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (sgc-labs/Chappaai#228): the tray,
                 // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-                else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: "Sharing is on", not "Not running"
+                else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: its status cannot be read, not "Not running"
                 else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
+                else if (probed == ControlResult.Paused) { _status.NotePaused(); }
                 else if (probed == ControlResult.NotRunning)
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
@@ -175,8 +177,8 @@ internal sealed class TrayHost : ITrayHost
                 // Windows gave an answer (there and stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until something makes it a
                 // new question (above: a reading come and gone, an accepted Start, the first minutes over, or the service said to be up). A service that stays stopped would
                 // otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through Puddle Jumper says "not set
-                // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent.
-                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing);
+                // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent, or paused.
+                _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused);
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
         }
