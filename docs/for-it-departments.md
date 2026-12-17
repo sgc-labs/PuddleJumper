@@ -60,7 +60,7 @@ Three things to know:
 
 ## Network
 
-**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. If another program has that port first, sharing runs without the page and takes the port when it is free; until then the app says it cannot check sharing (setting sharing up, and its update, still need the port). No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
+**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. If another program has that port first, sharing runs without the page and takes the port when it is free; until then the app says it cannot check sharing (setting sharing up, updating it or its country lists, and saving its settings while it runs all wait for the page). No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
 
 **Outbound.** These are all the hosts the code names:
 

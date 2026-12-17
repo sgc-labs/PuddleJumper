@@ -161,7 +161,7 @@
                             <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a metered connection"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
-                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered (issue 23): sharing carries on then -->
+                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered (issue 23): the connection does not pause sharing then -->
                         <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>

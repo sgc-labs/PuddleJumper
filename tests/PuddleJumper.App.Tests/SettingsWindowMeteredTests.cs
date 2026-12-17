@@ -88,7 +88,7 @@ public sealed partial class SettingsWindowTests
         w.ShowCost(cost);
         Looks.ShowOutOfSight(w);
         Assert.Equal(shown, w.AMeteredNote.IsVisible);
-        Assert.Equal(shown ? SettingsWindow.MeteredUnknownText : string.Empty, w.AMeteredNote.Text);
+        Assert.Equal(shown ? "Windows cannot say if this connection is metered, so this does not pause sharing." : string.Empty, w.AMeteredNote.Text);   // true while sharing is paused for another reason too
         Assert.StartsWith(SettingsWindow.MeteredHelp, HelpOf(w.AMetered), StringComparison.Ordinal);
         Assert.Equal(shown, HelpOf(w.AMetered).Contains(SettingsWindow.MeteredUnknownText, StringComparison.Ordinal));   // and to a reader, on the switch itself
         w.Close();

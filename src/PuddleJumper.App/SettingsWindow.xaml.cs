@@ -430,8 +430,8 @@ public partial class SettingsWindow : Window
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
     internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
 
-    /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: sharing carries on.</summary>
-    internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so sharing carries on.";
+    /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: the connection does not pause sharing.</summary>
+    internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so this does not pause sharing.";
 
     /// <summary>Said under the metered switch, greyed out, when it cannot be told that the sharing program in use is one that knows the setting, and no button here would change that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
