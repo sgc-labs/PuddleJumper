@@ -37,7 +37,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ARunningProxyIsAskedToReadTheNewFileAndMustShowItTookItWithoutRestarting()
+    public async Task ARunningProxyReloadsWithoutRestarting()
     {
         FakePc pc = await WithProxyAsync();
         int pid = pc.Pid;
@@ -71,7 +71,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ASpreadCapIsWrittenAndTheProxyShowsItTookTheFileAndTakingItOffRemovesTheLine()
+    public async Task ASpreadCapIsWrittenAndCanBeTakenOff()
     {
         FakePc pc = await WithProxyAsync();
         SnowflakeSettings before = Conf(pc);
@@ -86,7 +86,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ATurnedOffProxyIsStoppedAndNoLongerStartsWithWindows()
+    public async Task TurningOffStopsTheProxyAndItsAutostart()
     {
         FakePc pc = await WithProxyAsync();
         ElevatedResult r = await RunAsync(pc, ("enabled", false));
@@ -98,7 +98,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ATurnedOnProxyStartsWithWindowsAgainAndIsStartedAndWaitedFor()
+    public async Task TurningOnStartsDelayedAutoAndWaitsForTheProxy()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("enabled", false))).Done);
@@ -112,7 +112,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotStartWhenTurnedOnIsStoppedAndEverythingIsPutBack()
+    public async Task AProxyThatWillNotStartIsPutBackOff()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("enabled", false))).Done);
@@ -141,7 +141,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotShowItTookTheFileGetsTheOldFileBackAndIsToldToReadIt()
+    public async Task AnIgnoredReloadPutsTheOldFileBack()
     {
         FakePc pc = await WithProxyAsync();
         byte[] old = pc.Folder![SnowflakeLayout.ConfName];
@@ -154,7 +154,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task AProxyWhoseServiceRestartedIsAFailureAndTheOldFileIsBack()
+    public async Task ARestartOnReloadFailsAndPutsTheOldFileBack()
     {
         FakePc pc = await WithProxyAsync();
         byte[] old = pc.Folder![SnowflakeLayout.ConfName];
@@ -228,7 +228,7 @@ public sealed class SnowflakeSettingsChangeTests
 
     [Theory]
     [MemberData(nameof(BadArguments))]
-    public async Task AnArgumentOutOfRangeOrNotOneOfTheFiveIsRefusedAndNothingIsDone(string key, object value)
+    public async Task ABadArgumentIsRefusedAndNothingIsDone(string key, object value)
     {
         FakePc pc = await WithProxyAsync();
         ElevatedResult r = await RunAsync(pc, (key, value));
@@ -239,7 +239,7 @@ public sealed class SnowflakeSettingsChangeTests
     // ---- logs (issue sgc-labs/Chappaai#202)
 
     [Fact]
-    public async Task TurningLogsOffWritesTheKeyTheProxyTakesAndDeletesNothingUnlessAsked()
+    public async Task LogsOffKeyIsTakenDeletesNothingAndOnRemovesIt()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True(Conf(pc).KeepLogs);
@@ -257,7 +257,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task TheLogsAreDeletedLastAndOnlyAfterTheProxyShowedItTookTheFileThatSwitchedThemOff()
+    public async Task LogsAreDeletedLastAfterTheReloadTook()
     {
         FakePc pc = await WithProxyAsync();
         ElevatedResult r = await RunAsync(pc, ("keepLogs", false), ("deleteLogs", true));
@@ -272,7 +272,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task LogsThatAreAlreadyOffCanBeDeletedWithNoChangeToTheFileOrTheProxy()
+    public async Task LogsAlreadyOffAreDeletedWithoutAReload()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("keepLogs", false))).Done);
@@ -300,7 +300,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task NothingIsDeletedWhenTheProxyDoesNotTakeTheFileThatSwitchedLogsOff()
+    public async Task NoLogsAreDeletedWhenTheReloadFails()
     {
         FakePc pc = await WithProxyAsync();
         byte[] old = pc.Folder![SnowflakeLayout.ConfName];
@@ -312,7 +312,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task ALogThatCannotBeDeletedMakesTheRunSayItCouldNotFinishAndPutsTheSettingsBack()
+    public async Task AStuckLogCouldNotFinishKeepsLogsOnAndRetryWorks()
     {
         FakePc pc = await WithProxyAsync();
         pc.ProxyLogsStuck = true;
@@ -360,7 +360,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task TheDeletionStepIsAnnouncedInPlainWordsAndTheLastOne()
+    public async Task TheDeletionStepIsPlainAndLast()
     {
         FakePc pc = await WithProxyAsync();
         IReadOnlyList<ElevatedStep> steps = Change(pc).Plan(Args(("keepLogs", false), ("deleteLogs", true)));
@@ -402,7 +402,7 @@ public sealed class SnowflakeSettingsChangeTests
     // ---- issue 23: pause on a metered connection
 
     [Fact]
-    public async Task PauseOnMeteredIsWrittenTheProxyShowsItTookTheFileAndTurningItOffRemovesTheLine()
+    public async Task OffRemovesPauseOnMeteredAndOnIsWrittenAndTaken()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("pauseOnMetered", false))).Done);
@@ -418,7 +418,7 @@ public sealed class SnowflakeSettingsChangeTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task ThePauseIsNotWrittenForAProgramThatIsNotThePinnedOneAndNothingIsDone(bool there)
+    public async Task PauseIsRefusedForAnUnpinnedProgram(bool there)
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("pauseOnMetered", false))).Done);
@@ -434,7 +434,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task APauseAlreadyInTheFileStaysForAnEarlierProgramThatReadsIt()
+    public async Task PauseStaysWhenCapacityIsSavedOnAnOlderProgram()
     {
         // After the pin moves on, a PC that has not updated the sharing program yet keeps its pause when another setting is saved.
         FakePc pc = await WithProxyAsync();
@@ -450,7 +450,7 @@ public sealed class SnowflakeSettingsChangeTests
     }
 
     [Fact]
-    public async Task APauseAlreadyInTheFileIsTakenOutWhenTheProgramIsNotThePinnedOne()
+    public async Task PauseIsRemovedForAnUnpinnedProgram()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
@@ -464,7 +464,7 @@ public sealed class SnowflakeSettingsChangeTests
     [Theory]
     [InlineData(1)]
     [InlineData("yes")]
-    public async Task APauseOnMeteredThatIsNotTrueOrFalseIsRefusedAndNothingIsDone(object value)
+    public async Task NonBooleanPauseOnMeteredIsRefused(object value)
     {
         FakePc pc = await WithProxyAsync();
         ElevatedResult r = await RunAsync(pc, ("pauseOnMetered", value));

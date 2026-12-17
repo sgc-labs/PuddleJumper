@@ -19,7 +19,7 @@ public sealed class SnowflakeUpdateWindowsTests
     // ---- the files, by handle (no administrator needed)
 
     [Fact]
-    public void TheThreeNamesAreReadFoundRenamedOverEachOtherAndDeleted()
+    public void TheThreeNamesCanBeRenamedAndDeleted()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(SnowflakeLayout.ExeName), OldProgram);
@@ -73,7 +73,7 @@ public sealed class SnowflakeUpdateWindowsTests
     }
 
     [Fact]
-    public void AProgramThatIsOpenForRunningIsNotRenamedOrDeletedOutFromUnderItAndNothingIsLost()
+    public void AnOpenProgramIsNotRenamedOrDeleted()
     {
         using TestFolder temp = new();
         string exe = temp.Combine(SnowflakeLayout.ExeName);
@@ -132,7 +132,7 @@ public sealed class SnowflakeUpdateWindowsTests
     private static List<string> FilesIn(string root) => [.. Directory.GetFiles(root).Select(f => Path.GetFileName(f)!).Order(StringComparer.Ordinal)];
 
     [ElevatedFact]
-    public async Task ANewProgramIsMadeAdminOnlyAndReadBackAndAnOldOneIsReplacedWhole()
+    public async Task ANewProgramIsAdminOnlyAndReplacedWhole()
     {
         string root = NewRoot();
         try
@@ -155,7 +155,7 @@ public sealed class SnowflakeUpdateWindowsTests
     }
 
     [ElevatedFact]
-    public async Task ARealProxyFolderIsUpdatedTheSettingsTheMarkerAndTheFolderPermissionsAreKeptAndNothingIsLeftBeside()
+    public async Task AnUpdateKeepsSettingsMarkerAndPermissions()
     {
         string root = NewRoot();
         try
@@ -181,7 +181,7 @@ public sealed class SnowflakeUpdateWindowsTests
     }
 
     [ElevatedFact]
-    public async Task ARealProgramThatDoesNotAnswerIsTakenOutAndTheOldOneIsPutBackOnTheDiskAndStarted()
+    public async Task ANewProgramThatDoesNotAnswerIsRolledBack()
     {
         string root = NewRoot();
         try
@@ -203,7 +203,7 @@ public sealed class SnowflakeUpdateWindowsTests
     }
 
     [ElevatedFact]
-    public async Task ARealRunCutShortBetweenItsRenamesIsFinishedByTheNextOne()
+    public async Task AnInterruptedUpdateIsFinishedNextTime()
     {
         string root = NewRoot();
         try

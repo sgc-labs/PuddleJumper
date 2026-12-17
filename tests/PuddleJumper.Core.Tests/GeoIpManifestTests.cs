@@ -31,7 +31,7 @@ public sealed class GeoIpManifestTests
     }
 
     [Fact]
-    public void TheOrderOfTheTwoLinesDoesNotMatterButWhichHashIsWhichDoes()
+    public void LineOrderIsFreeButEachHashKeepsItsList()
     {
         GeoIpPin pin = GeoIpManifest.Parse($"{B}  geoip6\n{A}  geoip\n")!;
         Assert.Equal((A, B), (pin.V4Sha256, pin.V6Sha256));
@@ -64,7 +64,7 @@ public sealed class GeoIpManifestTests
     }
 
     [Fact]
-    public void AnAssemblyThatCarriesAManifestGivesItsPinAndOneThatDoesNotGivesNone()
+    public void AnEmbeddedManifestGivesItsHashesAndNoneGivesNull()
     {
         // this test assembly embeds TestData\geoip-manifest-sample.txt under the app's resource name
         GeoIpPin? pin = GeoIpManifest.FromResource(typeof(GeoIpManifestTests).Assembly);
@@ -74,7 +74,7 @@ public sealed class GeoIpManifestTests
     }
 
     [Fact]
-    public void ThisBuildCarriesAPinExactlyWhenTheRepositoryHasTheManifestAndThePinIsWhatItSays()
+    public void TheBundledPinIsTheRepoManifestOrNullWithoutOne()
     {
         string manifest = Path.Combine(RepoRoot.Path, "assets", "geoip", "SHA256SUMS");
         GeoIpPin? bundled = SnowflakeOperations.BundledGeoIpPin;

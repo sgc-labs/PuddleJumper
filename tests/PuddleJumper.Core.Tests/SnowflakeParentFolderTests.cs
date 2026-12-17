@@ -25,7 +25,7 @@ public sealed class SnowflakeParentFolderTests
             new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     [Fact]
-    public async Task UninstallingIsAdvisedOnlyForAFolderOfOurOwnAndAnEmptyOneOfAnothersDoesNotStopASetup()
+    public async Task UninstallOnlyForOurFolderEmptyOtherDoesNotStopSetup()
     {
         FakePc ours = new() { FolderRoot = Root };
         Assert.Equal(ElevatedWhy.FolderInTheWay, (await SetUp(ours)).Why);
@@ -36,7 +36,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ALeftoverFolderAboveThatOthersCanChangeIsNamedAsTheOneToDelete()
+    public async Task AnUnsafeFolderAboveIsNamedOnlyIfDeletingItHelps()
     {
         FakePc withOurs = new() { FolderRoot = Root, FolderUnsafe = "others can change it", Parent = "others can change it" };
         Assert.Equal(ElevatedWhy.SharedFolderBlocks, (await SetUp(withOurs)).Why);
@@ -59,7 +59,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ASetupThatFailsAfterMakingTheFolderAboveItTakesBothAway()
+    public async Task AFailedSetupRemovesTheParentItMade()
     {
         FakePc pc = new() { ParentFolderExists = false, Answer = "its status page does not answer" };   // the proxy never answers: the last step fails
         ElevatedResult r = await SetUp(pc);
@@ -71,7 +71,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ASetupThatFailsWhileMakingItsFolderLeavesNoFolderAboveItEither()
+    public async Task FailingToMakeTheFolderLeavesNoParent()
     {
         FakePc pc = new() { ParentFolderExists = false, ThrowOnCreateFolder = true };
         ElevatedResult r = await SetUp(pc);
@@ -81,7 +81,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task AFolderAboveItThatWasThereBeforeIsLeftAloneWhenASetupFails()
+    public async Task AFailedSetupKeepsAParentThatWasThere()
     {
         FakePc pc = new() { ParentFolderExists = true, Answer = "its status page does not answer" };
         ElevatedResult r = await SetUp(pc);
@@ -91,7 +91,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task AFolderAboveItThatHoldsAnythingElseIsNeverTakenAway()
+    public async Task AParentHoldingOtherThingsSurvivesAFailure()
     {
         FakePc pc = new() { ParentFolderExists = false, ParentHoldsOtherThings = true, Answer = "its status page does not answer" };
         ElevatedResult r = await SetUp(pc);
@@ -113,7 +113,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ARemovalLeavesTheFolderAboveItWhenSomethingElseIsInIt()
+    public async Task ARemovalKeepsAParentHoldingOtherThings()
     {
         FakePc pc = new();
         Assert.True((await SetUp(pc)).Done);
@@ -124,7 +124,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ARemovalThatFindsOnlyTheEmptyFolderAboveLeftByACutShortRunTakesItAway()
+    public async Task ARemovalClearsAnEmptyLeftoverParent()
     {
         FakePc pc = new() { ParentFolderExists = true };   // no service, no source, no proxy folder: just the folder a failed setup left
         ElevatedResult r = await Remove(pc);
@@ -133,7 +133,7 @@ public sealed class SnowflakeParentFolderTests
     }
 
     [Fact]
-    public async Task ARemovalThatCannotDeleteTheProxysFolderLeavesTheFolderAboveItToo()
+    public async Task AFailedRemovalKeepsTheParentUntilRerun()
     {
         FakePc pc = new();
         Assert.True((await SetUp(pc)).Done);

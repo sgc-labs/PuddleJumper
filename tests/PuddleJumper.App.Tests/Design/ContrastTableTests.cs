@@ -30,7 +30,7 @@ public sealed class ContrastTableTests
     ];
 
     [Fact]
-    public void TheDesignDocumentsContrastTableIsThePairingsWorkedOutFromTheTokens() => Sta.Run(() =>
+    public void DesignDocContrastTableMatchesTheTokens() => Sta.Run(() =>
     {
         string[] doc = File.ReadAllLines(Repo.File("docs/design/puddle-jumper-design.md"));
         int head = Array.FindIndex(doc, l => l.StartsWith("| Drawn | On | Used for |", StringComparison.Ordinal));

@@ -38,7 +38,7 @@ Words a person reads, and every "checked", "tested", "once" or "nothing was chan
 
 ### 4. Polling and timer cost, and lifecycle when hidden, minimised or locked
 - **Check:** every timer, storyboard, subscription (`SystemParameters`, `SystemEvents`, an application-level follower) and process start: what runs when the window is hidden to the tray, minimised, covered, locked or closed; what one tick costs; that everything is let go on close.
-- **How:** `MainWindow.IsPolling` (the test in `PuddleJumperWindowTests` walks built, shown, minimised, hidden); `TrayHostTests.ItAsksTheProxyEveryThirtySecondsOnlyWhileTheWindowIsClosed`; `BrandMotionTests`; `ProgressWindowTests` read the delegate list by reflection. Design section 7 says what the breath does.
+- **How:** `MainWindow.IsPolling` (the test in `PuddleJumperWindowTests` walks built, shown, minimised, hidden); `TrayHostTests.PollsEveryThirtySecondsWhileWindowIsClosed`; `BrandMotionTests`; `ProgressWindowTests` read the delegate list by reflection. Design section 7 says what the breath does.
 - **Seen:** the halo kept drawing while minimised and at 60 frames (`de034cf`, `6d7ed4d`); asking Windows about a stopped service at every 5-second poll with no end, now only in the first three minutes and then every 30 seconds (`61434e7`).
 
 ### 5. Tab order and focus loss
@@ -63,7 +63,7 @@ Words a person reads, and every "checked", "tested", "once" or "nothing was chan
 
 ### 9. Words over budget
 - **Check:** words on show in every state that changes the screen, including a button-press note and the worst combination (not just the default state); headline 5, line 8, note 8; a budget raised to fit is said in the design, not hidden; a fact a person needs is never only behind a glyph.
-- **How:** `WordBudgetTests.Words` counts the real window; the source-scan test for `Note(...)` literals; `EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow`; compare with the table in design section 10.
+- **How:** `WordBudgetTests.Words` counts the real window; the source-scan test for `Note(...)` literals; `EachQuestionKeepsItsShownAndBehindWordBudgets`; compare with the table in design section 10.
 - **Seen:** the footer's time with seconds ("10:42:37 AM") and button-press notes longer than the eight-word line (`a3f4e5b`); Settings word budgets that no test counted by state (`d9af0a8`); three budgets raised by one word (design section 10 says so).
 
 ### 10. Unverified screen-reader and on-device claims

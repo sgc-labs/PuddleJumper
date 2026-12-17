@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 public sealed class PjSetupNet48Tests
 {
     [Fact]
-    public void TheBuildItRunsIsThisConfigurationsAndNeverAPublishFolders()
+    public void FindTakesThisConfigsBuildOverNewerOnesOrSaysBuildFirst()
     {
         string bin = Path.Combine(Path.GetTempPath(), "pj-built-" + Guid.NewGuid().ToString("N"));
         string other = BuiltOutput.Configuration == "Debug" ? "Release" : "Debug";
@@ -44,7 +44,7 @@ public sealed class PjSetupNet48Tests
     /// What that run does on such a PC is still to be seen on the Windows 10 LTSC 1809 test machine (#117).
     /// </summary>
     [Fact]
-    public void TheSetupProgramTakesTheFamilysConfigurationWithNoSku()
+    public void SetupUsesSharedConfigWithNoSku()
     {
         SetupProgramProject.AssertEverySetupProgramTakesTheSharedConfig();
         Assert.Equal(["PuddleJumper.Setup.csproj"], SetupProgramProject.SetupPrograms().Select(Path.GetFileName));
@@ -52,7 +52,7 @@ public sealed class PjSetupNet48Tests
     }
 
     [Fact]
-    public async Task TheShippedSetupWindowRunsOnDotNetFramework48WithPuddleJumpersWords()
+    public async Task SetupRunsOnNet48WithPuddleJumpersWording()
     {
         string runner = BuiltOutput.Find(Repo.LibraryFile("tests/Sgc.Setup.Net48Run/bin"), "Sgc.Setup.Net48Run.exe", "net48");
         string setup = BuiltOutput.Find(Repo.File("src/PuddleJumper.Setup/bin"), "PuddleJumper.Setup.exe", "net48");

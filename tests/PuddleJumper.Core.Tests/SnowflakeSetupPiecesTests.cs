@@ -8,13 +8,13 @@ public sealed class SnowflakeSetupPiecesTests
     private const string Sid = "S-1-5-80-1-2-3-4-5";
 
     [Fact]
-    public void TheRootAllowsAdministratorsAndSystemEverythingAndTheServiceAndTheAccountThatSetItUpOnlyReading()
+    public void RootSddlAdminsAndSystemFullServiceAndUserRead()
     {
         Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)", SnowflakeLayoutRights.RootSddl(Sid, User));
     }
 
     [Fact]
-    public void AFileAlreadyInTheRootGetsTheRootsRightsAndOneWithItsOwnKeepsThem()
+    public void RootFileGetsRootRightsAndAProtectedOneIsLeft()
     {
         static byte[] Binary(string sddl) => SafeFs.FromSddl(sddl);
         byte[] changed = ProxyFolder.WithFolderRights(Binary("O:BAG:SYD:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;0x1200a9;;;BU)"), SnowflakeLayoutRights.RootFileDacl(Sid, User))!;
@@ -23,7 +23,7 @@ public sealed class SnowflakeSetupPiecesTests
     }
 
     [Fact]
-    public void TheDataFolderLetsTheServiceWriteAndTheOwnerOnlyReadPermissions()
+    public void DataFolderSddlLetsServiceWriteOwnerReadRights()
     {
         Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;S-1-5-80-1-2-3-4-5)(A;OIIO;WD;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)(A;OICI;RC;;;OW)", SnowflakeLayoutRights.DataSddl(Sid, User));
     }
@@ -44,7 +44,7 @@ public sealed class SnowflakeSetupPiecesTests
     }
 
     [Fact]
-    public void AFileAlreadyInTheDataFolderGetsTheFoldersRightsAndOneWithItsOwnKeepsThem()
+    public void DataFileGetsDataRightsAndAProtectedOneIsLeft()
     {
         static byte[] Binary(string sddl) => SafeFs.FromSddl(sddl);
         byte[] changed = ProxyFolder.WithFolderRights(Binary("O:LSG:SYD:AI(A;ID;0x1200a9;;;BU)"), SnowflakeLayoutRights.DataFileDacl(Sid, User))!;
@@ -58,7 +58,7 @@ public sealed class SnowflakeSetupPiecesTests
     [InlineData("S-1-5-80-1-2-3-4-5\n")]
     [InlineData("S-1-5-80-1-2-3-4-5)(A;;GA;;;WD")]
     [InlineData("")]
-    public void AnythingButAServiceSidIsRefusedSoNoRuleCanBeSmuggledIn(string sid)
+    public void OnlyAWellFormedServiceSidIsAccepted(string sid)
     {
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootSddl(sid, User));
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootFileDacl(sid, User));

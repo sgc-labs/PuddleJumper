@@ -43,7 +43,7 @@ public sealed class RealPcSeamTests
     private static int Reached() => RealPc.Counts.Reaches().Sum(r => r.Count);
 
     [Fact]
-    public void EveryPlaceAWindowAsksThePcHasAStandInBeforeAnyTestRuns()
+    public void EverySeamHasAStandIn()
     {
         foreach (RealPcSeam seam in Enum.GetValues<RealPcSeam>())
         {
@@ -52,7 +52,7 @@ public sealed class RealPcSeamTests
     }
 
     [Fact]
-    public void AWindowBuiltWithNothingSetAnswersFromTheStandInsAndReachesNoRealReader() => Sta.Run(() =>
+    public void UnsetWindowsAnswerFromStandInsNotRealReaders() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int before = Reached();
@@ -114,7 +114,7 @@ public sealed class RealPcSeamTests
     });
 
     [Fact]
-    public void EachCountCountsItsOwnSeamAndTheReportNamesWhatWasReached()
+    public void CountsPerSeamAndReportNamesReachedOnes()
     {
         RealPcCounts counts = new();
         Assert.Null(RealPcReport.Problem(counts));

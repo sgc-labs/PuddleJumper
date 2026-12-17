@@ -74,7 +74,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     [UnseenRealScreenTheory]
     [InlineData(100)]
     [InlineData(225)]
-    public void AboutOpensCentredOnTheWindowThatOpenedItAndWhollyOnItsScreen(int percent) => Sta.Run(() =>
+    public void AboutOpensCentredOnItsOwnerAndOnScreen(int percent) => Sta.Run(() =>
     {
         using IDisposable text = TextScale.Force(percent);
         Window owner = OwnerInTheMiddle();
@@ -90,7 +90,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     [InlineData(true, false)]
     [InlineData(false, true)]
     [InlineData(true, true)]
-    public void FromAWindowPartlyOffTheScreenAboutIsPulledWhollyOnToIt(bool right, bool bottom) => Sta.Run(() =>
+    public void AboutFromAPartlyOffScreenOwnerIsPulledOn(bool right, bool bottom) => Sta.Run(() =>
     {
         using IDisposable text = TextScale.Force(225);
         Window owner = OwnerAt(right ? Main.Right - 250 : Main.Left - 230, bottom ? Main.Bottom - 300 : Main.Top);   // most of it stays on this screen, so this is its screen on a PC with two
@@ -125,7 +125,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     });
 
     [UnseenRealScreenFact]
-    public void AboutReopensWhereItWasLeftAndCentredOnItsOwnerWhenThatScreenIsGone() => Sta.Run(() =>
+    public void AboutReopensWhereLeftUnlessItsScreenIsGone() => Sta.Run(() =>
     {
         Window owner = OwnerInTheMiddle();
         Placement.PixelRect screen = new(-100_000, -100_000, 100_000, 100_000);
@@ -148,7 +148,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     });
 
     [Fact]
-    public void TheMainWindowSettingsAndAboutAreRememberedAndTheQuestionsAreNot() => Sta.Run(() =>
+    public void OnlyMainSettingsAndAboutAreRemembered() => Sta.Run(() =>
     {
         Assert.Equal("main", Placement.GetRemembers(new PjMain()));
         Assert.Equal("about", Placement.GetRemembers(new PjAbout(_ => null, Path.GetTempPath(), () => true)));
@@ -158,7 +158,7 @@ public sealed class PjWindowPlaceTests : IDisposable
     });
 
     [Fact]
-    public void SetupDeletesThePlacesUnderTheNameTheAppKeepsThemUnder() => Assert.Equal(SupportReportFile.AppName, PjSetup.SetupWording.Facts.WindowPlacesApp);
+    public void SetupDeletesWindowPlacesUnderTheAppsName() => Assert.Equal(SupportReportFile.AppName, PjSetup.SetupWording.Facts.WindowPlacesApp);
 }
 
 /// <summary>Why a test that puts a window on the real screen is skipped, or null when it can run.</summary>

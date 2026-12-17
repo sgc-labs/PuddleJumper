@@ -60,7 +60,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void TheLogIsCountedFromTheLastStartWithEarlierStartsByHowTheyEnded()
+    public void LogCountsFromLastStartAndSortsEarlierOnesByEnding()
     {
         string older = Lines(
             "2026/12/10 08:00:00 host: starting the proxy (run 4, people at once 5)",   // a start older than the log: not counted as one
@@ -100,7 +100,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void LogsTurnedOffAfterAStartLeaveItsEndingNotKnownRatherThanACrash()
+    public void LogsOffAfterAStartIsNotCountedAsACrash()
     {
         string newer = Lines(
             "2026/12/12 07:00:00" + Began,
@@ -119,7 +119,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void AStartWhileLogsWereOffIsNotGivenAsTheLastStartAndItsEndingIsNotTakenForAnEarlierOnes()
+    public void AStartWhileLogsWereOffIsNotTheLastStart()
     {
         // A starts and turns logs off; Windows starts B with logs off, so B writes no first line; B turns them on and later stops
         string newer = Lines(
@@ -172,7 +172,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void TheSectionSaysWhatWindowsAndTheProgramSayInFixedWords()
+    public void TheWholeSectionReadsInFixedWords()
     {
         SharingFacts facts = new()
         {
@@ -231,7 +231,7 @@ public sealed class SharingRecordTests
         SharingRecord.Gather(query ?? Running, "SgcSnowflake", root, Path.Combine(root, "snowflake.conf"), () => reading, () => null);
 
     [Fact]
-    public void WithLogsKeptTheLogAndWhetherThereIsACrashLogAreRead()
+    public void WithLogsKeptTheLogAndCrashLogAreRead()
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
@@ -251,7 +251,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void WithLogsTurnedOffNeitherLogIsReadAndTheRecordSaysWhy()
+    public void WithLogsOffNeitherLogIsReadAndWhyIsSaid()
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\nKeepLogs=0\r\n");
@@ -302,7 +302,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void WhatWindowsWillNotSayIsSaidSoAndAMissingServiceIsNotSetUp()
+    public void SilentWindowsAndAMissingServiceAreSaidSo()
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
@@ -328,7 +328,7 @@ public sealed class SharingRecordTests
     }
 
     [Fact]
-    public void AFirewallThatIsOffOrIgnoresRulesMadeOnThePcIsSaidToLeaveTheHomeNetworkRuleDoingNothing()
+    public void AFirewallOffOrIgnoringPcRulesIsSaidSo()
     {
         // issue #108: the rule is made, and does nothing, while Windows Firewall is off for the network the PC is on, or a group policy stops it using rules made on the PC
         Assert.Equal(

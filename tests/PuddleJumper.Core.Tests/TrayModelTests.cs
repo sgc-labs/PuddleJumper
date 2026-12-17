@@ -54,7 +54,7 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void WhileItIsStillCheckingTheMenuHasNoSettingsAndNothingToPress()
+    public void WhileCheckingTheMenuIsOpenAboutExitAndNoBadge()
     {
         // the window has no Settings button yet either: nothing is known about whether anything is set up (#21)
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
@@ -119,7 +119,7 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void EveryStatesNameStartsWithTheAppAndADashAndEndsInNoStopOrEllipsis()
+    public void EveryStateIsNamedAfterTheAppWithNoStop()
     {
         // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (sgc-labs/Chappaai#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
         SnowflakeSummary[] all = [.. EveryState()];

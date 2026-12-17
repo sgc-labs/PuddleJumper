@@ -23,7 +23,7 @@ public sealed partial class SettingsWindowTests
     // ---- issue 225: this copy was replaced by an upgrade while it was open
 
     [Fact]
-    public void WhileThisCopyIsStillTheOneOnDiskNothingIsSaidEverythingGoesAheadAndItWasLookedAtAwayFromTheWindowsThread() => Sta.Run(() =>
+    public void AnUnreplacedCopyIsCheckedOffThreadAndSavesQuietly() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -40,7 +40,7 @@ public sealed partial class SettingsWindowTests
     private static readonly string[] WindowsThatAskTheProgramCheck = ["SettingsWindow.xaml.cs", "MainWindow.xaml.cs"];
 
     [Fact]
-    public void TheWindowAsksTheRealCheckOfThisProgramByDefaultAndTheAppRemembersTheProgramFirstThing() => Sta.Run(() =>
+    public void WindowsUseTheProgramCheckByDefault() => Sta.Run(() =>
     {
         // Both windows take their check from ThisProgram.Check (what the tests' start-up replaces with a stand-in that never finds a replacement), and ThisProgram.Check is the real check
         // when nothing replaces it. Neither is asked of the real one here: that would count as reaching the PC.
@@ -64,7 +64,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithTheCopyReplacedAndNewerSharingReadyOnlyOpenTheNewVersionIsOfferedBecauseTheNewCopyOffersTheUpdateItself() => Sta.Run(() =>
+    public void AReplacedCopyHidesTheSnowflakeUpdate() => Sta.Run(() =>
     {
         // issue 12: both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update Snowflake here only stops at the replaced notice
         Sta.UseDispatcherContext();
@@ -81,7 +81,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AReplacedCopyIsSaidWhenTheWindowOpensWithOneButtonThatOpensTheNewVersionAndTheKeyboardIsOnIt() => Sta.Run(() =>
+    public void AReplacedCopyIsAnnouncedWithOpenNewFocused() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -111,7 +111,7 @@ public sealed partial class SettingsWindowTests
     [InlineData("Delete logs")]
     [InlineData("Countries")]
     [InlineData("Update Snowflake")]
-    public void WithTheCopyReplacedNoChangeIsStartedNothingIsAskedAndTheKeyboardGoesToTheButtonThatFixesIt(string which) => Sta.Run(() =>
+    public void NoButtonActsOnAReplacedCopyAndFocusGoesToTheFix(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true), Sharing = SharingProgramState.UpdateReady };
@@ -147,7 +147,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASaveWithNothingChangedStillJustClosesWhateverIsInstalled() => Sta.Run(() =>
+    public void ASaveWithNoChangesClosesEvenWhenReplaced() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -160,7 +160,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheLookAtTheProgramFileIsNotMadeOnTheCallersThreadAndSaysReplacedOnlyWhenTheFileChanged() => Sta.Run(() =>
+    public void TheReplacedCheckReadsTheFileOffThread() => Sta.Run(() =>
     {
         int ui = Environment.CurrentManagedThreadId;
         ReadsOnThread reader = new();
@@ -199,7 +199,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(SharingProgramState.UpToDate)]
     [InlineData(SharingProgramState.NotSetUp)]
     [InlineData(SharingProgramState.Unknown)]
-    public void NothingIsOfferedForASharingProgramThatIsUpToDateNotSetUpOrNotKnown(SharingProgramState state) => Sta.Run(() =>
+    public void NoUpdateIsOfferedWhenNoneIsNeeded(SharingProgramState state) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = state };
@@ -215,7 +215,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(SharingProgramState.UpdateReady, SettingsWindow.SharingUpdateText)]
     [InlineData(SharingProgramState.NeedsRepair, SettingsWindow.SharingRepairText)]
-    public void AnUpdateThatIsReadyOrAnUpdateCutShortShowsOneButtonThatSaysWhatItCostsAndIsReadWithTheWindowNotAnnouncedOverIt(SharingProgramState state, string text) => Sta.Run(() =>
+    public void UpdateOrRepairShowsOneQuietButton(SharingProgramState state, string text) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = state };
@@ -251,7 +251,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ThePressAsksWhatItCostsBeforeAnythingIsAskedOfWindowsAndANoDoesNothing() => Sta.Run(() =>
+    public void UpdateAsksFirstAndANoDoesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, Yes = false };
@@ -279,7 +279,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AYesStartsTheHelperWithTheUpdateOperationAndTheAccountAndNothingElseThenLooksAgainAndTheButtonGoes() => Sta.Run(() =>
+    public void AYesRunsTheUpdateAndTheButtonGoes() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, SharingAfter = SharingProgramState.UpToDate };
@@ -306,7 +306,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ADifferentVersionIsNotCalledNewerAndIsPutBackByTheSameOperationAfterItsOwnQuestion() => Sta.Run(() =>
+    public void ADifferentVersionIsNotNewerAndIsReplacedAfterAsking() => Sta.Run(() =>
     {
         // #97: a program no version of the app came with (a newer one, after an older app was put over a newer one) is not "a newer version"
         Sta.UseDispatcherContext();
@@ -339,7 +339,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnUpdateThatLeavesTheProgramDifferentKeepsOfferingTheButtonRatherThanClaimingItWorked() => Sta.Run(() =>
+    public void AnUpdateThatDidNotTakeKeepsTheButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, SharingAfter = SharingProgramState.UpdateReady };
@@ -354,7 +354,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ARepairIsStartedByTheSameButtonWithTheSameOperation() => Sta.Run(() =>
+    public void ARepairRunsTheUpdateOperation() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.NeedsRepair };
@@ -389,7 +389,7 @@ public sealed partial class SettingsWindowTests
 
     [Theory]
     [MemberData(nameof(RunsThatDidNotFinish))]
-    public void AnUpdateThatDidNotFinishSaysTheShortLineTheProgressWindowShowsForItNotTheWholeReason(string? reason, bool undone, ElevatedWhy why, string line) => Sta.Run(() =>
+    public void AFailedUpdateShowsTheShortProgressLine(string? reason, bool undone, ElevatedWhy why, string line) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         ElevatedResult failure = new(false, reason, undone, why);
@@ -416,7 +416,7 @@ public sealed partial class SettingsWindowTests
     [InlineData("Remove")]
     [InlineData("Remove Puddle Jumper")]
     [InlineData("Countries")]
-    public void EveryButtonThatRunsTheHelperSaysTheShortLineWhenTheRunDidNotFinish(string which) => Sta.Run(() =>
+    public void EveryHelperButtonSaysTheShortLineIfUnfinished(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { SaveDone = false, RemoveDone = false, CountryDone = false, Failure = new ElevatedResult(false, ElevatedRunner.NotAllPutBack, Undone: false), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
@@ -438,7 +438,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnUpdateThatAppearsOrChangesWhileTheWindowIsOpenIsAnnouncedEachTimeItComesBack() => Sta.Run(() =>
+    public void AnUpdateIsAnnouncedEachTimeItAppearsOrChanges() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpToDate };
@@ -474,7 +474,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnUpdateThatDidNotFinishSaysWhyAboveTheButtonsAndLeavesTheButton() => Sta.Run(() =>
+    public void AnUnfinishedUpdateSaysWhyAndKeepsTheButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, HelperDone = false };
@@ -491,7 +491,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ADeclinedPermissionPromptIsSaidInWordsForTheUpdateToo() => Sta.Run(() =>
+    public void ADeclinedPromptIsSaidInWordsForTheUpdate() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, Declined = true };
@@ -506,7 +506,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhileTheUpdateRunsNoButtonCanBePressedAgainAndASecondPressRunsNothing() => Sta.Run(() =>
+    public void ASecondPressDuringTheUpdateRunsNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady, HoldHelper = new TaskCompletionSource() };
@@ -527,7 +527,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheDefaultWayOfLookingAtTheSharingProgramIsTheCoresAndNeverThrows() => Sta.Run(() =>
+    public void TheDefaultSharingLookIsTheCoresAndNeverThrows() => Sta.Run(() =>
     {
         SettingsWindow w = new(Now, 0);
         using CancellationTokenSource cancelled = new();
@@ -541,7 +541,7 @@ public sealed partial class SettingsWindowTests
     // ---- the question for deleting the logs says what else is saved
 
     [Fact]
-    public void TheDeleteLogsQuestionSaysThatOtherChangesAreSavedWithItButOnlyWhenThereAreSome() => Sta.Run(() =>
+    public void DeleteLogsMentionsOtherChangesOnlyWhenAny() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe plain = new();
@@ -563,7 +563,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TurningLogsOffIsNotAnOtherChangeWhenTheButtonThatDeletesThemIsPressedRightAfter() => Sta.Run(() =>
+    public void JustTurningLogsOffIsNotAnOtherChange() => Sta.Run(() =>
     {
         // Delete logs is only reachable once the switch is off, so for a person who had logs on and has just turned them off, that change is why the button is there:
         // the question must not tell them "your other changes are saved with it" when there are none (second review of Settings)
@@ -578,7 +578,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheLookAtTheProgramThatFindsItReplacedDoesNotTakeTheKeyboardOutOfABoxThePersonIsTypingIn() => Sta.Run(() =>
+    public void ALateReplacedNoticeIsSaidButFocusStaysInTheBox() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -601,7 +601,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TurningLogsOffAndPressingSaveAsksTheShortQuestionBecauseSavingIsWhatWasPressed() => Sta.Run(() =>
+    public void LogsOffThenSaveAsksTheShortQuestion() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -614,7 +614,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void OnlyTheQuestionAskedByTheSaveButtonSaysThatTurningLogsOffIsSavedEitherWayBecauseTheDeleteButtonSavesNothingWhenItIsAnsweredNo() => Sta.Run(() =>
+    public void OnlySaveSaysLogsOffIsSavedEitherWay() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe viaSave = new() { Yes = false };   // "Keep what is there": the logs are kept and the save still goes ahead
@@ -639,7 +639,7 @@ public sealed partial class SettingsWindowTests
     // ---- facts a person needs are on show, not only behind an "i"
 
     [Fact]
-    public void WhatTheSpeedLimitIsIsSaidWhereItIsSetAsAGuideWhileTheLimitIsOnAndNotWhileItIsOff() => Sta.Run(() =>
+    public void TheSpeedGuideShowsOnlyWhileTheLimitIsOn() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), null, speed: 20);
         Looks.ShowOutOfSight(w);
@@ -656,7 +656,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhatTickingSpreadDoesAtItsLimitIsOnShowAndSaysTheSharingStopsUntilMidnight() => Sta.Run(() =>
+    public void TheSpreadNoteSaysSharingStopsUntilMidnight() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), Now with { CapGB = 60 });
         Looks.ShowOutOfSight(w);
@@ -680,7 +680,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(GeoIpState.Old, false, "The list of countries may be out of date.")]
     [InlineData(GeoIpState.UpdateAvailable, true, "")]
     [InlineData(GeoIpState.Current, false, "")]
-    public void WhyCountsAreOffOrMayBeOldIsOnShowUnderTheRowWhileThatIsSo(GeoIpState state, bool fixable, string reason) => Sta.Run(() =>
+    public void WhyCountsAreOffIsShownUnderTheRow(GeoIpState state, bool fixable, string reason) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, fixable) };
@@ -694,7 +694,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheCountryButtonSaysThatSharingStopsForAMomentInItsHelpTextAndBehindTheGlyphToo() => Sta.Run(() =>
+    public void TheCountryButtonSaysSharingStopsForAMoment() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
@@ -710,7 +710,7 @@ public sealed partial class SettingsWindowTests
     // ---- the words a voice control says are in the names (Label in Name)
 
     [Fact]
-    public void EveryNameStartsWithTheWordsOnScreenSoVoiceControlCanSayThem() => Sta.Run(() =>
+    public void AccessNamesStartWithTheWordsOnScreen() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
@@ -779,7 +779,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ThePermissionSentenceIsNotTakenAwayBeforeAScreenReaderHasHadTimeToReadItButTheNextEditAfterThatDoes() => Sta.Run(() =>
+    public void ThePermissionLineStaysThroughTheHoldThenAnEditClears() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
@@ -794,7 +794,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnEditMadeInsideTheHoldTakesTheSentenceAwayWhenTheHoldIsOverEvenIfNothingIsEditedAfterwards() => Sta.Run(() =>
+    public void AnEditInTheHoldClearsTheLineWhenItEnds() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
@@ -808,7 +808,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASentenceThatReplacedThePermissionOneIsNotTakenAwayByTheWaitThatWasForTheOldOne() => Sta.Run(() =>
+    public void AReplacingLineOutlivesTheOldLinesWait() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];
@@ -822,7 +822,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnEditLeavesAnotherLineAloneAndTheWordsOfAPermissionThatWasNotGivenOnlyGoWhenTheyAreWhatIsShown() => Sta.Run(() =>
+    public void AnEditLeavesANewerProblemLineAlone() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         DateTimeOffset[] now = [new(2026, 12, 5, 9, 0, 0, TimeSpan.Zero)];

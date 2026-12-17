@@ -241,7 +241,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void ThePeopleBoxesInSettingsFitTheirBiggestNumberAtTheBiggestText() => Sta.Run(() =>
+    public void PeopleBoxesFitTheirBiggestNumberAtBiggestText() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
         PjSettings w = new(Now, 0);
@@ -271,7 +271,7 @@ public sealed class TextScaleLayoutTests
     [InlineData(150)]
     [InlineData(200)]
     [InlineData(225)]
-    public void TheSubRowsInSettingsStandUnderTheWordsOfTheirSwitchAtEveryTextSize(int percent) => Sta.Run(() =>
+    public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
@@ -302,7 +302,7 @@ public sealed class TextScaleLayoutTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void TheLabelsInSettingsKeepAGutterFromTheNumberBoxesBesideThem(int percent) => Sta.Run(() =>
+    public void LabelsKeepAGutterFromTheNumberBoxes(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
@@ -335,7 +335,7 @@ public sealed class TextScaleLayoutTests
     /// "Limit data each month" or "Month starts on day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
     /// </summary>
     [Fact]
-    public void AtTheDesignedSizeTheLabelsBesideTheNumberBoxesAreOneLine() => Sta.Run(() =>
+    public void NumberBoxLabelsAreOneLineAtDesignedSize() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
@@ -369,7 +369,7 @@ public sealed class TextScaleLayoutTests
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
     [InlineData(225, 2.0, 2560 / 2.0, 1392 / 2.0)]
-    public void TheNewestMessageInSettingsIsInsideTheVisiblePartOfTheStripNeverBelowIt(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void NewestMessageNeverFallsBelowTheStripAtAnyScale(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
@@ -411,7 +411,7 @@ public sealed class TextScaleLayoutTests
     [InlineData(150, 1.0, 1366, 720)]
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
-    public void TheUpdatedWhileOpenNoticeIsInSightWhenItComesBelowAMessageAndTheKeyboardIsNeverLeftOutOfSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void WhileOpenNoticeBelowAMessageAndKeyboardStayInSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
@@ -455,7 +455,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void AtTheBiggestTextOnASmallScreenTheFiguresStartInViewNotOnlyBehindAScroll() => Sta.Run(() =>
+    public void FiguresStartInViewAtBiggestTextOnSmallScreen() => Sta.Run(() =>
     {
         // the emblem grows with the text, but not past one and a half times (it filled the window at 225% and pushed the figures out of sight)
         using IDisposable size = TextScale.Force(225);
@@ -478,7 +478,7 @@ public sealed class TextScaleLayoutTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void TheMainWindowsFooterWrapsAtItsNarrowestWithLabelsFarLongerThanOurs(int percent) => Sta.Run(() =>
+    public void FooterWrapsLongLabelsAtNarrowestWidth(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjMain w = ShownMain();
@@ -515,7 +515,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void WhenTheyFitTheFooterIsOneLineWithTheButtonsFlushWithTheEnd() => Sta.Run(() =>
+    public void WithRoomFooterAndHeaderLinksSitFlushOnOneLine() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         Looks.UseFluent(w, Looks.Theme.Light);
@@ -539,7 +539,7 @@ public sealed class TextScaleLayoutTests
     // ---- high contrast: what a real switch showed ----
 
     [Fact]
-    public void InHighContrastThePausedRingAtTheSmallestSizeIsASolidLineOfTheTextColourNotAThinGreyBlur() => Sta.Run(() =>
+    public void HighContrastPausedRingIsSolidTextColour() => Sta.Run(() =>
     {
         // A real switch to Windows' high contrast (RealDesktopTests, 2 December 2026) showed the ring, one line 1.15 pixels wide, as dim
         // grey at 16 and 20 pixels. Now it is wide enough for whole pixels of the text colour.
@@ -571,7 +571,7 @@ public sealed class TextScaleLayoutTests
     // ---- per-monitor DPI ----
 
     [Fact]
-    public void TheProgramDeclaresPerMonitorDpiAwarenessVersionTwoInTheProgramItself() => ProgramManifest.AssertDeclaresPerMonitorDpiAwarenessVersionTwo("PuddleJumper.App");
+    public void ProgramDeclaresPerMonitorDpiV2() => ProgramManifest.AssertDeclaresPerMonitorDpiAwarenessVersionTwo("PuddleJumper.App");
 
     [Fact]
     public void TheProgramStillRunsAsTheUserWhoStartsIt() => ProgramManifest.AssertRunsAsTheUserWhoStartsIt("PuddleJumper.App");

@@ -150,7 +150,7 @@ public sealed class ScreenReaderTreeTests
     // ---- what each must hold ----
 
     [Fact]
-    public void EveryControlAScreenReaderCanLandOnHasANameInBothViews() => Sta.Run(() =>
+    public void FocusableControlsAreNamedOnBothSides() => Sta.Run(() =>
     {
         foreach ((string name, Func<Window> make) in Windows())
         {
@@ -172,7 +172,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheMainWindowIsReadInTheOrderItIsSeenWithTheStatementALiveRegionAndTheLogoAPicture() => Sta.Run(() =>
+    public void MainWindowIsReadInScreenOrder() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         List<Node> peers = PeerTree(w);
@@ -205,7 +205,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheSettingsProblemBoxIsAnAssertiveLiveRegionAndTheHeadingsAreHeadings() => Sta.Run(() =>
+    public void SettingsProblemIsAssertiveAndHeadingsMarked() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         List<Node> peers = PeerTree(w);
@@ -222,7 +222,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheClientsViewHasWindowsOwnTitleBarAndTheWindowIsNamedByItsTitle() => Sta.Run(() =>
+    public void ClientViewHasTitleBarAndWindowName() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         List<Node> client = ClientTree(w);

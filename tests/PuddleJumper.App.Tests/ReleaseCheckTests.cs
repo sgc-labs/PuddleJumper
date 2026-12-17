@@ -36,7 +36,7 @@ public sealed class ReleaseCheckTests
     // --- the person's choice ---
 
     [Fact]
-    public void TheChoiceIsOnUntilTurnedOffAndTurningItOnAgainLeavesNothingBehind()
+    public void ChoiceDefaultsOnAndTurningOnCleansUp()
     {
         string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
         try
@@ -66,7 +66,7 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
-    public void TurningItOnLeavesTheFamilysKeyWhenAnotherAppKeepsSomethingThere()
+    public void TurningOnKeepsAnotherAppsSGCLabsKey()
     {
         string root = @"Software\PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8];
         try
@@ -112,12 +112,12 @@ public sealed class ReleaseCheckTests
     [InlineData(new[] { ReleaseChoice.OnArgument }, true)]
     [InlineData(new[] { ReleaseChoice.OffArgument }, false)]
     [InlineData(new[] { ReleaseChoice.OnArgument, ReleaseChoice.OffArgument }, false)]   // asked both ways: off, which sends nothing
-    public void TheArgumentsSetupStartsTheAppWithAskForTheChoiceTheyName(string[] args, bool? asked) => Assert.Equal(asked, ReleaseChoice.Asked(args));
+    public void ArgumentsAskForTheChoiceTheyName(string[] args, bool? asked) => Assert.Equal(asked, ReleaseChoice.Asked(args));
 
     // --- the news ---
 
     [Fact]
-    public void OnlyAVersionNewerThanThisOneAndThanAnyFoundBeforeIsNews()
+    public void OnlyAVersionNewerThanThisAndAnySeenIsNews()
     {
         ReleaseNews news = new(V("0.9.1"));
         int told = 0;
@@ -144,7 +144,7 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
-    public void ACopyWhoseOwnVersionCannotBeReadIsNeverToldOfANewerOne()
+    public void UnknownOwnVersionIsNeverToldOfNewer()
     {
         ReleaseNews news = new(null);
         Assert.False(news.Offer(V("9.9.9")));
@@ -180,7 +180,7 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
-    public async Task TheFirstCheckIsAtARandomTimeFrom5MinutesTo6HoursThenEvery20To28Hours()
+    public async Task FirstCheckIn5MinTo6HoursThenEvery20To28()
     {
         Clock clock = new() { Rounds = 3 };
         ReleaseNews news = new(V("0.9.0"));
@@ -201,7 +201,7 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
-    public void WhileTheSwitchIsOffNothingIsAskedAndTheChoiceIsReadAgainBeforeEachCheck()
+    public void SwitchIsReadAgainAndOffMeansNoCheck()
     {
         Clock clock = new() { Rounds = 3 };
         bool[] allowed = [false, true, false];
@@ -214,7 +214,7 @@ public sealed class ReleaseCheckTests
     }
 
     [Fact]
-    public void ACheckThatFailsInAnyWayIsTriedAgainAtTheNextAndSaysNothing()
+    public void AFailedCheckIsQuietlyTriedAgain()
     {
         Clock clock = new() { Rounds = 3 };
         ReleaseNews news = new(V("0.9.0"));
@@ -260,7 +260,7 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AboutPutsTheButtonThatGetsANewerVersionInPlaceOfTheCheck() => Sta.Run(() =>
+    public void AboutSwapsTheCheckForTheGetButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int opened = 0;
@@ -283,7 +283,7 @@ public sealed class ReleaseCheckTests
     [InlineData("0.9.2", false)]
     [InlineData("0.9.0", true)]
     [InlineData("0.9.0", false)]
-    public void AboutLeavesTheKeyboardWhereThePersonTookItWhileItAsked(string found, bool moved) => Sta.Run(() =>
+    public void AboutKeepsKeyboardWherePersonPutIt(string found, bool moved) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         TaskCompletionSource<ReleaseVersion?> answer = new();
@@ -303,7 +303,7 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void TheButtonForANewerVersionStandsRightUnderThisCopysVersion() => Sta.Run(() =>
+    public void GetNewerButtonSitsUnderTheVersion() => Sta.Run(() =>
     {
         // the two versions are read together (#111): version, then what gets the newer one, in the banner
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
@@ -325,7 +325,7 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AboutNeverSaysThisIsTheNewestWhenItsOwnVersionIsNotKnown() => Sta.Run(() =>
+    public void AboutWithoutItsOwnVersionSaysItCouldNotCheck() => Sta.Run(() =>
     {
         // a copy whose own version cannot be read cannot tell whether what GitHub lists is newer: it could not check
         Sta.UseDispatcherContext();
@@ -369,7 +369,7 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AboutOpensWithTheButtonForANewerVersionFoundEarlier() => Sta.Run(() =>
+    public void AboutOpensWithGetButtonForAVersionFoundBefore() => Sta.Run(() =>
     {
         ReleaseNews news = new(V("0.9.0"));
         Assert.True(news.Offer(V("0.9.3")));
@@ -381,7 +381,7 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
-    public void AnOpenAboutShowsAVersionTheTimedCheckFindsAndLetsGoOfTheNewsWhenClosed() => Sta.Run(() =>
+    public void OpenAboutHearsOfNewsUntilClosed() => Sta.Run(() =>
     {
         ReleaseNews news = new(V("0.9.0"));
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null), news);

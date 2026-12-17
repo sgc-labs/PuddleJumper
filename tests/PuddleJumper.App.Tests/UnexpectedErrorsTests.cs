@@ -25,7 +25,7 @@ public sealed class UnexpectedErrorsTests
     // --- the once-an-hour limit, pure ---
 
     [Fact]
-    public void TheFirstNoticeIsAllowedAndTheNextWithinTheHourIsNot()
+    public void OneNoticeAnHour()
     {
         Clock clock = new();
         NoticeLimit limit = new(TimeSpan.FromHours(1), () => clock.Now);
@@ -36,7 +36,7 @@ public sealed class UnexpectedErrorsTests
     }
 
     [Fact]
-    public void ANoticeIsAllowedAgainAfterTheHourAndTheHourStartsFromThatNotice()
+    public void TheHourRestartsFromTheLastNotice()
     {
         Clock clock = new();
         NoticeLimit limit = new(TimeSpan.FromHours(1), () => clock.Now);
@@ -96,7 +96,7 @@ public sealed class UnexpectedErrorsTests
     }
 
     [Fact]
-    public void AThrownErrorInADispatcherCallbackIsCaughtCountedAndRateLimitedAndTheDispatcherCarriesOn() => Sta.Run(() =>
+    public void DispatcherErrorsCountedSaidHourlyAndDispatcherRuns() => Sta.Run(() =>
     {
         Clock clock = new();
         List<string> said = [];
@@ -124,7 +124,7 @@ public sealed class UnexpectedErrorsTests
     });
 
     [Fact]
-    public void AnAsyncPollThatThrowsOnATimerTickIsCaughtAndTheTimerKeepsTicking() => Sta.Run(() =>
+    public void AFailingTimerPollKeepsTicking() => Sta.Run(() =>
     {
         // The shape of MainWindow's poll: an async lambda on a DispatcherTimer's Tick, whose awaited work fails after a pause.
         Sta.UseDispatcherContext();
@@ -193,7 +193,7 @@ public sealed class UnexpectedErrorsTests
     });
 
     [Fact]
-    public void OnlyTheRunningAppInstallsTheGuardAndTakesItOffOnExit()
+    public void GuardIsTheOnlyCrashHookAndAppInstallsAndDisposesIt()
     {
         string app = File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
         Assert.Contains("UnexpectedErrors.Install(", app, StringComparison.Ordinal);

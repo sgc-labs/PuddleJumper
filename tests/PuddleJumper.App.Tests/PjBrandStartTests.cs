@@ -15,7 +15,7 @@ public sealed class PjBrandStartTests
     private static string Read(string relative) => File.ReadAllText(Repo.File(relative));
 
     [Fact]
-    public void TheApplicationMergesTheFamilysLookAndFollowsWindowsOnce()
+    public void AppMergesBrandAndFollowsWindowsOnce()
     {
         Assert.Contains("pack://application:,,,/Sgc.Shell;component/Design/Brand.xaml", Read("src/PuddleJumper.App/App.xaml"), StringComparison.Ordinal);
         string start = Read("src/PuddleJumper.App/App.xaml.cs");
@@ -24,7 +24,7 @@ public sealed class PjBrandStartTests
     }
 
     [Fact]
-    public void TheApplicationsResourcesHaveTheShapeTheLiveTestUsesAFileMergedIntoTheTopLevelDictionaryAndNothingElse()
+    public void AppResourcesMergeOnlyBrandAtTheTop()
     {
         // BrandLiveTests follows a window's resources, because a test beside the others cannot make an Application; it is a fair stand-in only while the application's are the same
         // shape. PjAppLookTests runs the real Application, in a process of its own (#19)
@@ -39,14 +39,14 @@ public sealed class PjBrandStartTests
     }
 
     [Fact]
-    public void TheMainWindowNamesTheWindowStyleSoTheApplicationsLookReachesIt()
+    public void MainWindowUsesTheBrandWindowStyle()
     {
         string xaml = Read("src/PuddleJumper.App/MainWindow.xaml");
         Assert.Contains("Style=\"{DynamicResource Brand.Style.Window}\"", xaml, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void AWindowBuiltWithNoApplicationLookWearsOneOfItsOwnInTheColoursWindowsAsksFor() => Sta.Run(() =>
+    public void NoAppXamlWindowGetsBrandStyleAndWindowsBackground() => Sta.Run(() =>
     {
         Assert.False(BrandWindow.AppHasLook);   // a test has no App.xaml
         foreach (BrandMode mode in new[] { BrandMode.Light, BrandMode.Dark })
@@ -62,7 +62,7 @@ public sealed class PjBrandStartTests
     });
 
     [Fact]
-    public void ColouringTheTitleBarNeverThrowsWhetherOrNotTheWindowHasAHandleYet() => Sta.Run(() =>
+    public void ColouringTheTitleBarNeverThrows() => Sta.Run(() =>
     {
         PjMain w = new();
         BrandWindow.ColourTitleBar(w, hideTitle: true);
@@ -72,7 +72,7 @@ public sealed class PjBrandStartTests
     });
 
     [Fact]
-    public void AWindowMadeBeforeHighContrastIsSwitchedAndShownAfterItHasTheTitleBarOfTheSetWindowsAsksForWhenItIsShown() => Sta.Run(() =>
+    public void TitleBarUsesContrastSetAtShowNotTheOneItWasMadeIn() => Sta.Run(() =>
     {
         List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
         using IDisposable watch = BrandTitleBar.Watch(set);

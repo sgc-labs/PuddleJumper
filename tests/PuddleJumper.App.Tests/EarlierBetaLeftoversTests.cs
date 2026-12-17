@@ -83,7 +83,7 @@ public sealed class EarlierBetaLeftoversTests : IDisposable
     public void ItLooksForTheSameIdTheSetupWindowDoes() => Assert.Equal(EarlierBetaLeftovers.BetaAppId, PjSetup.SetupWording.Facts.EarlierVelopackAppId);
 
     [Fact]
-    public void TheAppStartsItWithTheInstalledCopyTestAndTheSharedCleanUp()
+    public void AppStartsItWithInstalledCopyTestAndSharedCleanUp()
     {
         string app = File.ReadAllText(Repo.File("src/PuddleJumper.App/App.xaml.cs"));
         Assert.Contains("EarlierBetaLeftovers.Start(ownsSignIn, VelopackLeftovers.RemoveForThisPerson, EarlierBetaLeftovers.TraceLine);", app, StringComparison.Ordinal);

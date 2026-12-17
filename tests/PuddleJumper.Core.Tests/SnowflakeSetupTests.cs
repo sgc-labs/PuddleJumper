@@ -37,7 +37,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task ASetupMakesTheServiceTheSourceAndTheFolderAndStartsIt()
+    public async Task ASetupMakesEverythingAndStartsTheProxy()
     {
         FakePc pc = new();
         (ElevatedResult r, List<string> said) = await RunAsync(pc);
@@ -53,7 +53,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task SharingIsSetToStartWithWindowsOnceItsFilesAreThereAndBeforeItIsStarted()
+    public async Task DelayedStartIsSetAfterFolderAndSdsetBeforeStart()
     {
         // A set-up cut short by power or a restart must never leave a service Windows starts by itself with no folder (another account could make one), and one cut
         // short while it starts or is waited for must not leave sharing that does not start with Windows: set-up again refuses, and nothing else sets it.
@@ -68,7 +68,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AStartWithWindowsThatIsReportedFailedAfterItTookIsSetBackToStartByHand()
+    public async Task AFailedDelayedStartIsSetBackToByHand()
     {
         FakePc pc = new() { FailsAfterStartingWithWindows = true };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -78,7 +78,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotAnswerIsSetBackToStartByHandBeforeItsFolderIsTakenAway()
+    public async Task ASilentProxyIsSetToByHandBeforeFolderGoes()
     {
         FakePc pc = new() { Answer = "nothing listens on its port" };
         _ = await RunAsync(pc);
@@ -88,7 +88,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task TheFolderHoldsTheCheckedProgramAConfThatTheHostWouldReadAndAMarkerForThisService()
+    public async Task TheFolderHoldsProgramConfAndMarker()
     {
         FakePc pc = new();
         _ = await RunAsync(pc);
@@ -105,7 +105,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task ThePersonMayStartStopPauseAndContinueAndEveryOtherRuleStays()
+    public async Task PersonGetsStartStopPauseAndOtherRulesStay()
     {
         FakePc pc = new();
         _ = await RunAsync(pc);
@@ -135,7 +135,7 @@ public sealed class SnowflakeSetupTests
     [InlineData("failureflag")]
     [InlineData("config")]
     [InlineData("sdset")]
-    public async Task AServiceCommandThatFailsLeavesTheServiceTheSourceAndTheFolderUnmade(string command)
+    public async Task AFailedServiceCommandIsUndone(string command)
     {
         FakePc pc = new() { FailCommand = command };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -145,7 +145,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task ASourceLeftHalfMadeByAFailureIsRemovedAgainAndTheServiceToo()
+    public async Task AHalfMadeSourceIsRemovedWithTheService()
     {
         FakePc pc = new() { SourceCreateFails = true };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -163,7 +163,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AFolderThatCannotBeMadePutsBackTheServiceAndTheSource()
+    public async Task AFolderThatFailsPutsBackServiceAndSource()
     {
         FakePc pc = new() { ThrowOnCreateFolder = true };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -173,7 +173,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotAnswerIsStoppedAndEverythingIsPutBackInOrder()
+    public async Task ASilentProxyIsStoppedAndUndoneInOrder()
     {
         FakePc pc = new() { Answer = "nothing listens on its port" };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -213,7 +213,7 @@ public sealed class SnowflakeSetupTests
     [Theory]
     [InlineData(EventSourceKind.Own)]
     [InlineData(EventSourceKind.Other)]
-    public async Task AnEventSourceThatIsThereAlreadyIsNeverReusedOrRemoved(EventSourceKind kind)
+    public async Task AnExistingEventSourceIsLeftAlone(EventSourceKind kind)
     {
         FakePc pc = new() { Source = kind };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -224,7 +224,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AParentFolderOthersCanChangeStopsTheSetupBeforeAnythingIsMade()
+    public async Task AParentOthersCanChangeStopsTheSetup()
     {
         FakePc pc = new() { Parent = "the folder can be changed by Users" };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -245,7 +245,7 @@ public sealed class SnowflakeSetupTests
     }
 
     [Fact]
-    public async Task AProgramThatCannotBeReadStopsTheSetupBeforeAnythingIsMade()
+    public async Task AnUnreadableProgramStopsTheSetup()
     {
         FakePc pc = new() { ExeUnreadable = true };
         (ElevatedResult r, _) = await RunAsync(pc);
@@ -282,7 +282,7 @@ public sealed class SnowflakeSetupTests
 
     [Theory]
     [MemberData(nameof(BadArguments))]
-    public async Task AnArgumentOutOfRangeOrOfTheWrongKindIsRefusedAndNothingIsDone(string key, object? value)
+    public async Task ABadArgumentIsRefusedAndNothingIsDone(string key, object? value)
     {
         FakePc pc = new();
         (ElevatedResult r, _) = await RunAsync(pc, Args(a => a[key] = value));
@@ -303,7 +303,7 @@ public sealed class SnowflakeSetupTests
     // ---- issue 23: a new proxy pauses on a metered connection unless the request says otherwise
 
     [Fact]
-    public async Task ANewProxyPausesOnAMeteredConnectionUnlessTheRequestSaysNot()
+    public async Task PauseOnMeteredDefaultsOnFalseOmitsItAndOneIsRefused()
     {
         FakePc pc = new();
         Assert.True((await RunAsync(pc)).Result.Done);   // an app from before the setting

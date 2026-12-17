@@ -28,7 +28,7 @@ public sealed class ElevatedHostSafetyTests
     private static Dictionary<string, IElevatedOperation> Ops(IElevatedOperation op) => new() { [op.Name] = op };
 
     [Fact]
-    public async Task APipeMadeByAProgramThatIsNotTheAppIsRefusedBeforeAnythingIsReadOrSaid()
+    public async Task AnotherProgramsPipeIsRefusedBeforeAnythingIsSaid()
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -74,7 +74,7 @@ public sealed class ElevatedHostSafetyTests
     [InlineData("number")]
     [InlineData("empty")]
     [InlineData("everyone")]
-    public async Task ARequestThatNamesAnyOtherAccountIsRefusedAndNothingIsDone(string kind)
+    public async Task ARequestForAnyOtherAccountIsRefusedAndNothingIsDone(string kind)
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -91,7 +91,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task AnAppThatConnectsAndSendsNothingDoesNotKeepTheHelperWaiting()
+    public async Task AnAppThatSendsNothingTimesOut()
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -106,7 +106,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task AnAppThatSendsHalfALineAndStopsDoesNotKeepTheHelperWaiting()
+    public async Task AnAppThatSendsHalfALineTimesOut()
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -121,7 +121,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task AnAppThatStopsReadingMakesTheRunStopAndUndoInsteadOfBlockingForever()
+    public async Task AnAppThatStopsReadingMakesTheRunStopAndUndo()
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -139,7 +139,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task AnAppThatClosesInTheMiddleOfAnIrreversibleOperationDoesNotStopIt()
+    public async Task AnIrreversibleRunFinishesWhenTheAppCloses()
     {
         List<string> log = [];
         string name = ElevatedPipe.NewName();
@@ -155,7 +155,7 @@ public sealed class ElevatedHostSafetyTests
     }
 
     [Fact]
-    public async Task ARemovalWhoseAppClosesChappaaiIsFinishedAndLeavesNothingBehind()
+    public async Task ARemovalWhoseAppClosesFinishesAndLeavesNothing()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Source = EventSourceKind.Own, Answer = string.Empty };
         string root = @"C:\ProgramData\SGC Labs\Snowflake";

@@ -40,7 +40,7 @@ public sealed class SupportLogRunTests
     private static ElevatedRequest Request(string op) => new(op, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D"));
 
     [Fact]
-    public async Task AFailingRunIsLoggedWithItsStepsByNameTheKindOfFailureTimingAndWhatWasPutBack()
+    public async Task AFailedRunLogsStepNamesFailureKindTimingAndUndos()
     {
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
@@ -63,7 +63,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task AStepWhoseSentenceOrNameIsNotInTheVocabularyIsLoggedAsNoOneThing()
+    public async Task AnUnknownStepIsLoggedAsUnnamed()
     {
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
@@ -75,7 +75,7 @@ public sealed class SupportLogRunTests
 
     [Theory]
     [MemberData(nameof(HostileExceptions))]
-    public async Task AnExceptionIsLoggedByItsKindAloneWhateverItsMessageHolds(Exception thrown, SupportError expected)
+    public async Task ExceptionsAreLoggedByKindOnly(Exception thrown, SupportError expected)
     {
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
@@ -106,7 +106,7 @@ public sealed class SupportLogRunTests
     };
 
     [Fact]
-    public async Task AStopIsLoggedAsCancelledAndASuccessfulRunHasNoFailureKindAtAll()
+    public async Task AStopLogsCancelledAndSuccessLogsOk()
     {
         MemoryStore store = new();
         using SupportLogFile log = new(store, () => At);
@@ -136,7 +136,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task EveryStepOfEveryRealOperationIsNamedInTheVocabularyAndEveryOperationToo()
+    public async Task EveryRealStepHasAVocabularyName()
     {
         // The plans of the five real operations, against an in-memory PC; a sentence changed or a step added without a name here fails this.
         FakePc pc = new();
@@ -183,7 +183,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public void TheVocabularyMapsEachSentenceBackToItselfAndAnythingElseToTheUnknownMember()
+    public void VocabularyRoundTripsKnownSentencesOnly()
     {
         foreach (string say in SupportVocabulary.KnownStepSentences)
         {
@@ -259,7 +259,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task ARunThatWorkedEndsInTheLogWithItsOutcomeAndTheHelpersExitCode()
+    public async Task AWorkedRunEndsWithExitCodeZero()
     {
         (int exit, string log) = await HostRunAsync(async (s, c) => { await ElevatedPipe.WriteLineAsync(s, RequestLine(), c); await Drain(s, c); });
         Assert.Equal(ElevatedHost.Worked, exit);
@@ -267,7 +267,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task ARunThatFailedEndsInTheLogWithWhatWasPutBackAndExitCodeOne()
+    public async Task AFailedRunEndsWithPutBackAndExitOne()
     {
         (int exit, string log) = await HostRunAsync(async (s, c) => { await ElevatedPipe.WriteLineAsync(s, RequestLine(), c); await Drain(s, c); }, fail: true);
         Assert.Equal(ElevatedHost.Failed, exit);
@@ -287,7 +287,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task ARequestForAnotherOperationOrNamingAnotherAccountIsLoggedAsNotUnderstoodWithNothingOfItsContent()
+    public async Task WrongOpAccountOrJsonIsLoggedOnlyAsNotUnderstood()
     {
         (int exit, string log) = await HostRunAsync(async (s, c) => { await ElevatedPipe.WriteLineAsync(s, RequestLine("fake-op", ("userSid", "S-1-5-21-111-222-333-1001")), c); _ = await ElevatedPipe.ReadLineAsync(s, c); });
         Assert.Equal(ElevatedHost.Refused, exit);
@@ -364,7 +364,7 @@ public sealed class SupportLogRunTests
     [InlineData("no-path")]
     [InlineData("folder-others-can-change")]
     [InlineData("not-administrator")]
-    public async Task AHelperThatFailsOneOfItsFirstChecksOpensNoLogAndLeavesNoTrace(string kind)
+    public async Task FailingAFirstCheckOpensNoLog(string kind)
     {
         Env env = new();
         string[] args = ["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"];
@@ -392,7 +392,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task OddRecordsAndAnythingUnforeseenAreLoggedAsThatAndTheHelperStillEndsWithACode()
+    public async Task OddRecordsAndSurprisesAreLoggedByKind()
     {
         MemoryStore odd = new();
         Assert.Equal(ElevatedHost.Refused, await ElevatedEntry.RunAsync(["--pipe", ElevatedPipe.NewName(), "--op", "fake-op"], _ => throw new InvalidOperationException(HostileText), "Fake.App.exe", new Env(odd)));
@@ -404,7 +404,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task AHelperThatPassesItsChecksLogsItsWholeRunAndClosesTheLog()
+    public async Task APassingHelperLogsItsRunAndClosesTheLog()
     {
         MemoryStore store = new();
         Env env = new(store);
@@ -422,7 +422,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task AHelperToldSupportLogOffOpensNoLogAtAnyPointAndStillDoesItsWork()
+    public async Task SupportLogOffOpensNoLogButStillWorks()
     {
         MemoryStore store = new();
         Env env = new(store);
@@ -439,7 +439,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public async Task AHelperToldSupportLogOffLogsItsRefusalsNowhereEither()
+    public async Task SupportLogOffLogsNoRefusals()
     {
         MemoryStore store = new();
         Env env = new(store) { UserSid = "S-1-5-18" };
@@ -449,7 +449,7 @@ public sealed class SupportLogRunTests
     }
 
     [Fact]
-    public void TheRealEnvironmentOpensTheLogOnlyWhereTheRealChecksPassAndThatIsNotInTheProfile()
+    public void RealEnvironmentOpensNoLogInAChangeableFolder()
     {
         using TestFolder temp = new();
         string folder = temp.MakeDirectory("helper");

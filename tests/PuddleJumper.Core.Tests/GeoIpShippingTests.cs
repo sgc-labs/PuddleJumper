@@ -17,7 +17,7 @@ public sealed class GeoIpShippingTests
     private const string BundleName = "tor-expert-bundle-windows-x86_64-15.0.3.tar.gz";
 
     [Fact]
-    public void ThisCheckoutShipsTheListsCompleteWithTheirNoticeOrNotAtAll()
+    public void ThisCheckoutShipsTheListsCompleteOrNotAtAll()
     {
         Assert.Empty(GeoIpShipping.Problems(RepoRoot.Path));
     }
@@ -91,7 +91,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void AnEntryForAnotherVersionOrDateIsNotTheEntryForTheseLists()
+    public void AnEntryForAnotherVersionDoesNotCount()
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
@@ -101,7 +101,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void ListsShippedWithoutTheSectionOrTheTableRowFailTheTest()
+    public void AMissingSectionOrTableRowFails()
     {
         using TestFolder noHeading = new();
         string root = MiniRoot(noHeading);
@@ -146,7 +146,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void AListChangedAfterItsManifestWasMadeFailsBecauseTheAppWouldRefuseItsOwnLists()
+    public void AListChangedAfterItsManifestFails()
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
@@ -159,7 +159,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void ListsWhoseLicenceHeaderWasEditedAwayFailEvenWithAMatchingManifest()
+    public void AnEditedLicenceHeaderFailsDespiteTheManifest()
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
@@ -181,7 +181,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void MissingGitSettingsFailTheTestSoTheListsCannotBeIgnoredOrRewrittenByGit()
+    public void MissingGitSettingsFailTheTest()
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
@@ -194,7 +194,7 @@ public sealed class GeoIpShippingTests
     }
 
     [Fact]
-    public void ProjectsThatDoNotEmbedThePinOrCopyTheListsFailTheTest()
+    public void ProjectsThatDoNotEmbedOrCopyTheListsFail()
     {
         using TestFolder folder = new();
         string root = MiniRoot(folder);
@@ -221,7 +221,7 @@ public sealed class GeoIpShippingTests
     // ---- the ready entry in docs
 
     [Fact]
-    public void TheEntryInTheDocsIsTheOneTheToolWritesAndItsSectionAndRowAreThere()
+    public void TheDocsCarryTheToolsEntrySectionAndRow()
     {
         string doc = File.ReadAllText(Path.Combine(RepoRoot.Path, "docs", "geoip-lists.md")).Replace("\r\n", "\n", StringComparison.Ordinal);
         string[] lines = doc.Split('\n');

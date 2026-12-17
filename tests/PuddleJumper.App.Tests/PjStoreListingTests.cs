@@ -29,7 +29,7 @@ public sealed class PjStoreListingTests
     private static string Listing => string.Join("\n", Section("Name"), Section("One line (about 80 characters)"), Section("Short description (about 250 characters)"), Section("Long description"), string.Join(", ", Tags));
 
     [Fact]
-    public void SnowflakeIsSaidInBothDescriptionsAndTheTagsAndTheNameStaysPuddleJumper()
+    public void SnowflakeIsNamedButTheAppStaysPuddleJumper()
     {
         Assert.Equal("Puddle Jumper", Section("Name"));
         Assert.Contains("Snowflake", Section("Short description (about 250 characters)"), StringComparison.Ordinal);
@@ -39,7 +39,7 @@ public sealed class PjStoreListingTests
     }
 
     [Fact]
-    public void ItNeverSaysOfficialOrStargateAndKeepsTheSentenceThatTheTorProjectDoesNotMakeIt()
+    public void SaysNotMadeByTorAndNeverOfficialOrStargate()
     {
         Assert.DoesNotMatch(new Regex(@"\bofficial", RegexOptions.IgnoreCase), Listing);
         Assert.DoesNotContain("Stargate", Listing, StringComparison.OrdinalIgnoreCase);

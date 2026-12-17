@@ -20,7 +20,7 @@ public sealed class PjClaimsTests
     private static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
     [Fact]
-    public void TheReadmeNoLongerCallsTheNameWorkingOrSaysTheAppCannotBeInstalledOrDescribesStarsThatAreNotThere()
+    public void ReadmeHasNoOldNameNotesAndDescribesTheMark()
     {
         string readme = Readme;
         Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided (sgc-labs/Chappaai#176)
@@ -33,7 +33,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheReadmeSaysWhatTheTorProjectAsksOfPeopleWhoUseAVpnAndThatTheAppDoesNotCheck()
+    public void ReadmeSaysPauseSharingOnAVpnAsTorAsksAndAppWontCheck()
     {
         // sgc-labs/Chappaai#295: the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
         string readme = Flat(Readme);
@@ -60,7 +60,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheRealMainWindowSaysTheVpnAdviceUnderLearnMoreWhileSharingWorksAndTheDesignPageListsIt() => Sta.Run(() =>
+    public void VpnAdviceInLearnMoreNotTheHeadlineAndInTheDesign() => Sta.Run(() =>
     {
         var w = new PuddleJumper.App.MainWindow();
         w.Apply(new SnowflakeReading { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, NatType = "open" }, DateTimeOffset.Now);
@@ -73,7 +73,7 @@ public sealed class PjClaimsTests
     // sgc-labs/PuddleJumper#8: what a person sees in Resource Monitor or a firewall's log. One string in code (SnowflakeSummary.AddressesMore) is what the window says; the README and the design
     // page say it in their own words, so the parts of the claim are held in each.
     [Fact]
-    public void TheRealMainWindowExplainsTheAddressesInResourceMonitorUnderLearnMoreWhileSharingWorksAndNotElsewhere() => Sta.Run(() =>
+    public void AddressHelpIsUnderLearnMoreOnlyWhileSharing() => Sta.Run(() =>
     {
         var w = new PuddleJumper.App.MainWindow();
         foreach (int people in (int[])[0, 3])
@@ -88,7 +88,7 @@ public sealed class PjClaimsTests
     });
 
     [Fact]
-    public void TheAddressSentenceSaysEachPartTheCodeBacksAndNoMore()
+    public void TheAddressSentenceClaimsNoMoreThanTheCode()
     {
         string s = SnowflakeSummary.AddressesMore;
         Assert.Contains("Resource Monitor", s, StringComparison.Ordinal);   // only as what the person sees on screen
@@ -108,7 +108,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheReadmeAndTheDesignPageSayTheSameAboutTheAddresses()
+    public void ReadmeAndDesignPageAgreeOnTheAddresses()
     {
         string readme = Flat(Readme);
         Assert.Contains("If you look at Resource Monitor or your firewall's log", readme, StringComparison.Ordinal);
@@ -151,7 +151,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheHostFactsSayWhichNetworkTypesTheLibraryReportsAndHowLongTheProxyWaits()
+    public void HostFactsGiveNatTypesAndTheProxyWait()
     {
         string facts = Read("docs/proxy-host-facts.md");
         Assert.Contains("**`open`, `moderate` or `strict`**", facts, StringComparison.Ordinal);
@@ -189,7 +189,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheElevatedTestRunnersCommentSaysWhatTheLifecycleTestReallyDoes()
+    public void ElevatedRunnerCommentMatchesTheLifecycleTest()
     {
         string runner = Read("tests/Run-ElevatedTests.ps1");
         Assert.DoesNotContain("no service, no tor and no proxy touched", runner, StringComparison.Ordinal);
@@ -205,7 +205,7 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheAppAsksTheInternetOnlyForTheListOfReleasesAndDownloadsNothing()
+    public void AppFetchesOnlyTheReleaseListAndNoDownloads()
     {
         // PRIVACY.md, the IT page and the notes (#111): apart from the status page on this PC, the app's one request is GitHub's list of releases, and it downloads
         // and installs nothing. No installer or update library, no update code of one, and no other address asked for or other way to the network.
@@ -272,14 +272,14 @@ public sealed class PjClaimsTests
         string cleanUp = Read("lib/sgc-shared/src/Sgc.Core/VelopackLeftovers.cs");
         foreach (string update in new[] { "using Velopack", "UpdateManager", "GithubSource", "SimpleWebSource", "DownloadUpdatesAsync", "CheckForUpdates" }) { Assert.DoesNotContain(update, cleanUp, StringComparison.Ordinal); }
         Assert.DoesNotContain("Velopack", Read("lib/sgc-shared/src/Sgc.Core/Sgc.Core.csproj"), StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("TheAppAsksTheInternetOnlyForTheListOfReleasesAndDownloadsNothing", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
+        Assert.Contains("AppFetchesOnlyTheReleaseListAndNoDownloads", Read("docs/release-puddle-jumper.md"), StringComparison.Ordinal);
         Assert.Contains(ReleaseFeed.Address, Read("PRIVACY.md"), StringComparison.Ordinal);
         Assert.Contains(ReleaseFeed.Address, Read("docs/for-it-departments.md"), StringComparison.Ordinal);
         Assert.DoesNotContain("no update check", Read("PRIVACY.md"), StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public void TheNoticesTableCountsTheSameGoModulesAsTheListBelowIt()
+    public void NoticesTableMatchesTheGoModuleCount()
     {
         // the list is made from the program's build information; the table's count is written by hand
         string notices = Read("THIRD-PARTY-NOTICES.md");

@@ -69,7 +69,7 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheTwoRemoveButtonsOfTheRealWindowHaveAnOutlineAsWellAsRedText(BrandMode mode) => Sta.Run(() =>
+    public void BothRemoveButtonsHaveAnOutlineInTheirTextColour(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: false, problem: false);
         foreach (Button remove in new[] { w.ARemove, w.ARemoveAll })
@@ -95,7 +95,7 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheRealSettingsWindowDrawsClosedAndWithItsNotesOpen(BrandMode mode) => Sta.Run(() =>
+    public void BothPicturesDrawAndOpenNotesCheckGlyphsAndAddHeight(BrandMode mode) => Sta.Run(() =>
     {
         Dictionary<bool, int> heights = [];
         foreach (bool open in OpenOrNot)
@@ -142,7 +142,7 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheTextOfTheRealSettingsWindowIsReadableAsDrawnInEveryColourSetAgainstWhatItSitsOn(BrandMode mode) => Sta.Run(() =>
+    public void DrawnTextMeetsTheContrastMinimum(BrandMode mode) => Sta.Run(() =>
     {
         SettingsWindow w = Shown(mode, notesOpen: true, problem: true);
         Looks.LayOutAt(w, 1);   // the boxes read below are then the picture's
@@ -163,7 +163,7 @@ public sealed class RealSettingsPicturesTests
     });
 
     [Fact]
-    public void TheMeasureOfReadabilityCanFailATextThatIsFadedIsBelowTheMinimum() => Sta.Run(() =>
+    public void FadedTextFailsTheContrastMeasure() => Sta.Run(() =>
     {
         // the test above is worth something only if a faded text fails it: here one does
         SettingsWindow w = Shown(BrandMode.Light, notesOpen: false, problem: false);
@@ -179,7 +179,7 @@ public sealed class RealSettingsPicturesTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheOpenInfoGlyphIsADifferentShapeFromTheClosedOneInEveryColourSet(BrandMode mode) => Sta.Run(() =>
+    public void OpenAndClosedInfoGlyphsDifferInShape(BrandMode mode) => Sta.Run(() =>
     {
         // not by colour alone (issue #24, first review): the closed glyph is the "i", the open one a cross, in the glyph's own template, and each is really drawn
         foreach (bool open in OpenOrNot)

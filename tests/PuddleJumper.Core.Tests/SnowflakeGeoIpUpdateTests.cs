@@ -38,7 +38,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     private static List<string> Moves(FakePc pc) => [.. pc.Log.Where(l => l is "sc stop" or "sc start" or "sc pause" or "conf write" or "wait up" || l.StartsWith("list ", StringComparison.Ordinal))];
 
     [Fact]
-    public async Task AProxyWithNoListsGetsThemAndItsSettingsNameThemAndItIsRestartedToUseThem()
+    public async Task AProxyWithNoListsGetsThemAndIsRestarted()
     {
         GeoIpFiles offered = GeoIpTestLists.Pair(New);
         FakePc pc = await WithProxyAsync(null, offered);
@@ -54,7 +54,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task OlderListsAreReplacedByNewerOnesAndTheSettingsFileIsLeftAlone()
+    public async Task NewerListsReplaceOlderWithoutTouchingSettings()
     {
         FakePc pc = await WithProxyAsync(GeoIpTestLists.Pair(Old), GeoIpTestLists.Pair(New, country: "NZ"));
         byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
@@ -78,7 +78,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APairThatIsOlderOrSaysNothingOfItsAgeNeverReplacesOneInPlace()
+    public async Task AnOlderOrUndatedPairChangesNothing()
     {
         foreach (GeoIpFiles offered in new[] { GeoIpTestLists.Pair(Old, country: "NZ"), GeoIpTestLists.Pair(null, country: "NZ"), GeoIpTestLists.Pair(New.AddSeconds(-1), country: "NZ") })
         {
@@ -93,7 +93,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APairThatIsDatedReplacesOneInPlaceThatSaysNothingOfItsAge()
+    public async Task ADatedPairReplacesAnUndatedOne()
     {
         FakePc pc = await WithProxyAsync(GeoIpTestLists.Pair(null), GeoIpTestLists.Pair(Old, country: "NZ"));
         Assert.True((await RunAsync(pc)).Done);
@@ -101,7 +101,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task OneListNewerAndTheOtherOlderCountsAsTheOlderAndIsNotNewerThanAPairMadeBetween()
+    public async Task AMixedPairIsDatedByItsOlderList()
     {
         // the pair in place is dated by its older list (Old); an offered pair is newer only when its older list is newer than that
         GeoIpFiles installed = new(GeoIpTestLists.Make(false, New), GeoIpTestLists.Make(true, Old), GeoIpFiles.FromInstalled);
@@ -112,7 +112,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task ListsInPlaceThatCannotBeReadAreReplacedByAnyPairTheProxyCanRead()
+    public async Task UnreadableListsAreReplacedByAnyReadablePair()
     {
         FakePc pc = await WithProxyAsync(GeoIpTestLists.Pair(New), GeoIpTestLists.Pair(Old, country: "NZ"));
         pc.Folder![GeoIpLists.V6Name] = Encoding.ASCII.GetBytes("damaged");
@@ -122,7 +122,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task ListsThatAreInPlaceButNotNamedInTheSettingsAreNamedWithoutBeingWrittenAgain()
+    public async Task ListsInPlaceAreNamedWithoutRewriting()
     {
         GeoIpFiles same = GeoIpTestLists.Pair(New);
         FakePc pc = await WithProxyAsync(null, same);
@@ -135,7 +135,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task ASourceWithNoListsIsACouldNotGoAheadAndNothingIsTouched()
+    public async Task ASourceWithNoListsTouchesNothing()
     {
         FakePc pc = await WithProxyAsync(null, null);
         ElevatedResult r = await RunAsync(pc);
@@ -179,7 +179,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APausedProxyIsStoppedGivenTheListsStartedSoItReadsThemAndPausedAgain()
+    public async Task APausedProxyIsRestartedThenPausedAgain()
     {
         // a pause keeps the program running with the lists it has, and Continue does not read them again
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
@@ -192,7 +192,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AFailureOnAPausedProxyPutsBackTheOldListsAndPausesItAgain()
+    public async Task AFailureWhilePausedRestoresAndPausesAgain()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -208,7 +208,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APauseThatNeverShowsIsAFailureTheOldListsGoBackAndItSaysNotEverythingWas()
+    public async Task APauseThatNeverShowsRestoresListsAndSaysNotAllPutBack()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -225,7 +225,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APausedProxyThatDoesNotAnswerAfterTheOldListsGoBackIsLeftPausedNotSharing()
+    public async Task AMutePausedProxyGetsOldListsStaysPausedNotAllPutBack()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -240,7 +240,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APausedProxyThatDoesNotAnswerAndWillNotPauseIsLeftStopped()
+    public async Task ASilentPausedProxyThatWillNotPauseIsStopped()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -254,7 +254,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task APausedProxyThatWillNotStopIsLeftPausedAndNothingIsWritten()
+    public async Task APausedProxyThatWillNotStopIsLeftPaused()
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.ServiceState = "PAUSED";
@@ -267,7 +267,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AListThatCannotBeWrittenPutsBackWhatWasThereAndStartsTheProxyAgain()
+    public async Task AFailedListWriteRestoresAndRestarts()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -286,7 +286,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task ListsThatWereNotThereBeforeAreTakenAwayAgainWhenALaterStepFails()
+    public async Task NewListsAreRemovedWhenALaterStepFails()
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.FailListWriteNumber = 2;
@@ -317,7 +317,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AProxyThatDoesNotAnswerAfterwardsIsPutBackAsFarAsItCanBeAndSaysNotEverythingWas()
+    public async Task AMuteRunningProxyGetsOldListsRestartedNotAllPutBack()
     {
         GeoIpFiles installed = GeoIpTestLists.Pair(Old);
         FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
@@ -332,7 +332,7 @@ public sealed class SnowflakeGeoIpUpdateTests
     }
 
     [Fact]
-    public async Task AProxyThatWillNotStopIsLeftRunningAndNothingIsWritten()
+    public async Task AProxyThatWillNotStopGetsNoNewLists()
     {
         FakePc pc = await WithProxyAsync(null, GeoIpTestLists.Pair(New));
         pc.FailCommand = "stop";

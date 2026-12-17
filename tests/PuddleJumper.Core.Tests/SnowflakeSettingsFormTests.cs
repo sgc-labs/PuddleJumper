@@ -66,7 +66,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void DeletingIsSentOnlyWithLogsOffAndSaysSoInTheSameRequest()
+    public void DeletingIsSentOnlyWithLogsOffEvenIfAlreadyOff()
     {
         SnowflakeSettingsForm f = new(Now) { KeepLogs = false, DeleteKept = true };
         IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
@@ -127,7 +127,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void SpreadingTheMonthIsOffUntilChosenAndSentOnlyWhenItChanges()
+    public void SpreadingIsOffUntilChosenAndSentOnChange()
     {
         SnowflakeSettingsForm f = new(Now);
         Assert.False(f.SpreadMonth);
@@ -177,7 +177,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void OnlyALowerLimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
+    public void OnlyALowerPeopleLimitWarns()
     {
         SnowflakeSettingsForm f = new(Now) { People = 5 };   // the saved limit (Now) is 10
         Assert.True(f.LowersPeopleLimit);
@@ -215,7 +215,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void ABadChoiceNeverProducesChangesAndOffSwitchesIgnoreTheirNumbers()
+    public void ABadChoiceSendsNothingAndOffBoxesAreIgnored()
     {
         SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 0 };
         Assert.NotNull(f.Problem);
@@ -249,7 +249,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
+    public void TheWarningSaysAtLeastThreeMinutes()
     {
         Assert.Equal("Lowering how many people can use it at once moves anyone using it now to another volunteer. It starts helping again after at least 3 minutes.",
             new SnowflakeSettingsForm(Now) { People = 5 }.Warning);

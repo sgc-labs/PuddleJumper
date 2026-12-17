@@ -48,7 +48,7 @@ public sealed class ProgressHoldTests
     }
 
     [Fact]
-    public void SettingsStaysUnderTheProgressWindowAndClosesAfterASaveOnlyOnceItIsClosed() => Sta.Run(() =>
+    public void SettingsWaitsForTheProgressWindowToClose() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjSettings w = new(Now, 0) { Confirm = _ => true };
@@ -78,7 +78,7 @@ public sealed class ProgressHoldTests
     });
 
     [Fact]
-    public void TheMainWindowStaysAndKeepsItsButtonOffUntilTheProgressWindowIsClosed() => Sta.Run(() =>
+    public void MainWindowStaysOpenButtonOffUntilProgressCloses() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int runs = 0;
@@ -115,7 +115,7 @@ public sealed class ProgressHoldTests
     });
 
     [Fact]
-    public void TheTraysSwitchOnSettingsAndAboutStartNothingUnderTheProgressWindowAndBringItForward() => Sta.Run(() =>
+    public void TraySwitchOnSettingsAboutStartNothingRaiseProgress() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int runs = 0, settings = 0, about = 0;

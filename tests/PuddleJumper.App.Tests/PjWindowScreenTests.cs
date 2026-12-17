@@ -34,7 +34,7 @@ public sealed class PjWindowScreenTests
     [InlineData(1024, 700, 225)]    // and a small screen
     [InlineData(1024, 700, 100)]
     [InlineData(1366, 728, 150)]
-    public void AboutWithItsSmallPrintOpenedAfterItWasPlacedKeepsCloseOnTheScreen(double width, double height, int percent) => Sta.Run(() =>
+    public void AboutKeepsCloseOnScreenWhenSmallPrintOpens(double width, double height, int percent) => Sta.Run(() =>
     {
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
@@ -60,7 +60,7 @@ public sealed class PjWindowScreenTests
     });
 
     [Fact]
-    public void AboutAt225PercentOnAScreenThatIsTooSmallToHoldItReallyGrowsPastItAndIsMovedUp() => Sta.Run(() =>
+    public void AboutAt225OnASmallScreenGrowsPastItAndIsMovedUp() => Sta.Run(() =>
     {
         Rect area = Screen(1920, 900);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
@@ -92,7 +92,7 @@ public sealed class PjWindowScreenTests
     [InlineData(1920, 1032, 100)]
     [InlineData(1024, 600, 225)]   // a small screen at the largest text: the button a stuck person needs is still in view
     [InlineData(1024, 400, 100)]
-    public void WhileSharingIsNotReadyYetTheStartButtonIsOnTheScreenAndItsWordsAreAllThere(int width, int height, int percent) => Sta.Run(() =>
+    public void StartButtonIsOnScreenWithAllItsWordsWhenNotReady(int width, int height, int percent) => Sta.Run(() =>
     {
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);
@@ -115,7 +115,7 @@ public sealed class PjWindowScreenTests
     [InlineData(1920, 1032, 225, false)]   // the window grows with the text and still holds all of it
     [InlineData(1024, 600, 225, true)]     // a small screen holds the window to 92% of its height: about 250 units are out of view
     [InlineData(1024, 400, 100, true)]     // and so does a very small one, at the normal text size
-    public void TheMainWindowsScrollBarAndKeyboardStopAreThereExactlyWhenMoreThanAPixelIsOutOfView(int width, int height, int percent, bool outOfView) => Sta.Run(() =>
+    public void ScrollBarAndTabStopOnlyWhenContentIsHidden(int width, int height, int percent, bool outOfView) => Sta.Run(() =>
     {
         Rect area = Screen(width, height);
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => area);

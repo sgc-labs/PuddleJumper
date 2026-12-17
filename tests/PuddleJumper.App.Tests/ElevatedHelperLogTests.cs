@@ -7,5 +7,5 @@ namespace PuddleJumper.App.Tests;
 public sealed class ElevatedHelperLogTests
 {
     [Fact]
-    public void AHelperThatRefusesToRunLeavesNoSupportFolderBesideItself() => ElevatedHelperChecks.AssertARefusingHelperLeavesNoSupportFolderBesideItself("PuddleJumper.Elevated");
+    public void ARefusingHelperLeavesNoSupportFolder() => ElevatedHelperChecks.AssertARefusingHelperLeavesNoSupportFolderBesideItself("PuddleJumper.Elevated");
 }

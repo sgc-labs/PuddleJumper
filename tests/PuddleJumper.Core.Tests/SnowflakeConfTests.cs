@@ -17,7 +17,7 @@ public sealed class SnowflakeConfTests
     }
 
     [Fact]
-    public void LogsOffIsWrittenAsKeepLogsZeroOnlyAndTheHostsOwnTestFileAgrees()
+    public void LogsOffWritesKeepLogsZeroOnly()
     {
         SnowflakeSettings off = new(20, 23456, 100, 15, PauseOnBattery: true, Enabled: true, GeoIP: true, GeoIPv6: true, KeepLogs: false);
         Assert.Equal(Host("chappaai-written-nologs.conf"), Crlf(SnowflakeConf.Write(off)));
@@ -38,14 +38,14 @@ public sealed class SnowflakeConfTests
         Assert.False(SnowflakeConf.TryParse(text, out _, out _));
 
     [Fact]
-    public void ATestProxyGetsTheFixedLoopbackEndpointsAndTheHostsOwnTestFileAgrees()
+    public void TestProxyConfMatchesTheHostsFile()
     {
         SnowflakeSettings s = new(0, 1024, 0, 28, PauseOnBattery: false, Enabled: false, TestRun: true);
         Assert.Equal(Host("chappaai-written-testrun.conf"), Crlf(SnowflakeConf.Write(s)));
     }
 
     [Fact]
-    public void WhatTheWriterMakesTheReaderTakesBackAndTheHostsFilesToo()
+    public void WrittenConfReadsBackAndHostFilesParse()
     {
         SnowflakeSettings s = new(5, 40000, 7, 3, true, false, true, false);
         Assert.True(SnowflakeConf.TryParse(SnowflakeConf.Write(s), out SnowflakeSettings? back, out _));
@@ -57,7 +57,7 @@ public sealed class SnowflakeConfTests
     }
 
     [Fact]
-    public void ASpreadCapIsWrittenOnlyWhenOnAndTheHostsOwnTestFileAgrees()
+    public void CapSpreadIsWrittenOnlyWhenOn()
     {
         SnowflakeSettings s = new(10, 20000, 100, 1, PauseOnBattery: false, Enabled: true, CapSpread: true);
         Assert.Equal(Host("chappaai-written-spread.conf"), Crlf(SnowflakeConf.Write(s)));
@@ -90,7 +90,7 @@ public sealed class SnowflakeConfTests
     [InlineData(30, 1_000_000L)]
     [InlineData(100, 3_333_333L)]
     [InlineData(999999, 33_333_300_000L)]
-    public void ADaysShareIsAThirtiethOfTheCapRoundedDownAsTheHostHasIt(int capGb, long kb)
+    public void DailyShareIsCapOverThirtyRoundedDown(int capGb, long kb)
     {
         Assert.Equal(kb, SnowflakeSettings.DailyShareKB(capGb));
     }
@@ -133,7 +133,7 @@ public sealed class SnowflakeConfTests
     }
 
     [Fact]
-    public void AConfOverFourKilobytesIsRefusedAndLeftOutKeysTakeTheirDefaults()
+    public void OversizedConfIsRefusedAndMissingKeysDefault()
     {
         Assert.False(SnowflakeConf.TryParse("MetricsPort=2000\n# " + new string('x', SnowflakeConf.MostBytes), out _, out _));
         Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? s, out _));
@@ -143,7 +143,7 @@ public sealed class SnowflakeConfTests
     // ---- issue 23: pause on a metered connection
 
     [Fact]
-    public void PauseOnMeteredIsWrittenOnlyWhenOnAndTheHostsOwnTestFileAgrees()
+    public void PauseOnMeteredIsWrittenOnlyWhenOn()
     {
         SnowflakeSettings s = new(10, 20000, 0, 1, PauseOnBattery: true, Enabled: true, PauseOnMetered: true);
         Assert.Equal(Host("chappaai-written-metered.conf"), Crlf(SnowflakeConf.Write(s)));
@@ -162,6 +162,6 @@ public sealed class SnowflakeConfTests
     [InlineData("MetricsPort=2000\nPauseOnMetered=\n")]
     [InlineData("MetricsPort=2000\nPauseOnMetered=1\nPauseOnMetered=1\n")]
     [InlineData("MetricsPort=2000\npauseonmetered=1\n")]
-    public void APauseOnMeteredThatIsNotZeroOrOneOrIsGivenTwiceIsRefused(string text) =>
+    public void MalformedPauseOnMeteredIsRefused(string text) =>
         Assert.False(SnowflakeConf.TryParse(text, out _, out _));
 }

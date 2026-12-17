@@ -91,7 +91,7 @@ public sealed class RealMainPicturesTests
 
     [Theory]
     [MemberData(nameof(States))]
-    public void TheRealMainWindowSaysWhatTheMockUpSaysInEveryStateSoThePicturesAreTrue(string name) => Sta.Run(() =>
+    public void RealWindowSaysWhatTheMockUpSays(string name) => Sta.Run(() =>
     {
         CultureInfo before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");   // the pictures are of a 12-hour clock
@@ -227,7 +227,7 @@ public sealed class RealMainPicturesTests
     });
 
     [Fact]
-    public void TheRealMainWindowAtTheBiggestTextOnASmallScreenDraws() => Sta.Run(() =>
+    public void BiggestTextOnASmallScreenIsLegible() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
         foreach (MainMockState state in Biggest)

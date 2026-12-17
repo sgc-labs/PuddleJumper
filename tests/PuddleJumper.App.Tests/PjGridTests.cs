@@ -58,7 +58,7 @@ public sealed partial class PjGridTests
     private static partial Regex LineInCode();
 
     [Fact]
-    public void EverySpaceInPuddleJumpersWindowsIsOnTheFourPixelGridOrIsAControlsOwnGeometryWithAReason()
+    public void EverySpaceIsOnTheFourPixelGridOrExplained()
     {
         List<string> off = [];
         HashSet<string> seen = [];

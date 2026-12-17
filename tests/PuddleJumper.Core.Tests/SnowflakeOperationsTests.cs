@@ -8,7 +8,7 @@ namespace PuddleJumper.Core.Tests;
 public sealed class SnowflakeOperationsTests
 {
     [Fact]
-    public void TheAllowlistIsExactlyTheOperationsWrittenSoFarEachUnderItsOwnName()
+    public void AllowlistIsTheFiveOperationsUnderCommandLineNames()
     {
         IReadOnlyDictionary<string, IElevatedOperation> all = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper");
         Assert.Equal(["snowflake-geoip", "snowflake-remove", "snowflake-settings", "snowflake-setup", "snowflake-update"], all.Keys.Order(StringComparer.Ordinal));
@@ -17,7 +17,7 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void TheRemovalTheInstallerStartsIsTheSameOperationAsTheRemoveButtonsWithTheSameStepsAndItsWaitsAreBounded()
+    public void InstallerRemovalMatchesButtonAndWaitsAreBounded()
     {
         IElevatedOperation button = SnowflakeOperations.Allowlist(@"C:\Program Files\Puddle Jumper")[SnowflakeRemove.OperationName];
         IElevatedOperation installers = Make(SnowflakeOperations.UninstallRemoval);
@@ -33,7 +33,7 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void OnlyTheRemovalTheInstallerStartsWhichAsksNobodyIsHeldToWhatPuddleJumperSetUp()
+    public void OnlyInstallerRemovalKeepsToPuddleJumpers()
     {
         System.Reflection.PropertyInfo only = typeof(SnowflakeRemove).GetProperty("OnlyPuddleJumpers", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!;
         Assert.Equal(true, only.GetValue(Make(SnowflakeOperations.UninstallRemoval)));
@@ -47,7 +47,7 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void TheRemovalByTheInstallerTakesAwayTheSameStartValueTheAppWrites()
+    public void InstallerRemovalClearsTheAppsStartValue()
     {
         Assert.Equal("PuddleJumper", SnowflakeOperations.StartEntryName);   // the name 0.9.x already wrote into people's Run keys: a new name would strand theirs
         Assert.Equal(SnowflakeOperations.StartEntryName, SnowflakeOperations.UninstallRemoval.StartEntry);   // sgc-labs/Chappaai#310
@@ -59,7 +59,7 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void TheRemovalByTheInstallerTakesAwayEveryChoiceTheAppKeepsForAPerson()
+    public void InstallerRemovalClearsEveryPersonalChoice()
     {
         PersonalValues personal = Assert.IsType<PersonalValues>(SnowflakeOperations.UninstallRemoval.Personal);
         Assert.Equal(@"Software\SGC Labs\Puddle Jumper", personal.KeyPath);   // once released, a new name would strand what people have
@@ -75,7 +75,7 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void PuddleJumpersHelperIsGivenTheInstallersJobAndNothingElseIsAddedToItsMain()
+    public void HelperMainOnlyAddsTheInstallersJob()
     {
         string program = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Elevated", "Program.cs"));
         Assert.Contains("ElevatedEntry.RunAsync(args, SnowflakeOperations.Allowlist, \"PuddleJumper.App.exe\", SnowflakeOperations.UninstallRemoval)", program, StringComparison.Ordinal);
@@ -83,13 +83,13 @@ public sealed class SnowflakeOperationsTests
     }
 
     [Fact]
-    public void TheProgramIsLookedForBesideTheAppInASnowflakeFolder()
+    public void ProgramIsFoundInSnowflakeFolderBesideApp()
     {
         Assert.Equal(@"C:\Program Files\Puddle Jumper\snowflake\sgc-snowflake.exe", SnowflakeOperations.InstalledExePath(@"C:\Program Files\Puddle Jumper"));
     }
 
     [Fact]
-    public void TheProxysFolderIsUnderProgramDataFromWindowsRecords()
+    public void ProxyFolderIsUnderProgramData()
     {
         Assert.EndsWith(@"\SGC Labs\Snowflake", SnowflakeProxy.RootPath, StringComparison.Ordinal);
         Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "snowflake.conf"), SnowflakeProxy.ConfPath);

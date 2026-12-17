@@ -71,7 +71,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(false, 0)]
     [InlineData(true, 10)]   // Windows Home shows a stored speed limit as off: that is not a change for an account that cannot make one
-    public void AStandardAccountSavesItsOwnChoicesAndNeverAsksTheHelper(bool home, int speed) => Sta.Run(() =>
+    public void AStandardAccountSavesWithoutTheHelper(bool home, int speed) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();

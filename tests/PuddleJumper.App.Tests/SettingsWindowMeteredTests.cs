@@ -16,7 +16,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void PauseOnAMeteredConnectionShowsWhatIsSavedAndSendsOnlyAChange(bool saved) => Sta.Run(() =>
+    public void MeteredPauseShowsSavedValueAndSendsChange(bool saved) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -39,7 +39,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(SharingProgramState.NeedsRepair, false, "Update Snowflake first.")]
     [InlineData(SharingProgramState.Different, false, "Replace Snowflake first.")]
     [InlineData(SharingProgramState.Unknown, false, "Not available right now.")]
-    public void PauseOnAMeteredConnectionIsGreyedOutUnlessTheSharingProgramKnowsTheSettingAndSaysWhy(SharingProgramState state, bool usable, string note) => Sta.Run(() =>
+    public void MeteredPauseNeedsSnowflakeToKnowItAndNotesWhyInHelp(SharingProgramState state, bool usable, string note) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SettingsWindow w = Make(new Probe());
@@ -52,7 +52,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void PauseOnAMeteredConnectionCannotBeUsedBeforeTheSharingProgramHasBeenLookedAt() => Sta.Run(() =>
+    public void MeteredPauseIsOffUntilTheSharingProgramIsRead() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SettingsWindow w = Make(new Probe());

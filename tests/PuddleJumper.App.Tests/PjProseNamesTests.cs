@@ -71,7 +71,7 @@ public sealed class PjProseNamesTests
     ];
 
     [Fact]
-    public void EveryRetiredNameIsStillInItsPublishedNotesOnItsLine()
+    public void RetiredNamesAreStillOnTheirLines()
     {
         List<UiNameScan.Hit> hits = HitsInTheDocuments();
         Assert.All(Retired, r => Assert.Contains(hits, h => h.File == r.File && h.Name == r.Name && h.Line == r.Line));
@@ -85,7 +85,7 @@ public sealed class PjProseNamesTests
     private static IEnumerable<Document> Here() => Documents().Where(d => ChappaaiIsHere || !d.ChappaaiOwn);
 
     [Fact]
-    public void AListedDocumentThatIsMissingIsReportedAndOnlyAFileUnderToolsMayBeAbsent()
+    public void MissingDocumentsAreReportedUnlessUnderTools()
     {
         Document[] listed = [new("a.md", false, false), new("tools/b.md", false, true), new("c.md", true, false), new("README.txt", true, false, ChappaaiOwn: true)];
         Assert.Equal(["a.md", "c.md", "README.txt"], MissingRequired(listed, _ => false, chappaaiIsHere: true));
@@ -109,7 +109,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void EveryDocumentThatIsListedIsThereAndSoIsAtLeastOneReleaseNotes()
+    public void ListedDocumentsAndReleaseNotesExist()
     {
         string[] missing = MissingRequired(Documents(), p => File.Exists(Repo.File(p)), ChappaaiIsHere);
         Assert.True(missing.Length == 0, "These documents are not there:\n" + string.Join("\n", missing));
@@ -118,7 +118,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void EveryButtonTheDocumentsTellAPersonToPressIsOneTheAppHas()
+    public void DocumentsNameOnlyButtonsTheAppHas()
     {
         string[] problems = [.. HitsInTheDocuments()
             .Where(h => !Known.Any(k => k.File == h.File && k.Name == h.Name && k.Line == h.Line) && !Retired.Any(r => r.File == h.File && r.Name == h.Name && r.Line == h.Line))
@@ -127,7 +127,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void EveryNameKnownToBeWrongIsStillInItsDocumentOnItsLineSoTheListShrinksAndDoesNotRot()
+    public void EachKnownWrongNameIsStillOnItsDocumentLine()
     {
         List<UiNameScan.Hit> hits = HitsInTheDocuments();
         string[] fixedAlready = [.. Known.Where(k => !hits.Any(h => h.File == k.File && h.Name == k.Name && h.Line == k.Line)).Select(k => $"{k.File}:{k.Line}: \"{k.Name}\" (should be \"{k.Fix}\")")];
@@ -135,7 +135,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void TheScanReallyLooksAtNamesInEachDocumentSoItCannotPassByFindingNothing()
+    public void EachDocumentHasAFloorOfNamesScanned()
     {
         // every document has a floor, so a document added to the list is not left to pass by finding nothing (the release notes are below)
         Dictionary<string, int> least = new()
@@ -167,7 +167,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void TheRealNamesIncludeTheOnesTheDocumentsQuoteMostAndAreReadFromTheProgram()
+    public void RealNamesHaveTheQuotedOnesButNotOldWording()
     {
         foreach (string name in new[]
         {
@@ -243,7 +243,7 @@ public sealed class PjProseNamesTests
     public void AWrongNameIsFoundWhereTheDocumentQuotesIt(string document, string name) => Assert.Contains(name, NamesNotReal(document));
 
     [Fact]
-    public void AWrongNameIsFoundInATableColumnOfButtonsAndNotInOtherColumns()
+    public void WrongNameFoundOnlyInTheButtonColumn()
     {
         const string Table = "| State | Button | Line |\n|---|---|---|\n| Ready | Pause sharing | Waiting |\n| Stopped | Restart sharing | Start it |\n| Paused | none | Save a support report |\n";
         UiNameScan.Result result = UiNameScan.Scan("fake.md", Table, Fake);
@@ -254,7 +254,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void AWrongNameIsFoundInASketchOfAWindowAndTheHitSaysWhereItIs()
+    public void WrongNameInASketchGivesItsLine()
     {
         const string Sketch = "Text\n\n```\n|  [ Cancel ]  [ Save it ]   |\n|  [on ] Keep logs  [ 10 ] |\n```\n";
         UiNameScan.Hit hit = Assert.Single(UiNameScan.Scan("fake.md", Sketch, Fake).Hits);
@@ -290,7 +290,7 @@ public sealed class PjProseNamesTests
     }
 
     [Fact]
-    public void ADocumentAboutMoreThanThisAppIsReadOnlyWhereItSaysPuddleJumper()
+    public void SharedDocumentIsReadOnlyAboutPuddleJumper()
     {
         const string Page = "Chappa'ai has Settings > Privacy > Keep history and logs. Puddle Jumper has its own, Settings > Keep logs to help fix problems, for its log.";
         Assert.Equal(["Keep logs to help fix problems"], NamesNotReal(Page, shared: true));
@@ -315,14 +315,14 @@ public sealed class PjProseNamesTests
     [InlineData("The buttons are Set up, Cancel and About.", "About")]
     [InlineData("Press **Set up** or **Legal, and what is shared**.", "Legal, and what is shared")]
     [InlineData("Tick **Settings** to turn it on.", "Settings")]
-    public void ARealNameThatIsNotAButtonIsFoundWhereTheDocumentSaysItIsPressed(string document, string name)
+    public void NonButtonSaidToBePressedIsFound(string document, string name)
     {
         Assert.Contains(name, NamesNotAButton(document));
         Assert.DoesNotContain(name, NamesNotReal(document));   // with every name as the set, as before, it passed: this is the precision the second set adds
     }
 
     [Fact]
-    public void ARealNameThatIsNotAButtonIsFoundInATableColumnOfButtonsAndInASketch()
+    public void NonButtonInButtonColumnOrSketchIsFound()
     {
         const string Table = "| State | Button |\n|---|---|\n| Ready | Pause sharing |\n| Stopped | Settings |\n";
         UiNameScan.Hit inTable = Assert.Single(UiNameScan.Scan("fake.md", Table, Fake, false, FakeButtons).Hits);
@@ -338,5 +338,5 @@ public sealed class PjProseNamesTests
     [InlineData("**Legal, and what is shared** shows in the window.")]
     [InlineData("Press **Set up** or **Cancel**; Windows may ask: choose More info, then Run anyway.")]
     [InlineData("Press Enter, or **Keep logs** in Settings.")]
-    public void AHeadingWhereTheDocumentOnlySaysWhereItIsIsLeftAloneAsBefore(string document) => Assert.Empty(NamesNotAButton(document));
+    public void AHeadingThatIsOnlyLocatedIsLeftAlone(string document) => Assert.Empty(NamesNotAButton(document));
 }

@@ -146,7 +146,7 @@ public sealed class AccessibleNamesTests
     private static bool IsText(AutomationPeer peer) => peer.GetAutomationControlType() == AutomationControlType.Text;
 
     [Fact]
-    public void NoNameInAnyWindowEndsInAFullStopAQuestionMarkAnExclamationMarkOrAnEllipsis() => Sta.Run(() =>
+    public void NoAccessibleNameEndsLikeASentence() => Sta.Run(() =>
     {
         List<string> bad = [];
         int seen = 0;

@@ -164,7 +164,7 @@ public sealed partial class WindowLookTests
     }
 
     [Fact]
-    public void NothingInTheseWindowsMovesExceptTheAboutMarkWhichStandsStillWhenAskedTo()
+    public void NoAnimationOutsideTheMarkAndMotionSetting()
     {
         Regex motion = new(@"Storyboard|Animation|BeginAnimation|Transition|RenderTransform", RegexOptions.None, TimeSpan.FromSeconds(5));
         foreach (string file in Sources("*.xaml").Concat(Sources("*.cs")))
@@ -183,7 +183,7 @@ public sealed partial class WindowLookTests
 
     /// <summary>Every scroll area a Puddle Jumper window puts in its content wears the family's scroll style: a thin thumb, no track, no arrows, the inside focus mark (DESIGN_SYSTEM section 7).</summary>
     [Fact]
-    public void EveryScrollAreaInEveryWindowWearsTheFamilysScrollStyle() => Sta.Run(() =>
+    public void EveryScrollAreaWearsTheFamilyStyle() => Sta.Run(() =>
     {
         PjMain main = new();
         main.Apply(Running, DateTimeOffset.Now);
@@ -210,7 +210,7 @@ public sealed partial class WindowLookTests
     private static FrameworkElement Part(PjMain w, string name) => (FrameworkElement)(w.AHero.Template.FindName(name, w.AHero) ?? throw new InvalidOperationException(name + " is not in the hero's template"));
 
     [Fact]
-    public void EachLevelOfTheMainWindowHasAShapeNoOtherHasAndOnlyTheGoodOneHasTheGate() => Sta.Run(() =>
+    public void EachLevelEvenWarningHasItsOwnShapeOnlyGoodHasTheGate() => Sta.Run(() =>
     {
         PjMain w = Shown();
         Looks.ShowOutOfSight(w);
@@ -235,7 +235,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void TheRingLocksInWhenSharingConnectsWhileTheWindowIsOpenAndNotForTheStateItOpensOn() => Sta.Run(() =>
+    public void RingPlaysWhenSharingConnectsNotOnOpen() => Sta.Run(() =>
     {
         // the signature moment (DESIGN_SYSTEM.md section 9.3, sgc-labs/sgc-shared#51): played once when a paused or failed sharing connects, never for a state already reached
         using IDisposable motion = MotionPreference.Force(still: false);   // Windows allows motion, whatever this PC says
@@ -263,7 +263,7 @@ public sealed partial class WindowLookTests
     private static bool Dashed(System.Windows.Shapes.Shape ring) => ring.StrokeDashArray is { Count: > 0 };
 
     [Fact]
-    public void WhenHighContrastIsSwitchedWhileTheWindowIsOpenItsTitleBarAndMarkAreDrawnAgain() => Sta.Run(() =>
+    public void HighContrastSwitchRedrawsTheMark() => Sta.Run(() =>
     {
         PjMain w = new();
         UseHighContrastColours(w);
@@ -278,7 +278,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void InHighContrastTheStateShapeIsWindowsTextColourForEveryLevel() => Sta.Run(() =>
+    public void HighContrastStateShapeIsTextColour() => Sta.Run(() =>
     {
         using (Contrast.Force(true))
         {
@@ -298,7 +298,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void TheMainWindowWatchesForHighContrastOnlyWhileItIsOpen() => Sta.Run(() =>
+    public void ContrastIsWatchedOnlyWhileOpen() => Sta.Run(() =>
     {
         System.Reflection.FieldInfo? f = typeof(SystemParameters).GetField(nameof(SystemParameters.StaticPropertyChanged), System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
         Assert.NotNull(f);
@@ -314,7 +314,7 @@ public sealed partial class WindowLookTests
     // ---- text that is dimmed outside high contrast and never in it ----
 
     [Fact]
-    public void SecondaryTextIsThreeQuartersStrongAndFullStrengthInHighContrastAndFollowsTheSwitch() => Sta.Run(() =>
+    public void SecondaryTextDimsUnlessHighContrast() => Sta.Run(() =>
     {
         TextBlock note = new() { Text = "a note" };
         SecondaryText.SetDim(note, true);
@@ -337,7 +337,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void InHighContrastEveryTextIsWindowsTextColourAndNoneIsDimmed() => Sta.Run(() =>
+    public void HighContrastTextIsWindowsTextAndNotDimmed() => Sta.Run(() =>
     {
         // forced colours: white on black. The strongest pixel of each text must be the text colour itself, secondary text included.
         foreach (bool high in HighOrNot)
@@ -435,7 +435,7 @@ public sealed partial class WindowLookTests
 
     [Theory]
     [MemberData(nameof(Screens))]
-    public void EveryWindowFitsTheScreenAtThatScaleWithItsButtonsInView(string screen, double heightDevicePixels, double scale) => Sta.Run(() =>
+    public void EveryWindowFitsEachScaleWithButtonsInView(string screen, double heightDevicePixels, double scale) => Sta.Run(() =>
     {
         double height = heightDevicePixels / scale;   // what the window may be, in WPF's units
         foreach (Looks.Theme theme in Themes)
@@ -466,7 +466,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void OnTheSmallestScreenTheSettingsScrollAndTheirButtonsStayInViewWhileTheTextCanBeReachedFromTheKeyboard() => Sta.Run(() =>
+    public void SmallScreenSettingsScrollByKeyboardSaveInView() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         Looks.UseFluent(w, Looks.Theme.Light);
@@ -479,7 +479,7 @@ public sealed partial class WindowLookTests
     });
 
     [RealScreenFact]
-    public void AWindowIsNeverTallerThanTheScreensUsableAreaAndNeverShorterThanItsMinimum() => Sta.Run(() =>
+    public void WindowMaxHeightIsWorkAreaButNotBelowMinimum() => Sta.Run(() =>
     {
         Window w = new() { MinHeight = 200 };
         ScrollAccess.FitToScreen(w);
@@ -527,7 +527,7 @@ public sealed partial class WindowLookTests
     }
 
     [Fact]
-    public void SentencesAHalfLongerWrapInsteadOfRunningOffTheSideOrBeingCut() => Sta.Run(() =>
+    public void LongerSentencesWrapInsteadOfRunningOff() => Sta.Run(() =>
     {
         foreach (Looks.Theme theme in Themes)
         {
@@ -553,7 +553,7 @@ public sealed partial class WindowLookTests
     });
 
     [Fact]
-    public void LongerSentencesMakeTheWindowTallerOrScrollNeverCutOffTheButtons() => Sta.Run(() =>
+    public void LongerSentencesGrowOrScrollWithCloseInView() => Sta.Run(() =>
     {
         PjAbout w = About();
         Looks.UseFluent(w, Looks.Theme.Light);

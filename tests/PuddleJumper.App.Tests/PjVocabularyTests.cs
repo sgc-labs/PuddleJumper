@@ -185,7 +185,7 @@ public sealed class PjVocabularyTests
     ];
 
     [Fact]
-    public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIsAndWhereItIsUpdated()
+    public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
         // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program (#102)
         foreach ((string file, string value) in XamlTexts())
@@ -253,7 +253,7 @@ public sealed class PjVocabularyTests
     });
 
     [Fact]
-    public void TheAboutWindowAndTheSetupNoticeSayWhatTheAppIsInTheSameWords()
+    public void AboutAndSetupNoticeDescribeTheAppAlike()
     {
         Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
         Assert.Equal(SharingNotice.What, SetupNotice.What);
@@ -261,7 +261,7 @@ public sealed class PjVocabularyTests
     }
 
     [Fact]
-    public void TheRemovalButtonsAreNamedAsTheAppAndTheInstallerSayThem()
+    public void RemovalButtonsAreNamedAndInOrder()
     {
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         int keep = settings.IndexOf("Content=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);

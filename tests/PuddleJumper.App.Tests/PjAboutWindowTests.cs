@@ -38,7 +38,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void WithTheFilesBesideTheProgramItOpensThemInNotepadElseOnline() => Sta.Run(() =>
+    public void LocalFilesOpenInNotepadElseOnline() => Sta.Run(() =>
     {
         string dir = Path.Combine(Path.GetTempPath(), "pjabout-" + Guid.NewGuid().ToString("N")[..8]);
         _ = Directory.CreateDirectory(dir);
@@ -169,7 +169,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void WithAnimationEffectsOffOrOverRemoteDesktopTheMarkStandsStill() => Sta.Run(() =>
+    public void WithEffectsOffTheMarkStandsStill() => Sta.Run(() =>
     {
         PjAbout w = Moving(() => true);
         w.Show();
@@ -224,7 +224,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void ItStopsListeningForSettingsOnCloseAndNeverBeforeItIsShown() => Sta.Run(() =>
+    public void SettingsAreWatchedOnlyWhileShown() => Sta.Run(() =>
     {
         bool still = false;
         PjAbout w = Moving(() => still);
@@ -290,7 +290,7 @@ public sealed class PjAboutWindowTests
     private static readonly bool[] MovingOrStill = [true, false];
 
     [Fact]
-    public void TheAboutWindowsRingIsOneBlueWhetherTheMarkMovesOrStandsStill() => Sta.Run(() =>
+    public void TheRingIsOneBlueMovingOrStill() => Sta.Run(() =>
     {
         // issue #80: no blue-to-orange gradient on the ring; orange is only the craft's engine glow
         foreach (bool moving in MovingOrStill)
@@ -305,7 +305,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void InHighContrastTheLogoIsTheStillOneColourMarkAndFollowsWindowsFromOneContrastThemeToAnother() => Sta.Run(() =>
+    public void HighContrastLogoFollowsTheThemeColour() => Sta.Run(() =>
     {
         using IDisposable on = Sgc.Shell.Contrast.Force(true);
         PjAbout w = Moving(() => false);   // moving is wanted, and the one-colour mark is still all the same
@@ -324,7 +324,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheLogoIsDrawnAgainWhenHighContrastIsSwitchedWhileTheWindowIsOpen() => Sta.Run(() =>
+    public void LogoIsRedrawnWhenHighContrastSwitches() => Sta.Run(() =>
     {
         using (Sgc.Shell.Contrast.Force(false))
         {
@@ -363,7 +363,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheButtonsAreQuietForTheThreeThingsToOpenSecondaryForTheReportAndMainForClose() => Sta.Run(() =>
+    public void EachButtonHasItsBrandStyle() => Sta.Run(() =>
     {
         PjAbout w = About();
         foreach (System.Windows.Controls.Button quiet in new[] { w.ALicence, w.ASource, w.ANotices }) { Assert.Same(Resolved(w, "Brand.Style.Button.Quiet"), quiet.Style); }
@@ -376,7 +376,7 @@ public sealed class PjAboutWindowTests
     private static PjAbout About() => new(_ => null, Path.GetTempPath(), () => true);
 
     [Fact]
-    public void TheSmallPrintIsBehindAClosedDisclosureThatKeepsEveryFactItHeld() => Sta.Run(() =>
+    public void SmallPrintStartsClosedAndKeepsEveryFact() => Sta.Run(() =>
     {
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
@@ -410,7 +410,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheDisclosureCanBeOpenedFromTheKeyboardAndIsNamedForAScreenReader() => Sta.Run(() =>
+    public void DisclosureWorksByKeyboardAndScreenReader() => Sta.Run(() =>
     {
         PjAbout w = About();
         Looks.ShowOutOfSight(w);
@@ -478,7 +478,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void TheTitleBarIsColouredInTheBrandsSurfaceWithItsTextHiddenAndTheWindowKeepsItsTitleForTheTaskbarAndScreenReaders() => Sta.Run(() =>
+    public void TitleBarIsBrandColouredAndTitleIsKept() => Sta.Run(() =>
     {
         List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
         using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);   // takes any Windows as one that can colour a title bar, and tells what is set
@@ -497,7 +497,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void WhenHighContrastIsSwitchedWhileAboutIsOpenItsTitleBarGoesBackToWindowsOwnColoursAndComesBack() => Sta.Run(() =>
+    public void HighContrastTogglesTitleBarToWindowsColoursAndBack() => Sta.Run(() =>
     {
         List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];
         using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch(set);
@@ -520,7 +520,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void OnWindowsThatCannotColourATitleBarTheBannerStillSaysTheNameOnce() => Sta.Run(() =>
+    public void OnOlderWindowsTheBannerShowsTheName() => Sta.Run(() =>
     {
         using IDisposable older = Sgc.Shell.Design.BrandTitleBar.PretendOlderWindows();   // Windows 10: above a band the title bar draws no title and no icon on every Windows (DESIGN_SYSTEM.md section 5), so the band says the name once
         PjAbout w = About();
@@ -533,7 +533,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void WhereWindowsColoursTheTitleBarTheBannerKeepsItsName() => Sta.Run(() =>
+    public void WithAColouredTitleBarTheBannerShowsTheName() => Sta.Run(() =>
     {
         using IDisposable watch = Sgc.Shell.Design.BrandTitleBar.Watch([]);   // any Windows as one that can
         PjAbout w = About();
@@ -544,7 +544,7 @@ public sealed class PjAboutWindowTests
     });
 
     [Fact]
-    public void WhereWindowsCanColourATitleBarItTookEveryColourAboutAskedFor() => Sta.Run(() =>
+    public void WindowsAcceptsEveryTitleBarColour() => Sta.Run(() =>
     {
         if (Environment.OSVersion.Version.Build < 22000) { return; }   // Windows 10: there is no title bar colour to set, and Windows answers that it does not know the attribute
         List<(IntPtr Window, int Attribute, int Value, int Result)> set = [];

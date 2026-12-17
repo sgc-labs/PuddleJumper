@@ -14,7 +14,7 @@ public sealed partial class SettingsWindowTests
     // ---- facts a person needs are in the help text of what the keyboard reaches, and said when they appear
 
     [Fact]
-    public void ThatTheSpeedLimitIsAGuideIsInTheHelpTextOfItsSwitchAndItsBoxAndIsSaidWhenItAppears() => Sta.Run(() =>
+    public void SpeedGuideIsInHelpTextAndSaidWhenShown() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), null, speed: 0);
         foreach (UIElement control in new UIElement[] { w.ALimitSpeed, w.ASpeed })
@@ -37,7 +37,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ThatTheSpeedCouldNotBeReadIsInTheHelpTextOfTheSwitchThatIsGreyedOutBecauseOfIt() => Sta.Run(() =>
+    public void UnreadSpeedIsInHelpOfTheGreyedSwitch() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), null, speed: null);
         Assert.Contains(SettingsWindow.SpeedUnknownText, HelpOf(w.ALimitSpeed), StringComparison.Ordinal);
@@ -54,7 +54,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(GeoIpState.NotThere, false)]
     [InlineData(GeoIpState.Unreadable, true)]
     [InlineData(GeoIpState.Old, false)]
-    public void WhyCountsAreOffOrOldIsInTheHelpTextOfTheGlyphInTheRowAndIsSaidWhenItAppears(GeoIpState state, bool fixable) => Sta.Run(() =>
+    public void WhyCountsAreOffOrOldIsInGlyphHelpAndSaid(GeoIpState state, bool fixable) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         // the first look, as the window opens, is read with the window and not announced (issue sgc-labs/Chappaai#245, held in SettingsWindowTests); a reason that appears after a later look is said as it appears
@@ -106,7 +106,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(false, 128, true)]    // the call failed: not sure is not "no battery"
     [InlineData(false, 0, true)]
     [InlineData(false, 255, true)]
-    public void TheChoiceIsHiddenOnlyWhenWindowsClearlySaysThereIsNoBattery(bool callWorked, int flag, bool shown) =>
+    public void BatteryChoiceHiddenOnlyOnClearNoBattery(bool callWorked, int flag, bool shown) =>
         Assert.Equal(shown, BatteryPresence.IsShown(callWorked, (byte)flag));
 
     /// <summary>What Windows' answer comes to, through the reading itself (not only the rule): no battery hides the choice, everything else and every failure shows it.</summary>
@@ -120,7 +120,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(shown, BatteryPresence.Read(() => (worked, (byte)flag)));
 
     [Fact]
-    public void ACallThatThrowsCountsAsCouldNotSaySoTheChoiceIsShown()
+    public void AThrowingCallShowsTheBatteryChoice()
     {
         foreach (Exception e in new Exception[] { new System.ComponentModel.Win32Exception(5), new DllNotFoundException(), new EntryPointNotFoundException(), new System.Runtime.InteropServices.MarshalDirectiveException() })
         {
@@ -152,7 +152,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithABatteryTheSwitchIsThereAndOnAPcWithNoneItAndItsDividerAreGoneAndNothingIsWordedForIt() => Sta.Run(() =>
+    public void PauseAndDividerShowOnlyWithBatteryAndKeepSavedValue() => Sta.Run(() =>
     {
         using (BatteryPresence.Force(true))
         {
@@ -179,7 +179,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void SavingOtherSettingsWithTheSwitchHiddenNeverChangesWhetherItPausesOnBattery(bool saved) => Sta.Run(() =>
+    public void SavingWithSwitchHiddenLeavesPauseAlone(bool saved) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable none = BatteryPresence.Force(false);
@@ -197,7 +197,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithTheSwitchHiddenAndNothingElseChangedSaveHasNothingToSend() => Sta.Run(() =>
+    public void HiddenSwitchAloneGivesSaveNothingToSend() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable none = BatteryPresence.Force(false);

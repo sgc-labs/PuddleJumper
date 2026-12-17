@@ -96,7 +96,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public void AProgramListeningBesideTheProxyOnAnotherAddressIsNoReasonToDoubtIt()
+    public void ListenersOnOtherAddressesAreNoProblem()
     {
         // Windows gives a connection to 127.0.0.1 to the listener on exactly that address before one on every address, and another account cannot take the
         // exact address the proxy holds: these programs never get the app's connections, so they must not stop it believing the proxy.
@@ -217,7 +217,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task ASetupWaitBelievesTheStatusPageOnlyFromTheServicesOwnProcess()
+    public async Task SetupWaitAcceptsOwnPageButFlagsAForeignOne()
     {
         using Page page = new();
         FakePc own = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId };
@@ -227,7 +227,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task ASetupWaitSeesAPausedServiceAnswerButNotAStoppedOne()
+    public async Task SetupWaitAcceptsPausedButNotStopped()
     {
         using Page page = new();
         FakePc paused = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId };   // sharing is paused: the process still runs and its page still answers
@@ -239,7 +239,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task TheStatusReaderBelievesAPageOnlyFromTheServicesOwnProcess()
+    public async Task StatusReaderIgnoresAPageFromAnotherProcess()
     {
         using Page page = new();
         ProxyStatusReader reader = new();
@@ -263,7 +263,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task ASettingsChangeAsksTheStatusPageAboutTheServicesOwnProcessOnly()
+    public async Task SettingsChangeAsksOnlyAboutTheServicePid()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 7654, Source = EventSourceKind.Own, Answer = string.Empty };
         string root = @"C:\ProgramData\SGC Labs\Snowflake";

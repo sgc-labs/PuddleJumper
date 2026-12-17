@@ -53,7 +53,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task AFileThatIsNotThePinnedOneIsRefusedWhetherOrNotItIsAGoodList()
+    public async Task AFileOtherThanThePinnedOneIsRefused()
     {
         GeoIpFiles pinned = GeoIpTestLists.Pair(Made);
         GeoIpFiles other = GeoIpTestLists.Pair(Made, country: "NZ");   // a perfectly good pair, but not the one this version was built with
@@ -65,7 +65,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task ABuildThatCarriesNoListsGivesNoneAndOneThatCarriesOnlyOneIsAnError()
+    public async Task NoListsGiveNoneButOnlyOneIsAnError()
     {
         GeoIpFiles pair = GeoIpTestLists.Pair(Made);
         Assert.Null(await new PinnedGeoIpSource(new Disk(), App + @"\geoip", App + @"\geoip6", PinOf(pair)).FetchAsync(CancellationToken.None));
@@ -74,7 +74,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task AFileOthersCouldChangeIsNeverUsedEvenWhenItWouldHaveMatched()
+    public async Task APinnedFileOthersCouldChangeIsRefused()
     {
         GeoIpFiles pair = GeoIpTestLists.Pair(Made);
         Disk disk = new() { Files = { [App + @"\geoip"] = pair.V4, [App + @"\geoip6"] = pair.V6 }, Unsafe = { App + @"\geoip6" } };
@@ -95,7 +95,7 @@ public sealed class GeoIpSourcesTests
     private static TorService Tor(string exe = @"C:\Tor\tor\tor.exe", string torrc = @"C:\Tor\data\torrc", string? text = "") => new("TorRelay", torrc, text, exe);
 
     [Fact]
-    public void WithNoTorrcLineTheListsAreLookedForBesideTorAndInItsDataFolders()
+    public void WithoutATorrcLineTorsOwnFoldersAreSearched()
     {
         Assert.Equal([@"C:\Tor\tor\geoip", @"C:\Tor\tor\data\geoip", @"C:\Tor\data\geoip"], RelayGeoIpSource.Candidates(Tor(text: "SocksPort 0\n"), "geoip", "GeoIPFile"));
         Assert.Equal([@"C:\Tor\tor\geoip6", @"C:\Tor\tor\data\geoip6", @"C:\Tor\data\geoip6"], RelayGeoIpSource.Candidates(Tor(text: null), "geoip6", "GeoIPv6File"));
@@ -118,7 +118,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public void ATorrcLineForTheOtherListOrOneThatIsCommentedOutOrEmptyNamesNothing()
+    public void UnrelatedOrCommentedTorrcLinesNameNothing()
     {
         string[] unnamed = RelayGeoIpSource.Candidates(Tor(text: "GeoIPv6File D:\\Lists\\geoip6\n# GeoIPFile D:\\x\\geoip\nGeoIPFileX D:\\y\n"), "geoip", "GeoIPFile").ToArray();
         Assert.Equal(3, unnamed.Length);
@@ -126,7 +126,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public void ATorrcThatCannotBeReadOrIsNotFullyNamedFallsBackToBesideTor()
+    public void AnUnusableTorrcFallsBackToBesideTor()
     {
         Assert.Equal(3, RelayGeoIpSource.Candidates(Tor(text: null), "geoip", "GeoIPFile").Count);
         Assert.Equal(3, RelayGeoIpSource.Candidates(Tor(torrc: string.Empty, text: "GeoIPFile D:\\Lists\\geoip"), "geoip", "GeoIPFile").Count);
@@ -143,7 +143,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task ARelaysListsBesideItsProgramAreUsedWhenBothAreGoodLists()
+    public async Task ARelaysGoodListsBesideItsProgramAreUsed()
     {
         GeoIpFiles pair = GeoIpTestLists.Pair(Made);
         Disk disk = new() { Files = { [@"C:\Tor\tor\geoip"] = pair.V4, [@"C:\Tor\tor\geoip6"] = pair.V6 } };
@@ -155,7 +155,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task TheListsAFileOfARelayNamesAreUsedNotTheOnesBesideItsProgram()
+    public async Task ListsNamedInTheTorrcWinOverOnesBesideTor()
     {
         GeoIpFiles named = GeoIpTestLists.Pair(Made, country: "NZ");
         GeoIpFiles beside = GeoIpTestLists.Pair(Made, country: "AU");
@@ -184,7 +184,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task AListOthersCouldChangeIsPassedOverForTheNextPlaceAndNeverUsed()
+    public async Task ListsOthersCouldChangeGiveWayToTheNextPlaceOrNone()
     {
         GeoIpFiles pair = GeoIpTestLists.Pair(Made);
         GeoIpFiles bad = GeoIpTestLists.Pair(Made, country: "NZ");
@@ -202,7 +202,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task ARelaysNamedListThatIsNotThereIsNotReplacedByOneBesideItsProgram()
+    public async Task AMissingNamedListIsNotReplacedByBesideTor()
     {
         GeoIpFiles pair = GeoIpTestLists.Pair(Made);
         Disk disk = new() { Files = { [@"C:\Tor\tor\geoip"] = pair.V4, [@"C:\Tor\tor\geoip6"] = pair.V6 } };
@@ -224,7 +224,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task TheFirstSourceWithListsTheProxyCanReadWinsAndTheRestAreNotAsked()
+    public async Task TheFirstSourceWithListsWinsAndTheRestAreNotAsked()
     {
         GeoIpFiles one = GeoIpTestLists.Pair(Made, country: "NZ"), two = GeoIpTestLists.Pair(Made);
         Fixed a = new(one), b = new(two);
@@ -233,7 +233,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task ASourceWithNothingOrWithSomethingNotRightIsPassedOverForTheNext()
+    public async Task AnEmptyOrFailingSourceIsSkipped()
     {
         GeoIpFiles good = GeoIpTestLists.Pair(Made);
         GeoIpFiles unreadable = new(Encoding.ASCII.GetBytes("junk"), good.V6, GeoIpFiles.FromRelay);
@@ -246,7 +246,7 @@ public sealed class GeoIpSourcesTests
     }
 
     [Fact]
-    public async Task WhenThisPcsServicesCannotAllBeReadTheListsThatComeWithTheAppAreUsed()
+    public async Task UnreadableServicesFallBackToTheAppsLists()
     {
         GeoIpFiles pinned = GeoIpTestLists.Pair(Made);
         FakePc pc = new() { InventoryThrows = new UnauthorizedAccessException("services") };

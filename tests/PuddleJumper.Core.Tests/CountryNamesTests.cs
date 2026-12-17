@@ -27,7 +27,7 @@ public sealed class CountryNamesTests
     }
 
     [Fact]
-    public void ACountryIsUpperCasedAndTheSameCountryInTwoCasesIsAddedUp()
+    public void CodesAreUpperCasedAndAddedUp()
     {
         IReadOnlyList<CountryCount> c = Read("tor_snowflake_proxy_connections_total{country=\"ir\"} 2", "tor_snowflake_proxy_connections_total{country=\"IR\"} 5");
         Assert.Equal([new CountryCount("IR", 7)], c);
@@ -56,7 +56,7 @@ public sealed class CountryNamesTests
     }
 
     [Fact]
-    public void APageWithMoreCountriesThanThereAreCodesKeepsOnlyTheFirstOnesAndStillReads()
+    public void TooManyCountriesAreCapped()
     {
         string[] lines = [.. Enumerable.Range(0, 400).Select(i => $"tor_snowflake_proxy_connections_total{{country=\"{(char)('A' + (i / 26 % 26))}{(char)('A' + (i % 26))}\"}} 1")];
         IReadOnlyList<CountryCount> c = Read(lines);
@@ -81,7 +81,7 @@ public sealed class CountryNamesTests
         Assert.Equal("Since sharing last started, connections have come from 1 country: Iran.", CountryNames.Sentence([C("IR", 12)]));
 
     [Fact]
-    public void TwoOrThreeCountriesAreAllNamedBiggestFirstWithAnAnd()
+    public void TwoOrThreeAreNamedBiggestFirstWithAnAnd()
     {
         Assert.Equal("Since sharing last started, connections have come from 2 countries: Russia and Iran.", CountryNames.Sentence([C("IR", 4), C("RU", 9)]));
         Assert.Equal("Since sharing last started, connections have come from 3 countries: China, Iran and the United States.", CountryNames.Sentence([C("US", 1), C("IR", 4), C("CN", 9)]));
@@ -96,18 +96,18 @@ public sealed class CountryNamesTests
     }
 
     [Fact]
-    public void EqualCountsAreOrderedByNameSoTheSentenceDoesNotShuffle() =>
+    public void TiedCountsAreOrderedByNameForAStableSentence() =>
         Assert.Equal("Since sharing last started, connections have come from 5 countries, most from China, Egypt and Iran.", CountryNames.Sentence([C("IR", 2), C("EG", 2), C("CN", 2), C("RU", 1), C("TM", 1)]));
 
     [Fact]
-    public void ConnectionsOfUnknownCountryAreSaidAndNeverHiddenOrCountedAsACountry()
+    public void UnknownPlacesAreSaidButNotCounted()
     {
         Assert.Equal("Since sharing last started, connections have come from 1 country: Iran. Some came from places that are not known.", CountryNames.Sentence([C("IR", 3), C("??", 90)]));
         Assert.Equal("Since sharing last started, connections have come in, but where they came from is not known.", CountryNames.Sentence([C("??", 90)]));
     }
 
     [Fact]
-    public void AnUnknownCountryIsNeverPutInTheTopThreeEvenWhenItHasTheMost()
+    public void UnknownIsNeverInTheTopThree()
     {
         string s = CountryNames.Sentence([C("??", 500), C("IR", 3), C("RU", 2), C("CN", 1), C("EG", 1)]);
         Assert.Contains("4 countries, most from Iran, Russia and China", s, StringComparison.Ordinal);
@@ -115,7 +115,7 @@ public sealed class CountryNamesTests
     }
 
     [Fact]
-    public void ACodeWithNoNameIsShownAsItsTwoLettersAndTheUnknownCodeHasPlainWords()
+    public void NameGivesCountryOrLettersOrPlainWordsForUnknown()
     {
         Assert.Equal("ZZ", CountryNames.Name("ZZ"));
         Assert.Equal("Iran", CountryNames.Name("IR"));
@@ -138,7 +138,7 @@ public sealed class CountryNamesTests
     // ---- the names ----
 
     [Fact]
-    public void EveryCodeTheShippedListsUseHasANameExceptTheFewShownAsLetters()
+    public void EveryShippedGeoipCodeHasAName()
     {
         HashSet<string> shownAsLetters = ["??", "ZZ", "NT", "AB", "OS", "SU"];   // codes that are not countries today or are disputed: the letters are shown, not a guess at a name
         HashSet<string> used = [];

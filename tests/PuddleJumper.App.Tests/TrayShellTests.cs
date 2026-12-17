@@ -20,7 +20,7 @@ namespace PuddleJumper.App.Tests;
 public sealed class TrayShellTests
 {
     [Fact]
-    public void TheRealMenuHasAnEntryForEachChoiceAndRunsTheCommandOnAClick() => Sta.Run(() =>
+    public void MenuListsEachChoiceInOrderAndRunsItOnAClick() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();   // never shown: no icon is put in the real tray
         List<TrayCommand> chosen = [];
@@ -34,7 +34,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void AnIconSetBeforeIsStillUsableAfterAnotherAndCanBeSetAgain() => Sta.Run(() =>
+    public void ReplacedIconsStayUsableAndCanBeSetAgain() => Sta.Run(() =>
     {
         // The tray library disposes the icon it held when given another, and the tray keeps one icon per state and sets them again (#101): handed its own, a state shown
         // before came back as a disposed icon, the set failed, and the icon and the menu stayed as they were.
@@ -50,7 +50,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void TheTooltipIsHeldUntilTheIconIsInTheTrayNotGivenToItWhenItIsAdded() => Sta.Run(() =>
+    public void TheTooltipWaitsUntilTheIconIsAdded() => Sta.Run(() =>
     {
         // Windows says a tray button as the tooltip it was ADDED with plus the current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"). So the
         // icon is added with none, and gets its words straight after: the name is then the current tooltip alone. (Seen in Windows' accessibility tree with a bare icon:
@@ -62,7 +62,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void ShowAddsTheIconWithNoTooltipThenGivesItTheLatestHeldWordsAndLaterOnesAtOnce() => Sta.Run(() =>
+    public void ShowAddsTheIconThenGivesItTheLatestTooltip() => Sta.Run(() =>
     {
         // Without this, an icon added and never given its words would have no tooltip, so no name for a screen reader, with every other test still passing.
         using ShellTrayIcon icon = new();
@@ -102,7 +102,7 @@ public sealed class TrayShellTests
         icon.Menu!.Items.OfType<MenuItem>().Single(i => i.Tag is TrayCommand c && c == command);
 
     [Fact]
-    public void TheSameEntriesLeaveTheMenuWhereItIsButChangedOnesReplaceIt() => Sta.Run(() =>
+    public void SameEntriesKeepTheMenuButNewOnesReplaceIt() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
         List<TrayCommand> chosen = [];
@@ -121,7 +121,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void EachEntryTellsAScreenReaderWhatItDoesAndTheMenuHasAName() => Sta.Run(() =>
+    public void EveryEntryAndTheMenuHaveScreenReaderText() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
         TrayCommand[] all = [TrayCommand.Open, TrayCommand.Start, TrayCommand.Pause, TrayCommand.Continue, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit];
@@ -137,7 +137,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void AMenuThatIsOpenIsNotSwappedWhenTheEntriesChangeAndTheNewestEntriesAreInWhenItCloses() => Sta.Run(() =>
+    public void AnOpenMenuGetsTheNewEntriesWhenItCloses() => Sta.Run(() =>
     {
         // The first reading comes a moment after the app starts and changes "checking"'s entries to the state's: a swap while the person has the menu open took it from under them (sgc-labs/Chappaai#312).
         using ShellTrayIcon icon = new();
@@ -172,7 +172,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void IfAnOpenMenusClosingWasNeverToldTheNextRightClickPutsTheNewestEntriesInBeforeItOpens() => Sta.Run(() =>
+    public void ARightClickRefreshesAStuckOpenMenu() => Sta.Run(() =>
     {
         // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good (sgc-labs/Chappaai#312)
         using ShellTrayIcon icon = new();
@@ -197,7 +197,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void PressingTheIconAndPressingItsNotificationBothOpenTheWindow() => Sta.Run(() =>
+    public void ClickingTheIconOrItsNotificationRaisesClicked() => Sta.Run(() =>
     {
         using ShellTrayIcon icon = new();
         int clicks = 0;
@@ -251,7 +251,7 @@ public sealed class TrayShellTests
     });
 
     [Fact]
-    public void MotionPreferenceAnswersAndNamesTheSettingsItFollows() => Sta.Run(() =>
+    public void MotionPreferenceKnowsWhichSettingsAreMotion() => Sta.Run(() =>
     {
         _ = MotionPreference.PrefersStill();
         Assert.True(MotionPreference.IsMotionSetting(new PropertyChangedEventArgs(nameof(SystemParameters.ClientAreaAnimation))));

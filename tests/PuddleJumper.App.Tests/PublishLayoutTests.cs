@@ -157,7 +157,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     // ---- what is in the folder ----
 
     [Fact]
-    public void TheInstallFolderHoldsTheAppItsHelperTheProxyProgramAndEveryLicence()
+    public void InstallFolderHasProgramsProxyAndLicences()
     {
         string layout = fixture.Shipped;
         foreach (string file in new[] { App, Helper, HelperProgram, "LICENSE", "THIRD-PARTY-NOTICES.md", "THIRD-PARTY-NOTICES-dotnet.txt", @"snowflake\sgc-snowflake.exe", @"snowflake\THIRD-PARTY-NOTICES.txt", @"snowflake\LICENSE-snowflake.txt" })
@@ -190,7 +190,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void EveryFileIsOneAProgramsDependencyListNamesOrAProgramOrLicenceOfOurs()
+    public void EachFileIsInADepsListOrIsAProgramOrLicenceOfOurs()
     {
         // one shared copy of .NET (#130): the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file
         // no dependency list names is never loaded by .NET, so it would only be code or data no one asked for in a folder an administrator's program runs from.
@@ -244,7 +244,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     /// System.CodeDom, runs from the folder: its CodeDom types resolve, and a query of Windows gives one answer.
     /// </summary>
     [Fact]
-    public void EveryLibraryTheHelperReachesLoadsFromTheFolderAndSystemManagementRunsThere()
+    public void AllHelperLibrariesLoadFromTheFolderAndManagementRuns()
     {
         string layout = fixture.Shipped;
         FolderOnly context = new(layout);
@@ -307,7 +307,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     // ---- where the app and the helper look ----
 
     [Fact]
-    public void TheAppStartsTheHelperByTheNameTheLayoutHasItUnderAndFindsTheProxyProgramBesideIt()
+    public void AppFindsTheHelperAndTheProxyBesideIt()
     {
         string layout = fixture.Shipped;
         string[] names = [.. Directory.EnumerateFiles(Repo.File("src/PuddleJumper.App"), "*.cs").SelectMany(f => HelperName().Matches(File.ReadAllText(f)).Select(m => m.Value))];
@@ -322,7 +322,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void ABuildFolderOrAFolderInAUsersProfileIsNotSomewhereTheHelperWillRun()
+    public void HelperWillNotRunFromAUserFolder()
     {
         // what stops a dev build, a downloaded zip and a per-user install from ever running the helper as administrator: this folder, a user's,
         // is not one only administrators can change
@@ -332,7 +332,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     // ---- the helper carries its own .NET (sgc-labs/Chappaai#179) ----
 
     [Fact]
-    public async Task TheHelperRunsWithNoDotNetOnThePathAndAMadeUpDotNetRootAndHook()
+    public async Task HelperRunsWithNoDotNetOnPathAndAFakeRootAndHook()
     {
         string extract = Path.Combine(fixture.Scratch, "extract");
         Directory.CreateDirectory(extract);
@@ -368,7 +368,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Theory]
     [InlineData("PuddleJumper.App.runtimeconfig.json")]
     [InlineData("PuddleJumper.Elevated.runtimeconfig.json")]
-    public void BothProgramsCarryDotNetInTheirFolderAndLookForNoOther(string settings)
+    public void BothProgramsUseOnlyTheirOwnDotNet(string settings)
     {
         string layout = fixture.Shipped;
         // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet);
@@ -405,7 +405,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Theory]
     [InlineData("src/PuddleJumper.App/PuddleJumper.App.csproj")]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj")]
-    public void AReleasePublishIsSelfContainedSharesOneRuntimeAndIsNotTrimmed(string project)
+    public void ReleasePublishIsSelfContainedAndUntrimmed(string project)
     {
         Dictionary<string, string> p = Dotnet.Evaluate(project, releasePublish: true,
             "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "SgcSharedRuntimeLayout", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch");
@@ -472,7 +472,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     // ---- nothing in it names the folder it was built in ----
 
     [Fact]
-    public void NothingPublishedNamesAUserFolderOrTheFolderItWasBuiltIn()
+    public void PublishNamesNoUserOrBuildFolder()
     {
         string layout = fixture.Shipped;
         // every file is loose and uncompressed, so the code can be searched: prove the search sees it before trusting that it found nothing
@@ -499,7 +499,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     // ---- what stops a publish ----
 
     [Fact]
-    public void ALauncherThatIsMissingOrNotTheApprovedOneStopsThePublish()
+    public void MissingOrWrongLauncherStopsThePublish()
     {
         string folder = Path.Combine(fixture.Scratch, "wrong-launcher");
         Directory.CreateDirectory(folder);
@@ -553,7 +553,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [InlineData("--depsfile", "other.deps.json")]
     [InlineData("--runtimeconfig", "other.runtimeconfig.json")]
     [InlineData("--additionalprobingpath", "")]
-    public void TheLauncherStartsNoHelperOnALineThatGivesTheDotNetHostOptions(string option, string file)
+    public void LauncherRefusesDotNetHostOptions(string option, string file)
     {
         if (!fixture.Inputs.RealLauncher) { return; }   // the stand-in launcher is not the one under test
         // the .NET host takes these from the front of the helper's command line, before any of the helper's code runs (#130): from a folder the
@@ -581,7 +581,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void TheLauncherStartsTheRealHelperWithoutTheEnvironmentItWasStartedWith()
+    public void LauncherDropsItsEnvironmentForTheHelper()
     {
         if (!fixture.Inputs.RealLauncher) { return; }   // not built here (its own workflow builds it and runs its tests): the publish was given a stand-in
         // the .NET host of the helper alone writes the trace its environment names; started by the launcher it is told nothing of it
@@ -624,7 +624,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void AProxyProgramThatIsNotTheApprovedOneStopsThePublish()
+    public void WrongProxyProgramStopsThePublish()
     {
         string folder = Path.Combine(fixture.Scratch, "wrong-program");
         Directory.CreateDirectory(folder);
@@ -653,7 +653,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void NoProxyProgramStopsAPublishUnlessItIsAskedToLeaveItOut()
+    public void MissingProxyStopsPublishUnlessLeftOut()
     {
         string missing = Path.Combine(fixture.Scratch, "missing", "sgc-snowflake.exe");
         (DotnetResult stopped, _) = fixture.PublishExpectingFailure("missing-out", $"-p:PjSnowflakeExe={missing}");
@@ -671,7 +671,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void CountryListsAreShippedOnlyAsAnApprovedPairAndNamedBySha256()
+    public void CountryListsShipOnlyAsAPairApprovedBySha256()
     {
         string lists = Path.Combine(fixture.Scratch, "lists");
         Directory.CreateDirectory(lists);
@@ -707,7 +707,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     [Fact]
-    public void TheCountryListsAreInTheRepositoryExactlyWhenTheCodePinsThem()
+    public void CountryListsInTheRepoMatchTheCodesPin()
     {
         GeoIpPin? pin = SnowflakeOperations.BundledGeoIpPin;
         string sumsFile = Repo.File("assets/geoip/SHA256SUMS");

@@ -43,7 +43,7 @@ public sealed class MainWindowPastMonthsTests
     });
 
     [Fact]
-    public void EachMonthIsALineNewestFirstAndItIsClosedUntilOpened() => Sta.Run(() =>
+    public void MonthsNewestFirstClosedAndClearedWithNoReading() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Reading(November, October), DateTimeOffset.Now);
@@ -77,7 +77,7 @@ public sealed class MainWindowPastMonthsTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void CopyPutsTheLinesOnTheClipboardAndSaysWhetherItWorked(bool works) => Sta.Run(() =>
+    public void CopyPutsMonthsOnClipboardAndShowsAndSaysIfItWorked(bool works) => Sta.Run(() =>
     {
         List<string> copied = [];
         PjMain w = new() { CopyToClipboard = text => { copied.Add(text); return works; } };

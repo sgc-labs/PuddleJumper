@@ -255,12 +255,12 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
 
     [Theory]
     [MemberData(nameof(Sizes))]
-    public void AtItsSmallestWithNoUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: false));
+    public void SmallestWindowWithoutUpdateCardStaysWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: false));
 
     /// <summary>With the update card (PuddleJumper#21): the card is in the part that scrolls, under the headline, so it takes no room from it and is scrolled to with the rest.</summary>
     [Theory]
     [MemberData(nameof(Sizes))]
-    public void AtItsSmallestWithTheUpdateCardTheWindowKeepsItsBandHeadlineTilesAndButtonsWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
+    public void SmallestWindowWithUpdateCardStaysWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
 
     /// <summary>At ordinary text the band is one row even at the window's smallest width: the name, then the two links beside it. At bigger text it may wrap (above).</summary>
     [Theory]
@@ -284,7 +284,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     });
 
     [Fact]
-    public void ThePicturesAtItsSmallestAt225PercentAndAt100PercentInTheThreeSetsAreDrawn() => Sta.Run(() =>
+    public void SmallestWindowDrawnAt225And100InThreeThemes() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for (#121)

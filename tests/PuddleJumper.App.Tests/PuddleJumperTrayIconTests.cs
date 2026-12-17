@@ -82,7 +82,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(20, true)]
     [InlineData(24, true)]
     [InlineData(32, true)]
-    public void EveryPixelOfTheMarkIsExactlyThePixelMapsNoSoftEdgeAndNoBlur(int size, bool light) => Sta.Run(() =>
+    public void TheMarkIsThePixelMapWithNoBlur(int size, bool light) => Sta.Run(() =>
     {
         // The mark is the hand-drawn pixel map, pixel for pixel (doubled for 32): each pixel is the palette's colour or nothing, never
         // a mix, which is what Windows shrinking a 32 pixel picture to 16 would make of it.
@@ -133,7 +133,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(SummaryLevel.Paused)]
     [InlineData(SummaryLevel.Warning)]
     [InlineData(SummaryLevel.Problem)]
-    public void TheBadgeIsTheLevelsColourAtTheBottomRightAtEverySize(SummaryLevel level) => Sta.Run(() =>
+    public void TheBadgeShowsTheLevelsColourAtEverySize(SummaryLevel level) => Sta.Run(() =>
     {
         foreach (int size in Sizes)
         {
@@ -155,7 +155,7 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
-    public void ThePausedRingReadsAsASolidDarkLineOnTheWhiteDiscAtEverySize() => Sta.Run(() =>
+    public void ThePausedRingIsDarkEnoughOnTheWhiteDisc() => Sta.Run(() =>
     {
         // #103: a thin #8A8A8A ring (3.4 to 1 on white, lightened further by smoothing) was a faint blur on a light taskbar, where the disc does not stand out
         Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 5.5, "the ring's colour is over 5.5 to 1 on the disc");   // the family's Paused colour, #5B6675 (sgc-labs/sgc-shared#49), is 5.8 to 1 on white
@@ -194,7 +194,7 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
-    public void ALightTaskbarGetsADarkCraftAndADarkTaskbarALightOne() => Sta.Run(() =>
+    public void TheCraftIsDarkOnALightTaskbarAndLightOnDark() => Sta.Run(() =>
     {
         // the craft's body: the top right of the 16 map is W (light) or D (dark)
         TrayPixelMap map = PjTray.Marks.Dark.MapFor(16);
@@ -209,7 +209,7 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
-    public void InHighContrastTheMarkAndTheBadgeAreTheSystemColoursAndNothingElse() => Sta.Run(() =>
+    public void HighContrastUsesOnlyTheSystemColours() => Sta.Run(() =>
     {
         foreach (SummaryLevel level in Enum.GetValues<SummaryLevel>())
         {
@@ -223,7 +223,7 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
-    public void EveryLevelHasItsOwnShapeAtEverySizeTooSoItNeedsNoColour() => Sta.Run(() =>
+    public void EveryLevelHasItsOwnShapeAtEverySizeAndContrast() => Sta.Run(() =>
     {
         foreach (int size in Sizes)
         {
@@ -255,7 +255,7 @@ public sealed class PuddleJumperTrayIconTests
     });
 
     [Fact]
-    public void ThePixelMapsAreTheOnesInTheLogoFolderAndEveryCharacterHasAColour()
+    public void ThePixelMapsMatchTheLogoFolder()
     {
         // what the program carries is what is in the logo folder, which tray-spec.md's maps are copied from
         (string Prefix, TrayMarkLook Look)[] looks = [("map-", PjTray.Marks.Dark), ("map-", PjTray.Marks.Light), ("map-mono-", PjTray.Marks.HighContrast)];
@@ -299,7 +299,7 @@ public sealed class PuddleJumperTrayIconTests
     [Theory]
     [InlineData(32)]
     [InlineData(48)]
-    public void AtAWholeMultipleOfAMapEveryPixelIsStillAPaletteColour(int size) => Sta.Run(() =>
+    public void DoubledAndTripledMapsStayPaletteColours(int size) => Sta.Run(() =>
     {
         // 32 and 48 (200%, 300%): each map pixel becomes a hard square, with no blur
         TrayMarkLook look = PjTray.Marks.Dark;
@@ -671,7 +671,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData("map-mono-16")]
     [InlineData("map-mono-20")]
     [InlineData("map-mono-24")]
-    public void TheSmallMapsAreTheRedrawnOnesRowForRowInTheFolderAndInTheProgram(string name)
+    public void SmallMapsInFolderAndProgramMatchTheRedrawnRows(string name)
     {
         string[] want = RedrawnMaps[name];
         string[] inFolder = [.. File.ReadAllText(Repo.File($"assets/logo-pj/src/{name}.txt")).Split('\n')
@@ -723,7 +723,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(16, 2)]   // at 16 the smaller ring sits close behind the slimmer ship (#80)
     [InlineData(20, 3)]
     [InlineData(24, 3)]
-    public void TheSmallCraftIsABluntWideShipThatCannotBeAnArrowAndTheRingIsOnePiece(int size, int minimumGap)
+    public void TheSmallCraftIsBluntAndTheRingIsOnePiece(int size, int minimumGap)
     {
         foreach (string name in new[] { $"map-{size}", $"map-{size}-light" })
         {

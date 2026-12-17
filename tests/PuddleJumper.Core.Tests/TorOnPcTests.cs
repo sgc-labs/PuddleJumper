@@ -29,7 +29,7 @@ public sealed class TorOnPcTests
     public void ATorrcThatCannotBeReadMayBeABridge() => Assert.Equal("unknown", TorOnPc.BridgeKind(null));
 
     [Fact]
-    public void ASentenceIsGivenOnlyWhenATorServiceIsOrMayBeABridge()
+    public void OnlyABridgeOrUnreadTorGetsAWarning()
     {
         Assert.Null(TorOnPc.Warning([new("Quiet", "a", "ORPort 9001")]));
         Assert.Null(TorOnPc.Warning([]));
@@ -43,7 +43,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void TheWarningSaysIsSetUpForAServiceThatMayBeStoppedAndDoesNotRepeatTheQuestion()
+    public void TheWarningSaysSetUpAndDoesNotRepeatTheQuestion()
     {
         // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#32, item 14)
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
@@ -71,7 +71,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void TheWarningForATorrcThatIncludesOthersDoesNotClaimItCouldNotBeRead()
+    public void AnIncludingTorrcGetsTheUnreadableWarning()
     {
         // BridgeKind is "unknown" for a torrc that was read but includes others (not followed), as well as for one that could not be read: the warning is true of both
         string included = TorOnPc.Warning([new("O", "c", @"%include C:\other.torrc")])!;
@@ -81,7 +81,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void TheWarningForServicesThatCouldNotBeLookedAtDoesNotSayTorIsHereAndKeepsTheAdvice()
+    public void CouldNotCheckWarningDoesNotSayTorIsHere()
     {
         Assert.NotEqual(TorOnPc.UnreadableWarning, TorOnPc.CouldNotCheckWarning);
         Assert.DoesNotContain("Tor is set up", TorOnPc.CouldNotCheckWarning, StringComparison.Ordinal);
@@ -92,7 +92,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void TheWarningForTorFoundAfterAllSaysTorIsHereAndNothingWasChangedAndKeepsTheAdvice()
+    public void FoundAfterAllWarningSaysNothingChanged()
     {
         Assert.Contains("Tor is set up on this PC", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
         Assert.Contains("Nothing was changed.", TorOnPc.FoundAfterAllWarning, StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public sealed class TorOnPcTests
     public void ADashFInAnyCaseNamesTheTorrc() => Assert.Equal((@"C:\T\tor.exe", @"C:\T\torrc"), TorOnPc.SplitImagePath(@"C:\T\tor.exe -nt-service -F C:\T\torrc"));
 
     [Fact]
-    public void ATextFileIsReadWithoutItsMarkAndAnUnreadableOneIsNull()
+    public void ReadTextDropsTheMarkAndRefusesOddFiles()
     {
         using TestFolder temp = new();
         string plain = temp.Combine("plain");
@@ -188,7 +188,7 @@ public sealed class TorOnPcTests
 
     [Theory]
     [MemberData(nameof(TorFound))]
-    public async Task ASetupBesideTorSaysWhichKindOfTorItFoundAndChangesNothing(string?[] torrcs, ElevatedWhy expected)
+    public async Task ASetupBesideTorNamesWhatItFoundAndChangesNothing(string?[] torrcs, ElevatedWhy expected)
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } });
         Assert.False(r.Done);
@@ -203,7 +203,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public async Task ASetupBesideTorThatIsNotABridgeGoesAheadWithoutAQuestion()
+    public async Task ASetupBesideANonBridgeTorGoesAhead()
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "SocksPort 9050")));
         Assert.True(r.Done);
@@ -211,7 +211,7 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public async Task ASetupGoesAheadBesideABridgeWhenTheWarningWasAccepted()
+    public async Task ASetupRunsBesideABridgeOnceTheWarningIsAccepted()
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:Tor	orrc", "BridgeRelay 1")), accepted: true);
         Assert.True(r.Done);
@@ -220,7 +220,7 @@ public sealed class TorOnPcTests
 
     [Theory]
     [MemberData(nameof(TorFound))]
-    public async Task ASetupGoesAheadBesideAnyTorWhenTheBridgeWarningWasAccepted(string?[] torrcs, ElevatedWhy found)
+    public async Task ASetupRunsBesideAnyTorOnceTheBridgeYesIsGiven(string?[] torrcs, ElevatedWhy found)
     {
         Assert.True(ElevatedReasons.FoundTor(found));   // without the yes, each of these is refused (above)
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } }, accepted: true);
@@ -234,7 +234,7 @@ public sealed class TorOnPcTests
     /// </summary>
     [Theory]
     [MemberData(nameof(TorFound))]
-    public async Task AYesToTorWhoseSettingsCouldNotBeReadCoversOnlyThatAndNeverABridge(string?[] torrcs, ElevatedWhy found)
+    public async Task TheNotCheckedYesNeverCoversABridge(string?[] torrcs, ElevatedWhy found)
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { for (int i = 0; i < torrcs.Length; i++) { p.Tors.Add(new("tor" + i, @"C:\Tor\torrc" + i, torrcs[i])); } }, notCheckedAccepted: true);
         if (found == ElevatedWhy.TorBridgeFound)
@@ -276,7 +276,7 @@ public sealed class TorOnPcTests
     [InlineData(true, "tor")]
     [InlineData(true, "proxies")]   // each of the three looks on its own: none of them may be left out of the refusal
     [InlineData(true, "ports")]
-    public async Task ASetupStopsBeforeAnyChangeWhenThisPcsServicesCannotAllBeRead(bool accepted, string? only)
+    public async Task UnreadableServicesStopASetupBeforeChangesYesOrNo(bool accepted, string? only)
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => { p.InventoryThrows = new UnauthorizedAccessException("services"); p.InventoryThrowsOnly = only; }, accepted);
         Assert.False(r.Done);
@@ -292,7 +292,7 @@ public sealed class TorOnPcTests
 
     [Theory]
     [MemberData(nameof(UnreadableKey))]
-    public void OneServiceThatCannotBeReadFailsTheWholeLookInsteadOfBeingPassedOver(Exception e)
+    public void OneUnreadableServiceFailsTheWholeLook(Exception e)
     {
         UnauthorizedAccessException thrown = Assert.Throws<UnauthorizedAccessException>(() =>
             WindowsPcInventory.ImagePaths(() => ["one", "locked", "tor"], name => name == "locked" ? throw e : @"C:\Tor\tor.exe"));
@@ -301,14 +301,14 @@ public sealed class TorOnPcTests
     }
 
     [Fact]
-    public void ServicesThatAreGoneOrHaveNoCommandLineArePassedOverAndAListValueReadsAsOneLine()
+    public void EmptyServicesAreSkippedAndListsJoined()
     {
         Dictionary<string, object?> values = new() { ["gone"] = null, ["empty"] = string.Empty, ["number"] = 4, ["tor"] = @"C:\Tor\tor.exe -f C:\Tor\torrc", ["list"] = new[] { @"C:\Tor\tor.exe", "-f", @"C:\Tor\torrc" } };
         Assert.Equal([("tor", @"C:\Tor\tor.exe -f C:\Tor\torrc"), ("list", @"C:\Tor\tor.exe -f C:\Tor\torrc")], WindowsPcInventory.ImagePaths(() => [.. values.Keys], name => values[name]));
     }
 
     [Fact]
-    public async Task ASetupLeavesAnOrdinaryRelayAloneAndKeepsOffItsPorts()
+    public async Task ASetupLeavesARelayAloneAndKeepsOffItsPorts()
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p =>
         {

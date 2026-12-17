@@ -22,7 +22,7 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
-    public async Task OnlyTheProxysLogsAreDeletedAndItsTotalsSettingsAndMarkerStay()
+    public async Task OnlyProxyLogsAreDeletedAndOtherFilesStay()
     {
         using TestFolder folder = new();
         string root = ProxyFolder(folder);
@@ -59,7 +59,7 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
-    public async Task ALogStillOpenIsTriedAgainAndDeletedOnceTheProxyLetsGoAndAFileThatNeverFreesIsAFailure()
+    public async Task AnOpenLogIsRetriedAndAStuckOneFails()
     {
         using TestFolder folder = new();
         string root = ProxyFolder(folder);
@@ -96,7 +96,7 @@ public sealed class KeptLogsTests
     // ---- the helper's support log
 
     [Fact]
-    public void TheSupportLogIsDeletedWhereTheChecksPassAndItsFolderIsLeftForTheNextOne()
+    public void TheSupportLogIsDeletedButItsFolderStays()
     {
         using TestFolder folder = new();
         string helper = folder.MakeDirectory("helper");
@@ -153,7 +153,7 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
-    public void TheRemovalByTheInstallerWritesASupportLogOnlyWhereTheSettingsFileIsReadAndSaysLogsAreKept()
+    public void RemovalLogsOnlyWhenTheFileSaysKeepLogs()
     {
         using TestFolder folder = new();
         Assert.False(SnowflakeLogChoice.KeepingSafely(folder.Combine("snowflake.conf")));   // no proxy: nothing to remove, nothing to log
@@ -170,7 +170,7 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
-    public void AFileThatIsThereButCannotBeReadIsNotTakenAsAChoiceToKeepLogsButNotAsOneToTurnThemOffEither()
+    public void AnUnreadableFileIsNeitherKeepNorOff()
     {
         using TestFolder folder = new();
         string conf = Conf(folder, "this is not a settings file");
@@ -182,7 +182,7 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
-    public void ARunThatSetsLogsDecidesItselfAndOtherwiseTheChoiceNowDecides()
+    public void ARunsKeepLogsDecidesElseTheCurrentChoice()
     {
         static Dictionary<string, JsonElement> Args(params (string, object)[] values) => values.ToDictionary(v => v.Item1, v => JsonSerializer.SerializeToElement(v.Item2));
         Assert.False(SnowflakeLogChoice.KeepsSupportLog(Args(("keepLogs", false)), keepingNow: true));   // turning them off: this run is not logged

@@ -94,7 +94,7 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void OpeningLearnMoreInTheMainWindowShowsTheEndOfWhatItHolds(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void MainWindowLearnMoreShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         foreach (double screenHeight in ScreenHeights)
@@ -113,7 +113,7 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void OpeningPastMonthsInTheMainWindowShowsTheEndOfWhatItHolds(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void MainWindowPastMonthsShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         foreach (double screenHeight in ScreenHeights)
@@ -142,7 +142,7 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void OpeningLearnMoreInAQuestionShowsTheEndOfWhatItHolds(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void QuestionLearnMoreShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         ConfirmCopy longest = ConfirmCopies.All.Where(c => !string.IsNullOrWhiteSpace(c.More)).OrderByDescending(c => c.More.Length).First();
@@ -154,7 +154,7 @@ public sealed class DisclosureRevealTests
 
     [Theory]
     [MemberData(nameof(Cases))]
-    public void OpeningExactlyWhatIsSharedInTheSetupNoticeShowsTheEndOfWhatItHolds(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
+    public void SetupNoticeWhatIsSharedShowsItsEnd(int percent, Looks.Theme theme, bool keyboardOnHeader) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         SetupNoticeWindow w = new();

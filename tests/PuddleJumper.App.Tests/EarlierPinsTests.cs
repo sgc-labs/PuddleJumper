@@ -60,7 +60,7 @@ public sealed class EarlierPinsTests
     }
 
     [HistoryFact]
-    public void EveryProgramAnEarlierVersionPinnedIsKnownAsEarlierAndTheCurrentOneIsNot()
+    public void EveryPastPinIsListedAsEarlierButNotTheCurrent()
     {
         HashSet<string> ever = PinsEverMade()!;
         Assert.Contains(SnowflakeOperations.PinnedExeSha256, ever);   // the history was read: it holds the pin in force now

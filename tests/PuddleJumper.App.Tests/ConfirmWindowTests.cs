@@ -15,7 +15,7 @@ public sealed class ConfirmWindowTests
     // The generic behaviour of the window (buttons, keys, text size, Learn more, announcements) is tested in sgc-shared, with sample words: tests\Sgc.Shell.Tests\ConfirmWindowTests.cs.
 
     [Fact]
-    public void EveryRealQuestionHasButtonsThatSayWhatTheyDoAndAConsequenceOnItsLine()
+    public void EveryQuestionHasPlainButtonsAndALine()
     {
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
@@ -82,7 +82,7 @@ public sealed class ConfirmWindowTests
     });
 
     [Fact]
-    public void ANoticeIsItsStatementTheWordsWholeAndCloseWithTheFixWhenThereIsOne() => Sta.Run(() =>
+    public void ANoticeIsShownWholeWithCloseOrAFix() => Sta.Run(() =>
     {
         UninstallNotice press = AppUninstall.PressUninstall;
         PjConfirm w = PjConfirm.Notice(MainWindow.AppName, press.Statement, press.Text, press.Fix);
@@ -103,7 +103,7 @@ public sealed class ConfirmWindowTests
     });
 
     [Fact]
-    public void TheTorWarningIsTheLineWholeAndTheQuestionIsTheTitle() => Sta.Run(() =>
+    public void TheTorWarningIsShownWholeUnderTheQuestion() => Sta.Run(() =>
     {
         string warning = TorOnPc.Warning([new("T", "tor.exe --defaults-torrc x", null)]) ?? throw new InvalidOperationException("no warning");
         PjConfirm w = new(MainWindow.AppName, ConfirmWords.TorOnThisPc(warning));
@@ -117,7 +117,7 @@ public sealed class ConfirmWindowTests
 
     /// <summary>What the Settings window and the main window hand the dialog: the design's words, buttons included, and no consequence lost.</summary>
     [Fact]
-    public void EveryQuestionTheAppAsksIsShownInTheDesignsWordsAndLosesNoConsequence()
+    public void QuestionsKeepTheDesignsWordsAndConsequences()
     {
         ConfirmCopy remove = ConfirmWords.RemoveSharing;
         Assert.Equal("Remove sharing from this PC?", remove.Question);

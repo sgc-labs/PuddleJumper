@@ -10,13 +10,13 @@ public sealed class SnowflakeLayoutTests
     private const string Sha = "3c9bf72d907efdafc390474a7568b8e636042e92a88c9b44601b75926b9608b1";
 
     [Fact]
-    public void TheImagePathIsTheExeAndTheConfBothInTheFolderBothQuoted()
+    public void ImagePathQuotesTheExeAndTheConf()
     {
         Assert.Equal("\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"", SnowflakeLayout.ImagePath(@"C:\ProgramData\SGC Labs\Snowflake"));
     }
 
     [Fact]
-    public void TheSpaceInTheFoldersNameStaysInsideTheQuotesSoTheProgramIsFoundAgain()
+    public void TheExePathSurvivesASpaceInTheFolder()
     {
         Assert.Contains(" ", SnowflakeProxy.RootPath, StringComparison.Ordinal);   // ProgramData\SGC Labs\Snowflake (sgc-labs/Chappaai#318): every path to it must be quoted
         foreach (string root in new[] { @"C:\ProgramData\SGC Labs\Snowflake", SnowflakeProxy.RootPath })
@@ -47,7 +47,7 @@ public sealed class SnowflakeLayoutTests
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper2\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\nxapp=PuddleJumper\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper \r\n")]
-    public void AMarkerThatDoesNotNamePuddleJumperAndNobodyElseIsThisServicesButProvesNothingAboutWhoSetItUp(string text)
+    public void ServiceMarkerWithoutOneExactPuddleJumperIsNoProof(string text)
     {
         Assert.True(SnowflakeLayout.MarkerIsFor(text, "SgcSnowflake"));   // the button, which asks, still knows it
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
@@ -59,11 +59,11 @@ public sealed class SnowflakeLayoutTests
     [InlineData("app=PuddleJumper\r\n")]
     [InlineData("service=Other\r\nkind=snowflake\r\napp=PuddleJumper\r\n")]
     [InlineData("service=SgcSnowflake\r\nkind=tor\r\napp=PuddleJumper\r\n")]
-    public void ALineNamingPuddleJumperInAMarkerThatIsNotThisServicesProvesNothing(string? text) =>
+    public void AMissingOrForeignMarkerIsNotProof(string? text) =>
         Assert.False(SnowflakeLayout.MarkerProvesPuddleJumper(text, "SgcSnowflake"));
 
     [WithChappaaiScriptFact]
-    public void TheMarkerChappaaiScriptWritesIsThisServicesButNeverProvesPuddleJumper()
+    public void ChappaaisScriptMarkerIsNeverProofOfUs()
     {
         string script = Path.Combine(RepoRoot.Path, "tools", "Snowflake-Setup.ps1");
         System.Text.RegularExpressions.Match m = System.Text.RegularExpressions.Regex.Match(File.ReadAllText(script), "'sgc-setup\\.txt'\\) \\(\\[Text\\.Encoding\\]::ASCII\\.GetBytes\\(\"(service=\\$Service.*)\"\\)\\)");

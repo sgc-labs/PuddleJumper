@@ -92,7 +92,7 @@ public sealed class SettingsCloseTests
     });
 
     [Fact]
-    public void WithAChangeCloseAsksAndGoBackKeepsTheWindowAndTheChange() => Sta.Run(() =>
+    public void CloseWithAChangeAsksAndGoBackKeepsIt() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = Settings(answer: false);
         bool ended = Closed(w, s =>
@@ -109,7 +109,7 @@ public sealed class SettingsCloseTests
     });
 
     [Fact]
-    public void WithAChangeEscAsksAndCloseWithoutSavingSavesNothing() => Sta.Run(() =>
+    public void EscWithAChangeAsksAndClosingSavesNothing() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = Settings(answer: true);
         w.ALimitSpeed.IsChecked = !(w.ALimitSpeed.IsChecked == true);   // a switch is a change too
@@ -160,7 +160,7 @@ public sealed class SettingsCloseTests
     }
 
     [Fact]
-    public void ALimitSwitchedOnEditedAndSwitchedOffAgainChangesNothingAndAsksNothing() => Sta.Run(() =>
+    public void ALimitTurnedOnAndOffAgainAsksNothing() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = SettingsWithNoLimits(answer: false);
         w.ALimitPeople.IsChecked = false;
@@ -195,7 +195,7 @@ public sealed class SettingsCloseTests
     });
 
     [Fact]
-    public void ANumberTypedInWrongStillAsksAndSaysNothingWhileAsking() => Sta.Run(() =>
+    public void ANumberTypedInWrongAsksButLeavesStripAndBoxAlone() => Sta.Run(() =>
     {
         (PjSettings w, Run run) = Settings(answer: false);
         w.APeople.Text = "ten";
@@ -215,7 +215,7 @@ public sealed class SettingsCloseTests
     });
 
     [Fact]
-    public void AYesToDeletingTheLogsIsForgottenWhenTheSaveDoesNotFinish() => Sta.Run(() =>
+    public void AYesToDeletingLogsIsForgottenWhenTheSaveIsDeclined() => Sta.Run(() =>
     {
         // logs already off: the button that deletes them asks, the person says yes, then says no to Windows' permission question; nothing in the window differs from what is saved
         List<ConfirmCopy> asked = [];

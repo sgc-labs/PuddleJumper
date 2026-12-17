@@ -48,7 +48,7 @@ public sealed class PjSetupNoticeTests
     private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
 
     [Fact]
-    public void ItShowsTheQuestionAndFourShortLinesAndTheAccountIsClosedBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void ShowsTheQuestionAndLinesWithDetailsClosed() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
@@ -66,7 +66,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheAccountStartsByAnsweringItsHeadingWithWhatIsSharedInBold() => Sta.Run(() =>
+    public void DetailsOpenWithWhatIsSharedInBold() => Sta.Run(() =>
     {
         // issue #45: the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
         SetupNoticeWindow w = new();
@@ -85,7 +85,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void EveryFactTheOldNoticeHeldIsStillBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void DetailsKeepEveryFactOfTheOldNotice() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         string all = Disclosure(w);
@@ -107,7 +107,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheLinesKeepEveryFactAPersonMightRefuseOverOnShowAndAgreeWithTheAccountBehindThem() => Sta.Run(() =>
+    public void ShownLinesHoldEveryFactWorthRefusing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         string shown = OnShow(w);
@@ -146,7 +146,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheKeyboardStartsOnTheQuestionNotOnAButtonAndNeitherButtonIsTheDefaultSoAnEnterBeforeAnythingIsReadAgreesToNothing() => Sta.Run(() =>
+    public void EnterBeforeReadingAgreesToNothing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Assert.False(w.ASetUp.IsDefault || w.ASetUp.IsCancel);                    // Enter anywhere in the window does not press Set up
@@ -173,7 +173,7 @@ public sealed class PjSetupNoticeTests
     // ---- sgc-labs/Chappaai#286: an Enter that does nothing says why
 
     [Fact]
-    public void TheFirstEnterOnTheQuestionSaysUnderTheHeadingThatNothingWasSetUpAndToPressTabAndSaysItOnceWithoutRepeatingTheConsent() => Sta.Run(() =>
+    public void FirstEnterOnQuestionHintsToPressTab() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -205,7 +205,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void AnEnterThatIsOnlyTheHeldKeyOfTheButtonThatOpenedTheWindowOrAnEnterOnAButtonSaysNothing() => Sta.Run(() =>
+    public void HeldEnterOrEnterOnAButtonGivesNoHint() => Sta.Run(() =>
     {
         SetupNoticeWindow held = new();
         Looks.ShowOutOfSight(held);
@@ -230,7 +230,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheHintGoesWhenTheKeyboardMovesOnToAButtonAndIsSaidAgainOnAnEnterBackOnTheQuestion() => Sta.Run(() =>
+    public void HintHidesOnSetUpAndReturnsOnEnter() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -247,7 +247,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void AnEnterOnTheScrollingTextHasTheSameHintAsOnTheQuestionAndTheHintStaysWhileTheKeyboardStaysOnIt() => Sta.Run(() =>
+    public void EnterOnScrollingTextShowsTheHint() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -264,7 +264,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void WhenTabHasPutTheKeyboardOnSetUpEnterSetsUpAsAPersonWhoHasReadItMeans() => Sta.Run(() =>
+    public void EnterOnSetUpAfterTabSetsUp() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -288,7 +288,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheDisclosureOpensWithTheKeyboardAndItsHeaderIsAButtonAScreenReaderCanPress() => Sta.Run(() =>
+    public void DisclosureOpensForKeyboardAndScreenReader() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -303,7 +303,7 @@ public sealed class PjSetupNoticeTests
     [Theory]
     [InlineData(System.Windows.Input.Key.Enter)]
     [InlineData(System.Windows.Input.Key.Space)]
-    public void EnterAndSpaceOnTheDisclosureOpenAndCloseItAndNeverSetUpEvenIfSetUpWereTheDefaultButton(System.Windows.Input.Key key) => Sta.Run(() =>
+    public void EnterOrSpaceOnDisclosureNeverSetsUp(System.Windows.Input.Key key) => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -392,7 +392,7 @@ public sealed class PjSetupNoticeTests
     [InlineData(150, false)]
     [InlineData(225, false)]
     [InlineData(100, true)]
-    public void TheConsentIsInTheScreenReadersTreeOnceAndTheTitleSaysWhatTheWindowIs(int textScale, bool highContrast) => Sta.Run(() =>
+    public void ReaderTreeHoldsConsentOnceAndTitleNamesWindow(int textScale, bool highContrast) => Sta.Run(() =>
     {
         using IDisposable scale = TextScale.Force(textScale);
         using IDisposable? contrast = highContrast ? Sgc.Shell.Design.BrandTheme.Force(Sgc.Shell.Design.BrandMode.HighContrast) : null;
@@ -451,7 +451,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void WindowsHomeIsPromisedNoSpeedLimitSettingAndTheCountMatches()
+    public void DefaultsCountOnlyTheChoicesThisPcHas()
     {
         Assert.Contains("no monthly limit, and paused while this PC is on battery or a metered connection. You can change all four in Settings.", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
         Assert.Contains("people at once, no monthly limit, and paused while this PC is on a metered connection. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, home: true), StringComparison.Ordinal);
@@ -526,7 +526,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheBandsMarkIsLeftOutOfTheScreenReaderTreeAndTheNameIsHeardOnce() => Sta.Run(() =>
+    public void TheBandsMarkIsHiddenFromScreenReaders() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);

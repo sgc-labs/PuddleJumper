@@ -33,7 +33,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task AProxyThatWasSetUpIsRemovedWholeAndThePcIsAsItWasFound()
+    public async Task AProxyWeSetUpIsRemovedWhole()
     {
         FakePc pc = await WithProxyAsync();
         ElevatedResult r = await RunAsync(pc);
@@ -98,7 +98,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task AServiceThatRunsSomethingElseIsNeverStoppedOrDeleted()
+    public async Task AServiceRunningAnotherProgramIsLeftAlone()
     {
         FakePc pc = await WithProxyAsync();
         pc.ImagePath = "\"C:\\Windows\\System32\\evil.exe\"";
@@ -173,7 +173,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task TheInstallersRemovalTakesAwayAProxyPuddleJumperSetUpWhole()
+    public async Task InstallerRemovesAProxyWeSetUpWhole()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -191,7 +191,7 @@ public sealed class SnowflakeRemoveTests
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=PuddleJumper\r\napp=Chappaai\r\n", "RUNNING")]   // two names prove nothing
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=Chappaai\r\nset up=2026-12-04 00:00 UTC by Chappa'ai\r\n", "RUNNING")]   // the other app
     [InlineData("service=SgcSnowflake\r\nkind=snowflake\r\napp=SomethingElse\r\n", "RUNNING")]
-    public async Task TheInstallersRemovalLeavesAProxyThatIsNotProvedToBePuddleJumpersExactlyAsItIsAndTheButtonThatAsksStillRemovesIt(string marker, string state)
+    public async Task InstallerLeavesAProxyNotProvedOursButTheButtonRemovesIt(string marker, string state)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -211,7 +211,7 @@ public sealed class SnowflakeRemoveTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task TheInstallersRemovalLeavesAFolderWithNoMarkerWithOrWithoutItsService(bool service)
+    public async Task InstallerLeavesAFolderWithNoMarker(bool service)
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -224,7 +224,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task TheInstallersRemovalLeavesAServiceWhoseFolderIsGoneBecauseNothingSaysWhoseItWas()
+    public async Task InstallerLeavesAServiceWithNoFolder()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);
@@ -235,7 +235,7 @@ public sealed class SnowflakeRemoveTests
     }
 
     [Fact]
-    public async Task TheInstallersRemovalStillTakesAwayWhatIsLeftOnceThereIsNeitherAFolderNorAService()
+    public async Task InstallerClearsLeftoversWithNoFolderOrService()
     {
         FakePc pc = await WithProxyAsync();
         WithLimit(pc);

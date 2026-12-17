@@ -66,7 +66,7 @@ public sealed class PjAppLookTests
     /// card, which stayed the light set's white in dark. ShellTrayIcon now follows Windows itself and has the held menu look its colours up again; the menu stays the same one.
     /// </summary>
     [Fact]
-    public async Task ATrayMenuOpenedBeforeWindowsChangesThemeWearsTheNewSetWhenOpenedAgain()
+    public async Task TrayMenuOpenedBeforeAThemeChangeWearsTheNewSet()
     {
         string said = await RunAsync(AppLookHost.OpenedMenuSwitch);
         foreach (string mode in new[] { "Dark", "Light", "HighContrast" }) { Assert.Contains(mode + ": the menu opened before the change wears the set", said, StringComparison.Ordinal); }
@@ -78,7 +78,7 @@ public sealed class PjAppLookTests
     }
 
     [Fact]
-    public void RunWithNothingTheEntryPointDoesNothingAsTheOneTheTestSdkWritesDid()
+    public void EntryPointRunWithNoArgumentsDoesNothing()
     {
         // the test runner never calls it; a stray run of the test program must not open windows
         System.Reflection.MethodInfo main = typeof(AppLookHost).GetMethod("Main", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!;

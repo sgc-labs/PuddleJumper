@@ -80,7 +80,7 @@ public sealed partial class PjSetupWordingTests
 
     [Theory]
     [MemberData(nameof(MidJobScreens))]
-    public void AnUpdateOrRepairStoppedPartwayKeepsToItsBudgetOfWordsOnShow(SetupStep step, SetupJob job, int budget) => Sta.Run(() =>
+    public void AStoppedUpdateOrRepairKeepsToItsWordBudget(SetupStep step, SetupJob job, int budget) => Sta.Run(() =>
     {
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
@@ -104,7 +104,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>The mid-job pages say what is true: the app may have been closed, Windows put things back, and Open is the way on; neither says nothing was changed.</summary>
     [Fact]
-    public void AnUpdateOrRepairStoppedPartwayNeverSaysNothingWasChanged()
+    public void AStoppedUpdateOrRepairNeverSaysNothingChanged()
     {
         foreach (SetupJob job in new[] { SetupJob.Update, SetupJob.Repair })
         {
@@ -149,7 +149,7 @@ public sealed partial class PjSetupWordingTests
     /// page differs. The token is the setup program's own: Windows' type 1 is a token that is not split, 2 the full half of a split one, 3 the filtered half.
     /// </summary>
     [Fact]
-    public void AStandardAccountsFinishedInstallSaysAnAdministratorHasToSetUpSharing()
+    public void AStandardAccountIsToldAnAdminSetsUpSharing()
     {
         SetupFacts standard = PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(1, false));
         SetupPage done = standard.Words.Done[SetupJob.Install];
@@ -173,7 +173,7 @@ public sealed partial class PjSetupWordingTests
     /// the app as the signed-in person, so the setup says what holds for any account. Not elevated, the app is started as the setup's own account.
     /// </summary>
     [Fact]
-    public void ASetupElevatedAsAnotherAccountSaysAnAdministratorHasToSetUpSharing()
+    public void ElevatedAsAnotherAccountSaysAdminSetsUpSharing()
     {
         Assert.Equal("An administrator has to set up sharing.", PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(2, true), signedInIsAnother: true).Words.Done[SetupJob.Install].Line);
         Assert.Same(PjSetup.SetupWording.Facts, PjSetup.SetupWording.FactsFor(new Sgc.Core.ProcessToken(3, false), signedInIsAnother: true));
@@ -316,7 +316,7 @@ public sealed partial class PjSetupWordingTests
     [Theory]
     [InlineData(SetupStep.Cancelled)]
     [InlineData(SetupStep.Failed)]
-    public void AStoppedRemovalWithNoProgramNeverAsksForItToBeOpened(SetupStep step)
+    public void AStoppedRemovalWithNoProgramNeverMentionsOpen(SetupStep step)
     {
         SetupScreen s = SetupScreens.For(step, SetupJob.Remove, SetupRefusal.None, W, 1603, begun: true);
         Assert.Equal("Puddle Jumper was not removed", s.Page.Headline);
@@ -336,7 +336,7 @@ public sealed partial class PjSetupWordingTests
     [InlineData(SetupJob.Update, "updated", "update", "update")]
     [InlineData(SetupJob.Repair, "repaired", "repair", "repair")]
     [InlineData(SetupJob.Remove, "removed", "removal", "remove")]
-    public void AJobWindowsRefusedItsPermissionSaysNothingWasChanged(SetupJob job, string done, string noun, string verb)
+    public void ARefusedPermissionSaysNothingWasChanged(SetupJob job, string done, string noun, string verb)
     {
         SetupPage p = SetupScreens.For(SetupStep.Failed, job, SetupRefusal.None, W, SetupFlow.PermissionBlocked).Page;
         Assert.Equal($"Puddle Jumper was not {done}", p.Headline);
@@ -354,7 +354,7 @@ public sealed partial class PjSetupWordingTests
     [InlineData(SetupJob.Update)]
     [InlineData(SetupJob.Repair)]
     [InlineData(SetupJob.Remove)]
-    public void AJobWindowsRefusedItsPermissionKeepsToItsBudgetOfWordsOnShow(SetupJob job) => Sta.Run(() =>
+    public void ARefusedPermissionKeepsToItsWordBudget(SetupJob job) => Sta.Run(() =>
     {
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
@@ -377,7 +377,7 @@ public sealed partial class PjSetupWordingTests
     [InlineData(SetupJob.Update, "update", "Then open Puddle Jumper.")]
     [InlineData(SetupJob.Repair, "repair", "Then open Puddle Jumper.")]
     [InlineData(SetupJob.Remove, "removal", "")]
-    public void AJobThatNeedsARestartToFinishAsksForItAndNeverSaysItIsDone(SetupJob job, string noun, string line)
+    public void ARestartNeededAsksForItInsteadOfSayingDone(SetupJob job, string noun, string line)
     {
         SetupScreen s = SetupScreens.For(SetupStep.Done, job, SetupRefusal.None, W, SetupFlow.RestartRequired, installFolder: @"C:\Program Files\PuddleJumper", restartRequired: true);
         Assert.Equal($"Restart this PC to finish the {noun}", s.Page.Headline);
@@ -396,7 +396,7 @@ public sealed partial class PjSetupWordingTests
     [InlineData(SetupJob.Update, 14)]
     [InlineData(SetupJob.Repair, 14)]
     [InlineData(SetupJob.Remove, 10)]
-    public void AJobThatNeedsARestartToFinishKeepsToItsBudgetOfWordsOnShow(SetupJob job, int budget) => Sta.Run(() =>
+    public void ARestartNeededKeepsToItsWordBudget(SetupJob job, int budget) => Sta.Run(() =>
     {
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
@@ -441,7 +441,7 @@ public sealed partial class PjSetupWordingTests
     }
 
     [Fact]
-    public void EverySourceFileOfTheSetupProgramCarriesTheSection7Permission()
+    public void EverySetupSourceFileHasTheSection7Permission()
     {
         // the setup program links WiX's MS-RL library, so every file compiled into it says so (as sgc-shared's Sgc.Setup does)
         const string Permission = "Additional permission under GNU GPL version 3 section 7";

@@ -14,7 +14,7 @@ namespace PuddleJumper.App.Tests;
 public sealed class PjAboutUnseenTests
 {
     [Fact]
-    public void TheMarkStopsWhileThePcIsLockedOrDisconnectedAndMovesAgainWhenItIsBack() => Sta.Run(() =>
+    public void TheMarkPausesOnLockOrRdpDisconnectAndResumes() => Sta.Run(() =>
     {
         PjAbout w = PjAboutWindowTests.Moving(() => false);
         try

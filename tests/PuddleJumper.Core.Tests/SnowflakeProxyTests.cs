@@ -94,7 +94,7 @@ public sealed class SnowflakeProxyTests
     }
 
     [Fact]
-    public void TheSettingsFileIsUnderProgramDataFromWindowsRecords()
+    public void TheSettingsFileIsUnderProgramData()
     {
         Assert.Equal(Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake", "snowflake.conf"), SnowflakeProxy.ConfPath);
     }
@@ -144,7 +144,7 @@ public sealed class SnowflakeProxyTests
     }
 
     [Fact]
-    public async Task APageOfUnknownLengthOverTheLimitIsStoppedWhileItIsRead()
+    public async Task ALongPageOfUnknownLengthIsStoppedMidRead()
     {
         using Server big = new(GoodPage + new string('#', SnowflakeProxy.MostPageBytes), noLength: true);
         Assert.Null(await SnowflakeProxy.FetchAsync(big.Port, Me));

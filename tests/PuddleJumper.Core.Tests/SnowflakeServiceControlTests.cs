@@ -15,7 +15,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(3, false, 60, false)]     // started by hand
     [InlineData(4, false, 60, false)]     // disabled
     [InlineData(2, true, -1, false)]
-    public void AStoppedServiceStartsByItselfSoonOnlyWhenItWaitsForADelayedStartJustAfterWindowsStarted(int startCode, bool delayed, int secondsSinceBoot, bool soon)
+    public void OnlyADelayedStartJustAfterBootStartsSoon(int startCode, bool delayed, int secondsSinceBoot, bool soon)
     {
         Configured query = new(new ServiceConfig(@"C:\x.exe", startCode, delayed));
         Assert.Equal(soon, SnowflakeServiceControl.StartsByItselfSoon(query, "SgcSnowflake", TimeSpan.FromSeconds(secondsSinceBoot)));
@@ -128,7 +128,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void TheSentencesAreTheOnesTheDesignGivesAndNoneSaysTheProxy()
+    public void SentencesMatchTheDesignAndNeverSayProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
         Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
@@ -173,7 +173,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void StartPauseAndContinueAskWindowsDirectlyAndStartNoProgram()
+    public void SourceUsesServiceControlSendNotProcessOrScExe()
     {
         // issue #120: the same service functions the status check uses, judged by Windows' error number; no child process
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs"));
@@ -200,7 +200,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public async Task AServiceThatIsUpIsDoneForAProbeAndOneThatIsNotThereIsNotInstalled()
+    public async Task ProbeIsDoneWhenRunningAndNotInstalledWhenMissing()
     {
         Assert.Equal(ControlResult.Done, await SnowflakeServiceControl.ProbeAsync("EventLog"));   // Windows' own event log service is always up
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
@@ -226,7 +226,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ControlResult.Paused)]
     [InlineData(ControlResult.NotRunning)]
     [InlineData(ControlResult.Changing)]
-    public void AServiceThatIsThereWithItsSettingsRefusedIsSetUpByAnotherAccount(ControlResult probed)
+    public void RefusedSettingsMeanSetUpByAnotherAccount(ControlResult probed)
     {
         Assert.Equal(ControlResult.SetUpByAnother, SnowflakeServiceControl.ForThisAccount(probed, () => true));
         Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => false));
@@ -273,7 +273,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public async Task AServiceManagerThatAnswersTooLateFailsTheProbeAndItsLateRefusalIsNeverAnUnexpectedError()
+    public async Task ALateAnswerFailsTheProbeAndIsNeverUnobserved()
     {
         // The app counts an unobserved task exception as an unexpected error and shows the tray notice. A read that is still blocked when the time
         // limit passes, and is then refused (for example 1115 while Windows shuts down), must not end that way.

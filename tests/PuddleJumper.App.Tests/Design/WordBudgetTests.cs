@@ -180,7 +180,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
-    public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
+    public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
         {
@@ -217,7 +217,7 @@ public sealed class WordBudgetTests
     /// <summary>What a button press says takes the place of the state's line for a few seconds: it is a line, so at most eight words, and it never takes the window past what it holds.</summary>
     [Fact]
     [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
-    public void EveryNoteAButtonPressCanLeaveIsALineOfAtMostEightWordsAndKeepsEveryStateWithinItsBudget() => Sta.Run(() =>
+    public void NotesAreAtMostEightWordsAndFitEveryStateBudget() => Sta.Run(() =>
     {
         Dictionary<string, int> budget = new()
         {
@@ -241,7 +241,7 @@ public sealed class WordBudgetTests
 
     /// <summary>The list above is only as good as it is complete: a sentence written straight into a call of Note, anywhere in the window, must be one the list counts.</summary>
     [Fact]
-    public void NoSentenceIsWrittenIntoANoteCallThatTheCountOfNotesDoesNotHave()
+    public void EveryNoteCallIsAmongTheCountedNotes()
     {
         string source = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
         string[] literals = [.. System.Text.RegularExpressions.Regex.Matches(source, "\\bNote\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Select(m => m.Groups[1].Value)];
@@ -324,7 +324,7 @@ public sealed class WordBudgetTests
 
     [Theory]
     [MemberData(nameof(SettingsStates))]
-    public void TheRealSettingsWindowStaysExactlyWithinItsBudgetInEveryStateAndEveryExplanationIsBehindItsGlyph(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries, bool battery) => Sta.Run(() =>
+    public void RealSettingsHoldsBudgetAndHidesExplanations(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries, bool battery) => Sta.Run(() =>
     {
         GeoIpReport? report = countries switch { "current" => CountsCurrent, "missing" => ListMissing, "old" => ListOld, _ => null };
         int? speed = speedUnknown ? null : state is "speed limit on" or "everything at once" ? 20 : 0;
@@ -341,7 +341,7 @@ public sealed class WordBudgetTests
     /// spreading the month does at its limit (with and without an amount typed), and why country counts are off or old. Counted on the real window's own text, in the worst case of each.
     /// </summary>
     [Fact]
-    public void EveryFactLineSettingsPutsOnShowIsAtMostSixteenWords() => Sta.Run(() =>
+    public void SettingsFactLinesAreAtMostSixteenWords() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SettingsWindow w = new(Spread, 20)
@@ -374,7 +374,7 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void EachStateThatAddsASentenceAddsOnlyThatSentenceToTheUsualCount() => Sta.Run(() =>
+    public void ExtraStatesAddOnlyTheirSentenceToSettings() => Sta.Run(() =>
     {
         (int usual, _) = RealSettings(false, Usual, 0, CountsCurrent);
         (int unreadable, _) = RealSettings(false, Usual, null, CountsCurrent);
@@ -399,7 +399,7 @@ public sealed class WordBudgetTests
     private const int SetupNoticeBudgetNoBattery = 98;
 
     [Fact]
-    public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>
     {
         int shown = Shown(BrandMode.Light, new SetupNoticeMock());
         Assert.InRange(shown, SetupNoticeBudget - 1, SetupNoticeBudget);
@@ -408,7 +408,7 @@ public sealed class WordBudgetTests
 
     /// <summary>The real setup notice, laid out and counted: the budget is held by the window the person gets (the same words as the mock-up, which reads them from it).</summary>
     [Fact]
-    public void TheRealSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void RealSetupNoticeFitsBudgetWithAndWithoutBattery() => Sta.Run(() =>
     {
         PuddleJumper.App.SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -474,7 +474,7 @@ public sealed class WordBudgetTests
     };
 
     [Fact]
-    public void EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow() => Sta.Run(() =>
+    public void EachQuestionKeepsItsShownAndBehindWordBudgets() => Sta.Run(() =>
     {
         List<string> measured = [];
         List<string> wrong = [];

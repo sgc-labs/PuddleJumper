@@ -62,7 +62,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AnEventSourceIsMadeMarkedAndRemovedOnlyWhenItIsOurs()
+    public void AnEventSourceIsMarkedOursAndRemovedOnlyIfOurs()
     {
         RegistryEventSources sources = new();
         string name = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..12];
@@ -95,7 +95,7 @@ public sealed class SnowflakeWindowsTests
     // The person running the tests stands in for the service's identity, in a folder with the data folder's own list. Elevated, the Administrators entry
     // would allow it whatever the list said.
     [NotElevatedFact]
-    public void TheDataFoldersListLetsTheServiceMakeAFileWithItsOwnList()
+    public void TheServiceCanMakeAFileWithItsOwnList()
     {
         using TestFolder temp = new();
         using WindowsIdentity identity = WindowsIdentity.GetCurrent();
@@ -202,7 +202,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AParentFolderSwappedForAnotherAccountsAfterItWasCheckedIsNeverBuiltIn()
+    public void AParentSwappedAfterTheCheckIsNotBuiltIn()
     {
         using TestFolder temp = new();
         string parent = temp.Combine("SGC Labs");
@@ -211,7 +211,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AParentFolderTheSetupMadeAndThatWasSwappedBeforeUseIsNeverBuiltIn()
+    public void AParentTheSetupMadeThenSwappedIsNotBuiltIn()
     {
         using TestFolder temp = new();
         AParentFolderSwappedBeforeUseIsNeverBuiltIn(temp.Combine("SGC Labs"));   // not there when it is looked at: Create makes it
@@ -272,7 +272,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AFolderAboveTheProxysThatOthersCanChangeIsNeverRemoved()
+    public void AParentOthersCanChangeIsNeverRemoved()
     {
         using TestFolder temp = new();
         string parent = temp.MakeDirectory("SGC Labs");   // the user's own folder: not admin-only, so not the helper's to take away
@@ -286,7 +286,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderAboveTheProxysThatASetupMadeAndFailedIsTakenAwayAgain()
+    public async Task AParentMadeByAFailedSetupIsRemovedAgain()
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);
@@ -309,7 +309,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderAboveTheProxysWithAnythingElseInItIsNeverRemoved()
+    public async Task AParentHoldingSomethingElseIsNotRemoved()
     {
         using TestFolder temp = new();
         string parent = Path.Combine(AdminParent(temp), "SGC Labs");
@@ -323,7 +323,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AFolderHoldsOnlyOurFilesWhenItHoldsNothingButWhatASetupPutsInIt()
+    public void OnlyWhatASetupPutsThereCountsAsOurs()
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
@@ -342,7 +342,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderWhoseMarkerIsThereButCannotBeReadIsNotRemovedEvenWhenAllElseInItIsASetups()
+    public async Task AnUnreadableMarkerStopsTheRemoval()
     {
         string root = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");   // the whole chain admin-only, as the real folder's is
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
@@ -366,7 +366,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AFolderWithAnotherFolderOrALinkInPlaceOfOurDataFolderIsNotOnlyOurFiles()
+    public void AnOtherFolderOrADataLinkIsNotOurs()
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
@@ -384,7 +384,7 @@ public sealed class SnowflakeWindowsTests
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..12]);
 
     [ElevatedFact]
-    public void ClosingADataFolderTakesReadFromOtherAccountsButLeavesAFileWithPermissionsOfItsOwn()
+    public void ClosingDataDropsUsersButKeepsCustomFiles()
     {
         using TestFolder temp = new();
         DirectoryInfo data = Directory.CreateDirectory(Path.Combine(temp.Path, "data"));
@@ -409,7 +409,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AnUpdateGivesTheDataFolderOf090AndTheFilesInItTheEntryTheCrashRecordNeeds()
+    public void AnUpdateGivesThe090DataFolderTheCrashEntry()
     {
         using TestFolder temp = new();
         string data = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
@@ -440,7 +440,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AnUpdateTakesReadFromOtherAccountsOnTheFolderOf090AndItsFilesButLeavesAFileWithPermissionsOfItsOwn()
+    public void AnUpdateDropsUsersFrom090ButKeepsCustomFiles()
     {
         using TestFolder temp = new();
         DirectoryInfo root = new(temp.Path);
@@ -494,7 +494,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
+    public async Task OnlyAnEmptySquattedParentIsReplaced()
     {
         // Every account may add folders to ProgramData, so one can take the name the proxy's folder above needs.
         string squatted = UnderProgramData();
@@ -556,7 +556,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AFolderAboveTheProxysThatIsALinkIsNeverFollowedOrRemoved()
+    public void ALinkAboveTheProxysFolderIsNeverRemoved()
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);

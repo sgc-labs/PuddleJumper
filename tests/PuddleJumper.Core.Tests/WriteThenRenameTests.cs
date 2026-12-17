@@ -54,7 +54,7 @@ public sealed class WriteThenRenameTests
     // ---- a cut at each step
 
     [Fact]
-    public void ACutAfterAnyStepLeavesTheOldFileUntilTheRenameAndTheNewOneAfterIt()
+    public void ACutLeavesTheOldFileUntilTheRenameThenTheNewOne()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
@@ -74,7 +74,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void ACutDuringTheFirstWriteOfAFileLeavesNoFileAtAllNeverHalfOne()
+    public void ACutOnAFirstWriteLeavesNoHalfFile()
     {
         using TestFolder temp = new();
         Dictionary<ReplaceStep, Dictionary<string, byte[]>> seen = Watch(temp.Path, New);
@@ -91,7 +91,7 @@ public sealed class WriteThenRenameTests
     [InlineData("Written")]
     [InlineData("Checked")]
     [InlineData("Renamed")]
-    public void TheNextWriteAfterACutAtThatStepFindsWhatItLeftAndGoesThrough(string step)
+    public void TheNextWriteCleansUpAfterACut(string step)
     {
         ReplaceStep cutAfter = Enum.Parse<ReplaceStep>(step);
         using TestFolder first = new();
@@ -118,7 +118,7 @@ public sealed class WriteThenRenameTests
     // ---- a link planted beside the file
 
     [SymlinkFact]
-    public void ASymbolicLinkPlantedBesideTheFileIsRemovedAsItselfAndWhatItPointsAtIsLeftAlone()
+    public void ASymlinkBesideIsRemovedNotFollowed()
     {
         using TestFolder temp = new();
         using TestFolder elsewhere = new();
@@ -133,7 +133,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void AJunctionPlantedBesideTheFileIsRemovedAsItselfAndTheFolderItPointsAtIsLeftAlone()
+    public void AJunctionBesideIsRemovedNotFollowed()
     {
         using TestFolder temp = new();
         using TestFolder elsewhere = new();
@@ -148,7 +148,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void AHardLinkPlantedBesideTheFileIsRemovedAsANameAndTheFileItSharesIsLeftAlone()
+    public void AHardLinkBesideIsRemovedNotWrittenThrough()
     {
         using TestFolder temp = new();
         using TestFolder elsewhere = new();
@@ -168,7 +168,7 @@ public sealed class WriteThenRenameTests
     [InlineData("Made")]
     [InlineData("Written")]
     [InlineData("Checked")]
-    public void AFailureAtAnyStepLeavesTheOldFileAsItWasAndTakesTheNewOneAway(string step)
+    public void AFailedStepThrowsKeepsOldFileAndRemovesNewOne(string step)
     {
         ReplaceStep failAfter = Enum.Parse<ReplaceStep>(step);
         using TestFolder temp = new();
@@ -179,7 +179,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void ANewFileThatIsNotWhatWasAskedForNeverTakesTheOldOnesPlace()
+    public void AChangedNewFileNeverReplacesTheOld()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
@@ -198,7 +198,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void AFileSwappedInAtTheNewNameAfterTheCheckIsFoundAfterTheRenameAndTheChangeFails()
+    public void AFileSwappedInAfterTheCheckIsRefused()
     {
         // The real folder is administrators' only, so nothing can do this there; a test folder stands in for one where something could.
         using TestFolder temp = new();
@@ -220,7 +220,7 @@ public sealed class WriteThenRenameTests
     // ---- a reader has the old file open
 
     [Fact]
-    public void AnOldFileAReaderHasOpenIsReplacedOnceTheReaderLetsGo()
+    public void AnOpenOldFileIsReplacedOnceClosed()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
@@ -240,7 +240,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void AnOldFileThatStaysOpenIsLeftAsItWasAfterAFewTriesAndTheNewOneIsTakenAway()
+    public void AnOldFileThatStaysOpenIsKeptAfterRetries()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(Name), Old);
@@ -265,7 +265,7 @@ public sealed class WriteThenRenameTests
     }
 
     [SymlinkFact]
-    public void ASettingsFileThatIsASymbolicLinkIsRefusedAndWhatItPointsAtIsLeftAlone()
+    public void ASymlinkedSettingsFileIsRefused()
     {
         using TestFolder temp = new();
         using TestFolder elsewhere = new();
@@ -279,7 +279,7 @@ public sealed class WriteThenRenameTests
     }
 
     [Fact]
-    public void ASettingsFileThatIsAHardLinkIsRefusedAndTheFileItSharesIsLeftAlone()
+    public void AHardLinkedSettingsFileIsRefused()
     {
         using TestFolder temp = new();
         using TestFolder elsewhere = new();
@@ -293,7 +293,7 @@ public sealed class WriteThenRenameTests
     }
 
     [NotElevatedFact]
-    public void WithoutElevationASettingsWriteChangesNothingAndLeavesNothingBeside()
+    public void ASettingsWriteWithoutElevationChangesNothing()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(SnowflakeLayout.ConfName), Old);
@@ -303,7 +303,7 @@ public sealed class WriteThenRenameTests
     }
 
     [ElevatedFact]
-    public void ASettingsFileIsReplacedWholeWithNothingLeftBesideItAndKeepsAdministratorsAsOwnerAndTheFoldersPermissions()
+    public void ASettingsWriteKeepsOwnerAndPermissions()
     {
         // the real write path (EnablePrivileges, CreateChild with "O:BAG:SY", the rename over the old file) in a folder made as the real one is, with the proxy's service account allowed to read it
         using TestFolder temp = new();
@@ -322,7 +322,7 @@ public sealed class WriteThenRenameTests
     }
 
     [NotElevatedFact]
-    public void WithoutElevationAListThatIsThereIsLeftAsItWasAndNothingIsLeftBesideIt()
+    public void WithoutElevationAListWriteThrowsLeavingOnlyTheOldList()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine(GeoIpLists.V6Name), Old);

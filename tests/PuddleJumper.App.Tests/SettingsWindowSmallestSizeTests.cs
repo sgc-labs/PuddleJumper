@@ -150,7 +150,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     [InlineData(100)]
     [InlineData(150)]
     [InlineData(225)]
-    public void AtItsSmallestSettingsKeepsEveryLabelBoxAndButtonWhole(int percent) => Sta.Run(() =>
+    public void SmallestSettingsKeepsEveryControlWhole(int percent) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);

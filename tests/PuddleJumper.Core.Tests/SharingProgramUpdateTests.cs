@@ -28,7 +28,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void AnotherProgramIsAnUpdateReadyOnlyWhenTheCopyThatComesWithTheAppIsThePinnedOne()
+    public void UpdateReadyOnlyWithThePinnedCopy()
     {
         using TestFolder root = new();
         using TestFolder app = new();
@@ -42,7 +42,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void AProgramNoVersionCameWithIsADifferentVersionNotANewerOne()
+    public void AnUnpinnedProgramIsDifferentAndABadCopyIsUnknown()
     {
         // #97: an older app put over a newer one finds the newer program, and a changed file is not one either: neither is called older
         using TestFolder root = new();
@@ -56,7 +56,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void TheEarlierPinsAreHashesEachOnceAndNeverTheCurrentOne()
+    public void EarlierPinsAreUniqueHashesNotTheCurrent()
     {
         IReadOnlyList<string> earlier = SnowflakeOperations.EarlierExeSha256;
         Assert.NotEmpty(earlier);
@@ -67,7 +67,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void NoFolderIsNotSetUpAndAFolderWithNoProgramOrAnUnreadableOneIsUnknown()
+    public void NoFolderIsNotSetUpAndMissingOrLockedProgramIsUnknown()
     {
         using TestFolder root = new();
         Assert.Equal(SharingProgramState.NotSetUp, SharingProgramUpdate.Check(root.Combine("nothing-here"), Pin));
@@ -77,7 +77,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void AProgramInUseThatIsBeingReplacedStillReadsBecauseItIsOpenedToShare()
+    public void ARunningProgramCanStillBeRead()
     {
         using TestFolder root = new();
         using FileStream running = new(Program(root, SnowflakeLayout.ExeName, Older), FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);   // as a running program is
@@ -85,7 +85,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public void AFileTooBigToBeTheProgramIsUnknownWithoutBeingReadInFull()
+    public void OversizedFileIsUnknownButOneAtTheLimitIsRead()
     {
         using TestFolder root = new();
         string path = root.Combine(SnowflakeLayout.ExeName);
@@ -189,7 +189,7 @@ public sealed class SharingProgramUpdateTests
     }
 
     [Fact]
-    public async Task TheAsyncCheckGivesTheSameAnswerAndAGivenUpReadingIsUnknown()
+    public async Task AsyncCheckMatchesAndCancelledIsUnknown()
     {
         using TestFolder root = new();
         _ = Program(root, SnowflakeLayout.ExeName, Older);
