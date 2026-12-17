@@ -37,12 +37,9 @@ internal enum UninstallStart
 internal sealed record UninstallNotice(string Statement, string Text, string? Fix);
 
 /// <summary>
-/// Taking Puddle Jumper itself off the PC, after the proxy (issue sgc-labs/Chappaai#193). Since 0.9.0 the app is put there by its setup program (<c>installer\Bundle.wxs</c>,
-/// #109), whose entry is the one in Windows' list of installed apps, so removing it is that program's job: the copy of it Windows keeps (WiX's Burn caches it under
-/// ProgramData's Package Cache and names it in the entry's <c>BundleCachePath</c>), asked to remove the app. Running Windows Installer on the MSI inside would leave the
-/// setup's entry behind. The entry is found by the setup's upgrade code (<c>BundleUpgradeCode</c>, the same in every version), and only an answer of exactly one
-/// program, in the Package Cache folder only administrators can change, is used. Anything else, and any copy of the app that is not the installed one, never
-/// starts a program: it gets Windows' Installed apps page and the words for what to press.
+/// Removes Puddle Jumper itself after the proxy by asking the setup program's cached copy to uninstall it.
+/// Only a single match in the admin-only Package Cache is started. Anything else opens Windows' Installed apps page.
+/// More: docs/csharp-design-notes.md, "Uninstalling through the setup".
 /// </summary>
 internal static partial class AppUninstall
 {

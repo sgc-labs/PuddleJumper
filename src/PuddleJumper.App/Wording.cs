@@ -3,15 +3,9 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What Puddle Jumper is and what sharing means, said the same way wherever the app says it: <see cref="What"/> opens the account behind the setup notice's "Exactly what is shared" and the
-/// README, and About shows <see cref="Both"/> in its small print (About's own line on show is <c>AboutWindow.Sentence</c>). Snowflake may be named wherever it helps a person (issue sgc-labs/Chappaai#234: here, in
-/// <see cref="Data"/>, About's small print, the README and the store listing); the windows' own controls keep plain words ("sharing"), and no window says "proxy".
-/// Each fact is from the code or the proxy library (the table in <c>docs\release-notes-puddle-jumper-0.9.0.md</c> names the source of each):
-/// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
-/// and checks the network, and its Snowflake server, and two STUN servers (Google's and BlackBerry's) all learn it; and the visitors' data
-/// goes through the PC to the Tor Project's Snowflake server only (the proxy host allows no other destination). From there it goes on through Tor, so the sites people visit see the address of
-/// a Tor exit relay, not this PC's ("Sites they visit see a Tor address, not yours", #171, #182; the Tor Project's "Types of relays": sites "will see the IP address of the exit relay"). What Tor is follows the
-/// Tor Project's own "What is Tor?": a network of relays run by volunteers that keeps the sites people visit from learning where they are.
+/// What Puddle Jumper is and what sharing means, worded the same everywhere the app says it.
+/// Window controls say "sharing", never "proxy". <c>docs\release-notes-puddle-jumper-0.9.0.md</c> lists the source of each fact.
+/// More: docs/csharp-design-notes.md, "Sources of sharing facts".
 /// </summary>
 internal static class SharingNotice
 {
@@ -28,27 +22,16 @@ internal static class SharingNotice
     internal const string Both = Address + " " + Data;
 
     /// <summary>
-    /// The answer to "can the people I help reach my files?", as strong as the code and no stronger: the sharing program only passes what they send to the Tor Project's Snowflake server
-    /// (it has no way to read this PC's files and nothing in it opens one), so no one who connects is given a way to them through it. Said on Set up and on the installer's first page,
-    /// and a test holds the two the same (issue #12).
+    /// Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.
+    /// Shown on Set up and on the installer's first page; a test keeps the two the same.
     /// </summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 }
 
 /// <summary>
-/// A cautious beginner's questions before they share, answered in About behind "Is it safe for me?" (sgc-labs/PuddleJumper#89), and in the README's "Questions before you share", word for word
-/// (<c>PjSafetyAnswersTests</c> holds the two the same). About is the one window a person can open both before Set up and at any time after. Each answer is only as strong as its source:
-/// <list type="bullet">
-/// <item>Not using Tor: the sharing program only passes on what other people send (<c>snowflake\host\host.go</c>); nothing in Puddle Jumper sends this PC's own traffic anywhere.</item>
-/// <item>Encrypted: the people helped reach this PC over WebRTC, whose data channels are always encrypted (DTLS), and it is passed on to the Tor Project's server only over TLS
-/// (<c>RelayDomainNamePattern</c> and no <c>AllowNonTLSRelay</c> in <c>host.go</c>); inside both is Tor's own encrypted connection, which the sharing program has no key for.</item>
-/// <item>Data: no limit until one is set, and the three Settings switches named here (<c>SettingsWindow.xaml</c>); Windows Home applies no speed limit (#93).</item>
-/// <item>The address: <see cref="SharingNotice.Address"/>. The internet provider seeing the connections but not their content follows from the encryption above; no Tor Project page says it.</item>
-/// <item>Networks: the VPN request is the Tor Project's (its support page on running a Snowflake proxy, as <see cref="PuddleJumper.Core.SnowflakeSummary.VpnMore"/>); the rest is the README's own advice.</item>
-/// <item>The law: Puddle Jumper gives no legal advice. <see cref="LegalFaq"/> is "The Legal FAQ for Tor Relay Operators" on the Tor Project's site, which describes "the legal issues surrounding Tor in
-/// the United States" and says it "does not constitute legal advice"; no Tor Project page speaks to the law and Snowflake.</item>
-/// <item>Travel: the sharing service starts by itself after Windows starts, and a pause ends at a restart (<see cref="SetupNotice.StartsWithWindows"/>), so it says remove, not pause.</item>
-/// </list>
+/// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README
+/// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before Set up and at any time after.
+/// More: docs/csharp-design-notes.md, "Sources of the safety answers".
 /// </summary>
 internal static class SafetyAnswers
 {
@@ -152,10 +135,7 @@ internal static class SetupNotice
     /// <summary>The first of the lines always on show: who connects, through what, and that they cannot reach your files.</summary>
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
 
-    /// <summary>
-    /// The second line: what they can see, who else learns the address (the Tor Project's servers, and the two helper servers run by Google and BlackBerry), and that the person does not
-    /// see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).
-    /// </summary>
+    /// <summary>Second line: who sees the address, and that nobody here reads the data. The full facts are under <see cref="ExactlyHeader"/>.</summary>
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
@@ -190,9 +170,9 @@ internal static class SetupNotice
     }
 
     /// <summary>
-    /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #15): the window has no
-    /// description repeating it and the lines on show are left out of the tree, since their words are this name (pointing at them finds the heading); so it is said as the keyboard lands (not on a button, and with no other announcement to
-    /// compete), before anything can be agreed to. The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
+    /// The consent for a screen reader, as the name of the heading where the keyboard starts, so it is heard before anything can be agreed to.
+    /// It is in the tree once: the visible lines are left out of the tree and the window has no description repeating it.
+    /// The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
@@ -260,10 +240,9 @@ internal static class SetupNotice
     }
 
     /// <summary>
-    /// The answer to "Exactly what is shared", first under it (issue #45): what is shared, in three short lines, before what Puddle Jumper is. The facts are
-    /// <see cref="SharingNotice.Data"/> and <see cref="SharingNotice.Address"/>, said from the side of what is shared; the last line is only as strong as the code: the proxy
-    /// passes the people's data on to the Tor Project's Snowflake server alone (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>), it reads no file of the person's,
-    /// and what it tells the Tor Project's server that gives out work is about the proxy (its version, its kind of network, how many it is helping), not about the person.
+    /// First under "Exactly what is shared": three short lines, told from the side of what is shared.
+    /// "Nothing else" is as strong as the code: the proxy sends data only to the Tor Project's Snowflake server (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>),
+    /// reads no files, and tells the server that gives out work only about itself (version, network kind, how many it helps).
     /// </summary>
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [

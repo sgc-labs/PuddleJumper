@@ -271,11 +271,10 @@ public partial class MainWindow : Window
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
-    /// <summary>Shows the state: the hero (its level as a shape and a colour, the headline and at most one line) and what is kept behind Learn more.</summary>
-    /// <param name="summary">What it is doing.</param>
-    /// <param name="line">The line under the headline: the summary's own, or what a button press just came to.</param>
-    /// <param name="quiet">True when only the line goes back to what the state says: a screen reader is not told again.</param>
-    /// <param name="why">What a note says behind Learn more, before the state's own: the whole reason a run of the helper did not finish (sgc-labs/Chappaai#259), or nothing.</param>
+    /// <summary>Shows the state in the hero and behind Learn more.</summary>
+    /// <param name="line">The summary's own line, or a note on a button press.</param>
+    /// <param name="quiet">True when the line only returns to the state's own, so a screen reader is not told again.</param>
+    /// <param name="why">A note's longer reason, shown behind Learn more before the state's own, or empty.</param>
     private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false, string why = "")
     {
         AHero.Level = summary.Level;
@@ -621,11 +620,10 @@ public partial class MainWindow : Window
         && (_torYes == TorYes.None || (_torYes == TorYes.NotChecked && outcome.Result.Why == ElevatedWhy.TorBridgeFound));
 
     /// <summary>
-    /// The warning for the Tor the helper found, picked by the kind of its refusal (sgc-labs/sgc-shared#37): a bridge is named as the app's own look would have named it, and Tor whose settings could not be
-    /// checked gets <see cref="TorOnPc.FoundAfterAllWarning"/>. A helper from before the kinds refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found: the app then
-    /// looks again itself, so that a bridge it can see now is named, and otherwise uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
+    /// Picks the warning for the Tor the helper found, by the kind of its refusal.
+    /// An older helper refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found, so the app looks again itself
+    /// and names a bridge if it sees one, else uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
     /// </summary>
-    /// <param name="why">The helper's reason (one that <see cref="ElevatedReasons.FoundTor"/> is true for).</param>
     private async Task<string> WarningForTorFound(ElevatedWhy why)
     {
         if (why == ElevatedWhy.TorBridgeFound) { return TorOnPc.BridgeWarning; }
@@ -646,10 +644,9 @@ public partial class MainWindow : Window
     internal static Func<string?>? TestCheckTor { get; set; }
 
     /// <summary>
-    /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning that the services could not be looked at (<see cref="TorOnPc.CouldNotCheckWarning"/>, which does not say Tor is here), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
-    /// a null here sent the person round again and again ("Press Set up again").
+    /// The warning for the Tor services found, or null for none. When the services cannot be read it returns <see cref="TorOnPc.CouldNotCheckWarning"/>, not null:
+    /// the helper checks again as administrator and refuses until the person has seen a warning, so null would send them round again and again.
     /// </summary>
-    /// <param name="services">Reads the Tor services on this PC.</param>
     internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -1061,10 +1058,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// What a run that did not finish says in the hero's line: the very line the progress window shows for it (<see cref="ElevatedProgressModel.FailureLine"/>), when that fits the
-    /// hero's eight words, else what is true of the PC alone ("Nothing was changed." or "It may be only part done."); the whole reason is behind Learn more.
+    /// The hero's line for a run that did not finish: the progress window's line if it fits eight words,
+    /// else "Nothing was changed." or "It may be only part done."
     /// </summary>
-    /// <param name="result">What the run came to.</param>
     internal static string FailureLine(ElevatedResult result) => ElevatedProgressModel.FailureLine(result, HeroLineWords);
 
     /// <summary>The most words the hero's line holds (the design's rule, counted by <c>WordBudgetTests</c>).</summary>

@@ -6,11 +6,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's own confirmations, in the shape the design gives every one (issue #24, <c>docs\design\puddle-jumper-design.md</c> section 11.6): the question, one line
-/// that says what happens, "Learn more" for the rest, and two buttons that say what they do. Nothing a person must know before agreeing is behind Learn more
-/// alone: who is moved to another volunteer, what is deleted and what else is saved is on the line, and what is behind it is the reason, the detail and what Windows asks.
-/// The windows that ask (Settings and the main window) hand a <see cref="ConfirmCopy"/> to the dialog, so the words a test holds are the words on screen, button labels included;
-/// nothing is recognised from a long sentence.
+/// Puddle Jumper's confirmations, in the shape set by docs\design\puddle-jumper-design.md section 11.6: a question, one line saying
+/// what happens, "Learn more" for the detail, and two buttons that say what they do. Anything a person must know before agreeing goes on the line.
+/// Settings and the main window pass a <see cref="ConfirmCopy"/> to the dialog, so tests check the exact words shown, button labels included.
 /// </summary>
 internal static class ConfirmWords
 {

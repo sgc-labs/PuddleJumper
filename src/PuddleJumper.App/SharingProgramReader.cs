@@ -5,10 +5,8 @@ using PuddleJumper.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The one place that reads the sharing program really installed on this PC, for the main window and for Settings alike.
-/// <see cref="TestReader"/> is null in the app, so the app always reads the PC; the tests' start-up sets it once, so a window a test builds
-/// never says anything about the machine the tests happen to run on (an update card that appears late on a slow runner is announced, and a test
-/// counting what was said then sees one announcement too many).
+/// Reads the sharing program installed on this PC, for the main window and Settings.
+/// Tests set <see cref="TestReader"/> at start-up so a window never reports on the test machine itself.
 /// </summary>
 internal static class SharingProgramReader
 {

@@ -19,11 +19,9 @@ internal static class BatteryPresence
     internal const byte StatusUnknown = 255;
 
     /// <summary>
-    /// Whether the choice is shown, given what the call said. Shown when the call failed (nothing is hidden on a guess), when the answer is unknown (255, which has the no-battery bit set too) and
-    /// whenever the "no system battery" bit is not set; hidden only when it is, alone or with bits that say nothing about a battery.
+    /// Hidden only when the "no system battery" bit is set. Shown if the call failed or the flag is 255
+    /// (unknown), since 255 also has that bit set.
     /// </summary>
-    /// <param name="callWorked">Whether <c>GetSystemPowerStatus</c> returned true.</param>
-    /// <param name="batteryFlag">The <c>BatteryFlag</c> it gave.</param>
     internal static bool IsShown(bool callWorked, byte batteryFlag) =>
         !callWorked || batteryFlag == StatusUnknown || (batteryFlag & NoSystemBattery) == 0;
 
@@ -34,10 +32,9 @@ internal static class BatteryPresence
     internal static bool Reported() => Reader is { } fake ? fake() : Read(AskWindows);
 
     /// <summary>
-    /// Whether the choice is shown, by what <paramref name="ask"/> answers: Windows' own call in the running app (<see cref="AskWindows"/>); a test gives an answer, or a failure, in its place.
-    /// A call that throws one of the errors of a native call counts as "could not say", so the choice is shown.
+    /// Whether the choice is shown, using <paramref name="ask"/> (<see cref="AskWindows"/> in the app, a fake in tests).
+    /// A native-call error counts as "could not say", so the choice is shown.
     /// </summary>
-    /// <param name="ask">What asks Windows: whether the call worked, and the <c>BatteryFlag</c> it gave.</param>
     internal static bool Read(Func<(bool Worked, byte BatteryFlag)> ask)
     {
         ArgumentNullException.ThrowIfNull(ask);

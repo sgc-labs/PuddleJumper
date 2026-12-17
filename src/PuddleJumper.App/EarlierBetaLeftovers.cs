@@ -19,14 +19,9 @@ internal static class EarlierBetaLeftovers
     /// <summary>The 0.8.0 beta's id: the name of its folder in %LOCALAPPDATA% and of its log (<c>SetupWording.Facts.EarlierVelopackAppId</c>).</summary>
     internal const string BetaAppId = "PuddleJumper";
 
-    /// <summary>
-    /// Starts the removal on a worker thread, for the installed copy only; a build or a test run (any copy outside Program Files) does nothing.
-    /// </summary>
-    /// <param name="installedCopy">True when this is the copy the installer put in Program Files.</param>
-    /// <param name="remove">The removal: given the beta's id and where to say what it did, returns what it removed
-    /// (<see cref="VelopackLeftovers.RemoveForThisPerson"/> in the app; a made-up profile in tests).</param>
-    /// <param name="log">Where to say what was done.</param>
-    /// <returns>The running removal, or null when nothing was started. The task never fails: anything thrown is caught and logged.</returns>
+    /// <summary>Starts the removal on a worker thread, only for the copy installed in Program Files.</summary>
+    /// <param name="remove">Takes the beta's id and a log, and returns what it removed. Tests pass a fake profile.</param>
+    /// <returns>The running task, or null when nothing started. The task never fails: errors are caught and logged.</returns>
     internal static Task? Start(bool installedCopy, Func<string, Action<string>, IReadOnlyList<string>> remove, Action<string> log)
     {
         if (!installedCopy) { return null; }

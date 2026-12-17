@@ -233,11 +233,7 @@ public sealed class PuddleJumperMark
     /// <summary>How much larger than mark-mono.svg draws them the ring and the craft are, to fill the room the tile takes in the colour mark.</summary>
     internal const double OneColourScale = 1.55;
 
-    /// <summary>
-    /// The mark for high contrast, assets\logo-pj\mark-mono.svg: a thin flat ring and the craft, its canopy and the line behind each leading
-    /// edge cut out; no tile, stars, surface or engine glow. Both are the family's Brand.HeaderText token (Windows' text colour there), by
-    /// reference, so they follow Windows from one contrast theme to the next while the mark is on show.
-    /// </summary>
+    /// <summary>The high contrast mark (mark-mono.svg): ring and craft only, in Brand.HeaderText by reference so they follow contrast theme changes.</summary>
     private static PuddleJumperMark OneColour()
     {
         Path ring = new()

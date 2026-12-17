@@ -16,10 +16,8 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The About window (issues #33 and #24): a banner with the moving mark, the name and the version, one sentence on what Puddle Jumper is, the licence, the
-/// source and the notices for the software it carries, and the button that saves a record for troubleshooting. A beginner's questions before they share are answered behind "Is it safe for me?" (#89).
-/// The small print is behind a closed disclosure: the notice GPL-3.0 asks for
-/// (copyright, no warranty, the right to pass it on), what sharing means for the person who installs it, and that it is not the Tor Project's.
+/// The About window: the mark, name and version, the licence, source and notices, the support report button, and answers to "Is it safe for me?".
+/// The small print (the GPL-3.0 notice, what sharing means, and that it is not the Tor Project's) sits behind a closed disclosure.
 /// </summary>
 public partial class AboutWindow : Window
 {

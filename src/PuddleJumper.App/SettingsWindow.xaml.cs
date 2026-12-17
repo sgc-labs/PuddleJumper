@@ -16,10 +16,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's settings, as plain choices (issues #34 and #24): switches and number boxes in cards, no sentence on show (each is behind the small "i" of
-/// its setting), and removing sharing, or removing Puddle Jumper, in a section of their own. Saving and removing go through the elevated helper (Windows asks
-/// for permission first), with the progress window up. What needs the person's eye (a number that is wrong, a refusal, an update while it was open, sharing that
-/// can be updated) is said in a strip above the footer, outside the scrolling part, and announced to a screen reader (issue sgc-labs/Chappaai#224).
+/// Puddle Jumper's settings: switches and number boxes in cards, each with its explanation behind a small "i".
+/// Saving and removing run the elevated helper (Windows asks for permission first) with the progress window up.
+/// Anything that needs the person's attention is said in a strip above the footer, outside the scrolling part, and announced to a screen reader.
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -200,10 +199,9 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
-    /// Settings does not close under its own question (issue sgc-labs/Chappaai#311): the question is a window that belongs to it, and a question left without the window it was asked in
-    /// is never answered, so the main window would wait for Settings for good. The question is answered first, and Settings can be closed after that.
+    /// Settings does not close while its own question is open: the question is owned by Settings and, left without it, would never be answered,
+    /// so the main window would wait for good.
     /// </summary>
-    /// <param name="e">What the closing may be stopped with.</param>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -400,9 +398,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says what spreading the month does, while "Spread it across the month" is ticked and the monthly limit is on: what a day's share is (it follows the typing) and
-    /// that sharing stops for the rest of the day at it, until midnight. The amount in the box may be anything the person is half-way through typing, so while it is
-    /// not a number the sentence says what happens without the figure. Nothing is said while the box is not ticked, or the monthly limit is off.
+    /// While spreading is ticked and the monthly limit is on, says the daily share and that sharing stops at it until midnight.
+    /// While the amount is not yet a valid number, the sentence leaves the figure out.
     /// </summary>
     private void ShowSpreadNote()
     {
@@ -528,8 +525,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says a sentence in the strip above the footer (never inside the scrolling choices) and tells a screen reader, again if it is the same sentence again. It is the first thing in
-    /// the strip and the strip is scrolled back to its top, so a sighted person sees it even when the strip scrolls at the biggest text (measured before: it sat about 64 pixels below the visible part at 150% text and 154 to 167 at 225%). A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
+    /// Says a sentence in the strip above the footer and announces it, even when repeated. The strip scrolls to its top so the
+    /// sentence stays in sight at large text sizes. A problem gets a diamond and the danger colour, a note a ring: never colour alone.
     /// </summary>
     internal void Say(string sentence, bool isProblem)
     {
@@ -542,9 +539,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The strip is scrolled to its top for a new message. When the keyboard is on a button lower in the strip (Update Snowflake, Open the new version) and that button is now scrolled out of sight,
-    /// the keyboard goes to the message instead (it is a box a person can reach, and it is in sight), so it is never somewhere that cannot be seen; Tab then goes on to the buttons, which
-    /// scroll into view as they get it. When both fit, nothing moves.
+    /// If focus is on a strip button that scrolling to the top pushed out of sight, moves focus to the message so it is never hidden.
+    /// Tab then reaches the buttons, which scroll into view.
     /// </summary>
     private void KeepTheKeyboardInView()
     {

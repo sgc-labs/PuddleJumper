@@ -37,9 +37,6 @@ internal sealed class TrayHost : ITrayHost
     private bool _disposed;
 
     /// <summary>Puts the icon in the tray and starts asking the proxy.</summary>
-    /// <param name="status">What is known about the proxy; shared with the window.</param>
-    /// <param name="parts">What the tray reaches outside itself through.</param>
-    /// <param name="actions">What a menu choice does for the app.</param>
     internal TrayHost(ProxyStatus status, TrayParts parts, TrayActions actions)
     {
         (_status, _parts, _actions) = (status, parts, actions);
