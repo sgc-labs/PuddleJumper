@@ -40,28 +40,22 @@ const (
 	saveEvery       = time.Minute
 	hourlySummary   = time.Hour
 
-	// The library keeps some state in package variables (the capacity tokens, the broker),
-	// and a client session that was being set up when a run stopped finishes on its own
-	// time, then returns its capacity token to whatever run is current. With Capacity > 0
-	// that breaks a run started in between: the library panics on a token it did not hand
-	// out (measured: verify_test.go, TestVerifyTokenAcrossRuns). A session starts no later
-	// than the run's Start returns and lasts at most about 130 s: 3.75 s gathering, the
-	// answer to the broker (TCP connect, about 21 s on Windows; the default transport's
-	// 10 s TLS handshake timeout; 30 s for the reply headers), 20 s for the client's data
-	// channel, and 45 s for the relay's WebSocket handshake; then the copy loop sees the
-	// stop at once. A new run starts no sooner than restartGap after the last run's Start
-	// returned: 180 s leaves 50 s for what that sum leaves out (a slow name lookup).
+	// restartGap is the least time between the last run's Start returning and a new run
+	// starting. A client session from a stopped run can finish later and hand its capacity
+	// token to the next run, and with Capacity > 0 the library then panics. A session lasts
+	// at most about 130 s; 180 s leaves 50 s spare.
+	// See docs/snowflake-host-design-notes.md, "Gap between runs".
 	restartGap = 180 * time.Second
 	// A stopped run leaves a little behind (see the [verify] notes in UPSTREAM.txt): after
 	// this many runs in one process the host exits with code 3 instead of starting another,
 	// and the service manager's restart action starts a clean process.
 	maxRunsPerProcess = 50
-	// The library can leave an HTTP connection open for an answer other than 200 from the
-	// broker or the NAT probe (SignalingServer.Post returns without closing the body; over
-	// HTTP/1.1 an answer that has a body keeps its connection: see UPSTREAM.txt and
-	// TestVerifyHTTPErrorConnections). Each such answer logs "remote returned status code";
-	// after this many the host exits with code 3 so the service manager starts a clean
-	// process. 200 is about 17 minutes of a broker that answers every poll with an error.
+	// The library can leave an HTTP connection open for each non-200 answer from the broker
+	// or the NAT probe: SignalingServer.Post does not close the body, and over HTTP/1.1 a reply
+	// with a body keeps its connection (see UPSTREAM.txt, TestVerifyHTTPErrorConnections). Each
+	// such answer logs "remote returned status code". After this many the host exits with code 3
+	// so the service manager starts a clean process. 200 is about 17 minutes of a broker that
+	// fails every poll.
 	maxHTTPErrors = 200
 	// If a stopped run has not returned after this long, the host exits with code 3.
 	stuckStop = 5 * time.Minute
@@ -676,19 +670,10 @@ func smallerLimit(next, inForce uint) bool {
 	return next != 0 && (inForce == 0 || next < inForce)
 }
 
-// checkLimit asks for a new run when the people-at-once setting differs from the run's (issue
-// sgc-labs/PuddleJumper#51). The library fixes the limit when a run starts, so only a new run takes
-// a new one, and stopping a run drops everyone on it: it cannot drop only the people over a smaller
-// limit. So a smaller limit restarts at once, and a larger one, or no limit, waits for the first
-// moment nobody is connected (checked again at every tick), so nobody connected is dropped to let
-// more people in. Until then the run's own limit holds. "Connected" is the host's own count: a
-// person whose connection is still being set up is not in it, and a restart drops that attempt.
-// A pause, Continue or a new process starts with the setting anyway.
-//
-// It asks only of a run that can be stopped at once. Before that (the run is still testing the
-// network, and nobody can be connected yet) a stop is only recorded and happens later, and a
-// change taken back meanwhile would still restart it; the run's first look after it can be stopped
-// decides, with the setting as it is then.
+// checkLimit asks for a new run when the people-at-once setting differs from the current run's.
+// A smaller limit restarts the run at once. A larger one, or no limit, waits until nobody is
+// connected. It acts only on a run that can already be stopped.
+// See docs/snowflake-host-design-notes.md, "Changing people at once".
 func (h *Host) checkLimit() {
 	r := h.cur
 	if r == nil || r.stopped || !r.stoppable || h.restartWanted || h.cfg.Capacity == r.capacity {

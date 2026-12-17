@@ -17,27 +17,10 @@ import (
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 )
 
-// A crash (an unrecovered panic, in the host or in the library, such as "duplicate calls
-// to tokens.ret()") is printed by the Go runtime to standard error, which a service does
-// not have. debug.SetCrashOutput sends a copy to data\crash.log as well, so a crash leaves
-// a trace that the service's failure actions do not wipe.
-//
-// The runtime writes the panic's own text, which can hold a client's or a relay's address
-// (an error from the library, say), and nothing can scrub it as it is written: the process
-// is ending. So the host scrubs crash.log and crash.log.1 when it starts, with the same
-// scrubber as its log (safelog.Scrub), with logging on or off, before it sends crash output
-// there and before any run starts; nothing in the host reads the file. Until the host starts again the newest crash is raw on
-// disk, so the two files are not readable as the rest of the data folder is: each is made
-// with its own access list (crashacl_windows.go) that only Administrators, SYSTEM and the
-// service can open. Nothing in Puddle Jumper reads them; the app's log clean-up deletes them
-// through its elevated helper. A file left from before, with the folder's list, is rewritten
-// with the private list when it is scrubbed, or deleted and made again; one that can only be
-// emptied keeps the folder's list and holds nothing.
-//
-// The runtime writes only the crashing goroutine by default (GOTRACEBACK=single), a few KB.
-// The file is capped when the host starts: past maxCrashLogSize it becomes crash.log.1,
-// replacing the older one, so at most two files of about that size are kept. Nothing but
-// crash output is written to it, so an empty or missing file means no crash.
+// The Go runtime prints a crash to standard error, which a service does not have, so
+// debug.SetCrashOutput also sends a copy to data\crash.log. When the host starts, it scrubs
+// crash.log and crash.log.1 and caps crash.log at maxCrashLogSize (256 KB).
+// See docs/snowflake-host-design-notes.md, "Crash log".
 
 const maxCrashLogSize = 256 * 1024
 

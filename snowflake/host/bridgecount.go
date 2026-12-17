@@ -15,31 +15,10 @@ import (
 	"golang.org/x/net/proxy"
 )
 
-// What the PC moves for one person: everything they send comes in over WebRTC and goes out
-// again to the Tor bridge over a WebSocket, and everything the bridge sends back comes in
-// over the WebSocket and goes out again over WebRTC. The library's traffic report counts
-// only the WebRTC side, and only the data inside it, in whole KB rounded down (proxy/lib,
-// v2.15.4: bytesSyncLogger, formatTraffic). So the data cap counts both sides:
-//
-//   - the bridge side exactly, as the bytes that pass through the TCP connection the
-//     library opens to the bridge (TLS and WebSocket framing included). The library dials it
-//     with websocket.DefaultDialer (snowflake.go, connectToRelay), whose NetDialContext the
-//     host sets once, before any run, to a dialer that counts what each connection reads
-//     and writes. A proxy from the environment still applies: gorilla dials the proxy
-//     through the same function.
-//   - the people's side as the larger of the library's report and the bridge's bytes the
-//     other way round (the same data, copied one to one by the library's copy loop).
-//
-// The library also opens that connection with nobody there: its check that the bridge can be
-// reached (checkBridgeReachability), before each run's first poll, every 24 hours and after a
-// failure. It sets up TLS and a WebSocket and closes, about 7 KB that carried nothing for
-// anyone, so it is not counted (PJ#211): a new PC said "14 KB data used" beside 0 connections,
-// the check's bytes counted for both sides. noteCheck tells it from a person's connection by the
-// address asked for, and checkConn counts it after all if it carries more than a check does, so
-// a mistake can only leave out checkMost bytes, never a person's use of the data cap.
-//
-// The counts are taken at each traffic report (relayTraffic), and also when no run is
-// left and when the host stops, so nothing is left uncounted.
+// The data cap counts both sides of what the PC relays for people: the WebRTC side and the
+// WebSocket side to the Tor bridge. This file counts the bridge side on the connection the
+// library dials to the bridge, and leaves out the library's bridge reachability check.
+// See docs/snowflake-host-design-notes.md, "Counting bridge traffic".
 
 // bridgeCounter holds the bytes read from and written to the bridge since they were last
 // taken.
@@ -104,13 +83,13 @@ func (d checkDialer) DialContext(ctx context.Context, network, addr string) (net
 	return d.forward.Dial(network, addr) // not marked: the connection counts
 }
 
-// noteCheck wraps a dialer's Proxy function, the one place that sees the address the library
-// asked for, and marks the dials of its check. The library adds the person's address to the
-// bridge's as client_ip (connectToRelay), and the check has none. A person whose address WebRTC
-// did not give has none either: checkConn is what keeps their data counted.
+// noteCheck wraps a dialer's Proxy function, the one place that sees the requested address,
+// and marks the dials of the library's check. The library adds client_ip to a person's bridge
+// URL (connectToRelay); the check has none. A person whose address WebRTC did not supply has
+// none either, so checkConn is what keeps their data counted.
 //
-// gorilla hands what Proxy returns to golang.org/x/net/proxy, which looks its scheme up among
-// those registered with it. A check that goes through a real proxy is not marked, so it counts.
+// gorilla passes Proxy's result to golang.org/x/net/proxy, which looks up its scheme among
+// registered dialers. A check that goes through a real proxy is not marked, so it counts.
 func noteCheck(next func(*http.Request) (*url.URL, error)) func(*http.Request) (*url.URL, error) {
 	return func(req *http.Request) (*url.URL, error) {
 		if next != nil {
@@ -197,17 +176,17 @@ func (cc *checkConn) add(in, out int64) {
 	}
 }
 
-// relayTraffic turns one traffic report into what this PC received and sent, in bytes.
-// toPeopleKB and fromPeopleKB are the library's report (its InboundBytes, the data sent to
-// the people, and OutboundBytes, the data they sent, in KB); bridgeIn and bridgeOut are the
-// bridge connection's bytes over the same time. What came from the bridge went out to the
-// people, and what the people sent went out to the bridge, so:
+// relayTraffic turns one traffic report into the bytes this PC received and sent.
+// toPeopleKB and fromPeopleKB come from the library's report, in KB: InboundBytes is data
+// sent to people, OutboundBytes is data they sent. bridgeIn and bridgeOut are the bridge
+// connection's bytes over the same period. Bridge data goes out to people, and people's
+// data goes out to the bridge, so:
 //
-//	received = what the people sent + what came from the bridge
-//	sent     = what went to the people + what went to the bridge
+//	received = from people + from bridge
+//	sent     = to people + to bridge
 //
-// with the people's side never counted as less than the bridge's bytes of the same data.
-// A negative value (never seen) counts as nothing.
+// Each people-side figure is at least the bridge bytes of the same data. Negative values
+// count as zero.
 func relayTraffic(toPeopleKB, fromPeopleKB, bridgeIn, bridgeOut int64) (in, out int64) {
 	toPeople := max(max(toPeopleKB, 0)*1000, max(bridgeIn, 0))
 	fromPeople := max(max(fromPeopleKB, 0)*1000, max(bridgeOut, 0))

@@ -4,18 +4,18 @@
 //go:build windows
 
 // soak runs the built sgc-snowflake.exe for hours or days against a broker, a relay, a STUN
-// server and people that are all on this PC, writes its memory, handles, threads and goroutines
-// to a CSV file every minute, and says whether anything climbs (issue #10). How to run it and
-// what its numbers mean: docs\dev\soak.md.
+// server and people, all on this PC. It writes the program's memory, handles, threads and
+// goroutines to a CSV file every minute by default (-every), and reports whether any of them
+// climbs. docs\dev\soak.md says how to run it and what its numbers mean.
 //
 //	soak run   -out <new folder> -exe <sgc-snowflake.exe> -sums <SHA256SUMS> -geoip <folder> [...]
 //	soak check [-settle 1h] [-block 0] <folder>
 //	soak forget <folder>     (after a run that was killed)
 //
-// "run" copies the program and itself into the folder and starts itself there again as "inside",
-// in a Windows AppContainer with no capabilities: Windows then refuses every packet to any
-// address but this container's own loopback, whatever the program asks for (contain.go). The
-// program under test is "inside"'s child and so is in the same container.
+// "run" copies the program and itself into the folder, then starts itself there again as
+// "inside", in a Windows AppContainer with no capabilities. Windows then refuses every packet
+// to any address except the container's own loopback, whatever the program asks for (see
+// contain.go). The program under test is a child of "inside", so it runs in the same container.
 package main
 
 import (

@@ -5,24 +5,16 @@ package main
 
 import "time"
 
-// Pause on a metered connection (issue sgc-labs/PuddleJumper#23): with PauseOnMetered=1 the host asks Windows how
-// the PC's connection is charged (GetNetworkConnectivityHint, metered_windows.go) at every
-// tick (tickEvery, 10 s). A metered answer pauses the proxy at once; it resumes only after
-// meteredSettle of answers that are not metered in a row, as it does after battery, so 60 to
-// 70 s after Windows stops saying metered.
-//
-// What each answer does:
-//   - metered (Windows says the connection is charged by the amount used, Fixed or Variable,
-//     or is roaming): pause.
-//   - unmetered: counts towards resuming.
-//   - unknown (Windows gave no cost, the call failed, or this Windows does not have it):
-//     counts towards resuming too, so a PC that cannot say is never kept paused by it. The
-//     call gives no cost, without an error, to a caller it does not let see the answer
-//     (measured: a token whose every group is deny-only gets level 0, cost 0), so "unknown"
-//     can also mean that.
-//   - no network (Windows says there is none): keeps whatever was decided and starts the
-//     wait again, so the moment between leaving a phone's hotspot and joining it again does
-//     not count as time on an unmetered connection.
+// meteredSettle is how long answers must stay not metered before the proxy resumes.
+// With PauseOnMetered=1 the host asks Windows for the connection cost
+// (GetNetworkConnectivityHint, metered_windows.go) every tick (tickEvery, 10 s).
+// A metered answer (Fixed or Variable cost, or roaming) pauses the proxy at once.
+// Unmetered and unknown answers count towards resuming, as after battery, so the proxy
+// resumes 60 to 70 s after Windows stops saying metered. Unknown counts so that a PC that
+// cannot tell is never kept paused. It covers no cost given, a failed call, or a Windows
+// without the call. Windows also returns cost 0 with no error to a token whose groups are
+// all deny-only. A no-network answer keeps the current state and restarts the wait, so the
+// gap while rejoining a phone's hotspot does not count as time unmetered.
 const meteredSettle = 60 * time.Second
 
 // The answers, as sgc_snowflake_connection_cost{cost} shows them. CostUnchecked is shown

@@ -1,0 +1,175 @@
+# Snowflake host design notes
+
+Longer explanations for rules in `snowflake/host`. Each section is named in a short comment next to the code it describes. The sections are in the order of the files they come from.
+
+## Counting bridge traffic
+
+The PC moves each person's data twice. What they send comes in over WebRTC and goes out again to the Tor bridge over a WebSocket. What the bridge sends back comes in over the WebSocket and goes out again over WebRTC.
+
+The library's traffic report counts only the WebRTC side. It counts only the data inside it, in whole KB rounded down (proxy/lib, v2.15.4: bytesSyncLogger, formatTraffic). So the data cap counts both sides:
+
+- The bridge side is counted exactly. It is the bytes that pass through the TCP connection the library opens to the bridge, TLS and WebSocket framing included. The library dials it with websocket.DefaultDialer (snowflake.go, connectToRelay). The host sets that dialer's NetDialContext once, before any run, to a dialer that counts what each connection reads and writes. A proxy from the environment still applies, because gorilla dials the proxy through the same function.
+- The people's side is the larger of the library's report and the bridge's bytes in the other direction. It is the same data: the library's copy loop copies it one to one.
+
+The library also opens the bridge connection with nobody there. This is its check that the bridge can be reached (checkBridgeReachability). It runs before each run's first poll, every 24 hours, and after a failure. It sets up TLS and a WebSocket, then closes. That is about 7 KB that carried nothing for anyone, so it is not counted. Counting it made a new PC show "14 KB data used" beside 0 connections, because the check's bytes were counted for both sides.
+
+noteCheck tells the check from a person's connection by the address asked for. If a connection taken for a check carries more than a check does, checkConn counts it after all. So a mistake can only leave out checkMost bytes. It never leaves out a person's use of the data cap.
+
+The counts are taken at each traffic report (relayTraffic), and also when no run is left and when the host stops, so nothing is left uncounted.
+
+## Crash log
+
+A crash is an unrecovered panic, in the host or in the Snowflake library. One example is the library's "duplicate calls to tokens.ret()" panic. The Go runtime prints a crash to standard error, which a service does not have. `debug.SetCrashOutput` sends a copy to `data\crash.log` as well. A crash then leaves a trace that the service's failure actions do not wipe.
+
+### Scrubbing
+
+The runtime writes the panic's own text. That text can hold a client's or a relay's address, for example in an error from the library. Nothing can scrub the text as it is written, because the process is ending.
+
+So the host scrubs `crash.log` and `crash.log.1` when it starts. It uses the same scrubber as its log (`safelog.Scrub`). It does this with logging on or off. It scrubs before it sends crash output to the file and before any run starts. Nothing in the host reads the file.
+
+### Access list
+
+Until the host starts again, the newest crash sits raw on disk. So the two files are not readable the way the rest of the data folder is. Each file is made with its own access list (`crashacl_windows.go`). Only Administrators, SYSTEM and the service can open it.
+
+Nothing in Puddle Jumper reads these files. The app's log clean-up deletes them through its elevated helper.
+
+A file left from before may still have the folder's list. It is rewritten with the private list when it is scrubbed, or it is deleted and made again. A file that can only be emptied keeps the folder's list, but holds nothing.
+
+### Size
+
+By default the runtime writes only the crashing goroutine (`GOTRACEBACK=single`), which is a few KB.
+
+The host caps the file when it starts. Past `maxCrashLogSize` (256 KB), `crash.log` becomes `crash.log.1` and replaces the older one. So at most two files of about 256 KB each are kept.
+
+Nothing but crash output is written to the file. An empty or missing file means no crash.
+
+## Compact country lists
+
+`countryList` (snowflake/host/geolist.go) holds the two country lists, IPv4 and IPv6, as compact, sorted arrays. It answers exactly what the Tor Project's geoip package answers (module `gitlab.torproject.org/tpo/anti-censorship/geoip`, which this host used before). The proxy library calls it through its GeoIP interface: `GetCountryByAddr` in `proxy/lib/snowflake.go`, once for each connection that ends. The library does not load the lists. The host does, in `geoIP()`.
+
+Why it exists: the upstream package keeps every range as two net.IP slices and a country string. Each slice costs a 24-byte slice header plus a 16-byte array, and 8 more bytes of rounding. That comes to about 100 bytes a range. The lists have 684,000 ranges, so they took 101 MB of live heap in a program that otherwise idles. Here a range takes 10 bytes (IPv4) or 34 bytes (IPv6), and the 250 or so country names are stored once. The total is about 14 MB.
+
+These behaviours are kept on purpose, so that every answer is the same:
+
+- The lookup is the same binary search: `sort.Search` for the first range whose high end is not below the address, then a check that the address is not below that range's low end. It runs on whatever order the file had, so even an unsorted list gives the answer the old package gave.
+- An IPv4 address (`net.IP.To4` not nil, which includes IPv4 in IPv6 form) is looked up in the IPv4 list. Anything else goes to the IPv6 list. Addresses on an IPv6 line are compared in their 16-byte form, as the old package did. So an IPv4 address written on an IPv6 line is kept in its IPv4-in-IPv6 form.
+- The country is any text without a comma. It is not checked or changed.
+- A line is `low,high,country`. For IPv4, low and high are base-10 whole numbers that fit in 32 bits (`strconv.ParseUint`, as before). For IPv6 they are text that `net.ParseIP` reads. A line starting with `#` is skipped. A line that is not three fields, or has an address that does not parse, fails the whole load, and the host carries on without lists. A line longer than 64 KB fails the load (the `bufio.Scanner` limit, as before).
+- The two log lines of a load are the same text: "Using geoip file ... with checksum <SHA-1>" and "Loaded N entries into table".
+
+What differs, and why it is safe:
+
+- A blank line made the old package panic, because it read the first character of an empty line. This code fails the load on a blank line like any other bad line, so the host logs "could not be read" and carries on. Chappa'ai checks every line before it writes a list (`GeoIpLists.Problem`), so neither case can happen on a list Chappa'ai wrote.
+- More than 65,535 different country texts fail the load. The lists have about 250.
+- The old package's lock is gone. The arrays never change after the load, so readers need no lock.
+
+## Gap between runs
+
+The library keeps some state in package variables, such as the capacity tokens and the broker. A client session that was being set up when a run stopped finishes on its own time. It then returns its capacity token to whatever run is current.
+
+With Capacity > 0, that breaks a run started in between: the library panics on a token it did not hand out. This was measured in verify_test.go, TestVerifyTokenAcrossRuns.
+
+A session starts no later than the moment the run's Start returns. It lasts at most about 130 s:
+
+- 3.75 s gathering.
+- The answer to the broker: the TCP connect (about 21 s on Windows), the default transport's 10 s TLS handshake timeout, and 30 s for the reply headers.
+- 20 s for the client's data channel.
+- 45 s for the relay's WebSocket handshake.
+
+After that the copy loop sees the stop at once.
+
+So a new run starts no sooner than `restartGap` after the last run's Start returned. At 180 s, that leaves 50 s for anything the sum above leaves out, such as a slow name lookup.
+
+## Changing people at once
+
+`checkLimit` asks for a new run when the people-at-once setting differs from the limit the current run started with.
+
+The library fixes the limit when a run starts, so only a new run can take a new limit. Stopping a run drops everyone on it. The library cannot drop only the people over a smaller limit.
+
+So the host handles the two directions differently:
+
+- A smaller limit restarts the run at once.
+- A larger limit, or no limit, waits for the first moment nobody is connected. The host checks again at every tick. This way nobody who is connected gets dropped just to let more people in. Until then the run's own limit holds.
+
+"Connected" here is the host's own count. A person whose connection is still being set up is not in that count, and a restart drops that attempt.
+
+A pause, Continue or a new process starts the next run with the current setting anyway.
+
+`checkLimit` acts only on a run that can be stopped at once. Before that point the run is still testing the network, and nobody can be connected yet. A stop asked for then is only recorded and happens later. If the setting changed and was then changed back meanwhile, that recorded stop would still restart the run. So instead the run's first check after it becomes stoppable decides, using the setting as it is at that moment.
+
+## Past months file
+
+When a cap period ends, its totals are kept as one entry: its first and last day, KB in, KB out, and connections. The app uses these entries to show what was shared over time. Nothing finer is kept: no days, no times of day, no countries. Only the newest pastMost entries stay. A period in which nothing was shared gets no entry.
+
+The entries live in a file of their own beside state.json: past-months.json (pastName). The reason is the same as for totals-since.json (see state.go): an older host refuses a state.json with a field it does not know. If an older host runs over this host's totals, it leaves the file alone, and the months it ends are missing.
+
+The file also holds the first day counted in the running period (from). This is the period's first day, or the day the totals were first made if that is later. A new CapDay moves the period's start but keeps its traffic (setCapDay), and the first day stays what it was. This way an entry's days are the ones its traffic was counted on, and no two entries share a day. The file records which period that first day is for, by the period's start and CapDay. If state.json has a different period (because an older host ended periods in between), the first day is not used.
+
+Save takes what both files are to hold at one moment, and writes past-months.json before state.json. If the host dies between the two writes, state.json still has the period that was already entered, and the next start ends it again. An entry made from the same period start is that same entry: it keeps the larger counts instead of being made twice. Writing in the other order would lose the month. A new CapDay is saved at once (host.go), because it changes the period start. If past-months.json cannot be written, state.json is still written, since the data cap counts on it, and each Save tries again.
+
+A file that is there but cannot be read (for example, another program has it open) is not written over. Each Save tries to read it first, then adds the months that ended meanwhile. A file written by a newer host is left as it is. A damaged file is replaced, and the host says so.
+
+A change of time zone does not end the running month (see state.go). If two entries are still made for the same days, they are added into one. An entry is shown only once its last day is over.
+
+## Soak checker method
+
+The checker asks whether anything climbs steadily after the first hour. The program's numbers go up and down all the time with the people connected and with Go's garbage collector. The checker works on each number and each process the program ran as, in five steps.
+
+1. Leave out the first hour of the process (the -settle flag). For the process the run began with, count it from the run's start, because the harness starts that process before the first reading. For a process started again, count it from its first reading.
+2. Cut what is left into whole cycles (one hour as shipped), counted from the run's start. Every block then holds the same mix of busy, quiet, silent and down. A block counts only if it has at least three readings.
+3. A block's value is its floor: the lowest reading in it. People and uncollected garbage lift a reading. Whatever has leaked is still there at the lowest one.
+4. The trend over the floors is the Theil-Sen slope: the median of the slopes between every two blocks. One odd block cannot move it.
+5. A number climbs steadily only when all of these hold:
+   - The Mann-Kendall test says the floors rise: z is at least 2.33, about 1 chance in 100 for floors in random order.
+   - The slope is at least the number's limit per day.
+   - The slope over the later half of the blocks is at least half of that limit. A step that happened once and then stayed is not a climb.
+   - The rise over the time measured is at least the number's smallest rise. This stops a short run from being judged by noise made large by scaling it up to a day.
+
+Six blocks are needed. With the shipped settings a verdict therefore takes seven hours of one process: hours 1 to 7 are the blocks, and the last reading is taken at the end, -for after the start. Anything shorter is "too short to say", never "steady".
+
+A process started again during the run is judged from the first whole cycle that begins an hour or more after its first reading.
+
+## Data cap and totals
+
+The library reports traffic only as EventOnProxyStats, once every SummaryInterval. Each report gives the KB to and from the people helped, rounded down, and the connections that ended in that window. The host adds the bridge's side to each report (bridgecount.go). So in and out are what this PC received and sent, both sides together.
+
+The host adds these up in bytes (AddBytes) and keeps them in state.json in KB. That way they survive restarts and still hold while the app is closed. Bytes are turned into KB rounded up. What the rounding counted early is taken off the next report's bytes (carryIn, carryOut). So the totals are never less than the bytes counted, and are over by less than 1 KB.
+
+Periods are in local time. A month starts at local midnight on CapDay, and a day starts at local midnight. The period and the day only ever move forward. Totals are reset when the clock reaches a later period or day, and never because the clock moved back. While the clock is behind, traffic keeps counting into the saved period and day. For example, a PC whose clock battery died boots with an old date, and the time is synced later. The cap still holds when the clock is corrected. If the totals followed the clock back instead, the month would reset at the correction and the cap would be released.
+
+A change of time zone does not end a period either. Local midnight on CapDay is a different moment in the new zone, so the saved start is compared by its day (periodDay). While that day is the first day of the period the clock is in, the period goes on with its totals, and its start becomes that day's midnight in the new zone.
+
+The cost of this choice: if the clock was ahead and is then put back, the saved period is in the future. Its totals are not reset until the clock reaches the end of that period. The metrics page shows the period's start (sgc_snowflake_period_start_seconds), so Chappa'ai can tell the person. Raising the cap, or setting CapGB=0, releases it at once. Going over the person's data allowance costs money, and a proxy paused for too long does not.
+
+A new CapDay (setCapDay) moves the period's start to that day and keeps its traffic. This works the same whether CapDay changes while the host runs or while it is stopped. state.json keeps the CapDay its period was counted with, so a change found at start is treated the same way.
+
+The move follows the clock, but never goes before the start of the new day's period that holds the last day counted (state.json's day). That start is never more than one period before the saved period's start. So a clock that is behind, or a period saved while the clock was ahead, cannot move the period back to the clock's date. There, the clock's correction would start the period again and release the cap. Instead, the period moves as it would have if the clock had been right on the last day counted.
+
+## When counting began
+
+The host keeps the time these totals were first made. The app uses it to say "since" the later of that time and the period's start. Without it, the app would name a period start that came before anything was counted.
+
+The time is kept in its own file beside state.json: totals-since.json (sinceName). It is never put in state.json. Every older host reads state.json with DisallowUnknownFields. A new field there would make an older host that runs over this host's totals refuse the file and start its totals at zero, and the data cap's count with them. That happens on a downgrade, or when Chappa'ai's setup or update runs over Puddle Jumper's sharing. So state.json keeps the format older hosts read, unchanged, and older hosts never read the other file.
+
+The time is set only when the host makes new totals: state.json is missing, or it cannot be used and the totals start again at zero. RecordSince then writes state.json at once, and only after that the since-file. The since-file holds the time, plus the period's start, the CapDay and the day the totals had when they were made.
+
+Any since-file from before is removed first, so a write that fails leaves none. If the old one cannot be removed, nothing more is written. It is marked for deletion (dropSince, see below), and each Save tries again to delete it before it writes state.json. Until a try succeeds, the state.json beside that old since-file holds the new totals. So a start that follows a run in which every try failed can still give the time from that since-file.
+
+The time is never changed afterwards: not by a new period, a new CapDay, or a clock that moves forward or back.
+
+At start the since-file is used only if the totals read from state.json can be the ones it describes (sinceMatches):
+
+- their day is not before the day they were made (the day only moves forward);
+- their period starts no earlier than the period, for their CapDay, that held that day. A new CapDay can move the period back, but never before that (see setCapDay).
+
+If state.json fails either check, or is version 1 (older than any since-file), it does not hold the totals the since-file describes. The time is not given, and the since-file is deleted: at once, or if that fails, at the next Save, before state.json is written (dropSince). It has to go. The host moves the day and the period forward and saves them, and those saved totals could then pass the check at the next start and give a time that has nothing to do with them.
+
+A since-file that is there but cannot be read is deleted the same way, because it could not be checked. A since-file that is missing, or is not exactly the form of sinceRecord, gives no time either and is left as it is, since no later state.json can make it fit. No time is guessed, and the app then names the period's start, as before.
+
+A wrong clock: the time is what the clock said when the totals were made. While the clock, at its last reading, is before that time, the host gives no time, and the since-file stays. A clock that is behind for a while says nothing against the time, so the time is given again once the clock has passed it. Examples: a flat battery before Windows has set the clock, a virtual machine put back to a checkpoint, or another system that keeps the hardware clock its own way.
+
+The cost: a clock that was ahead when the totals were made (a wrong date) gives a time later than counting began. It is hidden while the corrected clock is before it, and given again once the clock passes it. The day in state.json comes from the same clock and only moves forward, so nothing the host keeps can tell the two cases apart.
+
+The check also cannot see this case. If an older host makes new totals (state.json missing or unusable) while the since-file stays, those totals look like these ones carried on, so the time stays. It is then earlier than counting began. The app names the later of the time and the period's start, so the label can be no earlier than it was before the since-file existed. The data cap counts from state.json alone, so this does not touch it.
+
+A period's totals are kept when it ends, in a third file: past.go.

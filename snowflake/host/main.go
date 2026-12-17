@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 SGC Labs contributors
 
-// sgc-snowflake runs the Tor Project's Snowflake proxy library (proxy/lib, BSD-3-Clause,
-// used unchanged as a module) as a Windows service for Chappa'ai. It replaces only upstream's
-// proxy/main.go (see UPSTREAM.txt): a service or console program, a strict config file in
-// place of flags, a metrics page on 127.0.0.1 only, a capped log, the data cap, pause on
-// battery and pause on a metered connection.
+// sgc-snowflake runs the Tor Project's Snowflake proxy library as a Windows service for
+// Chappa'ai. The library (proxy/lib, BSD-3-Clause) is used unchanged as a module. This
+// program replaces only upstream's proxy/main.go (see UPSTREAM.txt). What it does instead:
+// it runs as a service or as a console program, reads a strict config file instead of
+// flags, serves a metrics page on 127.0.0.1 only, caps its log, applies the data cap, and
+// pauses on battery and on a metered connection.
 //
 //	sgc-snowflake.exe [-config <path>]            run by the service manager
 //	sgc-snowflake.exe -console [-config <path>]   run in a terminal (tests, debugging)
 //
-// In console mode, typing pause, continue, reload or stop does what the service controls
-// do; Ctrl+C stops.
+// In console mode, type pause, continue, reload or stop to do what the matching service
+// control does. Ctrl+C stops.
 package main
 
 import (

@@ -15,14 +15,16 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The crash logs get their own access list, not the data folder's (crashlog.go): full control
-// for Administrators and SYSTEM, the service's read, write and delete, and nothing for anyone
-// else, the folder's read for signed-in users included. The list is protected, so nothing is
-// inherited from the folder, and OWNER RIGHTS limits the file's owner to reading the list.
+// Crash logs get their own access list, not the data folder's (see crashlog.go).
+// Administrators and SYSTEM get full control. The service gets read, write and delete.
+// No one else gets access, not even the signed-in users who can read the data folder.
+// The list is protected, so nothing is inherited from the folder. OWNER RIGHTS limits
+// the file's owner to reading the list.
 //
-// The service is the service's own SID (S-1-5-80- and five numbers; sc sidtype unrestricted
-// puts it in the token), as in the data folder's list. Run as a program (the tests, a
-// developer), the token has none, and its user takes the place.
+// "The service" is its own service SID (S-1-5-80- plus five numbers), which
+// sc sidtype unrestricted puts in the token. The data folder's list uses the same SID.
+// Run as a plain program (tests, a developer), the token has no such SID, so the
+// token's user is used instead.
 
 const (
 	sidAdministrators = "S-1-5-32-544"

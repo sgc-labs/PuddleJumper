@@ -14,38 +14,10 @@ import (
 	"time"
 )
 
-// The months that have ended (issue sgc-labs/PuddleJumper#22): when a cap period ends, its
-// totals are kept as one entry (its first and last day, KB in and out, connections), so the
-// app can show what was shared over time. Nothing finer is kept: no days, no times of day, no
-// countries. The newest pastMost entries stay, and a period in which nothing was shared has
-// none.
-//
-// They are in a file of their own beside state.json, past-months.json (pastName), for the
-// reason totals-since.json is (state.go): an older host refuses a state.json with a field it
-// does not know. An older host that runs over this one's totals leaves the file alone, and the
-// months it ends are missing.
-//
-// The file also holds the first day counted in the period that is running (from). It is the
-// period's first day, or the day the totals were first made if that is later; but a new CapDay
-// moves the period's start and keeps its traffic (setCapDay), and the first day stays what it
-// was, so that an entry's days are the ones its traffic was counted on and no two entries share
-// a day. The file says which period that first day is for (its start and CapDay). When
-// state.json has another one (an older host ended periods in between), the day is not used.
-//
-// Save takes what both files are to hold at one moment and writes this one before state.json. If
-// the host dies between the two, state.json still has the period that was already entered, and
-// the next start ends it again: an entry made from the same period start is that one, and keeps
-// the larger counts instead of being made twice. The other way round the month would be lost. A
-// new CapDay is saved at once (host.go), as it changes that start. If this file cannot be
-// written, state.json still is (the data cap counts on it), and each Save tries again.
-//
-// A file that is there but cannot be read (another program has it open) is not written over:
-// each Save tries to read it first, and then adds what ended meanwhile. A file from a newer host
-// is left as it is. One that is damaged is replaced, and the host says so.
-//
-// A change of time zone does not end the running month (see state.go). Should two entries still
-// be made for the same days, they are added into one. An entry is shown only once its last day
-// is over.
+// The months that have ended: when a cap period ends, its totals are kept as one entry in
+// past-months.json (pastName), beside state.json, so the app can show what was shared over time. The
+// file also holds the first day counted in the running period. Save writes it before state.json.
+// See docs/snowflake-host-design-notes.md, "Past months file".
 
 // pastName is the file beside state.json that holds the months that have ended.
 const pastName = "past-months.json"

@@ -16,106 +16,25 @@ import (
 	"time"
 )
 
-// The data cap and the day and month totals. The library reports traffic only as
-// EventOnProxyStats every SummaryInterval (KB to and from the people helped, rounded down,
-// and the connections that ended in that window). The host adds the bridge's side to each
-// report (bridgecount.go), so in and out are what this PC received and sent, both sides
-// together, and adds them up here in bytes (AddBytes), keeping them in state.json in KB, so
-// they survive restarts and hold while the app is closed. Bytes are turned into KB rounded
-// up, and what rounding up counted early is taken off the next report's bytes (carryIn,
-// carryOut), so the totals are never less than the bytes counted, and over by under 1 KB.
-//
-// Periods are in local time: a month starts at local midnight on CapDay, a day at local
-// midnight. The period and the day only ever move forward: totals are reset when the clock
-// reaches a later period or day, and never because the clock moved back. While the clock
-// is behind (a PC whose clock battery died boots with an old date, and the time is synced
-// later), traffic keeps counting into the saved period and day, so the cap still holds when
-// the clock is corrected. Following the clock back instead would reset the month at the
-// correction and release the cap.
-//
-// A change of time zone ends no period either. Local midnight on CapDay is another moment
-// there, so the saved start is compared by its day (periodDay): while that is the first day of
-// the period the clock is in, the period goes on with its totals, and its start becomes that
-// day's midnight in the new zone.
-//
-// The cost of that choice: if the clock was ahead and is then put back, the saved period is
-// in the future and its totals are not reset until the clock reaches its end. The metrics
-// page shows the period's start (sgc_snowflake_period_start_seconds), so Chappa'ai can say
-// so; raising the cap, or CapGB=0, releases it at once. An overrun of the person's data
-// allowance costs money; a proxy paused for too long does not.
-//
-// A new CapDay (setCapDay) moves the period's start to that day and keeps its traffic,
-// whether it is changed while the host runs or while it is stopped: state.json keeps the
-// CapDay its period was counted with, so a change found at start is treated the same way.
-// The move follows the clock, but never to before the start of the new day's period that
-// holds the last day counted (state.json's day), which is never more than one period
-// before the saved period's start. So a clock that is behind (or a period from a clock
-// that was ahead) cannot move the period back to the clock's date, where the clock's
-// correction would start it again and release the cap: the period moves as it would have
-// with the clock right on the last day counted.
+// The data cap and the day and month totals. The host adds up each traffic report in bytes
+// (AddBytes) and keeps the totals in state.json in KB. The period and the day only move
+// forward, whatever the clock does, and a new CapDay keeps the period's traffic.
+// See docs/snowflake-host-design-notes.md, "Data cap and totals".
 
-// Spreading the cap (CapSpread, issue sgc-labs/Chappaai#204): on top of the month's cap, the proxy also stops
-// for the rest of the local day once the day's traffic, in and out together, reaches a
-// thirtieth of the cap (DailyShareKB). It is the Tor Project's advice for a small allowance,
-// so the whole month is not used in the first days. The day's totals are the ones the host
-// always keeps, so nothing new is stored: switching it on part-way through a day counts what
-// that day has already carried, and the day's allowance comes back at local midnight. The
-// month's cap still holds on its own: a thirtieth a day over a 31-day month is a day's share
-// more than the cap, and the month's cap is what ends that.
+// Spreading the cap (CapSpread): besides the month's cap, the proxy also stops for the rest
+// of the local day once the day's traffic, in and out together, reaches a thirtieth of the
+// cap (DailyShareKB). The Tor Project advises this for a small allowance, so the month is not
+// used up in the first days. It uses the day totals the host always keeps, so nothing new is
+// stored. Switching it on part-way through a day counts what that day has already carried,
+// and the day's allowance comes back at local midnight. The month's cap still applies on its
+// own: in a 31-day month, a thirtieth a day adds up to one day's share more than the cap, and
+// the month's cap is what stops that.
 
-// When counting began (issue sgc-labs/PuddleJumper#55): the time these totals were first
-// made, kept so the app can say "since" the later of that and the period's start instead of
-// naming a period start that came before anything was counted. It is kept in a file of its
-// own beside state.json, totals-since.json (sinceName), and never in state.json: every
-// older host reads state.json with DisallowUnknownFields, so a new field there would make an
-// older host that runs over this one's totals (a downgrade, or Chappa'ai's setup or update
-// over Puddle Jumper's sharing) refuse the file and start its totals, the data cap's count
-// with them, at zero. state.json's format is the one older hosts read, unchanged, and they
-// never read the other file.
-//
-// The time is set only when the host makes new totals: state.json is missing, or cannot be
-// used and the totals start again at zero. RecordSince then writes state.json at once and
-// after it the since-file, with the period's start, the CapDay and the day the totals had
-// when they were made. A since-file from before is removed first, so a write that fails
-// leaves none. If that one cannot be removed, nothing more is written: it is to be deleted
-// (dropSince, as below), and each Save tries again before it writes state.json. Until a try
-// succeeds, the state.json beside it holds the new totals, so a start that follows a run in
-// which every try failed can give its time. The time is never changed afterwards, by a new
-// period, a new CapDay or a clock that moves forward or back.
-//
-// At start the since-file is used only if the totals read from state.json can be the ones it
-// describes (sinceMatches): their day is not before the day they were made (the day only
-// moves forward), and their period starts no earlier than the period, for their CapDay, that
-// held that day (a new CapDay moves the period back, but never before that; see setCapDay).
-// A state.json that fails either, or that is version 1 (older than any since-file), is not
-// the totals the since-file describes, so the time is not given, and the since-file is
-// deleted: at once, or failing that at the next Save, before state.json is written
-// (dropSince). It has to go: the host moves the day and the period
-// forward and saves them, and the totals it saves could then pass the check at the next
-// start and give a time that has nothing to do with them. A since-file that is there but
-// cannot be read is deleted the same way, as it could not be checked. A since-file that is
-// missing, or is not exactly the form below, gives no time either and is left as it is (no
-// later state.json can make it fit): none is guessed, and the app then names the period's
-// start, as before.
-//
-// A clock that is wrong: the time is the clock's when the totals were made. While the clock,
-// at its last reading, is before that time, the host gives no time, and the since-file stays.
-// A clock that is behind for a while (a flat battery before Windows has set it, a virtual
-// machine put back to a checkpoint, another system that keeps the hardware clock its own way)
-// says nothing against the time, so it is given again once the clock has passed it (issue
-// sgc-labs/PuddleJumper#84). What that costs: a clock that was ahead when the totals were
-// made (a wrong date) gives a time later than counting began. It is hidden while the clock,
-// put right, is before it, and given again once the clock passes it. The day in state.json
-// comes from the same clock and only moves forward, so nothing the host keeps tells the two
-// cases apart.
-//
-// What the check cannot see either: an older host that makes new totals (state.json missing
-// or unusable) while the since-file stays makes totals that look like these ones carried on,
-// so the time stays. It is then earlier than counting began. The app names the later of it
-// and the period's start, so the label can be no earlier than it was before this change, and
-// the data cap, which counts from state.json alone, is not touched by it.
-//
-// A period's totals are kept when it ends, in a third file: past.go.
+// When counting began: the time these totals were first made. It is kept in its own file,
+// totals-since.json (sinceName), beside state.json and never in state.json, so older hosts
+// can still read state.json. RecordSince writes it, and at start it is used only if it
+// matches the totals (sinceMatches). A period's totals are kept when it ends, in a third
+// file: past.go. See docs/snowflake-host-design-notes.md, "When counting began".
 
 // stateVersion 2 added capDay. A version 1 file is read, and its CapDay is the day of its
 // period start; it is written back as version 2.
@@ -345,14 +264,12 @@ func (l *Ledger) add(inKB, outKB, conns int64) {
 	}
 }
 
-// setCapDay applies a new CapDay (see the top of this file). The period that was running
-// is first rolled forward with the old day, so one that has ended is not carried over.
-// Then the period's start moves to the new day, counted from the clock, and keeps its
-// traffic: changing the day never wipes the totals. It is the one change that may move the
-// period back, by less than one period. The day and its totals are left as they are: the
-// day only moves forward, in roll, so a clock that is behind by a few days or by years
-// keeps counting into the last day counted, and the new period always holds it. Caller
-// holds mu.
+// setCapDay applies a new CapDay (see the top of this file). It first rolls with the old
+// day, so an ended period is not carried over. Then it moves the period start to the new
+// day, from the clock, keeping the traffic. This is the only change that can move the
+// period back, by less than one period. The day and its totals stay as they are, so a
+// clock that is behind keeps counting into the last day counted, which the new period
+// always holds. Caller holds mu.
 func (l *Ledger) setCapDay(now time.Time, capDay int) {
 	if capDay == l.t.CapDay {
 		return
@@ -447,15 +364,13 @@ func loadLedgerPatiently(path string, now time.Time, capGB int64, capDay int, wa
 
 var dayPattern = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 
-// LoadLedger reads state.json. A missing file starts empty totals; a corrupt one also
-// starts empty totals and returns an error saying so (the host logs it). Either way the
-// new totals are made now, and RecordSince records that. One that is there but cannot be
-// opened or read gives errStateUnread: the host does not start on it (NewHost). Totals that are read take their
-// time from the since-file beside them when it matches them, and otherwise have none, and a
-// since-file that does not match them is deleted (see the top of this file). A capDay that
-// differs from the one in the file is applied as SetCap does, keeping the totals. The months
-// that have ended are read from their own file whatever state.json is; if that file cannot be
-// used the error says so, and the totals are not touched by it (see past.go).
+// LoadLedger reads state.json. A missing file starts empty totals; a corrupt one does too
+// and returns an error for the host to log. New totals are made now, for RecordSince. A
+// file that exists but cannot be opened or read gives errStateUnread, and the host does
+// not start (NewHost). Read totals take their time from the since-file if it matches, and
+// a since-file that does not match is deleted (see the top of this file). A different
+// capDay is applied as SetCap does, keeping the totals. Ended months come from their own
+// file (past.go); if it cannot be used the error says so and the totals are unaffected.
 func LoadLedger(path string, now time.Time, capGB int64, capDay int) (*Ledger, error) {
 	l, err := loadTotals(path, now, capGB, capDay)
 	past, pastErr := readPast(PastPath(path))
@@ -582,13 +497,11 @@ func (l *Ledger) Since() int64 {
 	return l.since
 }
 
-// RecordSince, for totals this ledger made (state.json was missing or could not be used),
-// writes state.json at once and then the since-file, so a since-file never describes totals
-// that are not on disk. The since-file from before goes first: if a later step fails, there
-// is none, and the next start gives no time rather than a wrong one. If it cannot be
-// deleted, nothing is written, and each Save tries to delete it again before it writes
-// state.json (see the top of this file). It does nothing for totals read from state.json,
-// or once it has succeeded.
+// RecordSince, for totals this ledger made, writes state.json and then the since-file, so
+// a since-file never describes totals not on disk. It deletes the old since-file first, so
+// if a later step fails the next start gives no time rather than a wrong one. If that
+// delete fails, nothing is written and each Save retries it before writing state.json.
+// It does nothing for totals read from state.json, or once it has succeeded.
 func (l *Ledger) RecordSince(statePath string) error {
 	l.mu.Lock()
 	made := l.made

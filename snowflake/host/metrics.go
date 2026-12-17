@@ -14,13 +14,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// The metrics page. The host runs its own HTTP server on 127.0.0.1 only and its own
-// registry. It never calls upstream's Metrics.Start, which registers on Go's global
-// DefaultServeMux (a second call panics) and binds whatever address it is given.
+// The metrics page. The host serves it from its own HTTP server and registry, on
+// 127.0.0.1 only. It never calls upstream's Metrics.Start: that registers on Go's
+// global DefaultServeMux (a second call panics) and binds any address it is given.
 //
 // Series: upstream's four (tor_snowflake_proxy_*), Go's and the process's, and
-// sgc_snowflake_*. The page has no addresses: upstream's connection counter is by
-// country, and everything else is a count or a state.
+// sgc_snowflake_*. The page holds no addresses: upstream counts connections by
+// country, and every other series is a count or a state.
 
 const metricsHost = "127.0.0.1"
 

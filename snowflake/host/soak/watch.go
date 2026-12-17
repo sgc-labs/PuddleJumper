@@ -18,12 +18,12 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The watch is the second proof that nothing leaves the PC, beside the container's: once a
-// second, from outside the container, it reads Windows' own table of TCP connections and of
-// listening ports for every process in it, and counts any whose address is not loopback. Each
-// different kind of row is written to connections.csv once. The tables have no UDP
-// destinations (UDP has no connections), so for UDP it only counts the sockets; the container
-// is what stops UDP. A TCP connection shorter than a second can be missed here too.
+// The watch is a second check, beside the container, that nothing leaves the PC. Once a
+// second, from outside the container, it reads Windows' TCP connection and listening tables
+// for the container's processes and counts rows whose address is not loopback. Each distinct
+// row is written to connections.csv once. UDP has no connections, so the tables give no UDP
+// destinations: the watch only counts UDP sockets, and the container alone stops UDP. A TCP
+// connection that lasts under a second can be missed.
 
 var (
 	iphlpapi                = windows.NewLazySystemDLL("iphlpapi.dll")
