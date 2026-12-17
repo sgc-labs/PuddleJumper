@@ -221,7 +221,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
     }
 
     /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
-    public (string Root, string ServiceSid, string UserSid)? FoldersProtected { get; private set; }
+    public (string Root, string ServiceSid, string UserSid)? FoldersProtected { get; set; }
 
     public void ProtectFolders(string root, string serviceSid, string userSid) => FoldersProtected = (root, serviceSid, userSid);
 

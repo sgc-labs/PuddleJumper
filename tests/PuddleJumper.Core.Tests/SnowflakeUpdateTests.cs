@@ -70,16 +70,30 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task TheFoldersOfAnEarlierSetUpAreClosedEvenWhenTheProgramOrTheSettingsCannotBeUsed()
+    public async Task AnUpdateThatIsRefusedLeavesTheFoldersAsTheyWereSoItsNothingWasChangedIsTrue()
     {
         FakePc pc = await WithOldProgramAsync();
-        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")))).Why);
-        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
+        ElevatedResult notAsBuilt = await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")));
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, notAsBuilt.Why);
+        Assert.Contains("nothing was changed", notAsBuilt.Reason, StringComparison.Ordinal);
+        Assert.Null(pc.FoldersProtected);
 
         FakePc other = await WithOldProgramAsync();
         other.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(other.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
-        Assert.Equal(ElevatedWhy.SettingsNotUsable, (await RunAsync(other)).Why);
-        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), other.FoldersProtected);
+        ElevatedResult notUsable = await RunAsync(other);
+        Assert.Equal(ElevatedWhy.SettingsNotUsable, notUsable.Why);
+        Assert.Contains("nothing was changed", notUsable.Reason, StringComparison.Ordinal);
+        Assert.Null(other.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task TheFoldersAreClosedWhenThereIsNoProgramToReplaceToo()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.True((await RunAsync(pc)).Done);
+        pc.FoldersProtected = null;
+        Assert.True((await RunAsync(pc)).Done);   // the program is now the pinned one: nothing to replace
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
     }
 
     [Fact]

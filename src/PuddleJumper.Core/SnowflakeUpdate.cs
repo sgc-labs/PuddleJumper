@@ -125,10 +125,6 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { _confBad = true; }
             _wasPaused = state == "PAUSED";
-            // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl):
-            // closed here, once the person is known to be the one who set it up, whether or not there is a program to replace or a reason to stop below.
-            // There is nothing to undo: a later failure is no reason to open them again.
-            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), userSid);
         }
 
         private Task Look(CancellationToken ct)
@@ -180,6 +176,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task Stop(CancellationToken ct)
         {
+            // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
+            // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
+            // There is nothing to undo: a later failure is no reason to open them again.
+            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), userSid);
             if (_work != Work.Swap) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
@@ -226,7 +226,8 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
         private async Task<string> HeldAsync(CancellationToken ct)
         {
             if (!_wasPaused) { return string.Empty; }
-            return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped.";
+            try { return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was not left paused."; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
         }
 
         private Task PauseAsync(CancellationToken ct) => _service.PauseAgainAsync(op.Service, ct);
