@@ -10,11 +10,21 @@ public static partial class SnowflakeLayoutRights
 {
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
 
-    /// <summary>The proxy's folder: Administrators and SYSTEM full control; the service and any signed-in person read only. Protected (nothing inherited).</summary>
-    public static string RootSddl(string serviceSid)
+    /// <summary>
+    /// The proxy's folder: Administrators and SYSTEM full control; the service and the person who set sharing up (<paramref name="userSid"/>) read only.
+    /// Protected (nothing inherited). No other account may read it.
+    /// </summary>
+    public static string RootSddl(string serviceSid, string userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;BU)";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
+    }
+
+    /// <summary>The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's were changed.</summary>
+    public static string RootFileDacl(string serviceSid, string userSid)
+    {
+        RequireServiceSid(serviceSid);
+        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ReadRights};;;{serviceSid})(A;ID;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
     }
 
     /// <summary>

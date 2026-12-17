@@ -60,13 +60,26 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task TheDataFolderOfAnEarlierSetUpIsClosedToAllButThisPersonAndNotForAnyoneElsesRequest()
+    public async Task TheFoldersOfAnEarlierSetUpAreClosedToAllButThisPersonAndNotForAnyoneElsesRequest()
     {
         FakePc pc = await WithOldProgramAsync();
         Assert.False((await RunAsync(pc, Args("S-1-5-21-9-9-9-1009"))).Done);
-        Assert.Null(pc.DataProtected);
+        Assert.Null(pc.FoldersProtected);
         Assert.True((await RunAsync(pc)).Done);
-        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.DataProtected);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task TheFoldersOfAnEarlierSetUpAreClosedEvenWhenTheProgramOrTheSettingsCannotBeUsed()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")))).Why);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
+
+        FakePc other = await WithOldProgramAsync();
+        other.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(other.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
+        Assert.Equal(ElevatedWhy.SettingsNotUsable, (await RunAsync(other)).Why);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), other.FoldersProtected);
     }
 
     [Fact]

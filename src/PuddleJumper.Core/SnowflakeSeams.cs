@@ -43,15 +43,15 @@ public interface IProxyFiles
     /// <summary>Makes the proxy's folder with its permissions set at creation, its data folder, and these files (name to content), none of them an existing one.</summary>
     /// <param name="root">The folder to make.</param>
     /// <param name="serviceSid">The service's own identity.</param>
-    /// <param name="userSid">The account that sets sharing up, the only one besides it and administrators that may read the data folder.</param>
+    /// <param name="userSid">The account that sets sharing up, the only one besides the service, administrators and the system that may read the folders.</param>
     /// <param name="files">Name to content.</param>
     void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files);
 
     /// <summary>
-    /// Gives the data folder of a proxy set up earlier, and the files in it that take their permissions from it, the permissions <see cref="Create"/> gives it now.
-    /// A file with permissions of its own (the crash records) keeps them.
+    /// Gives the folder of a proxy set up earlier and its data folder, and the files in them that take their permissions from them, the permissions
+    /// <see cref="Create"/> gives them now. A file with permissions of its own (the crash records) keeps them.
     /// </summary>
-    void ProtectData(string root, string serviceSid, string userSid);
+    void ProtectFolders(string root, string serviceSid, string userSid);
 
     /// <summary>Why this folder is not one that may be acted on (not admin-only, a link anywhere in it), or null.</summary>
     string? FolderProblem(string root);

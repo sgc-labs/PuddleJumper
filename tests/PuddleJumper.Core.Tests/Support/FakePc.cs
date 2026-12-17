@@ -220,10 +220,10 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         return true;
     }
 
-    /// <summary>What <see cref="ProtectData"/> was last asked for, or null when it never was.</summary>
-    public (string Root, string ServiceSid, string UserSid)? DataProtected { get; private set; }
+    /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
+    public (string Root, string ServiceSid, string UserSid)? FoldersProtected { get; private set; }
 
-    public void ProtectData(string root, string serviceSid, string userSid) => DataProtected = (root, serviceSid, userSid);
+    public void ProtectFolders(string root, string serviceSid, string userSid) => FoldersProtected = (root, serviceSid, userSid);
 
     public string? FolderProblem(string root) => FolderUnsafe;
 

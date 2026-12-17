@@ -207,7 +207,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         string full = Path.GetFullPath(root).TrimEnd('\\');
         string parent = Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder that can be made.", nameof(root));
         string name = Path.GetFileName(full);
-        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid));
+        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
         byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
@@ -273,24 +273,33 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <inheritdoc />
-    public void ProtectData(string root, string serviceSid, string userSid)
+    public void ProtectFolders(string root, string serviceSid, string userSid)
     {
-        byte[] folderSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
-        string fileRights = SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid);
+        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
+        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         SafeFs.EnablePrivileges();
-        using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
-        using SafeNode data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity);
-        SafeFs.SetSecurity(data, folderSecurity);   // first, so a file made from here on starts with the new ones
-        foreach (SafeEntry entry in SafeFs.ListChildren(data))
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.SetSecurity);
+        // The data folder's permissions are its own (protected), so the folder's change below does not reach it or the files in it.
+        using (SafeNode data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity))
         {
-            if (entry.IsDirectory || entry.IsLink) { continue; }   // the program makes neither there
-            try
+            Protect(data, dataSecurity, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid));
+        }
+        Protect(folder, rootSecurity, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
+
+        static void Protect(SafeNode node, byte[] security, string fileRights)
+        {
+            SafeFs.SetSecurity(node, security);   // first, so a file made from here on starts with the new ones
+            foreach (SafeEntry entry in SafeFs.ListChildren(node))
             {
-                // Opened for its permissions only, which another program holding the file open cannot prevent.
-                using SafeNode file = SafeFs.OpenChild(data, entry.Name, directory: false, SafeAccess.SetSecurity);
-                if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+                if (entry.IsDirectory || entry.IsLink) { continue; }   // the data folder has its own; the program makes no other folder or link
+                try
+                {
+                    // Opened for its permissions only, which another program holding the file open cannot prevent.
+                    using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
+                    if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+                }
+                catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
             }
-            catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals through a temporary file)
         }
     }
 

@@ -184,7 +184,7 @@ public sealed class SnowflakeWindowsTests
         foreach ((string name, byte[] bytes) in Files) { Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(root, name))); }
         using (SafeNode node = SafeFs.OpenRoot(root, directory: true))
         {
-            Assert.Equal(SnowflakeLayoutRights.RootSddl(ServiceSid), SafeFs.ToSddl(SafeFs.GetSecurity(node)));
+            Assert.Equal(SnowflakeLayoutRights.RootSddl(ServiceSid, FakePc.UserSid), SafeFs.ToSddl(SafeFs.GetSecurity(node)));
         }
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(Directory.Exists(root));
@@ -400,7 +400,7 @@ public sealed class SnowflakeWindowsTests
         own.SetAccessControl(kept);
         string before = Dacl(own.GetAccessControl());
 
-        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectData(temp.Path, ServiceSid, Me);
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
 
         Assert.DoesNotContain(Users, Who(data.GetAccessControl()));
         Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
@@ -418,7 +418,7 @@ public sealed class SnowflakeWindowsTests
         Assert.False(MayChangeTheList(new DirectoryInfo(data).GetAccessControl()));
         Assert.False(MayChangeTheList(totals.GetAccessControl()));
 
-        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectData(temp.Path, ServiceSid, Me);
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
 
         // The folder's entry is for the files in it only, so the service still cannot change the folder's own list.
         FileSystemAccessRule entry = Assert.Single(Rules(new DirectoryInfo(data).GetAccessControl()), r => IsTheServicesRightToChangeTheList(r));
@@ -437,6 +437,36 @@ public sealed class SnowflakeWindowsTests
             rule.IdentityReference.Value == ServiceSid && rule.AccessControlType == AccessControlType.Allow && rule.FileSystemRights.HasFlag(FileSystemRights.ChangePermissions);
         static IEnumerable<FileSystemAccessRule> Rules(FileSystemSecurity security) =>
             security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
+    }
+
+    [ElevatedFact]
+    public void AnUpdateTakesReadFromOtherAccountsOnTheFolderOf090AndItsFilesButLeavesAFileWithPermissionsOfItsOwn()
+    {
+        using TestFolder temp = new();
+        DirectoryInfo root = new(temp.Path);
+        DirectorySecurity of090 = new();
+        of090.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
+        root.SetAccessControl(of090);
+        _ = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
+        FileInfo conf = new(Path.Combine(root.FullName, SnowflakeLayout.ConfName));
+        File.WriteAllText(conf.FullName, "port 12345");
+        Assert.Contains(Users, Who(conf.GetAccessControl()));
+        FileInfo own = new(Path.Combine(root.FullName, "own.txt"));
+        File.WriteAllText(own.FullName, "x");
+        FileSecurity kept = new();
+        kept.SetSecurityDescriptorSddlForm("D:P(A;;FA;;;SY)(A;;FA;;;BA)", AccessControlSections.Access);
+        own.SetAccessControl(kept);
+        string before = Dacl(own.GetAccessControl());
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
+
+        Assert.DoesNotContain(Users, Who(root.GetAccessControl()));
+        Assert.Contains(Me, Who(root.GetAccessControl()));
+        Assert.DoesNotContain(Users, Who(conf.GetAccessControl()));
+        Assert.Contains(Me, Who(conf.GetAccessControl()));
+        Assert.Contains(ServiceSid, Who(conf.GetAccessControl()));
+        Assert.Equal("port 12345", File.ReadAllText(conf.FullName));
+        Assert.Equal(before, Dacl(own.GetAccessControl()));
     }
 
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;

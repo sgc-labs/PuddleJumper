@@ -8,9 +8,18 @@ public sealed class SnowflakeSetupPiecesTests
     private const string Sid = "S-1-5-80-1-2-3-4-5";
 
     [Fact]
-    public void TheRootAllowsAdministratorsAndSystemEverythingAndTheServiceAndPeopleOnlyReading()
+    public void TheRootAllowsAdministratorsAndSystemEverythingAndTheServiceAndTheAccountThatSetItUpOnlyReading()
     {
-        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;BU)", SnowflakeLayoutRights.RootSddl(Sid));
+        Assert.Equal("O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;S-1-5-80-1-2-3-4-5)(A;OICI;0x1200a9;;;S-1-5-21-1-2-3-1001)", SnowflakeLayoutRights.RootSddl(Sid, User));
+    }
+
+    [Fact]
+    public void AFileAlreadyInTheRootGetsTheRootsRightsAndOneWithItsOwnKeepsThem()
+    {
+        static byte[] Binary(string sddl) => SafeFs.FromSddl(sddl);
+        byte[] changed = ProxyFolder.WithFolderRights(Binary("O:BAG:SYD:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;0x1200a9;;;BU)"), SnowflakeLayoutRights.RootFileDacl(Sid, User))!;
+        Assert.Equal($"O:BAG:SYD:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;0x1200a9;;;{Sid})(A;ID;0x1200a9;;;{User})", SafeFs.ToSddl(changed));
+        Assert.Null(ProxyFolder.WithFolderRights(Binary("O:BAG:SYD:P(A;;FA;;;BA)(A;;FA;;;SY)"), SnowflakeLayoutRights.RootFileDacl(Sid, User)));
     }
 
     [Fact]
@@ -26,8 +35,10 @@ public sealed class SnowflakeSetupPiecesTests
     [InlineData("S-1-5-32-545")]
     [InlineData("S-1-1-0")]
     [InlineData("S-1-5-21-1-2-3-1001)(A;;GA;;;WD")]
-    public void TheDataFolderIsOpenedToNoGroupOfAccounts(string user)
+    public void NoFolderIsOpenedToAGroupOfAccounts(string user)
     {
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootSddl(Sid, user));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootFileDacl(Sid, user));
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataSddl(Sid, user));
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataFileDacl(Sid, user));
     }
@@ -49,7 +60,8 @@ public sealed class SnowflakeSetupPiecesTests
     [InlineData("")]
     public void AnythingButAServiceSidIsRefusedSoNoRuleCanBeSmuggledIn(string sid)
     {
-        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootSddl(sid));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootSddl(sid, User));
+        _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.RootFileDacl(sid, User));
         _ = Assert.Throws<ArgumentException>(() => SnowflakeLayoutRights.DataSddl(sid, User));
     }
 
