@@ -178,7 +178,7 @@ There is no automatic update. A while after each start, then about once a day wh
 
 ## Limits, and who may change them
 
-Settings has: people at once (1 to 200, or no limit; 10 at first), data each month (none at first), spreading it across the month, speed (none at first), pausing on battery (on at first) and keeping logs (on at first). Each change needs an administrator's approval. The speed limit is a Windows rule, and whether it holds all that the program sends has not been measured. There is no way to set or lock these from outside the PC, and nothing stops an administrator of the PC from changing them.
+Settings has: people at once (1 to 200, or no limit; 10 at first), data each month (none at first), spreading it across the month, speed (none at first), pausing on battery (on at first), pausing on a connection Windows calls metered (on at first when 0.9.1 or later sets sharing up, off on a PC updated from an earlier version) and keeping logs (on at first). Each change needs an administrator's approval. The speed limit is a Windows rule, and whether it holds all that the program sends has not been measured. There is no way to set or lock these from outside the PC, and nothing stops an administrator of the PC from changing them.
 
 ## How to block it
 

@@ -725,7 +725,7 @@ The pictures in `docs/design/`:
 
 | Picture | Shows |
 |---|---|
-| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the real main window: not set up, ready, ready with a stricter network, helping, paused, warning, problem |
+| `main-states-light.png`, `-dark.png`, `-high-contrast.png` | the real main window in the states `DesignGalleryTests` lists above, Snowflake missing (with and without its copy) and blocked by an antivirus among them |
 | `settings-light.png`, `-dark.png`, `-high-contrast.png` | the real Settings, notes closed and open |
 | `dialogs-light.png`, `-dark.png`, `-high-contrast.png` | the real windows: setup notice (closed and open), About (closed and open), the removal question, progress (working, done, failed); regenerated from the built windows, no longer mock-ups |
 | `tray-light.png`, `-dark.png`, `-high-contrast.png` | the real tray menu: before set-up, and with Start, Pause, Continue and Switch on (the tooltip and the note are Windows' own and are not drawn) |

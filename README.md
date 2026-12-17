@@ -34,7 +34,8 @@ To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows 
 
 - **One button to set it up.** Press **Set up**, then say yes when Windows asks for your permission.
 - **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
-- **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery.
+- **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery or on a
+  metered connection, such as a phone's hotspot.
 - **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It stops while the PC sleeps. The sharing program does not browse or open
   your files.
 - **One button to remove it**, with everything it set up.
