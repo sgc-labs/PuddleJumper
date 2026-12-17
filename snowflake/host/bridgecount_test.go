@@ -5,9 +5,12 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
+	"strings"
 	"testing"
 	"time"
 
@@ -153,6 +156,105 @@ func TestCountingDialCountsAWebSocket(t *testing.T) {
 	}
 	if in != sOut || out != sIn {
 		t.Errorf("the dialer counted in %d out %d; the far end sent %d and received %d", in, out, sOut, sIn)
+	}
+}
+
+// echoRelay is a bridge that sends back what it gets.
+func echoRelay(t *testing.T) (url string) {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ws, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			return
+		}
+		defer ws.Close()
+		for {
+			mt, msg, err := ws.ReadMessage()
+			if err != nil || ws.WriteMessage(mt, msg) != nil {
+				return
+			}
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return "ws" + strings.TrimPrefix(srv.URL, "http") + "/"
+}
+
+func echoOnce(t *testing.T, ws *websocket.Conn, n int) {
+	t.Helper()
+	if err := ws.WriteMessage(websocket.BinaryMessage, make([]byte, n)); err != nil {
+		t.Fatal(err)
+	}
+	if _, msg, err := ws.ReadMessage(); err != nil || len(msg) != n {
+		t.Fatalf("read %d bytes, %v", len(msg), err)
+	}
+}
+
+// The library's check of the bridge counts nothing; a person's connection counts from its first
+// byte, and one with no address for the person counts in full once it is more than a check (PJ#211).
+func TestTheBridgeCheckIsNotCounted(t *testing.T) {
+	relay := echoRelay(t)
+	var c bridgeCounter
+	d := &websocket.Dialer{HandshakeTimeout: 45 * time.Second} // as DefaultDialer
+	countDialer(d, &c)
+	dial := func(d *websocket.Dialer, url string) *websocket.Conn {
+		t.Helper()
+		ws, _, err := d.Dial(url, nil) // as the library dials
+		if err != nil {
+			t.Fatal(err)
+		}
+		return ws
+	}
+
+	dial(d, relay).Close()
+	if in, out := c.take(); in != 0 || out != 0 {
+		t.Errorf("a check counted %d in, %d out", in, out)
+	}
+
+	ws := dial(d, relay+"?client_ip=192.0.2.1")
+	if in, out := c.take(); in == 0 || out == 0 {
+		t.Errorf("a person's handshake counted %d in, %d out", in, out)
+	}
+	ws.Close()
+
+	ws = dial(d, relay) // a person whose address is not known
+	defer ws.Close()
+	echoOnce(t, ws, checkMost)
+	if in, out := c.take(); in <= checkMost || out <= checkMost {
+		t.Errorf("a long connection with no address counted %d in, %d out, want all of it and its handshake", in, out)
+	}
+	echoOnce(t, ws, 10)
+	if in, out := c.take(); in < 10 || out < 10 {
+		t.Errorf("what followed counted %d in, %d out", in, out)
+	}
+
+}
+
+// A proxy from the environment is still asked, and its answer used, an error included.
+func TestNoteCheckKeepsTheProxy(t *testing.T) {
+	want := &url.URL{Scheme: "http", Host: "127.0.0.1:1"}
+	got, err := noteCheck(func(*http.Request) (*url.URL, error) { return want, nil })(httptest.NewRequest("GET", "/", nil))
+	if got != want || err != nil {
+		t.Errorf("got %v, %v", got, err)
+	}
+	bad := errors.New("bad proxy setting")
+	got, err = noteCheck(func(*http.Request) (*url.URL, error) { return nil, bad })(httptest.NewRequest("GET", "/", nil))
+	if got != nil || err != bad {
+		t.Errorf("got %v, %v, want the error", got, err)
+	}
+}
+
+// One run of the library itself with nobody connected, which checks the bridge, counts nothing.
+// It also notices an update of the library whose check is no longer told apart.
+func TestARunWithNobodyCountsNothing(t *testing.T) {
+	countBridgeTraffic()
+	b, r := newFakeBroker(t), newFakeRelay(t)
+	bridgeBytes.take()
+	oneRun(t, b, r, 1, nil)
+	if n := r.Conns.Load(); n != 1 {
+		t.Errorf("the relay saw %d connections, want the check alone", n)
+	}
+	if in, out := bridgeBytes.take(); in != 0 || out != 0 {
+		t.Errorf("counted %d in, %d out with nobody connected", in, out)
 	}
 }
 

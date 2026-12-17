@@ -85,7 +85,11 @@ Library behaviour the host depends on (checked against v2.15.4; check again on e
     from the people, in whole KB rounded down (bytesSyncLogger, formatTraffic). The bridge
     side is dialled with gorilla's websocket.DefaultDialer (connectToRelay); the host sets
     its NetDialContext once to count each connection's bytes (bridgecount.go), and the data
-    cap counts both sides.
+    cap counts both sides. The library's own check of the bridge (checkBridgeReachability)
+    dials the same way with nobody there; it is told apart by its address, which has no
+    client_ip (the host wraps the dialer's Proxy function to see it), and is not counted
+    (issue sgc-labs/PuddleJumper#211). Check connectToRelay on every update;
+    TestARunWithNobodyCountsNothing fails if the check is no longer told apart.
 
 What the app must know about the host's files:
   - data\crash.log and crash.log.1 hold the Go runtime's crash output. The runtime writes a
