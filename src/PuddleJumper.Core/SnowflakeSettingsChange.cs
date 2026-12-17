@@ -388,6 +388,6 @@ public sealed class ProxyStatusReader : IProxyStatus
         string? problem;
         try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, processId); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
-        return problem is null ? SnowflakeProxy.FetchAsync(port, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
+        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
     }
 }

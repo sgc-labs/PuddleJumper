@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
+using System.Net.Sockets;
 using Sgc.Core;
 
 namespace PuddleJumper.Core;
@@ -38,12 +39,17 @@ public static class SnowflakeProxy
     /// <summary>The most a settings file or a metrics page may be before it is refused.</summary>
     internal const int MostConfBytes = 4096, MostPageBytes = 1 << 20;
 
+    /// <summary>The process a fetch's connection must be taken by, carried from the request to <see cref="ConnectToOwnAsync"/>.</summary>
+    private static readonly HttpRequestOptionsKey<int> ExpectedServer = new("PuddleJumper.ExpectedServer");
+
     private static readonly HttpClient Http = new(new SocketsHttpHandler
     {
         UseProxy = false,                 // the page is on this PC: never through a proxy server
         AllowAutoRedirect = false,
         UseCookies = false,
         ConnectTimeout = TimeSpan.FromSeconds(2),
+        ConnectCallback = ConnectToOwnAsync,
+        PooledConnectionLifetime = TimeSpan.Zero,   // each fetch its own connection, checked as it is made: never one kept from an earlier fetch
     })
     {
         Timeout = TimeSpan.FromSeconds(4),
@@ -90,20 +96,25 @@ public static class SnowflakeProxy
         }
     }
 
-    /// <summary>The proxy's reading from 127.0.0.1:<paramref name="port"/>, or null when nothing answers or the answer is not the host's page.</summary>
-    public static Task<SnowflakeReading?> FetchAsync(int port, CancellationToken cancel = default) => FetchAsync(port, FetchLimit, cancel);
+    /// <summary>
+    /// The proxy's reading from 127.0.0.1:<paramref name="port"/>, or null when nothing answers, the answer is not the host's page, or the connection was taken
+    /// by any process but <paramref name="processId"/> (the service's own): the page is believed only from the process it is meant to come from.
+    /// </summary>
+    public static Task<SnowflakeReading?> FetchAsync(int port, int processId, CancellationToken cancel = default) => FetchAsync(port, processId, FetchLimit, cancel);
 
     /// <summary>The longest the whole fetch, headers and body, may take.</summary>
     internal static readonly TimeSpan FetchLimit = TimeSpan.FromSeconds(4);
 
-    internal static async Task<SnowflakeReading?> FetchAsync(int port, TimeSpan limit, CancellationToken cancel)
+    internal static async Task<SnowflakeReading?> FetchAsync(int port, int processId, TimeSpan limit, CancellationToken cancel)
     {
-        if (port is < 1024 or > 65535) { return null; }
+        if (port is < 1024 or > 65535 || processId <= 0) { return null; }
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(limit);   // HttpClient's own timeout ends at the headers; this one covers the body too
         try
         {
             using HttpRequestMessage request = new(HttpMethod.Get, $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}/metrics");
+            request.Options.Set(ExpectedServer, processId);
+            request.Headers.ConnectionClose = true;   // and the connection is not kept for another fetch
             using HttpResponseMessage response = await Http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK) { return null; }
             if (response.Content.Headers.ContentLength > MostPageBytes) { return null; }
@@ -126,27 +137,60 @@ public static class SnowflakeProxy
     }
 
     /// <summary>
-    /// The proxy's reading using the installed settings, or null. As set-up does, it believes the page only when the service's own
-    /// process is what listens on the port.
+    /// Connects to 127.0.0.1 and, before a byte is sent, asks Windows which process took the connection: anything but the one the request names is refused,
+    /// so a program that listens beside the proxy, or took its port while it was stopped, is never read as the proxy.
+    /// </summary>
+    private static async ValueTask<Stream> ConnectToOwnAsync(SocketsHttpConnectionContext context, CancellationToken cancel)
+    {
+        if (!context.InitialRequestMessage.Options.TryGetValue(ExpectedServer, out int expected) || expected <= 0 || context.DnsEndPoint.Host != "127.0.0.1")
+        {
+            throw new HttpRequestException("Only the proxy's page on this PC is read.");
+        }
+        int port = context.DnsEndPoint.Port;
+        Socket socket = new(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+        try
+        {
+            await socket.ConnectAsync(new IPEndPoint(IPAddress.Loopback, port), cancel).ConfigureAwait(false);
+            int localPort = ((IPEndPoint)socket.LocalEndPoint!).Port;
+            int server = 0;
+            for (int look = 0; look < 4 && server == 0; look++)   // Windows lists the connection as soon as it is made; a short wait covers a slow table
+            {
+                if (look > 0) { await Task.Delay(25, cancel).ConfigureAwait(false); }
+                try { server = ProxyListeners.ServerOf(port, localPort); }
+                catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { server = 0; }
+            }
+            if (server != expected) { throw new HttpRequestException("The page is not the proxy's own."); }
+            return new NetworkStream(socket, ownsSocket: true);
+        }
+        catch
+        {
+            socket.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// The proxy's reading using the installed settings, or null. As set-up does, it believes the page only from the service's own process: the port must
+    /// be the service's (<see cref="ProxyListeners.Problem"/>) and the very connection the page is read over must be taken by it.
     /// </summary>
     public static async Task<SnowflakeReading?> ReadAsync(CancellationToken cancel = default) =>
-        await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } port   // file and Windows work off the UI thread
-            ? await FetchAsync(port, cancel).ConfigureAwait(false)
+        await Task.Run(OwnPort, CancellationToken.None).ConfigureAwait(false) is { } own   // file and Windows work off the UI thread
+            ? await FetchAsync(own.Port, own.ProcessId, cancel).ConfigureAwait(false)
             : null;
 
-    private static int? OwnPort() =>
-        ReadInstalledPort() is { } port && IsServicesPort(port, new WindowsServiceQuery().Status, ProxyListeners.Read) ? port : null;
+    private static (int Port, int ProcessId)? OwnPort() =>
+        ReadInstalledPort() is { } port && ServicesProcess(port, new WindowsServiceQuery().Status, ProxyListeners.Read) is { } pid ? (port, pid) : null;
 
-    /// <summary>Whether only the service's own process listens on <paramref name="port"/>. Windows not saying counts as no.</summary>
-    internal static bool IsServicesPort(int port, Func<string, ServiceStatus?> status, Func<IReadOnlyList<TcpListenerEntry>> listeners)
+    /// <summary>The service's process when it is what takes connections to <paramref name="port"/> on 127.0.0.1, else null. Windows not saying counts as no.</summary>
+    internal static int? ServicesProcess(int port, Func<string, ServiceStatus?> status, Func<IReadOnlyList<TcpListenerEntry>> listeners)
     {
         try
         {
-            return status(ServiceName) is { ProcessId: > 0 } service && ProxyListeners.Problem(listeners(), port, service.ProcessId) is null;
+            return status(ServiceName) is { ProcessId: > 0 } service && ProxyListeners.Problem(listeners(), port, service.ProcessId) is null ? service.ProcessId : null;
         }
         catch (Exception)
         {
-            return false;   // read every few seconds, and must never end the app
+            return null;   // read every few seconds, and must never end the app
         }
     }
 }

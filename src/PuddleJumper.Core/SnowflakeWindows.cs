@@ -440,7 +440,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
             try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
             if (problem is not null) { why = problem; continue; }
-            if (await SnowflakeProxy.FetchAsync(port, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
+            if (await SnowflakeProxy.FetchAsync(port, pid, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
             return string.Empty;
         }
         return why;
