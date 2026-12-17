@@ -216,6 +216,35 @@ public sealed class SnowflakeUpdateTests
         Assert.False(r.Done);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);
+        Assert.Equal("STOPPED", pc.ServiceState);   // it could not be paused again, so it is not left sharing
+    }
+
+    [Fact]
+    public async Task APausedProxyWhoseOldProgramDoesNotAnswerEitherIsLeftPausedNotSharing()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";   // neither program's page answers
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task APausedProxyThatDoesNotAnswerAndWillNotPauseIsLeftStopped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";
+        pc.PauseNeverShows = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("STOPPED", pc.ServiceState);
     }
 
     [Fact]

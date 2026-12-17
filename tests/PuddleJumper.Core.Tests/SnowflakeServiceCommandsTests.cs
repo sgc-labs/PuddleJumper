@@ -183,6 +183,21 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.DoesNotContain(pc.Log, l => l.StartsWith("sc ", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData("PAUSED", false, true, "PAUSED")]
+    [InlineData("RUNNING", false, true, "PAUSED")]
+    [InlineData("RUNNING", true, false, "STOPPED")]   // it would not pause: stopped, never left sharing
+    [InlineData("START_PENDING", false, false, "STOPPED")]
+    [InlineData("STOPPED", false, false, "STOPPED")]
+    [InlineData(null, false, false, null)]
+    public async Task AProxyThatWasPausedIsHeldPausedOrElseStopped(string? state, bool pauseNeverShows, bool paused, string? after)
+    {
+        FakePc pc = new() { ServiceState = state, PauseNeverShows = pauseNeverShows };
+        SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
+        Assert.Equal(paused, await service.HoldPausedAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Equal(after, pc.ServiceState);
+    }
+
     [Fact]
     public async Task AStateWindowsDoesNotDocumentIsNotReadAsAnyState()
     {

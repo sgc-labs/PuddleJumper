@@ -221,6 +221,36 @@ public sealed class SnowflakeGeoIpUpdateTests
         Assert.Equal(installed.V4, pc.Folder![GeoIpLists.V4Name]);
         Assert.Equal(installed.V6, pc.Folder[GeoIpLists.V6Name]);
         Assert.Equal(2, pc.Log.Count(l => l == "sc pause"));   // after the new lists answered, and after the old ones were put back
+        Assert.Equal("STOPPED", pc.ServiceState);   // it could not be paused again, so it is not left sharing
+    }
+
+    [Fact]
+    public async Task APausedProxyThatDoesNotAnswerAfterTheOldListsGoBackIsLeftPausedNotSharing()
+    {
+        GeoIpFiles installed = GeoIpTestLists.Pair(Old);
+        FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";   // its page answers neither with the new lists nor with the old
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(installed.V4, pc.Folder![GeoIpLists.V4Name]);
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task APausedProxyThatDoesNotAnswerAndWillNotPauseIsLeftStopped()
+    {
+        GeoIpFiles installed = GeoIpTestLists.Pair(Old);
+        FakePc pc = await WithProxyAsync(installed, GeoIpTestLists.Pair(New, country: "NZ"));
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";
+        pc.PauseNeverShows = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal("STOPPED", pc.ServiceState);
     }
 
     [Fact]

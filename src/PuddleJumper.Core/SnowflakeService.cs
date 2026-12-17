@@ -116,6 +116,29 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         throw new InvalidOperationException("Sharing could not be paused again.");
     }
 
+    /// <summary>
+    /// For a proxy that was paused when a change began and whose start again could not be confirmed: it is paused again if it is running, and
+    /// stopped if it cannot be paused or is in any other state, so it is never left sharing. True when it was left paused, false when stopped
+    /// (or gone).
+    /// </summary>
+    /// <exception cref="InvalidOperationException">It would not stop.</exception>
+    public async Task<bool> HoldPausedAsync(string name, CancellationToken cancel)
+    {
+        string? state;
+        try { state = await StateAsync(name, cancel).ConfigureAwait(false); }
+        catch (InvalidOperationException) { state = "UNKNOWN"; }   // Windows would not say: it is told to stop
+        if (state is null or "STOPPED") { return false; }
+        if (state == "PAUSED") { return true; }
+        if (state == "RUNNING")
+        {
+            try { await PauseAgainAsync(name, cancel).ConfigureAwait(false); return true; }
+            catch (InvalidOperationException) { }   // it would not pause: it is stopped
+        }
+        if (state == "UNKNOWN") { _ = await sc.RunAsync(SnowflakeServiceCommands.Stop(name), cancel).ConfigureAwait(false); }
+        await StopAsync(name, cancel).ConfigureAwait(false);
+        return false;
+    }
+
     /// <summary>Stops it, then deletes it. A service that is not there is already deleted.</summary>
     public async Task DeleteAsync(string name, CancellationToken cancel)
     {

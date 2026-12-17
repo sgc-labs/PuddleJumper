@@ -209,10 +209,20 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
                 string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"{failure}: {why}."); }
+                if (why.Length != 0) { throw new InvalidOperationException($"{failure}: {why}.{await HeldAsync(ct).ConfigureAwait(false)}"); }
                 state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (_wasPaused && state == "RUNNING") { await PauseAsync(ct).ConfigureAwait(false); }
+            if (_wasPaused && state != "PAUSED" && !await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Sharing could not be paused again; it was left stopped.");
+            }
+        }
+
+        /// <summary>After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.</summary>
+        private async Task<string> HeldAsync(CancellationToken ct)
+        {
+            if (!_wasPaused) { return string.Empty; }
+            return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped.";
         }
 
         private Task PauseAsync(CancellationToken ct) => _service.PauseAgainAsync(op.Service, ct);
