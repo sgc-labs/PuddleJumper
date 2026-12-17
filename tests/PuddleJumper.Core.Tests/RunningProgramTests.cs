@@ -20,7 +20,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void AFileThatHasNotBeenTouchedIsUnchangedHoweverOftenItIsAsked()
+    public void AnUntouchedFileStaysUnchanged()
     {
         string path = MakeProgram("app.exe", typeof(RunningProgram));
         RunningProgram program = RunningProgram.Remember(path);
@@ -35,7 +35,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void AFileThatIsGoneIsReplacedBecauseAnUpgradeTookTheWholeFolder()
+    public void ADeletedFileIsReplaced()
     {
         string path = MakeProgram("app.exe", typeof(RunningProgram));
         RunningProgram program = RunningProgram.Remember(path);
@@ -56,7 +56,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void ARunningProgramRenamedAwayWithAnotherPutInItsPlaceIsReplaced()
+    public void RenamedAwayAndSwappedForAnotherFileIsReplaced()
     {
         // what an upgrade does to a program that is running: Windows will not overwrite it, so it is renamed (or kept) and the new one is written at the path
         string path = MakeProgram("app.exe", typeof(RunningProgram));
@@ -76,7 +76,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void ANewerFileOfTheSameSizeIsReplacedWhenItsWriteTimeDiffers()
+    public void ANewWriteTimeAloneMeansReplaced()
     {
         string path = MakeProgram("app.exe", typeof(RunningProgram));
         RunningProgram program = RunningProgram.Remember(path);
@@ -106,7 +106,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void AProgramThatWasNeverThereAtTheStartSaysNothingEitherWay()
+    public void MissingAtStartStaysUnknownEvenOnceItAppears()
     {
         RunningProgram program = RunningProgram.Remember(_folder.Combine("never.exe"));
         Assert.Null(program.AtStart);
@@ -121,7 +121,7 @@ public sealed class RunningProgramTests : IDisposable
     [InlineData("")]
     [InlineData("   ")]
     [InlineData("app.exe")]   // not a full path: it would be read against whatever folder the process is in
-    public void NoUsablePathGivesADetectorThatNeverThrowsAndAlwaysSaysUnknown(string? path)
+    public void NoUsablePathIsAlwaysUnknown(string? path)
     {
         RunningProgram program = RunningProgram.Remember(path);
         Assert.Equal(ProgramFileState.Unknown, program.Check());
@@ -168,7 +168,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void AFileThatCannotBeLookedAtAtTheStartIsUnknownForEver()
+    public void AnUnreadableFileAtStartIsUnknown()
     {
         Reader reader = new(_ => throw new IOException("busy"));
         RunningProgram program = RunningProgram.Remember(Here, reader);
@@ -177,7 +177,7 @@ public sealed class RunningProgramTests : IDisposable
     }
 
     [Fact]
-    public void EachCheckIsOneLookAtTheFileAndNothingIsLookedAtUntilAsked()
+    public void OneReadAtStartThenOneReadPerCheck()
     {
         Reader reader = new(_ => new ProgramFileFacts(1000, When, "0.9.0"));
         RunningProgram program = RunningProgram.Remember(Here, reader);

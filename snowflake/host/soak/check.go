@@ -20,31 +20,11 @@ import (
 	"time"
 )
 
-// The checker. The question is whether anything climbs steadily after the first hour, in a
-// program whose numbers go up and down all the time with the people connected and with Go's
-// garbage collector. The method, for each number and each process the program ran as:
-//
-//  1. The first hour of the process is left out (-settle), counted from the run's start for the
-//     process the run began with (the harness starts it before the first reading) and from its
-//     first reading for one started again.
-//  2. What is left is cut into whole cycles (one hour as shipped), counted from the run's start,
-//     so that every block holds the same mix of busy, quiet, silent and down. A block counts
-//     with at least three readings.
-//  3. A block's value is its floor: the lowest reading in it. People and uncollected garbage
-//     lift a reading; what has leaked is still there at the lowest one.
-//  4. The trend over the floors is the Theil-Sen slope (the median of the slopes between every
-//     two blocks), which one odd block cannot move.
-//  5. A number climbs steadily when all of these hold: the Mann-Kendall test says the floors rise
-//     (z at least 2.33, about 1 chance in 100 for floors in random order); the slope is at least
-//     the number's limit a day; the slope over the later half of the blocks is at least half of
-//     that (a step that happened once and then stayed is not a climb); and the rise over the
-//     time measured is at least the number's smallest rise (so that a short run is not judged
-//     by noise made large by a day's worth).
-//
-// Six blocks are needed, so with the shipped settings a verdict takes seven hours of one process
-// (hours 1 to 7 are the blocks; the last reading is taken at the end, -for after the start);
-// anything shorter is "too short to say", never "steady". A process started again during the
-// run is judged from the first whole cycle that begins an hour or more after its first reading.
+// The checker asks whether any number climbs steadily after the first hour (-settle), in each
+// process the program ran as. It takes the lowest reading of each whole cycle (one hour as
+// shipped) and needs six such blocks, so seven hours of one process. Anything shorter is
+// "too short to say", never "steady".
+// See docs/snowflake-host-design-notes.md, "Soak checker method".
 
 const (
 	exitSteady   = 0

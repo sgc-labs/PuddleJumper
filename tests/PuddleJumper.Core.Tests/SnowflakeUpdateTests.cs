@@ -30,6 +30,7 @@ public sealed class SnowflakeUpdateTests
         {
             ["userSid"] = JsonSerializer.SerializeToElement(FakePc.UserSid), ["capacity"] = JsonSerializer.SerializeToElement(10), ["capGB"] = JsonSerializer.SerializeToElement(0),
             ["capDay"] = JsonSerializer.SerializeToElement(1), ["pauseOnBattery"] = JsonSerializer.SerializeToElement(false), ["rateMbit"] = JsonSerializer.SerializeToElement(5),
+            ["pauseOnMetered"] = JsonSerializer.SerializeToElement(false),   // an earlier version's set-up writes no such line
         };
         Assert.True((await ElevatedRunner.RunAsync(setup, new ElevatedRequest(SnowflakeSetup.OperationName, args, Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None)).Done);
         pc.Folder![SnowflakeLayout.ExeName] = OldProgram;
@@ -44,7 +45,7 @@ public sealed class SnowflakeUpdateTests
         Assert.Equal([SnowflakeLayout.ExeName], pc.Folder!.Keys.Where(k => k.StartsWith(SnowflakeLayout.ExeName, StringComparison.Ordinal)).ToList());
 
     [Fact]
-    public async Task ARunningProxyIsStoppedGetsTheNewProgramBesideTheOldOneSwappedInStartedAndOnlyThenTheOldOneGoes()
+    public async Task RunningProxyIsStoppedSwappedStartedThenCleaned()
     {
         FakePc pc = await WithOldProgramAsync();
         ElevatedResult r = await RunAsync(pc);
@@ -59,7 +60,44 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task TheSettingsTheRightsTheSpeedLimitAndTheStartTypeAreNotTouchedAndTheServiceKeepsItsOwnProgramPath()
+    public async Task OnlyThisPersonsRequestClosesTheFolders()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.False((await RunAsync(pc, Args("S-1-5-21-9-9-9-1009"))).Done);
+        Assert.Null(pc.FoldersProtected);
+        Assert.True((await RunAsync(pc)).Done);
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task ARefusedUpdateLeavesTheFoldersAsTheyWere()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        ElevatedResult notAsBuilt = await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")));
+        Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, notAsBuilt.Why);
+        Assert.Contains("nothing was changed", notAsBuilt.Reason, StringComparison.Ordinal);
+        Assert.Null(pc.FoldersProtected);
+
+        FakePc other = await WithOldProgramAsync();
+        other.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(other.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
+        ElevatedResult notUsable = await RunAsync(other);
+        Assert.Equal(ElevatedWhy.SettingsNotUsable, notUsable.Why);
+        Assert.Contains("nothing was changed", notUsable.Reason, StringComparison.Ordinal);
+        Assert.Null(other.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task FoldersAreClosedEvenWithNothingToReplace()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        Assert.True((await RunAsync(pc)).Done);
+        pc.FoldersProtected = null;
+        Assert.True((await RunAsync(pc)).Done);   // the program is now the pinned one: nothing to replace
+        Assert.Equal((Root, ServiceIdentity.Sid(Service), FakePc.UserSid), pc.FoldersProtected);
+    }
+
+    [Fact]
+    public async Task SettingsLimitsRightsAndPathAreUntouched()
     {
         FakePc pc = await WithOldProgramAsync();
         byte[] conf = pc.Folder![SnowflakeLayout.ConfName];
@@ -77,7 +115,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task WhenTheProgramInUseIsAlreadyThePinnedOneNothingIsChangedAndTheProxyIsNotStopped()
+    public async Task AnUpToDateProgramIsLeftAndNotStopped()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
@@ -88,7 +126,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AFileLeftBesideThePinnedProgramByARunThatWasCutShortIsTakenAwayWithoutStoppingTheProxy()
+    public async Task ALeftoverOldFileGoesWithoutAStop()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
@@ -100,7 +138,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task APausedProxyIsPausedAgainAfterItAnswersAndAStoppedOneStaysStopped()
+    public async Task PausedStaysPausedAndStoppedStaysStopped()
     {
         FakePc paused = await WithOldProgramAsync();
         paused.ServiceState = "PAUSED";
@@ -123,7 +161,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task TheOldProgramIsKeptWhenTheServiceIsNotSeenRunningWithTheNewOneAndALaterRunWithItRunningTakesItAway()
+    public async Task OldProgramIsKeptUntilTheServiceRuns()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.ServiceState = "STOPPED";
@@ -140,7 +178,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ARunningServiceWhoseNewProgramDoesNotAnswerKeepsTheOldProgramBesideTheProgramInPlace()
+    public async Task SilentPinnedProgramKeepsOldFileAndIsNotStopped()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;   // the right program in place, and a file beside it
@@ -152,7 +190,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ARunCutShortAfterTheSecondRenameLeavesTheOldProgramAndTheNextRunWithTheServiceRunningTakesItAway()
+    public async Task AfterBothRenamesStaysStoppedOldFileGoesOnceRunning()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;   // both renames done, the service never started
@@ -167,7 +205,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatDoesNotAnswerIsTakenOutTheOldOneGoesBackAndIsStarted()
+    public async Task ASilentProgramIsSwappedBackAndStarted()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.BrokenProgram = FakePc.ExeBytes;
@@ -183,7 +221,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatDoesNotAnswerOnAPausedProxyPutsTheOldOneBackPaused()
+    public async Task ASilentProgramOnAPausedProxyGoesBackPaused()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.ServiceState = "PAUSED";
@@ -196,7 +234,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task APauseThatNeverShowsIsAFailureAndTheOldProgramIsPutBack()
+    public async Task PauseNeverShowsFailsOldProgramBackAndStopped()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.ServiceState = "PAUSED";
@@ -205,10 +243,39 @@ public sealed class SnowflakeUpdateTests
         Assert.False(r.Done);
         Assert.Equal(OldProgram, pc.ProgramInUse);
         AssertNothingBesideTheProgram(pc);
+        Assert.Equal("STOPPED", pc.ServiceState);   // it could not be paused again, so it is not left sharing
     }
 
     [Fact]
-    public async Task AnOldProgramThatWillNotStopIsLeftRunningAndNothingIsSwapped()
+    public async Task BothProgramsSilentLeavesAPausedProxyPaused()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";   // neither program's page answers
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.False(r.Undone);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("PAUSED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task APausedProxyThatWillNotPauseIsLeftStopped()
+    {
+        FakePc pc = await WithOldProgramAsync();
+        pc.ServiceState = "PAUSED";
+        pc.Answer = "it did not answer";
+        pc.PauseNeverShows = true;
+        ElevatedResult r = await RunAsync(pc);
+        Assert.False(r.Done);
+        Assert.Equal(ElevatedRunner.NotAllPutBack, r.Reason);
+        Assert.Equal(OldProgram, pc.ProgramInUse);
+        Assert.Equal("STOPPED", pc.ServiceState);
+    }
+
+    [Fact]
+    public async Task AnOldProgramThatWillNotStopIsNotSwapped()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.FailCommand = "stop";
@@ -221,7 +288,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ANewProgramThatCannotBeWrittenLeavesTheOldOneAloneAndRunning()
+    public async Task AFailedWriteLeavesTheOldProgramRunning()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.FailProgramWrite = true;
@@ -237,7 +304,7 @@ public sealed class SnowflakeUpdateTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    public async Task ARenameThatFailsAtEitherStepPutsTheOldProgramBackAndStartsIt(int which)
+    public async Task AFailedRenameRestoresAndStartsTheOldProgram(int which)
     {
         FakePc pc = await WithOldProgramAsync();
         pc.FailProgramRenameNumber = which;
@@ -250,7 +317,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ARunCutShortBetweenItsTwoRenamesIsFinishedByTheNextOneWhichPutsTheOldProgramBackFirst()
+    public async Task ARunCutShortMidSwapIsFinishedByTheNext()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder!.Remove(SnowflakeLayout.ExeName);   // what a crash leaves: the program is not at its name, the old one and the new one are beside
@@ -265,7 +332,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AfterARunCutShortTheServiceIsStartedOnlyWhenSharingWasOnAndTheServiceIsNotDisabled()
+    public async Task RecoveryDoesNotStartAnOffOrDisabledService()
     {
         foreach ((string what, Action<FakePc> change) in new (string, Action<FakePc>)[]
         {
@@ -287,7 +354,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AServiceThatDoesNotAnswerAfterTheRecoveryStartIsStoppedAndTheRunPutsTheOldProgramBack()
+    public async Task NoAnswerAfterRecoveryPutsTheOldProgramBack()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder!.Remove(SnowflakeLayout.ExeName);
@@ -300,7 +367,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ARunCutShortAndThenFailingAgainStillLeavesTheOldProgramAtItsName()
+    public async Task ACutShortRunThatFailsAgainKeepsTheOldProgram()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder!.Remove(SnowflakeLayout.ExeName);
@@ -328,7 +395,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AnOldFileThatCannotBeRemovedAfterTheNewProgramAnsweredIsNotAFailureAndTheNextRunTakesItAway()
+    public async Task AnOldFileThatWillNotGoIsRemovedNextRun()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.FailProgramDelete = true;
@@ -344,7 +411,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task CountryListsComeAtTheSameStopWhenTheyWouldComeAnyway()
+    public async Task CountryListsComeWithTheSameStop()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Offered = GeoIpTestLists.Pair(When);
@@ -360,7 +427,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task WithoutListsTheProgramIsReplacedAllTheSameAndTheSettingsAreNotWritten()
+    public async Task WithoutListsTheProgramIsStillReplaced()
     {
         foreach (Exception? throws in new Exception?[] { null, new InvalidOperationException("not the pinned pair") })
         {
@@ -375,7 +442,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task WhenThisPcsServicesCannotAllBeReadTheProgramIsStillReplacedWithTheListsThatComeWithTheApp()
+    public async Task UnreadableServicesFallBackToTheAppsLists()
     {
         foreach (Exception e in new Exception[] { new UnauthorizedAccessException("services"), new System.Security.SecurityException("services") })
         {
@@ -397,7 +464,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatDoesNotAnswerAlsoPutsTheListsAndTheSettingsBackAsTheyWere()
+    public async Task NoAnswerAlsoPutsListsAndSettingsBack()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Offered = GeoIpTestLists.Pair(When);
@@ -407,6 +474,8 @@ public sealed class SnowflakeUpdateTests
         Assert.False(r.Done);
         Assert.Equal(ElevatedRunner.PutBack, r.Reason);
         Assert.Same(conf, pc.Folder[SnowflakeLayout.ConfName]);
+        // The program that is put back may be one that refuses a line it does not know: the file it gets has none.
+        Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(conf), StringComparison.Ordinal);
         Assert.False(pc.Folder.ContainsKey(GeoIpLists.V4Name));
         Assert.False(pc.Folder.ContainsKey(GeoIpLists.V6Name));
         Assert.Equal(OldProgram, pc.ProgramInUse);
@@ -414,7 +483,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ListsThatAreNotNewerAreLeftAloneAndTheProgramIsStillReplaced()
+    public async Task ListsThatAreNotNewerAreLeftAlone()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Offered = GeoIpTestLists.Pair(When);
@@ -463,7 +532,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task OnlyThePersonWhoSetItUpMayUpdateItEvenIfTheNameIsAnAccountTheHostWouldAccept()
+    public async Task OnlyTheOwnerMayUpdateTheProxy()
     {
         FakePc pc = await WithOldProgramAsync();
         ElevatedResult r = await RunAsync(pc, Args("S-1-5-21-1000000000-2000000000-3000000000-1002"));   // another account: the service does not let it start, stop or pause
@@ -478,7 +547,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatComesWithTheAppThatIsNotThePinnedOneOrCannotBeReadIsNeverPutIn()
+    public async Task AnUnpinnedOrUnreadableProgramIsNeverPutIn()
     {
         FakePc pc = await WithOldProgramAsync();
         Assert.Equal(ElevatedWhy.ProgramNotAsBuilt, (await RunAsync(pc, pin: SnowflakeLayout.Sha256(Encoding.ASCII.GetBytes("another program")))).Why);
@@ -489,7 +558,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task SettingsTheNewProgramMayNotReadAreRefusedWithTheirOwnReasonBeforeAnythingIsStopped()
+    public async Task UnreadableSettingsAreRefusedBeforeAnyStop()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]) + "AKeyAnOlderProgramKnew=1\r\n");
@@ -501,7 +570,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task SettingsTheNewProgramMayNotReadAreNotRefusedWhenThereIsNothingToSwap()
+    public async Task UnreadableSettingsPassWhenNothingToSwap()
     {
         FakePc pc = await WithOldProgramAsync();
         pc.Folder![SnowflakeLayout.ExeName] = FakePc.ExeBytes;
@@ -523,7 +592,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatIsGoneIsPutBackFromThePinnedOneAndStartedWhenSharingWasOn()
+    public async Task AMissingProgramIsRestoredAndStarted()
     {
         FakePc pc = await WithProgramGoneAsync();
         ElevatedResult r = await RunAsync(pc);
@@ -537,7 +606,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatIsGoneIsPutBackButNotStartedWhenSharingWasSwitchedOffOrTheServiceIsDisabled()
+    public async Task AMissingProgramIsRestoredButLeftStopped()
     {
         foreach ((string what, Action<FakePc> change) in new (string, Action<FakePc>)[]
         {
@@ -578,7 +647,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramPutBackGoesAgainWhenTheRenameIsMadeAndThenReportsAnError()
+    public async Task ARestoreWhoseRenameErrsIsUndone()
     {
         FakePc pc = await WithProgramGoneAsync();
         pc.ProgramRenameFailsOnceMade = true;
@@ -591,7 +660,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AProgramThatComesBackWhileItIsBeingPutBackIsNeverReplacedOrTakenAway()
+    public async Task ProgramBackMidRestoreIsKeptAndNewFileCleanedUp()
     {
         // An antivirus restoring it from quarantine between the look and the rename, say
         FakePc pc = await WithProgramGoneAsync();
@@ -620,7 +689,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task AFolderWithNoProgramIsStillNeverActedOnWhenItIsNotThisProxys()
+    public async Task AnEmptyFolderNotThisProxysIsLeftAlone()
     {
         FakePc pc = await WithProgramGoneAsync();
         pc.Folder!.Remove(SnowflakeLayout.MarkerName);
@@ -630,7 +699,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public async Task ARequestWithoutAnAccountOrWithAnythingElseIsNotUnderstoodAndNothingIsDone()
+    public async Task AMalformedRequestIsNotUnderstood()
     {
         FakePc pc = await WithOldProgramAsync();
         Dictionary<string, JsonElement>[] bad =
@@ -650,7 +719,7 @@ public sealed class SnowflakeUpdateTests
     }
 
     [Fact]
-    public void TheOperationIsOnTheAllowlistUnderItsOwnNameAndItsStepsAreAllNamedInTheSupportLog()
+    public void TheOperationIsAllowlistedAndItsStepsNamed()
     {
         Assert.Equal("snowflake-update", SnowflakeUpdate.OperationName);
         FakePc pc = new();

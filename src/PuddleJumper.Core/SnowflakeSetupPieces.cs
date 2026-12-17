@@ -10,22 +10,41 @@ public static partial class SnowflakeLayoutRights
 {
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
 
-    /// <summary>The proxy's folder: Administrators and SYSTEM full control; the service and any signed-in person read only. Protected (nothing inherited).</summary>
-    public static string RootSddl(string serviceSid)
+    /// <summary>
+    /// The proxy's folder: Administrators and SYSTEM full control; the service and the person who set sharing up (<paramref name="userSid"/>) read only.
+    /// Protected (nothing inherited). No other account may read it.
+    /// </summary>
+    public static string RootSddl(string serviceSid, string userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;BU)";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ReadRights};;;{serviceSid})(A;OICI;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
+    }
+
+    /// <summary>The permissions a file in the proxy's folder has from it (<see cref="RootSddl"/>), for a file that was there before the folder's were changed.</summary>
+    public static string RootFileDacl(string serviceSid, string userSid)
+    {
+        RequireServiceSid(serviceSid);
+        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ReadRights};;;{serviceSid})(A;ID;{ReadRights};;;{ServiceSddl.Trustee(userSid)})";
     }
 
     /// <summary>
-    /// Its data folder: as the root, but the service may write its state and log there, and the folder's owner may only read its permissions. The service may
-    /// also set the permissions of the files there, not of the folder: it gives its crash records a list of their own as it makes them, and Windows refuses that
-    /// (issue #193) when the owner's limit above is inherited by new files and the maker has no such right from the folder.
+    /// Its data folder: the service writes its totals and log there, the person who set sharing up (<paramref name="userSid"/>) may read them for the support
+    /// record, and the folder's owner may only read its permissions. No other account may read it: whoever may read a file may also hold it open so that no
+    /// one else can, which would stop the service reading its totals or writing its log. The service may also set the permissions of the files there, not of
+    /// the folder: it gives its crash records a list of their own as it makes them, and Windows refuses that (issue #193) when the owner's limit above is
+    /// inherited by new files and the maker has no such right from the folder.
     /// </summary>
-    public static string DataSddl(string serviceSid)
+    public static string DataSddl(string serviceSid, string userSid)
     {
         RequireServiceSid(serviceSid);
-        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid})(A;OICI;{ReadRights};;;BU)(A;OICI;RC;;;OW)";
+        return $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;{ChangeRights};;;{serviceSid})(A;OIIO;WD;;;{serviceSid})(A;OICI;{ReadRights};;;{ServiceSddl.Trustee(userSid)})(A;OICI;RC;;;OW)";
+    }
+
+    /// <summary>The permissions a file in the data folder has from it (<see cref="DataSddl"/>), for a file that was there before the folder's were changed.</summary>
+    public static string DataFileDacl(string serviceSid, string userSid)
+    {
+        RequireServiceSid(serviceSid);
+        return $"D:AI(A;ID;FA;;;BA)(A;ID;FA;;;SY)(A;ID;{ChangeRights};;;{serviceSid})(A;ID;WD;;;{serviceSid})(A;ID;{ReadRights};;;{ServiceSddl.Trustee(userSid)})(A;ID;RC;;;OW)";
     }
 
     private static void RequireServiceSid(string serviceSid)

@@ -12,7 +12,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 ## What it keeps on your PC
 
-- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`.
+- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`, with the totals of up to 24 months that have ended.
 - A short log in the same folder, about 2 MB at most, in which network addresses are scrubbed.
 - A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts, so the newest crash can hold one until then.
 - A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
@@ -20,9 +20,10 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 - While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**, and so does setting sharing up unless you turned it off; Settings turns it off.
 - Once whether it starts when you sign in has been set, in the setup window, in Settings or by setting sharing up, one value in your own part of the Windows registry that holds the choice. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
+- Where you last left its windows on your screen, and their size if you changed it, in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
 - A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
 
-**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals stay.
+**Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals, past months included, stay.
 
 To remove it:
 
@@ -30,6 +31,8 @@ To remove it:
 - Removing it from Windows' list of apps does the same, with two exceptions. Sharing that another SGC Labs program set up stays, with its totals and logs. So does sharing that could not be stopped within about a minute.
 
 The sign-in value and the two choices are removed only for accounts signed in at the time.
+
+Where you left the windows is removed only for the account that removes Puddle Jumper.
 
 ## What its window and tray contact
 

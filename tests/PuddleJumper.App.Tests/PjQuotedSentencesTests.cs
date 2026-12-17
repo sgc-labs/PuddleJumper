@@ -195,6 +195,7 @@ public sealed class PjQuotedSentencesTests
         }
         foreach (ControlResult r in Enum.GetValues<ControlResult>()) { yield return SnowflakeServiceControl.Sentence(r); }
         foreach (string note in MainWindow.AllNotes) { yield return note; }
+        foreach (SharingProgramState state in Enum.GetValues<SharingProgramState>()) { yield return SettingsWindow.MeteredFirstText(state); }   // put together from a button's label
         foreach (ConfirmCopies.Real q in ConfirmCopies.Questions)
         {
             yield return q.Copy.Question;
@@ -294,14 +295,14 @@ public sealed class PjQuotedSentencesTests
     private static List<Quote> All() => [.. Documents().SelectMany(d => QuotesIn(d, File.ReadAllText(Repo.File(d))))];
 
     [Fact]
-    public void EverythingTheDocumentsQuoteIsWhatTheAppSaysNowOrIsListedAsSomeoneElses()
+    public void EveryQuoteIsTheAppsOrListedAsAnothers()
     {
         string[] wrong = [.. All().Where(q => !IsTheApps(q.Text) && !Listed(q)).Select(q => $"{q.File}:{q.Line}: \"{q.Text}\"")];
         Assert.True(wrong.Length == 0, "These quoted texts are not what Puddle Jumper says now. Quote the sentence in the code, or (when they are not the app's words) add them to NotTheApps:\n" + string.Join("\n", wrong));
     }
 
     [Fact]
-    public void EveryTextListedAsSomeoneElsesIsStillQuotedByItsDocument()
+    public void NotTheAppsEntriesAreStillQuotedByTheirDocument()
     {
         HashSet<(string, string)> quoted = [.. All().Select(q => (q.File, q.Text))];
         string[] gone = [.. NotTheApps.SelectMany(d => d.Value.Keys.Select(k => (d.Key, k))).Where(e => !quoted.Contains(e)).Select(e => $"{e.Item1}: \"{e.Item2}\"")];
@@ -326,7 +327,7 @@ public sealed class PjQuotedSentencesTests
     /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (sgc-labs/Chappaai#295) follows it.</summary>
     private static string Network(SnowflakeSummary s)
     {
-        string tail = " " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore;
+        string tail = SnowflakeSummary.WorkingMore;
         Assert.EndsWith(tail, s.More, StringComparison.Ordinal);
         return s.More[..^tail.Length];
     }
@@ -405,10 +406,10 @@ public sealed class PjQuotedSentencesTests
     private static string[] LinesOf(string document) => File.ReadAllText(Repo.File(document)).Replace("\r\n", "\n", StringComparison.Ordinal).Split('\n');
 
     [Fact]
-    public void TheHelperPageNamesTheSentenceACheckThatRefusesGives()
+    public void HelperPageGivesTheRefusingChecksReason()
     {
         // A check that refuses for a reason on the list gives that reason's own sentence (ElevatedRunner.RunAsync); "It could not go ahead" is only for a check
-        // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsIsACouldNotGoAheadAndNothingIsTouched).
+        // with no listed reason. The country lists' check refuses with lists-missing (SnowflakeGeoIpUpdateTests.ASourceWithNoListsTouchesNothing).
         string[] page = LinesOf("docs/elevated-helper.md");
         string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
         Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
@@ -419,11 +420,11 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void TheListingAndTheNotesPromiseAButtonOnlyWhenThereIsOne()
+    public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // Paused on battery and Paused for now offer no button; Something went wrong offers the record for troubleshooting (#119), Needs an update the download page
+        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the record for troubleshooting (#119), Needs an update the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
-        Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedByCap], none);
+        Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedOnMetered, ProxyState.PausedByCap], none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
         string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
         Assert.Contains("a button when there is one thing to press", listing, StringComparison.Ordinal);
@@ -433,7 +434,7 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void TheListingsFirstScreenshotAsksOnlyForWhatTheHelpingWindowShows()
+    public void HelpingWindowHasNoLineSoFirstShotAsksForTwoFigures()
     {
         SnowflakeReading helping = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, ClientsNow = 3 };
         Assert.Empty(SnowflakeSummary.Of(helping).Line);   // the line shows only on a stricter network
@@ -443,7 +444,7 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void ThePlansHighContrastCheckNamesTheQuestionWindowNotOnlySomeOfItsQuestions()
+    public void HighContrastCheckNamesTheWholeQuestionWindow()
     {
         // the question window asks more than the removals: the Tor question, Save the change?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
         Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
@@ -452,7 +453,7 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void TheHelperPageSaysOnlyPuddleJumperUsesTheProgressWindowSoFar()
+    public void OnlyPuddleJumperUsesTheProgressWindow()
     {
         string[] users = [.. Directory.EnumerateDirectories(Repo.File("src")).Where(d => !Path.GetFileName(d).StartsWith("Sgc.", StringComparison.Ordinal))
             .Where(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories).Any(f => !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
@@ -477,7 +478,7 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void TheListingSaysSnowflakeNeverOfficialAndProxyOnlyInItsTag()
+    public void ListingSaysSnowflakeNotInNameNeverOfficialProxyInTag()
     {
         string[] parts = Regex.Split(File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")).Replace("\r\n", "\n", StringComparison.Ordinal), @"\n---\n");
         Assert.Equal(3, parts.Length);   // the rules, the listing, the sources
@@ -499,7 +500,7 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void TheNotesAndTheListingCountTheHelpersJobsAsTheAllowlistDoes()
+    public void DocsCountFiveHelperJobsLikeTheAllowlist()
     {
         Assert.Equal(5, SnowflakeOperations.Allowlist(AppContext.BaseDirectory).Count);
         string notes = File.ReadAllText(Repo.File(Documents().Single(d => d.EndsWith("0.9.0.md", StringComparison.Ordinal))));

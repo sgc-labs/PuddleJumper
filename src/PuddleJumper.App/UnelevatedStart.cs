@@ -108,14 +108,9 @@ internal static class UnelevatedStart
         return args.Contains(RestartedMarker, StringComparer.OrdinalIgnoreCase);
     }
 
-    /// <summary>
-    /// Decides, and when the decision is to restart, restarts through <paramref name="starter"/> with the same arguments and the marker.
-    /// </summary>
-    /// <param name="args">The command line this copy was started with.</param>
-    /// <param name="token">The token's facts, or null when Windows would not say (the program carries on, as before).</param>
-    /// <param name="starter">Starts the program as the person.</param>
-    /// <param name="program">This program, by its full path (empty when Windows does not say: no restart is then possible).</param>
-    /// <returns>What the start does next.</returns>
+    /// <summary>Decides, and on a restart starts the program again through <paramref name="starter"/> with the same arguments plus the marker.</summary>
+    /// <param name="token">Null when Windows would not say; the program then carries on.</param>
+    /// <param name="program">This program's full path; empty means no restart is possible.</param>
     internal static StartOutcome Resolve(IReadOnlyList<string> args, TokenFacts? token, IUnelevatedStarter starter, string program)
     {
         ArgumentNullException.ThrowIfNull(args);
@@ -131,10 +126,8 @@ internal static class UnelevatedStart
                     try { started = starter.TryStart(program, CommandLine([.. args, RestartedMarker]), folder); }
                     catch (Exception e) when (e is not OutOfMemoryException)
                     {
-                        // No shell to ask, or it said no, in whatever form: COM's own errors, and what the late-bound call throws for a member or
-                        // argument the shell does not take (RuntimeBinderException, ArgumentException, MissingMemberException,
-                        // TargetParameterCountException, OverflowException, InvalidComObjectException). This runs before anything that could report
-                        // an unexpected error exists, so nothing may escape: the program carries on and says so.
+                        // No shell, or the shell refused: COM errors and late-binding exceptions alike.
+                        // Nothing may escape, because this runs before anything can report an unexpected error.
                         started = false;
                     }
                 }
@@ -174,12 +167,9 @@ internal static class UnelevatedStart
 }
 
 /// <summary>
-/// The real <see cref="IUnelevatedStarter"/>: the family's one starter, sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>, which asks the desktop's own
-/// Explorer to start the program, so it runs with Explorer's token (the person's, unelevated), never with this process's. It waits at most
-/// <c>UnelevatedShell.Wait</c>. A start already handed to Explorer that had not come back by then (<c>ShellStartOutcome.TimedOut</c>) counts as asked
-/// and not refused, so this copy ends: the new copy may still open, and an elevated copy that carried on beside it could be a second copy, which the one-copy
-/// lock, made with administrator rights, may not keep out. If it never opens, the person opens the app again from the Start
-/// menu, which starts it without administrator rights. A start never handed over (<c>NoAnswer</c>) is not done.
+/// Asks the desktop's Explorer to start the program (sgc-shared's <c>UnelevatedShell.ThroughDesktop</c>), so it gets the person's unelevated token.
+/// A start handed over but not answered within <c>UnelevatedShell.Wait</c> counts as started, so this copy ends: staying could leave a second,
+/// elevated copy that the one-copy lock may not keep out. If the new copy never opens, the person opens it from the Start menu.
 /// </summary>
 internal sealed class DesktopShellStarter : IUnelevatedStarter
 {

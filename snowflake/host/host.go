@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -27,11 +28,11 @@ import (
 
 // The host: one controller goroutine owns the proxy's life. It starts a proxy run (a fresh
 // sf.SnowflakeProxy with a fresh event dispatcher) when the proxy should run, and stops it
-// for a user pause, battery, the data cap or "off". Everything else (metrics, totals,
+// for a user pause, battery, a metered connection, the data cap or "off". Everything else (metrics, totals,
 // state.json, the log) lives for the whole process.
 
 const (
-	hostVersion     = "4"
+	hostVersion     = "5"
 	upstreamModule  = "gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/v2"
 	upstreamCommit  = "1c644981fb5628880eb7d66baa8099a02aad4052" // tag v2.15.4; see UPSTREAM.txt
 	summaryInterval = 10 * time.Second                           // how often the library reports traffic
@@ -39,27 +40,22 @@ const (
 	saveEvery       = time.Minute
 	hourlySummary   = time.Hour
 
-	// The library keeps some state in package variables (the capacity tokens, the broker),
-	// and a client session that was being set up when a run stopped finishes on its own
-	// time, then returns its capacity token to whatever run is current. With Capacity > 0
-	// that breaks a run started in between: the library panics on a token it did not hand
-	// out (measured: verify_test.go, TestVerifyTokenAcrossRuns). A session starts no later
-	// than the run's Start returns and lasts at most about 130 s: 3.75 s gathering, the
-	// answer to the broker (TCP connect, about 21 s on Windows; the default transport's
-	// 10 s TLS handshake timeout; 30 s for the reply headers), 20 s for the client's data
-	// channel, and 45 s for the relay's WebSocket handshake; then the copy loop sees the
-	// stop at once. A new run starts no sooner than restartGap after the last run's Start
-	// returned: 180 s leaves 50 s for what that sum leaves out (a slow name lookup).
+	// restartGap is the least time between the last run's Start returning and a new run
+	// starting. A client session from a stopped run can finish later and hand its capacity
+	// token to the next run, and with Capacity > 0 the library then panics. A session lasts
+	// at most about 130 s; 180 s leaves 50 s spare.
+	// See docs/snowflake-host-design-notes.md, "Gap between runs".
 	restartGap = 180 * time.Second
 	// A stopped run leaves a little behind (see the [verify] notes in UPSTREAM.txt): after
 	// this many runs in one process the host exits with code 3 instead of starting another,
 	// and the service manager's restart action starts a clean process.
 	maxRunsPerProcess = 50
-	// The library leaves an HTTP connection open for every answer other than 200 from the
-	// broker or the NAT probe (SignalingServer.Post returns without closing the body;
-	// measured: TestVerifyHTTPErrorConnections). Each logs "remote returned status code";
-	// after this many the host exits with code 3 so the service manager starts a clean
-	// process. 200 is about 17 minutes of a broker that answers every poll with an error.
+	// The library can leave an HTTP connection open for each non-200 answer from the broker
+	// or the NAT probe: SignalingServer.Post does not close the body, and over HTTP/1.1 a reply
+	// with a body keeps its connection (see UPSTREAM.txt, TestVerifyHTTPErrorConnections). Each
+	// such answer logs "remote returned status code". After this many the host exits with code 3
+	// so the service manager starts a clean process. 200 is about 17 minutes of a broker that
+	// fails every poll.
 	maxHTTPErrors = 200
 	// If a stopped run has not returned after this long, the host exits with code 3.
 	stuckStop = 5 * time.Minute
@@ -88,6 +84,7 @@ type Host struct {
 	onKeepLogs func(keep bool)
 	srv        *http.Server
 	srvDone    chan struct{}
+	srvStop    chan struct{}
 
 	geo    sf.GeoIP
 	geoKey string
@@ -98,8 +95,11 @@ type Host struct {
 	retiring      []*proxyRun
 	userPaused    bool
 	batteryPaused bool
+	meteredPaused bool
 	capPaused     bool
 	battery       batteryDebounce
+	metered       meteredDebounce
+	cost          string // the last answer about the connection's cost (metered.go)
 	notBefore     time.Time
 	restartWanted bool
 	lastErr       error
@@ -119,6 +119,7 @@ type Host struct {
 	onClientEvent  func(gen int, connected bool)       // every client event, before filtering
 	onRunExit      func(gen int, err error)            // when a run's Start returns
 	onRunStoppable func(gen int, p *sf.SnowflakeProxy) // when a run can be stopped
+	readHint       func() (connectionHint, error)      // readConnectionHint unless a test fakes Windows' answer
 }
 
 type proxyRun struct {
@@ -294,7 +295,14 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	log.SetOutput(&safelog.LogScrubber{Output: &logSink{out: out, st: h.status}})
 
 	now := h.now()
-	h.ledger, err = LoadLedger(h.statePath(), now, cfg.CapGB, cfg.CapDay)
+	h.ledger, err = loadLedgerPatiently(h.statePath(), now, cfg.CapGB, cfg.CapDay, time.Sleep)
+	if errors.Is(err, errStateUnread) {
+		// Starting at zero would write over the totals and start the data limit again. The
+		// service ends instead, and Windows starts it again a minute later.
+		log.Printf("host: %v", err)
+		h.logFile.Close()
+		return nil, err
+	}
 	if err != nil {
 		log.Printf("host: %v", err)
 	}
@@ -305,19 +313,12 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	h.upstream = sf.NewMetrics()
 	hc := &hostCollector{status: h.status, ledger: h.ledger, now: h.now, version: hostVersion, commit: upstreamCommit, up: upstreamVersion()}
 	reg := newMetricsRegistry(h.upstream, hc, cfg.TestRun)
-	ln, err := listenMetrics(cfg.MetricsPort)
-	if err != nil {
-		h.logFile.Close()
-		return nil, fmt.Errorf("metrics port: %w", err)
-	}
+	// Any program on the PC can take the port first. Sharing does not depend on the page,
+	// so it starts without it and takes the port when it is free.
+	ln, lnErr := listenMetrics(cfg.MetricsPort)
 	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort))
 	h.srvDone = make(chan struct{})
-	go func() {
-		defer close(h.srvDone)
-		if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("host: metrics server stopped: %v", err)
-		}
-	}()
+	h.srvStop = make(chan struct{})
 	test := ""
 	if cfg.TestRun {
 		test = "; TEST RUN: broker, relay, STUN and NAT probe on this PC's loopback address"
@@ -325,7 +326,41 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	// worded without the address: the scrubber would hide the port with it
 	log.Printf("host: SGC Labs Snowflake host %s, proxy library %s (%s), metrics on the loopback address, port %d%s",
 		hostVersion, hc.up, upstreamCommit[:8], cfg.MetricsPort, test)
+	if lnErr != nil {
+		log.Printf("host: the status page is off until its port is free: %v", lnErr)
+	}
+	go h.serveStatus(ln, cfg.MetricsPort, statusRetry)
 	return h, nil
+}
+
+// statusRetry is how often the host tries again for a status page port that was taken.
+var statusRetry = 5 * time.Second
+
+// serveStatus serves the status page until stopStatus, first waiting for the port when
+// ln is nil.
+func (h *Host) serveStatus(ln net.Listener, port int, retry time.Duration) {
+	defer close(h.srvDone)
+	for ln == nil {
+		select {
+		case <-h.srvStop:
+			return
+		case <-time.After(retry):
+		}
+		if l, err := listenMetrics(port); err == nil {
+			ln = l
+			log.Printf("host: the status page is on")
+		}
+	}
+	if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Printf("host: metrics server stopped: %v", err)
+	}
+}
+
+// stopStatus ends the status page and waits for it to have ended. Call it once.
+func (h *Host) stopStatus() {
+	close(h.srvStop)
+	h.srv.Close()
+	<-h.srvDone
 }
 
 func (h *Host) statePath() string { return filepath.Join(h.dataDir, "state.json") }
@@ -340,6 +375,7 @@ func (h *Host) Run() int {
 	now := h.now()
 	h.lastSave, h.lastSummary = now, now
 	h.checkPower(now, true)
+	h.checkMetered(now)
 	h.checkCap(now)
 	h.reconcile()
 	for !h.quit {
@@ -410,15 +446,21 @@ func (h *Host) reload() {
 			log.Printf("host: people at once changes from %s to %s: the proxy restarts with it the first moment nobody is connected", capacityText(o.Capacity), capacityText(n.Capacity))
 		}
 	}
-	if n.PauseOnBattery != o.PauseOnBattery || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
-		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery)
+	if n.PauseOnBattery != o.PauseOnBattery || n.PauseOnMetered != o.PauseOnMetered || n.Enabled != o.Enabled || n.CapGB != o.CapGB || n.CapDay != o.CapDay || n.CapSpread != o.CapSpread {
+		log.Printf("host: settings: Enabled=%v CapGB=%d CapDay=%d CapSpread=%v PauseOnBattery=%v PauseOnMetered=%v", n.Enabled, n.CapGB, n.CapDay, n.CapSpread, n.PauseOnBattery, n.PauseOnMetered)
 	}
 	h.cfg = n
 	h.checkLimit()
 	now := h.now()
 	h.ledger.SetCap(now, n.CapGB, n.CapDay)
+	if n.CapDay != o.CapDay { // saved at once: past.go
+		if err := h.ledger.Save(h.statePath(), false); err != nil {
+			log.Printf("host: could not save the totals: %v", err)
+		}
+	}
 	h.ledger.SetSpread(n.CapSpread)
 	h.checkPower(now, true)
+	h.checkMetered(now)
 	h.checkCap(now)
 }
 
@@ -482,6 +524,7 @@ func (h *Host) tick() {
 	if h.cur == nil && len(h.retiring) == 0 {
 		h.countBridgeLeft(now) // no run left to report it
 	}
+	h.checkMetered(now)
 	h.checkCap(now)
 	if now.Sub(h.lastSave) >= saveEvery {
 		h.lastSave = now
@@ -556,6 +599,48 @@ func (h *Host) checkPower(now time.Time, force bool) {
 	}
 }
 
+// checkMetered asks Windows how the connection is charged, at start, at a reload and at every
+// tick (the call takes well under a millisecond, so no tick skips it), and pauses or resumes
+// as metered.go says. With PauseOnMetered off Windows is not asked, and the page says
+// "unchecked".
+func (h *Host) checkMetered(now time.Time) {
+	cost := CostUnchecked
+	if h.cfg.PauseOnMetered {
+		read := h.readHint
+		if read == nil {
+			read = readConnectionHint
+		}
+		cost = costOf(read())
+	}
+	if cost != h.cost && cost != CostUnchecked {
+		// each new answer once, not every reading: the answer is what a person asks about later
+		switch cost {
+		case CostUnknown:
+			log.Printf("host: Windows does not say whether this connection is metered: sharing carries on")
+		case CostNoNetwork:
+			log.Printf("host: Windows says this PC has no network")
+		default:
+			log.Printf("host: Windows says this connection is %s", cost)
+		}
+	}
+	h.cost = cost
+	h.status.setCost(cost)
+	if cost == CostUnchecked {
+		h.metered.Reset()
+		h.meteredPaused = false
+		return
+	}
+	was := h.meteredPaused
+	h.meteredPaused = h.metered.Update(now, cost)
+	if h.meteredPaused != was {
+		if h.meteredPaused {
+			log.Printf("host: metered connection: paused")
+		} else {
+			log.Printf("host: not on a metered connection for %v: resuming", meteredSettle)
+		}
+	}
+}
+
 func (h *Host) checkCap(now time.Time) {
 	was := h.capPaused
 	hit := h.ledger.CapHit(now)
@@ -576,7 +661,7 @@ func (h *Host) checkCap(now time.Time) {
 }
 
 func (h *Host) desired() bool {
-	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.capPaused
+	return h.cfg.Enabled && !h.userPaused && !h.batteryPaused && !h.meteredPaused && !h.capPaused
 }
 
 // smallerLimit reports whether a run with the people-at-once limit next would let fewer people in
@@ -585,19 +670,10 @@ func smallerLimit(next, inForce uint) bool {
 	return next != 0 && (inForce == 0 || next < inForce)
 }
 
-// checkLimit asks for a new run when the people-at-once setting differs from the run's (issue
-// sgc-labs/PuddleJumper#51). The library fixes the limit when a run starts, so only a new run takes
-// a new one, and stopping a run drops everyone on it: it cannot drop only the people over a smaller
-// limit. So a smaller limit restarts at once, and a larger one, or no limit, waits for the first
-// moment nobody is connected (checked again at every tick), so nobody connected is dropped to let
-// more people in. Until then the run's own limit holds. "Connected" is the host's own count: a
-// person whose connection is still being set up is not in it, and a restart drops that attempt.
-// A pause, Continue or a new process starts with the setting anyway.
-//
-// It asks only of a run that can be stopped at once. Before that (the run is still testing the
-// network, and nobody can be connected yet) a stop is only recorded and happens later, and a
-// change taken back meanwhile would still restart it; the run's first look after it can be stopped
-// decides, with the setting as it is then.
+// checkLimit asks for a new run when the people-at-once setting differs from the current run's.
+// A smaller limit restarts the run at once. A larger one, or no limit, waits until nobody is
+// connected. It acts only on a run that can already be stopped.
+// See docs/snowflake-host-design-notes.md, "Changing people at once".
 func (h *Host) checkLimit() {
 	r := h.cur
 	if r == nil || r.stopped || !r.stoppable || h.restartWanted || h.cfg.Capacity == r.capacity {
@@ -650,6 +726,8 @@ func (h *Host) state() string {
 		return StatePausedCap
 	case h.batteryPaused:
 		return StatePausedBattery
+	case h.meteredPaused:
+		return StatePausedMetered
 	case h.cur != nil && h.cur.stoppable && !h.cur.stopped:
 		return StateRunning
 	case h.cur == nil && h.lastErr != nil:
@@ -811,8 +889,7 @@ func (h *Host) shutdown() {
 	if err := h.ledger.Save(h.statePath(), false); err != nil {
 		log.Printf("host: could not save the totals: %v", err)
 	}
-	h.srv.Close()
-	<-h.srvDone
+	h.stopStatus()
 	log.Printf("host: stopped")
 	h.logFile.Close()
 }

@@ -22,6 +22,12 @@ public enum ControlResult
     /// <summary>The service is not running.</summary>
     NotRunning,
 
+    /// <summary>A look only: the service is there and between states (starting, stopping, pausing), so it is neither stopped nor running.</summary>
+    Changing,
+
+    /// <summary>A look only: the service is there and paused, which Windows is told only when a person pauses it.</summary>
+    Paused,
+
     /// <summary>The service does not take that in its current state (for example Continue when it is not paused).</summary>
     Refused,
 
@@ -39,6 +45,9 @@ public enum ControlResult
     /// unwanted software". Only this number is taken to mean that: a VPN, filter or firewall that stops sharing leaves no such sign, so it is never guessed at.
     /// </summary>
     ProgramBlocked,
+
+    /// <summary>A look only: the service is there, and its settings are closed to this Windows account (another account set sharing up), so nothing here can be read or changed.</summary>
+    SetUpByAnother,
 }
 
 /// <summary>What the person can do with the proxy from its window, given what it is doing.</summary>
@@ -104,18 +113,27 @@ public static partial class SnowflakeServiceControl
         ProxyState.PausedByUser => ControlAction.Continue,
         ProxyState.Off => ControlAction.SwitchOn,
         ProxyState.Error => ControlAction.SaveRecord,
-        ProxyState.PausedOnBattery or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
+        ProxyState.PausedOnBattery or ProxyState.PausedOnMetered or ProxyState.PausedByCap => ControlAction.None,   // it continues by itself
         _ => ControlAction.GetUpdate,   // every state SnowflakeSummary.Of calls "Needs an update"
 
     };
 
     /// <summary>
-    /// Whether the service exists and is up: Done when it exists and is not stopped, NotRunning when it exists and is stopped, NotInstalled when it does not
+    /// Whether the service exists and is up: Done when it is running, Paused when it is paused, NotRunning when it is stopped, Changing in between, NotInstalled when it does not
     /// exist, NotAllowed when Windows refuses this account a look, Failed when it could not be told otherwise, not within 15 seconds, or while an
     /// earlier read is still waiting for the service manager. Only Windows' state number for stopped (1) counts as stopped: any other, documented or
     /// not, leaves the first minutes of grace as they were.
+    /// For the proxy's own service, a service that is there with its settings closed to this Windows account is SetUpByAnother.
     /// </summary>
-    public static Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) => ProbeAsync(ThisPc, service, cancel);
+    public static async Task<ControlResult> ProbeAsync(string service = SnowflakeProxy.ServiceName, CancellationToken cancel = default) =>
+        ForThisAccount(await ProbeAsync(ThisPc, service, cancel).ConfigureAwait(false), service == SnowflakeProxy.ServiceName ? SnowflakeProxy.SettingsRefused : static () => false);
+
+    /// <summary>
+    /// A probe's result as this Windows account gets it: a service that is there (running, paused, stopped or between states) whose settings Windows refuses this account
+    /// (<paramref name="settingsRefused"/>) is <see cref="ControlResult.SetUpByAnother"/>. Anything else is returned as it is, and the settings are not looked at.
+    /// </summary>
+    internal static ControlResult ForThisAccount(ControlResult probed, Func<bool> settingsRefused) =>
+        probed is (ControlResult.Done or ControlResult.Paused or ControlResult.NotRunning or ControlResult.Changing) && settingsRefused() ? ControlResult.SetUpByAnother : probed;
 
     /// <summary>
     /// The probe with the service query and the time limit swapped (a test gives it a stopped, a starting, a missing, a refused and a blocked service,
@@ -152,7 +170,9 @@ public static partial class SnowflakeServiceControl
             return error is { } code ? code == AccessDenied ? ControlResult.NotAllowed : ControlResult.Failed
                 : status is null ? ControlResult.NotInstalled
                 : status.State == StoppedState ? ControlResult.NotRunning
-                : ControlResult.Done;
+                : status.State == RunningState ? ControlResult.Done
+                : status.State == PausedState ? ControlResult.Paused
+                : ControlResult.Changing;
         }
         catch (TimeoutException)
         {
@@ -242,6 +262,8 @@ public static partial class SnowflakeServiceControl
     private const int UnknownError = -1;   // not a Windows error number: the read failed some other way
 
     private const int StoppedState = 1;   // SERVICE_STOPPED
+    private const int RunningState = 4;   // SERVICE_RUNNING
+    private const int PausedState = 7;    // SERVICE_PAUSED
 
     private const int AccessDenied = 5;   // ERROR_ACCESS_DENIED
 

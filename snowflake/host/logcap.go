@@ -15,14 +15,14 @@ import (
 	"gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/ptutil/safelog"
 )
 
-// The log. Everything the library and the host print goes:
+// Log path for everything the library and the host print:
 //
 //	log -> safelog.LogScrubber (addresses become [scrubbed]) -> logSink -> cappedFile
 //
-// logSink sees only scrubbed text. It reads a few fixed prefixes to learn whether the broker
-// and the bridge answer (the library has no events for those), then writes a filtered copy:
-// no SDP dumps, no indented continuation lines, no pion candidate lines. cappedFile keeps at
-// most two files of maxLogSize: snowflake.log and snowflake.log.1.
+// logSink reads a few fixed prefixes to track whether the broker and bridge answer (the
+// library has no events for those). It then writes a filtered copy without SDP dumps,
+// indented continuation lines or pion candidate lines. cappedFile keeps at most two files
+// of maxLogSize: snowflake.log and snowflake.log.1.
 
 const (
 	maxLogSize    = 1 << 20 // 1 MB
@@ -154,13 +154,11 @@ type logSink struct {
 	now func() time.Time
 }
 
-// Write takes one log call's text: the log package writes each call once, and the scrubber
-// passes it on whole. Only its first line is read for the broker and bridge state. Later
-// lines are the rest of a message that had a line break in it, which may carry text from a
-// client or the network (pion repeats bad SDP input in its errors), so they never count,
-// and they are written indented: a reader of the file (Puddle Jumper's record for
-// troubleshooting, issue #105) counts only lines that start with a time, so such text can
-// never pass for one of the host's own lines.
+// Write takes the text of one log call, which the scrubber passes on whole. Only the first
+// line feeds the broker and bridge state. Later lines may carry client or network text
+// (pion repeats bad SDP input in its errors), so they never count and are written
+// indented. Puddle Jumper's troubleshooting record counts only lines that start with a
+// time, so such text cannot pass for one of the host's own lines.
 func (s *logSink) Write(p []byte) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -208,8 +206,8 @@ func dropLine(msg string) bool {
 
 // The whole lines upstream's proxy/lib (v2.15.4) prints when the broker or the NAT probe
 // answers with an HTTP status other than 200 (SignalingServer.Post's error, wrapped by
-// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each leaves a
-// connection open in the library (host.go). They are matched whole, from start to end, so a
+// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each can
+// leave a connection open in the library (host.go). They are matched whole, from start to end, so a
 // line that only quotes this text (an error repeating a client's input) is not counted.
 var httpErrorLines = []*regexp.Regexp{
 	regexp.MustCompile(`^Error polling broker: remote returned status code [0-9]{3}$`),

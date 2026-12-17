@@ -75,6 +75,7 @@ public sealed class PjVocabularyTests
         yield return SettingsWindow.SharingDifferentText;
         yield return MainWindow.SharingDifferentLine;
         yield return MainWindow.SharingDifferentHelp;
+        yield return PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator;
         yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons (sgc-labs/PuddleJumper#206)
         yield return SettingsWindow.StandardSaveHelp;
         foreach (SharingProgramState state in new[] { SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different }) { yield return MainWindow.SharingStandardLine(state); }
@@ -175,6 +176,7 @@ public sealed class PjVocabularyTests
         SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
         MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
         ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // #97: a different version put back
+        ConfirmWords.UpdateSharing.Line, ConfirmWords.ReplaceSharing.Line, ConfirmWords.FinishUpdate.Line,   // #214: each box says once what Snowflake is
         SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
         ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // #81: the program gone and put back
         SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp,   // #82: allowed again
@@ -183,7 +185,7 @@ public sealed class PjVocabularyTests
     ];
 
     [Fact]
-    public void SnowflakeIsSaidOnlyWhereTheAppSaysWhatItIsAndWhereItIsUpdated()
+    public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
         // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program (#102)
         foreach ((string file, string value) in XamlTexts())
@@ -251,7 +253,7 @@ public sealed class PjVocabularyTests
     });
 
     [Fact]
-    public void TheAboutWindowAndTheSetupNoticeSayWhatTheAppIsInTheSameWords()
+    public void AboutAndSetupNoticeDescribeTheAppAlike()
     {
         Assert.Equal("Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.", SharingNotice.What);
         Assert.Equal(SharingNotice.What, SetupNotice.What);
@@ -259,7 +261,7 @@ public sealed class PjVocabularyTests
     }
 
     [Fact]
-    public void TheRemovalButtonsAreNamedAsTheAppAndTheInstallerSayThem()
+    public void RemovalButtonsAreNamedAndInOrder()
     {
         string settings = File.ReadAllText(Repo.File("src/PuddleJumper.App/SettingsWindow.xaml"));
         int keep = settings.IndexOf("Content=\"Remove sharing but keep the app…\"", StringComparison.Ordinal);

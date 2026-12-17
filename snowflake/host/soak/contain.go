@@ -19,15 +19,14 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-// The container. Windows gives a process in an AppContainer only the network its capabilities
-// name. This one has none (no internetClient, no privateNetworkClientServer), so Windows' own
-// filters refuse it every address, the LAN's included; what is left is loopback between
-// processes of the same container. That is enforced in the kernel, for TCP and UDP, for the
-// program under test as well as the harness, and needs no administrator.
+// The container. A process in an AppContainer gets only the network its capabilities name.
+// This one has none, so Windows refuses it every address, the LAN's included, and leaves only
+// loopback between processes in the same container. The kernel enforces this for TCP and UDP,
+// for both the program under test and the harness, and it needs no administrator.
 //
-// Windows starts a process only in a container it knows, so the run registers one for this
-// account (a name in the registry and an empty folder under %LOCALAPPDATA%\Packages) and takes it
-// away again when it ends. A run that was killed leaves it; "soak forget <folder>" removes it.
+// Windows starts a process only in a container it knows. Each run registers one for this account
+// (a registry name and an empty folder under %LOCALAPPDATA%\Packages) and removes it at the end.
+// A killed run leaves it behind; "soak forget <folder>" removes it.
 
 var (
 	userenv  = windows.NewLazySystemDLL("userenv.dll")

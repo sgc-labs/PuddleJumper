@@ -55,7 +55,7 @@ public sealed class GeoIpCheckTests
         GeoIpCheck.ReadAsync(settings, folder, source, Root, Now, CancellationToken.None);
 
     [Fact]
-    public async Task ABuildThatCarriesNoPairSaysCountsAreOffWithNoButtonAndNoError()
+    public async Task NoPinnedPairMeansCountsOffAndNoButton()
     {
         // the real source with no pin: nothing is read, nothing can be had
         PinnedGeoIpSource source = new(new ThrowingReader(), @"C:\App\snowflake\geoip", @"C:\App\snowflake\geoip6", pin: null);
@@ -85,7 +85,7 @@ public sealed class GeoIpCheckTests
     }
 
     [Fact]
-    public async Task AProxyWithCurrentListsSaysCountsAreOnAndHasNoButtonWhenTheOfferIsNoNewer()
+    public async Task CurrentListsKeepCountsOnWithNoButton()
     {
         GeoIpFiles pair = GeoIpTestLists.IpFirePair(Made);
         GeoIpReport? report = await Check(Named, new Folder().With(pair), new Offer(pair));
@@ -106,7 +106,7 @@ public sealed class GeoIpCheckTests
     }
 
     [Fact]
-    public async Task AnOfferThatIsNotAListTheProxyCanReadIsNotOfferedAtAll()
+    public async Task AListWithTooFewRangesIsNotOffered()
     {
         GeoIpFiles bad = new(GeoIpTestLists.Make(false, Made.AddDays(30), ranges: 10), GeoIpTestLists.Make(true, Made.AddDays(30)), GeoIpFiles.FromInstalled);   // too few ranges
         GeoIpReport? report = await Check(Named, new Folder().With(GeoIpTestLists.IpFirePair(Made)), new Offer(bad));
@@ -120,7 +120,7 @@ public sealed class GeoIpCheckTests
     [InlineData(typeof(UnauthorizedAccessException))]
     [InlineData(typeof(InvalidOperationException))]                // lists that are not the pinned ones
     [InlineData(typeof(System.Security.SecurityException))]
-    public async Task ASourceThatCannotBeReadIsNothingToOfferAndNotAnError(Type problem)
+    public async Task UnreadableSourcesAreNotThereRatherThanAnError(Type problem)
     {
         Exception throws = (Exception)Activator.CreateInstance(problem, "no")!;
         GeoIpReport? report = await Check(Unnamed, new Folder(), new Offer(null, throws));
@@ -129,13 +129,13 @@ public sealed class GeoIpCheckTests
     }
 
     [Fact]
-    public async Task AnUnexpectedFailureOfTheSourceIsNotHiddenAsNothingToOffer()
+    public async Task AnUnexpectedSourceFailureIsThrown()
     {
         _ = await Assert.ThrowsAsync<DivideByZeroException>(() => Check(Unnamed, new Folder(), new Offer(null, new DivideByZeroException())));
     }
 
     [Fact]
-    public async Task ACancelledCheckStopsInsteadOfPretendingNothingCanBeHad()
+    public async Task ACancelledCheckThrowsCancellation()
     {
         using CancellationTokenSource cancel = new();
         await cancel.CancelAsync();
@@ -152,7 +152,7 @@ public sealed class GeoIpCheckTests
     }
 
     [Fact]
-    public async Task AFolderThatCannotBeReadMeansTheStateIsNotKnownAndNothingIsOffered()
+    public async Task AnUnreadableFolderGivesNoReport()
     {
         Folder folder = new() { Throws = new IOException("access denied") };
         Assert.Null(await Check(Named, folder, new Offer(GeoIpTestLists.IpFirePair(Made))));

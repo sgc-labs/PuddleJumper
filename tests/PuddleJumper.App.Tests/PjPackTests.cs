@@ -37,7 +37,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void ALayoutWithEverythingInItAndANewOutputFolderMayGoAhead()
+    public void AFullLayoutPassesRuntimeChecksAndMayHoldCountryLists()
     {
         PackRequest request = Request();
         Assert.Empty(PackPlan.Problems(request));
@@ -130,7 +130,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void RuntimeSettingsOrADependencyListThatIsNotOneIsRefused()
+    public void UnreadableRuntimeSettingsOrDepsAreRefused()
     {
         PackRequest request = Request("not-json");
         string settings = PackFacts.DotNetPrograms[0] + ".runtimeconfig.json", list = PackFacts.DotNetPrograms[1] + ".deps.json";
@@ -154,7 +154,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void AFileADependencyListNamesAndTheFolderLacksIsRefused()
+    public void AFileTheDepsListNamesButLacksIsRefused()
     {
         PackRequest request = Request("named-missing");
         string list = PackFacts.DotNetPrograms[0] + ".deps.json";
@@ -172,7 +172,7 @@ public sealed class PjPackPlanTests : IDisposable
     /// in the list (hostpolicy's deps_entry_t::to_dir_path), so that folder and file belong, and the file missing from it is said with its folder.
     /// </summary>
     [Fact]
-    public void AResourcesFileADependencyListNamesBelongsInItsCulturesFolder()
+    public void AResourcesFileBelongsInItsCultureFolder()
     {
         Assert.Equal(Path.Combine("de", "PresentationCore.resources.dll"), PackPlan.InCultureFolder("lib/net11.0/de/PresentationCore.resources.dll"));
         Assert.Equal("Loose.resources.dll", PackPlan.InCultureFolder("Loose.resources.dll"));
@@ -199,7 +199,7 @@ public sealed class PjPackPlanTests : IDisposable
     [InlineData(@"snowflake\tor.exe.old", @"snowflake\tor.exe.old")]
     [InlineData(@"de\PresentationCore.resources.dll", "de")]
     [InlineData(@"snowflake\data\state.json", @"snowflake\data")]
-    public void AFileOrFolderNoProgramNeedsIsRefusedSoAFolderLeftFromAnEarlierPublishIsNeverPacked(string file, string said)
+    public void ALeftoverFileOrFolderIsRefused(string file, string said)
     {
         PackRequest request = Request("stray-" + Path.GetFileName(file));
         string path = Path.Combine(request.PublishDir, file);
@@ -222,7 +222,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void TheHelpersFilesKeepTheirNameWhenItsProgramIsRenamedForTheLauncher()
+    public void OnlyTheHelperExeIsRenamedOtherFilesKeepTheirName()
     {
         // Launcher.targets renames only <helper>.exe to <helper>.Helper.exe; its .dll, .deps.json and .runtimeconfig.json keep the project's name
         string launcher = File.ReadAllText(Repo.LibraryFile("src/Sgc.Launcher/Launcher.targets"));
@@ -326,7 +326,7 @@ public sealed class PjPackPlanTests : IDisposable
     [InlineData("Squirrel.exe")]
     [InlineData("tool.ps1")]
     [InlineData("tool.vbs")]
-    public void SymbolsScriptsAndTheInstallersOwnProgramsAreNeverInTheLayout(string name)
+    public void SymbolsScriptsAndInstallerProgramsAreNotInTheLayout(string name)
     {
         PackRequest request = Request("forbidden-" + name);
         File.WriteAllText(Path.Combine(request.PublishDir, name), "x");
@@ -364,7 +364,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void TheWorkFolderIsApartFromThePublishAndOutputFoldersBecauseItIsEmptied()
+    public void TheWorkFolderMustBeApartFromTheOthers()
     {
         PackRequest request = Request("work-apart");
         Assert.Contains(PackPlan.Problems(request with { WorkDir = request.OutputDir }), p => p.Contains("work folder", StringComparison.Ordinal));
@@ -374,7 +374,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void TheStepsBuildTheMsiThenTheSetupWindowThenTheSetupProgramCarryingBothWithTheVersionGiven()
+    public void MsiThenSetupWindowThenSetupCarryingBothAtTheVersion()
     {
         PackRequest request = Request("steps", "0.9.0");
         IReadOnlyList<PackStep> steps = PackPlan.Steps(request);
@@ -448,7 +448,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void TheEngineItselfRefusesAWindowsOlderThanTheAppStartsOn()
+    public void TheEngineRefusesAnOlderWindows()
     {
         // before the setup window is started (#184): the 0.9.0 setup, which refused from that window, then crashed on Windows 7
         XElement bundle = XDocument.Load(Repo.File("installer/Bundle.wxs")).Root!.Element(XName.Get("Bundle", "http://wixtoolset.org/schemas/v4/wxs"))!;
@@ -456,7 +456,7 @@ public sealed class PjPackPlanTests : IDisposable
     }
 
     [Fact]
-    public void WixsCommandLineIsTheOneThePinnedPackageCarriesAndReadsTheSetupBackWithTheLicenceAccepted()
+    public void WixIsFoundInNuGetsFolderAndReadsSetupBackWithEula()
     {
         string home = Path.Combine(_scratch, "home"), mine = Path.Combine(_scratch, "packages");
         string expected = Path.Combine(home, ".nuget", "packages", "wixtoolset.sdk", PackFacts.WixVersion, "tools", "net472", "x64", "wix.exe");
@@ -710,7 +710,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void TheManifestAsWixWritesItHasNoProblem() => Assert.Empty(ManifestProblems(Manifest()));
 
     [Fact]
-    public void TheMsiAsWixWritesItHasNoProblemAndTheReportSaysWhereItInstalls()
+    public void TheRealMsiPassesAndReportsWhereItInstalls()
     {
         List<string> report = [], problems = [];
         ReleaseInspector.InspectMsi(FakeMsi.Real(), CurrentVersion.Number, report, problems);
@@ -724,7 +724,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnMsiThatWouldDeleteTheSupportLogOnAnUpdateFailsThePack()
+    public void AnMsiThatDeletesTheSupportLogFailsThePack()
     {
         List<string> report = [], problems = [];
         ReleaseInspector.InspectMsi(FakeMsi.Real().Set("RemoveFile", "FileKey", "Clean1SupportFiles", "FileName", "ofl51zyp|*"), CurrentVersion.Number, report, problems);
@@ -756,7 +756,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnMsiThatWouldShowItsOwnEntryInTheAppsListIsAProblem()
+    public void AnMsiWithItsOwnAppsListEntryIsAProblem()
     {
         XDocument manifest = Manifest();
         manifest.Descendants(B + "MsiProperty").First(p => (string?)p.Attribute("Id") == "ARPSYSTEMCOMPONENT").Remove();
@@ -764,7 +764,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ASetupProgramThatDoesNotPassOnTheDesktopShortcutChoiceIsAProblem()
+    public void ADroppedDesktopShortcutChoiceIsAProblem()
     {
         XDocument manifest = Manifest();
         manifest.Descendants(B + "MsiProperty").First(p => (string?)p.Attribute("Id") == "DESKTOPSHORTCUT").Remove();
@@ -772,7 +772,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ASetupProgramWithAnotherWindowOrAnotherPackageOrNoneIsAProblem()
+    public void AWrongWindowOrPackageChainIsAProblem()
     {
         XDocument window = Manifest();
         window.Descendants(B + "UX").Single().SetAttributeValue("PrimaryPayloadId", "bamOther");
@@ -796,7 +796,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
         Assert.Equal("The Burn manifest is not one.", Assert.Single(ManifestProblems(new XDocument(new XElement("BurnManifest")))));
 
     [Fact]
-    public void AnMsiThatIsNotPerMachineOrIsAnotherProductIsAProblem()
+    public void AnMsiNotPerMachineOrOfAnotherProductFails()
     {
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "ALLUSERS", "Value", "")), p => p.Contains("not a per-machine", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Property", "Property", "ProductVersion", "Value", "0.0.1")), p => p.Contains("version", StringComparison.Ordinal));
@@ -809,14 +809,14 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [InlineData("ProgramFilesFolder", "jnqqx4ql|PuddleJumper")]
     [InlineData("LocalAppDataFolder", "jnqqx4ql|PuddleJumper")]
     [InlineData("ProgramFiles64Folder", "jnqqx4ql|Puddle Jumper")]
-    public void AnInstallFolderOutsideProgramFilesOrUnderAnotherNameIsAProblem(string parent, string name)
+    public void InstallFolderOutsideProgramFilesOrRenamedIsAProblem(string parent, string name)
     {
         FakeMsi msi = FakeMsi.Real().Set("Directory", "Directory", "InstallFolder", "Directory_Parent", parent).Set("Directory", "Directory", "InstallFolder", "DefaultDir", name);
         Assert.Contains(MsiProblems(msi), p => p.Contains("not in Program Files", StringComparison.Ordinal));
     }
 
     [Fact]
-    public void AFolderWithAPublicIdIsAProblemBecauseTheCommandLineCouldMoveIt()
+    public void AFolderWithAPublicIdIsAProblem()
     {
         // #134: INSTALLFOLDER=D:\Apps on msiexec's command line would put the helper the removal runs as the system in a folder others may change
         Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("public id", StringComparison.Ordinal));
@@ -830,7 +830,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AFileOutsideCurrentOrALayoutFileMissingFromItOrSymbolsAreAProblem()
+    public void StrayMissingOrSymbolFilesAreAProblem()
     {
         FakeMsi stray = FakeMsi.Real().Add("Component", ("Component", "top"), ("Directory_", "InstallFolder")).Add("File", ("File", "top"), ("Component_", "top"), ("FileName", "Update.exe"));
         List<string> problems = MsiProblems(stray);
@@ -842,7 +842,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnMsiWithoutTheSharedDotNetOrWithTheCrashDumpProgramIsAProblem()
+    public void MissingDotNetOrACrashDumpProgramIsAProblem()
     {
         // each file of the shared .NET layout (#130) is one the MSI must put in current\, as the program files are
         foreach (string file in PackFacts.RuntimeLayoutFiles)
@@ -863,15 +863,15 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [InlineData("Environment")]
     [InlineData("Extension")]
     [InlineData("ODBCDriver")]
-    public void AnMsiThatInstallsAServiceSetsPermissionsOrChangesTheEnvironmentIsAProblem(string table) =>
+    public void ServicePermissionOrEnvironmentTablesFail(string table) =>
         Assert.Contains(MsiProblems(FakeMsi.Real().Add(table, ("X", "y"))), p => p.Contains(table, StringComparison.Ordinal));
 
     [Fact]
-    public void AStartWithWindowsEntryInTheMsiIsAProblemBecauseThatChoiceIsThePersons() =>
+    public void AStartWithWindowsEntryIsAProblem() =>
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("Registry", ("Root", "2"), ("Key", @"Software\Microsoft\Windows\CurrentVersion\Run"))), p => p.Contains("start-with-Windows", StringComparison.Ordinal));
 
     [Fact]
-    public void AnyShortcutButTheStartMenusAndTheDesktopsIsAProblem()
+    public void ExtraChangedOrMissingShortcutsAreProblems()
     {
         Assert.Empty(MsiProblems(FakeMsi.Real()));
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("Shortcut", ("Shortcut", "Startup"), ("Directory_", "StartupFolder"), ("Name", "Puddle Jumper"), ("Target", "[CurrentFolder]PuddleJumper.App.exe"))), p => p.Contains("exactly two shortcuts", StringComparison.Ordinal));
@@ -882,7 +882,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ADesktopShortcutNobodyAskedForOrThatAnUpdateWouldDropIsAProblem()
+    public void AnUnaskedOrDroppedDesktopShortcutIsAProblem()
     {
         Assert.Contains(MsiProblems(FakeMsi.Real().Set("Component", "Component", "DesktopShortcut", "Condition", "")), p => p.Contains("whether or not it was asked for", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Without("AppSearch", "Property", "DESKTOPSHORTCUT")), p => p.Contains("would not keep the desktop shortcut", StringComparison.Ordinal));
@@ -890,7 +890,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnMsiThatDoesNotReplaceAnOlderOneOrTheBetaIsAProblem()
+    public void AnMsiNotReplacingOlderOnesOrABadBetaRowIsAProblem()
     {
         Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("beta", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Without("InstallExecuteSequence", "Action", "RemoveExistingProducts")), p => p.Contains("does not replace", StringComparison.Ordinal));
@@ -907,7 +907,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ASetupProgramThatWouldNotSeeTheBetaAsAnEarlierVersionIsAProblem()
+    public void TheBetaMustBeUpgradedAsAnEarlierVersion()
     {
         XElement Beta(XDocument m) => m.Descendants(B + "RelatedPackage").Single(r => (string?)r.Attribute("Id") == PackFacts.BetaUpgradeCode);
         Assert.DoesNotContain(ManifestProblems(Manifest()), p => p.Contains("beta", StringComparison.Ordinal));
@@ -923,7 +923,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnyCustomActionButTheRemovalOfSharingAndTheClosingOfTheAppIsAProblem()
+    public void AnUnexpectedCustomActionIsAProblem()
     {
         Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("custom action", StringComparison.Ordinal));
         Assert.Contains(MsiProblems(FakeMsi.Real().Add("CustomAction", ("Action", "LaunchApplication"), ("Type", "18"), ("Source", "AppExe"), ("Target", ""))), p => p.Contains("LaunchApplication", StringComparison.Ordinal));
@@ -935,7 +935,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     /// RemoveExistingProducts (ICE63) and before RemoveFiles and InstallFiles, every time. Each way it could be wrong is a problem.
     /// </summary>
     [Fact]
-    public void AnMsiThatDoesNotCloseTheOpenAppBeforeItsFilesAreReplacedIsAProblem()
+    public void TheMsiMustCloseTheOpenAppBeforeReplacing()
     {
         static bool Closing(string p) => p.Contains(AppClose.Table, StringComparison.Ordinal) || p.Contains("Wix4", StringComparison.Ordinal);
         void Fails(FakeMsi msi) => Assert.Contains(MsiProblems(msi), Closing);
@@ -1009,7 +1009,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     /// would wait for an answer, even in a quiet run) or does not name .NET Framework 4, a build for .NET 11, a manifest that does not name Windows 10.
     /// </summary>
     [Fact]
-    public void TheSetupWindowIsTheFourEightBuildWithItsFilesItsConfigAndItsManifest()
+    public void SetupWindowIsFourEightWithFilesConfigAndManifest()
     {
         string folder = Path.Combine(_scratch, "window");
         List<string> Check()
@@ -1129,7 +1129,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
 
     /// <summary>A runtime settings file that names more folders to load libraries from is refused, like one that asks for an installed .NET.</summary>
     [Fact]
-    public void RuntimeSettingsThatNameMoreFoldersToLookInAreAProblem()
+    public void ExtraProbingPathsAreAProblem()
     {
         Directory.CreateDirectory(_scratch);
         string settings = Path.Combine(_scratch, "Probe.runtimeconfig.json");
@@ -1141,7 +1141,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AReleaseOfTheOneSetupProgramAsWixMakesItHasNoProblemAndLetsGoOfTheMsi()
+    public void AGoodReleaseHasNoProblemAndFreesTheMsi()
     {
         (string release, string readBack) = Folders("good");
         FakeMsi msi = FakeMsi.Real();
@@ -1171,7 +1171,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void TheMsisFilesAreComparedByteForByteWithThePublishFolderSoAnMsiFromAnEarlierBuildIsNeverPassed()
+    public void MsiFilesMustMatchThePublishFolder()
     {
         (string Path, string Text)[] layout = [(PackFacts.MainExe, "app"), (@"snowflake\sgc-snowflake.exe", "proxy")];
         (string release, string readBack) = Folders("same");
@@ -1210,7 +1210,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void AnythingElseInTheReleaseFolderIsAProblemBecauseThereIsOneDownload()
+    public void AnExtraFileInTheReleaseFolderIsAProblem()
     {
         (string release, string readBack) = Folders("extra", extra: PackFacts.MsiName(CurrentVersion.Number));
         Inspection result = ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest()), _ => FakeMsi.Real());
@@ -1218,7 +1218,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ANoSetupProgramOrOneThatCannotBeReadBackIsAProblemAndNothingElseIsLookedAt()
+    public void AMissingOrUnreadableSetupStopsTheCheck()
     {
         (string release, string readBack) = Folders("none", setup: false);
         Assert.Contains(ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, (_, _) => throw new InvalidOperationException("not reached"), _ => throw new InvalidOperationException("not reached")).Problems,
@@ -1229,7 +1229,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ASetupProgramWithoutTheWindowOrTheMsiOrOfAnotherVersionIsAProblem()
+    public void AMissingWindowOrMsiOrWrongVersionIsAProblem()
     {
         (string release, string readBack) = Folders("no-window");
         Assert.Contains(ReleaseInspector.Inspect(release, CurrentVersion.Number, readBack, ReadBackAs(Manifest(), window: false), _ => FakeMsi.Real()).Problems, p => p.Contains("does not carry " + PackFacts.SetupWindow, StringComparison.Ordinal));
@@ -1242,7 +1242,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     [Fact]
-    public void ReadingBackStartsInAnEmptyFolderSoNothingOldIsLookedAt()
+    public void AnOldMsiInTheReadBackFolderIsIgnored()
     {
         (string release, string readBack) = Folders("stale");
         Directory.CreateDirectory(Path.Combine(readBack, ReleaseInspector.ReadBackPackageFolder));

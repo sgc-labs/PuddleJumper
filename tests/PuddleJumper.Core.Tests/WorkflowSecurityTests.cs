@@ -87,7 +87,7 @@ public sealed class WorkflowSecurityTests
     }
 
     [Fact]
-    public void TheMergeJobWaitsForTheBuildAndRunsOnlyForDependabot() => Assert.Empty(WorkflowRules.MergeJobProblems(Read("build.yml"), DependabotGuard));
+    public void MergeJobWaitsForBuildAndIsDependabotOnly() => Assert.Empty(WorkflowRules.MergeJobProblems(Read("build.yml"), DependabotGuard));
 
     [Fact]
     public void SnowflakeRunsOnlyTheBuildScriptWithCheck() => Assert.Empty(WorkflowRules.SnowflakeCommandProblems(Read("snowflake.yml")));
@@ -97,7 +97,7 @@ public sealed class WorkflowSecurityTests
     public void SnowflakeHasNoExpressionAnywhere() => Assert.DoesNotContain("${{", Read("snowflake.yml"), StringComparison.Ordinal);
 
     [Fact]
-    public void SnowflakeRunsWhenItsFolderTheLineEndingsOrItsWorkflowChange() => Assert.Empty(WorkflowRules.SnowflakePathProblems(Read("snowflake.yml")));
+    public void SnowflakeRunsOnItsFolderLineEndingsOrWorkflow() => Assert.Empty(WorkflowRules.SnowflakePathProblems(Read("snowflake.yml")));
 
     // ---- the rules themselves, on copies with one thing broken ----
 
@@ -184,7 +184,7 @@ public sealed class WorkflowSecurityTests
     }
 
     [Fact]
-    public void AMergeJobThatNoLongerWaitsOrWhoseGuardIsWeakerIsSeen()
+    public void ABrokenOrWeakenedMergeJobIsSeen()
     {
         Assert.Empty(WorkflowRules.MergeJobProblems(BuildYml, DependabotGuard));
         Assert.NotEmpty(WorkflowRules.MergeJobProblems(BreakBuild("    needs: build\n", ""), DependabotGuard));

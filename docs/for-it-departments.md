@@ -60,7 +60,7 @@ Three things to know:
 
 ## Network
 
-**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
+**Inbound.** One TCP port, on `127.0.0.1` only: a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. If another program has that port first, sharing runs without the page and takes the port when it is free; until then the app says it cannot check sharing (setting sharing up, updating it or its country lists, and saving its settings while it runs all wait for the page). No other TCP port is open (tested). Any program on the PC can read the page without a password; it holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks: at start and for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
 
 **Outbound.** These are all the hosts the code names:
 
@@ -105,12 +105,14 @@ The person at the PC sees counts (connections, finished and open now; data; coun
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
 | `...\data\state.json` | totals for the day and the month: data in and out (with the people helped and with Tor), connections ended |
 | `...\data\totals-since.json` | when those totals were first started, so the window does not name a day before sharing was set up |
+| `...\data\past-months.json` | for each of up to 24 months that have ended: its first and last day, data in and out, connections ended |
 | `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then; only administrators, SYSTEM and the service can open these files |
 | `C:\Program Files\PuddleJumper\current\support\support.log` | 32 KB at most: what the helper did, in fixed words and numbers, with no names, paths or addresses |
 | Application event log, source `SgcSnowflake` | an error if the service could not start |
+| `%LOCALAPPDATA%\SGC Labs\Puddle Jumper\windows.json`, in each account | where that person left the app's windows, and their size |
 
-Any signed-in user can read these, except the crash logs; only administrators (and, for `data`, the service) can change them. No list of the people helped is kept. Their addresses are in memory while they are connected. Counts by country are in memory only. Logs are limited by size, not by age, and go only to these files: nothing is sent anywhere. **Keep logs** in Settings turns off the three logs. Whether any of this is personal data for your company is for your own privacy team to decide; nobody has made that assessment here.
+The files in `ProgramData\SGC Labs\Snowflake` and in `data` can be read by administrators, the service and the account that set sharing up, and the crash logs by administrators and the service only; only administrators (and, for `data`, the service) can change any of them. So under another account the app says that someone else set sharing up, and a troubleshooting record made there says the log could not be read. A PC set up by 0.9.0 or earlier lets every signed-in user read these files until the account that set sharing up runs sharing's update (**Update Snowflake**). No list of the people helped is kept. Their addresses are in memory while they are connected. Counts by country are in memory only. Logs are limited by size, not by age, and go only to these files: nothing is sent anywhere. **Keep logs** in Settings turns off the three logs. Whether any of this is personal data for your company is for your own privacy team to decide; nobody has made that assessment here.
 
 ## Installing and removing without questions
 
@@ -176,7 +178,7 @@ There is no automatic update. A while after each start, then about once a day wh
 
 ## Limits, and who may change them
 
-Settings has: people at once (1 to 200, or no limit; 10 at first), data each month (none at first), spreading it across the month, speed (none at first), pausing on battery (on at first) and keeping logs (on at first). Each change needs an administrator's approval. The speed limit is a Windows rule, and whether it holds all that the program sends has not been measured. There is no way to set or lock these from outside the PC, and nothing stops an administrator of the PC from changing them.
+Settings has: people at once (1 to 200, or no limit; 10 at first), data each month (none at first), spreading it across the month, speed (none at first), pausing on battery (on at first), pausing on a connection Windows calls metered (on at first when 0.9.1 or later sets sharing up, off on a PC updated from an earlier version) and keeping logs (on at first). Each change needs an administrator's approval. The speed limit is a Windows rule, and whether it holds all that the program sends has not been measured. There is no way to set or lock these from outside the PC, and nothing stops an administrator of the PC from changing them.
 
 ## How to block it
 

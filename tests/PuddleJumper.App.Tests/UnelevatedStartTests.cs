@@ -53,7 +53,7 @@ public sealed class UnelevatedStartTests
         Assert.Equal(expected, UnelevatedStart.Decide(type, elevated, marker).ToString());
 
     [Fact]
-    public void AnElevatedStartRestartsTheProgramWithTheSameArgumentsAndTheMarkerAndEnds()
+    public void ElevatedStartRestartsWithSameArgsAndMarker()
     {
         FakeStarter starter = new();
         string program = Path.Combine(Path.GetTempPath(), "PuddleJumper", "current", "PuddleJumper.App.exe");
@@ -76,7 +76,7 @@ public sealed class UnelevatedStartTests
     }
 
     [Fact]
-    public void ARestartedCopyThatIsStillElevatedDoesNotRestartAgainAndSaysSo()
+    public void StillElevatedAfterRestartIsSaidNotRetried()
     {
         FakeStarter starter = new();
         StartOutcome outcome = UnelevatedStart.Resolve(["--tray", "--Restarted-Unelevated"], new TokenFacts(Full, true), starter, Path.Combine(Path.GetTempPath(), "p.exe"));
@@ -109,7 +109,7 @@ public sealed class UnelevatedStartTests
     [Theory]
     [InlineData("")]
     [InlineData("PuddleJumper.App.exe")]   // not a full path: never started by a guess
-    public void WithNoFullPathToStartThereIsNoRestartAndTheNoteIsSaid(string program)
+    public void WithoutAFullPathNothingStartsAndTheNoteIsSaid(string program)
     {
         FakeStarter starter = new();
         Assert.Equal(StartOutcome.SayRestartFailed, UnelevatedStart.Resolve([], new TokenFacts(Full, true), starter, program));
@@ -117,7 +117,7 @@ public sealed class UnelevatedStartTests
     }
 
     [Fact]
-    public void AStartThePersonMadeIsLeftAloneAndATokenThatCannotBeReadChangesNothing()
+    public void LimitedUacOffOrUnreadTokenCarriesOn()
     {
         FakeStarter starter = new();
         string program = Path.Combine(Path.GetTempPath(), "p.exe");
@@ -163,7 +163,7 @@ public sealed class UnelevatedStartTests
         Assert.Equal(note, UnelevatedStart.NoteFor(Enum.Parse<StartOutcome>(outcome)));
 
     [Fact]
-    public void TheTestProcessIsNotElevatedSoReadingTheTokenHereWouldNeverRestartIt()
+    public void TheRealTokenIsReadAndUnelevatedMeansNoRestart()
     {
         // The real token read is only checked to answer and not to throw; what it answers depends on how the tests are run, so only the rule is asserted.
         TokenFacts? facts = UnelevatedStart.ReadToken();

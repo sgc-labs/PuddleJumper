@@ -14,13 +14,13 @@ import (
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 )
 
-// The metrics page. The host runs its own HTTP server on 127.0.0.1 only and its own
-// registry. It never calls upstream's Metrics.Start, which registers on Go's global
-// DefaultServeMux (a second call panics) and binds whatever address it is given.
+// The metrics page. The host serves it from its own HTTP server and registry, on
+// 127.0.0.1 only. It never calls upstream's Metrics.Start: that registers on Go's
+// global DefaultServeMux (a second call panics) and binds any address it is given.
 //
 // Series: upstream's four (tor_snowflake_proxy_*), Go's and the process's, and
-// sgc_snowflake_*. The page has no addresses: upstream's connection counter is by
-// country, and everything else is a count or a state.
+// sgc_snowflake_*. The page holds no addresses: upstream counts connections by
+// country, and every other series is a count or a state.
 
 const metricsHost = "127.0.0.1"
 
@@ -55,8 +55,11 @@ var (
 	descMonthConn   = prometheus.NewDesc("sgc_snowflake_month_connections", "Client connections that ended in this cap period, those not yet in a traffic report included.", nil, nil)
 	descPeriod      = prometheus.NewDesc("sgc_snowflake_period_start_seconds", "When this cap period started (unix seconds).", nil, nil)
 	descTotalsSince = prometheus.NewDesc("sgc_snowflake_totals_since_seconds", "When this host's totals (state.json) were first made (unix seconds). Absent when not known: totals from an older host.", nil, nil)
+	descPastKB      = prometheus.NewDesc("sgc_snowflake_past_month_kb", "Traffic relayed in a cap period that is over, in KB, by its first day counted and its last day (local dates). None before the first one ends.", []string{"from", "to", "dir"}, nil)
+	descPastConn    = prometheus.NewDesc("sgc_snowflake_past_month_connections", "Client connections that ended in a cap period that is over, by its first day counted and its last day (local dates).", []string{"from", "to"}, nil)
 	descCapKB       = prometheus.NewDesc("sgc_snowflake_cap_kb", "The monthly data cap, in and out together, in KB (0 none).", nil, nil)
 	descStarts      = prometheus.NewDesc("sgc_snowflake_proxy_starts", "Proxy runs started in this process (1, plus one per resume).", nil, nil)
+	descCost        = prometheus.NewDesc("sgc_snowflake_connection_cost", "What Windows last said about how this PC's connection is charged: unmetered, metered, no_network or unknown; unchecked while pause on a metered connection is off.", []string{"cost"}, nil)
 	descSettings    = prometheus.NewDesc("sgc_snowflake_settings", "The SHA-256 of the settings file the host uses: the last one it read and took.", []string{"sha256"}, nil)
 )
 
@@ -76,7 +79,8 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 		ch <- prometheus.MustNewConstMetric(d, prometheus.GaugeValue, v, labels...)
 	}
 	v := c.status.View()
-	t, capKB := c.ledger.Shown(c.now()) // with the connections not yet in a report (PJ#83)
+	now := c.now()
+	t, capKB := c.ledger.Shown(now) // with the connections not yet in a report (PJ#83)
 	gauge(descInfo, 1, c.version, c.up, c.commit)
 	gauge(descClients, float64(v.Clients))
 	gauge(descUnopened, float64(v.Unopened))
@@ -96,8 +100,14 @@ func (c *hostCollector) Collect(ch chan<- prometheus.Metric) {
 	if since := c.ledger.Since(); since > 0 {
 		gauge(descTotalsSince, float64(since))
 	}
+	for _, m := range c.ledger.Past(now) {
+		gauge(descPastKB, float64(m.InKB), m.From, m.To, "in")
+		gauge(descPastKB, float64(m.OutKB), m.From, m.To, "out")
+		gauge(descPastConn, float64(m.Conn), m.From, m.To)
+	}
 	gauge(descCapKB, float64(capKB))
 	gauge(descStarts, float64(v.Starts))
+	gauge(descCost, 1, v.Cost)
 	if v.Settings != "" {
 		gauge(descSettings, 1, v.Settings)
 	}

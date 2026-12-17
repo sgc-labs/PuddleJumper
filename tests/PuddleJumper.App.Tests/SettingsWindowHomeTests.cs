@@ -12,7 +12,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(0)]
     [InlineData(8)]   // a limit made before, which Home keeps and does nothing with
-    public void OnWindowsHomeTheSpeedLimitIsOffCannotBeUsedAndSaysItIsNotAvailable(int held) => Sta.Run(() =>
+    public void OnWindowsHomeTheSpeedLimitIsOffAndUnavailable(int held) => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), null, speed: held, home: true);
         Assert.False(w.ALimitSpeed.IsChecked == true);

@@ -36,7 +36,7 @@ public sealed class RealAboutProgressTests
     // ---- About ----
 
     [Fact]
-    public void TheRealAboutWindowStaysWithinItsBudgetAndTheSmallPrintIsBehindItsDisclosure() => Sta.Run(() =>
+    public void AboutStaysInBudgetWithSmallPrintClosed() => Sta.Run(() =>
     {
         AboutWindow w = About();
         int shown = Shown(w);
@@ -53,7 +53,7 @@ public sealed class RealAboutProgressTests
     });
 
     [Fact]
-    public void TheRealAboutWindowSaysWhatTheMockUpSaysSoThePicturesAreTrue() => Sta.Run(() =>
+    public void RealAboutTextButtonsAndSmallPrintMatchTheMockUp() => Sta.Run(() =>
     {
         AboutWindow w = About();
         AboutMock mock = new();
@@ -124,7 +124,7 @@ public sealed class RealAboutProgressTests
     }
 
     [Fact]
-    public void TheRealProgressWindowStaysWithinTheBudgetInEveryStage() => Sta.Run(() =>
+    public void ProgressStaysInBudgetInEveryStage() => Sta.Run(() =>
     {
         foreach ((string stage, Func<ProgressWindow> make, int budget) in new (string, Func<ProgressWindow>, int)[] { ("working", Working, 8), ("done", Done, 4), ("failed", () => Failed(), FailedBudget) })
         {
@@ -175,7 +175,7 @@ public sealed class RealAboutProgressTests
     private static bool SaysWhatToDo(string text) => NextSteps.Any(s => text.Contains(s, StringComparison.OrdinalIgnoreCase));
 
     [Fact]
-    public void EveryRealReasonFitsTheFailedBudgetOrSitsBehindAClosedLearnMoreAndNothingIsLeftOut() => Sta.Run(() =>
+    public void EveryFailureReasonFitsOrIsBehindLearnMore() => Sta.Run(() =>
     {
         List<string> reasons = EveryReason();
         Assert.True(reasons.Count >= 25, $"{reasons.Count} reasons: the list is not the list it was meant to be");
@@ -236,7 +236,7 @@ public sealed class RealAboutProgressTests
     });
 
     [Fact]
-    public void TheRealProgressWindowSaysWhatTheMockUpSaysInEveryStage() => Sta.Run(() =>
+    public void RealProgressMatchesTheMockUpInEveryStage() => Sta.Run(() =>
     {
         foreach ((ProgressStage stage, Func<ProgressWindow> make) in new (ProgressStage, Func<ProgressWindow>)[] { (ProgressStage.Working, Working), (ProgressStage.Done, Done), (ProgressStage.Failed, () => Failed()) })
         {
@@ -325,7 +325,7 @@ public sealed class RealAboutProgressTests
 
     [Theory]
     [MemberData(nameof(Modes))]
-    public void TheRealProgressWindowDrawsWorkingDoneAndNotFinished(BrandMode mode) => Sta.Run(() =>
+    public void RealProgressSheetShowsWorkingDoneFailedAndFix(BrandMode mode) => Sta.Run(() =>
     {
         ElevatedFix fix = RefusalFixes.InstallAgain;
         Scenes.Sheet(mode, "real-progress", s =>

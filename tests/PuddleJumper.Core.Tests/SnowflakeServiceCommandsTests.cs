@@ -8,7 +8,7 @@ namespace PuddleJumper.Core.Tests;
 public sealed class SnowflakeServiceCommandsTests
 {
     [Fact]
-    public void CreateMakesALocalServiceThatIsNotStartedYetAsItsOwnProcess()
+    public void CreateMakesADemandStartLocalService()
     {
         string[] a = SnowflakeServiceCommands.Create("SgcSnowflake", "SGC Labs Snowflake proxy", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"");
         Assert.Equal(["create", "SgcSnowflake", "binPath=", "\"C:\\ProgramData\\SGC Labs\\Snowflake\\sgc-snowflake.exe\" -config \"C:\\ProgramData\\SGC Labs\\Snowflake\\snowflake.conf\"", "DisplayName=", "SGC Labs Snowflake proxy", "type=", "own", "start=", "demand", "obj=", "NT AUTHORITY\\LocalService"], a);
@@ -39,7 +39,7 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData("Chappaai\"x")]
     [InlineData("..\\x")]
     [InlineData("SgcSnowflake\n")]
-    public void ANameThatIsNotAPlainServiceNameNeverReachesACommandLine(string name)
+    public void NonPlainServiceNamesAreRefused(string name)
     {
         Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.Start(name));
         Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.Create(name, "x", "y"));
@@ -47,7 +47,7 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task TheRealScExeReportsAServiceThatDoesNotExistAsErrorTwelveSixtyAndPrintsIt()
+    public async Task RealQueryexOfAMissingServicePrints1060NotMarkedDeleted()
     {
         ScResult r = await new ScExe().RunAsync(["queryex", "PjNoSuch" + Guid.NewGuid().ToString("N")], CancellationToken.None);
         Assert.False(r.Ok);
@@ -81,7 +81,7 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData(1072, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]   // printed one error, ended with another
     [InlineData(1060, "[SC] OpenService FAILED 1060:\r\n", 1072, false)]
     [InlineData(0, "[SC] DeleteService SUCCESS\r\n", 0, false)]
-    public void AFailureCountsOnlyWhenScExeEndedWithItsNumberAndPrintedIt(int exitCode, string output, int asked, bool said) =>
+    public void AFailureNeedsTheExitCodeAndThePrintedNumber(int exitCode, string output, int asked, bool said) =>
         Assert.Equal(said, new ScResult(exitCode, output).Said(asked));
 
     [Theory]
@@ -95,7 +95,7 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData("[SC] OpenService FAILED\r\n1060:\r\n", true)]   // at the start of a line
     [InlineData("[SC] OpenService FAILED (1060):\r\n", false)]
     [InlineData("[SC] OpenService FAILED -1060:\r\n", true)]
-    public void TheNumberStandsAloneOnlyAfterTheStartOfALineOrACharacterThatIsNotAnAsciiLetterOrADigit(string output, bool said) =>
+    public void NumberCountsAtLineStartOrAfterNoAsciiLetterOrDigit(string output, bool said) =>
         Assert.Equal(said, new ScResult(1060, output).Said(1060));
 
     [Theory]
@@ -104,7 +104,7 @@ public sealed class SnowflakeServiceCommandsTests
     [InlineData("[SC] ChangeServiceConfig2 SUCCESS\r\n", true)]   // a digit that is part of a word, and no colon after it
     [InlineData("SERVICE_NAME: SgcSnowflake\r\n        PID                : 1060\r\n        FLAGS              :\r\n", true)]   // numbers, but no [SC] failure line
     [InlineData("DISPLAY_NAME : Proxy 2: the second\r\n[SC] QueryServiceConfig SUCCESS\r\n", true)]   // a number before a colon on a line that is not sc.exe's own
-    public void ASuccessIsNotBelievedWhenScExePrintedAFailureNumber(string output, bool ok) =>
+    public void ExitZeroWithAPrintedFailureIsNotOk(string output, bool ok) =>
         Assert.Equal(ok, new ScResult(0, output).Ok);
 
     // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (sgc-labs/Chappaai#291)
@@ -112,7 +112,7 @@ public sealed class SnowflakeServiceCommandsTests
     private static readonly string[] Letters = ["\u00C4", "\u0416", "\u0391", "\u30A2"];   // A-umlaut, Zhe, Alpha, katakana A: none is ASCII
 
     [Fact]
-    public void AFailureWrittenInCodePage850WithANoBreakSpaceBeforeTheColonIsRead()
+    public void ACodePage850NoBreakSpaceFailureIsRead()
     {
         byte[] bytes = [.. "[SC] OpenService FAILED 1060"u8, 0xFF, .. ":\r\n"u8];   // 0xFF is the no-break space in 850
         string text = ScExe.Decode(bytes, 850);
@@ -121,7 +121,7 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public void AFailureWrittenInCodePage932WithAFullWidthColonIsRead()
+    public void ACodePage932FullWidthColonFailureIsRead()
     {
         byte[] bytes = [.. "[SC] OpenService "u8, 0x8E, 0xB8, 0x94, 0x73, .. " 1060"u8, 0x81, 0x46, .. "\r\n"u8];   // two kanji for "failed", then the full-width colon
         string text = ScExe.Decode(bytes, 932);
@@ -162,7 +162,7 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task AServiceThatIsNotThereHasNoStateNoProcessAndNoConfiguration()
+    public async Task AMissingServiceHasNoStateProcessOrConfig()
     {
         SnowflakeService service = new(new FakePc(), (_, _) => Task.CompletedTask);
         Assert.Null(await service.StateAsync("SgcSnowflake", CancellationToken.None));
@@ -171,7 +171,7 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task TheStateAndProcessComeFromWindowsNumbersAndNoScExeIsRunToReadThem()
+    public async Task StateAndPidAreReadWithoutScExe()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 1234 };
         SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
@@ -181,6 +181,21 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.Equal("PAUSED", await service.StateAsync("SgcSnowflake", CancellationToken.None));
         Assert.Contains("service status", pc.Log);
         Assert.DoesNotContain(pc.Log, l => l.StartsWith("sc ", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("PAUSED", false, true, "PAUSED")]
+    [InlineData("RUNNING", false, true, "PAUSED")]
+    [InlineData("RUNNING", true, false, "STOPPED")]   // it would not pause: stopped, never left sharing
+    [InlineData("START_PENDING", false, false, "STOPPED")]
+    [InlineData("STOPPED", false, false, "STOPPED")]
+    [InlineData(null, false, false, null)]
+    public async Task AProxyThatWasPausedIsHeldPausedOrElseStopped(string? state, bool pauseNeverShows, bool paused, string? after)
+    {
+        FakePc pc = new() { ServiceState = state, PauseNeverShows = pauseNeverShows };
+        SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
+        Assert.Equal(paused, await service.HoldPausedAsync("SgcSnowflake", CancellationToken.None));
+        Assert.Equal(after, pc.ServiceState);
     }
 
     [Fact]
@@ -225,7 +240,7 @@ public sealed class SnowflakeServiceCommandsTests
     }
 
     [Fact]
-    public async Task AServiceManagerThatNeverAnswersFailsTheReadInTimeAndItsLateErrorIsNeverUnobserved()
+    public async Task AHungServiceManagerFailsTheReadInTime()
     {
         // the helper's reads once went through sc.exe, which had a 15 s limit: Windows' own functions block, so a hung service manager would hold the
         // helper and its run lock for good. The read must fail in time (and the operation undo), and the read left running must not surface later.

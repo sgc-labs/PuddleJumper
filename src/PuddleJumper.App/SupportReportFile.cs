@@ -7,12 +7,8 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// "Save a record for troubleshooting" (issues sgc-labs/Chappaai#180, sgc-labs/Chappaai#252): the record of what the app's elevated helper did, made from the helper's masked log, written to
-/// a file the person chooses. It was called a "support report", which read like a request for help or a self test; it is a text file to give to someone who
-/// is helping. Nothing here needs administrator approval: the log is readable by every account (it holds only words from a fixed list), and it is read only
-/// when the folder it is in can be changed by administrators alone. Below it, what Windows and the sharing program say of the sharing program, and what its own
-/// log shows when logs are kept (issue #105, <see cref="PuddleJumper.Core.SharingRecord"/>): also read without administrator rights, and also from closed lists
-/// alone. Nothing is sent anywhere.
+/// Saves a text record for troubleshooting: the helper's masked log, then what Windows and the sharing program report (<see cref="PuddleJumper.Core.SharingRecord"/>). Nothing is sent.
+/// Needs no administrator rights: both parts hold only words from fixed lists, and the log is read only when its folder is writable by administrators alone.
 /// </summary>
 internal static class SupportReportFile
 {
@@ -47,14 +43,10 @@ internal static class SupportReportFile
     internal const string AppName = "Puddle Jumper";
 
     /// <summary>
-    /// The report for the log kept beside the app's helper, followed by what the sharing program says of itself (<see cref="PuddleJumper.Core.SharingRecord"/>,
-    /// issue #105), or null when the helper has nothing to report (so a record is never made with logs off and nothing kept, as About says).
+    /// The helper's report followed by the sharing program's part, or null when the helper has nothing to report, so no record is made with logs off.
     /// </summary>
-    /// <param name="helperFolder">The folder the helper runs from (the app's own).</param>
-    /// <param name="version">The app's version.</param>
-    /// <param name="nowUtc">The time the report is made.</param>
-    /// <param name="check">Why a folder may not be trusted, or null; the real check unless a test says otherwise.</param>
-    /// <param name="sharing">The part about the sharing program; this PC's unless a test says otherwise.</param>
+    /// <param name="check">Folder trust check; tests may replace it.</param>
+    /// <param name="sharing">Builds the sharing program's part; tests may replace it.</param>
     internal static string? Make(string helperFolder, string version, DateTime nowUtc, Func<string, string?>? check = null, Func<string>? sharing = null) =>
         SupportReport.Build(SupportLogStore.ReadFrom(helperFolder, check), AppName, version, nowUtc) is { } helper
             ? helper + (sharing ?? PuddleJumper.Core.SharingRecord.ThisPc)()

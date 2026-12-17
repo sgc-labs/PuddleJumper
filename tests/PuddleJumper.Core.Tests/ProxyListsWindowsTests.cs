@@ -21,7 +21,7 @@ public sealed class ProxyListsWindowsTests
     // ---- the first bytes of a file
 
     [Fact]
-    public void TheFirstBytesOfABigFileAreReadWithoutReadingAllOfItAndAShortFileGivesAllOfItself()
+    public void ReadHeadStopsAtTheCountOrTheFileEnd()
     {
         using TestFolder temp = new();
         string path = temp.Combine("big");
@@ -53,7 +53,7 @@ public sealed class ProxyListsWindowsTests
     }
 
     [ElevatedFact]
-    public void AListThatIsThereIsReplacedWholeAndTheNewContentIsReadBack()
+    public void AShorterListLeavesNoOldTailBehind()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine("geoip"), GeoIpTestLists.Make(false, Made, ranges: 8000));
@@ -63,7 +63,7 @@ public sealed class ProxyListsWindowsTests
     }
 
     [Fact]
-    public void ADeletedListIsGoneAndDeletingOneThatIsNotThereIsFine()
+    public void DeletingRemovesAListAndAMissingOneIsFine()
     {
         using TestFolder temp = new();
         File.WriteAllBytes(temp.Combine("geoip"), GeoIpTestLists.Make(false, Made));
@@ -120,7 +120,7 @@ public sealed class ProxyListsWindowsTests
     }
 
     [SymlinkFact]
-    public void AListThatIsALinkIsNeverFollowedForReadingWritingOrDeleting()
+    public void ReadAndWriteRefuseALinkedListAndSpareItsTarget()
     {
         using TestFolder temp = new();
         string target = temp.MakeFile("target", "secret");
@@ -132,7 +132,7 @@ public sealed class ProxyListsWindowsTests
     }
 
     [ElevatedFact]
-    public void AListThatIsNotThereIsMadeWithTheFoldersPermissionsAndAdminOnly()
+    public void AListMadeOrReplacedIsAdminOnly()
     {
         using TestFolder temp = new();
         string folder = Path.Combine(AdminParent(temp), "proxy");
@@ -147,13 +147,13 @@ public sealed class ProxyListsWindowsTests
     }
 
     [ElevatedFact]
-    public void AListThatIsThereIsReplacedWholeAndStaysAdministratorOwnedWithTheFoldersPermissionsSoTheServiceCanStillReadIt()
+    public void AReplacedListKeepsServiceRightsAndNoLeftovers()
     {
         // sgc-labs/PuddleJumper#7: the bytes alone would pass for a file the proxy can no longer open
         using TestFolder temp = new();
         string root = Path.Combine(AdminParent(temp), "proxy");
         byte[] first = GeoIpTestLists.Make(true, Made);
-        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { ["geoip6"] = first });
         string list = Path.Combine(root, "geoip6");
         string daclBefore = ReplacedFileRights.Dacl(list);
         Assert.Contains(ServiceSid, daclBefore, StringComparison.Ordinal);
@@ -175,7 +175,7 @@ public sealed class ProxyListsWindowsTests
     // ---- a file read only from where administrators alone can change it
 
     [Fact]
-    public void AFileThatIsNotThereIsNullAndOneOthersCanChangeIsRefused()
+    public void AMissingFileIsNullAndAnUnsafeOneIsRefused()
     {
         using TestFolder temp = new();
         AdminOnlyFileReader reader = new();

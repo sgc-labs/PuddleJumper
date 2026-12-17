@@ -194,11 +194,12 @@ public partial class MainWindow : Window
         // opened on, nor for one it was still checking (that state was already reached). The hero plays it only where it can be seen and Windows allows motion.
         if (summary.Level == SummaryLevel.Good && before is { Summary: { IsLooking: false, Level: SummaryLevel.Paused or SummaryLevel.Problem } }) { _ = AHero.LockIn(); }
         ShowFigures(reading);
+        ShowPast(reading?.PastMonths ?? []);
         string countries = reading is null || !CountsOn ? string.Empty : CountryNames.Sentence(reading.Countries);   // nothing at all while the proxy does not count by country
         ACountries.Text = countries;
         ACountries.Visibility = countries.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         // nothing to update before it is set up, and the time is when it was looked at, not when anything last changed
-        AUpdated.Text = summary.IsNotSetUp ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
+        AUpdated.Text = summary.HasNoSharingHere ? string.Empty : "Checked " + taken.ToLocalTime().ToString("t", CultureInfo.CurrentCulture);
         bool actionHadFocus = AAction.IsKeyboardFocused;
         AAction.Visibility = _action == ControlAction.None ? Visibility.Hidden : Visibility.Visible;   // hidden, not collapsed: the footer keeps its height in every state, so nothing in it moves
         AAction.Content = _action switch
@@ -240,7 +241,7 @@ public partial class MainWindow : Window
         AAction.IsEnabled = !_acting;
         AUpdateNow.IsEnabled = !_acting;
         KeepFocus(actionHadFocus);
-        ASettings.Visibility = summary.IsNotSetUp || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
+        ASettings.Visibility = summary.HasNoSharingHere || summary.IsLooking ? Visibility.Collapsed : Visibility.Visible;   // nothing to change before it is set up, nor while it is still checking whether it is (the tray's menu has no Settings then either)
     }
 
     /// <summary>
@@ -270,11 +271,10 @@ public partial class MainWindow : Window
 
     private DateTimeOffset _countsAt = DateTimeOffset.MinValue;
 
-    /// <summary>Shows the state: the hero (its level as a shape and a colour, the headline and at most one line) and what is kept behind Learn more.</summary>
-    /// <param name="summary">What it is doing.</param>
-    /// <param name="line">The line under the headline: the summary's own, or what a button press just came to.</param>
-    /// <param name="quiet">True when only the line goes back to what the state says: a screen reader is not told again.</param>
-    /// <param name="why">What a note says behind Learn more, before the state's own: the whole reason a run of the helper did not finish (sgc-labs/Chappaai#259), or nothing.</param>
+    /// <summary>Shows the state in the hero and behind Learn more.</summary>
+    /// <param name="line">The summary's own line, or a note on a button press.</param>
+    /// <param name="quiet">True when the line only returns to the state's own, so a screen reader is not told again.</param>
+    /// <param name="why">A note's longer reason, shown behind Learn more before the state's own, or empty.</param>
     private void ShowSummary(SnowflakeSummary summary, string line, bool quiet = false, string why = "")
     {
         AHero.Level = summary.Level;
@@ -307,12 +307,63 @@ public partial class MainWindow : Window
         Fill(ASince, figures[1]);
     }
 
+    /// <summary>The months on show, so the rows are made again only when they are different ones: a person reading them is not disturbed by each look at the proxy.</summary>
+    private IReadOnlyList<PastMonth> _past = [];
+
+    /// <summary>Shows the months that are over, newest first (issue #22), or nothing while there is none or no reading.</summary>
+    private void ShowPast(IReadOnlyList<PastMonth> months)
+    {
+        APast.Visibility = months.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        if (months.Count == 0) { APast.IsExpanded = false; }
+        if (months.SequenceEqual(_past)) { return; }
+        _past = months;
+        APastRows.Children.Clear();
+        foreach (PastMonth month in months) { _ = APastRows.Children.Add(PastRow(month)); }
+        APastState.Text = string.Empty;   // what was copied is no longer what is on show
+        APastState.Visibility = Visibility.Collapsed;
+    }
+
+    private static EdgeRow PastRow(PastMonth month)
+    {
+        TextBlock title = new() { Text = month.Title };
+        title.SetResourceReference(StyleProperty, "Brand.Style.Text.Body");
+        TextBlock detail = new() { Text = month.Detail };
+        detail.SetResourceReference(StyleProperty, "Brand.Style.Text.Secondary");
+        return new EdgeRow { Gap = 12, Margin = new Thickness(0, 4, 0, 4), Children = { title, detail } };
+    }
+
+    /// <summary>Said when the past months are on the clipboard.</summary>
+    internal const string PastCopied = "Copied.";
+
+    /// <summary>Said when they are not: another program was using the clipboard.</summary>
+    internal const string PastNotCopied = "Could not copy. Try again.";
+
+    private void OnCopyPast(object sender, RoutedEventArgs e)
+    {
+        APastState.Visibility = Visibility.Visible;
+        LiveRegion.Say(APastState, CopyToClipboard(PastMonths.CopyText(_past)) ? PastCopied : PastNotCopied, always: true);   // again, if it is pressed again
+        APastState.UpdateLayout();   // it was not there a moment ago, and it is under the button, which may be at the foot of what is seen
+        APastState.BringIntoView();
+    }
+
+    /// <summary>Puts text on the clipboard; false when Windows would not (another program has it open). A test sets its own.</summary>
+    internal Func<string, bool> CopyToClipboard { get; set; } = text =>
+    {
+        if (TestCopyToClipboard is { } fake) { return fake(text); }
+        RealPc.Counts.Reached(RealPcSeam.Clipboard);
+        try { Clipboard.SetText(text); return true; }
+        catch (System.Runtime.InteropServices.ExternalException) { return false; }
+    };
+
+    /// <summary>What every window a test builds does for <see cref="CopyToClipboard"/> unless the test sets its own; null in the app (issue #1).</summary>
+    internal static Func<string, bool>? TestCopyToClipboard { get; set; }
+
     private static void Fill(StatTile tile, SnowflakeSummary.Figure figure)
     {
         tile.Header = figure.Label;
         tile.Content = figure.Number;
         tile.Detail = figure.Detail;
-        AutomationProperties.SetName(tile, figure.Spoken);   // "5 connections today, 350 KB shared": the number and its unit are one phrase
+        AutomationProperties.SetName(tile, figure.Spoken);   // "5 connections today, 350 KB data used": the number and its unit are one phrase
     }
 
     /// <summary>
@@ -355,6 +406,8 @@ public partial class MainWindow : Window
             if (pressing && result == ControlResult.Done) { StartAccepted(Clock()); }   // the clock the press was noted by
             else if (pressing) { NotStarted(before); }
             pressing = false;
+            if (action == ControlAction.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
+            if (action == ControlAction.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
             if (action == ControlAction.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
             if (result == ControlResult.ProgramMissing) { await LookAgainAtSharingAsync(); }   // #81: whether the one that comes with the app can be put back, which the window then offers
             if (result == ControlResult.ProgramBlocked) { ShowProgramBlocked(); }   // #82: an antivirus would not let it run, and the window offers Windows Security
@@ -529,7 +582,7 @@ public partial class MainWindow : Window
     /// <summary>The name on the progress window and the questions the app asks.</summary>
     internal const string AppName = "Puddle Jumper";
 
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery so a laptop is not drained (the same ones <see cref="SetupNotice"/> tells the person).</summary>
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit, and paused on battery and on a metered connection (the same ones <see cref="SetupNotice"/> tells the person).</summary>
     /// <remarks>The person's yes to a warning about Tor is passed on as what it covers (<see cref="TorYes"/>): <c>torWarningAccepted</c> for the bridge warning, <c>torNotCheckedAccepted</c> for Tor whose settings could not be checked, and nothing otherwise.</remarks>
     internal static Dictionary<string, JsonElement> SetupArguments(string userSid, TorYes tor = TorYes.None)
     {
@@ -540,6 +593,7 @@ public partial class MainWindow : Window
         ["capGB"] = JsonSerializer.SerializeToElement(SetupNotice.MonthlyGB),
         ["capDay"] = JsonSerializer.SerializeToElement(SetupNotice.MonthStartsOnDay),
         ["pauseOnBattery"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnBattery),
+        ["pauseOnMetered"] = JsonSerializer.SerializeToElement(SetupNotice.PauseOnMetered),
         };
         if (tor == TorYes.Bridge) { args["torWarningAccepted"] = JsonSerializer.SerializeToElement(true); }
         else if (tor == TorYes.NotChecked) { args["torNotCheckedAccepted"] = JsonSerializer.SerializeToElement(true); }
@@ -566,11 +620,10 @@ public partial class MainWindow : Window
         && (_torYes == TorYes.None || (_torYes == TorYes.NotChecked && outcome.Result.Why == ElevatedWhy.TorBridgeFound));
 
     /// <summary>
-    /// The warning for the Tor the helper found, picked by the kind of its refusal (sgc-labs/sgc-shared#37): a bridge is named as the app's own look would have named it, and Tor whose settings could not be
-    /// checked gets <see cref="TorOnPc.FoundAfterAllWarning"/>. A helper from before the kinds refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found: the app then
-    /// looks again itself, so that a bridge it can see now is named, and otherwise uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
+    /// Picks the warning for the Tor the helper found, by the kind of its refusal.
+    /// An older helper refuses with <see cref="ElevatedWhy.TorBridgeNotConfirmed"/>, which does not say what it found, so the app looks again itself
+    /// and names a bridge if it sees one, else uses <see cref="TorOnPc.FoundAfterAllWarning"/>.
     /// </summary>
-    /// <param name="why">The helper's reason (one that <see cref="ElevatedReasons.FoundTor"/> is true for).</param>
     private async Task<string> WarningForTorFound(ElevatedWhy why)
     {
         if (why == ElevatedWhy.TorBridgeFound) { return TorOnPc.BridgeWarning; }
@@ -591,10 +644,9 @@ public partial class MainWindow : Window
     internal static Func<string?>? TestCheckTor { get; set; }
 
     /// <summary>
-    /// The warning for the Tor services <paramref name="services"/> finds, or null for none. When this PC's services cannot be read (refused, or a read that failed) it is the warning that the services could not be looked at (<see cref="TorOnPc.CouldNotCheckWarning"/>, which does not say Tor is here), never "no warning": the helper checks again with administrator rights and refuses until the person has seen a warning, so
-    /// a null here sent the person round again and again ("Press Set up again").
+    /// The warning for the Tor services found, or null for none. When the services cannot be read it returns <see cref="TorOnPc.CouldNotCheckWarning"/>, not null:
+    /// the helper checks again as administrator and refuses until the person has seen a warning, so null would send them round again and again.
     /// </summary>
-    /// <param name="services">Reads the Tor services on this PC.</param>
     internal static string? CheckTorOn(Func<IReadOnlyList<TorService>> services)
     {
         ArgumentNullException.ThrowIfNull(services);
@@ -712,7 +764,7 @@ public partial class MainWindow : Window
         ProxyView? shared = _status.Current;
         ProxyView? view = _shown is { } mine && (shared is null || mine.Taken >= shared.Taken) ? mine : shared;
         unknown = view is null || view.Summary.IsLooking;
-        return !unknown && !view!.Summary.IsNotSetUp;
+        return !unknown && !view!.Summary.HasNoSharingHere;
     }
 
     private bool _settingsOpen;
@@ -890,6 +942,7 @@ public partial class MainWindow : Window
         SettingsWindow window = NewSettingsWindow(current, speed);
         window.Owner = this;
         if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do (#206)
+        window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again (issue sgc-labs/Chappaai#311)
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;
@@ -1005,10 +1058,9 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// What a run that did not finish says in the hero's line: the very line the progress window shows for it (<see cref="ElevatedProgressModel.FailureLine"/>), when that fits the
-    /// hero's eight words, else what is true of the PC alone ("Nothing was changed." or "It may be only part done."); the whole reason is behind Learn more.
+    /// The hero's line for a run that did not finish: the progress window's line if it fits eight words,
+    /// else "Nothing was changed." or "It may be only part done."
     /// </summary>
-    /// <param name="result">What the run came to.</param>
     internal static string FailureLine(ElevatedResult result) => ElevatedProgressModel.FailureLine(result, HeroLineWords);
 
     /// <summary>The most words the hero's line holds (the design's rule, counted by <c>WordBudgetTests</c>).</summary>
@@ -1166,9 +1218,9 @@ public partial class MainWindow : Window
     /// <summary>The line for a standard account, which is given no button (#206): who can do it.</summary>
     internal static string SharingStandardLine(SharingProgramState state) => state switch
     {
-        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake.",
-        SharingProgramState.Different => "An administrator has to replace Snowflake.",
-        _ => "An administrator has to update Snowflake.",
+        SharingProgramState.NeedsRepair => "An administrator has to repair Snowflake (the program that does the sharing).",
+        SharingProgramState.Different => "An administrator has to replace Snowflake (the program that does the sharing).",
+        _ => "An administrator has to update Snowflake (the program that does the sharing).",
     };
 
     /// <summary>Whether a state offers the button: an update, a repair, or putting back the app's own version.</summary>
@@ -1286,7 +1338,7 @@ public partial class MainWindow : Window
     /// <summary>
     /// What Windows said about the service when nothing answered: it is not there (nothing to start), it is there and stopped (nothing is answering now: Start sharing is offered at once,
     /// not after the minutes of grace; a service set to start after Windows does reads as stopped until its delay is over, so that view says it may still start by itself, and the window asks
-    /// again at every poll while it is up), or it is there and not stopped (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
+    /// again at every poll while it is up), it is there and paused (Continue sharing is offered at once), it is there under another Windows account (said at once, with nothing offered), or it is there and neither (starting: the grace stays). Anything else is not told. Stopped is "Starting soon" while Windows will start it by
     /// itself shortly (#159).
     /// </summary>
     private async Task NoteWhatWindowsSays(ControlResult probed)
@@ -1300,6 +1352,9 @@ public partial class MainWindow : Window
                 if (newlyStopped) { await LookAgainAtSharingAsync(); }   // #81: stopped may be a program that is gone (once a stop, not at every poll)
                 break;
             case ControlResult.Done: _status.NoteStopped(false); break;
+            case ControlResult.Changing: _status.NoteChanging(); break;
+            case ControlResult.Paused: _status.NotePaused(); break;
+            case ControlResult.SetUpByAnother: _status.NoteSetUpByAnother(); break;
             default: break;
         }
     }

@@ -27,7 +27,7 @@ public sealed class GeoIpBuildOutputTests
         && File.Exists(Repo.File("assets/geoip/SHA256SUMS")) && File.Exists(Repo.File("assets/geoip/NOTICE.txt"));
 
     [Fact]
-    public void TheAppsOutputHasTheListsBesideTheProgramExactlyWhenTheRepositoryHasThemAndTheyAreUnchanged()
+    public void BuildCopiesTheRepositoryListsUnchanged()
     {
         string snowflake = Path.Combine(AppOutput(), "snowflake");
         (string Built, string Source)[] files =
@@ -51,7 +51,7 @@ public sealed class GeoIpBuildOutputTests
     }
 
     [Fact]
-    public void TheAppsPuddleJumperCoreCarriesThePinExactlyWhenTheRepositoryHasTheManifest()
+    public void PuddleJumperCoreHasTheRepoPinOnlyWithAManifest()
     {
         // the shared library carries no list's pin (issue sgc-labs/Chappaai#208): only the library of the app that ships the lists does
         Assert.Null(GeoIpManifest.FromResource(Assembly.LoadFile(Path.Combine(AppOutput(), "Sgc.Core.dll"))));

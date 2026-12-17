@@ -73,7 +73,7 @@ public sealed class NewVersionPicturesTests
     /// <summary>The button's other three answers: while it asks, when this is the newest, and when GitHub could not be asked.</summary>
     [Theory]
     [MemberData(nameof(Modes))]
-    public void AboutWhileItsButtonAsksAndWithItsOtherAnswersIsDrawn(BrandMode mode) => Sta.Run(() =>
+    public void AboutCheckAskingNewestAndFailedAreDrawn(BrandMode mode) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         TaskCompletionSource<ReleaseVersion?> never = new();

@@ -86,7 +86,7 @@ public sealed class HostGoldenPageTests
     // not kept (not a live run on the network, which was not done). The numbers are the ones fed in, so a parser that adds, drops or shifts any fails here.
 
     [Fact]
-    public void TheRealPageGivesEachCountrysEndedConnectionsExactly()
+    public void CountryCountsAreExactAndAddUpToTheDayTotal()
     {
         SnowflakeReading r = SnowflakeMetrics.Parse(Page("countries"));
         Assert.Equal(
@@ -97,7 +97,7 @@ public sealed class HostGoldenPageTests
     }
 
     [Fact]
-    public void TheRealPageGivesTheSentenceThePersonSeesWithNamesNotLetters()
+    public void TheCountrySentenceUsesNamesNotCodes()
     {
         string s = CountryNames.Sentence(SnowflakeMetrics.Parse(Page("countries")).Countries);
         Assert.Equal("Since sharing last started, connections have come from 5 countries, most from Iran, Russia and China. Some came from places that are not known.", s);
@@ -117,7 +117,7 @@ public sealed class HostGoldenPageTests
     }
 
     [Fact]
-    public void ACountryNumberChangedOnTheRealPageChangesTheReading()
+    public void AChangedCountryLineChangesTheReading()
     {
         // this fails if the parser ignored the number (or the label) and read a fixed or neighbouring one
         string page = Page("countries").Replace("{country=\"IR\"} 40", "{country=\"IR\"} 41", StringComparison.Ordinal);
@@ -186,7 +186,7 @@ public sealed class HostGoldenPageTests
     }
 
     [Fact]
-    public void ThePageOfAnOlderProgramWithoutTheLineStillGivesThePeriodsStart()
+    public void AnOlderPageWithoutTotalsSinceStillGivesStart()
     {
         // the 0.8.0 beta's program writes no such line, and 0.9.0 still drives it until Update Snowflake is pressed
         string beta = string.Join('\n', Page("running").Split('\n').Where(l => !l.Contains("sgc_snowflake_totals_since_seconds", StringComparison.Ordinal)));

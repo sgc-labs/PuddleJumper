@@ -52,7 +52,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SaveWritesTheSignInSwitchAloneWithoutTheHelperAndCloses(bool was) => Sta.Run(() =>
+    public void ASignInOnlySaveSkipsTheHelperAndCloses(bool was) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -92,7 +92,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenWindowsRefusesTheSignInSwitchSaveSaysSoAndStaysOpen() => Sta.Run(() =>
+    public void ARefusedSignInSaysSoAndSavesNothingElse() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { SignInThrows = new UnauthorizedAccessException() };
@@ -111,7 +111,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(true)]    // the person said no to Windows' permission question
     [InlineData(false)]   // the helper ran and did not finish
-    public void ASaveThatDoesNotGoThroughPutsTheSignInChoiceBackSoNothingWasChanged(bool declined) => Sta.Run(() =>
+    public void AFailedSaveUndoesTheSignInWriteAndStaysOpenUnsaved(bool declined) => Sta.Run(() =>
     {
         // #118: "nothing was changed" is said, so the sign-in entry written first is written back as it was
         Sta.UseDispatcherContext();
@@ -130,7 +130,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenWindowsWillNotPutTheSignInChoiceBackTheWindowSaysThatIsWhatChanged() => Sta.Run(() =>
+    public void AStuckSignInChoiceIsSaidToBeTheChange() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Declined = true, SaveDone = false, SignInWritesBeforeRefusal = 1 };

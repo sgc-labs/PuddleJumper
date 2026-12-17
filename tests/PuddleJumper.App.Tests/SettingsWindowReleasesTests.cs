@@ -26,7 +26,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheReleasesNoteSaysWhatIsAskedOfWhomAndThatNothingIsDownloaded()
+    public void ReleasesNoteGivesTimingGitHubAddressAndNoDownload()
     {
         string note = SettingsWindow.ReleasesNoteText;
         Assert.Contains("after it starts, then about once a day while it runs", note, StringComparison.Ordinal);
@@ -49,7 +49,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void SaveWritesTheReleasesSwitchAloneWithoutTheHelperAndCloses(bool was) => Sta.Run(() =>
+    public void SaveWritesOnlyTheReleasesSwitchAndCloses(bool was) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -76,7 +76,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenWindowsRefusesTheReleasesSwitchSaveSaysSoPutsTheSignInBackAndStaysOpen() => Sta.Run(() =>
+    public void RefusedReleasesSaveSaysSoUndoesSignInStaysOpenUnsaved() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { ReleasesThrows = new UnauthorizedAccessException() };
@@ -114,7 +114,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenWindowsWillNotPutEitherChoiceBackTheWindowSaysBothChanged() => Sta.Run(() =>
+    public void BothChoicesStuckSaysBothChanged() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Declined = true, SaveDone = false, SignInWritesBeforeRefusal = 1, ReleaseWritesBeforeRefusal = 1 };
@@ -129,7 +129,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenWindowsWillNotPutTheReleasesChoiceBackTheWindowSaysThatIsWhatChanged() => Sta.Run(() =>
+    public void AStuckReleasesChoiceIsNamedBriefly() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Declined = true, SaveDone = false, ReleaseWritesBeforeRefusal = 1 };
@@ -144,7 +144,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenPuttingBackFailsUnexpectedlyTheWindowNamesOnlyTheChoiceStillChanged() => Sta.Run(() =>
+    public void AnOddPutBackFailureNamesOnlyReleases() => Sta.Run(() =>
     {
         // the save throws, and putting the choice back throws something no one expected: only the choice that was written, and is still as saved, is named
         Sta.UseDispatcherContext();
@@ -161,7 +161,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void OnlyOwnChoicesChangedNamesExactlyWhatWindowsWouldNotPutBack()
+    public void EachMixOfStuckChoicesHasItsMessage()
     {
         Assert.Equal(SettingsWindow.OnlyBothChanged, SettingsWindow.OnlyOwnChoicesChanged(signIn: true, releases: true));
         Assert.Equal(SettingsWindow.OnlySignInChanged, SettingsWindow.OnlyOwnChoicesChanged(signIn: true, releases: false));

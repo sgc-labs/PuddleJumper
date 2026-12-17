@@ -38,8 +38,12 @@ public interface IProxyStatus
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The proxy's speed limit, when this run may change it.</param>
 /// <param name="logs">What is deleted when a run asks for the logs kept so far to go (<c>deleteLogs</c>); none when this PC has no way to.</param>
+/// <param name="program">The proxy's program, read only to learn which one is installed. An older one refuses a settings file with a line it does not know, so
+/// <c>PauseOnMetered</c> is written only for a program known to read it; without this and <paramref name="pinnedSha256"/> it is never written.</param>
+/// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
-    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null) : IElevatedOperation
+    string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
+    IProxyProgram? program = null, string? pinnedSha256 = null, IReadOnlyCollection<string>? earlierMeteredSha256 = null) : IElevatedOperation
 {
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SettingsOperationName;
@@ -53,7 +57,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
     /// <summary>How long the proxy has to show that it took the new file.</summary>
     public static readonly TimeSpan TakeLimit = TimeSpan.FromSeconds(15);
 
-    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs"];
+    private static readonly string[] Optional = ["capacity", "capGB", "capDay", "capSpread", "pauseOnBattery", "enabled", "rateMbit", "keepLogs", "deleteLogs", "pauseOnMetered"];
 
     /// <inheritdoc />
     public string Name => OperationName;
@@ -72,7 +76,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             args.ContainsKey("enabled") ? ElevatedArgs.Bool(args, "enabled") : null,
             args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : null,
             args.ContainsKey("keepLogs") ? ElevatedArgs.Bool(args, "keepLogs") : null,
-            args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"));
+            args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"),
+            args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : null);
         if (changes.RateMbit is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
         // Logs are only ever deleted for a proxy that keeps none: the request says so itself, so a request that would delete the log of a proxy that goes on writing one is not understood.
@@ -83,7 +88,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
         return new Run(this, changes).Steps();
     }
 
-    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false)
+    private sealed record Changes(int? Capacity, int? CapGB, int? CapDay, bool? CapSpread, bool? PauseOnBattery, bool? Enabled, int? RateMbit = null, bool? KeepLogs = null, bool DeleteLogs = false, bool? PauseOnMetered = null)
     {
         public SnowflakeSettings ApplyTo(SnowflakeSettings s) => s with
         {
@@ -94,6 +99,7 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             PauseOnBattery = PauseOnBattery ?? s.PauseOnBattery,
             Enabled = Enabled ?? s.Enabled,
             KeepLogs = KeepLogs ?? s.KeepLogs,
+            PauseOnMetered = PauseOnMetered ?? s.PauseOnMetered,
         };
     }
 
@@ -150,6 +156,12 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             if (!SnowflakeConf.TryParse(Encoding.ASCII.GetString(_oldBytes), out SnowflakeSettings? current, out _)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _current = current!;
             _new = changes.ApplyTo(_current);
+            // The program installed by an earlier version refuses a settings file with a line it does not know, and would not start again after a restart.
+            if (_new.PauseOnMetered && !op.ProgramReadsMetered())
+            {
+                if (changes.PauseOnMetered == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
+                _new = _new with { PauseOnMetered = false };   // already in the file: it is taken out, never written again
+            }
             _newBytes = Encoding.ASCII.GetBytes(SnowflakeConf.Write(_new));   // ASCII, no byte-order mark: the proxy refuses one
             _changed = _new != _current;
         }
@@ -323,6 +335,14 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
     private string Service => service;
 
+    private bool ProgramReadsMetered()
+    {
+        if (program is null || pinnedSha256 is null) { return false; }
+        try { return program.Read(root, SnowflakeLayout.ExeName) is { } installed
+            && (SnowflakeLayout.IsPinned(installed, pinnedSha256) || (earlierMeteredSha256 ?? SnowflakeOperations.EarlierMeteredExeSha256).Any(sha => SnowflakeLayout.IsPinned(installed, sha))); }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return false; }   // a program that cannot be read is not known to be it
+    }
+
     private Task WaitAsync(TimeSpan time, CancellationToken cancel) => (delay ?? Task.Delay)(time, cancel);
 
     private Func<TimeSpan, CancellationToken, Task>? Delay => delay;
@@ -368,6 +388,6 @@ public sealed class ProxyStatusReader : IProxyStatus
         string? problem;
         try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, processId); }
         catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
-        return problem is null ? SnowflakeProxy.FetchAsync(port, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
+        return problem is null ? SnowflakeProxy.FetchAsync(port, processId, cancel) : Task.FromResult<SnowflakeReading?>(null);   // not the proxy's own page: not believed
     }
 }

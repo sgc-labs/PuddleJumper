@@ -150,7 +150,7 @@ public sealed class ScreenReaderTreeTests
     // ---- what each must hold ----
 
     [Fact]
-    public void EveryControlAScreenReaderCanLandOnHasANameInBothViews() => Sta.Run(() =>
+    public void FocusableControlsAreNamedOnBothSides() => Sta.Run(() =>
     {
         foreach ((string name, Func<Window> make) in Windows())
         {
@@ -172,7 +172,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheMainWindowIsReadInTheOrderItIsSeenWithTheStatementALiveRegionAndTheLogoAPicture() => Sta.Run(() =>
+    public void MainWindowIsReadInScreenOrder() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         List<Node> peers = PeerTree(w);
@@ -185,9 +185,9 @@ public sealed class ScreenReaderTreeTests
         Assert.Equal("Pause sharing", texts[^1]);
         Assert.StartsWith("Checked ", texts[^2], StringComparison.Ordinal);
         Assert.Contains("Helping 3 people", texts);
-        Assert.Contains("8 connections today, 350 KB shared", texts);
+        Assert.Contains("8 connections today, 350 KB data used", texts);
         Assert.Contains(texts, t => t.StartsWith("44 connections this period", StringComparison.Ordinal));
-        Assert.True(texts.ToList().IndexOf("Helping 3 people") < texts.ToList().IndexOf("8 connections today, 350 KB shared"), "the statement comes before the figures");
+        Assert.True(texts.ToList().IndexOf("Helping 3 people") < texts.ToList().IndexOf("8 connections today, 350 KB data used"), "the statement comes before the figures");
         // the order is the order on the screen: each is no higher up than the one before, judged by its lower edge (the buttons share a line)
         Node[] shown = [.. stops.Where(n => n.Box.Height > 0)];
         for (int i = 1; i < shown.Length; i++)
@@ -205,7 +205,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheSettingsProblemBoxIsAnAssertiveLiveRegionAndTheHeadingsAreHeadings() => Sta.Run(() =>
+    public void SettingsProblemIsAssertiveAndHeadingsMarked() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         List<Node> peers = PeerTree(w);
@@ -222,7 +222,7 @@ public sealed class ScreenReaderTreeTests
     });
 
     [Fact]
-    public void TheClientsViewHasWindowsOwnTitleBarAndTheWindowIsNamedByItsTitle() => Sta.Run(() =>
+    public void ClientViewHasTitleBarAndWindowName() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         List<Node> client = ClientTree(w);

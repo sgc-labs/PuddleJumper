@@ -20,7 +20,7 @@ public sealed class PjAboutSupportReportTests
     private static readonly string[] Leaks = ["alice", "secret", "DESKTOP", "192.168", "8080", "S-1-5"];
 
     [Fact]
-    public void TheSaveBoxOpensInDocumentsAndLeavesItToWindowsWhenThereIsNone()
+    public void SaveBoxStartsInDocumentsWhenThereIsOne()
     {
         Assert.Equal(@"D:\My documents", SupportReportFile.StartFolder(@"D:\My documents"));
         Assert.Null(SupportReportFile.StartFolder(string.Empty));
@@ -65,7 +65,7 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
-    public void TheSupportReportTheHelpersSentencesPointToIsAButtonInAbout()
+    public void HelperSentencesNameTheAboutButton()
     {
         // the shared helper runner says "save a record for troubleshooting from About" (Sgc.Core.Tests checks the sentences): it must stay true for this app
         string about = File.ReadAllText(Repo.File("src/PuddleJumper.App/AboutWindow.xaml"));
@@ -78,7 +78,7 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
-    public void OpenedForTheProblemsButtonAboutSavesTheRecordOnceItShows() => Sta.Run(() =>
+    public void AboutOffersTheSaveAsSoonAsItShows() => Sta.Run(() =>
     {
         // #119: the main window's button for an error opens About with the save started, so the person is offered where to save it at once
         Sta.UseDispatcherContext();
@@ -109,7 +109,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void WithALogTheReportIsSavedWhereThePersonChoosesAndTheyAreToldSo() => Sta.Run(() =>
+    public void ARecordIsSavedWhereChosenAndSaidSo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -135,7 +135,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void TheSavedRecordEndsWithWhatTheSharingProgramSaysAfterTheHelpersEntries() => Sta.Run(() =>
+    public void TheRecordEndsWithTheSharingProgram() => Sta.Run(() =>
     {
         // issue #105: a sharing program that stopped or crashed is in the record too, after what the helper did
         Sta.UseDispatcherContext();
@@ -155,7 +155,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void WithNothingFromTheHelperNoRecordIsMadeAndTheSharingProgramIsNotAsked()
+    public void NoHelperLogMeansNoRecordAndNoSharingAsk()
     {
         // the record is made only when the helper has something to say: with logs off and nothing kept, About still says so and saves nothing (issue sgc-labs/Chappaai#202)
         string dir = NewFolder();
@@ -171,7 +171,7 @@ public sealed class PjAboutSupportReportTests
     }
 
     [Fact]
-    public void TheFileIsPlainTextWithNoByteOrderMarkThatEveryEditorOpens() => Sta.Run(() =>
+    public void TheSavedFileIsPlainAscii() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -189,7 +189,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void WithNoLogNothingIsAskedOfThePersonAndTheyAreToldThereIsNothingYet() => Sta.Run(() =>
+    public void NoLogSaysNothingRecordedYetEachTime() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -213,7 +213,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void WithLogsTurnedOffAndNoLogThePersonIsToldWhyAndWhereToChangeIt() => Sta.Run(() =>
+    public void LogsOffAndNoLogSaysWhereToTurnThemOn() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -230,7 +230,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void AnOldLogIsStillReportedWithLogsOffBecauseItWasKeptBeforeAndNothingDeletedIt() => Sta.Run(() =>
+    public void AnOldLogIsSavedEvenWithLogsOff() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -247,7 +247,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void ALogThatTheRealFolderCheckDoesNotTrustIsTreatedAsNoLog() => Sta.Run(() =>
+    public void AnUntrustedLogCountsAsNoLog() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();   // the person's own temp folder: anyone running as them could have written to it
@@ -286,7 +286,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void AFileThatCannotBeWrittenIsToldAsASentenceNotAnError() => Sta.Run(() =>
+    public void AFailedWriteIsToldAsASentence() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -303,7 +303,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void TheButtonCannotBePressedAgainWhileTheSaveBoxIsUpAndComesBackAfter() => Sta.Run(() =>
+    public void TheReportButtonIsOffDuringTheSaveBoxAndOnAfter() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -323,7 +323,7 @@ public sealed class PjAboutSupportReportTests
 
     // Issue sgc-labs/Chappaai#325: Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
     [Fact]
-    public void AboutIsSwitchedOffForAScreenReaderTooWhileTheSaveBoxIsUpAndGivenBackAfterHoweverItEnds() => Sta.Run(() =>
+    public void AboutIsOffForScreenReadersWhileSaving() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string dir = NewFolder();
@@ -403,7 +403,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void EveryButtonInAboutIsNamedByItsLabelAndTheDetailIsInItsHelpText() => Sta.Run(() =>
+    public void AboutButtonsAreNamedByLabelWithHelpText() => Sta.Run(() =>
     {
         // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice (second review of the About window)
         PjAbout w = Window(Path.GetTempPath(), _ => null);
@@ -430,7 +430,7 @@ public sealed class PjAboutSupportReportTests
     // ---- issue sgc-labs/Chappaai#252: one name for the record everywhere a person meets it
 
     [Fact]
-    public void TheSaveBoxIsTitledWithTheButtonsWordsAndOffersTheRecordAsATextFileInDocuments() => Sta.Run(() =>
+    public void TheSaveBoxIsTitledLikeTheButtonAndOffersATxtInDocuments() => Sta.Run(() =>
     {
         Microsoft.Win32.SaveFileDialog box = PjAbout.SaveBox(SupportReportFile.SuggestedName, @"D:\My documents");
         Assert.Equal("Save a record for troubleshooting", box.Title);   // the words on the button that opened it, not the old "support report"
@@ -443,7 +443,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void TheLineUnderTheButtonIsTheDesignsWordsAndTheMockUpsToo() => Sta.Run(() =>
+    public void LineUnderButtonMatchesDesignAndMockUp() => Sta.Run(() =>
     {
         // the exact words, so the design document, the mock-up and the window cannot drift apart (18 words: rule 1 of the design's section 10 counts them in About's budget of 59)
         const string Line = "Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent.";
@@ -453,7 +453,7 @@ public sealed class PjAboutSupportReportTests
     });
 
     [Fact]
-    public void WhereTheMainWindowSendsAPersonForTheRecordItNamesTheButtonThatAboutHas()
+    public void LearnMoreNamesTheButtonByLabelErrorSkipsAbout()
     {
         // "Did not stay on" and "Not running" each say, behind Learn more, which button to press; it must be the one About has
         string press = "open About and press " + SupportReportFile.ButtonLabel;

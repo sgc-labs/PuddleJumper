@@ -13,11 +13,11 @@ public sealed class ElevatedHelperProgramTests
     private const string Helper = "PuddleJumper.Elevated";
 
     [Fact]
-    public void TheHelperIsAGraphicalProgramSoWindowsShowsNoConsoleForIt() => ElevatedHelperChecks.AssertIsAGraphicalProgram(Helper);
+    public void TheHelperShowsNoConsoleWindow() => ElevatedHelperChecks.AssertIsAGraphicalProgram(Helper);
 
     [Fact]
     public void TheHelpersManifestAsksForNoMoreThanTheUserHas() => ElevatedHelperChecks.AssertManifestAsksForNoMoreThanTheUserHas(Helper);
 
     [Fact]
-    public Task AHelperStartedByAnythingButItsAppDoesNothingAndSaysNothing() => ElevatedHelperChecks.AssertDoesNothingAndSaysNothingWhenStartedByAnythingButItsApp(Helper);
+    public Task AHelperNotStartedByItsAppDoesNothingSilently() => ElevatedHelperChecks.AssertDoesNothingAndSaysNothingWhenStartedByAnythingButItsApp(Helper);
 }

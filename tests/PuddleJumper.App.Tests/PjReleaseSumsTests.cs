@@ -42,7 +42,7 @@ public sealed class PjReleaseSumsTests
     /// "Signing" says is to be signed, so the two never disagree; and its checksum step names our seven .dll files the list carries.
     /// </summary>
     [Fact]
-    public void TheReleasePageNamesEveryLibraryThePackagingPageSaysToSign()
+    public void ReleasePageNamesEveryLibraryToSign()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
         string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## What the owner still must do", StringComparison.Ordinal)];

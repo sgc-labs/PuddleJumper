@@ -61,7 +61,7 @@ public sealed class RealDesktopTests
     private const uint HcfOn = 0x1;
 
     [RealDesktopFact]
-    public void HighContrastOnThisPcEveryWindowAndTheTrayAreDrawnInWindowsOwnColoursAndTheStateIsPutBack()
+    public void HighContrastWindowsAndTrayUseSystemColoursThenRestore()
     {
         string outDir = Environment.GetEnvironmentVariable("PJ_REAL_DESKTOP_OUT") ?? Path.Combine(Path.GetTempPath(), "pj-real-desktop");
         _ = Directory.CreateDirectory(outDir);

@@ -43,6 +43,12 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
 
     /// <summary>
+    /// What a pause for a metered connection comes to (issue #23): what Windows means by it, in Windows' own word, and where the choice is. Windows marks a phone's hotspot and mobile data as
+    /// metered, and a person can mark any network (Microsoft Support, "Metered connections in Windows").
+    /// </summary>
+    internal const string PausedOnMeteredMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, switch off Pause on a metered connection in Settings.";
+
+    /// <summary>
     /// The advice for a PC that uses a VPN, said under Learn more while sharing works (sgc-labs/Chappaai#295), in the README's words and meaning (its "If this PC uses a VPN" point): the Tor Project asks people not to
     /// share while connected to one; the reason is our reading of it, not a quotation; the pause is what the app offers, and it ends when Windows restarts (<see cref="PausedMore"/>). Puddle Jumper
     /// does not look for a VPN (<c>docs\for-it-departments.md</c>), so it never says it found one.
@@ -54,7 +60,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <c>docs\release-notes-puddle-jumper-0.9.0.md</c> (the evidence rows for #8): visitors reach this PC over UDP at their own addresses, the program also talks to the Tor Project's servers and
     /// to Google's and BlackBerry's, it passes the people's data on without showing it, and it shows no address and keeps none in its totals (counts only). The README says the same in more words.
     /// </summary>
-    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers sharing uses (the Tor Project's, Google's and BlackBerry's), which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+    public const string AddressesMore = "Resource Monitor or your firewall's log may show addresses you do not recognise. Many will be the people being helped and the servers that help people find you or pass their traffic on, which is normal for sharing like this. The sharing program does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.";
+
+    /// <summary>What follows the network's sentence while sharing works: each subject in a paragraph of its own (sgc-labs/PuddleJumper#213).</summary>
+    public const string WorkingMore = "\r\n\r\n" + VpnMore + "\r\n\r\n" + AddressesMore;
 
     /// <summary>
     /// What to add when a Tor Project server did not answer and nobody is connected: it keeps trying by itself, and the person can check their connection and what may be blocking the servers
@@ -75,7 +84,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>
     /// What an open window says when nothing has answered for a few seconds and Windows has not said that sharing is stopped (sgc-labs/Chappaai#274): true whether sharing is still starting or stuck,
-    /// with the Start sharing button beside it.
+    /// with the Start sharing button beside it (where Windows says it is up, without the button and the words about it).
     /// </summary>
     public static SnowflakeSummary NotAnsweringYet { get; } = new(SummaryLevel.Paused, "Sharing is not ready yet", "Wait a minute, or press Start sharing.");
 
@@ -99,6 +108,18 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>What to show for the first moments after the person pressed Start, before it answers.</summary>
     public static SnowflakeSummary StartingUp { get; } = new(SummaryLevel.Paused, "Starting up", "This can take a few minutes.") { More = StartingMore };
+
+    /// <summary>
+    /// What to show when Windows says sharing's service is up and its status page does not answer (another program has the page's port, say): whether it
+    /// shares cannot be told, so neither that it is on nor that it is stopped is said, and there is nothing to start.
+    /// </summary>
+    public static SnowflakeSummary OnButSilent { get; } = new(SummaryLevel.Warning, "Sharing's status cannot be read", "Sharing may still be on.") { More = SupportMore };
+
+    /// <summary>
+    /// What to show when a person paused sharing: its status page says so, or Windows does when the page does not answer (Windows is told of a pause only when a person asks for it, not
+    /// for a battery, a metered connection or the data limit).
+    /// </summary>
+    public static SnowflakeSummary PausedByPerson { get; } = new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore };
 
     /// <summary>What to show when the person pressed Start, it was accepted, and it still does not answer.</summary>
     public static SnowflakeSummary NotStaying { get; } = new(SummaryLevel.Problem, "Did not stay on", "Start it again.") { More = SupportMore };
@@ -137,11 +158,25 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.",
     };
 
+    /// <summary>How a standard account gets what needs an administrator (sgc-labs/PuddleJumper#212): under Learn more where the line says an administrator is needed, and in Settings. No Windows steps: they differ, and the app cannot tell which account is one.</summary>
+    public const string AskAnAdministrator = "Ask the person who looks after this PC, or sign in with an administrator account.";
+
     /// <summary>Nothing is set up, and this Windows account cannot approve it: said instead of offering a Set up that could only refuse (sgc-labs/PuddleJumper#201).</summary>
     public static SnowflakeSummary NeedsAdministrator { get; } = new(SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.")
     {
-        More = "Puddle Jumper lets people whose internet is censored connect through this PC. Sign in to an administrator account to set up sharing.",
+        More = "Puddle Jumper lets people whose internet is censored connect through this PC. " + AskAnAdministrator,
     };
+
+    /// <summary>
+    /// What to show when sharing was set up under another Windows account, whose settings this account may not read: nothing here can be told or changed, so nothing is offered and
+    /// there are no figures. The line is the one Windows' refusal comes to (<see cref="OtherAccountLine"/>).
+    /// </summary>
+    public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", OtherAccountLine)
+    {
+        More = "Only the Windows account that set up sharing can see how it is going and change its settings.",
+    };
+    /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
+    internal const string PausedOnMeteredStandardMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a metered connection. " + AskAnAdministrator;
 
     /// <summary>The line where Windows gives this account no right to start or pause sharing: the words Windows' refusal comes to (<see cref="SnowflakeServiceControl.Sentence"/>).</summary>
     internal const string OtherAccountLine = "Use the Windows account that set up sharing.";
@@ -161,15 +196,16 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             return this with
             {
                 Line = "An administrator has to put it back.",
-                More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).",
+                More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history)." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
             };
         }
-        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = string.Empty } : this;
+        if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
+        return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;
     }
 
     /// <summary>The same state for a standard account where installing again is offered: putting Snowflake back afterwards is an administrator's, so no button is named.</summary>
     internal SnowflakeSummary AfterInstallingAsStandard() => Equals(ProgramAndCopyMissing)
-        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." }
+        ? this with { More = "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, an administrator has to put Snowflake back." + Environment.NewLine + Environment.NewLine + AskAnAdministrator }
         : this;
 
     /// <summary>
@@ -189,6 +225,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>Whether nothing is set up, whoever is looking: there is no time to show and no Settings.</summary>
     public bool IsNotSetUp => Equals(NotSetUp) || Equals(NeedsAdministrator);
 
+    /// <summary>Whether there is no sharing this Windows account can see: nothing is set up, or another account set it up. There is no time to show and no Settings.</summary>
+    public bool HasNoSharingHere => IsNotSetUp || Equals(SetUpByAnother);
+
     /// <summary>The summary for a reading, or for no reading at all (<paramref name="reading"/> null: it did not answer).</summary>
     /// <param name="reading">The latest reading, or null.</param>
     /// <param name="now">The time the reading was taken (for how far off a retry is); the clock when omitted.</param>
@@ -199,8 +238,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             ProxyState.Starting => StartingUp,
             ProxyState.Running => Running(reading, now ?? DateTimeOffset.Now),
-            ProxyState.PausedByUser => new(SummaryLevel.Paused, "Paused", "Continue when you are ready.") { More = PausedMore },
+            ProxyState.PausedByUser => PausedByPerson,
             ProxyState.PausedOnBattery => new(SummaryLevel.Paused, "Paused on battery", "It continues when this PC is plugged in."),
+            ProxyState.PausedOnMetered => new(SummaryLevel.Paused, "Paused", "This connection is metered. Sharing will continue when it is not.") { More = PausedOnMeteredMore },
             ProxyState.PausedByCap => new(SummaryLevel.Paused, "Paused for now", "The data limit is used up.") { More = PausedByCapMore },
             ProxyState.Off => new(SummaryLevel.Paused, "Switched off", "Switch it on to share again.") { More = "Windows asks for your permission first." },
             ProxyState.Error => new(SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.")
@@ -217,8 +257,8 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// text size the line under it can be scrolled out of view) and reads as a count over that time, never as people connected now beside a headline that says nobody can
     /// connect (#88). It says connections, not people: one person can make several, and the proxy counts connections.</param>
     /// <param name="Number">The connections, large: those that ended in the time the label names, and those open now.</param>
-    /// <param name="Detail">The data this PC sent and received: "350 KB shared".</param>
-    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB shared".</param>
+    /// <param name="Detail">The data this PC sent and received: "350 KB data used".</param>
+    /// <param name="Spoken">What a screen reader says for the whole figure: "5 connections today, 350 KB data used".</param>
     public sealed record Figure(string Label, string Number, string Detail, string Spoken);
 
     /// <summary>
@@ -256,7 +296,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure("Connections " + when, number, data + " shared", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} shared");
+        return new Figure("Connections " + when, number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} data used");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
@@ -279,14 +319,14 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
                 ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + WorkingMore };
         }
         if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
         // The servers answer, but nobody sent here could connect (#85): what a network or a program on this PC that blocks the connections sharing needs looks like.
         // It is not "Ready to share", which would say this PC can help people when it can help no one. The stricter-router sentence is left out: it ends "Nothing is
         // wrong, and nothing needs changing", which this warning is not, and a network that blocks these connections is itself tested as strict.
         if (r.UnopenedInARow >= UnreachableAfter) { return new(SummaryLevel.Warning, "Sharing, with a warning", UnreachableLine) { More = Unreachable(r.UnopenedInARow) }; }
-        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + " " + VpnMore + " " + AddressesMore };
+        return new(SummaryLevel.Good, "Ready to share", limited ? LimitLine : "Waiting for someone to connect.") { More = Network(r.Reach) + WorkingMore };
     }
 
     /// <summary>

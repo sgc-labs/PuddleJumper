@@ -34,6 +34,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <summary>The name on the allowlist.</summary>
     public const string OperationName = SupportVocabulary.SetupOperationName;
 
+    /// <summary>
+    /// Whether a new proxy pauses on a metered connection when the request does not say (issue #23): it does, so a set-up from an app that does not ask
+    /// does not use a phone's data. A proxy set up before the setting has no line for it and keeps sharing on a metered connection, as it always did.
+    /// </summary>
+    public const bool PauseOnMeteredUnlessSaid = true;
+
     /// <summary>How long the proxy has to answer before the setup counts as failed.</summary>
     public static readonly TimeSpan StartLimit = TimeSpan.FromSeconds(30);
 
@@ -48,10 +54,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     /// <inheritdoc />
     public IReadOnlyList<ElevatedStep> Plan(IReadOnlyDictionary<string, JsonElement> args)
     {
-        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted");
+        ElevatedArgs.Keys(args, ["userSid", "capacity", "capGB", "capDay", "pauseOnBattery"], "rateMbit", "torWarningAccepted", "torNotCheckedAccepted", "pauseOnMetered");
         string userSid = ElevatedArgs.Text(args, "userSid");
         _ = ServiceSddl.Trustee(userSid);   // throws for anything but a local or domain account
-        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true);
+        SnowflakeSettings settings = new(ElevatedArgs.Number(args, "capacity"), SnowflakePorts.Lowest, ElevatedArgs.Number(args, "capGB"), ElevatedArgs.Number(args, "capDay"), ElevatedArgs.Bool(args, "pauseOnBattery"), Enabled: true,
+            PauseOnMetered: args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : PauseOnMeteredUnlessSaid);
         _ = SnowflakeConf.Write(settings);   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
@@ -81,15 +88,22 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             .. rateMbit > 0 ? (ElevatedStep[])[new("Limiting how fast it can send", MakeLimit, UndoLimit)] : [],
             .. setup.Blocks is not null ? (ElevatedStep[])[new(BlockStep, MakeBlock, UndoBlock)] : [],
             new("Letting you start and pause it", GrantUser),
-            new("Starting sharing", Start, ct => _service.StopAsync(setup.Service, ct)),
+            new("Starting sharing", Start, UndoStart),
         ];
+
+        // The folder above is named as the one to delete only when it is there and is the one other accounts can change.
+        private ElevatedWhy Unsafe() => setup.Files.ParentAloneIsUnsafe(setup.Root) ? ElevatedWhy.SharedFolderBlocks : ElevatedWhy.FolderNotSafe;
 
         private async Task Check(CancellationToken ct)
         {
             if (await _service.StateAsync(setup.Service, ct).ConfigureAwait(false) is not null) { throw new ElevatedRefusal(ElevatedWhy.ProxyExists); }
-            if (setup.Files.Exists(setup.Root)) { throw new ElevatedRefusal(ElevatedWhy.FolderInTheWay); }
+            if (setup.Files.Exists(setup.Root) && !setup.Files.LeftEmptyByAnother(setup.Root))
+            {
+                // Uninstalling clears only a folder of our own, so it is not advised for one that other accounts can change.
+                throw new ElevatedRefusal(setup.Files.FolderProblem(setup.Root) is null ? ElevatedWhy.FolderInTheWay : Unsafe());
+            }
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
-            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(ElevatedWhy.FolderNotSafe); }
+            if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
             // A speed limit for this proxy's program is left from a removal cut short, and is made again, as the block below; one for another program is not this setup's to replace.
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
@@ -154,7 +168,6 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
-            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates (issue #58)
         }
 
@@ -187,7 +200,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
                 contents[GeoIpLists.V4Name] = _lists.V4;
                 contents[GeoIpLists.V6Name] = _lists.V6;
             }
-            setup.Files.Create(setup.Root, _serviceSid, contents);
+            setup.Files.Create(setup.Root, _serviceSid, userSid, contents);
             _folderMade = true;
             if (rateMbit == 0) { ClearLeftLimit(); }
             return Task.CompletedTask;
@@ -258,9 +271,24 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
         private async Task Start(CancellationToken ct)
         {
+            // Set to start with Windows only now that the folder is there with its program, and before the proxy is started: until here the service is started by hand
+            // only, so a set-up cut short (power, a restart) never leaves Windows to start, on its own, a program that is not there yet (any account could make the folders
+            // above it and put one there), and one cut short from here on leaves sharing starting with Windows.
+            await _service.RunAsync(SnowflakeServiceCommands.DelayedStart(setup.Service), "starting it with Windows", ct).ConfigureAwait(false);
             _ = await setup.Sc.RunAsync(SnowflakeServiceCommands.Start(setup.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
             string why = await setup.Runtime.WaitUpAsync(setup.Service, _port, StartLimit, ct).ConfigureAwait(false);
             if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start: {why}."); }
+        }
+
+        private async Task UndoStart(CancellationToken ct)
+        {
+            // Back to started by hand before the folder is taken away, so an undo cut short leaves no service that Windows starts with no folder.
+            try
+            {
+                // Windows is asked how it is set now, not what was tried: a change it made and then reported as failed is undone too, and one it refused is left alone.
+                if (_service.Config(setup.Service, ct)?.StartType is not "demand") { await _service.RunAsync(SnowflakeServiceCommands.StartType(setup.Service, "demand"), "setting it back to start by hand", ct).ConfigureAwait(false); }
+            }
+            finally { await _service.StopAsync(setup.Service, ct).ConfigureAwait(false); }
         }
     }
 

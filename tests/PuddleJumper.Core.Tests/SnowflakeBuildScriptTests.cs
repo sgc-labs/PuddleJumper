@@ -75,7 +75,7 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
     private bool Wrote => File.Exists(Path.Combine(_temp, "snowflake", "SHA256SUMS")) || Directory.Exists(Path.Combine(_temp, ".build"));
 
     [Fact]
-    public void TheScriptIsAsciiWithWindowsLineEndingsAndNoByteOrderMark()
+    public void ScriptIsPlainAsciiWithCrLfAndNoBom()
     {
         byte[] bytes = File.ReadAllBytes(Script);
         Assert.DoesNotContain(bytes, b => b > 127);
@@ -95,7 +95,7 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
     }
 
     [Fact]
-    public void OnGitHubAMissingSumsFileFailsTheBuildAndNothingIsWrittenOrDownloaded()
+    public void OnGitHubMissingSumsFailsWithNoAdminNagAndNoWrite()
     {
         (int code, string said) = RunCopy("true");
         Assert.NotEqual(0, code);
@@ -105,7 +105,7 @@ public sealed class SnowflakeBuildScriptTests : IDisposable
     }
 
     [Fact]
-    public void CheckAloneFailsWhenSumsAreMissingAndAnElevatedPersonIsRefusedFirst()
+    public void CheckWithoutSumsFailsOrRefusesAnAdmin()
     {
         (int code, string said) = RunCopy(null, "-Check");
         Assert.NotEqual(0, code);

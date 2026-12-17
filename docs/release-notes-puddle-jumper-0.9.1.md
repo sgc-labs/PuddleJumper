@@ -15,12 +15,15 @@ Nobody browses from your internet address: what passes through goes only to the 
 ### What's new
 
 - **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
+- **It can pause on a metered connection**, such as a phone's hotspot. A new set-up starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
+- **Past months** in the main window shows the connections and data of each month that has ended.
+- **Its windows open where you left them.**
 - **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in** and **Add a desktop shortcut**.
 - **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** a wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
 
 ### Privacy: what it contacts
 
@@ -30,7 +33,9 @@ Puddle Jumper asks GitHub for its list of releases a while after it starts, then
 
 **Check for new versions** in Settings turns the daily check off. It is on unless you turn it off, also when you update from 0.9.0. A first install has it under **Options** too. The button in About still asks when you press it.
 
-Apart from that, its window and tray contact only the sharing on your own PC, and open a web page only when you press a button for one. There are no accounts and no analytics. The whole page: [PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md).
+Apart from that, its window and tray contact only the sharing on your own PC, and open a web page only when you press a button for one. On your PC, it now also keeps the totals of up to 24 months that have ended, and where you left its windows.
+
+There are no accounts and no analytics. The whole page: [PRIVACY.md](https://github.com/sgc-labs/PuddleJumper/blob/main/PRIVACY.md).
 
 ### Install
 
@@ -44,7 +49,10 @@ If Smart App Control blocks it, it can't be installed while Smart App Control is
 
 ### If you have 0.9.0 or the 0.8.0 beta
 
-Install 0.9.1 over it. Sharing and your settings are kept, and sharing goes on with the Snowflake program you have. Press **Update Snowflake** in Settings to take the new one: until then, the fix for a wrong clock doesn't apply.
+1. Install 0.9.1 over it. Sharing and your settings are kept.
+2. Open Puddle Jumper and press **Update Snowflake**, in its window or in Settings. You need an administrator account.
+
+Please don't skip the second step. Until you do it, sharing goes on with the Snowflake program you have, without the fixes to sharing, the pause on a metered connection or past months.
 
 ### Remove it
 
@@ -81,7 +89,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 - **The installer.** A first install has a closed **Options** link with three choices: checking for new versions (ticked), opening Puddle Jumper at sign-in (ticked) and a desktop shortcut (not ticked). An update, a repair and a silent install ask nothing and change none of them (#111, #196, #200).
 - Settings and setup use the same name for opening at sign-in. Turned off in setup, it stays off when sharing is set up.
 - **A standard account** is not offered Set up (#201). With an administrator's password the installer itself works from one: tried on Windows 11 Home in a virtual machine (#199).
-- **The sharing program** is the same Snowflake library, 2.15.4, unchanged; three things of ours around it changed (its own version is build 4, in 0.9.0 it was build 3 of 2.15.4). A clock that was behind for a while no longer loses the date the totals started (#84). Its status page on this PC carries only what the app reads, no longer the Go runtime's own figures. In its log, every line of a message after the first is indented, so text from the network can't pass for one of its own lines (#105). An update of the app leaves the sharing program as it is: all three apply once **Update Snowflake** in Settings has been pressed. Everything else in 0.9.1 works with 0.9.0's program.
+- **The sharing program** is the same Snowflake library, 2.15.4, unchanged; what is ours around it changed (its own version is build 5, in 0.9.0 it was build 3 of 2.15.4). It can pause on a metered connection (#23): it asks Windows every 10 seconds, pauses at once, and goes on about a minute after the connection is no longer metered. Windows 10 before version 2004 cannot say, so the connection does not pause sharing there. It keeps the totals of the newest 24 months that have ended (#22). Its own check that the Snowflake server can be reached no longer counts as data used (#211). A clock that was behind for a while no longer loses the date the totals started (#84). Its status page on this PC carries only what the app reads, no longer the Go runtime's own figures. In its log, every line of a message after the first is indented, so text from the network can't pass for one of its own lines (#105). An update of the app leaves the sharing program as it is: all of this applies once **Update Snowflake** has been pressed, and so does the crash log on a PC set up by 0.9.0 (#193, #223). Until then Settings shows the metered switch greyed out with "Update Snowflake first.", and the main window has no Past months. The rest of 0.9.1 works with 0.9.0's program.
 
 ## For the person publishing: where each new or changed sentence comes from
 
@@ -90,14 +98,19 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 | Says when a new version is out; offers the download page; never downloads or installs | `src\PuddleJumper.App\ReleaseCheck.cs`, `src\PuddleJumper.Core\ReleaseFeed.cs`; the page opened is fixed, never a link from the feed (#111) |
 | When it asks, what the request carries, the switch, the button in About | `ReleaseCheck.cs`; `PRIVACY.md`, on what its window and tray contact |
 | On unless turned off, after an update too | `ReleaseCheck.cs` (`ReleaseChoice`: only a choice to turn it off is stored, so an installed copy that never asked is on) |
+| Pause on a metered connection; on at a new set-up, off after an update | `snowflake\host\metered.go`; `SnowflakeSetup.PauseOnMeteredUnlessSaid`; a settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections); `SettingsWindow.MeteredFirstText` (#23) |
+| Past months | `snowflake\host\past.go`; `src\PuddleJumper.Core\PastMonths.cs`; `MainWindow.ShowPast` (#22) |
+| Windows open where they were left | `windows.json` (#143); `PRIVACY.md`, on what it keeps |
+| Data used; 0 on a PC that has helped nobody | `SnowflakeSummary.Figures` (#224); `snowflake\host\bridgecount.go` (`checkConn`, #211) |
+| The crash log can be written again | `SnowflakeSetupPieces` (#193); `SnowflakeWindowsTests`, from 0.9.0's own folder (#223) |
 | Options on a first install, and its three choices | `src\PuddleJumper.Setup\SetupWording.cs`; `installer\Package.wxs` (the shortcut) |
 | Snowflake removed or blocked by an antivirus, and the two buttons | `SnowflakeSummary.cs` (`ProgramMissing`, `ProgramBlocked`); `ProxyStatus.cs` (#81, #82) |
 | Is it safe for me? | `Wording.cs`; `AboutWindow.xaml` (#89) |
 | The record for troubleshooting | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
 | A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |
-| A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `git diff puddle-jumper-v0.9.0 -- snowflake/host`: the settings keys (`config.go`) and `Totals` are as they were, so 0.9.0's program and the new one read each other's files |
+| A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `Totals` is as it was, so 0.9.0's program and the new one read each other's totals. The settings have one new key, `PauseOnMetered`, written only for the program this version pins (`SnowflakeSettingsChange`), and past months are in a file of their own that 0.9.0's program never opens |
 | Windows' Startup apps | `SignInStart.Refused` (#204) |
 | The notice on Windows Home | `SetupNotice.LinesFor` and `ParagraphsFor` (#93) |
 | A leftover speed limit | `SnowflakeSetup` and the removal's check before it starts (#189, #190) |
-| Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 4, and was 3) |
+| Sharing and settings kept by an update; Update Snowflake | `docs\packaging-puddle-jumper.md`, on an upgrade and the sharing program; its own version is the library's with `hostVersion` after it (`snowflake\verinfo`; `hostVersion` in `snowflake\host\host.go` is 5, and was 3) |
 | Where it was tested | 0.9.0's records (#11, #16, #93); to be checked against 0.9.1's installer test before publishing |

@@ -64,6 +64,14 @@ public sealed class RealMainPicturesTests
             stuck.ApplyView(without.Show(null, Taken));
             return stuck;
         }
+        if (state == MainMockState.SetUpByAnother)
+        {
+            ProxyStatus elsewhere = new();
+            elsewhere.NoteSetUpByAnother();
+            MainWindow other = new(elsewhere);
+            other.Apply(null, Taken);
+            return other;
+        }
         MainWindow w = new(new ProxyStatus { AccountCanApprove = state != MainMockState.NeedsAdministrator });
         if (state.IsNotSetUp) { w.NoteNotInstalled(); }
         w.Apply(ReadingOf(state), Taken);
@@ -83,7 +91,7 @@ public sealed class RealMainPicturesTests
 
     [Theory]
     [MemberData(nameof(States))]
-    public void TheRealMainWindowSaysWhatTheMockUpSaysInEveryStateSoThePicturesAreTrue(string name) => Sta.Run(() =>
+    public void RealWindowSaysWhatTheMockUpSays(string name) => Sta.Run(() =>
     {
         CultureInfo before = CultureInfo.CurrentCulture;
         CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("en-US");   // the pictures are of a 12-hour clock
@@ -180,8 +188,46 @@ public sealed class RealMainPicturesTests
         w.Close();
     });
 
+    /// <summary>The window while the status page does not answer and Windows says sharing is running (nobody can tell whether it shares) or paused, in every set and at the biggest text.</summary>
+    [Theory]
+    [InlineData(BrandMode.Light, 100)]
+    [InlineData(BrandMode.Dark, 100)]
+    [InlineData(BrandMode.HighContrast, 100)]
+    [InlineData(BrandMode.Light, 225)]
+    public void TheRealMainWindowDrawsWhatWindowsSaysWhenItsPageDoesNotAnswer(BrandMode mode, int text) => Sta.Run(() =>
+    {
+        using IDisposable size = TextScale.Force(text);
+        foreach ((string name, bool paused) in new[] { ("status-unreadable", false), ("paused-without-its-page", true) })
+        {
+            ProxyStatus status = new();
+            if (paused) { status.NotePaused(); } else { status.NoteStopped(false); }
+            MainWindow w;
+            using (BrandTheme.Force(mode))
+            using (Contrast.Force(mode == BrandMode.HighContrast))
+            {
+                w = new MainWindow(status) { MaxHeight = text > 100 ? 720 : double.PositiveInfinity };
+                w.ApplyView(status.Show(null, Taken));
+                if (mode == BrandMode.HighContrast)
+                {
+                    foreach ((object key, Color colour) in Scenes.HighContrastBlack) { w.Resources[key] = colour; }
+                }
+                else
+                {
+                    Looks.UseFluent(w, mode == BrandMode.Light ? Looks.Theme.Light : Looks.Theme.Dark);
+                }
+                Looks.ShowOutOfSight(w);
+            }
+            Assert.Equal(paused ? "Paused" : "Sharing's status cannot be read", w.AHero.Headline);
+            string file = $"{name}{(text > 100 ? $"-{text}" : string.Empty)}-{Scenes.Slug(mode)}";
+            BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+            PictureChecks.AssertDrawnAndLegible(w, picture, file);
+            if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{file}.png"), Scenes.Backdrop(mode)); }
+            w.Close();
+        }
+    });
+
     [Fact]
-    public void TheRealMainWindowAtTheBiggestTextOnASmallScreenDraws() => Sta.Run(() =>
+    public void BiggestTextOnASmallScreenIsLegible() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
         foreach (MainMockState state in Biggest)

@@ -21,9 +21,9 @@ public sealed partial class SettingsWindowTests
     }
 
     [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
     public void AStandardAccountSeesTheChoicesAboutSharingAndIsOfferedNothingThatOnlyAnAdministratorCanDo(SharingProgramState state, string line) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
@@ -34,9 +34,9 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible && p.Looked.Count == 1));
         Settle(Looked(w));
         Assert.Equal(line, w.AUpdateText.Text);
-        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText, w.AStandardNote.Text);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
-        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
+        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
         Assert.Same(w.FindResource("Brand.TextDisabled"), w.ADayLabel.Foreground);
         Assert.True(w.ASignIn.IsEnabled);
         Assert.True(w.ACheckReleases.IsEnabled);
@@ -71,7 +71,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(false, 0)]
     [InlineData(true, 10)]   // Windows Home shows a stored speed limit as off: that is not a change for an account that cannot make one
-    public void AStandardAccountSavesItsOwnChoicesAndNeverAsksTheHelper(bool home, int speed) => Sta.Run(() =>
+    public void AStandardAccountSavesWithoutTheHelper(bool home, int speed) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();

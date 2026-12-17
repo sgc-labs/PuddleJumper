@@ -20,7 +20,7 @@ public sealed class ElevatedHelperHardeningTests
     private static HelperLock? Take(string folder) => HelperLock.TryTake(folder, _ => null, elevated: false);
 
     [Fact]
-    public void ASecondHelperCannotTakeTheLockWhileTheFirstHoldsItAndCanOnceItLetsGo()
+    public void TheLockIsRefusedWhileHeldAndFreeOnceReleased()
     {
         using TestFolder folder = new();
         using (HelperLock? first = Take(folder.Path))
@@ -34,7 +34,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void TheLocksOfTwoDifferentFoldersDoNotGetInEachOthersWay()
+    public void LocksOfTwoFoldersAreIndependent()
     {
         using TestFolder one = new();
         using TestFolder two = new();
@@ -45,7 +45,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void ALockFileOtherAccountsCouldHoldIsNeverTrustedBecauseTheFolderMustBeAdministratorOnlyFirst()
+    public void ALockInANonAdminFolderIsRefused()
     {
         using TestFolder folder = new();
         Assert.Throws<UnsafePathException>(() => HelperLock.TryTake(folder.Path, _ => "the folder can be changed by Users", elevated: false));
@@ -54,7 +54,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void TheLockFileIsCheckedAfterItIsMadeAndAFailingCheckLeavesNoHandleOpen()
+    public void AFailedLockFileCheckLeavesNoHandleOpen()
     {
         using TestFolder folder = new();
         int calls = 0;
@@ -72,7 +72,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void TheLockFilesPermissionsLetOthersLookAtItButNeverHoldItsData()
+    public void OthersCanReadTheLockFileButNotHoldIt()
     {
         byte[] descriptor = SafeFs.FromSddl(HelperLock.FileSddl);
         Assert.Null(AdminOnly.CheckDescriptor("the lock file", descriptor));   // the app's check of the install folder accepts it
@@ -82,7 +82,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [ElevatedFact]
-    public void ARealElevatedLockIsAdministratorOnlyAndHeldOnceAtATime()
+    public void AnElevatedLockIsAdminOnlyAndHeldOnce()
     {
         using TestFolder folder = new();
         string helper = folder.Combine("helper");
@@ -103,7 +103,7 @@ public sealed class ElevatedHelperHardeningTests
     // ---- what is looked at before the helper runs, and before something is made
 
     [Fact]
-    public void AParentChainAcceptsWindowsOwnFoldersAndRefusesWhatOthersCanChange()
+    public void ParentChainPassesWindowsFoldersNotOnesOthersChange()
     {
         Assert.Null(AdminOnly.CheckParentChain(Environment.SystemDirectory));
         Assert.Null(AdminOnly.CheckParentChain(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData)));   // ProgramData: users may add folders, as in the stock install, but not delete from it
@@ -120,7 +120,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void ATreeInTheProfileIsRefusedForItsPermissionsAndABadPathGivesAReasonNotACrash()
+    public void AProfileTreeOrBadPathIsRefusedWithAReason()
     {
         using TestFolder folder = new();
         _ = folder.MakeFile("a.txt");
@@ -170,7 +170,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [ElevatedFact]
-    public void AnInstallFolderWhereEverythingIsAdministratorOnlyPassesAndOneLooseFileFailsIt()
+    public void AdminOnlyInstallPassesUntilOneFileIsLoosened()
     {
         using TestFolder folder = new();
         string install = folder.Combine("install");
@@ -188,7 +188,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [ElevatedFact]
-    public void AnInstallFolderWithALinkOrTooManyLevelsInItIsRefused()
+    public void AnInstallWithALinkOrTooDeepIsRefused()
     {
         using TestFolder folder = new();
         string install = folder.Combine("install");
@@ -221,7 +221,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [ElevatedFact]
-    public void AProgramStartedByTheHelperGetsItsBackupRestoreAndOwnershipRightsSwitchedOffAndTheHelperKeepsThem()
+    public void ChildLosesBackupRestoreAndOwnershipRightsNotHelper()
     {
         SafeFs.EnablePrivileges();
         // whoami names the state in the PC's language ("Enabled", "Aktiviert"), so the states are compared with each other; the English words are
@@ -242,7 +242,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public void WithoutSwitchedOnRightsTheScopeDoesNothingAndCanBeDisposedTwice()
+    public void ThePrivilegeScopeCanBeDisposedTwice()
     {
         IDisposable scope = SafeFs.WithoutPrivileges();
         scope.Dispose();
@@ -252,7 +252,7 @@ public sealed class ElevatedHelperHardeningTests
     // ---- the service is marked for deletion (sc.exe 1072)
 
     [Fact]
-    public async Task AServiceAlreadyMarkedForDeletionCountsAsDeletedButOtherFailuresDoNot()
+    public async Task MarkedForDeletionCountsAsDeletedOtherErrorsThrow()
     {
         FakePc pc = new() { ServiceState = "STOPPED", DeleteExitCode = SnowflakeService.MarkedForDeletion };
         SnowflakeService service = new(pc, (_, _) => Task.CompletedTask);
@@ -281,7 +281,7 @@ public sealed class ElevatedHelperHardeningTests
         ElevatedRunner.RunAsync(new SnowflakeRemove(pc, pc, pc, Root, Service, (_, _) => Task.CompletedTask), new ElevatedRequest(SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), Guid.NewGuid().ToString("D")), _ => Task.CompletedTask, CancellationToken.None);
 
     [Fact]
-    public async Task AFolderWithNoMarkerButOnlyWhatASetupPutsInItIsRemovedSoACutShortSetupDoesNotBlockForEver()
+    public async Task AnUnmarkedFolderWithOnlySetupFilesIsRemoved()
     {
         FakePc pc = await WithProxyAsync();
         _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);
@@ -293,7 +293,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public async Task AFolderWithNoMarkerAndAnythingElseInItIsStillLeftAlone()
+    public async Task AnUnmarkedFolderWithOtherFilesIsLeftAlone()
     {
         FakePc pc = await WithProxyAsync();
         _ = pc.Folder!.Remove(SnowflakeLayout.MarkerName);   // HoldsOnlyOurs stays false: something else is in the folder
@@ -305,7 +305,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public async Task AFolderWithAMarkerForAnotherProxyIsLeftAloneEvenWhenItHoldsOnlyOurFiles()
+    public async Task AnotherProxysMarkerKeepsAFolderEvenWithOnlyOurFiles()
     {
         FakePc pc = await WithProxyAsync();
         pc.Folder![SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes("service=SomethingElse\r\nkind=snowflake\r\n");
@@ -318,7 +318,7 @@ public sealed class ElevatedHelperHardeningTests
     }
 
     [Fact]
-    public async Task AFolderOthersCouldChangeIsRefusedWithItsReasonBeforeAnythingIsListed()
+    public async Task AnUnsafeFolderGivesTheStandardReasonNotTheHelpers()
     {
         FakePc pc = await WithProxyAsync();
         pc.FolderUnsafe = "the folder can be changed by Users";
@@ -332,7 +332,7 @@ public sealed class ElevatedHelperHardeningTests
     // ---- turning the proxy off: a stop that is slow is not left half done
 
     [Fact]
-    public async Task ATurnOffThatCannotStopTheProxyInTimeLeavesItRunningAsItWasNotStopped()
+    public async Task ATurnOffThatStopsTooSlowlyIsUndone()
     {
         FakePc pc = await WithProxyAsync();
         Assert.Equal("RUNNING", pc.ServiceState);

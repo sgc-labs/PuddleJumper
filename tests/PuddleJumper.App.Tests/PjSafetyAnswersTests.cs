@@ -36,7 +36,7 @@ public sealed class PjSafetyAnswersTests
     }
 
     [Fact]
-    public void TheAnswersSayOnlyWhatTheCodeAndTheTorProjectBackAndGiveNoLegalAdvice()
+    public void AnswersStickToWhatCodeAndTorBackNoLegalAdvice()
     {
         string all = string.Join(" ", SafetyAnswers.All.Select(a => a.Text));
         Assert.DoesNotContain("Snowflake", all, StringComparison.OrdinalIgnoreCase);   // About names it only in its small print (PjVocabularyTests)
@@ -100,7 +100,7 @@ public sealed class PjSafetyAnswersTests
     });
 
     [Fact]
-    public void TheReadmeGivesTheSameAnswersInTheSameOrderAndTheSameLink()
+    public void ReadmeRepeatsTheAnswersInOrder()
     {
         string readme = ReadmeAsRead();
         int at = readme.IndexOf("## Questions before you share", StringComparison.Ordinal);
@@ -116,7 +116,7 @@ public sealed class PjSafetyAnswersTests
     }
 
     [Fact]
-    public void AboutHasTheAnswersClosedUntilOpenedEachLeadingWithItsQuestionInBold() => Sta.Run(() =>
+    public void AboutShowsAnswersFoldedWithBoldQuestions() => Sta.Run(() =>
     {
         PjAbout w = new(_ => null, Path.GetTempPath(), () => true);
         Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
@@ -144,7 +144,7 @@ public sealed class PjSafetyAnswersTests
     });
 
     [Fact]
-    public void TheLegalFaqOpensInTheBrowserAndSaysWhereItIsWhenItCannot() => Sta.Run(() =>
+    public void LegalFaqOpensInBrowserAndShowsAddressIfItCannot() => Sta.Run(() =>
     {
         List<ProcessStartInfo> started = [];
         PjAbout w = new(i => { started.Add(i); return null; }, Path.GetTempPath(), () => true);

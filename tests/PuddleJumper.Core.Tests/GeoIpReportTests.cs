@@ -31,7 +31,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void ARecentListIsCurrentAndSaysWhenItWasMadeAndHasNoButton()
+    public void ARecentListIsCurrentAndDatedWithNoButton()
     {
         GeoIpReport r = Of(Named, Made, Made, null);
         Assert.Equal(GeoIpState.Current, r.State);
@@ -42,7 +42,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void ListsThatSayNothingOfTheirAgeAreCurrentAndNeverCalledOld()
+    public void UndatedListsAreNeverCalledOld()
     {
         GeoIpReport r = Of(Named, null, null, null, now: Now.AddYears(5));
         Assert.Equal(GeoIpState.Current, r.State);
@@ -52,7 +52,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void AListOlderThanSixMonthsIsOldAndWithNoNewerOneThereIsNothingToPress()
+    public void AListOverSixMonthsIsOldWithNoButton()
     {
         DateTime just = Made.AddDays(180), over = Made.AddDays(181);
         Assert.Equal(GeoIpState.Current, Of(Named, Made, Made, null, now: just).State);
@@ -82,7 +82,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void APairThatIsNotNewerOrSaysNothingOfItsAgeIsNotAnUpdate()
+    public void ANotNewerOrUndatedPairIsNotAnUpdate()
     {
         Assert.Equal(GeoIpState.Current, Of(Named, Made, Made, GeoIpTestLists.Pair(Made)).State);
         Assert.Equal(GeoIpState.Current, Of(Named, Made, Made, GeoIpTestLists.Pair(Made.AddDays(-5))).State);
@@ -90,14 +90,14 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void ADatedPairThatCanBeHadIsAnUpdateToListsThatSayNothingOfTheirAge()
+    public void ADatedPairUpdatesUndatedLists()
     {
         Assert.Equal(GeoIpState.UpdateAvailable, Of(Named, null, null, GeoIpTestLists.Pair(Made)).State);
         Assert.Equal("A newer list of countries is ready.", Of(Named, null, null, GeoIpTestLists.Pair(Made)).Sentence);
     }
 
     [Fact]
-    public void NoListsMeansTheProxyWorksTheSameButCannotSayWhichCountriesAndHasAButtonOnlyWhenListsCanBeHad()
+    public void NoListsStillWorksAndAddButtonOnlyWhenListsOffered()
     {
         GeoIpReport none = Of(Unnamed, null, null, null, missing: true);
         Assert.Equal(GeoIpState.NotThere, none.State);
@@ -109,7 +109,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void ASettingsFileThatDoesNotNameBothListsOrFilesThatAreNotThereMeanNoLists()
+    public void SettingsNotNamingBothOrMissingFilesMeanNoLists()
     {
         Assert.Equal(GeoIpState.NotThere, Of(Unnamed, Made, Made, null).State);                              // files, but not named: the proxy does not use them
         Assert.Equal(GeoIpState.NotThere, Of(Named with { GeoIPv6 = false }, Made, Made, null).State);       // the proxy needs both
@@ -119,7 +119,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void FilesThatDoNotStartLikeAListAreUnreadableAndSaySoWithoutBlamingTheOwner()
+    public void AFileThatIsNotAListIsUnreadable()
     {
         GeoIpReport r = GeoIpReport.Of(Named, Encoding.ASCII.GetBytes("<html>not a list</html>\n"), Head(true, Made), GeoIpTestLists.Pair(Made), Now);
         Assert.Equal(GeoIpState.Unreadable, r.State);
@@ -154,7 +154,7 @@ public sealed class GeoIpReportTests
     [InlineData(GeoIpState.Current, true, "Counting which countries people connect from.")]
     [InlineData(GeoIpState.Old, true, "Counting which countries people connect from.")]
     [InlineData(GeoIpState.UpdateAvailable, true, "Counting which countries people connect from.")]
-    public void TheHeadlineSaysPlainlyWhetherItCountsByCountryAndColourIsNotNeededToTellFromTheWords(GeoIpState state, bool on, string headline)
+    public void TheHeadlineSaysWhetherItCountsByCountry(GeoIpState state, bool on, string headline)
     {
         GeoIpReport r = new(state, state is GeoIpState.NotThere or GeoIpState.Unreadable ? null : Made, Fixable: false);
         Assert.Equal(on, r.CountsOn);
@@ -162,7 +162,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void TheHeadlineIsAFactAndNotASettingSoItNeverSaysOnOrOff()
+    public void TheHeadlineNeverSaysOnOrOff()
     {
         // Settings shows it with no switch beside it (issue #50): "on" or "off" there reads as a switch that is missing
         foreach (string line in new[] { GeoIpReport.CountingLine, GeoIpReport.NotCountingLine })
@@ -175,7 +175,7 @@ public sealed class GeoIpReportTests
     }
 
     [Fact]
-    public void CountsAreOnOnlyWhenTheProxyItselfHasAListItCanReadWhateverCanBeOffered()
+    public void CountsAreOnOnlyWithAReadableListInUse()
     {
         Assert.False(Of(Unnamed, null, null, GeoIpTestLists.Pair(Made)).CountsOn);                       // not named in the settings
         Assert.False(Of(Named, Made, Made, null, missing: true).CountsOn);                                 // named but not there

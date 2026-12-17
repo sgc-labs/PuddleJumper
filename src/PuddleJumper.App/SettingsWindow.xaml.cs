@@ -16,10 +16,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's settings, as plain choices (issues #34 and #24): switches and number boxes in cards, no sentence on show (each is behind the small "i" of
-/// its setting), and removing sharing, or removing Puddle Jumper, in a section of their own. Saving and removing go through the elevated helper (Windows asks
-/// for permission first), with the progress window up. What needs the person's eye (a number that is wrong, a refusal, an update while it was open, sharing that
-/// can be updated) is said in a strip above the footer, outside the scrolling part, and announced to a screen reader (issue sgc-labs/Chappaai#224).
+/// Puddle Jumper's settings: switches and number boxes in cards, each with its explanation behind a small "i".
+/// Saving and removing run the elevated helper (Windows asks for permission first) with the progress window up.
+/// Anything that needs the person's attention is said in a strip above the footer, outside the scrolling part, and announced to a screen reader.
 /// </summary>
 public partial class SettingsWindow : Window
 {
@@ -105,6 +104,8 @@ public partial class SettingsWindow : Window
         ALimitSpeed.IsChecked = !_home && _form.LimitSpeed;   // a limit Windows Home keeps does nothing there, so it is not shown as on
         ASpeed.Text = _form.SpeedMbit.ToString(CultureInfo.CurrentCulture);
         APause.IsChecked = _form.PauseOnBattery;
+        AMetered.IsChecked = _form.PauseOnMetered;
+        ShowCost(ConnectionCost.NotReported);
         AKeepLogs.IsChecked = _form.KeepLogs;
         ASignIn.IsChecked = _signIn == true;
         ASignInTitle.Visibility = ASignInCard.Visibility = _signIn is null ? Visibility.Collapsed : Visibility.Visible;
@@ -113,6 +114,7 @@ public partial class SettingsWindow : Window
         AReleasesNote.Text = ReleasesNoteText;
         ADeleteLogsNote.Text = DeleteLogsNoteText;
         ASpeedNote.Text = SpeedNoteText;
+        AMeteredAbout.Text = MeteredHelp;
         ASpeedGuide.Text = SpeedGuideText;
         // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue sgc-labs/Chappaai#224).
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, AKeepLogs })
@@ -121,7 +123,7 @@ public partial class SettingsWindow : Window
             choice.Unchecked += (_, _) => Sync();
         }
         // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
-        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AKeepLogs, ASignIn, ACheckReleases })
+        foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AMetered, AKeepLogs, ASignIn, ACheckReleases })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
             choice.Unchecked += (_, _) => PermissionSentenceIsOld();
@@ -131,7 +133,7 @@ public partial class SettingsWindow : Window
         ALimitSpeed.Checked += (_, _) => { if (ASpeedGuide.Visibility == Visibility.Visible) { LiveRegion.Announce(ASpeedGuide); } };   // so is that the limit is a guide: said to a screen reader when it is switched on
         foreach ((ToggleButton glyph, UIElement note) in new (ToggleButton, UIElement)[]
         {
-            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
+            (APeopleInfo, APeopleNote), (AMonthInfo, AMonthNote), (ASpreadInfo, ASpreadInfoNote), (ASpeedInfo, ASpeedNote), (AMeteredInfo, AMeteredAbout), (ALogsInfo, ALogsNote), (AReleasesInfo, AReleasesNote), (ACountryInfo, ACountryNotes),
         })
         {
             glyph.Checked += (_, _) => ShowNote(note, open: true);
@@ -182,13 +184,14 @@ public partial class SettingsWindow : Window
     internal void ForStandardAccount()
     {
         _standard = true;
-        AStandardNote.Text = StandardText;
+        AStandardNote.Text = StandardText + Environment.NewLine + SnowflakeSummary.AskAnAdministrator;
         AStandardNote.Visibility = Visibility.Visible;
         ADeleteLogsRow.Visibility = ACountryButton.Visibility = ACountryHelp.Visibility = Visibility.Collapsed;
         ARemoveTitle.Visibility = ARemovals.Visibility = Visibility.Collapsed;
         AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
         ALogsNote.Text = StandardLogsNoteText;
         Sync();
+        ShowMetered();
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
     }
 
@@ -196,10 +199,9 @@ public partial class SettingsWindow : Window
     public bool Removed { get; private set; }
 
     /// <summary>
-    /// Settings does not close under its own question (issue sgc-labs/Chappaai#311): the question is a window that belongs to it, and a question left without the window it was asked in
-    /// is never answered, so the main window would wait for Settings for good. The question is answered first, and Settings can be closed after that.
+    /// Settings does not close while its own question is open: the question is owned by Settings and, left without it, would never be answered,
+    /// so the main window would wait for good.
     /// </summary>
-    /// <param name="e">What the closing may be stopped with.</param>
     protected override void OnClosing(System.ComponentModel.CancelEventArgs e)
     {
         ArgumentNullException.ThrowIfNull(e);
@@ -396,9 +398,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says what spreading the month does, while "Spread it across the month" is ticked and the monthly limit is on: what a day's share is (it follows the typing) and
-    /// that sharing stops for the rest of the day at it, until midnight. The amount in the box may be anything the person is half-way through typing, so while it is
-    /// not a number the sentence says what happens without the figure. Nothing is said while the box is not ticked, or the monthly limit is off.
+    /// While spreading is ticked and the monthly limit is on, says the daily share and that sharing stops at it until midnight.
+    /// While the amount is not yet a valid number, the sentence leaves the figure out.
     /// </summary>
     private void ShowSpreadNote()
     {
@@ -420,6 +421,50 @@ public partial class SettingsWindow : Window
     /// <summary>Said under the speed limit while it is on: it was not measured whether it holds everything that is sent (the whole note is behind the "i").</summary>
     internal const string SpeedGuideText = "Treat this limit as a guide.";
 
+    /// <summary>What an "i" button does, for a screen reader, as the XAML says it of the others.</summary>
+    private const string NoteGlyphHelp = "Shows or hides a note about this setting.";
+
+    /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
+    internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
+
+    /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: the connection does not pause sharing.</summary>
+    internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so this does not pause sharing.";
+
+    /// <summary>Said under the metered switch, greyed out, when it cannot be told that the sharing program in use is one that knows the setting, and no button here would change that.</summary>
+    internal const string MeteredUnavailableText = "Not available right now.";
+
+    /// <summary>Said under the metered switch, greyed out, while the button above the footer would put the right sharing program in place: "Update Snowflake first."</summary>
+    internal static string MeteredFirstText(SharingProgramState state) => MainWindow.SharingButton(state) + " first.";
+
+    private ConnectionCost _cost = ConnectionCost.NotReported;
+
+    /// <summary>
+    /// Says what the proxy last heard from Windows about the connection, when that is that it cannot tell. The proxy asks only while the saved choice is on, so anything
+    /// else says nothing here.
+    /// </summary>
+    internal void ShowCost(ConnectionCost cost)
+    {
+        _cost = cost;
+        ShowMetered();
+    }
+
+    /// <summary>
+    /// The metered switch can be changed only while the sharing program in use is the one that comes with this version: an earlier one refuses a settings file with that
+    /// line, so the helper writes it for no other. A switch that is greyed out says why once the program has been looked at.
+    /// </summary>
+    private void ShowMetered()
+    {
+        bool usable = _sharing == SharingProgramState.UpToDate;
+        AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change (#206)
+        string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
+            : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
+            : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
+        AMeteredNote.Text = note;
+        AMeteredNote.Visibility = note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AutomationProperties.SetHelpText(AMetered, note.Length > 0 ? MeteredHelp + " " + note : MeteredHelp);
+        AutomationProperties.SetHelpText(AMeteredInfo, !usable && note.Length > 0 ? NoteGlyphHelp + " " + note : NoteGlyphHelp);   // Tab skips the greyed switch and lands on its "i"
+    }
+
     /// <summary>Said under the speed limit, which is greyed out, when Windows' speed rule could not be read: why the switch cannot be used, and what to do.</summary>
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
@@ -439,6 +484,7 @@ public partial class SettingsWindow : Window
         _form.LimitMonth = ALimitMonth.IsChecked == true;
         _form.SpreadMonth = ASpread.IsChecked == true;
         _form.PauseOnBattery = APause.IsChecked == true;
+        _form.PauseOnMetered = AMetered.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
         _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
         // On Windows Home the limit is not the person's to change: the form keeps what Windows holds, so Save never asks for a limit there and the window
@@ -479,8 +525,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says a sentence in the strip above the footer (never inside the scrolling choices) and tells a screen reader, again if it is the same sentence again. It is the first thing in
-    /// the strip and the strip is scrolled back to its top, so a sighted person sees it even when the strip scrolls at the biggest text (measured before: it sat about 64 pixels below the visible part at 150% text and 154 to 167 at 225%). A problem has a diamond and the danger colour; a note, such as "nothing was changed", a ring and the text colour: never a colour alone.
+    /// Says a sentence in the strip above the footer and announces it, even when repeated. The strip scrolls to its top so the
+    /// sentence stays in sight at large text sizes. A problem gets a diamond and the danger colour, a note a ring: never colour alone.
     /// </summary>
     internal void Say(string sentence, bool isProblem)
     {
@@ -493,9 +539,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The strip is scrolled to its top for a new message. When the keyboard is on a button lower in the strip (Update Snowflake, Open the new version) and that button is now scrolled out of sight,
-    /// the keyboard goes to the message instead (it is a box a person can reach, and it is in sight), so it is never somewhere that cannot be seen; Tab then goes on to the buttons, which
-    /// scroll into view as they get it. When both fit, nothing moves.
+    /// If focus is on a strip button that scrolling to the top pushed out of sight, moves focus to the message so it is never hidden.
+    /// Tab then reaches the buttons, which scroll into view.
     /// </summary>
     private void KeepTheKeyboardInView()
     {
@@ -599,6 +644,7 @@ public partial class SettingsWindow : Window
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (!replaced) { return; }
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
+        ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
         // The notice sits below a message that is showing (a message is first in the strip, so it is never left below the fold), so it is scrolled into view: a person who is told only by a screen
         // reader, and sees a message and nothing of the update, is not told the same as one who looks.
@@ -690,6 +736,7 @@ public partial class SettingsWindow : Window
         }
         else { AUpdateText.Text = string.Empty; }   // gone: if it comes back, that is a change to announce, even in the very same words
         _sharingLooked = true;
+        ShowMetered();
     }
 
     /// <summary>Whether the first look at the sharing program has been shown (as <see cref="_countriesShown"/> is for the country lists): what it found as the window opened is not announced, what it finds later is.</summary>

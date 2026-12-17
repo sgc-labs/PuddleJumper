@@ -87,12 +87,12 @@ public sealed class TextScaleLayoutTests
     /// <summary>Shows the window on a screen of that size and scale, and checks nothing is clipped, drawn off the window or left out.</summary>
     private static void CheckNothingClipped(Window w, string where, double scale, Looks.Theme theme, double workWidth, double workHeight)
     {
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, theme);
         // the screen is made up (a work area that holds the place the window is shown at), and the window is held to it by the rule that holds it in the app; a MaxHeight set here to the screen's
         // height would be the same number as the real screen's on a runner whose usable height is 720, and the rule would then take it for its own and raise it (sgc-labs/Chappaai#314)
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, workWidth, workHeight));
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);   // after it is shown: before, only the window itself took the scale (sgc-labs/PuddleJumper#229)
         Size client = Frame(w).RenderSize;
         Assert.True(w.ActualHeight <= workHeight + 0.5, where + ": the window is " + w.ActualHeight + " tall on a screen " + workHeight + " tall");
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + ": the window is " + w.ActualWidth + " wide on a screen " + workWidth + " wide");
@@ -174,7 +174,7 @@ public sealed class TextScaleLayoutTests
             settings.AUpdateText.Text = PjSettings.SharingUpdateText;
             settings.ACountryReason.Visibility = Visibility.Visible;   // the longest of the reasons counts are off
             settings.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
+            foreach (ToggleButton glyph in new[] { settings.APeopleInfo, settings.AMonthInfo, settings.ASpreadInfo, settings.ASpeedInfo, settings.AMeteredInfo, settings.ALogsInfo, settings.ACountryInfo }) { glyph.IsChecked = true; }
             CheckNothingClipped(settings, where + "Settings", scale, theme, workWidth, workHeight);
             // the three strips and the footer sit outside the scrolling choices: with all of them on show on a small screen the choices must still have room to be read (before the strips scrolled inside two fifths of the window, 17 was all that was left at 225% on a 1080p screen at 150%)
             Assert.True(settings.AScroll.ViewportHeight >= 200, where + "Settings: the choices have only " + settings.AScroll.ViewportHeight + " of height left");
@@ -241,7 +241,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void ThePeopleBoxesInSettingsFitTheirBiggestNumberAtTheBiggestText() => Sta.Run(() =>
+    public void PeopleBoxesFitTheirBiggestNumberAtBiggestText() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(225);
         PjSettings w = new(Now, 0);
@@ -271,7 +271,7 @@ public sealed class TextScaleLayoutTests
     [InlineData(150)]
     [InlineData(200)]
     [InlineData(225)]
-    public void TheSubRowsInSettingsStandUnderTheWordsOfTheirSwitchAtEveryTextSize(int percent) => Sta.Run(() =>
+    public void SubRowsLineUpWithTheirSwitchWords(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);   // the spread note is on show
@@ -302,7 +302,7 @@ public sealed class TextScaleLayoutTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void TheLabelsInSettingsKeepAGutterFromTheNumberBoxesBesideThem(int percent) => Sta.Run(() =>
+    public void LabelsKeepAGutterFromTheNumberBoxes(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
@@ -335,7 +335,7 @@ public sealed class TextScaleLayoutTests
     /// "Limit data each month" or "Month starts on day" wrap. A line is the label's own line height (its style's, or the font's line spacing where the style sets none).
     /// </summary>
     [Fact]
-    public void AtTheDesignedSizeTheLabelsBesideTheNumberBoxesAreOneLine() => Sta.Run(() =>
+    public void NumberBoxLabelsAreOneLineAtDesignedSize() => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(100);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
@@ -369,11 +369,10 @@ public sealed class TextScaleLayoutTests
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
     [InlineData(225, 2.0, 2560 / 2.0, 1392 / 2.0)]
-    public void TheNewestMessageInSettingsIsInsideTheVisiblePartOfTheStripNeverBelowIt(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void NewestMessageNeverFallsBelowTheStripAtAnyScale(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20);
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
         w.AStale.Visibility = Visibility.Visible;
@@ -381,6 +380,7 @@ public sealed class TextScaleLayoutTests
         w.AUpdate.Visibility = Visibility.Visible;
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
         Assert.True(w.ActualWidth <= workWidth + 0.5, where + "the window is wider than the screen");
         foreach ((string sentence, bool problem) in new[] { ("Windows did not get your permission, so nothing was changed.", false), ("Type a number from 1 to 200, or turn the limit off.", true) })
@@ -411,17 +411,17 @@ public sealed class TextScaleLayoutTests
     [InlineData(150, 1.0, 1366, 720)]
     [InlineData(225, 1.0, 1366, 720)]
     [InlineData(225, 1.5, 1920 / 1.5, 1032 / 1.5)]
-    public void TheUpdatedWhileOpenNoticeIsInSightWhenItComesBelowAMessageAndTheKeyboardIsNeverLeftOutOfSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
+    public void WhileOpenNoticeBelowAMessageAndKeyboardStayInSight(int percent, double scale, double workWidth, double workHeight) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
         PjSettings w = new(Now with { CapGB = 50, CapSpread = true }, 20) { ProgramCheck = new Replaced() };
-        VisualTreeHelper.SetRootDpi(w, new DpiScale(scale, scale));
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = workHeight;
         w.AUpdate.Visibility = Visibility.Visible;
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         Looks.ShowOutOfSight(w);
+        Looks.LayOutAt(w, scale);
         _ = Sta.Until(() => w.AStale.Visibility == Visibility.Visible, TimeSpan.FromMilliseconds(500));   // the look that runs as it opens finds the copy replaced
         w.AStale.Visibility = Visibility.Collapsed;
         string where = percent + "% text at " + (int)(scale * 100) + "% scaling: ";
@@ -455,7 +455,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void AtTheBiggestTextOnASmallScreenTheFiguresStartInViewNotOnlyBehindAScroll() => Sta.Run(() =>
+    public void FiguresStartInViewAtBiggestTextOnSmallScreen() => Sta.Run(() =>
     {
         // the emblem grows with the text, but not past one and a half times (it filled the window at 225% and pushed the figures out of sight)
         using IDisposable size = TextScale.Force(225);
@@ -478,7 +478,7 @@ public sealed class TextScaleLayoutTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void TheMainWindowsFooterWrapsAtItsNarrowestWithLabelsFarLongerThanOurs(int percent) => Sta.Run(() =>
+    public void FooterWrapsLongLabelsAtNarrowestWidth(int percent) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjMain w = ShownMain();
@@ -515,7 +515,7 @@ public sealed class TextScaleLayoutTests
     });
 
     [Fact]
-    public void WhenTheyFitTheFooterIsOneLineWithTheButtonsFlushWithTheEnd() => Sta.Run(() =>
+    public void WithRoomFooterAndHeaderLinksSitFlushOnOneLine() => Sta.Run(() =>
     {
         PjMain w = ShownMain();
         Looks.UseFluent(w, Looks.Theme.Light);
@@ -539,7 +539,7 @@ public sealed class TextScaleLayoutTests
     // ---- high contrast: what a real switch showed ----
 
     [Fact]
-    public void InHighContrastThePausedRingAtTheSmallestSizeIsASolidLineOfTheTextColourNotAThinGreyBlur() => Sta.Run(() =>
+    public void HighContrastPausedRingIsSolidTextColour() => Sta.Run(() =>
     {
         // A real switch to Windows' high contrast (RealDesktopTests, 2 December 2026) showed the ring, one line 1.15 pixels wide, as dim
         // grey at 16 and 20 pixels. Now it is wide enough for whole pixels of the text colour.
@@ -571,7 +571,7 @@ public sealed class TextScaleLayoutTests
     // ---- per-monitor DPI ----
 
     [Fact]
-    public void TheProgramDeclaresPerMonitorDpiAwarenessVersionTwoInTheProgramItself() => ProgramManifest.AssertDeclaresPerMonitorDpiAwarenessVersionTwo("PuddleJumper.App");
+    public void ProgramDeclaresPerMonitorDpiV2() => ProgramManifest.AssertDeclaresPerMonitorDpiAwarenessVersionTwo("PuddleJumper.App");
 
     [Fact]
     public void TheProgramStillRunsAsTheUserWhoStartsIt() => ProgramManifest.AssertRunsAsTheUserWhoStartsIt("PuddleJumper.App");

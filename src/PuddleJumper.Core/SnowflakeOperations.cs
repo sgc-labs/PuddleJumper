@@ -8,7 +8,18 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit: snowflake\build.ps1 -Update writes the same value to snowflake\SHA256SUMS, and a test keeps the two equal.</summary>
-    public const string PinnedExeSha256 = "080963cd0c24e532fd0e7a7ebc687548ee22c306b32742d1a5a5cfe0ad433bf7";
+    public const string PinnedExeSha256 = "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23";
+
+    /// <summary>
+    /// The earlier programs that read the <c>PauseOnMetered</c> line, so a settings change keeps it for them. When the pin
+    /// changes and the old pin reads the line, the old pin is added here in the same commit, or a settings change would switch the pause off without a word.
+    /// </summary>
+    public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } =
+    [
+        "7cbab3f3459134db29cce2d581b170c848d8bbf9ed337d6554758819e3ce257d",
+        "e7919e6254ed14c7f7d86ffc0437414d4bc937bb8247726195705b6fa6bdef3a",
+        "a424f49abfd074d4193823a65ac0deb06bb0f756e6db381f8053e318ce5ac0ab",
+    ];
 
     /// <summary>
     /// The SHA-256 of every sgc-snowflake.exe an earlier build of Puddle Jumper came with (the history of snowflake\SHA256SUMS; the 0.8.0 beta's is
@@ -18,6 +29,7 @@ public static class SnowflakeOperations
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [
+        "080963cd0c24e532fd0e7a7ebc687548ee22c306b32742d1a5a5cfe0ad433bf7",
         "0f5b84850a4955a9da062d675fe32dcb8f2993d666f9bc9ba2ad0a368744b7d6",
         "18817669ddd5693a8eb47f319ce0ef48662b3c96657e3562cb00d523e6e149c3",
         "3a3be2b6a49bc3e716f881991fa60831b84a7683fa752002b246c051648e9b10",
@@ -34,6 +46,12 @@ public static class SnowflakeOperations
         "d9a96b5b81f13016163331a127fe904fd4300fe02867767232e3de275f57e035",
         "e78c7ee5be32e6c550212c64641f6f9275a7aff255e3291ed451bf54e39ba6ab",
         "e8b4944e4fc47d5179cb9c04d8ae251fbfe5c362c63b631c0fe3fb0767742c1c",
+        "fae124a776d411ac7d899cafa4c21b968218db94fbbd66620fc3441738e16ef4",
+        "91695a2b59131b90f125fa870c0c99dc4b5f6ffe2dcc65b0362ee56149251791",
+        "d36535cc72205ea70fa25d396ede937444591dbf6668652745fbbbe2edf13fb9",
+        "7cbab3f3459134db29cce2d581b170c848d8bbf9ed337d6554758819e3ce257d",
+        "e7919e6254ed14c7f7d86ffc0437414d4bc937bb8247726195705b6fa6bdef3a",
+        "a424f49abfd074d4193823a65ac0deb06bb0f756e6db381f8053e318ce5ac0ab",
     ];
 
     /// <summary>
@@ -109,7 +127,8 @@ public static class SnowflakeOperations
         [
             new SnowflakeSetup(sc, events, files, new WindowsProxyRuntime(sc), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, root, inventory: inventory, limits: limits, geoIp: geoIp, blocks: blocks),
             MakeRemove(sc, events, files, limits, blocks),
-            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder)),
+            new SnowflakeSettingsChange(sc, files, new ProxyConfFile(), new ProxyStatusReader(), new WindowsProxyRuntime(sc), root, limits: limits, logs: new KeptLogFiles(appFolder),
+                program: new ProxyProgramFiles(), pinnedSha256: PinnedExeSha256),
             new SnowflakeGeoIpUpdate(sc, files, new ProxyConfFile(), new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root),
             new SnowflakeUpdate(sc, files, new ProxyConfFile(), new ProxyProgramFiles(), new InstalledExeSource(InstalledExePath(appFolder)), PinnedExeSha256, new ProxyLists(), geoIp, new WindowsProxyRuntime(sc), root, blocks: blocks),
         ];

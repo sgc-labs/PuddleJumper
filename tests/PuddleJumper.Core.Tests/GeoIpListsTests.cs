@@ -30,7 +30,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void ABlankLineIsRefusedBecauseTheProxysLibraryPanicsOnOne()
+    public void ABlankLineIsRefused()
     {
         // the library indexes the first character of every line, so a blank line is not "skipped" as its own comment says
         byte[] v4 = GeoIpTestLists.WithLine(GeoIpTestLists.Make(false, Made), First + 10, string.Empty);
@@ -48,7 +48,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void AListWithTooFewRangesIsRefusedEvenWhenItIsBigEnough()
+    public void TooFewRangesAreRefusedInABigList()
     {
         byte[] padded = Encoding.ASCII.GetBytes("# " + new string('x', 900) + "\n");
         byte[] comments = [.. Enumerable.Range(0, 120).SelectMany(_ => padded)];
@@ -92,7 +92,7 @@ public sealed class GeoIpListsTests
     [InlineData("12345::,12345::1,AU")]
     [InlineData("192.0.2.4,192.0.2.5,AU")]
     [InlineData(",2001:db8::ffff,AU")]
-    public void AnIPv6LineThatIsNotTwoAddressesAndACountryIsRefused(string line)
+    public void AMalformedIPv6LineIsRefused(string line)
     {
         byte[] v6 = GeoIpTestLists.WithLine(GeoIpTestLists.Make(true, Made), First + 7, line);
         Assert.Contains("not a range and a country", GeoIpLists.Problem(v6, v6: true), StringComparison.Ordinal);
@@ -106,14 +106,14 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void AnUnknownCountryMarkIsFineBecauseTorsListsUseQuestionMarks()
+    public void AQuestionMarkCountryIsFine()
     {
         byte[] v4 = GeoIpTestLists.WithLine(GeoIpTestLists.Make(false, Made), First + 3, "16777984,16778239,??");
         Assert.Null(GeoIpLists.Problem(v4, v6: false));
     }
 
     [Fact]
-    public void RangesOutOfOrderOverlappingOrBackwardsAreRefusedBecauseTheProxyLooksUpByBinarySearch()
+    public void RangesOutOfOrderOverlappingOrBackwardsAreRefused()
     {
         // line First+1 is 16777472,16777727
         byte[] list = GeoIpTestLists.Make(false, Made);
@@ -128,7 +128,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void AnIPv6AddressIsComparedAsASixteenByteNumberNotAsText()
+    public void IPv6AddressesAreComparedAsNumbers()
     {
         // the fifth range (line First+4) is 2001:db8:4:: and the sixth 2001:db8:5::
         byte[] six = GeoIpTestLists.Make(true, Made);
@@ -188,7 +188,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void AListWithNoHeaderAtAllHasNoDateAndTheHeaderIsOnlyLookedForAtTheTop()
+    public void NoHeaderAtTheTopMeansNoDate()
     {
         Assert.Null(GeoIpLists.GeneratedOn(GeoIpTestLists.Make(false)));
         Assert.Null(GeoIpLists.GeneratedOn([]));
@@ -197,7 +197,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void TheDateOfAPairIsTheOlderOfTheTwoAndUnknownWhenEitherIsUnknown()
+    public void APairIsDatedByItsOlderListOrUndatedIfEitherIs()
     {
         DateTime older = Made.AddDays(-10);
         GeoIpFiles files = new(GeoIpTestLists.Make(false, Made), GeoIpTestLists.Make(true, older), GeoIpFiles.FromInstalled);
@@ -206,7 +206,7 @@ public sealed class GeoIpListsTests
     }
 
     [Fact]
-    public void ThePairIsRefusedWhenEitherListIsBadAndTheReasonSaysWhich()
+    public void ABadIPv4OrIPv6ListRefusesThePairAndIsNamed()
     {
         Assert.Null(GeoIpLists.Problem(GeoIpTestLists.Pair(Made)));
         GeoIpFiles badFour = new([1, 2, 3], GeoIpTestLists.Make(true, Made), GeoIpFiles.FromInstalled);

@@ -12,14 +12,13 @@ import (
 	"strings"
 )
 
-// The configuration file (snowflake.conf) is the host's only input besides -config: the
-// service's command line is fixed, and every value has a strict pattern and range. Unknown
-// keys, repeated keys, anything outside printable ASCII and files over 4 KB are refused.
+// snowflake.conf is the host's only input besides -config, because the service's command
+// line is fixed. Every value has a strict pattern and range. The parser refuses unknown keys,
+// repeated keys, bytes outside printable ASCII and files over 4 KB.
 //
-// The four endpoint keys (Broker, Relay, Stun, NatProbe) exist for tests only: they are
-// accepted only with TestRun=1, then all four are required, and each must point at
-// 127.0.0.1. So no configuration can point a proxy at anything but the Tor Project's own
-// servers (upstream's defaults) or this PC.
+// Broker, Relay, Stun and NatProbe are for tests only. They are accepted only with
+// TestRun=1, which then requires all four, and each must point at 127.0.0.1. So a proxy can
+// reach only the Tor Project's servers (upstream's defaults) or this PC.
 
 const maxConfigSize = 4096
 
@@ -31,6 +30,7 @@ type Config struct {
 	CapDay         int    // day of the month the cap starts again (1 to 28)
 	CapSpread      bool   // also stop for the rest of the day at a thirtieth of the cap (see DailyShareKB); only with CapGB > 0
 	PauseOnBattery bool   // pause while the PC runs on battery
+	PauseOnMetered bool   // pause while Windows says the connection is metered (metered.go); off unless the file says so
 	GeoIP          string // file name beside the conf, or "" for none
 	GeoIPv6        string
 	Enabled        bool
@@ -138,6 +138,10 @@ func (c *Config) set(key, value string) error {
 		v, err := parseBool(value)
 		c.PauseOnBattery = v
 		return err
+	case "PauseOnMetered":
+		v, err := parseBool(value)
+		c.PauseOnMetered = v
+		return err
 	case "Enabled":
 		v, err := parseBool(value)
 		c.Enabled = v
@@ -222,6 +226,9 @@ func (c Config) Format() string {
 		c.Capacity, c.MetricsPort, c.CapGB, c.CapDay, b(c.PauseOnBattery), b(c.Enabled))
 	if c.CapSpread { // written only when on, as Chappa'ai writes it, so a file without it stays as it was
 		s.WriteString("CapSpread=1\n")
+	}
+	if c.PauseOnMetered { // the same: written only when on, so a file from before it stays as it was
+		s.WriteString("PauseOnMetered=1\n")
 	}
 	if c.GeoIP != "" {
 		fmt.Fprintf(&s, "GeoIP=%s\n", c.GeoIP)

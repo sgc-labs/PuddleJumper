@@ -70,6 +70,20 @@ try {
         $B = Save-Commit $w 'bump'
         $r = Invoke-Server $sh $w @('-Commit', $B, '-Audited', $A, '-Verdict', 'PASS')
         Assert ($r.Code -eq 0) "$($sh.Name): a version-only bump after the audit passes ($($r.Out))"
+        foreach ($setting in @('diff.noprefix', 'diff.mnemonicPrefix')) {
+            [void](Invoke-G $w @('config', $setting, 'true'))
+            $r = Invoke-Server $sh $w @('-Commit', $B, '-Audited', $A, '-Verdict', 'PASS')
+            [void](Invoke-G $w @('config', '--unset', $setting))
+            Assert ($r.Code -eq 0) "$($sh.Name): and passes whatever git's $setting says ($($r.Out))"
+        }
+        # a submodule that git's settings leave out of a diff is a change all the same
+        [void](Invoke-G $w @('config', 'diff.ignoreSubmodules', 'all'))
+        New-Item -ItemType Directory -Force -Path (Join-Path $w 'lib\s') | Out-Null
+        [void](Invoke-G $w @('update-index', '--add', '--cacheinfo', "160000,$A,lib/s"))
+        $M = Save-Commit $w 'a submodule'
+        $r = Invoke-Server $sh $w @('-Commit', $M, '-Audited', $A, '-Verdict', 'PASS')
+        [void](Invoke-G $w @('config', '--unset', 'diff.ignoreSubmodules')); [void](Invoke-G $w @('reset', '-q', '--hard', $B))
+        Assert ($M -ne $B -and $r.Code -ne 0 -and $r.Out -match 'lib/s') "$($sh.Name): a submodule changed after the audit is refused, whatever git's settings leave out ($($r.Out))"
         $r = Invoke-Server $sh $w @('-Commit', $A, '-Audited', $A, '-Verdict', 'PASS')
         Assert ($r.Code -ne 0) "$($sh.Name): a commit that is not the one checked out is refused"
         # the bump also changed a line that is not a version line
@@ -77,6 +91,19 @@ try {
         $C = Save-Commit $w 'bump and company'
         $r = Invoke-Server $sh $w @('-Commit', $C, '-Audited', $A, '-Verdict', 'PASS')
         Assert ($r.Code -ne 0) "$($sh.Name): a version file changed beyond its version lines is refused"
+        # what git shows no lines of, and a line of the version file hidden behind a lone carriage return (issue #127)
+        foreach ($case in @(
+                @{ Name = 'a version file that git takes for binary'; Text = ($props -replace '0\.9\.0', '0.9.1' -replace 'SGC Labs', 'Someone') + [char]0 }
+                @{ Name = 'a version file an attribute hides from the diff'; Text = ($props -replace '0\.9\.0', '0.9.1' -replace 'SGC Labs', 'Someone'); Attributes = "*.props -diff`n" }
+                @{ Name = 'a line hidden behind a lone carriage return'; Text = ($props -replace '0\.9\.0</VersionPrefix>', "0.9.1</VersionPrefix>`r<Company>Someone</Company>") })) {
+            [void](Invoke-G $w @('reset', '-q', '--hard', $A))
+            if ($case.Attributes) { Save-File $w '.git\info\attributes' $case.Attributes }
+            Save-File $w 'Directory.Build.props' $case.Text
+            $H = Save-Commit $w 'a hidden change'
+            $r = Invoke-Server $sh $w @('-Commit', $H, '-Audited', $A, '-Verdict', 'PASS')
+            Assert ($r.Code -ne 0 -and $r.Out -match 'Directory\.Build\.props') "$($sh.Name): $($case.Name) is refused ($($r.Out))"
+            Remove-Item -LiteralPath (Join-Path $w '.git\info\attributes') -Force -ErrorAction SilentlyContinue
+        }
         # another file changed after the audit
         $w2 = New-Repo ('srv2-' + ($sh.Name -replace '\W', ''))
         $A2 = Save-Commit $w2 'audited'
@@ -250,6 +277,17 @@ try {
         $r = Invoke-Start $sh (Join-Path $tmp 'nowhere') @('-NoWait')
         Assert ($r.Code -ne 0) "$($sh.Name): a folder that is not a repository is refused"
     }
+
+    # what starts the workflow, and that the two texts about it say the same (sgc-labs/sgc-shared#130)
+    Write-Host 'What the Audit workflow and the server check say about themselves'
+    $audit = ([IO.File]::ReadAllText((Join-Path $root '.github\workflows\audit.yml'))) -replace "`r`n", "`n"
+    $on = [regex]::Match($audit, '(?ms)^on:\n(.*?)^\S').Groups[1].Value -replace '(?m)^\s*#.*\n', ''
+    Assert ($on -match "^  push:\n    branches:\n      - 'attest/\*\*'\s*$") 'the Audit workflow starts only on a push to an attest/ branch'
+    $serverText = ([IO.File]::ReadAllText((Join-Path $toolsDir 'Test-AuditAttestation.ps1'))) -replace '\s+', ' '
+    $auditText = $audit -replace '\n# ', ' ' -replace '\s+', ' '
+    Assert ($serverText -notmatch 'dispatch|three inputs') 'the server check does not say the workflow can be started by hand or with inputs'
+    Assert ($auditText -notmatch 'the only thing that makes') 'the workflow does not claim that nothing else can make its check'
+    Assert ($auditText -match 'anyone who may push to this repository can make such a branch' -and $serverText -match 'Anyone who may push to the repository can still make an attest/ branch') 'both say that anyone with push rights can make an attest/ branch'
 } finally {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }

@@ -113,7 +113,7 @@ public sealed class GeoIpVerifyTests
     // ---- the good case
 
     [Fact]
-    public void ABundleWithGoodSignaturesAndAListThatNamesItIsVerifiedAndGivesTheSignedHash()
+    public void AWellSignedBundleGivesTheSignedHash()
     {
         using TestFolder folder = Folder();
         Release release = new();
@@ -124,7 +124,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void TheCommandVerifiesThenWritesTheFourFilesAndNothingElse()
+    public void VerifyWritesOnlyTheFourFiles()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -155,7 +155,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void ASignatureByAKeyThatIsNotTheDevelopersSubkeyIsRefused()
+    public void AStrangersSignatureOnEitherFileIsRefused()
     {
         using TestFolder folder = Folder();
         string bundle = new Release { BundleSignedBy = Keys.Value.Stranger }.Write(folder);
@@ -165,7 +165,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AKeyFileThatIsNotThePinnedKeyIsRefusedBeforeAnySignatureCounts()
+    public void AKeyThatIsNotThePinnedKeyIsRefused()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -176,7 +176,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AValidlySignedBundleThatTheSignedListDoesNotNameIsRefused()
+    public void AValidlySignedBundleTheListDoesNotNameIsRefused()
     {
         using TestFolder folder = Folder();
         // a list that is validly signed but belongs to another release: it names a different version's file
@@ -186,7 +186,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AValidlySignedBundleWhoseHashTheListGivesDifferentlyIsRefused()
+    public void ABundleWithTheWrongListedHashIsRefused()
     {
         using TestFolder folder = Folder();
         // the list names the file, but with the hash of another file (a mirror serving a different bundle for the same name)
@@ -204,7 +204,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void ALineForAnotherFileWithTheSameHashIsNotMistakenForTheBundlesLine()
+    public void ASimilarFileNameIsNotTakenAsTheBundle()
     {
         using TestFolder folder = Folder();
         string bundle = new Release { SumsText = b => $"{Sha(b)}  x{Name}\n{Sha(b)}  {Name}x\n" }.Write(folder);
@@ -212,7 +212,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AReleaseSignedOver90DaysAgoIsRefusedAndOneInsideTheLimitIsNot()
+    public void EitherSignatureOver90DaysOldIsRefusedButNot80Days()
     {
         using TestFolder folder = Folder();
         string old = new Release { BundleAge = TimeSpan.FromDays(100), SumsAge = TimeSpan.FromDays(100) }.Write(folder);
@@ -226,7 +226,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AReleaseOlderThanTheOneAlreadyInTheFolderIsRefusedUnlessAskedForOnPurpose()
+    public void AnOlderReleaseIsRefusedUnlessAllowed()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -246,7 +246,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AMissingOrEmptyFileOrAPathThatIsNotFullIsRefusedWithAReason()
+    public void MissingOrBadInputsAreRefusedWithAReason()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -262,7 +262,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void AVerifiedBundleWhoseListsAreNotAcceptableIsStillRefusedAndNothingIsWritten()
+    public void BadGeoIpListsInAVerifiedBundleWriteNothing()
     {
         using TestFolder folder = Folder();
         byte[] junk = GeoIpExtractTests.Tgz(GeoIpExtractTests.File_("data/geoip", [1, 2, 3]), GeoIpExtractTests.File_("data/geoip6", [4, 5, 6]));
@@ -274,7 +274,7 @@ public sealed class GeoIpVerifyTests
     // ---- the command line
 
     [Fact]
-    public void TheCommandWantsExactlyOneOfVerifyAndSha256AndTheKeyOnlyWithVerify()
+    public void BadOptionCombinationsAreRefused()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -287,7 +287,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void TheOlderWayWithAHashFromSomeoneElsesCheckStillWorks()
+    public void AHashGivenBySha256StillWorks()
     {
         using TestFolder folder = Folder();
         string bundle = new Release().Write(folder);
@@ -297,7 +297,7 @@ public sealed class GeoIpVerifyTests
     }
 
     [Fact]
-    public void ChappaaiOwnCopyOfTheKeyIsThePinnedKeyAndHasSigningSubkeys()
+    public void ChappaaiKeyCopyIsThePinnedKeyWithSigningSubkeys()
     {
         string? repo = FindRepository();
         Assert.NotNull(repo);

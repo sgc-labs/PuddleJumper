@@ -94,7 +94,7 @@ public sealed class DialogWindowPictureTests
 
     /// <summary>A small work area (as on CI's screen): the text scrolls, the buttons stay whole below it, and what is in view is drawn with its contrast.</summary>
     [Fact]
-    public void TheRealWindowsDrawOnASmallScreenWithTheTextScrollingAndTheButtonsInView() => Sta.Run(() =>
+    public void SmallWindowsDrawScrollAndKeepTheButtonsInView() => Sta.Run(() =>
     {
         using IDisposable forced = BrandTheme.Force(BrandMode.Light);
         SetupNoticeWindow notice = new() { MaxHeight = 320 };

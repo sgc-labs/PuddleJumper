@@ -92,6 +92,7 @@ func TestMetricsPage(t *testing.T) {
 		"sgc_snowflake_month_connections 1",
 		"sgc_snowflake_cap_kb 1e+08",
 		"sgc_snowflake_proxy_starts 1",
+		`sgc_snowflake_connection_cost{cost="unchecked"} 1`,
 		`sgc_snowflake_settings{sha256="0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"} 1`,
 		// upstream's four
 		`tor_snowflake_proxy_connections_total{country="??"} 1`,
@@ -126,6 +127,11 @@ func TestMetricsPage(t *testing.T) {
 		if v, ok := seriesValue(page, name); !ok || int64(v) != w.Unix() {
 			t.Errorf("%s = %v, want %d", name, v, w.Unix())
 		}
+	}
+	// what Windows last said about the connection's cost, one series
+	st.setCost(CostMetered)
+	if _, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics"); !strings.Contains(page, `sgc_snowflake_connection_cost{cost="metered"} 1`) || strings.Count(page, "sgc_snowflake_connection_cost{") != 1 {
+		t.Error("the connection's cost is not shown once")
 	}
 	if strings.Count(page, "sgc_snowflake_state{") != 1 || strings.Count(page, "sgc_snowflake_nat_type{") != 1 {
 		t.Error("more than one state or NAT type series")
@@ -175,7 +181,7 @@ func TestMetricsStates(t *testing.T) {
 	}
 	// people now shows 0 while paused, whatever the counters say
 	hc.status.clientEvent(true)
-	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedCap, StateOff, StateError} {
+	for _, s := range []string{StatePausedUser, StatePausedBattery, StatePausedMetered, StatePausedCap, StateOff, StateError} {
 		hc.status.setState(s)
 		_, page = getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 		if !strings.Contains(page, "sgc_snowflake_clients 0") || !strings.Contains(page, `sgc_snowflake_state{state="`+s+`"} 1`) {

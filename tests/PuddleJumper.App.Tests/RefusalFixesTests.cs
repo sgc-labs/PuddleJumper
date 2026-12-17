@@ -43,7 +43,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void AnInstalledCopyWhoseFolderPassesTheCheckIsOpenedByItsStartingProgram()
+    public void ACheckedInstalledCopyIsOpenedByItsApp()
     {
         string root = Install();
         string? checkedFile = null;
@@ -80,20 +80,20 @@ public sealed class RefusalFixesTests : IDisposable
     [Theory]
     [InlineData("")]
     [InlineData("Program Files")]
-    public void WithoutAFullProgramFilesPathTheDownloadPageIsOffered(string programFiles)
+    public void EmptyOrBareProgramFilesOffersTheDownloadPage(string programFiles)
     {
         Assert.Equal(ElevatedFixKind.GetInstaller, RefusalFixes.Find(Downloads, programFiles, _ => null)!.Kind);
     }
 
     [Fact]
-    public void TheDownloadPageIsTheProjectsOwnReleasesPageOverHttps()
+    public void TheDownloadPageIsOurReleasesPageOverHttps()
     {
         Assert.StartsWith("https://", RefusalFixes.DownloadPage, StringComparison.Ordinal);
         Assert.Equal(PuddleJumper.App.AboutWindow.SourceOnline + "/releases", RefusalFixes.DownloadPage);
     }
 
     [Fact]
-    public void TheInstallFolderAndTheAppAreWhereTheInstallerPutsThem()
+    public void InstallPathsMatchTheInstaller()
     {
         // installer\Package.wxs: Program Files\PuddleJumper\current, and the Start menu entry runs the app there (no launcher of an installer's own)
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
@@ -104,7 +104,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void OpeningTheInstalledCopyHandsOverAndOpensNothingElse()
+    public void OpeningTheInstalledCopyOnlyHandsOver()
     {
         string? handedTo = null;
         int opened = 0;
@@ -114,7 +114,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void TheDownloadButtonOpensThePageInTheBrowserAndStartsNoProgram()
+    public void DownloadButtonOpensThePageAndStartsNoProgram()
     {
         ProcessStartInfo? started = null;
         string? handedTo = null;
@@ -150,7 +150,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void TheSentenceForAnInstalledCopyThatWillNotOpenIsPlainAndNamesAWayOn()
+    public void CouldNotOpenIsShortNamesStartMenuNotHelper()
     {
         Assert.True(RefusalFixes.CouldNotOpen.Length <= 200 && !RefusalFixes.CouldNotOpen.Contains((char)92));   // short and no path
         Assert.Contains("Start menu", RefusalFixes.CouldNotOpen, StringComparison.Ordinal);   // true: the installer makes one Start menu entry (docs\packaging-puddle-jumper.md)
@@ -158,7 +158,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void ARefusalWithAFixShowsItsButtonFirstAndPressingItClosesTheWindowAndActs() => Sta.Run(() =>
+    public void RefusalShowsFixFirstAndPressingItClosesAndActs() => Sta.Run(() =>
     {
         ElevatedFix fix = new(ElevatedFixKind.GetInstaller, "https://example.test/");
         ElevatedFix? acted = null;
@@ -199,7 +199,7 @@ public sealed class RefusalFixesTests : IDisposable
     });
 
     [Fact]
-    public void ARunThatTurnsLogsOffOrDeletesThemStartsTheHelperWithItsSupportLogOffAndOneThatTurnsThemOnDoesNot()
+    public void SupportLogFollowsTheRunsKeepLogsChoice()
     {
         // what the run itself says decides (the choice on disk is not looked at when it is given); the one way every button starts the helper reads it
         Assert.False(RefusalFixes.KeepsSupportLog(new Dictionary<string, System.Text.Json.JsonElement> { ["keepLogs"] = System.Text.Json.JsonSerializer.SerializeToElement(false) }));
@@ -210,7 +210,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void ARefusalOnlyInstallingAgainFixesIsOfferedTheDownloadPage()
+    public void InstallAgainOffersTheDownloadPage()
     {
         // sgc-labs/Chappaai#250: "Open the download page and install Puddle Jumper again" comes with that button; the one way every button runs the helper passes it on
         Assert.Equal(new ElevatedFix(ElevatedFixKind.GetInstaller, RefusalFixes.DownloadPage), RefusalFixes.InstallAgain);
@@ -220,7 +220,7 @@ public sealed class RefusalFixesTests : IDisposable
     }
 
     [Fact]
-    public void EveryButtonThatNeedsTheHelperGoesThroughTheOneWayThatOffersTheFix()
+    public void HelperButtonsAllGoThroughRunWithProgress()
     {
         // A button that called the launcher by itself would show the refusal without its button.
         foreach (string file in new[] { "MainWindow.xaml.cs", "SettingsWindow.xaml.cs" })

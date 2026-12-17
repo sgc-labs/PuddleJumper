@@ -27,7 +27,7 @@ public sealed class TextScaleTests
     }
 
     [Fact]
-    public void WhenWindowsChangesTheSettingAWindowThatIsOpenFollowsWithoutBeingTouched() => Sta.Run(() =>
+    public void AnUntouchedOpenWindowFollowsTheSettingAndBack() => Sta.Run(() =>
     {
         try
         {
@@ -51,7 +51,7 @@ public sealed class TextScaleTests
     });
 
     [Fact]
-    public void EveryTextOnEveryWindowIsTheSettingTimesItsDesignedSize() => Sta.Run(() =>
+    public void AllTextScalesWithTheSetting() => Sta.Run(() =>
     {
         foreach ((string name, Func<Window> make) in AllWindows())
         {
@@ -132,7 +132,7 @@ public sealed class TextScaleTests
     });
 
     [Fact]
-    public void ASettingsWindowIsWiderAtBiggerTextSoItsNumberBoxesFit() => Sta.Run(() =>
+    public void SettingsWidensSoNumberBoxesFit() => Sta.Run(() =>
     {
         using (TextScale.Force(225))
         {

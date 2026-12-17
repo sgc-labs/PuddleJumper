@@ -6,7 +6,7 @@
         xmlns:app="clr-namespace:PuddleJumper.App"
         Title="About Puddle Jumper" Width="440" SizeToContent="Height" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:Placement.Remembers="about"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
     <!-- About (issue 230, docs\design\puddle-jumper-design.md section 11.5): the banner with the moving mark, the name and the version, one sentence, the
          three things a person may want to open, the record for troubleshooting, and the small print behind a closed disclosure. The banner and the text scroll if the

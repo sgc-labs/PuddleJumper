@@ -6,7 +6,7 @@
         xmlns:app="clr-namespace:PuddleJumper.App"
         Title="Puddle Jumper settings" Width="512" SizeToContent="Height" MinWidth="460" MinHeight="260"
         Style="{DynamicResource Brand.Style.Window}"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
     <!-- Settings (issue 230, docs\design\puddle-jumper-design.md section 11.2): cards of switches and number boxes in one column, no sentence on show (each is behind
          the small "i" of its setting), the removals as quiet danger buttons in their own section, and Cancel and Save in a footer that is always in view. The choices
@@ -151,6 +151,19 @@
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, it pauses on battery and carries on when plugged in." />
                         </Grid>
+                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                        <Grid Margin="20,4">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
+                            </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="AMetered" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on a metered connection" VerticalAlignment="Center" />
+                            <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a metered connection"
+                                          AutomationProperties.HelpText="Shows or hides a note about this setting." />
+                        </Grid>
+                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered (issue 23): the connection does not pause sharing then -->
+                        <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
+                        <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </ContentControl>
 

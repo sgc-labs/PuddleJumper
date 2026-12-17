@@ -70,7 +70,7 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
-/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there, not again until a reading has come and gone.</param>
+/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
 /// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing (#81).</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
@@ -151,15 +151,10 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal int Restyles { get; private set; }
 
     /// <summary>
-    /// Makes the menu we hold look its colours up again (sgc-labs/Chappaai#309). A menu lives in a popup of its own, outside every window, so the application's swap of the colour set (which
-    /// tells each open window) never reaches it, and it kept the colours of the set it was first opened in. Neither a change to its resources nor an invalidation reaches the
-    /// brushes its template names, so its styles are put on again: that makes each template, and the brushes in it, anew from the set that is in. The menu stays the same
-    /// one, so it is never swapped under the person. It is done only when the set or the colours it takes moved since it was last done (sgc-labs/Chappaai#325): Windows reports many settings
-    /// that change neither, and every restyle makes the open menu's templates anew, which can make it flicker. "Moved" includes the application's token dictionary being replaced: the
-    /// application reloads it on its own schedule (a late colour update included), and what the menu was last drawn from is then not what the application holds. So after each report it
-    /// is looked at once more when the application has settled, whether or not the follower tells it again.
+    /// Restyles the menu when Windows' mode or colours, or the app's token dictionary, changed. The menu lives in its own popup, so the app's colour swap never reaches it,
+    /// and only reapplying its styles rebuilds the brushes its template uses. Unchanged reports are skipped, since a restyle can make an open menu flicker.
+    /// It checks once more after <see cref="SettleAfter"/>, in case the app reloads its tokens late.
     /// </summary>
-    /// <param name="mode">The set Windows asks for now.</param>
     internal void RefreshLook(BrandMode mode)
     {
         RestyleIfMoved(mode);
@@ -218,9 +213,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
     internal TaskbarIcon Taskbar => _icon;
 
     /// <summary>
-    /// The words held for the tooltip until the icon is in the tray. Windows builds the name a screen reader says for a tray button from the tooltip the icon was added with and the
-    /// current one ("Puddle Jumper - Checking. Puddle Jumper - Sharing, with a warning"), so the icon is added with none and given its tooltip straight after: the name is then
-    /// the current tooltip alone (seen with Windows' own accessibility tree, in a trial with a bare icon). A tooltip set before the icon is added waits here.
+    /// The tooltip held until the icon is in the tray. Windows' screen-reader name for a tray button joins the tooltip given at add time with the current one,
+    /// so the icon is added with no tooltip and given it straight after.
     /// </summary>
     private string _tip = string.Empty;
 

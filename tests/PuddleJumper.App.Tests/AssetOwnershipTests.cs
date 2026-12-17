@@ -23,5 +23,5 @@ public sealed class AssetOwnershipTests
     public void NothingNamesTheOldLogoFolder() => AssetOwnershipRules.AssertNothingNamesTheOldLogoFolder();
 
     [Fact]
-    public void TheAppsIconIsInItsOwnFolderAndNotInTheRepositoryRoot() => AssetOwnershipRules.AssertTheIconIsInTheAppsFolderAndNotInTheRepositoryRoot("pj", "PuddleJumper.ico");
+    public void TheIconLivesInTheAppsFolderNotTheRoot() => AssetOwnershipRules.AssertTheIconIsInTheAppsFolderAndNotInTheRepositoryRoot("pj", "PuddleJumper.ico");
 }

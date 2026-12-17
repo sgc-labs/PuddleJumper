@@ -51,7 +51,7 @@ public sealed class PuddleJumperMarkTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public void InHighContrastTheMarkIsTheRingAndTheCraftInOneColourAndStill(bool still) => Sta.Run(() =>
+    public void HighContrastShowsRingAndCraftStillInOneColour(bool still) => Sta.Run(() =>
     {
         using IDisposable high = Sgc.Shell.Contrast.Force(true);
         PjMark m = PjMark.Create(still);
@@ -229,7 +229,7 @@ public sealed class PuddleJumperMarkTests
     private static readonly string[] FillAndStroke = ["fill", "stroke"];
 
     [Fact]
-    public void TheRingHasNoOrangeAndNoGradientInMarkSvgOrInTheDrawing() => Sta.Run(() =>
+    public void TheRingIsOneBlueWithNoOrangeOrGradient() => Sta.Run(() =>
     {
         // issue #80: a ring that went blue to orange read as split. Orange stays only in the craft's engine glow.
         XElement svg = MarkSvg();
@@ -291,7 +291,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void TheCraftIsMarkSvgsShipPartForPartClippedToTheFarSideOfTheRing() => Sta.Run(() =>
+    public void TheCraftIsMarkSvgsShipClippedToFarSide() => Sta.Run(() =>
     {
         PjMark m = InColour(still: true);
         XElement far = MarkSvg().Descendants(Svg + "clipPath").Single(c => (string?)c.Attribute("id") == "pj-far");
@@ -401,7 +401,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void StoryboardRunsAtTheFrameRateOfChappaaiMarkAndNeverAnimatesMoreThanItDoes() => Sta.Run(() =>
+    public void AnimatesNoMoreThanChappaaiMark() => Sta.Run(() =>
     {
         // as cheap to draw as Chappa'ai's: the same 20 frames a second, and fewer things moving each frame. Chappa'ai's mark is another app's code, so what it
         // does is written here as numbers (Chappa'ai's own tests pin the same ones: 20 frames a second, a 12 second cycle, 35 things moving each frame)
@@ -418,7 +418,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void TheSnowMovesUnderHalfAPixelAFrameAndOnlyTheCraftIsFaster() => Sta.Run(() =>
+    public void SnowMovesUnderHalfAPixelAFrame() => Sta.Run(() =>
     {
         double fastestFlake = PjMark.Flakes.Max(f => (PjMark.Bottom - PjMark.Top) / f.FallSeconds);     // grid units a second
         double perFrame = fastestFlake * 96 / PjMark.GridSize / PjMark.FrameRate;                        // at the About banner's 96 px
@@ -431,7 +431,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void EveryFlakeFallsFromAboveTheTileToBelowItAndBeginsWhereMarkSvgHasIt() => Sta.Run(() =>
+    public void FlakesFallThroughTheTileFromMarkSvgSpots() => Sta.Run(() =>
     {
         PjMark m = InColour(still: false);
         TimelineCollection all = m.Story!.Children;
@@ -460,7 +460,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void FlakesAreSnowColouredAndTheSkyIsUnderTheRingAndTheCraft() => Sta.Run(() =>
+    public void FlakesAreSnowColouredUnderTheRing() => Sta.Run(() =>
     {
         PjMark m = InColour(still: false);
         Assert.Equal(PjMark.Hex("#E6EAEE"), ((SolidColorBrush)((Ellipse)((Canvas)((Canvas)m.Sky.Children[0]).Children[0]).Children[0]).Fill).Color);
@@ -469,7 +469,7 @@ public sealed class PuddleJumperMarkTests
     });
 
     [Fact]
-    public void TheCraftRestsFor7SecondsGlidesOffInTheNextTwoSlidesOutAndRestsAgainEvery12() => Sta.Run(() =>
+    public void TheCraftRestsGlidesOffAndSlidesBack() => Sta.Run(() =>
     {
         PjMark m = InColour(still: false);
         Assert.Equal(TimeSpan.FromSeconds(12), m.Cycle!.Duration.TimeSpan);
@@ -533,7 +533,7 @@ public sealed class PuddleJumperMarkTests
     }
 
     [Fact]
-    public void TheSurfaceBrightensOnlyWhileTheCraftComesThroughAndNeverMoreThanAThirdOfFull() => Sta.Run(() =>
+    public void TheSurfaceGlowsFaintlyAsTheCraftPasses() => Sta.Run(() =>
     {
         PjMark m = InColour(still: false);
         (double At, double Value)[] glow = Frames((DoubleAnimationUsingKeyFrames)m.Cycle!.Children[2]);

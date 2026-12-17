@@ -111,7 +111,7 @@ public sealed class ReleaseFeedTests
     private static string Feed(params string[] entries) => Head + string.Concat(entries) + Tail;
 
     [Fact]
-    public void TheNewestVersionIsFoundWhateverOrderTheFeedListsThemIn()
+    public void TheNewestIsFoundInAnyOrder()
     {
         string feed = Feed(Entry("puddle-jumper-v0.9.0"), Entry("puddle-jumper-v0.9.2"), Entry("puddle-jumper-v0.8.0-beta"), Entry("puddle-jumper-v0.9.1"));
         Assert.Equal("0.9.2", ReleaseFeed.Newest(feed)?.Text);
@@ -152,13 +152,13 @@ public sealed class ReleaseFeedTests
     [InlineData("sgc-labs/Chappaai")]
     [InlineData("someone-else/PuddleJumper")]
     [InlineData("sgc-labs/PuddleJumper/x")]
-    public void AnEntryWhosePageIsAnotherRepositorysIsLeftOutEvenWithAGoodId(string repo)
+    public void AnotherRepositorysEntryIsLeftOut(string repo)
     {
         Assert.Equal("0.9.0", ReleaseFeed.Newest(Feed(Entry("puddle-jumper-v0.9.0"), Entry("puddle-jumper-v9.0.0", repo)))?.Text);
     }
 
     [Fact]
-    public void AnEntryWhoseLinkAndIdNameDifferentVersionsIsLeftOut()
+    public void LinkAndIdOnDifferentVersionsIsLeftOut()
     {
         Assert.Equal("0.9.0", ReleaseFeed.Newest(Feed(Entry("puddle-jumper-v0.9.0"), Entry("puddle-jumper-v9.0.0", idTag: "puddle-jumper-v0.9.5")))?.Text);
     }
@@ -320,7 +320,7 @@ public sealed class ReleaseFeedTests
     }
 
     [Fact]
-    public async Task OneRequestToTheFixedAddressWithAPlainUserAgentAndNothingElse()
+    public async Task OneGetToTheFixedAddressWithOnlyAUserAgent()
     {
         Stand stand = new(_ => Ok(Feed(Entry("puddle-jumper-v0.9.2"))));
         Assert.Equal("0.9.2", (await Ask(stand))?.Text);
@@ -401,7 +401,7 @@ public sealed class ReleaseFeedTests
     }
 
     [Fact]
-    public async Task ABodyOverTheLimitIsNotReadWhetherItsLengthIsSaidOrNot()
+    public async Task ABodyOverTheLimitIsNotReadSizedOrNot()
     {
         Stand said = new(_ => Ok(new string('x', ReleaseFeed.MostBytes + 1)));
         Assert.Null(await Ask(said));
@@ -410,7 +410,7 @@ public sealed class ReleaseFeedTests
     }
 
     [Fact]
-    public async Task ThroughARealHttpClientALongBodyIsNotTakenPastTheLimit()
+    public async Task ARealHttpClientStopsALongBodyAtTheLimitYetReadsAFeed()
     {
         // the app sends through an HttpClient, whose plain SendAsync reads the whole body before it returns: the limit must hold through one too
         Streamed long32 = new(32L << 20);

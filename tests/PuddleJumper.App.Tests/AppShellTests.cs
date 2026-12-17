@@ -98,7 +98,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void ARunWithNoArgumentsShowsTheWindowAndPutsTheIconInTheTray()
+    public void NoArgumentsShowsTheWindowAndTrayIcon()
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start([]));
@@ -110,7 +110,7 @@ public sealed class AppShellTests
     [Theory]
     [InlineData("--tray")]
     [InlineData("--TRAY")]
-    public void StartedAtSignInWithTheTrayArgumentThereIsOnlyTheTrayIcon(string argument)
+    public void TheTrayArgumentStartsWithOnlyTheIcon(string argument)
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start([argument]));
@@ -130,7 +130,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void HandingOverLetsGoOfTheLockBeforeTheOtherCopyStartsThenEndsThisOne()
+    public void HandOverFreesTheLockFirstThenEndsThisCopy()
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start([]));
@@ -142,7 +142,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void WhenTheOtherCopyWillNotStartThisOneCarriesOnAndTakesTheLockAgain()
+    public void FailedHandOverRetakesTheLockAndCarriesOn()
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start([]));
@@ -155,7 +155,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void WhenTheOtherCopyWillNotStartAndAThirdTookTheLockThisOneEndsRatherThanRunUnlocked()
+    public void FailedHandOverEndsIfAThirdCopyHasTheLock()
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start([]));
@@ -177,7 +177,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void ASecondCopyAskingShowsTheFirstOnesWindowRestoredAndInFront()
+    public void ShowRequestShowsWindowInFrontRestoringIfMinimised()
     {
         using Rig rig = new();
         Assert.True(rig.Shell.Start(["--tray"]));
@@ -199,7 +199,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void ClosingTheWindowHidesItToTheTrayAndTellsThemOnceNotEveryTime()
+    public void ClosingHidesToTheTrayWithANoteShownOnce()
     {
         using Rig rig = new();
         _ = rig.Shell.Start([]);
@@ -222,7 +222,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void CloseInTheTrayMenuEndsTheAppAndTheWindowThenReallyCloses()
+    public void TrayCloseEndsTheAppAndTheWindowReallyCloses()
     {
         using Rig rig = new();
         _ = rig.Shell.Start([]);
@@ -269,7 +269,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void AMinimisedWindowIsNotOpenForTheTrayBecauseItAsksNothingItself()
+    public void TrayAsksWhenWindowIsHiddenOrMinimisedNotWhenShown()
     {
         // #32, item 9: a minimised window is still "visible" to WPF, stops its own timer, and used to stop the tray asking too: the
         // dot and tooltip went stale for as long as it was minimised.
@@ -288,7 +288,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void ASignInChoiceThatCannotBeRefreshedDoesNotStopTheApp()
+    public void AFailedSignInRefreshDoesNotStopTheApp()
     {
         foreach (Exception e in new Exception[] { new UnauthorizedAccessException(), new System.Security.SecurityException(), new IOException() })
         {
@@ -311,7 +311,7 @@ public sealed class AppShellTests
     }
 
     [Fact]
-    public void DisposeRemovesTheIconStopsWatchingAndLetsGoOfTheLock()
+    public void DisposeReleasesEverythingAndIgnoresLateCalls()
     {
         using Rig rig = new();
         _ = rig.Shell.Start([]);

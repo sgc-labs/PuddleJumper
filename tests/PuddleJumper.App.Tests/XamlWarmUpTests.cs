@@ -13,7 +13,7 @@ public sealed class XamlWarmUpTests
         assembly.GetTypes().Where(t => t is { IsAbstract: false, IsClass: true } && typeof(Window).IsAssignableFrom(t) && !t.IsNested);
 
     [Fact]
-    public void EveryWindowTheAppsHaveWasBuiltOnceBeforeTheTestsStarted()
+    public void EveryAppWindowIsBuiltInTheWarmUp()
     {
         Sta.Run(() => { });   // the warm-up runs before the first body of any test
         Assembly[] apps = [typeof(ProgressWindow).Assembly, typeof(PuddleJumper.App.MainWindow).Assembly];

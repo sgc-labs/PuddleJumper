@@ -36,7 +36,7 @@ public sealed class ServiceQueryTests
     [Fact]
     public void TheServiceSidIsOneTheFolderRightsTake()
     {
-        Assert.Contains(ServiceIdentity.Sid(SnowflakeProxy.ServiceName), SnowflakeLayoutRights.RootSddl(ServiceIdentity.Sid(SnowflakeProxy.ServiceName)), StringComparison.Ordinal);   // the shape check there accepts it
+        Assert.Contains(ServiceIdentity.Sid(SnowflakeProxy.ServiceName), SnowflakeLayoutRights.RootSddl(ServiceIdentity.Sid(SnowflakeProxy.ServiceName), FakePc.UserSid), StringComparison.Ordinal);   // the shape check there accepts it
     }
 
     [Theory]

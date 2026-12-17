@@ -66,7 +66,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void DeletingIsSentOnlyWithLogsOffAndSaysSoInTheSameRequest()
+    public void DeletingIsSentOnlyWithLogsOffEvenIfAlreadyOff()
     {
         SnowflakeSettingsForm f = new(Now) { KeepLogs = false, DeleteKept = true };
         IReadOnlyDictionary<string, JsonElement> c = f.Changes()!;
@@ -127,7 +127,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void SpreadingTheMonthIsOffUntilChosenAndSentOnlyWhenItChanges()
+    public void SpreadingIsOffUntilChosenAndSentOnChange()
     {
         SnowflakeSettingsForm f = new(Now);
         Assert.False(f.SpreadMonth);
@@ -177,7 +177,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void OnlyALowerLimitOnPeopleWarnsThatItDisconnectsThoseUsingItNow()
+    public void OnlyALowerPeopleLimitWarns()
     {
         SnowflakeSettingsForm f = new(Now) { People = 5 };   // the saved limit (Now) is 10
         Assert.True(f.LowersPeopleLimit);
@@ -215,7 +215,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void ABadChoiceNeverProducesChangesAndOffSwitchesIgnoreTheirNumbers()
+    public void ABadChoiceSendsNothingAndOffBoxesAreIgnored()
     {
         SnowflakeSettingsForm f = new(Now) { LimitMonth = true, MonthGB = 0 };
         Assert.NotNull(f.Problem);
@@ -249,7 +249,7 @@ public sealed class SnowflakeSettingsFormTests
     }
 
     [Fact]
-    public void TheWarningSaysAtLeastThreeMinutesBecauseThatIsTheLeastTheProxyWaits()
+    public void TheWarningSaysAtLeastThreeMinutes()
     {
         Assert.Equal("Lowering how many people can use it at once moves anyone using it now to another volunteer. It starts helping again after at least 3 minutes.",
             new SnowflakeSettingsForm(Now) { People = 5 }.Warning);
@@ -268,5 +268,23 @@ public sealed class SnowflakeSettingsFormTests
         FakePc pc = new();
         SnowflakeSettingsChange op = new(pc, pc, pc, pc, pc, @"C:\ProgramData\SGC Labs\Snowflake");
         Assert.NotEmpty(op.Plan(changes));
+    }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public void PauseOnMeteredStartsAsInUseAndOnlyAChangeIsSent()
+    {
+        Assert.False(new SnowflakeSettingsForm(Now).PauseOnMetered);
+        SnowflakeSettingsForm on = new(Now with { PauseOnMetered = true });
+        Assert.True(on.PauseOnMetered);
+        Assert.Null(on.Changes());
+        on.PauseOnMetered = false;
+        IReadOnlyDictionary<string, JsonElement> c = on.Changes()!;
+        Assert.Equal(["pauseOnMetered"], c.Keys);
+        Assert.False(c["pauseOnMetered"].GetBoolean());
+        Assert.Null(on.Warning);   // it applies at once and nobody is dropped by the change itself
+        SnowflakeSettingsForm off = new(Now) { PauseOnMetered = true };
+        Assert.True(off.Changes()!["pauseOnMetered"].GetBoolean());
     }
 }

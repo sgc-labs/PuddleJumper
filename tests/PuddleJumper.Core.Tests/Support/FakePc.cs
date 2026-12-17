@@ -58,7 +58,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool FailRemoveFolder { get; set; }
 
-    /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
+    /// <summary>The folder above the proxy's (ProgramData\SGC Labs) is there; a setup that finds it missing makes it (see <see cref="Create(string, string, string, IReadOnlyDictionary{string, byte[]})"/>).</summary>
     public bool ParentFolderExists { get; set; } = true;
 
     /// <summary>Something else lives in the folder above the proxy's, so it is never removed.</summary>
@@ -160,6 +160,7 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
                 return Task.FromResult(new ScResult(0, "[SC] DeleteService SUCCESS"));
             case "config":
                 StartType = args[3];
+                if (FailsAfterStartingWithWindows && args[3] == "delayed-auto") { return Task.FromResult(new ScResult(5, "Access is denied.")); }
                 return Task.FromResult(new ScResult(0, "ok"));
             default:
                 return Task.FromResult(new ScResult(0, "ok"));
@@ -187,7 +188,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public string? ParentProblem(string root) => Parent;
 
-    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    public bool LeftEmpty;
+
+    public bool LeftEmptyByAnother(string root) => LeftEmpty && FolderRoot == root;
+
+    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         Log.Add("folder create");
         if (ThrowOnCreateFolder) { throw new IOException("disk full"); }
@@ -199,6 +204,14 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
 
     public bool ParentExists(string root) => ParentFolderExists;
 
+    /// <summary>Windows makes the change to start with it and then says it failed.</summary>
+    public bool FailsAfterStartingWithWindows;
+
+    /// <summary>The problem is in a folder above the one the proxy's goes in.</summary>
+    public bool ProblemIsFurtherUp;
+
+    public bool ParentAloneIsUnsafe(string root) => ParentFolderExists && Parent is not null && !ProblemIsFurtherUp;
+
     public bool RemoveEmptyParent(string root)
     {
         Log.Add("parent remove");
@@ -206,6 +219,11 @@ internal sealed partial class FakePc : IServiceManager, IEventSources, IProxyFil
         ParentFolderExists = false;
         return true;
     }
+
+    /// <summary>What <see cref="ProtectFolders"/> was last asked for, or null when it never was.</summary>
+    public (string Root, string ServiceSid, string UserSid)? FoldersProtected { get; set; }
+
+    public void ProtectFolders(string root, string serviceSid, string userSid) => FoldersProtected = (root, serviceSid, userSid);
 
     public string? FolderProblem(string root) => FolderUnsafe;
 

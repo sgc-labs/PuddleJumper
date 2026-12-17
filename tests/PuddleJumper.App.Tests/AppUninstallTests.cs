@@ -22,7 +22,7 @@ public sealed class AppUninstallTests
         AppUninstall.Plan(appDir, ProgramFiles, setups, ProgramData, exists ?? (_ => true));
 
     [Fact]
-    public void TheSetupProgramIsTheOneWindowsKeepsInThePackageCacheAndNoOtherFile()
+    public void OnlyThePackageCacheSetupCounts()
     {
         Assert.True(AppUninstall.IsCachedSetup(Setup, ProgramData));
         Assert.True(AppUninstall.IsCachedSetup(Setup.ToLowerInvariant(), ProgramData + "\\"));
@@ -41,7 +41,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheInstalledCopyIsTheOneInProgramFilesAndNoOtherFolder()
+    public void OnlyTheProgramFilesCopyIsInstalled()
     {
         Assert.True(AppUninstall.IsInstalledCopy(Installed, ProgramFiles));
         Assert.True(AppUninstall.IsInstalledCopy(@"c:\program files\puddlejumper\CURRENT", ProgramFiles + "\\"));
@@ -54,7 +54,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void ACopyThatIsNotTheInstalledOneHasNoPlanAndNothingIsAskedOfWindows()
+    public void AnotherCopyGetsNoPlanAndAsksNothing()
     {
         int asked = 0;
         AppUninstallPlan? plan = PlanFor(@"C:\Downloads\PuddleJumper", _ => { asked++; return Asked(Setup); });
@@ -63,7 +63,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void OneCachedSetupFoundByTheSetupsUpgradeCodeIsTheOneThatRemovesTheApp()
+    public void TheCachedSetupIsFoundByUpgradeCode()
     {
         string? upgrade = null;
         AppUninstallPlan? plan = PlanFor(Installed, u => { upgrade = u; return Asked(Setup); });
@@ -100,14 +100,14 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheRealLookupAgainstThisPcFindsNothingForTheCopyBeingTestedAndStartsNothing()
+    public void ATestBuildFindsNoPlanOnThisPc()
     {
         // run from a build folder: not the installed copy, so Windows is not even asked
         Assert.Null(AppUninstall.PlanForThisCopy());
     }
 
     [Fact]
-    public void TheRemovalIsTheCachedSetupAskedToRemoveWithProgressOnlyAndThePersonsOwnRights()
+    public void RemovalRunsTheSetupPassiveWithoutRunas()
     {
         ProcessStartInfo info = AppUninstall.SetupRemoval(Setup, ProgramData);
         Assert.Equal(Setup, info.FileName);
@@ -141,7 +141,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void ASetupPlanWithoutTheCachedSetupOpensTheInstalledAppsPageInstead()
+    public void ANonCachedSetupInAPlanOpensInstalledAppsInstead()
     {
         Starter s = new();
         Assert.Equal(UninstallStart.OpenedInstalledApps, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, "nonsense /qn"), ProgramData, s.Start));
@@ -153,7 +153,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheInstalledAppsPlanOpensOnlyWindowsOwnSettingsPage()
+    public void TheInstalledAppsPlanOpensSettingsOnly()
     {
         Starter s = new(noProcess: true);   // the shell often gives no process for a page
         Assert.Equal(UninstallStart.OpenedInstalledApps, AppUninstall.Start(new AppUninstallPlan(UninstallKind.InstalledAppsPage, null), ProgramData, s.Start));
@@ -161,7 +161,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void AStartWindowsRefusesAsCancelledIsAFailureLikeAnyOther()
+    public void ACancelledStartIsAFailure()
     {
         // the setup is started without "runas", so its permission question comes later, from the setup, which says the answer on its own page
         Starter s = new(new Win32Exception(1223));
@@ -169,7 +169,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void AnInstallerThatCannotBeStartedIsAFailureAndSoIsOnePageThatCannotBeOpened()
+    public void SetupOrPageThatWillNotStartIsAFailure()
     {
         Assert.Equal(UninstallStart.Failed, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Setup), ProgramData, new Starter(new Win32Exception(2)).Start));
         Assert.Equal(UninstallStart.Failed, AppUninstall.Start(new AppUninstallPlan(UninstallKind.Package, Setup), ProgramData, new Starter(noProcess: true).Start));
@@ -177,7 +177,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheQuestionSaysWhatGoesWhoIsAffectedAndWhatWindowsAsksInPlainWords()
+    public void TheRemoveQuestionSaysWhatGoesWhoAndWhatWindowsAsks()
     {
         foreach (AppUninstallPlan plan in new[] { new AppUninstallPlan(UninstallKind.Package, Setup), new AppUninstallPlan(UninstallKind.InstalledAppsPage, null) })
         {
@@ -200,7 +200,7 @@ public sealed class AppUninstallTests
     }
 
     [Fact]
-    public void TheWordsAfterwardsAreInPlainEnglishAndNameWhatIsLeft()
+    public void TheNoticesAfterwardsAreInPlainWords()
     {
         Assert.Contains("find Puddle Jumper", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
         Assert.Contains("press Uninstall", AppUninstall.PressUninstall.Text, StringComparison.Ordinal);
@@ -219,7 +219,7 @@ public sealed class AppUninstallTests
         Assert.Contains($"UpgradeCode=\"{AppUninstall.BundleUpgradeCode}\"", File.ReadAllText(Repo.File("installer/Bundle.wxs")), StringComparison.Ordinal);
 
     [Fact]
-    public void TheAppStartsAnInstallerOnlyThroughTheOneFileThatKnowsHowAndNeverWithoutAWindow()
+    public void OnlyOneFileStartsSetupsAndNeverQuietly()
     {
         string source = File.ReadAllText(Repo.File("src/PuddleJumper.App/AppUninstall.cs"));
         foreach (string quiet in new[] { "/qn", "/quiet", "/qb", "/q ", "/silent" })

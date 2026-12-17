@@ -27,7 +27,7 @@ public sealed class SnowflakeSourcesPinTests
     }
 
     [Fact]
-    public void TheProxyProgramOpensItsSettingsFileOnlyAtStartAndOnAReloadAndNeverOnATimer()
+    public void ProxyReadsSnowflakeConfBrieflyAtStartAndReloadOnly()
     {
         // sgc-labs/PuddleJumper#7: WriteThenRename replaces snowflake.conf over a file that Go's os.Open holds without delete sharing, which fails until it is closed again. That is
         // acceptable only because the file is open for the length of one small read, at start and when the service is told to reload; a timer that read it, or a read that kept it open, would

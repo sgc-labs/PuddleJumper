@@ -185,6 +185,7 @@ func TestConfigChappaaiWritten(t *testing.T) {
 		{"chappaai-written.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: true}},
 		{"chappaai-written-nologs.conf", Config{Capacity: 20, MetricsPort: 23456, CapGB: 100, CapDay: 15, PauseOnBattery: true, GeoIP: "geoip", GeoIPv6: "geoip6", Enabled: true, KeepLogs: false}},
 		{"chappaai-written-spread.conf", Config{Capacity: 10, MetricsPort: 20000, CapGB: 100, CapDay: 1, CapSpread: true, Enabled: true, KeepLogs: true}},
+		{"chappaai-written-metered.conf", Config{Capacity: 10, MetricsPort: 20000, CapDay: 1, PauseOnBattery: true, PauseOnMetered: true, Enabled: true, KeepLogs: true}},
 		{"chappaai-written-testrun.conf", Config{Capacity: 0, MetricsPort: 1024, CapGB: 0, CapDay: 28, PauseOnBattery: false, Enabled: false, KeepLogs: true,
 			TestRun: true, Broker: "http://127.0.0.1:9/", Relay: "ws://127.0.0.1:9/", Stun: "stun:127.0.0.1:9", NatProbe: "http://127.0.0.1:9/"}},
 	} {

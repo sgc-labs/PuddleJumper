@@ -117,7 +117,7 @@ public sealed partial class SettingsWindowTests
     }
 
     [Fact]
-    public void TheWindowUnderAQuestionIsSwitchedOffForAScreenReaderTooWhileItIsUpAndGivenBackAfter() => Sta.Run(() =>
+    public void AQuestionSwitchesSettingsOffUntilAnswered() => Sta.Run(() =>
     {
         using IDisposable room = ScreenLimits.ShowingOutOfSight();
         SettingsWindow w = Make(new Probe());
@@ -208,7 +208,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void SettingsThatIsClosedUnderItsQuestionAnyWayCanBeOpenedAgain() => Sta.Run(() =>
+    public void ClosingMainUnderAQuestionClosesSettings() => Sta.Run(() =>
     {
         using IDisposable room = ScreenLimits.ShowingOutOfSight();
         Probe p = new();
@@ -237,7 +237,7 @@ public sealed partial class SettingsWindowTests
     // Issue sgc-labs/Chappaai#325: every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
     // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel (now Close) closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
     [Fact]
-    public void SettingsIsSwitchedOffForAScreenReaderTooWhileAboutIsShownOverTheMainWindowAndEverythingIsGivenBackAfter() => Sta.Run(() =>
+    public void AboutSwitchesSettingsOffUntilClosed() => Sta.Run(() =>
     {
         using IDisposable room = ScreenLimits.ShowingOutOfSight();
         Probe p = new();
@@ -291,7 +291,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AboutShownOverTheMainWindowSwitchesTheMainWindowOffAndGivesItBackWhenClosedWithNothingLeftHeldAnyWay() => Sta.Run(() =>
+    public void AboutGivesTheMainWindowBackEvenIfItsWaitFails() => Sta.Run(() =>
     {
         using IDisposable room = ScreenLimits.ShowingOutOfSight();
         Sta.UseDispatcherContext();

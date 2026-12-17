@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Security;
+using System.Security.AccessControl;
 using System.Text;
 using System.Text.RegularExpressions;
 using Microsoft.Win32;
@@ -108,25 +109,37 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         if (Exists(parent))
         {
             string? problem = AdminOnly.CheckChain(parent);
-            return problem is not null && IsEmptyFolderOfAnother(parent) ? null : problem;   // a folder some other account made first and left empty is replaced (Create)
+            return problem is not null && IsEmptyFolderOfAnother(parent, Path.GetFileName(root)) ? null : problem;   // a folder some other account made first and left empty is replaced (Create)
         }
         string? above = Path.GetDirectoryName(parent);
         // The folder above (ProgramData) is a parent: it lets every account add folders, which the strict rule for the folder itself would refuse.
         return above is not null && Exists(above) ? AdminOnly.CheckParentChain(above) : $"{parent} cannot be made.";
     }
 
+    /// <inheritdoc />
+    public bool LeftEmptyByAnother(string root)
+    {
+        string? parent = Path.GetDirectoryName(root);
+        return parent is not null && Exists(root) && AdminOnly.Check(root) is not null
+            && (IsEmptyFolderOfAnother(root) || IsEmptyFolderOfAnother(parent, Path.GetFileName(root)));
+    }
+
     /// <summary>
-    /// True for a folder that is not a link and has nothing in it: one any account could have made first in a folder that lets every account add
+    /// True for a folder that is not a link and has nothing in it, or nothing but an empty folder named <paramref name="only"/>: one any account could have made first in a folder that lets every account add
     /// folders, to keep the proxy's own from ever being made. Only such a folder is replaced; a folder with anything in it is never touched.
     /// </summary>
-    private static bool IsEmptyFolderOfAnother(string folder)
+    private static bool IsEmptyFolderOfAnother(string folder, string? only = null)
     {
         try
         {
             string? above = Path.GetDirectoryName(folder);
             if (above is null || AdminOnly.CheckParentChain(above) is not null) { return false; }
             using SafeNode node = SafeFs.OpenRoot(folder, directory: true);   // a link is refused here
-            return SafeFs.ListChildren(node).Count == 0;
+            IReadOnlyList<SafeEntry> entries = SafeFs.ListChildren(node);
+            if (entries.Count == 0) { return true; }
+            if (only is null || entries is not [{ IsDirectory: true, IsLink: false } one] || !one.Name.Equals(only, StringComparison.OrdinalIgnoreCase)) { return false; }
+            using SafeNode inner = SafeFs.OpenChild(node, one.Name, directory: true);
+            return SafeFs.ListChildren(inner).Count == 0;
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -139,12 +152,22 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     /// handle of the folder above, which Windows refuses if anything has been put inside it since it was looked at, and the new one is made with
     /// permissions set at creation, which Windows refuses if one has appeared since. True when it was taken away.
     /// </summary>
-    private static bool ReplaceEmptyFolderOfAnother(string folder)
+    private static bool ReplaceEmptyFolderOfAnother(string folder, string? only = null)
     {
-        if (!IsEmptyFolderOfAnother(folder)) { return false; }
+        if (!IsEmptyFolderOfAnother(folder, only)) { return false; }
         try
         {
             using SafeNode above = SafeFs.OpenRoot(Path.GetDirectoryName(folder)!, directory: true);
+            if (only is not null)
+            {
+                using SafeNode node = SafeFs.OpenChild(above, Path.GetFileName(folder), directory: true);
+                if (SafeFs.ListChildren(node) is [var one])
+                {
+                    // Looked at again: only the empty folder is taken away, never a file or a link put where it was.
+                    if (!one.IsDirectory || one.IsLink || !one.Name.Equals(only, StringComparison.OrdinalIgnoreCase)) { return false; }
+                    SafeFs.DeleteChild(node, one.Name);   // refused if something was put in it
+                }
+            }
             SafeFs.DeleteChild(above, Path.GetFileName(folder));
             return true;
         }
@@ -178,14 +201,14 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix];
 
     /// <inheritdoc />
-    public void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files)
+    public void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files)
     {
         ArgumentNullException.ThrowIfNull(files);
         string full = Path.GetFullPath(root).TrimEnd('\\');
         string parent = Path.GetDirectoryName(full) ?? throw new ArgumentException("Not a folder that can be made.", nameof(root));
         string name = Path.GetFileName(full);
-        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid));
-        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid));
+        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
+        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
         byte[] fileSecurity = SafeFs.FromSddl("O:BAG:SY");   // only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder
         SafeFs.EnablePrivileges();
         bool parentMade = false;
@@ -199,7 +222,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using SafeNode above = SafeFs.OpenRoot(parent, directory: true);
             parentReason = AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(above), parent: true);
         }
-        if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
+        if (parentReason is not null && !ReplaceEmptyFolderOfAnother(parent, name)) { throw new UnsafePathException($"Refusing {parent}: {parentReason}"); }
         if (parentReason is not null || !parentThere)
         {
             AdminOnly.CreateFolder(parent);   // fails if one has appeared since: it is never used
@@ -213,6 +236,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             // Checked again on the very handle the folder is made through, so whatever happened at that path since the look above, the folder
             // built in is owned by administrators and no one else can delete or rename what is in it or change its permissions.
             if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
+            // An empty folder another account made under the proxy's own name is taken away; one that stays makes the creating fail.
+            if (Exists(full) && AdminOnly.Check(full) is not null) { _ = ReplaceEmptyFolderOfAnother(full); }
             made = SafeFs.CreateChild(parentNode, name, directory: true, rootSecurity);
             // The folder is ours (creating one that exists fails), and is checked before anything goes in it.
             if (AdminOnly.Check(full) is { } reason) { throw new UnsafePathException($"Refusing {full}: {reason}"); }
@@ -245,6 +270,52 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         {
             made?.Dispose();
         }
+    }
+
+    /// <inheritdoc />
+    public void ProtectFolders(string root, string serviceSid, string userSid)
+    {
+        byte[] rootSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.RootSddl(serviceSid, userSid));
+        byte[] dataSecurity = SafeFs.FromSddl(SnowflakeLayoutRights.DataSddl(serviceSid, userSid));
+        SafeFs.EnablePrivileges();
+        using SafeNode folder = SafeFs.OpenRoot(root, directory: true, SafeAccess.SetSecurity);
+        // The data folder's permissions are its own (protected), so the folder's change below does not reach it or the files in it.
+        using (SafeNode data = SafeFs.OpenChild(folder, "data", directory: true, SafeAccess.SetSecurity))
+        {
+            Protect(data, dataSecurity, SnowflakeLayoutRights.DataFileDacl(serviceSid, userSid));
+        }
+        Protect(folder, rootSecurity, SnowflakeLayoutRights.RootFileDacl(serviceSid, userSid));
+
+        static void Protect(SafeNode node, byte[] security, string fileRights)
+        {
+            SafeFs.SetSecurity(node, security);   // first, so a file made from here on starts with the new ones
+            foreach (SafeEntry entry in SafeFs.ListChildren(node))
+            {
+                if (entry.IsDirectory || entry.IsLink) { continue; }   // the data folder has its own; the program makes no other folder or link
+                try
+                {
+                    // Opened for its permissions only, which another program holding the file open cannot prevent.
+                    using SafeNode file = SafeFs.OpenChild(node, entry.Name, directory: false, SafeAccess.SetSecurity);
+                    if (WithFolderRights(SafeFs.GetSecurity(file), fileRights) is { } changed) { SafeFs.SetSecurity(file, changed); }
+                }
+                catch (Exception e) when (SafeFs.IsNotThere(e)) { }   // gone since the list (the program writes its totals, and the app its settings, through a temporary file)
+            }
+        }
+    }
+
+    /// <summary>
+    /// A file's permissions with those it takes from its folder replaced by <paramref name="fileDacl"/> (owner and group as they were), or null for a file
+    /// with permissions of its own, which keeps them.
+    /// </summary>
+    internal static byte[]? WithFolderRights(byte[] current, string fileDacl)
+    {
+        RawSecurityDescriptor now = new(current, 0);
+        if ((now.ControlFlags & ControlFlags.DiscretionaryAclProtected) != 0) { return null; }
+        now.DiscretionaryAcl = new RawSecurityDescriptor(fileDacl).DiscretionaryAcl;
+        now.SetFlags(now.ControlFlags | ControlFlags.DiscretionaryAclPresent | ControlFlags.DiscretionaryAclAutoInherited);
+        byte[] changed = new byte[now.BinaryLength];
+        now.GetBinaryForm(changed, 0);
+        return changed;
     }
 
     /// <inheritdoc />
@@ -282,6 +353,10 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             }
         }
     }
+
+    /// <inheritdoc />
+    public bool ParentAloneIsUnsafe(string root) => Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd('\\')) is { } parent && Exists(parent)
+        && AdminOnly.Check(parent) is not null && Path.GetDirectoryName(parent) is { } above && AdminOnly.CheckParentChain(above) is null;
 
     /// <inheritdoc />
     public bool ParentExists(string root) => Path.GetDirectoryName(Path.GetFullPath(root).TrimEnd('\\')) is { } parent && Exists(parent);
@@ -374,7 +449,7 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
             try { problem = ProxyListeners.Problem(ProxyListeners.Read(), port, pid); }
             catch (Exception e) when (e is System.ComponentModel.Win32Exception or InvalidDataException) { problem = "Windows would not say what listens on its port"; }
             if (problem is not null) { why = problem; continue; }
-            if (await SnowflakeProxy.FetchAsync(port, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
+            if (await SnowflakeProxy.FetchAsync(port, pid, cancel).ConfigureAwait(false) is null) { why = "its status page does not answer"; continue; }
             return string.Empty;
         }
         return why;

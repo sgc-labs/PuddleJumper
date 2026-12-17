@@ -15,7 +15,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(3, false, 60, false)]     // started by hand
     [InlineData(4, false, 60, false)]     // disabled
     [InlineData(2, true, -1, false)]
-    public void AStoppedServiceStartsByItselfSoonOnlyWhenItWaitsForADelayedStartJustAfterWindowsStarted(int startCode, bool delayed, int secondsSinceBoot, bool soon)
+    public void OnlyADelayedStartJustAfterBootStartsSoon(int startCode, bool delayed, int secondsSinceBoot, bool soon)
     {
         Configured query = new(new ServiceConfig(@"C:\x.exe", startCode, delayed));
         Assert.Equal(soon, SnowflakeServiceControl.StartsByItselfSoon(query, "SgcSnowflake", TimeSpan.FromSeconds(secondsSinceBoot)));
@@ -81,6 +81,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.Starting, ControlAction.Pause)]
     [InlineData(ProxyState.PausedByUser, ControlAction.Continue)]
     [InlineData(ProxyState.PausedOnBattery, ControlAction.None)]   // it continues by itself; the person did not pause it
+    [InlineData(ProxyState.PausedOnMetered, ControlAction.None)]   // the same: it continues by itself a minute after the connection is not metered
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
     [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
     [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button (#119): the record to give to whoever helps
@@ -127,7 +128,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void TheSentencesAreTheOnesTheDesignGivesAndNoneSaysTheProxy()
+    public void SentencesMatchTheDesignAndNeverSayProxy()
     {
         // docs\design\puddle-jumper-design.md, 11.7: each is one line, in the words of the person ("sharing"), never "the proxy"
         Assert.Equal("Sharing is not set up yet.", SnowflakeServiceControl.Sentence(ControlResult.NotInstalled));
@@ -172,7 +173,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public void StartPauseAndContinueAskWindowsDirectlyAndStartNoProgram()
+    public void SourceUsesServiceControlSendNotProcessOrScExe()
     {
         // issue #120: the same service functions the status check uses, judged by Windows' error number; no child process
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs"));
@@ -183,12 +184,14 @@ public sealed class SnowflakeServiceControlTests
 
     [Theory]
     [InlineData(1, ControlResult.NotRunning)]   // SERVICE_STOPPED: the only number that counts as stopped
-    [InlineData(2, ControlResult.Done)]         // starting: not stopped, so the grace stays
-    [InlineData(3, ControlResult.Done)]
+    [InlineData(2, ControlResult.Changing)]     // starting: not stopped, so the grace stays, and not yet on
+    [InlineData(3, ControlResult.Changing)]     // stopping: no longer up
     [InlineData(4, ControlResult.Done)]
-    [InlineData(7, ControlResult.Done)]
-    [InlineData(0, ControlResult.Done)]         // a number Windows does not document is not "stopped"
-    [InlineData(99, ControlResult.Done)]
+    [InlineData(5, ControlResult.Changing)]
+    [InlineData(6, ControlResult.Changing)]
+    [InlineData(7, ControlResult.Paused)]       // SERVICE_PAUSED: a person paused it
+    [InlineData(0, ControlResult.Changing)]     // a number Windows does not document is neither "stopped" nor on
+    [InlineData(99, ControlResult.Changing)]
     public async Task OnlyStateOneIsStopped(int state, ControlResult expected)
     {
         Answers query = new(new ServiceStatus(state, 0));
@@ -197,7 +200,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public async Task AServiceThatIsUpIsDoneForAProbeAndOneThatIsNotThereIsNotInstalled()
+    public async Task ProbeIsDoneWhenRunningAndNotInstalledWhenMissing()
     {
         Assert.Equal(ControlResult.Done, await SnowflakeServiceControl.ProbeAsync("EventLog"));   // Windows' own event log service is always up
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(NoSuchService));
@@ -218,6 +221,25 @@ public sealed class SnowflakeServiceControlTests
         Assert.Equal(ControlResult.NotInstalled, await SnowflakeServiceControl.ProbeAsync(new Answers(null), "SgcSnowflake", CancellationToken.None));
     }
 
+    [Theory]
+    [InlineData(ControlResult.Done)]
+    [InlineData(ControlResult.Paused)]
+    [InlineData(ControlResult.NotRunning)]
+    [InlineData(ControlResult.Changing)]
+    public void RefusedSettingsMeanSetUpByAnotherAccount(ControlResult probed)
+    {
+        Assert.Equal(ControlResult.SetUpByAnother, SnowflakeServiceControl.ForThisAccount(probed, () => true));
+        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => false));
+    }
+
+    [Theory]
+    [InlineData(ControlResult.NotInstalled)]
+    [InlineData(ControlResult.NotAllowed)]
+    [InlineData(ControlResult.Failed)]
+    public void AProbeThatFoundNoServiceNeverLooksAtTheSettings(ControlResult probed)
+    {
+        Assert.Equal(probed, SnowflakeServiceControl.ForThisAccount(probed, () => throw new InvalidOperationException("the settings were looked at")));
+    }
     [Theory]
     [InlineData("")]
     [InlineData("a b")]
@@ -251,7 +273,7 @@ public sealed class SnowflakeServiceControlTests
     }
 
     [Fact]
-    public async Task AServiceManagerThatAnswersTooLateFailsTheProbeAndItsLateRefusalIsNeverAnUnexpectedError()
+    public async Task ALateAnswerFailsTheProbeAndIsNeverUnobserved()
     {
         // The app counts an unobserved task exception as an unexpected error and shows the tray notice. A read that is still blocked when the time
         // limit passes, and is then refused (for example 1115 while Windows shuts down), must not end that way.

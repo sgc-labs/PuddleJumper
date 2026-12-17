@@ -17,42 +17,10 @@ import (
 	"strconv"
 )
 
-// countryList is the two country lists (IPv4 and IPv6) as compact, sorted arrays. It answers
-// exactly what the Tor Project's geoip package (module gitlab.torproject.org/tpo/anti-censorship/
-// geoip, the one this host used before, issue sgc-labs/Chappaai#227) answers, and it is what the proxy library
-// calls through its GeoIP interface (proxy/lib/snowflake.go: GetCountryByAddr, once per
-// connection that ends). The library does not load the lists: this host does, in geoIP().
-//
-// Why it exists: the upstream package keeps every range as two net.IP slices (24 bytes of slice
-// header each, plus a 16-byte array each, 8 bytes of rounding more) and a country string, about
-// 100 bytes a range, and the lists have 684,000 ranges: 101 MB of live heap in a program that
-// otherwise idles. Here a range is 10 bytes (IPv4) or 34 bytes (IPv6) and the 250 or so country
-// names are kept once: about 14 MB.
-//
-// What is kept, on purpose, so that every answer is the same:
-//   - the lookup is the same binary search (sort.Search on "the high end is not below the
-//     address"), then a check that the address is not below the low end of the range it lands
-//     on. It runs on whatever order the file had, so even an unsorted list gives the answer
-//     the old package gave;
-//   - an IPv4 address (net.IP.To4 not nil, which includes IPv4 in IPv6 form) is looked up in the
-//     IPv4 list, anything else in the IPv6 list; an IPv6 line's addresses are compared in their
-//     16-byte form, as the old package did (so an IPv4 address written on an IPv6 line is its
-//     IPv4-in-IPv6 form);
-//   - the country is any text without a comma, not checked or changed;
-//   - a line is `low,high,country`: IPv4 low and high are base-10 whole numbers that fit 32 bits
-//     (strconv.ParseUint, as before), IPv6 ones are net.ParseIP text; a line starting # is
-//     skipped; a line that is not three fields, or has an address that does not parse, makes the
-//     whole load fail, and the host carries on without lists; a line longer than 64 KB fails the
-//     load (bufio.Scanner's limit, as before);
-//   - the two log lines of a load ("Using geoip file ... with checksum <SHA-1>" and "Loaded N
-//     entries into table") are the same text.
-//
-// What differs, and why it is safe: a blank line made the old package panic (it indexed the
-// first character of an empty line); this one fails the load like any other bad line, so the
-// host logs "could not be read" and carries on. Chappa'ai checks every line before it writes a
-// list (GeoIpLists.Problem), so neither can happen on a list Chappa'ai wrote. More than 65,535
-// different country texts fail the load (the lists have about 250). The old package's lock is
-// gone: the arrays never change after the load, so readers need none.
+// countryList holds the IPv4 and IPv6 country lists as compact arrays. It gives the same
+// answers as the Tor Project's geoip package, which this host used before, in far less memory.
+// The proxy library calls it through its GeoIP interface. The host loads it in geoIP().
+// See docs/snowflake-host-design-notes.md, "Compact country lists".
 type countryList struct {
 	names []string // distinct country texts; the arrays hold indexes into it
 

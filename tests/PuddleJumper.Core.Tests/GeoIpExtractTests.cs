@@ -66,7 +66,7 @@ public sealed class GeoIpExtractTests
     // ---- a good bundle
 
     [Fact]
-    public void AGoodBundleGivesTheTwoListsUnchangedTheirManifestAndTheirNotice()
+    public void AGoodBundleWritesListsManifestAndNotice()
     {
         using TestFolder folder = new();
         GeoIpFiles pair = GeoIpTestLists.IpFirePair(Made);
@@ -81,7 +81,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void TheNoticeCarriesTheEntryForThirdPartyNoticesAndWhereTheListsCameFrom()
+    public void TheNoticeNamesTheEntryBundleAndLicence()
     {
         using TestFolder folder = new();
         byte[] bundle = Real();
@@ -97,7 +97,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public async Task TheFilesItWritesAreTheOnesTheAppThenAcceptsAsItsPinnedPair()
+    public async Task TheAppAcceptsTheFilesItWrites()
     {
         using TestFolder folder = new();
         Assert.True(Go(folder, Real()).Done);
@@ -115,7 +115,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void ANewerPairReplacesTheOneThereAndRunningTwiceChangesNothing()
+    public void ANewerPairReplacesOldAndARerunIsHarmless()
     {
         using TestFolder folder = new();
         Assert.True(Go(folder, Real()).Done);
@@ -129,7 +129,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void AnOlderPairIsRefusedWhenANewerOneIsThereUnlessItIsAskedForOnPurpose()
+    public void AnOlderPairIsRefusedUnlessAllowed()
     {
         using TestFolder folder = new();
         GeoIpFiles newer = GeoIpTestLists.IpFirePair(Made.AddDays(30));
@@ -146,7 +146,7 @@ public sealed class GeoIpExtractTests
     // ---- the file is the one that was verified
 
     [Fact]
-    public void ABundleThatIsNotTheOneWhoseHashWasGivenIsRefusedBeforeItIsOpened()
+    public void AWrongOrMalformedHashIsRefused()
     {
         using TestFolder folder = new();
         byte[] bundle = Real();
@@ -164,7 +164,7 @@ public sealed class GeoIpExtractTests
     [InlineData("tor-expert-bundle-windows-x86_64-15.0a4.tar.gz")]
     [InlineData("tor-expert-bundle-windows-x86_64-15.0.3.tar.gz.asc")]
     [InlineData("TOR-EXPERT-BUNDLE-WINDOWS-X86_64-15.0.3.TAR.GZ")]
-    public void AFileNotNamedLikeAReleaseOfTheBundleForWindowsIsRefused(string name)
+    public void ANameUnlikeAWindowsBundleReleaseIsRefused(string name)
     {
         using TestFolder folder = new();
         AssertRefused(folder, Go(folder, Real(), name: name), "not named like a Tor Expert Bundle");
@@ -211,7 +211,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void ABundleWithOneListMissingOrTwiceOrNotAPlainFileIsRefused()
+    public void AMissingDoubledOrLinkedListIsRefused()
     {
         GeoIpFiles pair = GeoIpTestLists.IpFirePair(Made);
         using TestFolder one = new();
@@ -235,7 +235,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void ABundleThatUnpacksToMoreThanAnyRealOneDoesIsStoppedNotLoadedIntoMemory()
+    public void ABundleThatUnpacksTooLargeIsRefused()
     {
         using TestFolder folder = new();
         byte[] big = Tgz(File_("tor/big.bin", new byte[3_000_000]), File_("data/geoip", GeoIpTestLists.IpFirePair(Made).V4), File_("data/geoip6", GeoIpTestLists.IpFirePair(Made).V6));
@@ -279,7 +279,7 @@ public sealed class GeoIpExtractTests
 
     [Theory]
     [MemberData(nameof(WrongHeaders))]
-    public void AListWhoseHeaderDoesNotSayWhatIsExpectedIsRefusedAndNothingIsWritten(string was, string instead)
+    public void AListWithAWrongHeaderIsRefused(string was, string instead)
     {
         using TestFolder folder = new();
         byte[] four = GeoIpTestLists.MakeIpFire(false, Made, changeHeader: line => line.Trim('#', ' ') == was.Trim('#', ' ') ? "# " + instead.Trim('#', ' ') : line);
@@ -292,7 +292,7 @@ public sealed class GeoIpExtractTests
     [InlineData("# License:   CC BY-SA 4.0")]
     [InlineData("# This file has been converted from the IPFire Location database")]
     [InlineData("# Find the full license terms at https://creativecommons.org/licenses/by-sa/4.0/")]
-    public void AListThatLeavesOutAnyOneOfTheLinesThatSayWhoseItIsIsRefused(string removed)
+    public void AListMissingAnAttributionLineIsRefused(string removed)
     {
         using TestFolder folder = new();
         byte[] six = GeoIpTestLists.MakeIpFire(true, Made, changeHeader: line => line == removed ? null : line);
@@ -308,7 +308,7 @@ public sealed class GeoIpExtractTests
     [InlineData("# For internal use only.")]
     [InlineData("# Includes data from MaxMind.")]
     [InlineData("# Do not copy.")]
-    public void AListWithAHeaderLineThatForbidsOrLimitsRedistributionIsRefusedEvenWhenTheExpectedLinesAreThere(string extra)
+    public void AListThatLimitsRedistributionIsRefused(string extra)
     {
         using TestFolder folder = new();
         byte[] four = GeoIpTestLists.MakeIpFire(false, Made, extraHeader: [extra]);
@@ -317,7 +317,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void AListWithNoHeaderAtAllIsRefusedBecauseItsLicenceIsNotStated()
+    public void AListWithNoHeaderFailsTheLicenceCheck()
     {
         byte[] bare = GeoIpTestLists.Make(false, Made);
         byte[] noHeader = Encoding.ASCII.GetBytes(string.Join('\n', Encoding.ASCII.GetString(bare).Split('\n').Where(l => !l.StartsWith('#'))));
@@ -325,7 +325,7 @@ public sealed class GeoIpExtractTests
     }
 
     [Fact]
-    public void TheTwoListsMustBeOnePairMadeTogetherAndSayWhenTheyWereMade()
+    public void ListsMustBeDatedAndMadeTogether()
     {
         using TestFolder apart = new();
         GeoIpFiles different = new(GeoIpTestLists.MakeIpFire(false, Made), GeoIpTestLists.MakeIpFire(true, Made.AddDays(1)), "x");
@@ -338,7 +338,7 @@ public sealed class GeoIpExtractTests
     // ---- writing
 
     [Fact]
-    public void AFolderWhoseParentIsNotThereIsRefusedAndNothingIsLeftBehind()
+    public void AMissingParentFolderIsRefusedCleanly()
     {
         using TestFolder folder = new();
         byte[] bundle = Real();
@@ -368,7 +368,7 @@ public sealed class GeoIpExtractTests
     // ---- the command line
 
     [Fact]
-    public void TheCommandLineGivesExitCodeZeroForDoneTwoForRefusedAndOneForAMistake()
+    public void CommandLineExitCodesForDoneRefusedAndMistake()
     {
         using TestFolder folder = new();
         byte[] bundle = Real();

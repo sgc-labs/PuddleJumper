@@ -20,7 +20,7 @@ public sealed class PjUpgradeSharingTests
     [InlineData("1042", "--update-for-upgrade", "WIX_UPGRADE_DETECTED", "4100")]   // as the person who installs
     [InlineData("18", "--pipe x --op snowflake-update", "WIX_UPGRADE_DETECTED", "6700")]   // after the install script
     [InlineData("3154", "--remove-for-uninstall", "UPGRADINGPRODUCTCODE", "3460")]   // the removal, for an upgrade
-    public void APackWhoseInstallerStartsTheHelperForAnUpgradeIsRefused(string type, string target, string condition, string sequence)
+    public void InstallerStartingTheHelperOnUpgradeIsRefused(string type, string target, string condition, string sequence)
     {
         FakeMsi msi = FakeMsi.Real("0.9.1");
         Assert.Empty(MsiProblems(msi));   // the MSI as the pack makes it
@@ -84,7 +84,7 @@ public sealed class PjUpgradeSharingTests
     }
 
     [Fact]
-    public void TheDocumentsSayWhoMayStartItAndWhyTheInstallerDoesNot()
+    public void DocsSayWhoMayUpdateSharingAndWhyUpgradesDoNot()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
         Assert.Contains("### An upgrade and the sharing program (sgc-labs/Chappaai#233)", packaging, StringComparison.Ordinal);

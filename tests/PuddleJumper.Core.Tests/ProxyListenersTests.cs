@@ -88,9 +88,73 @@ public sealed class ProxyListenersTests
         Assert.Equal("its port is open to more than this PC", ProxyListeners.Problem([Row("0.0.0.0", 23456, 4321)], 23456, 4321));
         Assert.Equal("its port is open to more than this PC", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("192.168.1.5", 23456, 4321)], 23456, 4321));
         Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 6666)], 23456, 4321));   // another program took the port
-        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("::1", 23456, 6666)], 23456, 4321));   // or listens beside the proxy
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("127.0.0.1", 23456, 6666)], 23456, 4321));   // or shares its very address
         Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 0)], 23456, 0));   // no process id is no proof
         Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321)], 23456, -1));
+        Assert.Equal("something other than Puddle Jumper listens on its port", ProxyListeners.Problem([Row("0.0.0.0", 23456, 6666)], 23456, 4321));   // only another program, on every address
+        Assert.Equal("nothing listens on its port", ProxyListeners.Problem([Row("::1", 23456, 4321)], 23456, 4321));   // the proxy, but not where its page is read
+    }
+
+    [Fact]
+    public void ListenersOnOtherAddressesAreNoProblem()
+    {
+        // Windows gives a connection to 127.0.0.1 to the listener on exactly that address before one on every address, and another account cannot take the
+        // exact address the proxy holds: these programs never get the app's connections, so they must not stop it believing the proxy.
+        TcpListenerEntry Row(string address, int port, int pid) => new(IPAddress.Parse(address), port, pid);
+        Assert.Null(ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("0.0.0.0", 23456, 6666)], 23456, 4321));
+        Assert.Null(ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("::", 23456, 6666)], 23456, 4321));
+        Assert.Null(ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("::1", 23456, 6666)], 23456, 4321));
+        Assert.Null(ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("127.0.0.2", 23456, 6666)], 23456, 4321));
+        Assert.Null(ProxyListeners.Problem([Row("127.0.0.1", 23456, 4321), Row("192.168.1.5", 23456, 6666)], 23456, 4321));
+    }
+
+    [Fact]
+    public void TheProcessThatTookAConnectionIsFoundByItsTwoEnds()
+    {
+        TcpConnectionEntry Row(string local, int localPort, string remote, int remotePort, int pid) => new(IPAddress.Parse(local), localPort, IPAddress.Parse(remote), remotePort, pid);
+        TcpConnectionEntry[] rows =
+        [
+            Row("127.0.0.1", 50000, "127.0.0.1", 23456, 1111),   // the app's own end
+            Row("127.0.0.1", 23456, "127.0.0.1", 50000, 4321),   // the end that took it
+            Row("127.0.0.1", 23456, "127.0.0.1", 50001, 6666),   // another connection to the same port
+            Row("127.0.0.2", 23456, "127.0.0.1", 50002, 7777),
+        ];
+        Assert.Equal(4321, ProxyListeners.ServerOf(rows, 23456, 50000));
+        Assert.Equal(6666, ProxyListeners.ServerOf(rows, 23456, 50001));
+        Assert.Equal(0, ProxyListeners.ServerOf(rows, 23456, 50002));   // not on 127.0.0.1
+        Assert.Equal(0, ProxyListeners.ServerOf(rows, 23456, 50003));
+        Assert.Equal(0, ProxyListeners.ServerOf([.. rows, Row("127.0.0.1", 23456, "127.0.0.1", 50000, 6666)], 23456, 50000));   // two answers are none
+    }
+
+    [Fact]
+    public void AConnectionTableIsReadRowByRow()
+    {
+        byte[] table = new byte[4 + 24];
+        BitConverter.GetBytes(1).CopyTo(table, 0);
+        BitConverter.GetBytes(5u).CopyTo(table, 4);   // established
+        IPAddress.Loopback.GetAddressBytes().CopyTo(table, 8);
+        table[12] = 0x5B; table[13] = 0xA0;            // 23456
+        IPAddress.Parse("127.0.0.1").GetAddressBytes().CopyTo(table, 16);
+        table[20] = 0xC3; table[21] = 0x50;            // 50000
+        BitConverter.GetBytes(4321).CopyTo(table, 24);
+        TcpConnectionEntry row = Assert.Single(ProxyListeners.ParseConnectionsV4(table));
+        Assert.Equal(new TcpConnectionEntry(IPAddress.Loopback, 23456, IPAddress.Loopback, 50000, 4321), row);
+        Assert.Throws<InvalidDataException>(() => ProxyListeners.ParseConnectionsV4(table[..^1]));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task WindowsSaysWhichProcessTookAConnection(bool accepted)
+    {
+        using TcpListener listener = new(IPAddress.Loopback, 0);
+        listener.Start();
+        int port = ((IPEndPoint)listener.LocalEndpoint).Port;
+        using TcpClient client = new(AddressFamily.InterNetwork);
+        await client.ConnectAsync(IPAddress.Loopback, port);
+        using TcpClient? taken = accepted ? await listener.AcceptTcpClientAsync() : null;   // and one still waiting to be accepted is the listener's too
+        int localPort = ((IPEndPoint)client.Client.LocalEndPoint!).Port;
+        Assert.Equal(Environment.ProcessId, ProxyListeners.ServerOf(port, localPort));
     }
 
     [Fact]
@@ -153,7 +217,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task ASetupWaitBelievesTheStatusPageOnlyFromTheServicesOwnProcess()
+    public async Task SetupWaitAcceptsOwnPageButFlagsAForeignOne()
     {
         using Page page = new();
         FakePc own = new() { ServiceState = "RUNNING", Pid = Environment.ProcessId };
@@ -163,7 +227,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task ASetupWaitSeesAPausedServiceAnswerButNotAStoppedOne()
+    public async Task SetupWaitAcceptsPausedButNotStopped()
     {
         using Page page = new();
         FakePc paused = new() { ServiceState = "PAUSED", Pid = Environment.ProcessId };   // sharing is paused: the process still runs and its page still answers
@@ -175,7 +239,7 @@ public sealed class ProxyListenersTests
     }
 
     [Fact]
-    public async Task TheStatusReaderBelievesAPageOnlyFromTheServicesOwnProcess()
+    public async Task StatusReaderIgnoresAPageFromAnotherProcess()
     {
         using Page page = new();
         ProxyStatusReader reader = new();
@@ -189,23 +253,23 @@ public sealed class ProxyListenersTests
     {
         Func<string, ServiceStatus?> running = name => name == SnowflakeProxy.ServiceName ? new ServiceStatus(4, 7654) : null;
         Func<IReadOnlyList<TcpListenerEntry>> ours = () => [new(IPAddress.Loopback, 10000, 7654)];
-        Assert.True(SnowflakeProxy.IsServicesPort(10000, running, ours));
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => [new(IPAddress.Loopback, 10000, 99)]));   // another program has the port
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => []));
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => null, ours));
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => new ServiceStatus(1, 0), ours));   // stopped: no process to believe
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, _ => throw new System.ComponentModel.Win32Exception(5), ours));
-        Assert.False(SnowflakeProxy.IsServicesPort(10000, running, () => throw new InvalidDataException()));
+        Assert.Equal(7654, SnowflakeProxy.ServicesProcess(10000, running, ours));
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, running, () => [new(IPAddress.Loopback, 10000, 99)]));   // another program has the port
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, running, () => []));
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, _ => null, ours));
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, _ => new ServiceStatus(1, 0), ours));   // stopped: no process to believe
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, _ => throw new System.ComponentModel.Win32Exception(5), ours));
+        Assert.Null(SnowflakeProxy.ServicesProcess(10000, running, () => throw new InvalidDataException()));
     }
 
     [Fact]
-    public async Task ASettingsChangeAsksTheStatusPageAboutTheServicesOwnProcessOnly()
+    public async Task SettingsChangeAsksOnlyAboutTheServicePid()
     {
         FakePc pc = new() { ServiceState = "RUNNING", Pid = 7654, Source = EventSourceKind.Own, Answer = string.Empty };
         string root = @"C:\ProgramData\SGC Labs\Snowflake";
         pc.ImagePath = SnowflakeLayout.ImagePath(root);
         SnowflakeSettings settings = new(10, 10000, 0, 1, true, Enabled: true);
-        pc.Create(root, FakePc.ServiceSid, new Dictionary<string, byte[]>
+        pc.Create(root, FakePc.ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>
         {
             [SnowflakeLayout.ConfName] = Encoding.ASCII.GetBytes(SnowflakeConf.Write(settings)),
             [SnowflakeLayout.MarkerName] = Encoding.ASCII.GetBytes(SnowflakeLayout.Marker(SnowflakeProxy.ServiceName, DateTime.UtcNow, FakePc.ExeSha)),

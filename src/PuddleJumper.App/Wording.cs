@@ -3,15 +3,9 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What Puddle Jumper is and what sharing means, said the same way wherever the app says it: <see cref="What"/> opens the account behind the setup notice's "Exactly what is shared" and the
-/// README, and About shows <see cref="Both"/> in its small print (About's own line on show is <c>AboutWindow.Sentence</c>). Snowflake may be named wherever it helps a person (issue sgc-labs/Chappaai#234: here, in
-/// <see cref="Data"/>, About's small print, the README and the store listing); the windows' own controls keep plain words ("sharing"), and no window says "proxy".
-/// Each fact is from the code or the proxy library (the table in <c>docs\release-notes-puddle-jumper-0.9.0.md</c> names the source of each):
-/// the people helped see the PC's address (the library's own help for its outbound address); the Tor Project's server that gives out work
-/// and checks the network, and its Snowflake server, and two STUN servers (Google's and BlackBerry's) all learn it; and the visitors' data
-/// goes through the PC to the Tor Project's Snowflake server only (the proxy host allows no other destination). From there it goes on through Tor, so the sites people visit see the address of
-/// a Tor exit relay, not this PC's ("Sites they visit see a Tor address, not yours", #171, #182; the Tor Project's "Types of relays": sites "will see the IP address of the exit relay"). What Tor is follows the
-/// Tor Project's own "What is Tor?": a network of relays run by volunteers that keeps the sites people visit from learning where they are.
+/// What Puddle Jumper is and what sharing means, worded the same everywhere the app says it.
+/// Window controls say "sharing", never "proxy". <c>docs\release-notes-puddle-jumper-0.9.0.md</c> lists the source of each fact.
+/// More: docs/csharp-design-notes.md, "Sources of sharing facts".
 /// </summary>
 internal static class SharingNotice
 {
@@ -28,27 +22,16 @@ internal static class SharingNotice
     internal const string Both = Address + " " + Data;
 
     /// <summary>
-    /// The answer to "can the people I help reach my files?", as strong as the code and no stronger: the sharing program only passes what they send to the Tor Project's Snowflake server
-    /// (it has no way to read this PC's files and nothing in it opens one), so no one who connects is given a way to them through it. Said on Set up and on the installer's first page,
-    /// and a test holds the two the same (issue #12).
+    /// Only as strong as the code: the sharing program just passes data to the Tor Project's Snowflake server and opens no files.
+    /// Shown on Set up and on the installer's first page; a test keeps the two the same.
     /// </summary>
     internal const string NoFiles = "Nobody who connects can reach your files through Puddle Jumper.";
 }
 
 /// <summary>
-/// A cautious beginner's questions before they share, answered in About behind "Is it safe for me?" (sgc-labs/PuddleJumper#89), and in the README's "Questions before you share", word for word
-/// (<c>PjSafetyAnswersTests</c> holds the two the same). About is the one window a person can open both before Set up and at any time after. Each answer is only as strong as its source:
-/// <list type="bullet">
-/// <item>Not using Tor: the sharing program only passes on what other people send (<c>snowflake\host\host.go</c>); nothing in Puddle Jumper sends this PC's own traffic anywhere.</item>
-/// <item>Encrypted: the people helped reach this PC over WebRTC, whose data channels are always encrypted (DTLS), and it is passed on to the Tor Project's server only over TLS
-/// (<c>RelayDomainNamePattern</c> and no <c>AllowNonTLSRelay</c> in <c>host.go</c>); inside both is Tor's own encrypted connection, which the sharing program has no key for.</item>
-/// <item>Data: no limit until one is set, and the three Settings switches named here (<c>SettingsWindow.xaml</c>); Windows Home applies no speed limit (#93).</item>
-/// <item>The address: <see cref="SharingNotice.Address"/>. The internet provider seeing the connections but not their content follows from the encryption above; no Tor Project page says it.</item>
-/// <item>Networks: the VPN request is the Tor Project's (its support page on running a Snowflake proxy, as <see cref="PuddleJumper.Core.SnowflakeSummary.VpnMore"/>); the rest is the README's own advice.</item>
-/// <item>The law: Puddle Jumper gives no legal advice. <see cref="LegalFaq"/> is "The Legal FAQ for Tor Relay Operators" on the Tor Project's site, which describes "the legal issues surrounding Tor in
-/// the United States" and says it "does not constitute legal advice"; no Tor Project page speaks to the law and Snowflake.</item>
-/// <item>Travel: the sharing service starts by itself after Windows starts, and a pause ends at a restart (<see cref="SetupNotice.StartsWithWindows"/>), so it says remove, not pause.</item>
-/// </list>
+/// A beginner's questions before sharing, answered in About under "Is it safe for me?" and word for word in the README
+/// (<c>PjSafetyAnswersTests</c> keeps them the same). About can be opened before Set up and at any time after.
+/// More: docs/csharp-design-notes.md, "Sources of the safety answers".
 /// </summary>
 internal static class SafetyAnswers
 {
@@ -124,7 +107,7 @@ internal static class PauseNotes
 /// </summary>
 internal static class SetupNotice
 {
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit (so any day starts the month), a speed limit of none, and paused on battery so a laptop is not drained.</summary>
+    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit (so any day starts the month), a speed limit of none, paused on battery so a laptop is not drained, and paused on a metered connection so a phone's data is not used.</summary>
     internal const int People = 10;
 
     /// <summary>No monthly limit.</summary>
@@ -135,6 +118,9 @@ internal static class SetupNotice
 
     /// <summary>Whether it pauses on battery.</summary>
     internal const bool PauseOnBattery = true;
+
+    /// <summary>Whether it pauses on a connection Windows calls metered (issue #23).</summary>
+    internal const bool PauseOnMetered = true;
 
     /// <summary>
     /// The window's title (issue #15): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
@@ -149,10 +135,7 @@ internal static class SetupNotice
     /// <summary>The first of the lines always on show: who connects, through what, and that they cannot reach your files.</summary>
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
 
-    /// <summary>
-    /// The second line: what they can see, who else learns the address (the Tor Project's servers, and the two helper servers run by Google and BlackBerry), and that the person does not
-    /// see what passes through (the facts are <see cref="SharingNotice.Address"/> and <see cref="SharingNotice.Data"/>, in full behind <see cref="ExactlyHeader"/>).
-    /// </summary>
+    /// <summary>Second line: who sees the address, and that nobody here reads the data. The full facts are under <see cref="ExactlyHeader"/>.</summary>
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
@@ -187,9 +170,9 @@ internal static class SetupNotice
     }
 
     /// <summary>
-    /// The consent as a screen reader is given it: the question and every line that is on show, as the name of the heading, where the keyboard starts. It is in the tree once (issue #15): the window has no
-    /// description repeating it and the lines on show are left out of the tree, since their words are this name (pointing at them finds the heading); so it is said as the keyboard lands (not on a button, and with no other announcement to
-    /// compete), before anything can be agreed to. The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
+    /// The consent for a screen reader, as the name of the heading where the keyboard starts, so it is heard before anything can be agreed to.
+    /// It is in the tree once: the visible lines are left out of the tree and the window has no description repeating it.
+    /// The buttons carry only <see cref="SetUpHelp"/> and <see cref="CancelHelp"/>.
     /// </summary>
     internal static string Spoken => Heading + " " + string.Join(" ", Lines);
 
@@ -215,21 +198,30 @@ internal static class SetupNotice
     /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue sgc-labs/Chappaai#253),
     /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC. The speed limit is left out on Windows Home, which cannot apply one (issue #93).
     /// </summary>
-    internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
+    internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition(), WindowsTellsMetered);
 
-    /// <summary>The choices it starts with, with or without the one that needs a battery and the one Windows Home cannot apply.</summary>
+    /// <summary>Whether this Windows has the call the sharing program asks about a metered connection (GetNetworkConnectivityHint, from Windows 10 version 2004, build 19041).</summary>
+    internal static bool WindowsTellsMetered => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
+
+    /// <summary>The choices it starts with, with or without the one that needs a battery, the one Windows Home cannot apply and the one an old Windows cannot tell.</summary>
     /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
     /// <param name="home">True on Windows Home.</param>
-    internal static string DefaultsFor(bool battery, bool home = false)
+    /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>). Before that the sharing program never pauses for it, so it is not said.</param>
+    internal static string DefaultsFor(bool battery, bool home = false, bool metered = true)
     {
-        string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
-        if (battery)
+        string? pause = (battery, metered) switch
         {
-            return $"It starts with {People} people at once, {limits}, and paused while this PC runs on battery. You can change all {(home ? "three" : "four")} in Settings.";
-        }
-        return home
-            ? $"It starts with {People} people at once and no monthly limit. You can change both in Settings."
-            : $"It starts with {People} people at once, {limits.Replace(", ", " and ", StringComparison.Ordinal)}. You can change all three in Settings.";
+            (true, true) => "on battery or a metered connection",
+            (true, false) => "on battery",
+            (false, true) => "on a metered connection",
+            _ => null,
+        };
+        string limits = home ? "no monthly limit" : "no monthly limit, no speed limit";
+        string all = ((home ? 2 : 3) + (battery ? 1 : 0) + (metered ? 1 : 0)) switch { 2 => "both", 3 => "all three", 4 => "all four", _ => "all five" };
+        string start = pause is null
+            ? $"It starts with {People} people at once{(home ? " and no monthly limit" : ", no monthly limit and no speed limit")}."
+            : $"It starts with {People} people at once, {limits}, and paused while this PC is {pause}.";
+        return $"{start} You can change {all} in Settings.";
     }
 
     /// <summary>That it starts with Windows, and how to stop it.</summary>
@@ -248,10 +240,9 @@ internal static class SetupNotice
     }
 
     /// <summary>
-    /// The answer to "Exactly what is shared", first under it (issue #45): what is shared, in three short lines, before what Puddle Jumper is. The facts are
-    /// <see cref="SharingNotice.Data"/> and <see cref="SharingNotice.Address"/>, said from the side of what is shared; the last line is only as strong as the code: the proxy
-    /// passes the people's data on to the Tor Project's Snowflake server alone (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>), it reads no file of the person's,
-    /// and what it tells the Tor Project's server that gives out work is about the proxy (its version, its kind of network, how many it is helping), not about the person.
+    /// First under "Exactly what is shared": three short lines, told from the side of what is shared.
+    /// "Nothing else" is as strong as the code: the proxy sends data only to the Tor Project's Snowflake server (<c>RelayDomainNamePattern</c> in <c>snowflake\host\host.go</c>),
+    /// reads no files, and tells the server that gives out work only about itself (version, network kind, how many it helps).
     /// </summary>
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [

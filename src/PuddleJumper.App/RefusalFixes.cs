@@ -14,10 +14,8 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The button that goes with a refusal for a folder the person can change (an unzipped download, a per-user folder, a build folder): the
-/// installed copy of Puddle Jumper when there is one on this PC, otherwise the page the installer is downloaded from (issue sgc-labs/Chappaai#186). The layout is the
-/// installer's (<c>installer\Package.wxs</c>, <c>docs\packaging-puddle-jumper.md</c>): the app sits in <c>Program Files\PuddleJumper\current\</c>, and the
-/// Start menu entry runs it there.
+/// The fix offered when a copy runs from a folder the person can change: the installed copy if this PC has one,
+/// otherwise the installer's download page. The install path, Program Files\PuddleJumper\current\, follows <c>installer\Package.wxs</c>.
 /// </summary>
 internal static class RefusalFixes
 {
@@ -62,12 +60,9 @@ internal static class RefusalFixes
         Find(refusedHelper, Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), AdminOnly.CheckInstall);
 
     /// <summary>
-    /// The installed copy when there is one that is not the copy that was refused and whose whole folder is one only administrators can change
-    /// (<paramref name="check"/>, which gives a reason or null), otherwise the download page.
+    /// The installed copy if it is not the refused copy and <paramref name="check"/> finds its folder admin-only (returns null);
+    /// otherwise the download page.
     /// </summary>
-    /// <param name="refusedHelper">The program the launcher refused to start.</param>
-    /// <param name="programFiles">The folder the installer puts the app's folder in.</param>
-    /// <param name="check">The folder check (<see cref="AdminOnly.CheckInstall"/> outside the tests), given the installed app.</param>
     internal static ElevatedFix? Find(string refusedHelper, string programFiles, Func<string, string?> check)
     {
         ArgumentNullException.ThrowIfNull(check);

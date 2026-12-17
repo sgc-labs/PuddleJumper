@@ -8,14 +8,9 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// What setting Puddle Jumper up means, shown before the Set up button does anything (issue #24): a few short lines that are always on show (who connects, what
-/// they can see and who else learns it, that the person does not see what passes through, that there is no data or speed limit unless one is set in Settings, that it starts with
-/// Windows and that it can be paused or removed, and that Windows asks for permission next), and, one click away behind "Exactly what is shared", every fact the notice held
-/// (<see cref="SetupNotice.Paragraphs"/>). Closes with true when the person chooses Set up. The keyboard starts on the question and neither button is the window's default, so Enter (even held, from
-/// the button that opened this) agrees to nothing before the person has read it, and Enter on Set up works once Tab has put the keyboard there. A screen reader is given the consent once (issue #15):
-/// the heading that has the keyboard is named with the question and every line, the window has no description repeating it, and the lines on show are left out of the tree (pointing at them
-/// finds the heading), so the consent should be heard as the keyboard lands, before Set up can be pressed (nothing else is announced as the window opens; what a reader says has not been run).
-/// The window's title, <see cref="SetupNotice.WindowTitle"/>, says what the window is, for a screen reader saying the window's name as it opens.
+/// Explains what setting up Puddle Jumper means before Set up does anything, with every detail behind "Exactly what is shared".
+/// Closes with true when the person chooses Set up.
+/// More: docs/csharp-design-notes.md, "Setup notice keyboard and reader".
 /// </summary>
 public partial class SetupNoticeWindow : Window
 {
@@ -33,11 +28,10 @@ public partial class SetupNoticeWindow : Window
             TextBlock text = DialogLook.Line(this, "Brand.Style.Text.Body", line, top: 8);
             _ = ALines.Children.Add(text);
         }
-        // The consent is said as ONE announcement: the keyboard starts on the heading, and the heading's name is the heading and the four lines, so the announcement of where the keyboard is
-        // says all of it, once (before, four lines announced at once as the window opened were each cut short by the next, and by the heading's own announcement). Its own words are
-        // the start of its name, and the eye sees a heading and four lines. It is in the screen reader's tree only there (issue #15): the window carries no description repeating it,
-        // and the panel of lines shows them to the eye but gives a reader no children, so reading the window through says the consent once, not three times. Pointing at the lines finds the
-        // heading, so a reader's mouse or touch reading says the consent there too.
+        // The keyboard starts on the heading, and its name holds the heading and every line,
+        // so a screen reader hears the consent as one announcement. Lines announced separately cut each other short.
+        // The window has no description and the lines panel gives a reader no children,
+        // so the consent is read once, not three times.
         AutomationProperties.SetName(AHeading, SetupNotice.Spoken);
         ASaid.SaidBy = AHeading;
         AutomationProperties.SetHelpText(ASetUp, SetupNotice.SetUpHelp);   // the buttons say only what they do: the consent is the heading's name, said once, not again at every button

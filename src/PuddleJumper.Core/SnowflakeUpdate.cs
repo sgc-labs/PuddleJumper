@@ -176,6 +176,10 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
 
         private async Task Stop(CancellationToken ct)
         {
+            // A proxy set up by an earlier version let every account read its folder and its data folder (see SnowflakeLayoutRights.RootSddl and DataSddl): closed here, in the
+            // first step that changes anything, whether or not there is a program to replace. The checks before it change nothing, so a refusal from them changes nothing.
+            // There is nothing to undo: a later failure is no reason to open them again.
+            op.Files.ProtectFolders(op.Root, ServiceIdentity.Sid(op.Service), userSid);
             if (_work != Work.Swap) { return; }
             string? state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             if (state is null) { throw new ElevatedRefusal(ElevatedWhy.NoProxy); }
@@ -209,10 +213,21 @@ public sealed class SnowflakeUpdate(IServiceManager sc, IProxyFiles files, IProx
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);   // a refusal shows as the proxy not answering
                 string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"{failure}: {why}."); }
+                if (why.Length != 0) { throw new InvalidOperationException($"{failure}: {why}.{await HeldAsync(ct).ConfigureAwait(false)}"); }
                 state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (_wasPaused && state == "RUNNING") { await PauseAsync(ct).ConfigureAwait(false); }
+            if (_wasPaused && state != "PAUSED" && !await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Sharing could not be paused again; it was left stopped.");
+            }
+        }
+
+        /// <summary>After a start that could not be confirmed: a proxy that was paused is left paused, or else stopped, and the failure says which.</summary>
+        private async Task<string> HeldAsync(CancellationToken ct)
+        {
+            if (!_wasPaused) { return string.Empty; }
+            try { return await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was not left paused."; }
+            catch (Exception e) when (e is InvalidOperationException or System.ComponentModel.Win32Exception or TimeoutException) { return " It could not be left paused."; }   // the reason before it stays first
         }
 
         private Task PauseAsync(CancellationToken ct) => _service.PauseAgainAsync(op.Service, ct);

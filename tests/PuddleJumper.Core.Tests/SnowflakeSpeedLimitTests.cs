@@ -65,7 +65,7 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
-    public async Task ASetupRefusesWhenALimitOfThatNameIsThereAndChangesNothing()
+    public async Task ASetupRefusesATakenLimitNameAndChangesNothing()
     {
         FakePc pc = new();
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);
@@ -90,7 +90,7 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
-    public async Task ALimitMadeForAnotherProgramAfterTheCheckIsLeftAlone()
+    public async Task ALimitThatAppearsMidSetupIsLeftAlone()
     {
         FakePc pc = new();
         SnowflakeSetup setup = new(pc, pc, pc, pc, pc, FakePc.ExeSha, Root, Service, delay: (_, _) => Task.CompletedTask,
@@ -103,7 +103,7 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
-    public async Task ASetupWithoutASpeedTakesAwayOnlyALimitLeftForItsOwnProgram()
+    public async Task NoSpeedRemovesOnlyItsOwnLeftoverLimit()
     {
         FakePc pc = new();
         pc.Limits[Name] = new SpeedLimit(Exe, 1);
@@ -118,7 +118,7 @@ public sealed class SnowflakeSpeedLimitTests
     }
 
     [Fact]
-    public async Task ASetupWithoutASpeedFailsWhenALimitLeftForItsProgramCannotBeTakenAway()
+    public async Task ASetupWithoutASpeedFailsIfTheOldLimitStays()
     {
         // it would hold the new proxy to the old rate while the settings say "no limit"
         FakePc pc = new() { FailRemoveLimit = true, RemoveLimitFault = new UnauthorizedAccessException() };
@@ -254,7 +254,7 @@ public sealed class SnowflakeSpeedLimitTests
         Assert.Equal(counts, WindowsSpeedLimits.IsLookupFailure((Exception)Activator.CreateInstance(kind)!));
 
     [Fact]
-    public async Task RemovingRefusesBeforeChangingAnythingWhenTheLimitIsForAnotherProgram()
+    public async Task RemovingStopsAtAnotherProgramsLimit()
     {
         FakePc pc = await WithProxyAsync(null);
         pc.Limits[Name] = new SpeedLimit(@"C:\Other\x.exe", 1);

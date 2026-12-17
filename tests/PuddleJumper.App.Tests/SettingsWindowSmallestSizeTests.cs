@@ -40,7 +40,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         w.AUpdateText.Text = PjSettings.SharingUpdateText;
         w.ACountryReason.Visibility = Visibility.Visible;
         w.ACountryReason.Text = PjSettings.CountryReason(new GeoIpReport(GeoIpState.NotThere, null, Fixable: false));
-        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
+        foreach (ToggleButton glyph in new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }) { glyph.IsChecked = true; }
         return w;
     }
 
@@ -150,7 +150,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
     [InlineData(100)]
     [InlineData(150)]
     [InlineData(225)]
-    public void AtItsSmallestSettingsKeepsEveryLabelBoxAndButtonWhole(int percent) => Sta.Run(() =>
+    public void SmallestSettingsKeepsEveryControlWhole(int percent) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
@@ -184,7 +184,7 @@ public sealed class SettingsWindowSmallestSizeTests(ITestOutputHelper output)
         Looks.UseFluent(w, Looks.Theme.Light);
         w.MaxHeight = 5000;
         Looks.ShowOutOfSight(w);
-        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.ASignIn, w.AKeepLogs }
+        FrameworkElement[] rows = new CheckBox[] { w.ALimitPeople, w.ALimitMonth, w.ALimitSpeed, w.APause, w.AMetered, w.ASignIn, w.AKeepLogs }
             .Where(s => s.IsVisible).Select(s => (FrameworkElement)s.Parent).ToArray();
         Assert.True(rows.Length >= 4, $"{percent}%: only {rows.Length} rows are on show");
         double height = w.ALimitPeople.Parent is FrameworkElement first ? first.ActualHeight : 0;

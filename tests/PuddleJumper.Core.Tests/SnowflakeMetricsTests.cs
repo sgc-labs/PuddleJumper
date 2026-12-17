@@ -72,6 +72,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("running", ProxyState.Running)]
     [InlineData("paused_user", ProxyState.PausedByUser)]
     [InlineData("paused_battery", ProxyState.PausedOnBattery)]
+    [InlineData("paused_metered", ProxyState.PausedOnMetered)]
     [InlineData("paused_cap", ProxyState.PausedByCap)]
     [InlineData("off", ProxyState.Off)]
     [InlineData("error", ProxyState.Error)]
@@ -160,7 +161,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void AProxyThatDidNotStayOnAndOneThatIsNotSetUpHaveTheirOwnSentences()
+    public void NotStayingAndNotSetUpHaveTheirOwnWords()
     {
         Assert.Equal("Did not stay on", SnowflakeSummary.NotStaying.Headline);
         Assert.Equal("Start it again.", SnowflakeSummary.NotStaying.Line);
@@ -169,7 +170,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void StartingUpIsNotAProblemAndNeitherIsLookingBeforeTheFirstAnswer()
+    public void StartingUpAndCheckingAreNotProblems()
     {
         Assert.Equal(SummaryLevel.Paused, SnowflakeSummary.StartingUp.Level);
         Assert.Equal("Starting up", SnowflakeSummary.StartingUp.Headline);
@@ -206,13 +207,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("moderate", 3)]
     [InlineData("strict", 3)]
     [InlineData("restricted", 3)]
-    public void ANetworkThatLimitsWhoCanReachYouIsACalmNoteNotAWarningWhetherOrNotSomeoneIsConnected(string type, int people)
+    public void ALimitingNetworkIsACalmNoteNotAWarning(string type, int people)
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", s.Headline);
         Assert.Equal("Your network limits who you can help.", s.Line);
-        Assert.Equal(StricterRouter + " " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, s.More);
+        Assert.Equal(StricterRouter + SnowflakeSummary.WorkingMore, s.More);
         Assert.InRange(s.Line.Split(' ').Length, 1, 8);
         foreach (string word in new[] { "visitor", "kinds", "warning", "fault.", "NAT" }) { Assert.DoesNotContain(word, s.Headline + " " + s.Line, StringComparison.OrdinalIgnoreCase); }
         Assert.Contains("Nothing is wrong, and nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
@@ -225,24 +226,24 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("unknown", 0)]
     [InlineData("open", 3)]
     [InlineData("strict", 3)]
-    public void WhileSharingWorksLearnMoreSaysWhatToDoOnAPcThatUsesAVpn(string type, int people)
+    public void ReadyOrHelpingPutsVpnAdviceOnlyInLearnMore(string type, int people)
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
-        Assert.EndsWith(SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, s.More, StringComparison.Ordinal);   // the VPN advice, then what Resource Monitor shows (sgc-labs/PuddleJumper#8)
+        Assert.EndsWith(SnowflakeSummary.WorkingMore, s.More, StringComparison.Ordinal);   // the VPN advice, then what Resource Monitor shows (sgc-labs/PuddleJumper#8)
         Assert.DoesNotContain("VPN", s.Headline + " " + s.Line, StringComparison.Ordinal);   // it is a thing to open Learn more for, not on show (the word budget)
     }
 
     // sgc-labs/PuddleJumper#8: what a person sees in Resource Monitor or a firewall's log is said in the same two states as the VPN advice, after it, and nowhere a person is told of a fault.
     [Fact]
-    public void LearnMoreExplainsTheAddressesInResourceMonitorWhileSharingWorksAndOnlyThen()
+    public void ResourceMonitorIsExplainedOnlyWhileSharing()
     {
         SnowflakeReading running = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true };
         foreach (NetworkReach reach in Enum.GetValues<NetworkReach>())
         {
-            Assert.EndsWith(" " + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { NatType = reach == NetworkReach.EveryKind ? "open" : reach == NetworkReach.FewerKinds ? "strict" : "unknown" }).More, StringComparison.Ordinal);
+            Assert.EndsWith("\r\n\r\n" + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { NatType = reach == NetworkReach.EveryKind ? "open" : reach == NetworkReach.FewerKinds ? "strict" : "unknown" }).More, StringComparison.Ordinal);
         }
-        Assert.EndsWith(" " + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { ClientsNow = 2 }).More, StringComparison.Ordinal);
+        Assert.EndsWith("\r\n\r\n" + SnowflakeSummary.AddressesMore, SnowflakeSummary.Of(running with { ClientsNow = 2 }).More, StringComparison.Ordinal);
         foreach (SnowflakeSummary s in new[]
         {
             SnowflakeSummary.Of(running with { BrokerOk = false }), SnowflakeSummary.Of(running with { BridgeOk = false }), SnowflakeSummary.Of(running with { BrokerOk = false, ClientsNow = 2 }),
@@ -255,7 +256,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void TheVpnAdviceSaysWhatTheReadmeSaysAndNoMoreThanTheCodeBacks()
+    public void TheVpnAdviceClaimsNoMoreThanTheReadme()
     {
         string vpn = SnowflakeSummary.VpnMore;
         Assert.Contains("pause sharing while the VPN is connected", vpn, StringComparison.Ordinal);   // the README's advice, and a button the window has
@@ -290,10 +291,10 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void ANetworkThatSuitsEveryoneAndOneNotTestedYetSayTheirOwnThingsInPlainWords()
+    public void OpenAndUntestedNetworksSayTheirOwnThing()
     {
-        Assert.Equal("Your network does not limit who can connect. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
-        Assert.Equal("Puddle Jumper does not know yet what your network allows. " + SnowflakeSummary.VpnMore + " " + SnowflakeSummary.AddressesMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
+        Assert.Equal("Your network does not limit who can connect." + SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"open\"").More);
+        Assert.Equal("Puddle Jumper does not know yet what your network allows." + SnowflakeSummary.WorkingMore, Summary("running", "type=\"open\"", "type=\"unknown\"").More);   // true before the first test and after one that failed
         foreach (string type in new[] { "open", "moderate", "strict", "unknown" })
         {
             string all = Summary("running", "type=\"open\"", $"type=\"{type}\"").More;
@@ -311,7 +312,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void ALimitedNetworkIsNotLostWhenAServerDidNotAnswerWhilePeopleAreConnected()
+    public void TheRouterNoteStaysWhenTheBrokerFailsWhileHelping()
     {
         // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (sgc-labs/Chappaai#220).
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
@@ -361,7 +362,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Theory]
     [InlineData("open")]
     [InlineData("restricted")]
-    public void PeopleWhoCannotReachThisPcInARowAreAWarningNotReadyToShare(string type)
+    public void SixUnreachedPeopleInARowAreAWarning(string type)
     {
         SnowflakeSummary Unopened(int n, int people = 0, string broker = "1") => Summary("running", "sgc_snowflake_clients 3",
             $"sgc_snowflake_clients {people}\nsgc_snowflake_unopened_in_a_row {n}", "type=\"open\"", $"type=\"{type}\"", "sgc_snowflake_broker_ok 1", $"sgc_snowflake_broker_ok {broker}");
@@ -392,7 +393,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void AServerThatDidNotAnswerAlsoSaysWhatToCheckIfItDoesNotClear()
+    public void ANoAnswerWarningSaysWhatToCheckIfItLasts()
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
@@ -420,7 +421,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void PeopleStillConnectedAreSaidEvenWhenNewOnesCannotBeSentToYou()
+    public void PeopleStillConnectedAreSaidWhenNewOnesCannot()
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal(SummaryLevel.Warning, s.Level);
@@ -433,7 +434,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NoSentenceNamesAWindowsServiceOrTorJargon()
     {
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"" })
             {
@@ -448,11 +449,21 @@ public sealed class SnowflakeMetricsTests : IDisposable
         }
     }
 
+    private const string MeteredLine = "This connection is metered. Sharing will continue when it is not.";
+
     [Fact]
-    public void EveryStatementIsAHeadlineOfAtMostFiveWordsAndALineOfAtMostEightWithTheExplanationBehindLearnMore()
+    public void TheMeteredPauseGivesItsReasonUnderPaused()
+    {
+        SnowflakeSummary s = Summary("paused_metered");
+        Assert.Equal("Paused", s.Headline);
+        Assert.Equal(MeteredLine, s.Line);
+    }
+
+    [Fact]
+    public void EveryHeadlineAndLineKeepToTheWordLimits()
     {
         List<SnowflakeSummary> all = [SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator];
-        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_cap", "off", "error", "x" })
+        foreach (string state in new[] { "starting", "running", "paused_user", "paused_battery", "paused_metered", "paused_cap", "off", "error", "x" })
         {
             foreach (string replace in new[] { string.Empty, "sgc_snowflake_broker_ok 1|sgc_snowflake_broker_ok 0", "sgc_snowflake_bridge_ok 1|sgc_snowflake_bridge_ok 0", "type=\"open\"|type=\"strict\"", "sgc_snowflake_clients 3|sgc_snowflake_clients 0" })
             {
@@ -465,7 +476,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
-            Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8);
+            // the metered pause says why and what comes next, in the Product Owner's words: the one line over eight
+            if (s.Line != MeteredLine) { Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8); }
             Assert.False(s.Headline.EndsWith('.'), s.Headline);   // a headline is not a sentence
         }
     }
@@ -474,6 +486,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [InlineData("starting", SummaryLevel.Paused, "Starting up")]
     [InlineData("paused_user", SummaryLevel.Paused, "Paused")]   // its line is checked on its own below
     [InlineData("paused_battery", SummaryLevel.Paused, "Paused on battery")]
+    [InlineData("paused_metered", SummaryLevel.Paused, "Paused")]
     [InlineData("paused_cap", SummaryLevel.Paused, "Paused for now")]
     [InlineData("off", SummaryLevel.Paused, "Switched off")]
     [InlineData("error", SummaryLevel.Problem, "Something went wrong")]
@@ -487,7 +500,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void AFirstConnectionStillOpenIsCountedAndNotCountedAgainWhenItEnds()
+    public void AnOpenFirstConnectionIsCountedOnlyOnce()
     {
         // seen on a real PC 20 minutes after Set up: "Helping 2 people" beside "0 connections" (issue #47)
         SnowflakeReading open = new() { State = ProxyState.Running, ClientsNow = 2, DayConnections = 0, PeriodConnections = 0, DayKB = 8400 };
@@ -525,9 +538,9 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(2, figures.Count);
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
         // 5 and 41 ended, and 3 people are connected now (issue #47): each figure counts both
-        Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB shared", "8 connections today, 350 KB shared"), figures[0]);
-        Assert.Equal(new SnowflakeSummary.Figure(since, "44", "4.6 MB shared", "44 connections " + since["Connections ".Length..] + ", 4.6 MB shared"), figures[1]);
-        Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB shared", "1 connection today, 350 KB shared"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
+        Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
+        Assert.Equal(new SnowflakeSummary.Figure(since, "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
         Assert.Equal("Connections this period", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
         Assert.Equal("Connections this period", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
@@ -540,7 +553,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     private static string Day(DateTimeOffset t) => "Connections since " + t.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
 
     [Fact]
-    public void WithoutTheTimeTheTotalsWereMadeTheSecondFigureKeepsThePeriodsStart()
+    public void WithoutATotalsTimeThePeriodStartIsGiven()
     {
         // an older proxy, such as the 0.8.0 beta's, has no such line on its page
         Assert.Null(SnowflakeMetrics.Parse(Page).TotalsSince);
@@ -550,7 +563,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void TotalsMadeBeforeThePeriodStartedGiveThePeriodsStart()
+    public void TotalsFromBeforeThePeriodGiveItsStart()
     {
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-5);
         Assert.Equal(Day(start), SinceLabel(start, start.AddDays(-40)));
@@ -558,7 +571,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void TotalsMadeAfterThePeriodStartedGiveTheDayTheyWereMade()
+    public void TotalsMadeMidPeriodGiveTheirOwnDay()
     {
         // a PC set up on the 5th of a period that started on the 1st says "Connections since 5 Dec", not "Connections since 1 Dec"
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-9);
@@ -579,7 +592,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void TotalsMadeAFewHoursAheadOfTheClockGiveThePeriodsStart()
+    public void TotalsAheadOfTheClockGiveThePeriodStart()
     {
         // a clock a few hours ahead when the totals were made (the wrong time zone at set-up) would name a day after counting began,
         // the next day when those hours cross midnight: no time later than now is named
@@ -639,7 +652,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void ADataLimitPauseSaysWhenItEndsForADaysShareAndForTheMonthBecauseTheHostDoesNotSayWhich()
+    public void ADataLimitPauseNamesBothMidnightAndANewPeriod()
     {
         // the host reports paused_cap for the month's limit and for a day's share of it ("Spread it across the month"), so the sentence is true of both
         SnowflakeSummary s = Summary("paused_cap");
@@ -647,4 +660,24 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("at midnight", s.More, StringComparison.Ordinal);
         Assert.Contains("new period", s.More, StringComparison.Ordinal);
     }
+
+    // ---- issue 23: pause on a metered connection
+
+    [Fact]
+    public void APauseForAMeteredConnectionIsItsOwnState() =>
+        Assert.Equal(ProxyState.PausedOnMetered, SnowflakeMetrics.Parse(With("paused_metered")).State);
+
+    [Theory]
+    [InlineData("unchecked", ConnectionCost.NotChecked)]
+    [InlineData("unmetered", ConnectionCost.Unmetered)]
+    [InlineData("metered", ConnectionCost.Metered)]
+    [InlineData("no_network", ConnectionCost.NoNetwork)]
+    [InlineData("unknown", ConnectionCost.Unknown)]
+    [InlineData("something_new", ConnectionCost.Unknown)]
+    public void WhatWindowsSaidAboutTheConnectionIsRead(string cost, ConnectionCost expected) =>
+        Assert.Equal(expected, SnowflakeMetrics.Parse(Page + "\nsgc_snowflake_connection_cost{cost=\"" + cost + "\"} 1\n").ConnectionCost);
+
+    [Fact]
+    public void AnOlderPageHasNoConnectionCost() =>
+        Assert.Equal(ConnectionCost.NotReported, SnowflakeMetrics.Parse(Page).ConnectionCost);
 }

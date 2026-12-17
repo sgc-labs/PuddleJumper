@@ -30,7 +30,7 @@ public sealed partial class DisclosureStyleUseTests
         [.. ElementNamingTheStyle().Matches(xaml).Select(m => m.Groups["name"].Value).Where(name => name is not ("Setter" or "Style"))];
 
     [Fact]
-    public void EveryUseOfTheDisclosureStyleInTheSourceIsOnADisclosure()
+    public void OnlyADisclosureUsesTheDisclosureStyle()
     {
         string root = Repository();
         List<string> wrong = [];

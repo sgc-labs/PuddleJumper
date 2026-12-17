@@ -233,6 +233,64 @@ func TestLedgerDST(t *testing.T) {
 	}
 }
 
+// Local midnight on the cap day comes later in a zone to the west. The month that was running
+// goes on there with its totals, so the cap still holds; it ends at the next cap day.
+func TestLedgerTimeZoneMovedKeepsTheMonth(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		capDay   int
+	}{
+		{"Australia/Sydney", "America/Los_Angeles", 1},
+		{"Australia/Sydney", "Australia/Perth", 15},
+		{"Pacific/Kiritimati", "Etc/GMT+12", 1}, // the furthest west there is
+		{"Etc/GMT+12", "Pacific/Kiritimati", 1}, // and the furthest east
+	} {
+		from, to := mustZone(t, c.from), mustZone(t, c.to)
+		path := filepath.Join(t.TempDir(), "state.json")
+		made := time.Date(2026, 10, c.capDay+4, 12, 0, 0, 0, from)
+		l, err := LoadLedger(path, made, 1, c.capDay)
+		if err != nil {
+			t.Fatal(err)
+		}
+		l.RecordSince(path)
+		l.Add(made, 600000, 400000, 3) // all of 1 GB
+		if err := l.Save(path, false); err != nil {
+			t.Fatal(err)
+		}
+
+		// Windows gives a program its time zone at start, so the move is seen by the next run
+		there := time.Date(2026, 10, c.capDay+6, 12, 0, 0, 0, to)
+		if l, err = LoadLedger(path, there, 1, c.capDay); err != nil {
+			t.Fatal(err)
+		}
+		if hit := l.CapHit(there); hit != CapMonth {
+			t.Errorf("%s to %s: the cap is %v, want it still reached", c.from, c.to, hit)
+		}
+		tot, _ := l.Snapshot(there)
+		if tot.MonthInKB != 600000 || tot.MonthOutKB != 400000 || tot.MonthConn != 3 {
+			t.Errorf("%s to %s: the month's totals: %+v", c.from, c.to, tot)
+		}
+		if day := time.Unix(tot.PeriodStart, 0).In(to).Day(); day != c.capDay {
+			t.Errorf("%s to %s: the month starts on day %d there, want %d", c.from, c.to, day, c.capDay)
+		}
+		if l.Since() != made.Unix() {
+			t.Errorf("%s to %s: since %d, want %d", c.from, c.to, l.Since(), made.Unix())
+		}
+
+		// the next cap day, at its midnight there, starts a new month
+		next := time.Date(2026, 11, c.capDay, 0, 0, 0, 0, to)
+		if hit := l.CapHit(next.Add(-time.Minute)); hit != CapMonth {
+			t.Errorf("%s to %s: the cap is %v a minute before the month ends", c.from, c.to, hit)
+		}
+		if hit := l.CapHit(next); hit != CapNone {
+			t.Errorf("%s to %s: the cap is %v in the new month", c.from, c.to, hit)
+		}
+		if tot, _ = l.Snapshot(next); tot.MonthInKB != 0 || tot.PeriodStart != next.Unix() {
+			t.Errorf("%s to %s: the new month: %+v", c.from, c.to, tot)
+		}
+	}
+}
+
 func TestLedgerClockMovedBack(t *testing.T) {
 	loc := mustZone(t, "Europe/London")
 	t0 := time.Date(2026, 12, 2, 10, 0, 0, 0, loc)
@@ -533,7 +591,7 @@ func TestLedgerSaveLoad(t *testing.T) {
 	}
 	// no temporary files left behind
 	entries, _ := os.ReadDir(dir)
-	if len(entries) != 1 {
+	if len(entries) != 2 || entries[0].Name() != pastName || entries[1].Name() != "state.json" {
 		t.Fatalf("files left: %v", entries)
 	}
 

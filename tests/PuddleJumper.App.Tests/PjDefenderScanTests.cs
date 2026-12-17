@@ -150,7 +150,7 @@ public sealed class PjDefenderScanTests : IDisposable
     }
 
     [Fact]
-    public void TheRecordListsEveryFileWithItsHashAndNeverTheRealPaths()
+    public void TheRecordHashesEachFileButHidesRealPaths()
     {
         WriteFake(0, Clean);
         Assert.Equal(0, Run().Code);
@@ -215,7 +215,7 @@ public sealed class PjDefenderScanTests : IDisposable
     [InlineData("AntivirusEnabled = $true", "AntivirusEnabled = $false", "antivirus is off")]
     [InlineData("AMServiceEnabled = $true", "AMServiceEnabled = $false", "service is not running")]
     [InlineData("RealTimeProtectionEnabled = $true", "RealTimeProtectionEnabled = $false", "real-time protection is off")]
-    public void ADefenderThatIsNotInChargeStopsTheReleaseBeforeAnyScan(string from, string to, string why)
+    public void ADefenderNotInChargeStopsBeforeAnyScan(string from, string to, string why)
     {
         WriteFake(0, Clean);
         (int code, string said) = Run(status: Good.Replace(from, to, StringComparison.Ordinal));
@@ -281,7 +281,7 @@ public sealed class PjDefenderScanTests : IDisposable
 
     /// <summary>Get-ReleaseSums.ps1 runs the check on the setup program and all taken out of it before it writes SHA256SUMS.txt, and stops when it does not pass.</summary>
     [Fact]
-    public void TheReleaseSumsRunTheCheckBeforeWritingTheListAndStopOnAnythingButAPass()
+    public void ReleaseSumsCheckBeforeWritingAndStopUnlessAPass()
     {
         string script = File.ReadAllText(Repo.File("tools/Get-ReleaseSums.ps1"));
         int check = script.IndexOf("& (Join-Path $PSScriptRoot 'Test-Defender.ps1') -Path $setupPath, $work", StringComparison.Ordinal);

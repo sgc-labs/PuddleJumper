@@ -21,7 +21,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void NoAnswerIsStillCheckingForThreeMinutesWhateverTheNumberOfPollsAndThenNotRunningWithStart()
+    public void SilenceIsCheckingForThreeMinutesThenNotRunning()
     {
         // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses (sgc-labs/Chappaai#228).
         ProxyStatus s = new();
@@ -36,7 +36,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AServiceWindowsSaysIsStoppedEndsTheGraceAtOnceAndOneThatIsNotStoppedKeepsIt()
+    public void OnlyAStoppedServiceEndsTheGraceAtOnce()
     {
         // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false (sgc-labs/Chappaai#274).
         ProxyStatus stopped = new();
@@ -59,7 +59,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AMissingProgramWithNoCopyToPutBackOffersInstallingAgainAndNeverStart()
+    public void AMissingProgramWithNoCopyOffersReinstall()
     {
         // #192
         ProxyStatus s = new();
@@ -73,7 +73,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AMissingProgramIsSaidAtOnceWithPutBackUntilAReadingOrAnAcceptedStart()
+    public void AMissingProgramOffersPutBackAtOnce()
     {
         // #81: nothing can start until it is put back, so there is no grace and Start is not offered
         ProxyStatus s = new();
@@ -107,7 +107,56 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void ABlockedProgramOffersWindowsSecurityAtOnceAndThePressPutsStartBack()
+    public void SharingSetUpByAnotherAccountOffersNothing()
+    {
+        foreach (bool canApprove in new[] { true, false })
+        {
+            ProxyStatus s = new() { AccountCanApprove = canApprove, MayControl = () => true };
+            s.NoteSetUpByAnother();
+            Assert.True(s.IsSetUpByAnother);
+            ProxyView v = s.Observe(null, T.AddSeconds(1))!;   // no grace: it is not this account's to wait for
+            Assert.Equal(SnowflakeSummary.SetUpByAnother, v.Summary);
+            Assert.Equal(ControlAction.None, v.Action);
+            Assert.True(v.Summary.HasNoSharingHere);
+            Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
+            Assert.Equal("Someone else set sharing up", v.Summary.Headline);
+            Assert.Equal("Use the Windows account that set up sharing.", v.Summary.Line);
+        }
+
+        ProxyStatus pressed = new();
+        pressed.NoteStartAccepted(T);
+        pressed.NoteSetUpByAnother();   // what Windows says now outranks a press made before it
+        Assert.Equal(SnowflakeSummary.SetUpByAnother, pressed.Show(null, T.AddSeconds(1)).Summary);
+    }
+
+    [Fact]
+    public void AnyOtherAnswerEndsSetUpByAnotherAccount()
+    {
+        ProxyStatus removed = new();
+        removed.NoteSetUpByAnother();
+        removed.NoteNotInstalled();   // the other account removed sharing
+        Assert.False(removed.IsSetUpByAnother);
+        Assert.Equal(ControlAction.SetUp, removed.Show(null, T).Action);
+
+        ProxyStatus stopped = new();
+        stopped.NoteSetUpByAnother();
+        stopped.NoteStopped(true);   // this account may read it now (set up again by this account)
+        Assert.False(stopped.IsSetUpByAnother);
+        Assert.Equal(ControlAction.Start, stopped.Show(null, T).Action);
+
+        ProxyStatus paused = new();
+        paused.NoteSetUpByAnother();
+        paused.NotePaused();
+        Assert.Equal(ControlAction.Continue, paused.Show(null, T).Action);
+
+        ProxyStatus read = new();
+        read.NoteSetUpByAnother();
+        Assert.Equal(ControlAction.Pause, read.Show(Running(), T).Action);   // a reading says more than any look
+        Assert.False(read.IsSetUpByAnother);
+    }
+
+    [Fact]
+    public void ABlockedProgramOffersWindowsSecurity()
     {
         // #82: an antivirus would not let it run; allowing it is the fix, then Start
         ProxyStatus s = new();
@@ -144,7 +193,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AStoppedServiceWindowsStartsByItselfSoonIsStartingSoonWithStartAndNotNotRunning()
+    public void AServiceDueToStartSoonIsStartingSoon()
     {
         // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong (#159).
         foreach (TimeSpan since in new[] { TimeSpan.FromSeconds(2), ProxyStatus.SignInGrace + TimeSpan.FromMinutes(1) })   // inside the app's own grace, and after it
@@ -163,7 +212,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void StartsSoonCountsOnlyForAStoppedServiceAndIsForgottenOnceItAnswersOrIsPressed()
+    public void StartsSoonOnlyAppliesToAStillStoppedService()
     {
         ProxyStatus up = new();
         up.NoteStopped(false, startsSoon: true);   // not stopped: the grace stays, nothing to say yet
@@ -180,7 +229,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TheStartingSoonWordsFitALineAndSayWhatTheButtonDoes()
+    public void StartingSoonWordsAreShortAndNameTheButton()
     {
         SnowflakeSummary s = SnowflakeSummary.StartingSoon;
         Assert.Equal("Starting soon", s.Headline);
@@ -190,7 +239,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AnOpenWindowIsToldSharingIsNotAnsweringYetAfterFifteenSecondsWithStartAndTheTrayIsNot()
+    public void TheWindowNotTheTrayOffersStartAfterFifteenSeconds()
     {
         ProxyStatus s = new();
         List<ProxyView> seen = [];
@@ -210,7 +259,25 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TheNotAnsweringYetLineIsTrueAndWithinTheWordsOfALine()
+    public void AnUpServiceTakesBackStartAndLaterOffersPause()
+    {
+        ProxyStatus s = new();
+        Assert.Null(s.Observe(null, T, forWindow: true));
+        ProxyView offered = s.Observe(null, T + ProxyStatus.WindowPatience, forWindow: true)!;
+        Assert.Equal(ControlAction.Start, offered.Action);
+        s.NoteStopped(false);                                                           // Windows now says it is up, only not answering
+        ProxyView up = s.Observe(null, T.AddSeconds(61), forWindow: true)!;
+        Assert.Equal("Sharing is not ready yet", up.Summary.Headline);
+        Assert.Equal("Wait a minute.", up.Summary.Line);                                // the offer is taken back: there is nothing to start
+        Assert.Equal(ControlAction.None, up.Action);
+        Assert.Null(s.Observe(null, T.AddSeconds(62)));                                 // the tray's wording is its own: still checking
+        ProxyView after = s.Observe(null, T + ProxyStatus.SignInGrace, forWindow: true)!;
+        Assert.Equal(SnowflakeSummary.OnButSilent, after.Summary);
+        Assert.Equal(ControlAction.Pause, after.Action);                                // never Start; Pause, as it may still be sharing
+    }
+
+    [Fact]
+    public void TheNotAnsweringYetWordsAreShortAndPlain()
     {
         SnowflakeSummary n = SnowflakeSummary.NotAnsweringYet;
         Assert.InRange(n.Headline.Split(' ').Length, 1, 5);
@@ -228,7 +295,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void ThereIsNoGraceWhenStartWasJustPressedOrNothingIsSetUp()
+    public void NoGraceAfterAStartPressOrWhenNotSetUp()
     {
         ProxyStatus pressed = new();
         pressed.NoteStartAccepted(T);
@@ -239,7 +306,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void ALateAnswerAfterThreeMinutesOfSilenceIsShownAndOnceThereWasAnAnswerThereIsNoGraceAgain()
+    public void ALateAnswerIsShownAndEndsTheGraceForGood()
     {
         ProxyStatus s = new();
         Assert.Null(s.Observe(null, T));
@@ -249,7 +316,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AFirstGoodAnswerIsShownAtOnceAndTheFirstMissIsNotGivenBackLater()
+    public void AfterAGoodAnswerTwoMissesStayNotRunning()
     {
         ProxyStatus s = new();
         Assert.NotNull(s.Observe(Running(), T));
@@ -259,7 +326,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void BeforeTheFirstReadingItIsCheckingWithNothingToPressAndTheFirstAnswerOrTheEndOfTheGraceReplacesIt()
+    public void CheckingWithNoButtonUntilAnAnswerOrTheGraceEnds()
     {
         ProxyStatus s = new();
         List<ProxyView> seen = [];
@@ -280,7 +347,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void OneMissedPollAfterAGoodOneChangesNothingAndTheSecondDoes()
+    public void OneMissIsToleratedAndAGoodAnswerResetsIt()
     {
         ProxyStatus s = new();
         Assert.NotNull(s.Observe(Running(), T));
@@ -307,7 +374,23 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AStartPressedWhileTheServiceIsStillStartingStaysStartingUpPastThirtySecondsForAsLongAsWindowsSaysItIsUp()
+    public void AStartStillPendingAtThreeMinutesDidNotStayOn()
+    {
+        ProxyStatus s = new();
+        s.NoteStartAccepted(T);
+        s.NoteChanging();                                                // START_PENDING
+        Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
+        ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
+        Assert.Equal("Did not stay on", gone.Summary.Headline);
+        Assert.Equal(ControlAction.Start, gone.Action);
+        s.NoteStopped(false);                                            // then it is running, and silent
+        Assert.Equal("Sharing's status cannot be read", s.Observe(null, T + ProxyStatus.StartPatience)!.Summary.Headline);
+        s.NoteChanging();                                                // stopping: no longer said to be up
+        Assert.NotEqual("Sharing's status cannot be read", s.Show(null, T + ProxyStatus.StartPatience).Summary.Headline);
+    }
+
+    [Fact]
+    public void StartingUpOutlastsThirtySecondsWhileWindowsSaysUp()
     {
         // sc start on a service that is already starting returns 1056, which counts as done: the press is accepted and the service can take longer than 30 seconds to answer.
         ProxyStatus s = new();
@@ -317,13 +400,89 @@ public sealed class ProxyStatusTests
         Assert.Equal(ControlAction.None, s.Current!.Action);
         Assert.Equal("Starting up", s.Observe(null, T.AddSeconds(170))!.Summary.Headline);
         ProxyView gone = s.Observe(null, T + ProxyStatus.StartPatience)!;
-        Assert.Equal("Did not stay on", gone.Summary.Headline);         // up for three minutes and still silent: it did not come up
-        Assert.Equal(ControlAction.Start, gone.Action);
+        Assert.Equal("Sharing's status cannot be read", gone.Summary.Headline);           // up for three minutes and still silent: it runs and cannot be checked
+        Assert.Equal(ControlAction.Pause, gone.Action);                 // Start would do nothing; it may still be sharing
         Assert.Equal(TimeSpan.FromMinutes(3), ProxyStatus.StartPatience);
     }
 
     [Fact]
-    public void AStartPressedThatWindowsSaysIsStoppedAgainOrNeverAnsweredAboutIsDidNotStayOnAtThirtySeconds()
+    public void AnUpButSilentServiceOffersPauseNotStart()
+    {
+        ProxyStatus s = new();
+        _ = s.Observe(Running(), T);
+        s.NoteStopped(false);
+        ProxyView silent = s.Show(null, T.AddMinutes(10));
+        Assert.Equal(SnowflakeSummary.OnButSilent, silent.Summary);
+        Assert.Equal(ControlAction.Pause, silent.Action);   // it may still be sharing: Pause is how to be sure it is not
+        s.NoteStopped(true);
+        Assert.Equal("Not running", s.Show(null, T.AddMinutes(11)).Summary.Headline);
+    }
+
+    [Fact]
+    public void AServiceWhoseStatusCannotBeReadIsNeverSaidToBeOn()
+    {
+        ProxyStatus s = new();
+        s.NoteStopped(false);
+        ProxyView silent = s.Show(null, T);
+        Assert.Equal("Sharing's status cannot be read", silent.Summary.Headline);
+        Assert.Equal("Sharing may still be on.", silent.Summary.Line);
+        Assert.DoesNotContain("is on", silent.Summary.Headline + silent.Summary.Line + silent.Summary.More, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void APausedServiceOffersContinueAtOnce(bool forWindow)
+    {
+        ProxyStatus s = new();
+        s.NotePaused();
+        ProxyView paused = s.Observe(null, T, forWindow)!;                // in the first seconds: what Windows said is known, so there is nothing to wait for
+        Assert.Equal(SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.PausedByUser }), paused.Summary);   // the words its own page would give
+        Assert.Equal("Paused", paused.Summary.Headline);
+        Assert.Equal(ControlAction.Continue, paused.Action);
+        s.NoteContinueAccepted();                                         // Windows took the Continue: it is up, and no longer said to be paused
+        ProxyView after = s.Observe(null, T.AddSeconds(2), forWindow)!;
+        Assert.NotEqual("Paused", after.Summary.Headline);
+        Assert.Equal(ControlAction.None, after.Action);
+        Assert.Equal(SnowflakeSummary.OnButSilent, s.Observe(null, T + ProxyStatus.SignInGrace, forWindow)!.Summary);
+    }
+
+    [Fact]
+    public void APauseIsForgottenWhenAnythingElseIsHeard()
+    {
+        ProxyStatus s = new();
+        s.NotePaused();
+        s.NoteStopped(false);
+        Assert.Equal(SnowflakeSummary.OnButSilent, s.Show(null, T).Summary);
+        s.NotePaused();
+        s.NoteStopped(true);
+        Assert.Equal("Not running", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        s.NoteChanging();
+        Assert.NotEqual("Paused", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        _ = s.Show(Running(), T);
+        Assert.NotEqual("Paused", s.Show(null, T).Summary.Headline);
+        s.NotePaused();
+        s.NoteStartAccepted(T);
+        Assert.Equal("Starting up", s.Show(null, T).Summary.Headline);
+        s.NotePaused();                                                   // a start of a paused service changes nothing, and Windows then says it is paused
+        Assert.Equal("Paused", s.Show(null, T.AddSeconds(1)).Summary.Headline);
+    }
+
+    [Fact]
+    public void AStandardAccountSeesPausedWithNoButton()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => false };
+        s.NotePaused();
+        ProxyView paused = s.Show(null, T);
+        Assert.Equal("Paused", paused.Summary.Headline);
+        Assert.Equal(ControlAction.None, paused.Action);
+        Assert.DoesNotContain("Continue sharing", paused.Summary.More, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AStartThatStopsOrGoesUnheardDidNotStayOn()
     {
         ProxyStatus stopped = new();
         stopped.NoteStartAccepted(T);
@@ -337,7 +496,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void ANotRunningShownForAStoppedServiceIsReplacedAtTheNextAnswerOnceWindowsSaysItIsNotStoppedAndNotLeftUp()
+    public void NotRunningTurnsToCheckingOnceWindowsSaysNotStopped()
     {
         // A service set to start after Windows does reads as stopped until its delay is over: "Not running" must not stay up while it starts.
         foreach (bool forWindow in new[] { true, false })
@@ -359,7 +518,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TheTraysNotRunningForAStoppedServiceIsReplacedInTheSharedCurrentToo()
+    public void TheTraysNotRunningClearsInCurrentToo()
     {
         ProxyStatus s = new();
         s.NoteStopped(true);
@@ -370,7 +529,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AStoppedServiceInTheFirstMinutesSaysSharingMayStillStartByItselfAndAfterThemItDoesNot()
+    public void OnlyAnEarlyStopSaysSharingMayStartByItself()
     {
         ProxyStatus early = new();
         early.NoteStopped(true);
@@ -425,7 +584,17 @@ public sealed class ProxyStatusTests
         ProxyView v = s.Show(Off(), T);
         Assert.Equal(ControlAction.None, v.Action);
         Assert.Equal("An administrator can switch sharing on.", v.Summary.Line);
-        Assert.Equal(string.Empty, v.Summary.More);
+        Assert.Equal(SnowflakeSummary.AskAnAdministrator, v.Summary.More);
+    }
+
+    [Fact]
+    public void AStandardAccountOnMeteredIsToldToAskAnAdmin()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false };
+        ProxyView v = s.Show(Running() with { State = ProxyState.PausedOnMetered }, T);
+        Assert.Contains("an administrator has to switch off Pause on a metered connection", v.Summary.More, StringComparison.Ordinal);
+        Assert.Contains(SnowflakeSummary.AskAnAdministrator, v.Summary.More, StringComparison.Ordinal);
+        Assert.DoesNotContain("in Settings", v.Summary.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -439,7 +608,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AStandardAccountWithoutTheRightToStartOrPauseIsGivenNeitherButtonNorALineNamingOne()
+    public void NoRightMeansNoButtonAndNoLineNamingOne()
     {
         ProxyStatus s = new() { AccountCanApprove = false, MayControl = () => false };
         ProxyView[] views = [s.Show(Running(), T), s.Show(null, T.AddSeconds(5)), s.Show(Running() with { State = ProxyState.PausedByUser }, T.AddSeconds(10))];
@@ -466,7 +635,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TheWordsForAStandardAccountWithoutTheRightNameNoButtonInAnyOfTheNotRunningStates()
+    public void WordsWithoutButtonsNameNoButton()
     {
         Assert.Equal("Wait a minute.", SnowflakeSummary.NotAnsweringYet.WithoutTheButtons().Line);
         Assert.Equal("Windows starts sharing a minute or two after this PC starts.", SnowflakeSummary.StartingSoon.WithoutTheButtons().More);
@@ -484,7 +653,7 @@ public sealed class ProxyStatusTests
         Assert.Equal(held, new SnowflakeServiceControl.ControlRight(() => code, TimeSpan.FromSeconds(30)).Held());
 
     [Fact]
-    public void AServiceManagerThatDoesNotAnswerIsAskedOnceAndItsLateAnswerIsUsed()
+    public void SlowRightCheckAsksOnceAndUsesTheLateAnswer()
     {
         using ManualResetEventSlim started = new();
         using ManualResetEventSlim answer = new();
@@ -513,7 +682,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AnAdministratorIsOfferedEveryButtonWithoutAskingWhetherThisAccountMay()
+    public void AnAdministratorGetsEveryButtonUnasked()
     {
         ProxyStatus s = new() { MayControl = () => throw new InvalidOperationException("asked") };
         Assert.Equal(ControlAction.SwitchOn, s.Show(Off(), T).Action);
@@ -544,7 +713,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TheWindowAsksWindowsAtEveryPollOnlyInTheFirstMinutesOfAStoppedService()
+    public void WatchesForStartOnlyEarlyInAStoppedService()
     {
         ProxyStatus s = new();
         Assert.False(s.WatchesForStart(T));            // nothing is known yet
@@ -560,7 +729,7 @@ public sealed class ProxyStatusTests
     // ---- a Start press that Windows has not answered yet (sgc-labs/Chappaai#288) ----
 
     [Fact]
-    public void FromTheStartPressItIsStartingUpWithNothingOfferedEvenIfWindowsLastSaidItWasStopped()
+    public void AStartPressIsStartingUpEvenIfLastStopped()
     {
         ProxyStatus s = new();
         s.NoteStopped(true);                                       // what Windows said before the press
@@ -579,7 +748,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void APressThatIsNotTakenPutsBackWhatWasShownAndOneThatIsTakenIsStartingUpAsBefore()
+    public void ARefusedPressPutsBackTheViewAndATakenOneStartsUp()
     {
         ProxyStatus s = new();
         ProxyView before = s.Show(null, T);
@@ -603,7 +772,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void AnAnswerDuringThePressIsWhatIsShownAndANotTakenAfterItDoesNotPutBackTheOldView()
+    public void AnAnswerDuringAPressOutlivesARefusal()
     {
         ProxyStatus s = new();
         _ = s.Show(null, T);
@@ -615,7 +784,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void TwoStartPressesAtOnceKeepTheViewFromBeforeTheFirstAndStayStartingUpUntilBothAreAnswered()
+    public void TwoPressesStayStartingUpUntilBothAreAnswered()
     {
         // The tray's Start and the open window's Start are separate buttons: the second can be pressed while Windows has not answered the first.
         ProxyStatus s = new();
@@ -635,7 +804,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void WhetherWindowsSaidNothingIsSetUpIsKnownUntilAReadingOrAnAcceptedStart()
+    public void NotInstalledLastsUntilAReadingOrAcceptedStart()
     {
         ProxyStatus s = new();
         Assert.False(s.IsNotInstalled);

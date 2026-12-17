@@ -15,7 +15,7 @@ public sealed class HomeNetworkBlocksWindowsTests
     public void OnlySgcLabsNamesAreEverLookedUp(string name) => Assert.Throws<ArgumentException>(() => new WindowsHomeNetworkBlocks().Find(name));
 
     [Fact]
-    public void ARuleThatIsNotThereIsFoundAsNoneWithoutAnAdministrator()
+    public void AMissingRuleIsFoundAsNone()
     {
         // Reading the rules needs no administrator. Windows says "not found" with 0x80070002, which late-bound COM gives as a FileNotFoundException.
         WindowsHomeNetworkBlocks blocks = new();
@@ -50,7 +50,7 @@ public sealed class HomeNetworkBlocksWindowsTests
     private const int SFalse = 1, Failed = unchecked((int)0x800706BA);   // S_FALSE; RPC_S_SERVER_UNAVAILABLE as an HRESULT
 
     [Fact]
-    public void EachKindOfNetworkThePcIsOnIsAskedAloneAndOneThatFailsIsLeftUnread()
+    public void EachNetworkKindIsAskedAloneAndFailuresLeftUnread()
     {
         // CurrentProfileTypes can hold several kinds, and FirewallEnabled takes one (Microsoft Learn); a bit Windows has no kind for is not asked
         FakePolicy policy = new(0, 0x7 | 0x100, new() { [1] = (0, true), [2] = (Failed, false), [4] = (0, false) }, 0, 0);
@@ -76,7 +76,7 @@ public sealed class HomeNetworkBlocksWindowsTests
     [InlineData(0, 7, LocalRulesUse.NotKnown)]
     [InlineData(Failed, 0, LocalRulesUse.NotRead)]
     [InlineData(2, 0, LocalRulesUse.NotRead)]
-    public void WhetherRulesMadeOnThePcAreUsedKeepsWhetherItHoldsOnAllOrSome(int hr, int modifyState, LocalRulesUse use) =>
+    public void ModifyStateMapsToLocalRulesUseOnAllOrSomeOrNotRead(int hr, int modifyState, LocalRulesUse use) =>
         Assert.Equal(use, WindowsHomeNetworkBlocks.ReadState(new FakePolicy(0, 4, new() { [4] = (0, true) }, hr, modifyState)).LocalRules);
 
     [Fact]

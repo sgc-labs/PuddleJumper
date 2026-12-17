@@ -45,7 +45,7 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void TheMsiRemovesTheHelpersLockButNotItsLogUnderTheNameTheHelperUses()
+    public void MsiRemovesTheHelperLockButNotItsLog()
     {
         // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
         // they remove the lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library).
@@ -72,7 +72,7 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void EveryNamedFolderFromTheInstallFolderDownHasItsOwnRemovalRowDeepestFirstAndNoneOutsideIt()
+    public void EachInstallFolderHasARemovalRowDeepestFirst()
     {
         // #135: in the VM's removal log, current stayed (and so the install folder) once the helper had made current\support: the app's files went while
         // support was still in current, and only support had a row. Every folder the package names from the install folder down has a RemoveFolder row
@@ -110,7 +110,7 @@ public sealed class PjUninstallRemovalTests
     }
 
     [Fact]
-    public void AnMsiWithoutItFailsThePackBecauseUninstallingFromWindowsListWouldLeaveSharingRunning()
+    public void AnMsiWithoutTheActionFailsThePack()
     {
         FakeMsi without = FakeMsi.Real().Without("CustomAction", "Action", UninstallRemoval.ActionName).Without("InstallExecuteSequence", "Action", UninstallRemoval.ActionName);
         Assert.Contains(Problems(without), p => p.Contains("no PjRemoveSharingOnUninstall", StringComparison.Ordinal) && p.Contains("leave the proxy running", StringComparison.Ordinal));
@@ -147,7 +147,7 @@ public sealed class PjUninstallRemovalTests
     [InlineData("3600")]   // after the files are gone
     [InlineData("4003")]
     [InlineData("x")]
-    public void AnyPlaceButOneBetweenInstallInitializeAndRemoveFilesIsAProblem(string sequence) =>
+    public void PlaceOutsideInstallInitializeToRemoveFilesIsAProblem(string sequence) =>
         Assert.Contains(Problems(FakeMsi.Real().Set("InstallExecuteSequence", "Action", UninstallRemoval.ActionName, "Sequence", sequence)),
             p => p.Contains("sequence", StringComparison.OrdinalIgnoreCase));
 
@@ -199,7 +199,7 @@ public sealed class PjSupportLogKeptTests
     }
 
     [Fact]
-    public void TheRealMsiRemovesOnlyTheLockByNameAndTheFoldersWhenEmpty() => Assert.Empty(Problems(FakeMsi.Real()));
+    public void TheRealMsiRemovesOnlyTheLockAndEmptyFolders() => Assert.Empty(Problems(FakeMsi.Real()));
 
     [Fact]
     public void BothChecksTogetherHoldTheLogThroughAnUpdate()
@@ -284,7 +284,7 @@ public sealed class PjSupportLogKeptTests
 public sealed class PjAppCloseSourceTests
 {
     [Fact]
-    public void TheWixSourceClosesTheAppByItsNameAskingFirstThenEndingItAfterRemoveExistingProductsEveryTime()
+    public void CloseApplicationAttributesAndPlacementAreExact()
     {
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";

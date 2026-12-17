@@ -96,10 +96,18 @@ public sealed class SnowflakeGeoIpUpdate(IServiceManager sc, IProxyFiles files, 
             {
                 _ = await op.Sc.RunAsync(SnowflakeServiceCommands.Start(op.Service), ct).ConfigureAwait(false);
                 string why = await op.Runtime.WaitUpAsync(op.Service, _current.MetricsPort, SnowflakeSetup.StartLimit, ct).ConfigureAwait(false);
-                if (why.Length != 0) { throw new InvalidOperationException($"Sharing did not start again: {why}."); }
+                if (why.Length != 0)
+                {
+                    // a proxy that was paused is never left sharing: it is paused again, or else stopped, and the failure says which
+                    string held = !_wasPaused ? string.Empty : await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false) ? " It was left paused." : " It was left stopped.";
+                    throw new InvalidOperationException($"Sharing did not start again: {why}.{held}");
+                }
                 state = await _service.StateAsync(op.Service, ct).ConfigureAwait(false);
             }
-            if (_wasPaused && state == "RUNNING") { await _service.PauseAgainAsync(op.Service, ct).ConfigureAwait(false); }
+            if (_wasPaused && state != "PAUSED" && !await _service.HoldPausedAsync(op.Service, ct).ConfigureAwait(false))
+            {
+                throw new InvalidOperationException("Sharing could not be paused again; it was left stopped.");
+            }
         }
 
         private Task Save(CancellationToken ct)

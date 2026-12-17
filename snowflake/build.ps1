@@ -38,7 +38,7 @@
 #   as administrator. That test only keeps a developer's caches their own; it is not a
 #   security boundary, since anyone can set the variable.
 # - Contacts only go.dev and dl.google.com (only when the zip is missing: go.dev sends the
-#   download on to dl.google.com), proxy.golang.org and sum.golang.org.
+#   download on to dl.google.com), proxy.golang.org and sum.golang.org. -Check's vulnerability scan also contacts vuln.go.dev.
 # - Keep the repository's folder path short: go vet starts its tools in folders deep inside
 #   the module cache (the deepest is about 150 characters below the repository's folder),
 #   and Windows refuses a working folder whose path is too long. A 64-character repository

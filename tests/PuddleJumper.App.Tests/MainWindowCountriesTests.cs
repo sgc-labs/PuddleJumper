@@ -22,7 +22,7 @@ public sealed class MainWindowCountriesTests
     private static readonly CountryCount[] Some = [new("IR", 40), new("RU", 25), new("CN", 9), new("??", 2)];
 
     [Fact]
-    public void WhileCountsAreOffNothingAboutCountriesIsShownEvenIfThePageHasThem() => Sta.Run(() =>
+    public void CountsOffHideTheCountriesLine() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Reading(Some), DateTimeOffset.Now);
@@ -32,7 +32,7 @@ public sealed class MainWindowCountriesTests
     });
 
     [Fact]
-    public void WhileCountsAreOnTheSentenceIsShownAndItMatchesTheCounts() => Sta.Run(() =>
+    public void CountsOnShowASentenceMatchingTheCounts() => Sta.Run(() =>
     {
         PjMain w = new() { CountsOn = true };
         w.Apply(Reading(Some), DateTimeOffset.Now);
@@ -42,7 +42,7 @@ public sealed class MainWindowCountriesTests
     });
 
     [Fact]
-    public void WhileCountsAreOnWithNothingYetOrNoAnswerTheLineIsGone() => Sta.Run(() =>
+    public void NoCountriesOrNoAnswerHidesTheLine() => Sta.Run(() =>
     {
         PjMain w = new() { CountsOn = true };
         w.Apply(Reading(), DateTimeOffset.Now);

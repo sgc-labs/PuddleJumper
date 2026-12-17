@@ -62,7 +62,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AnEventSourceIsMadeMarkedAndRemovedOnlyWhenItIsOurs()
+    public void AnEventSourceIsMarkedOursAndRemovedOnlyIfOurs()
     {
         RegistryEventSources sources = new();
         string name = "ChappaaiTest" + Guid.NewGuid().ToString("N")[..12];
@@ -95,12 +95,12 @@ public sealed class SnowflakeWindowsTests
     // The person running the tests stands in for the service's identity, in a folder with the data folder's own list. Elevated, the Administrators entry
     // would allow it whatever the list said.
     [NotElevatedFact]
-    public void TheDataFoldersListLetsTheServiceMakeAFileWithItsOwnList()
+    public void TheServiceCanMakeAFileWithItsOwnList()
     {
         using TestFolder temp = new();
         using WindowsIdentity identity = WindowsIdentity.GetCurrent();
         string me = identity.User!.Value;
-        string data = DataFolderFor(temp, "data", SnowflakeLayoutRights.DataSddl(ServiceSid), me);
+        string data = DataFolderFor(temp, "data", SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001"), me);
 
         foreach (string name in new[] { "crash.log", ".crash-1.tmp" })
         {
@@ -117,18 +117,42 @@ public sealed class SnowflakeWindowsTests
         _ = Assert.ThrowsAny<UnauthorizedAccessException>(() => new DirectoryInfo(data).SetAccessControl(wider));
 
         // Without that entry Windows refuses, which is what a PC set up by 0.9.0 showed.
-        string before = DataFolderFor(temp, "before", SnowflakeLayoutRights.DataSddl(ServiceSid).Replace($"(A;OIIO;WD;;;{ServiceSid})", string.Empty, StringComparison.Ordinal), me);
+        string before = DataFolderFor(temp, "before", SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001").Replace($"(A;OIIO;WD;;;{ServiceSid})", string.Empty, StringComparison.Ordinal), me);
         _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Combine(before, "crash.log"), me));
+    }
+
+    // Issue #223: what 0.9.0 gave the data folder, word for word, and what a file made there took from it. An update must mend both.
+    private const string DataSddlOf090 = $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)";
+
+    [NotElevatedFact]
+    public void ADataFolderOf090LetsTheServiceMakeItsCrashRecordOnceItHasTheListAnUpdateGivesIt()
+    {
+        using TestFolder temp = new();
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        string me = identity.User!.Value;
+        // The last entry is for this folder alone and no file takes it: it lets the test change the list afterwards, as the administrator's helper does.
+        string data = DataFolderFor(temp, "data", $"{DataSddlOf090}(A;;WD;;;{me})", me);
+        string crash = Path.Combine(data, "crash.log");
+        _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(crash, me));
+
+        SetList(data, SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001"), me);
+        MakeWithOwnList(crash, me);
+        Assert.True(new FileInfo(crash).GetAccessControl().AreAccessRulesProtected);
     }
 
     /// <summary>A real folder with the data folder's permissions, <paramref name="me"/> in the service's place. Its owner and group stay the test's.</summary>
     private static string DataFolderFor(TestFolder temp, string name, string sddl, string me)
     {
         string folder = temp.MakeDirectory(name);
+        SetList(folder, sddl, me);
+        return folder;
+    }
+
+    private static void SetList(string folder, string sddl, string me)
+    {
         DirectorySecurity security = new();
         security.SetSecurityDescriptorSddlForm(sddl[sddl.IndexOf("D:", StringComparison.Ordinal)..].Replace(ServiceSid, me, StringComparison.Ordinal), AccessControlSections.Access);
         new DirectoryInfo(folder).SetAccessControl(security);
-        return folder;
     }
 
     private static void MakeWithOwnList(string path, string me)
@@ -143,7 +167,7 @@ public sealed class SnowflakeWindowsTests
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
-        Assert.ThrowsAny<Exception>(() => folder.Create(temp.Combine("proxy"), ServiceSid, Files));
+        Assert.ThrowsAny<Exception>(() => folder.Create(temp.Combine("proxy"), ServiceSid, FakePc.UserSid, Files));
         Assert.False(Directory.Exists(temp.Combine("proxy")));
     }
 
@@ -153,14 +177,14 @@ public sealed class SnowflakeWindowsTests
         using TestFolder temp = new();
         string root = Path.Combine(AdminParent(temp), "proxy");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
-        folder.Create(root, ServiceSid, Files);
+        folder.Create(root, ServiceSid, FakePc.UserSid, Files);
         Assert.Null(AdminOnly.Check(root));
         Assert.Equal(SnowflakeLayout.Marker("SgcSnowflake", new DateTime(2026, 12, 2, 0, 0, 0, DateTimeKind.Utc), new string('a', 64)), folder.ReadMarker(root));
         Assert.True(Directory.Exists(Path.Combine(root, "data")));
         foreach ((string name, byte[] bytes) in Files) { Assert.Equal(bytes, File.ReadAllBytes(Path.Combine(root, name))); }
         using (SafeNode node = SafeFs.OpenRoot(root, directory: true))
         {
-            Assert.Equal(SnowflakeLayoutRights.RootSddl(ServiceSid), SafeFs.ToSddl(SafeFs.GetSecurity(node)));
+            Assert.Equal(SnowflakeLayoutRights.RootSddl(ServiceSid, FakePc.UserSid), SafeFs.ToSddl(SafeFs.GetSecurity(node)));
         }
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(Directory.Exists(root));
@@ -173,12 +197,12 @@ public sealed class SnowflakeWindowsTests
         using TestFolder temp = new();
         string parent = temp.MakeDirectory("theirs");   // the user's own: not admin-only
         ProxyFolder folder = new();
-        _ = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "proxy"), ServiceSid, Files));
+        _ = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "proxy"), ServiceSid, FakePc.UserSid, Files));
         Assert.Empty(Directory.GetFileSystemEntries(parent));
     }
 
     [ElevatedFact]
-    public void AParentFolderSwappedForAnotherAccountsAfterItWasCheckedIsNeverBuiltIn()
+    public void AParentSwappedAfterTheCheckIsNotBuiltIn()
     {
         using TestFolder temp = new();
         string parent = temp.Combine("SGC Labs");
@@ -187,7 +211,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AParentFolderTheSetupMadeAndThatWasSwappedBeforeUseIsNeverBuiltIn()
+    public void AParentTheSetupMadeThenSwappedIsNotBuiltIn()
     {
         using TestFolder temp = new();
         AParentFolderSwappedBeforeUseIsNeverBuiltIn(temp.Combine("SGC Labs"));   // not there when it is looked at: Create makes it
@@ -207,7 +231,7 @@ public sealed class SnowflakeWindowsTests
             Assert.NotNull(AdminOnly.Check(p));
             swaps++;
         });
-        UnsafePathException e = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "Snowflake"), ServiceSid, Files));
+        UnsafePathException e = Assert.Throws<UnsafePathException>(() => folder.Create(Path.Combine(parent, "Snowflake"), ServiceSid, FakePc.UserSid, Files));
         Assert.Equal(1, swaps);
         Assert.StartsWith($"Refusing {parent}:", e.Message, StringComparison.Ordinal);
         Assert.True(Directory.Exists(parent));
@@ -222,7 +246,7 @@ public sealed class SnowflakeWindowsTests
         _ = Directory.CreateDirectory(there);
         File.WriteAllText(Path.Combine(there, "theirs.txt"), "theirs");
         ProxyFolder folder = new();
-        Assert.ThrowsAny<IOException>(() => folder.Create(there, ServiceSid, Files));
+        Assert.ThrowsAny<IOException>(() => folder.Create(there, ServiceSid, FakePc.UserSid, Files));
         Assert.True(File.Exists(Path.Combine(there, "theirs.txt")));
     }
 
@@ -233,7 +257,7 @@ public sealed class SnowflakeWindowsTests
         string root = Path.Combine(AdminParent(temp), "proxy");
         Dictionary<string, byte[]> bad = new(Files) { ["a\\b"] = [1] };   // not a plain name
         ProxyFolder folder = new();
-        Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, bad));
+        Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, FakePc.UserSid, bad));
         Assert.False(Directory.Exists(root));
     }
 
@@ -243,12 +267,12 @@ public sealed class SnowflakeWindowsTests
         using TestFolder temp = new();
         string root = Path.Combine(AdminParent(temp), "proxy");
         ProxyFolder folder = new();
-        folder.Create(root, ServiceSid, new Dictionary<string, byte[]> { [SnowflakeLayout.MarkerName] = new byte[5000] });
+        folder.Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]> { [SnowflakeLayout.MarkerName] = new byte[5000] });
         Assert.Null(folder.ReadMarker(root));
     }
 
     [Fact]
-    public void AFolderAboveTheProxysThatOthersCanChangeIsNeverRemoved()
+    public void AParentOthersCanChangeIsNeverRemoved()
     {
         using TestFolder temp = new();
         string parent = temp.MakeDirectory("SGC Labs");   // the user's own folder: not admin-only, so not the helper's to take away
@@ -262,7 +286,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderAboveTheProxysThatASetupMadeAndFailedIsTakenAwayAgain()
+    public async Task AParentMadeByAFailedSetupIsRemovedAgain()
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);
@@ -271,11 +295,11 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new();
         Assert.False(folder.ParentExists(root));
         Dictionary<string, byte[]> bad = new(Files) { ["a\\b"] = [1] };   // the folder is made, then a file cannot be: the whole is put back
-        Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, bad));
+        Assert.ThrowsAny<Exception>(() => folder.Create(root, ServiceSid, FakePc.UserSid, bad));
         Assert.False(Directory.Exists(root));
         Assert.False(Directory.Exists(parent));   // and so is the folder above it that this call had to make
 
-        folder.Create(root, ServiceSid, Files);   // made again, and this time it stays
+        folder.Create(root, ServiceSid, FakePc.UserSid, Files);   // made again, and this time it stays
         Assert.True(folder.ParentExists(root));
         Assert.Null(AdminOnly.Check(parent));
         await folder.RemoveAsync(root, CancellationToken.None);
@@ -285,13 +309,13 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderAboveTheProxysWithAnythingElseInItIsNeverRemoved()
+    public async Task AParentHoldingSomethingElseIsNotRemoved()
     {
         using TestFolder temp = new();
         string parent = Path.Combine(AdminParent(temp), "SGC Labs");
         string root = Path.Combine(parent, "Snowflake");
         ProxyFolder folder = new();
-        folder.Create(root, ServiceSid, Files);
+        folder.Create(root, ServiceSid, FakePc.UserSid, Files);
         AdminOnly.CreateFolder(Path.Combine(parent, "Other"));   // something else of SGC Labs lives beside it
         await folder.RemoveAsync(root, CancellationToken.None);
         Assert.False(folder.RemoveEmptyParent(root));
@@ -299,7 +323,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AFolderHoldsOnlyOurFilesWhenItHoldsNothingButWhatASetupPutsInIt()
+    public void OnlyWhatASetupPutsThereCountsAsOurs()
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
@@ -318,13 +342,13 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public async Task AFolderWhoseMarkerIsThereButCannotBeReadIsNotRemovedEvenWhenAllElseInItIsASetups()
+    public async Task AnUnreadableMarkerStopsTheRemoval()
     {
         string root = Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..8], "Snowflake");   // the whole chain admin-only, as the real folder's is
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
-            folder.Create(root, ServiceSid, new Dictionary<string, byte[]>(Files) { [SnowflakeLayout.MarkerName] = new byte[SnowflakeLayout.MostMarkerBytes + 1] });
+            folder.Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>(Files) { [SnowflakeLayout.MarkerName] = new byte[SnowflakeLayout.MostMarkerBytes + 1] });
             Assert.Null(folder.ReadMarker(root));   // too big to be read, so no marker as far as the removal can tell
             FakePc pc = new();   // no service, record or speed limit: only the folder decides
             SnowflakeRemove remove = new(pc, pc, folder, root, "SgcSnowflake", (_, _) => Task.CompletedTask);
@@ -342,7 +366,7 @@ public sealed class SnowflakeWindowsTests
     }
 
     [Fact]
-    public void AFolderWithAnotherFolderOrALinkInPlaceOfOurDataFolderIsNotOnlyOurFiles()
+    public void AnOtherFolderOrADataLinkIsNotOurs()
     {
         using TestFolder temp = new();
         ProxyFolder folder = new();
@@ -356,28 +380,141 @@ public sealed class SnowflakeWindowsTests
         Assert.False(folder.HoldsOnlyOurFiles(third.Path));   // and a file where the data folder goes is not it either
     }
 
+    private static string UnderProgramData() =>
+        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "PuddleJumperTest-" + Guid.NewGuid().ToString("N")[..12]);
+
     [ElevatedFact]
-    public async Task AnEmptyFolderAnotherAccountMadeWhereTheFolderAboveGoesIsReplacedButOneWithAnythingInItIsNot()
+    public void ClosingDataDropsUsersButKeepsCustomFiles()
     {
-        // At the root of a drive every account may add folders (ProgramData is the same), so one can take the name the proxy's folder above needs.
-        string squatted = @"C:\ChappaaiTest-" + Guid.NewGuid().ToString("N")[..12];
+        using TestFolder temp = new();
+        DirectoryInfo data = Directory.CreateDirectory(Path.Combine(temp.Path, "data"));
+        DirectorySecurity old = new();
+        old.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FA;;;{Me})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
+        data.SetAccessControl(old);
+        FileInfo totals = new(Path.Combine(data.FullName, "state.json"));
+        File.WriteAllText(totals.FullName, "{}");
+        FileInfo own = new(Path.Combine(data.FullName, "crash.log"));
+        File.WriteAllText(own.FullName, "x");
+        FileSecurity kept = new();
+        kept.SetSecurityDescriptorSddlForm($"D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FA;;;{Me})", AccessControlSections.Access);
+        own.SetAccessControl(kept);
+        string before = Dacl(own.GetAccessControl());
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
+
+        Assert.DoesNotContain(Users, Who(data.GetAccessControl()));
+        Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
+        Assert.Contains(Me, Who(totals.GetAccessControl()));
+        Assert.Equal(before, Dacl(own.GetAccessControl()));
+    }
+
+    [ElevatedFact]
+    public void AnUpdateGivesThe090DataFolderTheCrashEntry()
+    {
+        using TestFolder temp = new();
+        string data = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
+        FileInfo totals = new(Path.Combine(data, "state.json"));
+        File.WriteAllText(totals.FullName, "{}");
+        Assert.False(MayChangeTheList(new DirectoryInfo(data).GetAccessControl()));
+        Assert.False(MayChangeTheList(totals.GetAccessControl()));
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
+
+        // The folder's entry is for the files in it only, so the service still cannot change the folder's own list.
+        FileSystemAccessRule entry = Assert.Single(Rules(new DirectoryInfo(data).GetAccessControl()), r => IsTheServicesRightToChangeTheList(r));
+        Assert.Equal((InheritanceFlags.ObjectInherit, PropagationFlags.InheritOnly), (entry.InheritanceFlags, entry.PropagationFlags));
+        Assert.True(Assert.Single(Rules(totals.GetAccessControl()), r => IsTheServicesRightToChangeTheList(r)).IsInherited);
+        Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
+        Assert.Equal("{}", File.ReadAllText(totals.FullName));
+
+        // A file made after the update takes the same entry from the folder.
+        FileInfo later = new(Path.Combine(data, "later.json"));
+        File.WriteAllText(later.FullName, "{}");
+        Assert.True(MayChangeTheList(later.GetAccessControl()));
+
+        static bool MayChangeTheList(FileSystemSecurity security) => Rules(security).Any(IsTheServicesRightToChangeTheList);
+        static bool IsTheServicesRightToChangeTheList(FileSystemAccessRule rule) =>
+            rule.IdentityReference.Value == ServiceSid && rule.AccessControlType == AccessControlType.Allow && rule.FileSystemRights.HasFlag(FileSystemRights.ChangePermissions);
+        static IEnumerable<FileSystemAccessRule> Rules(FileSystemSecurity security) =>
+            security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
+    }
+
+    [ElevatedFact]
+    public void AnUpdateDropsUsersFrom090ButKeepsCustomFiles()
+    {
+        using TestFolder temp = new();
+        DirectoryInfo root = new(temp.Path);
+        DirectorySecurity of090 = new();
+        of090.SetSecurityDescriptorSddlForm($"D:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1200a9;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)", AccessControlSections.Access);
+        root.SetAccessControl(of090);
+        _ = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
+        FileInfo conf = new(Path.Combine(root.FullName, SnowflakeLayout.ConfName));
+        File.WriteAllText(conf.FullName, "port 12345");
+        Assert.Contains(Users, Who(conf.GetAccessControl()));
+        FileInfo own = new(Path.Combine(root.FullName, "own.txt"));
+        File.WriteAllText(own.FullName, "x");
+        FileSecurity kept = new();
+        kept.SetSecurityDescriptorSddlForm("D:P(A;;FA;;;SY)(A;;FA;;;BA)", AccessControlSections.Access);
+        own.SetAccessControl(kept);
+        string before = Dacl(own.GetAccessControl());
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectFolders(temp.Path, ServiceSid, Me);
+
+        Assert.DoesNotContain(Users, Who(root.GetAccessControl()));
+        Assert.Contains(Me, Who(root.GetAccessControl()));
+        Assert.DoesNotContain(Users, Who(conf.GetAccessControl()));
+        Assert.Contains(Me, Who(conf.GetAccessControl()));
+        Assert.Contains(ServiceSid, Who(conf.GetAccessControl()));
+        Assert.Equal("port 12345", File.ReadAllText(conf.FullName));
+        Assert.Equal(before, Dacl(own.GetAccessControl()));
+    }
+
+    private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
+
+    private const string Users = "S-1-5-32-545";   // the group of every account on the PC
+
+    // By SID, not by the text of the permissions, which shortens some accounts (the built-in administrator reads as LA).
+    private static string[] Who(FileSystemSecurity security) =>
+        [.. security.GetAccessRules(true, true, typeof(System.Security.Principal.SecurityIdentifier)).Cast<FileSystemAccessRule>().Select(r => r.IdentityReference.Value)];
+
+    private static string Dacl(FileSystemSecurity security) => security.GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+
+    // What an elevated test makes is owned by Administrators, which is not "another account's": the folders are handed to this account, as a
+    // standard account's own would be.
+    private static void MakeAsAnother(string folder, string top)
+    {
+        _ = Directory.CreateDirectory(folder);
+        for (string? path = folder; path is not null && path.Length >= top.Length; path = Path.GetDirectoryName(path))
+        {
+            DirectoryInfo directory = new(path);
+            DirectorySecurity security = directory.GetAccessControl(AccessControlSections.Owner);
+            security.SetOwner(System.Security.Principal.WindowsIdentity.GetCurrent().User!);
+            directory.SetAccessControl(security);
+        }
+    }
+
+    [ElevatedFact]
+    public async Task OnlyAnEmptySquattedParentIsReplaced()
+    {
+        // Every account may add folders to ProgramData, so one can take the name the proxy's folder above needs.
+        string squatted = UnderProgramData();
         string root = Path.Combine(squatted, "Snowflake");
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
-            _ = Directory.CreateDirectory(squatted);
+            MakeAsAnother(squatted, squatted);
             Assert.Null(folder.ParentProblem(root));   // empty and not a link: it can be replaced
-            folder.Create(root, ServiceSid, Files);
+            folder.Create(root, ServiceSid, FakePc.UserSid, Files);
             Assert.Null(AdminOnly.Check(squatted));   // the folder is now an administrator-only one, made at once with its permissions
             Assert.Equal(Files[SnowflakeLayout.MarkerName], File.ReadAllBytes(Path.Combine(root, SnowflakeLayout.MarkerName)));
             await folder.RemoveAsync(root, CancellationToken.None);
             Assert.True(folder.RemoveEmptyParent(root));
             Assert.False(Directory.Exists(squatted));
 
-            _ = Directory.CreateDirectory(squatted);
+            MakeAsAnother(squatted, squatted);
             File.WriteAllText(Path.Combine(squatted, "theirs.txt"), "theirs");
             Assert.NotNull(folder.ParentProblem(root));   // anything in it, and it is theirs: never touched
-            _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, Files));
+            _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
             Assert.True(File.Exists(Path.Combine(squatted, "theirs.txt")));
             Assert.False(Directory.Exists(root));
         }
@@ -388,7 +525,38 @@ public sealed class SnowflakeWindowsTests
     }
 
     [ElevatedFact]
-    public void AFolderAboveTheProxysThatIsALinkIsNeverFollowedOrRemoved()
+    public async Task AnEmptyFolderAnotherAccountMadeUnderTheProxysOwnNameIsReplacedButOneWithAnythingInItIsNot()
+    {
+        string squatted = UnderProgramData();
+        string root = Path.Combine(squatted, "Snowflake");
+        ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
+        try
+        {
+            MakeAsAnother(root, squatted);
+            Assert.True(folder.LeftEmptyByAnother(root));
+            Assert.Null(folder.ParentProblem(root));   // it holds nothing but that empty folder
+            folder.Create(root, ServiceSid, FakePc.UserSid, Files);
+            Assert.Null(AdminOnly.Check(squatted));
+            Assert.Null(AdminOnly.Check(root));
+            Assert.False(folder.LeftEmptyByAnother(root));
+            await folder.RemoveAsync(root, CancellationToken.None);
+            Assert.True(folder.RemoveEmptyParent(root));
+
+            MakeAsAnother(root, squatted);
+            File.WriteAllText(Path.Combine(root, "theirs.txt"), "theirs");
+            Assert.False(folder.LeftEmptyByAnother(root));
+            Assert.NotNull(folder.ParentProblem(root));
+            _ = Assert.Throws<UnsafePathException>(() => folder.Create(root, ServiceSid, FakePc.UserSid, Files));
+            Assert.True(File.Exists(Path.Combine(root, "theirs.txt")));
+        }
+        finally
+        {
+            if (Directory.Exists(squatted)) { Directory.Delete(squatted, recursive: true); }
+        }
+    }
+
+    [ElevatedFact]
+    public void ALinkAboveTheProxysFolderIsNeverRemoved()
     {
         using TestFolder temp = new();
         string above = AdminParent(temp);

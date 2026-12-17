@@ -65,12 +65,12 @@ public sealed class WordBudgetTests
     [Theory]
     [InlineData("not set up", 18)]
     [InlineData("needs administrator", 18)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 28)]
-    [InlineData("paused", 32)]
-    [InlineData("warning", 36)]
-    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("ready", 35)]
+    [InlineData("limited", 37)]
+    [InlineData("helping", 30)]
+    [InlineData("paused", 33)]
+    [InlineData("warning", 37)]
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
@@ -105,6 +105,7 @@ public sealed class WordBudgetTests
     private static readonly Dictionary<string, SnowflakeReading?> RealStates = new()
     {
         ["ready"] = Counted(ProxyState.Running),
+        ["ready, past months"] = Counted(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] },   // closed, as it opens: its two words (#22)
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
@@ -164,21 +165,22 @@ public sealed class WordBudgetTests
     [InlineData("not answering yet", 21)]
     [InlineData("not set up", 18)]
     [InlineData("needs administrator", 18)]
-    [InlineData("ready", 33)]
-    [InlineData("limited", 35)]
-    [InlineData("helping", 28)]
-    [InlineData("helping, limited", 35)]
-    [InlineData("paused", 32)]
-    [InlineData("warning", 36)]
-    [InlineData("warning, helping", 34)]
-    [InlineData("warning, limited", 36)]
-    [InlineData("warning, tries again", 36)]
-    [InlineData("warning, unreachable", 36)]   // #85
-    [InlineData("problem", 37)]   // 30 until its footer had the record's button (#119)
+    [InlineData("ready", 35)]
+    [InlineData("limited", 37)]
+    [InlineData("helping", 30)]
+    [InlineData("helping, limited", 37)]
+    [InlineData("ready, past months", 37)]
+    [InlineData("paused", 33)]
+    [InlineData("warning", 37)]
+    [InlineData("warning, helping", 36)]
+    [InlineData("warning, limited", 37)]
+    [InlineData("warning, tries again", 37)]
+    [InlineData("warning, unreachable", 38)]   // #85
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
-    public void TheRealMainWindowStaysWithinItsBudgetInEveryStateWithTheDateAndTimeAPersonSees(string state, int budget) => Sta.Run(() =>
+    public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
         {
@@ -215,12 +217,12 @@ public sealed class WordBudgetTests
     /// <summary>What a button press says takes the place of the state's line for a few seconds: it is a line, so at most eight words, and it never takes the window past what it holds.</summary>
     [Fact]
     [Trait("Tier", "Slow")]   // the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
-    public void EveryNoteAButtonPressCanLeaveIsALineOfAtMostEightWordsAndKeepsEveryStateWithinItsBudget() => Sta.Run(() =>
+    public void NotesAreAtMostEightWordsAndFitEveryStateBudget() => Sta.Run(() =>
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 33, ["limited"] = 35, ["helping"] = 28, ["helping, limited"] = 35, ["paused"] = 32,
-            ["warning"] = 36, ["warning, helping"] = 34, ["warning, limited"] = 36, ["warning, tries again"] = 36, ["warning, unreachable"] = 36, ["problem"] = 37,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 30, ["helping, limited"] = 37, ["paused"] = 33,
+            ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
         Assert.True(notes.Count >= 8, "the notes were not found");   // five service answers worth a note, and the window's own three
@@ -239,7 +241,7 @@ public sealed class WordBudgetTests
 
     /// <summary>The list above is only as good as it is complete: a sentence written straight into a call of Note, anywhere in the window, must be one the list counts.</summary>
     [Fact]
-    public void NoSentenceIsWrittenIntoANoteCallThatTheCountOfNotesDoesNotHave()
+    public void EveryNoteCallIsAmongTheCountedNotes()
     {
         string source = System.IO.File.ReadAllText(Repo.File("src/PuddleJumper.App/MainWindow.xaml.cs"));
         string[] literals = [.. System.Text.RegularExpressions.Regex.Matches(source, "\\bNote\\(\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").Select(m => m.Groups[1].Value)];
@@ -252,7 +254,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 69);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111)
+        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111), 71 since Pause on a metered connection (#23)
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
@@ -301,28 +303,28 @@ public sealed class WordBudgetTests
 
     // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
     // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window was 60, which the usual state was
-    // under until the switch Check for new versions (#111) added its 4 words (63); the states that put a line on show are over it only by that line, and the worst of them together is 114 (97 until the installed
-    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, and 112 until the sign-in switch took setup's name).
+    // under until the switch Check for new versions (#111) added its 4 words (63, and 68 since #23); the states that put a line on show are over it only by that line, and the worst of them together is 119 (97 until the installed
+    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, 112 until the sign-in switch took setup's name, and 114 until Pause on a metered connection, #23, added its 5 words to every state).
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
-        { "usual", false, false, false, 63, "current", true },
-        { "standard account", false, false, false, 55, "current", true },
-        { "standard account, installed copy", true, false, false, 69, "current", true },
-        { "usual, installed copy", true, false, false, 80, "current", true },
-        { "usual, no battery", false, false, false, 60, "current", false },
-        { "speed unreadable", false, false, true, 73, "current", true },
-        { "spread ticked", false, true, false, 79, "current", true },
-        { "speed limit on", false, false, false, 69, "current", true },
-        { "country button", false, false, false, 69, "missing", true },
-        { "countries could not be checked", false, false, false, 71, "none", true },
-        { "list of countries old", false, false, false, 72, "old", true },
-        { "everything at once", true, true, false, 111, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 114, "none", true },
+        { "usual", false, false, false, 68, "current", true },
+        { "standard account", false, false, false, 75, "current", true },
+        { "standard account, installed copy", true, false, false, 89, "current", true },
+        { "usual, installed copy", true, false, false, 85, "current", true },
+        { "usual, no battery", false, false, false, 65, "current", false },
+        { "speed unreadable", false, false, true, 78, "current", true },
+        { "spread ticked", false, true, false, 84, "current", true },
+        { "speed limit on", false, false, false, 74, "current", true },
+        { "country button", false, false, false, 74, "missing", true },
+        { "countries could not be checked", false, false, false, 76, "none", true },
+        { "list of countries old", false, false, false, 77, "old", true },
+        { "everything at once", true, true, false, 116, "old", true },
+        { "everything at once, speed unreadable", true, true, true, 119, "none", true },
     };
 
     [Theory]
     [MemberData(nameof(SettingsStates))]
-    public void TheRealSettingsWindowStaysExactlyWithinItsBudgetInEveryStateAndEveryExplanationIsBehindItsGlyph(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries, bool battery) => Sta.Run(() =>
+    public void RealSettingsHoldsBudgetAndHidesExplanations(string state, bool installed, bool spread, bool speedUnknown, int budget, string countries, bool battery) => Sta.Run(() =>
     {
         GeoIpReport? report = countries switch { "current" => CountsCurrent, "missing" => ListMissing, "old" => ListOld, _ => null };
         int? speed = speedUnknown ? null : state is "speed limit on" or "everything at once" ? 20 : 0;
@@ -339,7 +341,7 @@ public sealed class WordBudgetTests
     /// spreading the month does at its limit (with and without an amount typed), and why country counts are off or old. Counted on the real window's own text, in the worst case of each.
     /// </summary>
     [Fact]
-    public void EveryFactLineSettingsPutsOnShowIsAtMostSixteenWords() => Sta.Run(() =>
+    public void SettingsFactLinesAreAtMostSixteenWords() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SettingsWindow w = new(Spread, 20)
@@ -353,6 +355,7 @@ public sealed class WordBudgetTests
         List<(string Name, string Text)> lines =
         [
             ("speed could not be read", SettingsWindow.SpeedUnknownText),
+            ("connection cost could not be read", SettingsWindow.MeteredUnknownText),
             ("speed limit is a guide", w.ASpeedGuide.Text),
             ("why Delete logs is greyed out", w.ADeleteLogsNote.Text),
             ("spread, with an amount", w.ASpreadNote.Text),
@@ -371,7 +374,7 @@ public sealed class WordBudgetTests
     });
 
     [Fact]
-    public void EachStateThatAddsASentenceAddsOnlyThatSentenceToTheUsualCount() => Sta.Run(() =>
+    public void ExtraStatesAddOnlyTheirSentenceToSettings() => Sta.Run(() =>
     {
         (int usual, _) = RealSettings(false, Usual, 0, CountsCurrent);
         (int unreadable, _) = RealSettings(false, Usual, null, CountsCurrent);
@@ -396,7 +399,7 @@ public sealed class WordBudgetTests
     private const int SetupNoticeBudgetNoBattery = 98;
 
     [Fact]
-    public void TheSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void SetupNoticeMockFitsBudgetWithDetailsBehind() => Sta.Run(() =>
     {
         int shown = Shown(BrandMode.Light, new SetupNoticeMock());
         Assert.InRange(shown, SetupNoticeBudget - 1, SetupNoticeBudget);
@@ -405,7 +408,7 @@ public sealed class WordBudgetTests
 
     /// <summary>The real setup notice, laid out and counted: the budget is held by the window the person gets (the same words as the mock-up, which reads them from it).</summary>
     [Fact]
-    public void TheRealSetupNoticeKeepsConsentInFourShortLinesAndTheRestBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void RealSetupNoticeFitsBudgetWithAndWithoutBattery() => Sta.Run(() =>
     {
         PuddleJumper.App.SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -455,10 +458,10 @@ public sealed class WordBudgetTests
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (30, 27),   // #125: what the update does to people being helped, as tested
-        ["Finish updating Snowflake"] = (22, 6),
-        ["Replace Snowflake"] = (30, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
-        ["Put back Snowflake"] = (26, 12),   // #81: the program gone, copied again from the app's folder
+        ["Update Snowflake"] = (38, 27),   // #125: what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Finish updating Snowflake"] = (30, 6),
+        ["Replace Snowflake"] = (38, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
+        ["Put back Snowflake"] = (32, 12),   // #81: the program gone, copied again from the app's folder
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (23, 28),
@@ -471,7 +474,7 @@ public sealed class WordBudgetTests
     };
 
     [Fact]
-    public void EveryRealQuestionIsHeldToItsOwnTrueBudgetInTheRealWindow() => Sta.Run(() =>
+    public void EachQuestionKeepsItsShownAndBehindWordBudgets() => Sta.Run(() =>
     {
         List<string> measured = [];
         List<string> wrong = [];

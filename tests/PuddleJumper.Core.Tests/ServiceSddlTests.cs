@@ -12,7 +12,7 @@ public sealed class ServiceSddlTests
     private const string Typical = "D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)";
 
     [Fact]
-    public void GrantingAddsExactlyOneRuleForTheAccountAndKeepsEveryOther()
+    public void GrantingAppendsOneRuleAndKeepsTheRest()
     {
         string s = ServiceSddl.WithUser(Typical, User, grant: true, ServiceSddl.StartStopPauseRights);
         Assert.Equal(Typical + $"(A;;CCLCSWRPWPDTLORC;;;{User})", s);
@@ -62,7 +62,7 @@ public sealed class ServiceSddlTests
     }
 
     [Fact]
-    public void ThisPcsBuiltInAdministratorIsWrittenAsLaAndRemovedAsLa()
+    public void ThisPcsAdministratorIsAddedAndRemovedAsLa()
     {
         // Windows writes RID 500 as LA only for this PC's own accounts, so the SID is built from this PC's own account domain
         System.Security.Principal.SecurityIdentifier? domain = System.Security.Principal.WindowsIdentity.GetCurrent().User?.AccountDomainSid;

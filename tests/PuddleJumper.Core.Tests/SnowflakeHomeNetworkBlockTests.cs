@@ -45,7 +45,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task ASetupMakesABlockForTheProxysProgramWithAStepOfItsOwn()
+    public async Task SetupBlocksTheHomeNetworkInItsOwnStep()
     {
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
@@ -80,7 +80,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task ASetupRefusesARuleOfTheNameForAnotherProgramAndChangesNothing()
+    public async Task SetupRefusesAnotherProgramsRuleAndChangesNothing()
     {
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
@@ -106,7 +106,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task AnUpdateGivesAProxySetUpBeforeThereWasABlockItsBlock()
+    public async Task UpdateAddsTheBlockToAnOlderProxy()
     {
         FakePc pc = await SetUpBeforeBlocksAsync();
         FakeHomeNetworkBlocks blocks = new();
@@ -116,7 +116,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task AnUpdateLeavesABlockThatIsThereAndARuleOfTheNameForAnotherProgramAndStillUpdates()
+    public async Task UpdatesButLeavesOurBlockOrAnotherProgramsRuleAlone()
     {
         foreach (string there in new[] { Exe, Other })
         {
@@ -145,7 +145,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task AnUpdateMakesTheBlockOnceTheProgramIsInItsPlaceAndBeforeItStarts()
+    public async Task UpdateBlocksAfterReplacingBeforeStarting()
     {
         FakePc pc = new();
         List<string> says = [.. new SnowflakeUpdate(pc, pc, pc, pc, pc, FakePc.ExeSha, pc, pc, pc, Root, Service, blocks: new FakeHomeNetworkBlocks()).Plan(Args(("userSid", FakePc.UserSid))).Select(s => s.Say)];
@@ -186,7 +186,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task ARemovalLeavesARuleOfTheNameForAnotherProgramAndStillRemovesTheProxy()
+    public async Task RemovalKeepsAnotherProgramsRuleButRemovesTheProxy()
     {
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
@@ -200,7 +200,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task ARemovalIsNotHeldUpWhenWindowsFirewallDoesNotAnswer()
+    public async Task RemovalGoesOnWhenFirewallDoesNotAnswer()
     {
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();
@@ -212,7 +212,7 @@ public sealed class SnowflakeHomeNetworkBlockTests
     }
 
     [Fact]
-    public async Task ARemovalStillRemovesTheFilesWhenTakingTheBlockAwayIsRefused()
+    public async Task RemovalGoesOnWhenLiftingTheBlockIsRefused()
     {
         FakePc pc = new();
         FakeHomeNetworkBlocks blocks = new();

@@ -194,7 +194,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void TheRemovalButtonsAreOneWidthOnOneEdgeAndTheDayBoxIsOnTheNumberColumn(int percent) => Sta.Run(() =>
+    public void RemoveButtonsAndNumberBoxesLineUp(int percent) => Sta.Run(() =>
     {
         // DESIGN_SYSTEM section 13 #7, #119: the two removals were stacked at different widths, and every number box shares one left edge (section 4)
         using (TextScale.Force(percent))
@@ -216,7 +216,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ALongFormThePersonCanGrowHasAMinimumAndOpensAtItsDesignedWidth() => Sta.Run(() =>
+    public void ItResizesAboveAMinimumAndNeverScrollsSideways() => Sta.Run(() =>
     {
         // DESIGN_SYSTEM section 5: a long form can be resized, with a sensible minimum, and its content reflows rather than clipping (#120)
         SettingsWindow w = Make(new Probe());
@@ -227,7 +227,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ItShowsTheSettingsInUseAndTheNumberBoxesFollowTheirSwitches() => Sta.Run(() =>
+    public void ShowsSettingsInUseAndBoxesFollowSwitches() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal((true, "10", false, "1", true), (w.ALimitPeople.IsChecked, w.APeople.Text, w.ALimitMonth.IsChecked, w.ADay.Text, w.APause.IsChecked));
@@ -268,7 +268,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithTheMonthlyLimitOffTheSpreadBoxIsGreyedOutAndSaysNothing() => Sta.Run(() =>
+    public void SpreadIsGreyedOutWithoutAMonthlyLimit() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());   // no monthly limit
         Assert.False(w.ASpread.IsEnabled);
@@ -279,7 +279,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AProxyThatSpreadsItsLimitShowsTheBoxTickedAndSavingNothingChangedSendsNothing() => Sta.Run(() =>
+    public void ASpreadLimitShowsTickedAndSavesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -292,7 +292,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void SavingWithNothingChangedJustClosesAndAsksForNothing() => Sta.Run(() =>
+    public void SavingNothingChangedJustCloses() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -318,7 +318,7 @@ public sealed partial class SettingsWindowTests
     // ---- logs (issue sgc-labs/Chappaai#202)
 
     [Fact]
-    public void TheLogsRowIsOnWhenLogsAreKeptSaysWhatStillWorksAndOffersNoDeletionWhileTheyAreKept() => Sta.Run(() =>
+    public void KeptLogsMeanSwitchOnDeleteOffAndWhatStillWorks() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.True(w.AKeepLogs.IsChecked);
@@ -339,7 +339,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ALogsRowForAProxyThatKeepsNoneStartsUntickedAndOffersTheDeletion() => Sta.Run(() =>
+    public void WithNoLogsKeptTheDeleteButtonWorks() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe(), Now with { KeepLogs = false });
         Assert.False(w.AKeepLogs.IsChecked);
@@ -352,7 +352,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TurningLogsOffOffersToDeleteWhatIsKeptAndAYesSendsBothWordsInOneRequest() => Sta.Run(() =>
+    public void TurningLogsOffOffersToDeleteThemToo() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -399,7 +399,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void SavingOtherThingsWithLogsAlreadyOffDoesNotAskAboutLogsAgain() => Sta.Run(() =>
+    public void LogsAlreadyOffAreNotAskedAboutAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -412,7 +412,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheDeleteButtonAsksOnceAndWithAYesSavesLogsOffTogetherWithTheDeletionThatOnlyThatButtonCanDo() => Sta.Run(() =>
+    public void TheDeleteButtonAsksOnceThenDeletes() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -440,7 +440,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AFailedDeletionLeavesTheWindowOpenAndTheButtonWorksAgain() => Sta.Run(() =>
+    public void AFailedDeletionKeepsTheWindowOpen() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { SaveDone = false };
@@ -453,7 +453,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RaisingHowManyPeopleSavesWithoutAQuestionBecauseItDisconnectsNobody() => Sta.Run(() =>
+    public void RaisingHowManyPeopleAsksNothing() => Sta.Run(() =>
     {
         // issue #51: a higher limit waits for the first moment nobody is connected, so nobody is dropped for it
         Sta.UseDispatcherContext();
@@ -472,7 +472,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ALimitWhereThereWasNoneWarnsFirstAndARaiseWithAnotherChangeAsksNothing() => Sta.Run(() =>
+    public void ANewPeopleLimitWarnsButARaiseDoesNot() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Yes = false };
@@ -497,7 +497,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheCountryRowIsAPlainFactInEveryStateAndAScreenReaderHearsTheSameLine() => Sta.Run(() =>
+    public void TheCountryRowNeverSaysOnOffOrSetting() => Sta.Run(() =>
     {
         // issue #50: no On or Off, nothing called a setting, in any of the row's four states; the words are pinned here as they are shown
         Sta.UseDispatcherContext();
@@ -604,7 +604,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASaveThatFailedLeavesTheWindowOpenAndTheButtonsBack() => Sta.Run(() =>
+    public void AFailedSaveLeavesItOpenWithTheButtonsBack() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { SaveDone = false };
@@ -643,7 +643,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RemovingTheAppTooDoesNotOfferTheListThatCouldNotBeOpened() => Sta.Run(() =>
+    public void AnUnopenableListIsNotOfferedAsTheFix() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { PressesFix = true };
@@ -693,7 +693,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RemovingSaysWhatGoesWhoElseIsAffectedAndThatWindowsAsksNext() => Sta.Run(() =>
+    public void TheRemoveQuestionSaysWhatGoesAndWhoIsMoved() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Yes = false };
@@ -714,7 +714,7 @@ public sealed partial class SettingsWindowTests
     private static readonly AppUninstallPlan Page = new(UninstallKind.InstalledAppsPage, null);
 
     [Fact]
-    public void TheButtonThatRemovesTheAppTooIsOnlyThereForTheInstalledCopy() => Sta.Run(() =>
+    public void RemoveAppButtonIsOnlyForTheInstalledCopy() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Assert.Null(w.UninstallPlan);   // these tests run from a build folder, which is not the installed copy
@@ -747,7 +747,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RemovingTheAppTooAfterAYesRemovesTheProxyThenStartsTheRemovalOfTheApp() => Sta.Run(() =>
+    public void RemovingTheAppRemovesTheProxyFirst() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();
@@ -762,7 +762,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RemovingTheAppTooLeavesTheAppAloneWhenTheProxyCouldNotBeRemoved() => Sta.Run(() =>
+    public void AFailedProxyRemovalKeepsTheApp() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { RemoveDone = false };
@@ -780,7 +780,7 @@ public sealed partial class SettingsWindowTests
     [InlineData("OpenedInstalledApps", false)]
     [InlineData("Failed", false)]
     [InlineData("Failed", true)]
-    public void RemovingTheAppTooSaysWhatIsLeftAndWhatToPressWhenTheAppCouldNotBeRemovedForThem(string resultName, bool pressesFix) => Sta.Run(() =>
+    public void AnAppNotRemovedForThemSaysWhatToPress(string resultName, bool pressesFix) => Sta.Run(() =>
     {
         UninstallStart result = Enum.Parse<UninstallStart>(resultName);
         Sta.UseDispatcherContext();
@@ -799,7 +799,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void RemovingTheAppTooIsNotStartedTwiceWhileOneIsRunning() => Sta.Run(() =>
+    public void RemovingTheAppTooRunsOnlyOnce() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { HoldRemove = new TaskCompletionSource() };
@@ -851,7 +851,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheWindowsWordForCountsIsHonestAboutWhereTheyCanBeSeen() => Sta.Run(() =>
+    public void WhileCountingTheNoteDoesNotSayCountsAreHidden() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
@@ -893,7 +893,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithNoListAndNoneToGiveItSaysCountsAreOffAndNothingIsWrongAndThereIsNoButton() => Sta.Run(() =>
+    public void WithNoListCountsAreOffWithAReasonAndNoButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new();   // what a build that carries no pair finds
@@ -910,7 +910,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WithAListItSaysCountsAreOnAndWhenItWasMadeAndNoButtonWhenNothingIsNewer() => Sta.Run(() =>
+    public void ACurrentListShowsItsDateAndNoButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
@@ -942,7 +942,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ThePressWarnsThatConnectedPeopleAreDroppedAndANoDoesNothing() => Sta.Run(() =>
+    public void UpdatingCountriesWarnsAndANoDoesNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true), Yes = false };
@@ -961,7 +961,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AYesRunsItThroughTheHelperAndLooksAgainWithBothListsNamed() => Sta.Run(() =>
+    public void AYesUpdatesTheCountriesAndLooksAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
@@ -980,7 +980,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhileItRunsNoButtonCanBePressedAgainAndAFailedRunLooksNoFurtherAndLeavesTheButtonBack() => Sta.Run(() =>
+    public void ACountryRunLocksButtonsAndAFailureLooksNoFurther() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true), HoldRun = new TaskCompletionSource(), CountryDone = false };
@@ -1002,7 +1002,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void WhenItCannotLookItSaysSoAndOffersNothingAndIsNotAnError() => Sta.Run(() =>
+    public void AnUncheckableCountryListSaysToReopenSettings() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe nothing = new() { Report = null };
@@ -1023,7 +1023,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ClosingTheWindowWhileItLooksIsQuietAndTouchesNothingAfterwards() => Sta.Run(() =>
+    public void ClosingWhileCheckingCountriesShowsNothing() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { HoldRead = new TaskCompletionSource(), Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
@@ -1038,7 +1038,7 @@ public sealed partial class SettingsWindowTests
     // ---- issue sgc-labs/Chappaai#245: what the window finds as it opens is read with it, not announced as if it had changed
 
     [Fact]
-    public void TheFirstLookAtTheCountryListsIsSilentAndALaterChangeIsAnnounced() => Sta.Run(() =>
+    public void OpeningIsSilentAndACountryChangeIsAnnounced() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         // counts off or may be old, with each reason on show; and a look that could not be made: none is a change, so a screen reader is told nothing as the window opens
@@ -1083,7 +1083,7 @@ public sealed partial class SettingsWindowTests
     // ---- the row of country counts shows one plain line, a fact and not a setting (issue #50), and keeps the rest behind its "i"
 
     [Fact]
-    public void TheCountryRowShowsOneLineAndTheSentenceAndTheButtonThatFixesItAreBehindItsGlyphOrOnlyThereWhileThereIsAFix() => Sta.Run(() =>
+    public void TheCountryRowIsOneLineAndHelpOnlyWithAFix() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
@@ -1110,7 +1110,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ASpeedThatCouldNotBeReadIsSaidOnShowBecauseItsSwitchIsGreyedOutAndTheNoteBehindTheGlyphIsStillTheSpeedNote() => Sta.Run(() =>
+    public void AnUnreadableSpeedIsSaidAndItsSwitchGreyedOut() => Sta.Run(() =>
     {
         SettingsWindow readable = Make(new Probe());
         Assert.Equal(Visibility.Collapsed, readable.ASpeedUnknown.Visibility);
@@ -1128,7 +1128,7 @@ public sealed partial class SettingsWindowTests
     // ---- issue 224: the switches are toggles, and what needs the eye is in view and announced
 
     [Fact]
-    public void EverySwitchIsAToggleASreenReaderCanChangeWithoutAClickAndItsNumberBoxFollows() => Sta.Run(() =>
+    public void AScreenReaderCanToggleEverySwitch() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         (CheckBox Switch, Func<bool> Follows)[] cases =
@@ -1158,7 +1158,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ThePeerOfASwitchThatIsGreyedOutOrOffSaysSoAndSpreadFollowsTheMonthlySwitchThroughItsPeer() => Sta.Run(() =>
+    public void SpreadFollowsTheMonthlySwitchForAScreenReader() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         System.Windows.Automation.Peers.AutomationPeer month = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(w.ALimitMonth)!;
@@ -1186,7 +1186,7 @@ public sealed partial class SettingsWindowTests
     }
 
     [Fact]
-    public void ASwitchIsChangedByTheSpaceKeyAndItsNumberBoxFollowsWithNoClickAnywhere() => Sta.Run(() =>
+    public void TheSpaceKeyFlipsASwitchAndItsBox() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
@@ -1207,13 +1207,13 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheGlyphsExpandAndCollapseTheirNoteAndTellAScreenReaderWhichItIs() => Sta.Run(() =>
+    public void TheGlyphsExpandAndCollapseTheirNotes() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
         (System.Windows.Controls.Primitives.ToggleButton Glyph, UIElement Note)[] pairs =
         [
-            (w.APeopleInfo, w.APeopleNote), (w.AMonthInfo, w.AMonthNote), (w.ASpreadInfo, w.ASpreadInfoNote), (w.ASpeedInfo, w.ASpeedNote), (w.ALogsInfo, w.ALogsNote),
+            (w.APeopleInfo, w.APeopleNote), (w.AMonthInfo, w.AMonthNote), (w.ASpreadInfo, w.ASpreadInfoNote), (w.ASpeedInfo, w.ASpeedNote), (w.AMeteredInfo, w.AMeteredAbout), (w.ALogsInfo, w.ALogsNote),
         ];
         foreach ((System.Windows.Controls.Primitives.ToggleButton glyph, UIElement note) in pairs)
         {
@@ -1258,7 +1258,7 @@ public sealed partial class SettingsWindowTests
     [Theory]
     [InlineData(100, 400)]
     [InlineData(225, 600)]
-    public void AWrongNumberIsSaidOutsideTheScrollingPartAboveTheButtonsAndInViewHoweverSmallTheScreen(int percent, int screenHeight) => Sta.Run(() =>
+    public void AWrongNumberIsSaidInViewAboveTheButtons(int percent, int screenHeight) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);
@@ -1286,7 +1286,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ANumberThatIsMendedClearsTheMessageAndTheBoxItIsAboutHasTheKeyboardAndItsNumberSelected() => Sta.Run(() =>
+    public void AWrongNumberGetsFocusAndAFixClearsTheMessage() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         SettingsWindow w = Make(new Probe());
@@ -1304,7 +1304,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void ADeclinedPermissionPromptIsSaidInWordsAndNothingIsChangedForEveryButtonThatAsksWindows() => Sta.Run(() =>
+    public void ADeclinedPermissionPromptIsSaidForEveryButton() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         (string Name, Action<SettingsWindow> Press, Probe Probe)[] buttons =
@@ -1341,7 +1341,7 @@ public sealed partial class SettingsWindowTests
     [InlineData("Save")]
     [InlineData("Remove")]
     [InlineData("Remove Puddle Jumper")]
-    public void ARunThatDidNotFinishSaysWhyAboveTheButtonsAndTheNextTryClearsIt(string which) => Sta.Run(() =>
+    public void AnUnfinishedRunSaysWhyAndTheNextTryClearsIt(string which) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe p = new() { SaveDone = false, RemoveDone = false };
@@ -1380,7 +1380,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(100, false)]
     [InlineData(100, true)]
     [InlineData(225, false)]
-    public void TheTwoRemoveButtonsAreStackedAtOneWidthAndNeverTouch(int percent, bool wide) => Sta.Run(() =>
+    public void TheRemoveButtonsStayStackedAtAnyWidthWithAGap(int percent, bool wide) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         SettingsWindow w = Make(new Probe());
@@ -1396,7 +1396,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheRemoveButtonsAreQuietDangerButtonsInASectionHeadedRemoveAndSaveAndCloseAreInTheFooter() => Sta.Run(() =>
+    public void RemoveIsAQuietDangerSectionAndSaveIsInTheFooter() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
@@ -1425,7 +1425,7 @@ public sealed partial class SettingsWindowTests
     }
 
     [Fact]
-    public void ANumberBoxHasNoClearButtonToCoverWhatIsTypedSoAbcIsAbc() => Sta.Run(() =>
+    public void NumberBoxesHaveNoClearButtonOverTheText() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.UseFluent(w, Looks.Theme.Light);   // the theme the app has: its text boxes carry a clear button when focused
@@ -1446,21 +1446,21 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void TheNumberBoxesAndTheirUnitsAndGlyphsLineUpInOneColumn() => Sta.Run(() =>
+    public void NumberBoxesShareAColumnAndGlyphsSitRightOfThem() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);
         Rect[] boxes = [.. new[] { w.APeople, w.AGB, w.ADay, w.ASpeed }.Select(b => InClient(b, w))];
         Assert.All(boxes, b => Assert.Equal(boxes[0].Left, b.Left, 0.5));      // one column
         Assert.All(boxes, b => Assert.Equal(boxes[0].Width, b.Width, 0.5));
-        Rect[] glyphs = [.. new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.ALogsInfo, w.ACountryInfo }.Select(g => InClient(g, w))];
+        Rect[] glyphs = [.. new[] { w.APeopleInfo, w.AMonthInfo, w.ASpreadInfo, w.ASpeedInfo, w.AMeteredInfo, w.ALogsInfo, w.ACountryInfo }.Select(g => InClient(g, w))];
         Assert.All(glyphs, g => Assert.Equal(glyphs[0].Left, g.Left, 0.5));    // the "i" is the last column of every row
         Assert.All(glyphs, g => Assert.True(g.Left > boxes[0].Right));
         w.Close();
     });
 
     [Fact]
-    public void TheRemoveButtonsOutlinesStartOnTheColumnOfTheRemoveHeading() => Sta.Run(() =>
+    public void TheRemoveButtonsLeftEdgeIsOnTheHeadingsColumn() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
         Looks.ShowOutOfSight(w);

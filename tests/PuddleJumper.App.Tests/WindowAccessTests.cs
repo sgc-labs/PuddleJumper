@@ -162,7 +162,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheHeroIsReadAsOneStatementWithItsLevelAndItsPictureIsNotRead() => Sta.Run(() =>
+    public void TheHeroSaysItsLevelInWordsAndHidesItsPicture() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
@@ -176,20 +176,20 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheMarkIsAnImageWithANameAndTheTilesAreReadFigureFirst() => Sta.Run(() =>
+    public void TheLogoHasANameAndTilesReadFigureFirst() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
         w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
         Assert.Equal("Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", Peer(mark).GetName());
-        Assert.Equal("8 connections today, 350 KB shared", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now (issue #47)
-        Assert.Equal("44 connections this period, 4.6 MB shared", Peer(w.ASince).GetName());
+        Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now (issue #47)
+        Assert.Equal("44 connections this period, 4.6 MB data used", Peer(w.ASince).GetName());
         w.Close();
     });
 
     [Fact]
-    public void TheButtonsOfTheMainWindowNameAndExplainTheActionOfTheMoment() => Sta.Run(() =>
+    public void TheMainButtonNamesAndExplainsItsAction() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
@@ -224,7 +224,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void OnAScreenTooSmallForAboutTabGoesToTheScrollingAreaFirstAndCloseStaysInView() => Sta.Run(() =>
+    public void OnASmallScreenAboutScrollsAndCloseStaysInView() => Sta.Run(() =>
     {
         PjAbout w = About();
         w.MaxHeight = 300;   // the work area of a small screen at high scaling: About is taller than that, so it scrolls
@@ -256,7 +256,7 @@ public sealed class WindowAccessTests
     [InlineData(100)]
     [InlineData(150)]
     [InlineData(225)]
-    public void AboutOnAScreenAPixelTooShortHasNoScrollStopAndOnOneAFewUnitsTooShortItHasOne(int percent) => Sta.Run(() =>
+    public void AboutOnlyScrollsWhenMoreThanAPixelIsHidden(int percent) => Sta.Run(() =>
     {
         // Layout rounds to whole pixels, so About held to a screen just short of it hides a pixel of its foot: not something to scroll to, so Tab
         // must not stop on an area that does not move and no bar is drawn for it (sgc-labs/Chappaai#256). The tab-order test above runs on whatever screen the machine
@@ -295,7 +295,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabReachesTheButtonThatRemovesTheAppTooOnlyWhenItIsThereAndAfterTheOtherRemoval() => Sta.Run(() =>
+    public void TabReachesRemoveAppOnlyIfThereAndAfterTheOther() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
@@ -307,18 +307,18 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabVisitsTheSettingsInTheOrderTheyAreReadAndSkipsBoxesThatAreSwitchedOff() => Sta.Run(() =>
+    public void TabFollowsSettingsAndSkipsSwitchedOffBoxes() => Sta.Run(() =>
     {
         PjSettings w = Settings();
         Looks.ShowOutOfSight(w);
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
+             "Pause on battery", "Pause on a metered connection", "About pausing on a metered connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
-        Assert.Equal(["Keep logs", "About logs", "Delete logs", "Check for new versions"], TabOrder(w).Where(NotTheScrollArea).Skip(8).Take(4));   // off: the button that deletes them comes after the note about them
+        Assert.Equal(["Keep logs", "About logs", "Delete logs", "Check for new versions"], TabOrder(w).Where(NotTheScrollArea).Skip(10).Take(4));   // off: the button that deletes them comes after the note about them
         w.AKeepLogs.IsChecked = true;
         w.ALimitMonth.IsChecked = true;
         _ = Looks.Focused(w);
@@ -331,9 +331,9 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TabInTheMainWindowGoesFromSettingsToAboutThenLearnMoreThenTheButtonThatActs() => Sta.Run(() =>
+    public void TabFromSettingsGoesAboutLearnMoreThenPauseOrStart() => Sta.Run(() =>
     {
-        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };   // shown, it asks Windows whether Puddle Jumper is set up: not on this PC
+        PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.NotAllowed) };   // shown, it asks Windows about sharing and learns nothing
         w.Apply(Running, DateTimeOffset.Now);
         Looks.ShowOutOfSight(w);
         w.ASettings.Focus();
@@ -361,7 +361,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void ATypedKeyThatIsNotEnterOrEscDoesNotCloseAWindowSoTheKeyTestsCanFail() => Sta.Run(() =>
+    public void AnotherKeyDoesNotCloseAWindow() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();   // the save looks at the running program first, so it finishes on the window's own thread
         Assert.False(Looks.DialogEndedByKey(About(), 'x'));              // the helper says false when the key did nothing: a key test is never vacuous
@@ -376,7 +376,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void EscClosesTheSettingsAndEnterSavesWhateverHasTheKeyboard() => Sta.Run(() =>
+    public void EscClosesTheSettingsAndEnterSaves() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjSettings cancelled = Settings();
@@ -398,7 +398,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheProgressWindowHasNoButtonToPressUntilItEndsThenEnterAndEscCloseItAndTheKeyboardIsOnClose() => Sta.Run(() =>
+    public void TheProgressWindowClosesOnlyOnceItEnds() => Sta.Run(() =>
     {
         ProgressWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -422,7 +422,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheMainWindowFirstOfferAtOpenTakesTheKeyboardOnlyIfNothingHasIt() => Sta.Run(() =>
+    public void TheMainWindowTakesTheKeyboardOnlyIfFree() => Sta.Run(() =>
     {
         PjMain w = new();
         Looks.ShowOutOfSight(w);
@@ -466,7 +466,7 @@ public sealed class WindowAccessTests
     }
 
     [Fact]
-    public void AnErrorInSettingsIsAnnouncedAndTheKeyboardGoesToTheNumberToFix() => Sta.Run(() =>
+    public void ASettingsErrorIsSaidAndFocusesTheBadBox() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjSettings w = Settings();
@@ -512,7 +512,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void ADayLeftWrongBehindASwitchThatIsOffIsNotAnErrorThePersonCannotFix() => Sta.Run(() =>
+    public void ABadDayBehindAnOffSwitchIsNotAnError() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         List<IReadOnlyDictionary<string, JsonElement>> saved = [];
@@ -569,7 +569,7 @@ public sealed class WindowAccessTests
     // ---- live regions in the main and progress windows ----
 
     [Fact]
-    public void TheHeroOfTheMainWindowIsAPoliteLiveRegionThatSaysWhatChangedOnceAndNothingWhenItDidNot() => Sta.Run(() =>
+    public void TheHeroAnnouncesOnlyRealChangesPolitely() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjMain w = new();
@@ -599,7 +599,7 @@ public sealed class WindowAccessTests
     private static void Settle() => _ = Sta.Until(() => false, TimeSpan.FromMilliseconds(250));   // lets the dispatcher run what was queued at background priority
 
     [Fact]
-    public void ANewStateOfTheMainWindowIsAnnouncedOnceAndTheSameStateAgainIsNot() => Sta.Run(() =>
+    public void AMainWindowStateIsAnnouncedOnceAndARepeatIsNot() => Sta.Run(() =>
     {
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
         w.Apply(Running, DateTimeOffset.Now);
@@ -624,7 +624,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void AWindowThatIsNotOnScreenSaysNothingWhenItsStateChanges() => Sta.Run(() =>
+    public void AWindowNotOnScreenAnnouncesNothing() => Sta.Run(() =>
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
@@ -654,7 +654,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void ANoteThatRunsOutGoesBackToTheStatesLineWithoutTellingTheScreenReaderTheWholeStatementAgain() => Sta.Run(() =>
+    public void AnExpiredNoteRevertsQuietlyToTheStateLine() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
@@ -680,7 +680,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void ARepeatOfTheSameFailureIsAnnouncedAgainEvenThoughTheWordsDidNotChange() => Sta.Run(() =>
+    public void ARepeatedFailureIsAnnouncedAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjMain w = new() { Probe = _ => Task.FromResult(ControlResult.Done) };
@@ -731,7 +731,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void TheProgressWindowAnnouncesEachNewSentenceAndOnlyThose() => Sta.Run(() =>
+    public void TheProgressWindowAnnouncesOnlyNewSentences() => Sta.Run(() =>
     {
         ProgressWindow w = new();
         List<UIElement> said = [];
@@ -752,7 +752,7 @@ public sealed class WindowAccessTests
     });
 
     [Fact]
-    public void LiveRegionRaisesTheEventForAnElementWithAPeerAndNeverThrowsWithNoListener() => Sta.Run(() =>
+    public void LiveRegionNeedsNoListenerSkipsRepeatsRefusesNull() => Sta.Run(() =>
     {
         TextBlock block = new() { Text = "a" };
         LiveRegion.Announce(block);                 // no screen reader here: nothing to raise, and no harm
@@ -775,7 +775,7 @@ public sealed class WindowAccessTests
     // ---- the text can be reached with the keyboard when it scrolls ----
 
     [Fact]
-    public void ScrollingTextIsAKeyboardStopExactlyWhileThereIsSomethingToScrollTo() => Sta.Run(() =>
+    public void ScrollingTextIsATabStopOnlyWhenItScrolls() => Sta.Run(() =>
     {
         ScrollViewer viewer = new() { Height = 40, Width = 100, Content = new Border { Height = 20 } };
         ScrollAccess.KeyboardReachable(viewer, "Notes");

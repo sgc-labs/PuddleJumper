@@ -20,7 +20,7 @@ public sealed class PjSetupNoticeTests
     [
         "This PC's network address. The people you help can see it", "Tor Project's servers", "Google", "BlackBerry",
         "passes through this PC, encrypted, and goes only to the Tor Project's server", "cannot read it",
-        "10 people at once, no monthly limit, no speed limit, and paused while this PC runs on battery", "change all four in Settings",
+        "10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", "change all five in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
         "press Pause sharing", "press Remove Puddle Jumper",
         "Sites they visit do not see your address.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
@@ -48,7 +48,7 @@ public sealed class PjSetupNoticeTests
     private static string OnShow(SetupNoticeWindow w) => string.Join("\n", w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
 
     [Fact]
-    public void ItShowsTheQuestionAndFourShortLinesAndTheAccountIsClosedBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void ShowsTheQuestionAndLinesWithDetailsClosed() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
@@ -66,7 +66,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheAccountStartsByAnsweringItsHeadingWithWhatIsSharedInBold() => Sta.Run(() =>
+    public void DetailsOpenWithWhatIsSharedInBold() => Sta.Run(() =>
     {
         // issue #45: the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
         SetupNoticeWindow w = new();
@@ -85,7 +85,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void EveryFactTheOldNoticeHeldIsStillBehindExactlyWhatIsShared() => Sta.Run(() =>
+    public void DetailsKeepEveryFactOfTheOldNotice() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         string all = Disclosure(w);
@@ -107,7 +107,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheLinesKeepEveryFactAPersonMightRefuseOverOnShowAndAgreeWithTheAccountBehindThem() => Sta.Run(() =>
+    public void ShownLinesHoldEveryFactWorthRefusing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         string shown = OnShow(w);
@@ -146,7 +146,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheKeyboardStartsOnTheQuestionNotOnAButtonAndNeitherButtonIsTheDefaultSoAnEnterBeforeAnythingIsReadAgreesToNothing() => Sta.Run(() =>
+    public void EnterBeforeReadingAgreesToNothing() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Assert.False(w.ASetUp.IsDefault || w.ASetUp.IsCancel);                    // Enter anywhere in the window does not press Set up
@@ -173,7 +173,7 @@ public sealed class PjSetupNoticeTests
     // ---- sgc-labs/Chappaai#286: an Enter that does nothing says why
 
     [Fact]
-    public void TheFirstEnterOnTheQuestionSaysUnderTheHeadingThatNothingWasSetUpAndToPressTabAndSaysItOnceWithoutRepeatingTheConsent() => Sta.Run(() =>
+    public void FirstEnterOnQuestionHintsToPressTab() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -205,7 +205,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void AnEnterThatIsOnlyTheHeldKeyOfTheButtonThatOpenedTheWindowOrAnEnterOnAButtonSaysNothing() => Sta.Run(() =>
+    public void HeldEnterOrEnterOnAButtonGivesNoHint() => Sta.Run(() =>
     {
         SetupNoticeWindow held = new();
         Looks.ShowOutOfSight(held);
@@ -230,7 +230,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheHintGoesWhenTheKeyboardMovesOnToAButtonAndIsSaidAgainOnAnEnterBackOnTheQuestion() => Sta.Run(() =>
+    public void HintHidesOnSetUpAndReturnsOnEnter() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -247,7 +247,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void AnEnterOnTheScrollingTextHasTheSameHintAsOnTheQuestionAndTheHintStaysWhileTheKeyboardStaysOnIt() => Sta.Run(() =>
+    public void EnterOnScrollingTextShowsTheHint() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -264,7 +264,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void WhenTabHasPutTheKeyboardOnSetUpEnterSetsUpAsAPersonWhoHasReadItMeans() => Sta.Run(() =>
+    public void EnterOnSetUpAfterTabSetsUp() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -288,7 +288,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheDisclosureOpensWithTheKeyboardAndItsHeaderIsAButtonAScreenReaderCanPress() => Sta.Run(() =>
+    public void DisclosureOpensForKeyboardAndScreenReader() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -303,7 +303,7 @@ public sealed class PjSetupNoticeTests
     [Theory]
     [InlineData(System.Windows.Input.Key.Enter)]
     [InlineData(System.Windows.Input.Key.Space)]
-    public void EnterAndSpaceOnTheDisclosureOpenAndCloseItAndNeverSetUpEvenIfSetUpWereTheDefaultButton(System.Windows.Input.Key key) => Sta.Run(() =>
+    public void EnterOrSpaceOnDisclosureNeverSetsUp(System.Windows.Input.Key key) => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
@@ -392,7 +392,7 @@ public sealed class PjSetupNoticeTests
     [InlineData(150, false)]
     [InlineData(225, false)]
     [InlineData(100, true)]
-    public void TheConsentIsInTheScreenReadersTreeOnceAndTheTitleSaysWhatTheWindowIs(int textScale, bool highContrast) => Sta.Run(() =>
+    public void ReaderTreeHoldsConsentOnceAndTitleNamesWindow(int textScale, bool highContrast) => Sta.Run(() =>
     {
         using IDisposable scale = TextScale.Force(textScale);
         using IDisposable? contrast = highContrast ? Sgc.Shell.Design.BrandTheme.Force(Sgc.Shell.Design.BrandMode.HighContrast) : null;
@@ -451,16 +451,22 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void WindowsHomeIsPromisedNoSpeedLimitSettingAndTheCountMatches()
+    public void DefaultsCountOnlyTheChoicesThisPcHas()
     {
-        Assert.Contains("no monthly limit, and paused while this PC runs on battery. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
-        Assert.Contains("people at once and no monthly limit. You can change both in Settings.", SetupNotice.DefaultsFor(battery: false, home: true), StringComparison.Ordinal);
+        Assert.Contains("no monthly limit, and paused while this PC is on battery or a metered connection. You can change all four in Settings.", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
+        Assert.Contains("people at once, no monthly limit, and paused while this PC is on a metered connection. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, home: true), StringComparison.Ordinal);
         Assert.DoesNotContain("speed", SetupNotice.DefaultsFor(battery: true, home: true), StringComparison.Ordinal);
+
+        // before Windows 10 version 2004 the sharing program cannot tell, so no pause for it is said and it is not counted
+        Assert.Contains("no speed limit, and paused while this PC is on battery. You can change all four in Settings.", SetupNotice.DefaultsFor(battery: true, metered: false), StringComparison.Ordinal);
+        Assert.Contains("people at once, no monthly limit and no speed limit. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: false, metered: false), StringComparison.Ordinal);
+        Assert.Contains("no monthly limit, and paused while this PC is on battery. You can change all three in Settings.", SetupNotice.DefaultsFor(battery: true, home: true, metered: false), StringComparison.Ordinal);
+        Assert.Contains("people at once and no monthly limit. You can change both in Settings.", SetupNotice.DefaultsFor(battery: false, home: true, metered: false), StringComparison.Ordinal);
     }
 
     [Theory]
-    [InlineData(true, "no monthly limit, and paused while this PC runs on battery. You can change all three in Settings.")]
-    [InlineData(false, "people at once and no monthly limit. You can change both in Settings.")]
+    [InlineData(true, "no monthly limit, and paused while this PC is on battery or a metered connection. You can change all four in Settings.")]
+    [InlineData(false, "people at once, no monthly limit, and paused while this PC is on a metered connection. You can change all three in Settings.")]
     public void TheNoticeOnWindowsHomeSpeaksOfNoSpeedLimit(bool battery, string ending) => Sta.Run(() =>
     {
         Func<bool>? before = RealPc.TestHomeEdition;
@@ -491,7 +497,7 @@ public sealed class PjSetupNoticeTests
         using (BatteryPresence.Force(true))
         {
             SetupNoticeWindow with = new();
-            Assert.Contains("and paused while this PC runs on battery. You can change all four in Settings.", Disclosure(with), StringComparison.Ordinal);
+            Assert.Contains("and paused while this PC is on battery or a metered connection. You can change all five in Settings.", Disclosure(with), StringComparison.Ordinal);
             // #89: a PC with a battery may be carried to work, school or abroad, so it is told to remove sharing first, on show and before what comes next
             Assert.Equal([SetupNotice.LineWho, SetupNotice.LineSees, SetupNotice.LineLimits, SetupNotice.LineTravels, SetupNotice.LineNext], with.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
             Assert.Contains(SetupNotice.LineTravels, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(with.AHeading).GetName(), StringComparison.Ordinal);
@@ -502,7 +508,7 @@ public sealed class PjSetupNoticeTests
             SetupNoticeWindow without = new();
             string account = Disclosure(without);
             Assert.DoesNotContain("battery", account, StringComparison.OrdinalIgnoreCase);                // nothing about a battery on a PC with none
-            Assert.Contains($"{SetupNotice.People} people at once, no monthly limit and no speed limit. You can change all three in Settings.", account, StringComparison.Ordinal);
+            Assert.Contains($"{SetupNotice.People} people at once, no monthly limit, no speed limit, and paused while this PC is on a metered connection. You can change all four in Settings.", account, StringComparison.Ordinal);
             Assert.Equal(6, without.AParagraphs.Children.Count);                                         // the same six, one of them shorter
             Assert.DoesNotContain("battery", OnShow(without), StringComparison.OrdinalIgnoreCase);
             Assert.DoesNotContain(SetupNotice.LineTravels, OnShow(without), StringComparison.Ordinal);   // no travel line on a PC with no battery
@@ -510,7 +516,7 @@ public sealed class PjSetupNoticeTests
             Assert.DoesNotContain("battery", System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(without.AHeading).GetName(), StringComparison.OrdinalIgnoreCase);   // nor in what a reader is told
             without.Close();
         }
-        // the three choices it names are the three that Settings shows on a PC with no battery: people, data and speed
+        // the four choices it names are the four that Settings shows on a PC with no battery: people, data, speed and the metered connection
         using (BatteryPresence.Force(false))
         {
             SettingsWindow settings = new(new PuddleJumper.Core.SnowflakeSettings(10, 12345, 0, 1, true, true), 0);
@@ -520,7 +526,7 @@ public sealed class PjSetupNoticeTests
     });
 
     [Fact]
-    public void TheBandsMarkIsLeftOutOfTheScreenReaderTreeAndTheNameIsHeardOnce() => Sta.Run(() =>
+    public void TheBandsMarkIsHiddenFromScreenReaders() => Sta.Run(() =>
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);

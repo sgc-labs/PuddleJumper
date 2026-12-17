@@ -37,8 +37,21 @@ public interface IProxyFiles
     /// <summary>Why the folder the proxy's folder goes in is not safe (or does not exist), or null.</summary>
     string? ParentProblem(string root);
 
+    /// <summary>True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.</summary>
+    bool LeftEmptyByAnother(string root);
+
     /// <summary>Makes the proxy's folder with its permissions set at creation, its data folder, and these files (name to content), none of them an existing one.</summary>
-    void Create(string root, string serviceSid, IReadOnlyDictionary<string, byte[]> files);
+    /// <param name="root">The folder to make.</param>
+    /// <param name="serviceSid">The service's own identity.</param>
+    /// <param name="userSid">The account that sets sharing up, the only one besides the service, administrators and the system that may read the folders.</param>
+    /// <param name="files">Name to content.</param>
+    void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files);
+
+    /// <summary>
+    /// Gives the folder of a proxy set up earlier and its data folder, and the files in them that take their permissions from them, the permissions
+    /// <see cref="Create"/> gives them now. A file with permissions of its own (the crash records) keeps them.
+    /// </summary>
+    void ProtectFolders(string root, string serviceSid, string userSid);
 
     /// <summary>Why this folder is not one that may be acted on (not admin-only, a link anywhere in it), or null.</summary>
     string? FolderProblem(string root);
@@ -58,6 +71,9 @@ public interface IProxyFiles
 
     /// <summary>True when the folder the proxy's folder goes in (<c>ProgramData\SGC Labs</c>) exists now.</summary>
     bool ParentExists(string root);
+
+    /// <summary>True when that folder is there, others can change it, and every folder above it is as it should be: deleting it is what helps.</summary>
+    bool ParentAloneIsUnsafe(string root);
 
     /// <summary>
     /// Removes the folder the proxy's folder goes in when it is empty (so a setup that made it, and failed, or a removal, leaves the PC as it

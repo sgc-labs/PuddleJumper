@@ -31,7 +31,7 @@ public sealed class MainWindowStatusTests
     };
 
     [Fact]
-    public void AWindowABuildsDoesNotReadTheSharingProgramInstalledOnThisPcSoItsWordsDoNotDependOnIt() => Sta.Run(() =>
+    public void TestWindowsNeverReadTheRealSharingProgram() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow main = new();
@@ -67,7 +67,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void TheWindowAndItsFooterStayWhereTheyAreWhateverStateIsShown() => Sta.Run(() =>
+    public void WindowHeightAndFooterHoldInEveryState() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         PjWindow w = new();
@@ -127,7 +127,7 @@ public sealed class MainWindowStatusTests
     }
 
     [Fact]
-    public void AnErrorOffersTheRecordForTroubleshootingInTheFooterAndThePressOpensItsSave() => Sta.Run(() =>
+    public void AnErrorsFooterButtonSavesATroubleshootingRecord() => Sta.Run(() =>
     {
         // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; the error retries by itself, so the button is the record its Learn more names (#119)
         int saves = 0;
@@ -143,7 +143,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AStateThisVersionDoesNotKnowOffersTheDownloadPageAndThePressOpensIt() => Sta.Run(() =>
+    public void NeedsAnUpdateButtonOpensTheDownloadPage() => Sta.Run(() =>
     {
         // DESIGN_SYSTEM section 12: "Needs an update" is a problem, so it has the button that fixes it: the page the newer version is downloaded from, as the refused-permission fix opens
         int opened = 0;
@@ -173,7 +173,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void StartSharingSaysStartingUpFromThePressWhileWindowsIsStillTakingIt() => Sta.Run(() =>
+    public void StartSaysStartingUpWhileWindowsIsTakingIt() => Sta.Run(() =>
     {
         TaskCompletionSource<ControlResult> held = new();   // Windows has not answered yet
         (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => held.Task);
@@ -196,7 +196,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AStartPressedInTheWindowWhileTheTraysIsStillWaitingStaysStartingUpWhenOnlyItIsTurnedAway() => Sta.Run(() =>
+    public void ARefusedWindowStartKeepsTheTraysStartingUp() => Sta.Run(() =>
     {
         TaskCompletionSource<ControlResult> held = new();
         ProxyStatus status = new();
@@ -219,7 +219,7 @@ public sealed class MainWindowStatusTests
     [InlineData(ControlResult.Failed)]
     [InlineData(ControlResult.NotAllowed)]
     [InlineData(ControlResult.Refused)]
-    public void AStartThatWindowsDoesNotTakePutsBackWhatWasShownAndSaysWhy(ControlResult result) => Sta.Run(() =>
+    public void AStartNotTakenRestoresTheViewAndSaysWhy(ControlResult result) => Sta.Run(() =>
     {
         TaskCompletionSource<ControlResult> held = new();
         (PjWindow w, _) = Stopped((_, _) => held.Task);
@@ -299,7 +299,7 @@ public sealed class MainWindowStatusTests
 
     [Theory]
     [MemberData(nameof(RealReasons))]
-    public void EveryRealReasonASetUpCanFailWithIsKeptBehindLearnMoreWithAShortTrueLine(string reason, bool undone) => Sta.Run(() =>
+    public void EverySetUpFailureGetsAShortLineAndLearnMore(string reason, bool undone) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         var w = new PjWindow { Read = _ => Task.FromResult<SnowflakeReading?>(null), Probe = _ => Task.FromResult(ControlResult.NotInstalled), Settle = TimeSpan.Zero, CheckTor = () => null, ConfirmSetUp = () => true, RunSetUp = _ => Task.FromResult(Failed(reason, undone)) };
@@ -321,7 +321,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void TheReasonOutlastsTheProgressWindowAndGoesAMinuteAfterItIsClosed() => Sta.Run(() =>
+    public void TheReasonStaysAMinuteAfterProgressCloses() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         TaskCompletionSource closed = new();   // the progress window, which shows how the run ended, is still open
@@ -358,7 +358,7 @@ public sealed class MainWindowStatusTests
     /// button's name. This holds the pieces together on the real window: the reason names the button, the minute ends, About is still on the window and the button it names is in About.
     /// </summary>
     [Fact]
-    public void AfterTheMinuteTheReasonIsGoneFromTheWindowAndTheWayBackToItIsTheRecordInAboutWhichTheReasonNames() => Sta.Run(() =>
+    public void AfterTheMinuteTheReasonGoesAndAboutHasTheRecord() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         string reason = Sgc.Core.ElevatedRunner.NotAllPutBack;
@@ -408,7 +408,7 @@ public sealed class MainWindowStatusTests
     // ---- sgc-labs/Chappaai#236: the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
 
     [Fact]
-    public void TheTraysSwitchSharingOnReachesTheHelpersSwitchOnThroughTheRealWindowHost() => Sta.Run(() =>
+    public void TraySwitchOnReachesTheHelperThroughTheHost() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         int runs = 0;
@@ -421,7 +421,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void EveryTrayEntryHasItsOwnHelpAndSwitchSharingOnSaysWindowsAsksFirst()
+    public void TrayHelpIsDistinctAndSwitchOnSaysWindowsAsks()
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
@@ -451,7 +451,7 @@ public sealed class MainWindowStatusTests
     [InlineData(SharingProgramState.UpToDate, null)]
     [InlineData(SharingProgramState.NotSetUp, null)]
     [InlineData(SharingProgramState.Unknown, null)]
-    public void TheMainWindowSaysAnUpdateWaitsWithItsButtonOnlyWhileOneDoes(SharingProgramState state, string? line) => Sta.Run(() =>
+    public void TheUpdateCardShowsOnlyWhileAnUpdateWaits(SharingProgramState state, string? line) => Sta.Run(() =>
     {
         PjWindow w = Updating(() => state);
         w.Apply(Reading(), Taken);
@@ -470,10 +470,10 @@ public sealed class MainWindowStatusTests
     });
 
     [Theory]
-    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake.")]
-    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake.")]
-    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake.")]
-    public void AStandardAccountIsToldWhoCanUpdateSharingAndGivenNoButton(SharingProgramState state, string line) => Sta.Run(() =>
+    [InlineData(SharingProgramState.UpdateReady, "An administrator has to update Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.NeedsRepair, "An administrator has to repair Snowflake (the program that does the sharing).")]
+    [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
+    public void AStandardAccountIsToldWhoCanUpdateWithNoButton(SharingProgramState state, string line) => Sta.Run(() =>
     {
         // sgc-labs/PuddleJumper#206: the helper would only refuse it
         Sta.UseDispatcherContext();
@@ -491,7 +491,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.Equal(line, w.AUpdateText.Text);
-        Assert.InRange(Words(line), 1, 8);
+        Assert.InRange(Words(line), 1, 12);   // #214: six more, to say what Snowflake is
         Assert.Equal(Visibility.Collapsed, w.AUpdateNow.Visibility);
         Wait(w.UpdateSharingAsync());
         Assert.Equal(0, runs);
@@ -499,7 +499,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void PuttingBackTheVersionThatComesWithTheAppSaysSoAndNotThatItIsUpToDate() => Sta.Run(() =>
+    public void ReplacingSnowflakeSaysPutBackNotUpToDate() => Sta.Run(() =>
     {
         // #97: the version that comes with the app may be older than the different one it replaced
         SharingProgramState state = SharingProgramState.Different;
@@ -520,7 +520,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AMissingProgramIsTheHeadlineAndItsButtonAsksThenPutsItBackOnce() => Sta.Run(() =>
+    public void AMissingProgramOffersPutBackOnce() => Sta.Run(() =>
     {
         // #81: an antivirus took the program; Windows says the service is stopped, and a look at the folder finds it gone
         SharingProgramState state = SharingProgramState.Missing;
@@ -596,7 +596,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AStartAnAntivirusStoppedSaysSoOffersWindowsSecurityAndThenStartAgain() => Sta.Run(() =>
+    public void AStartAnAntivirusStoppedOffersWindowsSecurity() => Sta.Run(() =>
     {
         // #82: Windows answered ERROR_VIRUS_INFECTED
         int opened = 0;
@@ -626,7 +626,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void UpdateSharingOnTheMainWindowAsksFirstRunsTheUpdateOnceLooksAgainAndSaysItIsUpToDate() => Sta.Run(() =>
+    public void UpdateSharingAsksRunsOnceAndSaysUpToDate() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.UpdateReady;
         int runs = 0, asked = 0;
@@ -643,7 +643,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void ALookBegunBeforeTheUpdateFinishedIsNotTheLastWordTheUpdateLooksAgain() => Sta.Run(() =>
+    public void AnUpdateLooksAgainAfterAStaleLook() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.UpdateReady;
         TaskCompletionSource<SharingProgramState> slow = new();   // a look begun as the window came back on screen, before the update: it read the old program
@@ -665,7 +665,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void TheUpdateLineIsSaidWhenItAppearsOrChangesNotAgainAtEachLook() => Sta.Run(() =>
+    public void TheUpdateLineIsSaidOnAppearingOrChanging() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.UpdateReady;
         PjWindow w = Updating(() => state);
@@ -690,7 +690,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void AnUpdateCutShortSaysSharingCannotStartUntilItIsFinished() => Sta.Run(() =>
+    public void ACutShortUpdateSaysSharingCannotStart() => Sta.Run(() =>
     {
         SharingProgramState state = SharingProgramState.NeedsRepair;
         PjWindow w = Updating(() => state);
@@ -707,7 +707,7 @@ public sealed class MainWindowStatusTests
     });
 
     [Fact]
-    public void NotNowChangesNothingAndAFailedUpdateKeepsTheButtonAndSaysSo() => Sta.Run(() =>
+    public void NotNowDoesNothingAFailedUpdateKeepsButtonAndSaysWhy() => Sta.Run(() =>
     {
         int runs = 0;
         PjWindow w = Updating(() => SharingProgramState.UpdateReady, _ => { runs++; return Task.FromResult(Failed(ElevatedRunner.PutBack, undone: true)); }, () => false);
@@ -762,7 +762,7 @@ public sealed class MainWindowStatusTests
     [InlineData(150, Looks.Theme.Dark, false)]
     [InlineData(225, Looks.Theme.Light, false)]
     [InlineData(225, Looks.Theme.Dark, true)]
-    public void InARealWindowTheUpdateLineAndButtonAreInTheScrollingPartUnderTheHeadlineAndWholeOnceScrolledToAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
+    public void UpdateCardScrollsWholeUnderHeadlineAtEveryTextSize(int percent, Looks.Theme theme, bool highContrast) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         using IDisposable contrast = Contrast.Force(highContrast);
@@ -807,7 +807,7 @@ public sealed class MainWindowStatusTests
     [InlineData(100, true)]
     [InlineData(150, false)]
     [InlineData(150, true)]
-    public void AtTheWindowsOwnSizeTheUpdateCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() =>
+    public void TheUpdateCardIsInViewWithoutScrolling(int percent, bool warning) => Sta.Run(() =>
     {
         using IDisposable size = TextScale.Force(percent);
         PjWindow w = Updating(() => SharingProgramState.UpdateReady);
@@ -829,7 +829,7 @@ public sealed class MainWindowStatusTests
     [Theory]
     [InlineData(100)]
     [InlineData(225)]
-    public void InSettingsUpdateSharingIsFirstUnderTheTitleInSightAsItOpensAndFarAboveTheRemoveButtons(int percent) => Sta.Run(() =>
+    public void InSettingsUpdateSharingComesFirst(int percent) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         using IDisposable size = TextScale.Force(percent);

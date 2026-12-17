@@ -44,6 +44,8 @@ public sealed class TrayModelTests
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
         TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's (sgc-labs/PuddleJumper#201)
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], standard.Menu.Select(i => i.Command).ToArray());
+        TrayModel another = TrayModel.Of(SnowflakeSummary.SetUpByAnother, ControlAction.None);   // sharing another account set up
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], another.Menu.Select(i => i.Command).ToArray());
         foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
         {
             TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);
@@ -52,7 +54,7 @@ public sealed class TrayModelTests
     }
 
     [Fact]
-    public void WhileItIsStillCheckingTheMenuHasNoSettingsAndNothingToPress()
+    public void WhileCheckingTheMenuIsOpenAboutExitAndNoBadge()
     {
         // the window has no Settings button yet either: nothing is known about whether anything is set up (#21)
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
@@ -111,10 +113,13 @@ public sealed class TrayModelTests
         yield return SnowflakeSummary.NotStaying;
         yield return SnowflakeSummary.NotSetUp;
         yield return SnowflakeSummary.NeedsAdministrator;
+        yield return SnowflakeSummary.SetUpByAnother;
+        yield return SnowflakeSummary.OnButSilent;
+        yield return SnowflakeSummary.PausedByPerson;
     }
 
     [Fact]
-    public void EveryStatesNameStartsWithTheAppAndADashAndEndsInNoStopOrEllipsis()
+    public void EveryStateIsNamedAfterTheAppWithNoStop()
     {
         // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (sgc-labs/Chappaai#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
         SnowflakeSummary[] all = [.. EveryState()];
