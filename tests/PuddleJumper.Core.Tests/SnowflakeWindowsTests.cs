@@ -121,14 +121,38 @@ public sealed class SnowflakeWindowsTests
         _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Combine(before, "crash.log"), me));
     }
 
+    // Issue #223: what 0.9.0 gave the data folder, word for word, and what a file made there took from it. An update must mend both.
+    private const string DataSddlOf090 = $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)";
+
+    [NotElevatedFact]
+    public void ADataFolderOf090LetsTheServiceMakeItsCrashRecordOnceItHasTheListAnUpdateGivesIt()
+    {
+        using TestFolder temp = new();
+        using WindowsIdentity identity = WindowsIdentity.GetCurrent();
+        string me = identity.User!.Value;
+        // The last entry is for this folder alone and no file takes it: it lets the test change the list afterwards, as the administrator's helper does.
+        string data = DataFolderFor(temp, "data", $"{DataSddlOf090}(A;;WD;;;{me})", me);
+        string crash = Path.Combine(data, "crash.log");
+        _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(crash, me));
+
+        SetList(data, SnowflakeLayoutRights.DataSddl(ServiceSid, "S-1-5-21-1-2-3-1001"), me);
+        MakeWithOwnList(crash, me);
+        Assert.True(new FileInfo(crash).GetAccessControl().AreAccessRulesProtected);
+    }
+
     /// <summary>A real folder with the data folder's permissions, <paramref name="me"/> in the service's place. Its owner and group stay the test's.</summary>
     private static string DataFolderFor(TestFolder temp, string name, string sddl, string me)
     {
         string folder = temp.MakeDirectory(name);
+        SetList(folder, sddl, me);
+        return folder;
+    }
+
+    private static void SetList(string folder, string sddl, string me)
+    {
         DirectorySecurity security = new();
         security.SetSecurityDescriptorSddlForm(sddl[sddl.IndexOf("D:", StringComparison.Ordinal)..].Replace(ServiceSid, me, StringComparison.Ordinal), AccessControlSections.Access);
         new DirectoryInfo(folder).SetAccessControl(security);
-        return folder;
     }
 
     private static void MakeWithOwnList(string path, string me)
@@ -382,6 +406,37 @@ public sealed class SnowflakeWindowsTests
         Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
         Assert.Contains(Me, Who(totals.GetAccessControl()));
         Assert.Equal(before, Dacl(own.GetAccessControl()));
+    }
+
+    [ElevatedFact]
+    public void AnUpdateGivesTheDataFolderOf090AndTheFilesInItTheEntryTheCrashRecordNeeds()
+    {
+        using TestFolder temp = new();
+        string data = DataFolderFor(temp, "data", DataSddlOf090, ServiceSid);
+        FileInfo totals = new(Path.Combine(data, "state.json"));
+        File.WriteAllText(totals.FullName, "{}");
+        Assert.False(MayChangeTheList(new DirectoryInfo(data).GetAccessControl()));
+        Assert.False(MayChangeTheList(totals.GetAccessControl()));
+
+        new ProxyFolder(delay: (_, _) => Task.CompletedTask).ProtectData(temp.Path, ServiceSid, Me);
+
+        // The folder's entry is for the files in it only, so the service still cannot change the folder's own list.
+        FileSystemAccessRule entry = Assert.Single(Rules(new DirectoryInfo(data).GetAccessControl()), r => IsTheServicesRightToChangeTheList(r));
+        Assert.Equal((InheritanceFlags.ObjectInherit, PropagationFlags.InheritOnly), (entry.InheritanceFlags, entry.PropagationFlags));
+        Assert.True(Assert.Single(Rules(totals.GetAccessControl()), r => IsTheServicesRightToChangeTheList(r)).IsInherited);
+        Assert.DoesNotContain(Users, Who(totals.GetAccessControl()));
+        Assert.Equal("{}", File.ReadAllText(totals.FullName));
+
+        // A file made after the update takes the same entry from the folder.
+        FileInfo later = new(Path.Combine(data, "later.json"));
+        File.WriteAllText(later.FullName, "{}");
+        Assert.True(MayChangeTheList(later.GetAccessControl()));
+
+        static bool MayChangeTheList(FileSystemSecurity security) => Rules(security).Any(IsTheServicesRightToChangeTheList);
+        static bool IsTheServicesRightToChangeTheList(FileSystemAccessRule rule) =>
+            rule.IdentityReference.Value == ServiceSid && rule.AccessControlType == AccessControlType.Allow && rule.FileSystemRights.HasFlag(FileSystemRights.ChangePermissions);
+        static IEnumerable<FileSystemAccessRule> Rules(FileSystemSecurity security) =>
+            security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>();
     }
 
     private static string Me => System.Security.Principal.WindowsIdentity.GetCurrent().User!.Value;
