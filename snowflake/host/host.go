@@ -56,9 +56,10 @@ const (
 	// this many runs in one process the host exits with code 3 instead of starting another,
 	// and the service manager's restart action starts a clean process.
 	maxRunsPerProcess = 50
-	// The library leaves an HTTP connection open for every answer other than 200 from the
-	// broker or the NAT probe (SignalingServer.Post returns without closing the body;
-	// measured: TestVerifyHTTPErrorConnections). Each logs "remote returned status code";
+	// The library can leave an HTTP connection open for an answer other than 200 from the
+	// broker or the NAT probe (SignalingServer.Post returns without closing the body; over
+	// HTTP/1.1 an answer that has a body keeps its connection: see UPSTREAM.txt and
+	// TestVerifyHTTPErrorConnections). Each such answer logs "remote returned status code";
 	// after this many the host exits with code 3 so the service manager starts a clean
 	// process. 200 is about 17 minutes of a broker that answers every poll with an error.
 	maxHTTPErrors = 200

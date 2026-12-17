@@ -208,8 +208,8 @@ func dropLine(msg string) bool {
 
 // The whole lines upstream's proxy/lib (v2.15.4) prints when the broker or the NAT probe
 // answers with an HTTP status other than 200 (SignalingServer.Post's error, wrapped by
-// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each leaves a
-// connection open in the library (host.go). They are matched whole, from start to end, so a
+// runSession, the answer path, Start's NAT check and the periodic NAT retest). Each can
+// leave a connection open in the library (host.go). They are matched whole, from start to end, so a
 // line that only quotes this text (an error repeating a client's input) is not counted.
 var httpErrorLines = []*regexp.Regexp{
 	regexp.MustCompile(`^Error polling broker: remote returned status code [0-9]{3}$`),

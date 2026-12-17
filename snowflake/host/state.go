@@ -33,6 +33,11 @@ import (
 // the clock is corrected. Following the clock back instead would reset the month at the
 // correction and release the cap.
 //
+// A change of time zone ends no period either. Local midnight on CapDay is another moment
+// there, so the saved start is compared by its day (periodDay): while that is the first day of
+// the period the clock is in, the period goes on with its totals, and its start becomes that
+// day's midnight in the new zone.
+//
 // The cost of that choice: if the clock was ahead and is then put back, the saved period is
 // in the future and its totals are not reset until the clock reaches its end. The metrics
 // page shows the period's start (sgc_snowflake_period_start_seconds), so Chappa'ai can say
@@ -262,13 +267,19 @@ func NewLedger(now time.Time, capGB int64, capDay int) *Ledger {
 // the clock's last reading, for Since. Caller holds mu.
 func (l *Ledger) roll(now time.Time) {
 	l.seen = now.Unix()
-	if cur := PeriodStart(now, l.t.CapDay).Unix(); cur > l.t.PeriodStart {
+	cur := PeriodStart(now, l.t.CapDay).Unix()
+	saved := periodDay(l.t.PeriodStart, l.t.CapDay, now.Location()).Unix()
+	if cur == saved && cur != l.t.PeriodStart { // the same period, seen from another time zone
+		l.t.PeriodStart = cur
+		l.dirty, l.pastDirty = true, true // the file of past months names the period
+	}
+	if cur > saved {
 		l.endPeriod(now.Location())
 		l.t.MonthInKB, l.t.MonthOutKB, l.t.MonthConn = 0, 0, 0
 		l.t.PeriodStart = cur
 		l.carryIn, l.carryOut = 0, 0
 		l.dirty = true
-		// not earlier than before: after a change of time zone the same days can start again
+		// never earlier than before
 		if first := time.Unix(cur, 0).In(now.Location()).Format(dayLayout); first > l.from {
 			l.from = first
 		}
@@ -553,10 +564,11 @@ func sinceDay(r sinceRecord, loc *time.Location) (time.Time, bool) {
 
 // sinceMatches says whether the totals t can be the ones the well-formed since-file r, made
 // on day, describes: t's day is not before r's, and t's period starts no earlier than the
-// period, for t's CapDay, that holds r's day.
+// period, for t's CapDay, that holds r's day. The starts are compared by their day, as t's may
+// have been counted in another time zone.
 func sinceMatches(r sinceRecord, day time.Time, t Totals) bool {
 	// YYYY-MM-DD strings compare in date order
-	return t.Day >= r.Day && t.PeriodStart >= PeriodStart(day, t.CapDay).Unix()
+	return t.Day >= r.Day && !periodDay(t.PeriodStart, t.CapDay, day.Location()).Before(PeriodStart(day, t.CapDay))
 }
 
 // Since is when the totals were first made (unix seconds), or 0 when that is not known, or

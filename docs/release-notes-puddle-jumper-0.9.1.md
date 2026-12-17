@@ -23,7 +23,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
 
 ### Privacy: what it contacts
 

@@ -43,9 +43,9 @@ import (
 // each Save tries to read it first, and then adds what ended meanwhile. A file from a newer host
 // is left as it is. One that is damaged is replaced, and the host says so.
 //
-// A change of time zone to the west makes the running month's midnight look later than the
-// saved one, and roll starts the month again. The two parts then have the same days, and are
-// added into one entry. An entry is shown only once its last day is over.
+// A change of time zone does not end the running month (see state.go). Should two entries still
+// be made for the same days, they are added into one. An entry is shown only once its last day
+// is over.
 
 // pastName is the file beside state.json that holds the months that have ended.
 const pastName = "past-months.json"
@@ -207,7 +207,7 @@ func (l *Ledger) enter(m PastMonth) {
 			p.InKB, p.OutKB, p.Conn = max(p.InKB, m.InKB), max(p.OutKB, m.OutKB), max(p.Conn, m.Conn)
 			return
 		}
-		if p.From == m.From && p.To == m.To { // the same days, ended early by a change of time zone
+		if p.From == m.From && p.To == m.To { // the same days, counted in two parts
 			p.PeriodStart = m.PeriodStart
 			p.InKB, p.OutKB, p.Conn = min(p.InKB+m.InKB, pastMaxCount), min(p.OutKB+m.OutKB, pastMaxCount), min(p.Conn+m.Conn, pastMaxCount)
 			return

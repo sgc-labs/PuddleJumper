@@ -297,8 +297,8 @@ func TestPastSurvivesNewTotals(t *testing.T) {
 		PastMonth{From: "2026-11-10", To: "2026-11-30", InKB: 4, OutKB: 4, Conn: 4})
 }
 
-// Flying west starts the running month again (its midnight comes later there): its two parts are
-// one entry, and it is shown only once the month is over.
+// Flying west does not end the running month (its midnight comes later there): what was counted
+// on both sides is one entry, shown only once the month is over.
 func TestPastTimeZoneChange(t *testing.T) {
 	syd, la := mustZone(t, "Australia/Sydney"), mustZone(t, "America/Los_Angeles")
 	path := filepath.Join(t.TempDir(), "state.json")
@@ -535,8 +535,8 @@ func TestPastCountsDoNotOverflow(t *testing.T) {
 	}
 }
 
-// Flying west in the month the totals were made: that month starts again, and the day they were
-// made stays its first.
+// Flying west in the month the totals were made: that month goes on, and the day they were made
+// stays its first.
 func TestPastTimeZoneChangeInTheFirstMonth(t *testing.T) {
 	syd, la := mustZone(t, "Australia/Sydney"), mustZone(t, "America/Los_Angeles")
 	l := NewLedger(at(syd, 2026, 10, 9), 0, 1)
