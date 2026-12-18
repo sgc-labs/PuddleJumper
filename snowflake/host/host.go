@@ -85,6 +85,8 @@ type Host struct {
 	srv        *http.Server
 	srvDone    chan struct{}
 	srvStop    chan struct{}
+	// statusKey is this run's key for the status page (statuskey.go): made at start, never logged
+	statusKey string
 
 	geo    sf.GeoIP
 	geoKey string
@@ -316,7 +318,8 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 	// Any program on the PC can take the port first. Sharing does not depend on the page,
 	// so it starts without it and takes the port when it is free.
 	ln, lnErr := listenMetrics(cfg.MetricsPort)
-	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort))
+	h.statusKey = newStatusKey()
+	h.srv = newMetricsServer(metricsHandler(reg, cfg.MetricsPort, h.statusKey))
 	h.srvDone = make(chan struct{})
 	h.srvStop = make(chan struct{})
 	test := ""
@@ -337,23 +340,46 @@ func NewHost(confPath string, console io.Writer) (*Host, error) {
 var statusRetry = 5 * time.Second
 
 // serveStatus serves the status page until stopStatus, first waiting for the port when
-// ln is nil.
+// ln is nil and for the key to be saved.
 func (h *Host) serveStatus(ln net.Listener, port int, retry time.Duration) {
 	defer close(h.srvDone)
-	for ln == nil {
+	// The key is saved before the page serves anyone: until it is, nobody could send it.
+	saved := h.saveKey(true)
+	late := ln == nil || !saved
+	for ln == nil || !saved {
 		select {
 		case <-h.srvStop:
+			if ln != nil {
+				ln.Close()
+			}
 			return
 		case <-time.After(retry):
 		}
-		if l, err := listenMetrics(port); err == nil {
-			ln = l
-			log.Printf("host: the status page is on")
+		if !saved {
+			saved = h.saveKey(false)
 		}
+		if ln == nil {
+			if l, err := listenMetrics(port); err == nil {
+				ln = l
+			}
+		}
+	}
+	if late {
+		log.Printf("host: the status page is on")
 	}
 	if err := h.srv.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Printf("host: metrics server stopped: %v", err)
 	}
+}
+
+// saveKey saves this run's key for the status page in the data folder. A first failure is
+// logged (the error names the file, never the key); the tries after it are not.
+func (h *Host) saveKey(first bool) bool {
+	err := saveStatusKey(h.dataDir, h.statusKey)
+	if err != nil && first {
+		log.Printf("host: the status page is off until its key can be saved: %v", err)
+	}
+	return err == nil
 }
 
 // stopStatus ends the status page and waits for it to have ended. Call it once.

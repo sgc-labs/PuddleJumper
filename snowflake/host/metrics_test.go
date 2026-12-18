@@ -35,10 +35,23 @@ func seriesValue(page, name string) (float64, bool) {
 	return 0, false
 }
 
+// testKey stands in for the status page's key in the tests.
+const testKey = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff"
+
+// getPage asks h for a page with the right key, as Puddle Jumper does.
 func getPage(t *testing.T, h http.Handler, method, host, path string) (int, string) {
+	t.Helper()
+	return getPageWith(t, h, method, host, path, []string{"Bearer " + testKey})
+}
+
+// getPageWith asks h for a page sending each of auth as an Authorization header.
+func getPageWith(t *testing.T, h http.Handler, method, host, path string, auth []string) (int, string) {
 	t.Helper()
 	req := httptest.NewRequest(method, "http://"+host+path, nil)
 	req.Host = host
+	for _, a := range auth {
+		req.Header.Add("Authorization", a)
+	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
 	body, _ := io.ReadAll(w.Result().Body)
@@ -49,7 +62,7 @@ func TestMetricsPage(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
 	reg := newMetricsRegistry(up, hc, false)
-	h := metricsHandler(reg, 9981)
+	h := metricsHandler(reg, 9981, testKey)
 
 	// a run: running, NAT moderate, broker and bridge answering, two people connected
 	// and one gone, 30 KB in and 70 KB out, a failed connection
@@ -112,7 +125,7 @@ func TestMetricsPage(t *testing.T) {
 		}
 	}
 	// a test run adds Go's and the process's, which the soak harness records
-	_, soak := getPage(t, metricsHandler(newMetricsRegistry(up, hc, true), 9981), "GET", "127.0.0.1:9981", "/metrics")
+	_, soak := getPage(t, metricsHandler(newMetricsRegistry(up, hc, true), 9981, testKey), "GET", "127.0.0.1:9981", "/metrics")
 	for _, w := range []string{"process_start_time_seconds ", "go_goroutines ", "go_memstats_heap_alloc_bytes ", "go_gc_duration_seconds_count "} {
 		if !strings.Contains(soak, w) {
 			t.Errorf("a test run's page lacks %q", w)
@@ -155,7 +168,7 @@ func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
 	hc.ledger.since = 0
-	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
 	code, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 	if code != 200 {
 		t.Fatalf("status %d", code)
@@ -171,7 +184,7 @@ func TestMetricsTotalsSinceAbsentWhenNotKnown(t *testing.T) {
 func TestMetricsStates(t *testing.T) {
 	now := time.Date(2026, 12, 10, 12, 0, 0, 0, time.Local)
 	hc, up := testCollector(now)
-	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
 	_, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics")
 	for _, w := range []string{`sgc_snowflake_state{state="starting"} 1`, `sgc_snowflake_nat_type{type="unknown"} 1`,
 		"sgc_snowflake_broker_ok -1", "sgc_snowflake_bridge_ok -1", "sgc_snowflake_broker_last_ok_seconds 0"} {
@@ -218,7 +231,7 @@ func TestClientsNeverBelowZero(t *testing.T) {
 func TestMetricsHandlerRefusals(t *testing.T) {
 	now := time.Now()
 	hc, up := testCollector(now)
-	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
 	cases := []struct {
 		method, host, path string
 		code               int
@@ -238,6 +251,78 @@ func TestMetricsHandlerRefusals(t *testing.T) {
 		if code, _ := getPage(t, h, c.method, c.host, c.path); code != c.code {
 			t.Errorf("%s %s%s: %d, want %d", c.method, c.host, c.path, code, c.code)
 		}
+	}
+}
+
+// The key: only exactly one "Authorization: Bearer <key>" header with this run's key is
+// served. Every other request gets the same refusal as a wrong address, whatever its method
+// or path, so a request without the key cannot tell what the page would have answered.
+func TestMetricsHandlerNeedsKey(t *testing.T) {
+	now := time.Now()
+	hc, up := testCollector(now)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
+	other := "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100"
+	cases := []struct {
+		name, method, path string
+		auth               []string
+		code               int
+	}{
+		{"right key", "GET", "/metrics", []string{"Bearer " + testKey}, 200},
+		{"right key, upstream's path", "GET", "/internal/metrics", []string{"Bearer " + testKey}, 200},
+		{"no key", "GET", "/metrics", nil, 403},
+		{"empty header", "GET", "/metrics", []string{""}, 403},
+		{"wrong key", "GET", "/metrics", []string{"Bearer " + other}, 403},
+		{"key without Bearer", "GET", "/metrics", []string{testKey}, 403},
+		{"lower-case scheme", "GET", "/metrics", []string{"bearer " + testKey}, 403},
+		{"Basic scheme", "GET", "/metrics", []string{"Basic " + testKey}, 403},
+		{"half the key", "GET", "/metrics", []string{"Bearer " + testKey[:32]}, 403},
+		{"key and more", "GET", "/metrics", []string{"Bearer " + testKey + "0"}, 403},
+		{"two headers", "GET", "/metrics", []string{"Bearer " + testKey, "Bearer " + testKey}, 403},
+		{"a wrong one first", "GET", "/metrics", []string{"Bearer " + other, "Bearer " + testKey}, 403},
+		{"no key, not a read", "POST", "/metrics", nil, 403},
+		{"no key, another path", "GET", "/debug/pprof/", nil, 403},
+	}
+	for _, c := range cases {
+		code, body := getPageWith(t, h, c.method, "127.0.0.1:9981", c.path, c.auth)
+		if code != c.code {
+			t.Errorf("%s: %d, want %d", c.name, code, c.code)
+		}
+		if c.code == 403 && strings.TrimSpace(body) != "forbidden" {
+			t.Errorf("%s: the refusal says %q", c.name, body)
+		}
+	}
+	// The key is not in the page itself.
+	if _, body := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics"); strings.Contains(body, testKey) {
+		t.Error("the page shows its key")
+	}
+	// A key in the address is not a key.
+	req := httptest.NewRequest("GET", "http://127.0.0.1:9981/metrics?key="+testKey, nil)
+	req.Host = "127.0.0.1:9981"
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, req)
+	if w.Code != 403 {
+		t.Errorf("a key in the address: %d, want 403", w.Code)
+	}
+}
+
+// With no key, the page answers nobody.
+func TestMetricsHandlerEmptyKeyRefusesAll(t *testing.T) {
+	hc, up := testCollector(time.Now())
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, "")
+	for _, auth := range [][]string{nil, {""}, {"Bearer "}, {"Bearer"}} {
+		if code, _ := getPageWith(t, h, "GET", "127.0.0.1:9981", "/metrics", auth); code != 403 {
+			t.Errorf("%q: %d, want 403", auth, code)
+		}
+	}
+}
+
+func TestNewStatusKey(t *testing.T) {
+	a, b := newStatusKey(), newStatusKey()
+	if len(a) != 2*statusKeyBytes || strings.Trim(a, "0123456789abcdef") != "" {
+		t.Fatalf("key %d characters, not lower-case hex", len(a))
+	}
+	if a == b {
+		t.Fatal("two keys are the same")
 	}
 }
 

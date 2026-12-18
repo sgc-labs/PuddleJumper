@@ -47,26 +47,38 @@ type recorder struct {
 	f    *os.File
 	http *http.Client
 	page string
+	// key is the program's status page key file, read for each sample: a restarted program
+	// makes a new key
+	key string
 
 	samples, failed int
 }
 
-func newRecorder(d *driver, path string, port int) (*recorder, error) {
+func newRecorder(d *driver, path string, port int, key string) (*recorder, error) {
 	f, err := os.Create(path)
 	if err != nil {
 		return nil, err
 	}
 	fmt.Fprint(f, strings.Join(columns, ",")+"\r\n")
-	return &recorder{d: d, f: f, page: fmt.Sprintf("http://127.0.0.1:%d/metrics", port),
+	return &recorder{d: d, f: f, page: fmt.Sprintf("http://127.0.0.1:%d/metrics", port), key: key,
 		http: &http.Client{Timeout: 10 * time.Second, Transport: &http.Transport{Proxy: nil, DisableKeepAlives: true}}}, nil
 }
 
 func (r *recorder) close() { r.f.Close() }
 
-// metrics reads the program's page: the value of each series without labels, and each series
-// with them under its whole name.
+// metrics reads the program's page with its key, as Puddle Jumper does: the value of each
+// series without labels, and each series with them under its whole name.
 func (r *recorder) metrics() (map[string]string, error) {
-	resp, err := r.http.Get(r.page)
+	key, err := os.ReadFile(r.key)
+	if err != nil {
+		return nil, fmt.Errorf("the status page's key: %w", err)
+	}
+	req, err := http.NewRequest("GET", r.page, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+strings.TrimSpace(string(key)))
+	resp, err := r.http.Do(req)
 	if err != nil {
 		return nil, err
 	}

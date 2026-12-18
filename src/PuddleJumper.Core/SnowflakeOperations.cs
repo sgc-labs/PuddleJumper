@@ -8,7 +8,7 @@ namespace PuddleJumper.Core;
 public static class SnowflakeOperations
 {
     /// <summary>SHA-256 of the one sgc-snowflake.exe this version may install. Change it together with the program; a test checks it matches snowflake\SHA256SUMS.</summary>
-    public const string PinnedExeSha256 = "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23";
+    public const string PinnedExeSha256 = "d9d6c89c014d492bd3d3ca00e1b5595d2d84bbee5e903b81ed0da6d225993c73";
 
     /// <summary>
     /// SHA-256 of earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line,

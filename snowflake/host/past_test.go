@@ -335,7 +335,7 @@ func TestMetricsPastMonths(t *testing.T) {
 	now := at(time.Local, 2026, 10, 10)
 	hc, up := testCollector(now)
 	hc.now = func() time.Time { return now }
-	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981)
+	h := metricsHandler(newMetricsRegistry(up, hc, false), 9981, testKey)
 	hc.ledger.Add(now, 30, 70, 2)
 	if _, page := getPage(t, h, "GET", "127.0.0.1:9981", "/metrics"); strings.Contains(page, "past_month") {
 		t.Fatalf("past months before one is over:\n%s", page)

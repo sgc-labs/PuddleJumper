@@ -357,7 +357,8 @@ func inside(args []string) error {
 	if err := d.prog.start(); err != nil {
 		return err
 	}
-	rec, err := newRecorder(d, filepath.Join(d.dir, "samples.csv"), port)
+	// the program keeps its key in the data folder beside its conf
+	rec, err := newRecorder(d, filepath.Join(d.dir, "samples.csv"), port, filepath.Join(filepath.Dir(conf), "data", "status.key"))
 	if err != nil {
 		return err
 	}

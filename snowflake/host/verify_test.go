@@ -301,7 +301,7 @@ func startTestHost(t *testing.T, b *fakeBroker, r *testnet.Relay, capacity int, 
 
 func (tr *testHostRun) page(t *testing.T) string {
 	t.Helper()
-	resp, err := http.Get(fmt.Sprintf("http://127.0.0.1:%d/metrics", tr.port))
+	resp, err := getStatus(http.DefaultClient, tr.port, filepath.Join(tr.dir, "snowflake.conf"))
 	if err != nil {
 		t.Fatal(err)
 	}

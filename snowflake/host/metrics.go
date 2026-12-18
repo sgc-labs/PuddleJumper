@@ -126,14 +126,17 @@ func newMetricsRegistry(upstream prometheus.Collector, host *hostCollector, test
 }
 
 // metricsHandler serves /metrics and /internal/metrics (upstream's path) for GET and HEAD,
-// and only to requests addressed to this loopback port by name: a web page that rebinds
-// its own name to 127.0.0.1 sends its own Host header and is refused.
-func metricsHandler(reg *prometheus.Registry, port int) http.Handler {
+// and only to requests addressed to this loopback port by name that carry this run's key
+// (statuskey.go). A web page that rebinds its own name to 127.0.0.1 sends its own Host header
+// and is refused. Both refusals are the same, and come before the method and the path are
+// looked at, so a request without the key learns nothing about the page.
+func metricsHandler(reg *prometheus.Registry, port int, key string) http.Handler {
 	page := promhttp.HandlerFor(reg, promhttp.HandlerOpts{})
 	p := strconv.Itoa(port)
 	hosts := map[string]bool{metricsHost + ":" + p: true, "localhost:" + p: true}
+	hasKey := keyMatcher(key)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !hosts[r.Host] {
+		if !hosts[r.Host] || !hasKey(r) {
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
