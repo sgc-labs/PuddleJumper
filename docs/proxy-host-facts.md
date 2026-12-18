@@ -38,6 +38,7 @@ Source: `snowflake\host\*.go` (host.go, status.go, metrics.go, state.go, logcap.
 ## Metered connections (`PauseOnMetered` in `snowflake.conf`, issue sgc-labs/PuddleJumper#23)
 - `PauseOnMetered=1` pauses on a metered connection. 0, or no key, never does. A proxy program built before this change refuses a conf with the key. So the helper writes it only when the installed program is the one this build pins, by its hash (`SnowflakeSettingsChange`).
 - The host asks Windows through `GetNetworkConnectivityHint`, which exists from Windows 10 version 2004. It asks at start, when it reads its settings again, and every 10 seconds (`metered.go`). A fixed or variable cost, or roaming, counts as metered, and the host pauses at once. It resumes after 60 seconds of answers that are not metered. That is 60 to 70 seconds after the connection is unmetered again (`meteredSettle`). No network keeps what was decided and starts that wait again.
+- Not yet checked on a real metered connection. The tests give the host a stand-in for Windows' answer (`metered_test.go`). No record yet shows the installed service, as Local Service, get Windows' answer and pause. A caller Windows does not tell gets the same as `unknown` (`metered_windows.go`), so there sharing would go on.
 - An answer it cannot get (`unknown`, always the case before version 2004) never keeps it paused.
 - `sgc_snowflake_connection_cost{cost}` shows the last answer: `unmetered`, `metered`, `no_network` or `unknown`. It shows `unchecked` while the setting is off and Windows is not asked.
 
