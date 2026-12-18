@@ -184,20 +184,21 @@ public sealed class ScreenReaderTreeTests
         Assert.Equal(["Settings", "About"], texts.Where(t => t is "Settings" or "About"));
         Assert.Equal("Pause sharing", texts[^1]);
         Assert.StartsWith("Checked ", texts[^2], StringComparison.Ordinal);
-        Assert.Contains("Helping 3 people", texts);
+        string hero = "Helping 3 people. " + SnowflakeSummary.HelpingLine;   // the hero reads its headline and line as one
+        Assert.Contains(hero, texts);
         Assert.Contains("8 connections today, 350 KB data used", texts);
-        Assert.Contains(texts, t => t.StartsWith("44 connections this period", StringComparison.Ordinal));
-        Assert.True(texts.ToList().IndexOf("Helping 3 people") < texts.ToList().IndexOf("8 connections today, 350 KB data used"), "the statement comes before the figures");
+        Assert.Contains(texts, t => t.StartsWith("44 connections this month", StringComparison.Ordinal));
+        Assert.True(texts.ToList().IndexOf(hero) < texts.ToList().IndexOf("8 connections today, 350 KB data used"), "the statement comes before the figures");
         // the order is the order on the screen: each is no higher up than the one before, judged by its lower edge (the buttons share a line)
         Node[] shown = [.. stops.Where(n => n.Box.Height > 0)];
         for (int i = 1; i < shown.Length; i++)
         {
             Assert.True(shown[i].Box.Bottom >= shown[i - 1].Box.Bottom - 1, "'" + shown[i].Name + "' is read after '" + shown[i - 1].Name + "' but is above it");
         }
-        Node headline = peers.First(n => n.Name == "Helping 3 people");
+        Node headline = peers.First(n => n.Name == hero);
         Assert.Equal("Polite", headline.Live);   // a change is spoken without moving the keyboard
         Assert.Equal("Working", headline.Status);   // the shape is a picture: the level is said in words
-        Assert.Equal(1, texts.Count(t => t == "Helping 3 people"));   // never read twice
+        Assert.Equal(1, texts.Count(t => t.Contains("Helping 3 people", StringComparison.Ordinal)));   // never read twice
         Node logo = Assert.Single(peers, n => n.Type == "Image");   // the app's mark is one named picture; the shapes inside it are not read
         Assert.StartsWith("Puddle Jumper's logo", logo.Name, StringComparison.Ordinal);
         Assert.DoesNotContain(peers, n => n.Type == "Custom");

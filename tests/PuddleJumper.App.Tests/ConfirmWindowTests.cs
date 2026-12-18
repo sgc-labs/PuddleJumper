@@ -123,15 +123,14 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Remove sharing from this PC?", remove.Question);
         Assert.Equal("Remove sharing", remove.Yes);
         Assert.Equal("Keep it", remove.No);
-        Assert.Contains("moved to another volunteer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
+        Assert.Contains("moves to another volunteer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
-        // the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
-        Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
-        Assert.StartsWith("Puddle Jumper stays on this PC", remove.More, StringComparison.Ordinal);
+        // the line says first that the app stays, and names sharing's program, so it cannot be read as Puddle Jumper itself going
+        Assert.StartsWith("Puddle Jumper stays.", remove.Line, StringComparison.Ordinal);
+        Assert.Contains("sharing's program, settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
         Assert.Contains("set it up again later", remove.More, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", remove.More, StringComparison.Ordinal);
-        Assert.Contains("Puddle Jumper stays", remove.More, StringComparison.Ordinal);
 
         foreach (UninstallKind kind in Enum.GetValues<UninstallKind>())
         {
@@ -186,7 +185,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
         Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
-        Assert.Contains("If paused, sharing runs up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does, behind Learn more for the word budget
+        Assert.Contains("If paused, sharing runs up to 30 seconds", update.Line, StringComparison.Ordinal);   // what a paused sharing does, on show with who is moved
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }

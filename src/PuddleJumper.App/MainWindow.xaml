@@ -44,7 +44,7 @@
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
                         <!-- Its help text is set with its line: an update that is ready and one that was cut short do different things. -->
-                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake" Click="OnUpdateSharing" />
+                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake…" AutomationProperties.Name="Update Snowflake" Click="OnUpdateSharing" />
                     </shell:EdgeRow>
                 </ContentControl>
 
@@ -80,8 +80,7 @@
                           AutomationProperties.Name="Past months">
                     <StackPanel>
                         <shell:EdgeRowList x:Name="APastRows" />
-                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast"
-                                AutomationProperties.Name="Copy past months"
+                        <Button x:Name="APastCopy" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Copy past months" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnCopyPast"
                                 AutomationProperties.HelpText="Copies the past months' totals, so you can paste them somewhere else." />
                         <TextBlock x:Name="APastState" Style="{DynamicResource Brand.Style.Text.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>

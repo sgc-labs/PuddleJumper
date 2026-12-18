@@ -28,7 +28,7 @@ public sealed class PjSafetyAnswersTests
     public void EachOfTheSevenQuestionsHasAShortAnswer()
     {
         Assert.Equal(
-            ["Do I use Tor myself?", "Can I see what they send?", "How much data does it use?", "Who can see my network address?", "Which networks can I share on?", "Is it legal where I live?", "What if I take this PC to work, school or abroad?"],
+            ["Do I use Tor myself?", "Can I see what they send?", "How much data does it use?", "Who can see my internet address?", "Which networks can I share on?", "Is it legal where I live?", "What if I take this PC to work, school or abroad?"],
             SafetyAnswers.All.Select(a => a.Question));
         Assert.All(SafetyAnswers.All, a => Assert.EndsWith("?", a.Question, StringComparison.Ordinal));
         Assert.All(SafetyAnswers.All, a => Assert.InRange(a.Reply.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 10, 40));   // short: no answer is an essay

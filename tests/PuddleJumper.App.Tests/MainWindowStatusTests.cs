@@ -425,7 +425,7 @@ public sealed class MainWindowStatusTests
     {
         TrayCommand[] all = Enum.GetValues<TrayCommand>();
         Assert.Equal(all.Length, all.Select(ShellTrayIcon.HelpFor).Distinct().Count());   // none falls through to another's (Close's) words
-        Assert.Equal("Switches sharing on again. Windows asks your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
+        Assert.Equal("Switches sharing on again. Windows asks for your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
     }
 
     // ---- a newer sharing program waits ----
@@ -461,9 +461,9 @@ public sealed class MainWindowStatusTests
         {
             Assert.Equal(line, w.AUpdateText.Text);
             Assert.InRange(Words(line), 1, 8);
-            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update
+            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake…" : "Update Snowflake…", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update
             Assert.Equal(PjWindow.SharingHelp(state), System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
-            Assert.Contains("Windows asks your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
+            Assert.Contains("Windows asks for your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         }
         w.Close();
@@ -507,7 +507,7 @@ public sealed class MainWindowStatusTests
         PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
         w.Apply(Reading(), Taken);
         Wait(w.CheckSharingAsync());
-        Assert.Equal("Replace Snowflake", w.AUpdateNow.Content);
+        Assert.Equal("Replace Snowflake…", w.AUpdateNow.Content);
         Click(w.AUpdateNow);
         Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
@@ -535,7 +535,7 @@ public sealed class MainWindowStatusTests
         w.RunUpdate = _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.ProgramMissing.Headline));
-        Assert.Equal("Put back Snowflake", w.AAction.Content);
+        Assert.Equal("Put back Snowflake…", w.AAction.Content);
         Assert.Equal(PjWindow.PutBackHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);   // said once, in the hero, not again in the strip
         Assert.Same(ConfirmWords.PutBackSharing, ConfirmWords.ForSharing(SharingProgramState.Missing));
@@ -596,7 +596,7 @@ public sealed class MainWindowStatusTests
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
         Assert.Equal(SnowflakeSummary.LeftBehind.Line, w.AHero.Line);
-        Assert.Equal(PjWindow.RemoveLeftoverLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
         Assert.Equal(PjWindow.RemoveLeftoverLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(PjWindow.RemoveLeftoverHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
@@ -631,7 +631,7 @@ public sealed class MainWindowStatusTests
             Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == line));
             Assert.Equal(yes ? 1 : 0, runs);
             Assert.Equal(SnowflakeSummary.LeftBehind.Headline, w.AHero.Headline);   // still there, with its button
-            Assert.Equal(PjWindow.RemoveLeftoverLabel, w.AAction.Content);
+            Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveLeftoverLabel), w.AAction.Content);
             Assert.True(w.AAction.IsEnabled);
             w.Close();
         }
@@ -675,7 +675,7 @@ public sealed class MainWindowStatusTests
         w.RunRemoval = _ => { runs++; removed = true; return Task.FromResult(RemovedOutcome); };
         Poll(w);
         Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
-        Assert.Equal(PjWindow.RemoveSharingLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
         Assert.Equal(PjWindow.RemoveSharingLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
         Assert.Equal(PjWindow.RemoveSharingHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);   // its settings are closed to this account
@@ -699,8 +699,34 @@ public sealed class MainWindowStatusTests
         Click(w.AAction);
         Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == PjWindow.NothingChanged));
         Assert.Equal(0, runs);
-        Assert.Equal(PjWindow.RemoveSharingLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
         w.Close();
+    });
+
+    [Fact]
+    public void AnotherAccountsSharingStaysAfterDeclineOrFailure() => Sta.Run(() =>
+    {
+        foreach ((ElevatedOutcome outcome, string line) in new[]
+        {
+            (new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true), PjWindow.NothingChanged),
+            (Failed("Access is denied.", undone: true), "Access is denied."),
+        })
+        {
+            int runs = 0;
+            PjWindow w = ByAnother(() => false);
+            w.ConfirmRemoval = _ => true;
+            w.RunRemoval = _ => { runs++; return Task.FromResult(outcome); };
+            w.ProgressClosed = () => Task.CompletedTask;
+            Poll(w);
+            Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.SetUpByAnother.Headline));
+            Click(w.AAction);
+            Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == line));
+            Assert.Equal(1, runs);
+            Assert.Equal(SnowflakeSummary.SetUpByAnother.Headline, w.AHero.Headline);   // still there, with its button
+            Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
+            Assert.True(w.AAction.IsEnabled);
+            w.Close();
+        }
     });
 
     [Fact]
@@ -783,7 +809,7 @@ public sealed class MainWindowStatusTests
             if (found == SharingProgramState.Missing)
             {
                 Assert.Equal(SnowflakeSummary.ProgramMissing.Headline, w.AHero.Headline);   // the headline says it: the note does not say it again
-                Assert.Equal("Put back Snowflake", w.AAction.Content);
+                Assert.Equal("Put back Snowflake…", w.AAction.Content);
             }
             else if (found == SharingProgramState.NoCopy)
             {
@@ -796,7 +822,7 @@ public sealed class MainWindowStatusTests
             {
                 // it could not be told: no button for putting it back, but what Windows found is said
                 Assert.Equal(SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), w.AHero.Line);
-                Assert.NotEqual("Put back Snowflake", w.AAction.Content);
+                Assert.NotEqual("Put back Snowflake…", w.AAction.Content);
             }
             w.Close();
         }

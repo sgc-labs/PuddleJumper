@@ -6,16 +6,16 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 ## What it shares
 
-- The people you help can see your PC's network address. That is how this kind of sharing works.
+- The people you help can see your PC's internet address. That is how this kind of sharing works.
 - The Tor Project's servers know it too. The sharing program contacts the Tor Project's server that matches people with volunteers. It also contacts a server that checks your network, and the Tor Project's Snowflake server. The Snowflake server receives the data you pass on. Two more servers help set up each connection by finding your PC's public address. One is run by Google and one by BlackBerry.
 - What passes through is other people's data. It goes from them, through your PC, to the Tor Project's Snowflake server. The sharing program refuses any other destination. The data is encrypted. Puddle Jumper cannot read it and does not save it.
 
 ## What it keeps on your PC
 
-- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`. It also keeps the totals of up to 24 months that have ended.
-- A short log in the same folder, about 2 MB at most, in which network addresses are scrubbed.
+- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`. When a month ends, it keeps that month's totals too, for the last 24 months.
+- A short log in the same folder, about 2 MB at most, with addresses removed.
 - A random key for the sharing program's status page, in the same folder, made new each time sharing starts. It holds nothing about you.
-- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts. Until then, the newest crash can hold one.
+- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are removed the next time sharing starts. Until then, the newest crash can hold one.
 - A short note of what was done each time Windows asked for your permission. It is 32 KB at most and is kept in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, but only while sharing runs. The count is not written to disk. It keeps no list of the people it helped.
 - While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**. Setting sharing up also turns it on, unless you turned it off. Settings turns it off.

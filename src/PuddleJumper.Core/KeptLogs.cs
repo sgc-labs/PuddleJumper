@@ -124,7 +124,7 @@ public static class SnowflakeLogChoice
         try
         {
             FileInfo file = new(confPath);
-            if (!file.Exists) { return Choice.NoProxy; }
+            if (!file.Exists) { return SnowflakeProxy.SettingsRefused(confPath) ? Choice.Unknown : Choice.NoProxy; }   // a folder closed to this account hides the file too
             if (file.Length > SnowflakeConf.MaxBytes) { return Choice.Unknown; }
             if (!SnowflakeConf.TryParse(File.ReadAllText(file.FullName), out SnowflakeSettings? settings, out _)) { return Choice.Unknown; }
             return settings!.KeepLogs ? Choice.On : Choice.Off;

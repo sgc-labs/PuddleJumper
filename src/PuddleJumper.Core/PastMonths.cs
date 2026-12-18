@@ -26,7 +26,7 @@ public sealed record PastMonth(DateOnly From, DateOnly To, long KB, long Connect
         }
     }
 
-    /// <summary>What it came to: "1,200 connections, 350.0 MB data used".</summary>
+    /// <summary>What it came to: "1,200 connections, 350 MB data used".</summary>
     public string Detail => Formats.FormatCount((int)Math.Min(Connections, int.MaxValue), "connection", "connections") + ", " + Formats.FormatTotal(KB * 1000.0) + " data used";
 
     /// <summary>The whole line, as it is copied and as a screen reader is given it.</summary>

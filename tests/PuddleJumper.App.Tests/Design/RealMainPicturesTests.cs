@@ -64,9 +64,9 @@ public sealed class RealMainPicturesTests
             stuck.ApplyView(without.Show(null, Taken));
             return stuck;
         }
-        if (state == MainMockState.SetUpByAnother)
+        if (state == MainMockState.SetUpByAnother || state == MainMockState.SetUpByAnotherStandard)
         {
-            ProxyStatus elsewhere = new();
+            ProxyStatus elsewhere = new() { AccountCanApprove = state == MainMockState.SetUpByAnother };
             elsewhere.NoteSetUpByAnother();
             MainWindow other = new(elsewhere);
             other.Apply(null, Taken);
@@ -109,7 +109,7 @@ public sealed class RealMainPicturesTests
             Assert.Equal(mock.ASettings.Visibility, w.ASettings.Visibility);
             Assert.Equal(mock.AFigures.Visibility, w.AFigures.Visibility);
             Assert.Equal(mock.AAction.Visibility, w.AAction.Visibility);
-            if (state.Action is not null) { Assert.Equal(state.Action, w.AAction.Content); }
+            if (state.Action is not null) { Assert.Equal(mock.AAction.Content, w.AAction.Content); }
             Assert.Equal(mock.AUpdated.Text, w.AUpdated.Text);
             if (state.Figures)
             {

@@ -31,20 +31,20 @@ public sealed partial class PjSetupWordingTests
         { SetupStep.Working, SetupJob.Install, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Update, SetupRefusal.None, 10 },
         { SetupStep.Working, SetupJob.Repair, SetupRefusal.None, 11 },
-        { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 10 },
+        { SetupStep.Working, SetupJob.Remove, SetupRefusal.None, 12 },
         { SetupStep.Done, SetupJob.Install, SetupRefusal.None, 20 },
         { SetupStep.Done, SetupJob.Update, SetupRefusal.None, 22 },
         { SetupStep.Done, SetupJob.Repair, SetupRefusal.None, 20 },
         { SetupStep.Done, SetupJob.Remove, SetupRefusal.None, 14 },
         { SetupStep.Failed, SetupJob.Install, SetupRefusal.None, 16 },
         { SetupStep.Failed, SetupJob.Update, SetupRefusal.None, 17 },
-        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 10 },
+        { SetupStep.Failed, SetupJob.Repair, SetupRefusal.None, 14 },
         { SetupStep.Failed, SetupJob.Remove, SetupRefusal.None, 19 },
         { SetupStep.Cancelled, SetupJob.Install, SetupRefusal.None, 6 },
         { SetupStep.Cancelled, SetupJob.Remove, SetupRefusal.None, 17 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, 12 },
         { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsUpdates, 19 },
-        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 14 },
+        { SetupStep.Refused, SetupJob.Install, SetupRefusal.WindowsTooOld, 19 },
     };
 
     [Theory]
@@ -252,7 +252,7 @@ public sealed partial class PjSetupWordingTests
         Assert.Equal(PuddleJumper.Core.SnowflakeOperations.StartEntryName, signIn.RunValue);   // and that entry is how setup knows it did
 
         // where to set each when setup could not: Settings, under the name it has there
-        Assert.Equal("Set Check for new versions in Settings.", versions.NotSaved);
+        Assert.Equal("In Settings, choose whether it checks for new versions.", versions.NotSaved);
         Assert.Equal("In Settings, choose whether it opens at sign-in.", signIn.NotSaved);   // the name with "Set" and "in Settings" is over eight words
         foreach ((SetupChoice choice, string inSettings) in new[] { (versions, "Check for new versions"), (signIn, "Open Puddle Jumper when I sign in") })
         {
@@ -301,8 +301,8 @@ public sealed partial class PjSetupWordingTests
         foreach (SetupPage p in new[] { W.RemoveCancelled, W.Failed[SetupJob.Remove] })
         {
             Assert.Equal("Puddle Jumper was not removed", p.Headline);
-            Assert.Equal("Sharing may be off. Open Puddle Jumper.", p.Line);
-            Assert.Equal("Open Puddle Jumper", p.Primary);   // the line names a step, so there is a button for it
+            Assert.Equal("Sharing may be off.", p.Line);
+            Assert.Equal("Open Puddle Jumper", p.Primary);   // the button is the step, so the line only says what may be so
             Assert.DoesNotContain("Nothing", p.Headline + p.Line, StringComparison.Ordinal);
             Assert.DoesNotContain("still", p.Headline + p.Line, StringComparison.Ordinal);
         }

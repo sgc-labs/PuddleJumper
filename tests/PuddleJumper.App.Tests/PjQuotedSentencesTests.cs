@@ -433,19 +433,19 @@ public sealed class PjQuotedSentencesTests
     }
 
     [Fact]
-    public void HelpingWindowHasNoLineSoFirstShotAsksForTwoFigures()
+    public void FirstShotAsksForTheHeadlineItsLineAndTwoFigures()
     {
         SnowflakeReading helping = new() { State = ProxyState.Running, BrokerOk = true, BridgeOk = true, ClientsNow = 3 };
-        Assert.Empty(SnowflakeSummary.Of(helping).Line);   // the line shows only on a stricter network
+        Assert.Equal(SnowflakeSummary.HelpingLine, SnowflakeSummary.Of(helping).Line);
         string shot = LinesOf("docs/puddle-jumper-store-listing.md").Single(l => l.StartsWith("1. The main window", StringComparison.Ordinal));
-        Assert.DoesNotContain("its line", shot, StringComparison.Ordinal);
+        Assert.Contains("its line", shot, StringComparison.Ordinal);
         Assert.Contains("the two figures", shot, StringComparison.Ordinal);
     }
 
     [Fact]
     public void HighContrastCheckNamesTheWholeQuestionWindow()
     {
-        // the question window asks more than the removals: the Tor question, Save the change?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
+        // the question window asks more than the removals: the Tor question, Lower how many people at once?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
         Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
         string check = LinesOf("docs/release-puddle-jumper.md").Single(l => l.StartsWith("- **High contrast switched while running**", StringComparison.Ordinal));
         Assert.Contains("the question window", check, StringComparison.Ordinal);

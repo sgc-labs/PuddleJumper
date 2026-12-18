@@ -56,7 +56,7 @@ internal static class SetupWording
         Value = "CheckForNewVersions",
         OnArguments = "--check-for-new-versions=on",
         OffArguments = "--check-for-new-versions=off",
-        NotSaved = "Set Check for new versions in Settings.",
+        NotSaved = "In Settings, choose whether it checks for new versions.",
     };
 
     /// <summary>
@@ -101,7 +101,7 @@ internal static class SetupWording
         // This holds for updates and repairs. Only "Open Puddle Jumper" on the last page starts it again.
         Update = Page("Update Puddle Jumper?", "Puddle Jumper closes while it updates.",
             more: ["If sharing is set up, it carries on with the same settings and totals."], primary: "Update"),
-        Repair = Page("Puddle Jumper is installed", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
+        Repair = Page("Repair Puddle Jumper?", "Repair puts back any missing files.", more: ["Puddle Jumper closes while it is repaired."], primary: "Repair"),
         // The removal takes only sharing Puddle Jumper set up (SnowflakeOperations.UninstallRemoval); sharing set up by the Chappa'ai app stays.
         // The page does not say so, because someone sent here by the app has just had all sharing removed and the line would mislead them.
         // The app's README and release notes explain it.
@@ -112,7 +112,7 @@ internal static class SetupWording
             [SetupJob.Install] = Page("Installing Puddle Jumper", "Copying Puddle Jumper's files"),
             [SetupJob.Update] = Page("Updating Puddle Jumper", "Replacing Puddle Jumper's files"),
             [SetupJob.Repair] = Page("Repairing Puddle Jumper", "Putting back Puddle Jumper's files"),
-            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing and files"),
+            [SetupJob.Remove] = Page("Removing Puddle Jumper", "Removing sharing and Puddle Jumper's files"),
         },
         Done = new Dictionary<SetupJob, SetupPage>
         {
@@ -134,8 +134,8 @@ internal static class SetupWording
         {
             [SetupJob.Install] = Page("Puddle Jumper was not installed", "Nothing on this PC was changed.", more: [Retry]),
             [SetupJob.Update] = Page("Puddle Jumper was not updated", "The version you had is still installed.", more: [Retry]),
-            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", more: [Retry]),
-            [SetupJob.Remove] = Page("Puddle Jumper was not removed", StoppedRemoval, more: [Retry], primary: "Open Puddle Jumper"),
+            [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "It is still installed.", more: [Retry]),
+            [SetupJob.Remove] = Page("Puddle Jumper was not removed", SharingMayBeOff, more: [Retry], primary: "Open Puddle Jumper"),
         },
         // Once Windows has begun changing the PC, the MSI may have closed the app, and the setup cannot tell whether it was open.
         // So these pages never say nothing was changed, and offer "Open Puddle Jumper" when the program is there.
@@ -150,7 +150,7 @@ internal static class SetupWording
             [SetupJob.Repair] = Page("Puddle Jumper was not repaired", "Puddle Jumper may have been closed.", more: [PutBack, Retry], primary: "Open Puddle Jumper"),
         },
         Cancelled = Page("Nothing was changed"),
-        RemoveCancelled = Page("Puddle Jumper was not removed", StoppedRemoval, primary: "Open Puddle Jumper"),
+        RemoveCancelled = Page("Puddle Jumper was not removed", SharingMayBeOff, primary: "Open Puddle Jumper"),
         RemoveStoppedWithoutApp = SharingMayBeOff,
         // Windows refused the job its permission (error 1260) before anything ran: the setup ran nothing,
         // and a restart would not change this PC's settings.
@@ -172,8 +172,8 @@ internal static class SetupWording
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore], primary: "Open Windows Update"),
         // Below build 14393 (Windows 10 1607), the oldest Windows the app's .NET runs on, the app could never start.
-        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "Nothing was changed.",
-            more: ["Puddle Jumper runs on Windows 11, and on Windows 10 from version 1607."]),
+        WindowsTooOld = Page("Puddle Jumper needs a newer Windows", "It needs Windows 10, version 1607 or later.",
+            more: ["Nothing was changed."]),
         Preparing = "Getting ready",
         CancelButton = "Cancel",
         CloseButton = "Close",
@@ -187,18 +187,17 @@ internal static class SetupWording
         // when a button's app or Settings page could not be started as the person signed in (sgc-shared's UnelevatedShell): the page stays, with Close
         NotOpened = "Open {name} from the Start menu.",
         // Windows took the start but had not answered when the setup stopped waiting: it may still open, so this says only that it has not yet
-        NotOpenedYet = "{name} is taking a while to open.",
+        NotOpenedYet = "Still opening {name}. Try the Start menu.",
         SettingsName = "Settings",
     };
 
     /// <summary>What to do about Windows updates; the shared setup window refuses a Windows 10 the app cannot start on.</summary>
-    internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Install all of them, restart the PC, then run this again.";
+    internal const string WindowsUpdatesMore = "Puddle Jumper needs the latest Windows updates. Install all of them, restart this PC, then run this again.";
 
     // A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback: a stopped or failed
     // removal never says that nothing was changed, but one Windows refused its permission outright (Blocked).
     // with the program gone there is nothing to open and no button for it, so the page does not ask
     private const string SharingMayBeOff = "Sharing may be off.";
-    private const string StoppedRemoval = SharingMayBeOff + " Open Puddle Jumper.";
 
     // Burn rolls an update or repair back when it stops after Windows began.
     private const string PutBack = "Windows put back what was there before.";

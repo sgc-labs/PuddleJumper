@@ -229,7 +229,7 @@ public sealed class RealAboutProgressTests
             w.Step(new ElevatedProgress(2, 4, step));
             int words = Shown(w);
             Assert.True(words <= 8, $"{words} words on show for the step: {step}");
-            Assert.Equal(step, w.ASay.Text);
+            Assert.Equal(ProgressLine.Ongoing(step), w.ASay.Text);   // the family's progress line ends in an ellipsis
             Assert.False(w.AMore.IsVisible);
             w.Close();
         }

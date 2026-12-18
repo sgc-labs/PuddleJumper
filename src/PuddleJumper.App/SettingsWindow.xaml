@@ -33,8 +33,8 @@
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake"
-                                AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission." />
+                        <Button x:Name="AUpdateNow" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Update Snowflake…" AutomationProperties.Name="Update Snowflake"
+                                AutomationProperties.HelpText="Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks for your permission." />
                     </shell:EdgeRow>
                 </ContentControl>
 
@@ -52,11 +52,11 @@
                                       AutomationProperties.HelpText="When on, you can set the most people at once." />
                             <TextBox x:Name="APeople" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit people at once, how many" />
-                            <TextBlock Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="APeopleUnit" Grid.Column="2" Text="people" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="APeopleInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
-                        <TextBlock x:Name="APeopleNote" Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one moves anyone using it now to another volunteer." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                        <TextBlock x:Name="APeopleNote" Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer, and a higher one once nobody is connected." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                    Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
@@ -71,7 +71,7 @@
                                       AutomationProperties.HelpText="When on, you can set the most data each month." />
                             <TextBox x:Name="AGB" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit data each month, in gigabytes, sent and received together" />
-                            <TextBlock Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="AGBUnit" Grid.Column="2" Text="GB" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="AMonthInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the monthly limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
@@ -129,7 +129,7 @@
                             <CheckBox x:Name="ALimitSpeed" Style="{DynamicResource Brand.Style.Switch}" Content="Limit speed" VerticalAlignment="Center" />
                             <TextBox x:Name="ASpeed" Grid.Column="1" Style="{DynamicResource Brand.Style.TextBox}" shell:TextScale.Width="76" Margin="12,0,0,0" TextAlignment="Right"
                                      VerticalAlignment="Center" AutomationProperties.Name="Limit speed, in megabits a second" />
-                            <TextBlock Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
+                            <TextBlock x:Name="ASpeedUnit" Grid.Column="2" Text="Mbps" Style="{DynamicResource Brand.Style.Text.Secondary}" shell:TextScale.Width="44" Margin="8,0,8,0" VerticalAlignment="Center" />
                             <d:InfoGlyphButton x:Name="ASpeedInfo" Grid.Column="3" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About the speed limit"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
@@ -195,7 +195,7 @@
                         <DockPanel x:Name="ADeleteLogsRow" Margin="4,0,20,8" HorizontalAlignment="Left">
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <Button x:Name="ADeleteLogs" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Delete logs…" AutomationProperties.Name="Delete logs"
-                                    AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks your permission." />
+                                    AutomationProperties.HelpText="Deletes the logs kept so far and saves your other changes. Works once Keep logs is off. Asks first, and Windows asks for your permission." />
                         </DockPanel>
                         <!-- said whenever it applies, not behind the "i": the button is greyed out and a person needs to know why -->
                         <DockPanel Margin="20,0,20,12" Visibility="{Binding Visibility, ElementName=ADeleteLogsNote}">
@@ -244,12 +244,12 @@
                         <StackPanel x:Name="ACountryNotes" Margin="20,0,20,12" Visibility="Collapsed">
                             <TextBlock x:Name="ACountryText" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" />
                             <TextBlock x:Name="ACountryNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,4,0,0" Visibility="Collapsed" />
-                            <TextBlock x:Name="ACountryHelp" Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Windows asks for your permission first." Style="{DynamicResource Brand.Style.Text.Secondary}"
+                            <TextBlock x:Name="ACountryHelp" Text="Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{DynamicResource Brand.Style.Text.Secondary}"
                                        Margin="0,4,0,0" Visibility="Collapsed" />
                         </StackPanel>
                         <!-- a button for the fix, there only while there is one; its own padding is 16, so 4 before it puts its words on the card's 20 inset, under the notes' words (as Delete logs) -->
                         <Button x:Name="ACountryButton" Style="{DynamicResource Brand.Style.Button.Quiet}" HorizontalAlignment="Left" Margin="4,0,20,8" Visibility="Collapsed"
-                                AutomationProperties.HelpText="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission." />
+                                AutomationProperties.HelpText="Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." />
                     </StackPanel>
                 </ContentControl>
 
@@ -258,10 +258,10 @@
                 <StackPanel x:Name="ARemovals" HorizontalAlignment="Left">
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,0,12"
                             AutomationProperties.Name="Remove sharing but keep the app"
-                            AutomationProperties.HelpText="Stops sharing and removes its files and settings. The app stays. Asks first, and Windows asks your permission." />
+                            AutomationProperties.HelpText="Stops sharing and removes its files and settings. The app stays. Asks first, and Windows asks for your permission." />
                     <Button x:Name="ARemoveAll" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…" Margin="0,0,0,12" Visibility="Collapsed"
                             AutomationProperties.Name="Remove Puddle Jumper"
-                            AutomationProperties.HelpText="Removes sharing, its files and settings, then the app. Asks first, and Windows asks your permission." />
+                            AutomationProperties.HelpText="Removes sharing, its files and settings, then the app. Asks first, and Windows asks for your permission." />
                 </StackPanel>
             </StackPanel>
         </ScrollViewer>
@@ -302,7 +302,7 @@
                 <Button x:Name="AClose" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True"
                         AutomationProperties.HelpText="Closes this window. Asks first if a change is not saved." />
                 <Button x:Name="ASave" Style="{DynamicResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
-                        AutomationProperties.HelpText="Saves your changes. Windows may ask your permission." />
+                        AutomationProperties.HelpText="Saves your changes. Windows may ask for your permission." />
             </shell:ButtonRow>
         </Border>
     </Grid>

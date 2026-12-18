@@ -197,7 +197,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
         TrayCommand.Start => "Turns sharing on.",
         TrayCommand.Pause => PauseNotes.PauseHelp,
         TrayCommand.Continue => PauseNotes.ContinueHelp,
-        TrayCommand.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
+        TrayCommand.SwitchOn => "Switches sharing on again. Windows asks for your permission first.",
         TrayCommand.Settings => "Shows Puddle Jumper's settings.",
         TrayCommand.About => "Shows the version, the licence and the source.",
         _ => "Closes Puddle Jumper. Sharing carries on as it was.",

@@ -1,6 +1,6 @@
 # Puddle Jumper: draft listing text
 
-**Draft.** Written 2 Dec 2026 against main at bf491e4. It is for the project page, and for any package or app listing made later. Nothing here has been submitted anywhere. The rules for this file:
+**Draft.** Written 2 Dec 2026 against main at bf491e4; its lines on who sees your address updated 19 Dec 2026. It is for the project page, and for any package or app listing made later. Nothing here has been submitted anywhere. The rules for this file:
 
 - Every sentence is backed by the code or by the sources in the table at the end. Some sentences depend on a decision still open, such as the publisher name or the category. Those are marked in square brackets. Decide each one before the text is used.
 - No claim depends on a particular store's rules, ratings, review process or search results. None of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
@@ -44,8 +44,8 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **What it shares, and with whom**
 
-- The people you help can see your PC's network address. The websites they visit cannot: those see the address of a Tor server.
-- The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people.
+- The people you help can see your PC's internet address. The websites they visit cannot: those see the address of a Tor server.
+- The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people. So does GitHub when Puddle Jumper checks for new versions.
 - What passes through is other people's data, on its way to the Tor Project's server. Before you start, check your internet provider's terms, and whose connection it is.
 - Puddle Jumper has no accounts and no analytics. A while after it starts, and then about once a day while it runs, it asks GitHub for its list of releases. It tells you when a newer version is out, but it never downloads or installs one. A choice in Settings turns that off. On a first install, the setup window also offers it under Options.
 
@@ -77,7 +77,7 @@ Utilities, or Networking, whichever the channel offers `[channel's own list not 
 
 ## Screenshots to take on the real PC (none exist yet)
 
-1. The main window, dark theme, helping people (the headline and the two figures visible).
+1. The main window, dark theme, helping people (the headline, its line and the two figures visible).
 2. The same, light theme.
 3. Settings, with its switches and boxes for people at once, the monthly limit and the speed limit.
 4. The tray icon and its menu at 100% and 150% scale.

@@ -167,7 +167,7 @@ public sealed class PuddleJumperWindowTests
         Poll(w);
         Assert.Equal("Someone else set sharing up", w.AHero.Headline);
         Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
-        Assert.Equal(PjWindow.RemoveSharingLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.AsksFirst(PjWindow.RemoveSharingLabel), w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Collapsed, w.ASettings.Visibility);
         w.Close();
     });
@@ -370,7 +370,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.Apply(Reading(), Taken);
         Assert.Equal("Helping 3 people", w.AHero.Headline);
-        Assert.Equal(string.Empty, w.AHero.Line);
+        Assert.Equal("Sharing is working.", w.AHero.Line);
         Assert.Equal(SummaryLevel.Good, w.AHero.Level);
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
         Assert.True(System.Windows.Controls.Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
@@ -378,7 +378,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now: never fewer than the headline
         Assert.Equal("350 KB data used", w.AToday.Detail);
         Assert.Equal("8 connections today, 350 KB data used", AutomationProperties.GetName(w.AToday));
-        Assert.Equal("Connections this period", w.ASince.Header);   // no date for the start of the period in this reading
+        Assert.Equal("Connections this month", w.ASince.Header);   // no date for the start of the period in this reading
         Assert.Equal("44", w.ASince.Content);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
         Assert.False(w.ALearn.IsExpanded);   // closed until the person opens it
@@ -920,7 +920,7 @@ public sealed class PuddleJumperWindowTests
         var w = new PjWindow();
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
-        Assert.Contains("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Contains("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
 
@@ -937,7 +937,7 @@ public sealed class PuddleJumperWindowTests
         Assert.False(args.ContainsKey("rateMbit"));              // no speed limit is sent, so "no speed limit" is true
         Assert.Contains("10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", all, StringComparison.Ordinal);
         // who sees the address (library names and host.go:583-586) and where the data goes
-        Assert.Contains("This PC's network address. The people you help can see it.", all, StringComparison.Ordinal);
+        Assert.Contains("This PC's internet address. The people you help can see it.", all, StringComparison.Ordinal);
         Assert.Contains("Tor Project's servers", all, StringComparison.Ordinal);
         Assert.Contains("Google", all, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", all, StringComparison.Ordinal);

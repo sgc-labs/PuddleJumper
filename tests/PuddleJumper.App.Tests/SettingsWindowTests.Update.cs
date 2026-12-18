@@ -208,7 +208,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => p.SharingReads == 1));
         Settle(Looked(w));
         Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
-        Assert.DoesNotContain(Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible), b => b.Content as string == "Update Snowflake");
+        Assert.DoesNotContain(Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible), b => b.Content as string == "Update Snowflake…");
         w.Close();
     });
 
@@ -228,7 +228,7 @@ public sealed partial class SettingsWindowTests
             Assert.Equal(text, w.AUpdateText.Text);
             Assert.DoesNotContain(w.AUpdateText, said);   // what the window opens with is read with it (issue #245's rule, as the country lists keep it), not announced over it
         }
-        Assert.Equal("Update Snowflake", w.AUpdateNow.Content);
+        Assert.Equal("Update Snowflake…", w.AUpdateNow.Content);
         Assert.Equal("Update Snowflake", AccessName(w.AUpdateNow));
         Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
         string help = HelpOf(w.AUpdateNow);
@@ -244,7 +244,7 @@ public sealed partial class SettingsWindowTests
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
         Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end; the main window says it outside its scrolling part
-        Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake");
+        Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake…");
         Assert.Contains("moves to another volunteer after a short pause", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // what the handover test showed
         Assert.DoesNotContain("minute", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // how long the update takes was never measured
         w.Close();
@@ -316,7 +316,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(Sta.Until(() => w.AUpdate.Visibility == Visibility.Visible));
         Assert.Equal(SettingsWindow.SharingDifferentText, w.AUpdateText.Text);
         Assert.DoesNotContain("newer", w.AUpdateText.Text, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("Replace Snowflake", w.AUpdateNow.Content);
+        Assert.Equal("Replace Snowflake…", w.AUpdateNow.Content);
         Assert.Equal("Replace Snowflake", AccessName(w.AUpdateNow));
         Assert.Equal(PuddleJumper.App.MainWindow.SharingDifferentHelp, HelpOf(w.AUpdateNow));
         Assert.DoesNotContain("newer", HelpOf(w.AUpdateNow), StringComparison.OrdinalIgnoreCase);
@@ -701,7 +701,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Settle(Looked(w));
         Assert.Contains("stops for a moment", HelpOf(w.ACountryButton), StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer after a short pause", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake, said the same way
+        Assert.Contains("moves to another volunteer", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake
         Assert.Contains("stops for a moment", w.ACountryHelp.Text, StringComparison.Ordinal);
         Assert.Contains("moves to another volunteer", w.ACountryHelp.Text, StringComparison.Ordinal);
         w.Close();

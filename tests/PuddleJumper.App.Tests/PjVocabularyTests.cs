@@ -188,6 +188,7 @@ public sealed class PjVocabularyTests
         ConfirmWords.UpdateSharing.Line, ConfirmWords.ReplaceSharing.Line, ConfirmWords.FinishUpdate.Line,   // each box says once what Snowflake is
         SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
         ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // the program gone and put back
+        MainWindow.AsksFirst(ConfirmWords.UpdateSharing.Yes), MainWindow.AsksFirst(ConfirmWords.ReplaceSharing.Yes), MainWindow.AsksFirst("Put back Snowflake"),   // the same buttons, with the three dots of a button that asks first
         SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp,   // allowed again
         MainWindow.SharingStandardLine(SharingProgramState.UpdateReady), MainWindow.SharingStandardLine(SharingProgramState.NeedsRepair), MainWindow.SharingStandardLine(SharingProgramState.Different),
         .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // the same things said to a standard account

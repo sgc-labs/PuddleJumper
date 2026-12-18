@@ -204,7 +204,7 @@ public sealed class PjProseNamesTests
         Assert.DoesNotContain(UiNameScan.Key(PuddleJumper.App.SetupNotice.Heading), PjUiNames.Buttons);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Real);
         Assert.DoesNotContain(UiNameScan.Key(ConfirmCopies.All[0].Question), PjUiNames.Buttons);
-        Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first", PjUiNames.Real);
+        Assert.DoesNotContain("Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first", PjUiNames.Real);
         Assert.Contains("Set up Puddle Jumper on this PC", PjUiNames.Real);   // what a screen reader says for the main button when it reads Set up
         Assert.DoesNotContain("Set up Puddle Jumper on this PC", PjUiNames.Buttons);
         Assert.True(PjUiNames.Buttons.IsSubsetOf(PjUiNames.Real));

@@ -703,7 +703,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.RemoveSharing, p.Asked[0]);
         string said = p.Asked[0].Question + " " + p.Asked[0].Line + " " + p.Asked[0].More;
         Assert.Contains("deleted", said, StringComparison.Ordinal);       // the totals live in its folder, which is removed whole
-        Assert.Contains("Anyone using it is moved to another volunteer", said, StringComparison.Ordinal);
+        Assert.Contains("Anyone using sharing moves to another volunteer", said, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", said, StringComparison.Ordinal);   // another app's name means nothing to most people here
         Assert.Contains("Windows asks for your permission next", said, StringComparison.Ordinal);
         w.Close();
@@ -931,13 +931,13 @@ public sealed partial class SettingsWindowTests
         SettingsWindow a = Make(add);
         Settle(Looked(a));
         Assert.Equal(Visibility.Visible, a.ACountryButton.Visibility);
-        Assert.Equal("Add the list of countries", a.ACountryButton.Content);
+        Assert.Equal("Add the list of countries…", a.ACountryButton.Content);
         a.Close();
         Probe update = new() { Report = new GeoIpReport(GeoIpState.UpdateAvailable, Made, Fixable: true) };
         SettingsWindow u = Make(update);
         Settle(Looked(u));
         Assert.Equal(GeoIpReport.CountingLine, CountryHeadline(u));
-        Assert.Equal("Update the list of countries", u.ACountryButton.Content);
+        Assert.Equal("Update the list of countries…", u.ACountryButton.Content);
         u.Close();
     });
 
@@ -954,7 +954,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
         Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
-        Assert.Contains("If paused, sharing runs up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
+        Assert.Contains("If paused, sharing runs up to 30 seconds, then pauses again.", p.Asked[0].Line, StringComparison.Ordinal);   // on show, with who is moved
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
         w.Close();
@@ -1002,7 +1002,7 @@ public sealed partial class SettingsWindowTests
     });
 
     [Fact]
-    public void AnUncheckableCountryListSaysToReopenSettings() => Sta.Run(() =>
+    public void AnUncheckableCountryListOffersToCheckAgain() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
         Probe nothing = new() { Report = null };
@@ -1010,10 +1010,16 @@ public sealed partial class SettingsWindowTests
         Settle(Looked(w));
         Assert.Equal(SettingsWindow.CountriesNotChecked, CountryHeadline(w));
         Assert.Equal(SettingsWindow.CountriesNotCheckedNote, w.ACountryText.Text);   // what the list is for, behind the "i"
-        Assert.Equal(Visibility.Visible, w.ACountryReason.Visibility);   // what to do is on show: the row says only "Could not check"
-        Assert.Equal("Close and reopen Settings to try again.", w.ACountryReason.Text);
-        Assert.DoesNotContain("Close", w.ACountryText.Text, StringComparison.Ordinal);   // opening the note does not repeat what to do, which is on show under the row
-        Assert.Equal(Visibility.Collapsed, w.ACountryButton.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ACountryReason.Visibility);   // what to do is the button
+        Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);
+        Assert.Equal(SettingsWindow.CheckAgain, w.ACountryButton.Content);
+        Assert.Equal(SettingsWindow.CheckAgainHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
+        nothing.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true);
+        w.ACountryButton.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.True(Sta.Until(() => CountryHeadline(w) == GeoIpReport.NotCountingLine));   // it looked again
+        Assert.Empty(nothing.Asked);   // and asked nothing, and changed nothing
+        Assert.Equal(0, nothing.CountryRuns);
+        Assert.Equal(SettingsWindow.CountryButtonHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.ACountryButton));
         w.Close();
         Probe broken = new() { ReadThrows = new InvalidOperationException("boom") };
         SettingsWindow b = Make(broken);
@@ -1057,7 +1063,8 @@ public sealed partial class SettingsWindowTests
             List<UIElement> heard = [];
             using (LiveRegion.Watch(heard)) { Settle(Looked(q)); }
             Assert.Empty(heard);
-            Assert.Equal(Visibility.Visible, q.ACountryReason.Visibility);   // still on show, and the row's name still says it
+            bool couldNotLook = quiet.Report is null || quiet.ReadThrows is not null;
+            Assert.Equal(Visibility.Visible, couldNotLook ? q.ACountryButton.Visibility : q.ACountryReason.Visibility);   // the reason, or Check again when it could not look, still on show
             Assert.NotEqual(SettingsWindow.CheckingCountries, CountryHeadline(q));
             q.Close();
         }
@@ -1098,7 +1105,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Visible, w.ACountryButton.Visibility);    // the fix itself is a button on the row
         w.ACountryInfo.IsChecked = true;
         Assert.Equal(Visibility.Visible, w.ACountryNotes.Visibility);
-        Assert.Contains("Windows asks for your permission first", w.ACountryHelp.Text, StringComparison.Ordinal);
+        Assert.Contains("Asks first, and Windows asks for your permission.", w.ACountryHelp.Text, StringComparison.Ordinal);
         p.Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: false);
         Settle(Looked(w));
         Assert.Equal(GeoIpReport.NotCountingLine, w.ACountryState.Text);

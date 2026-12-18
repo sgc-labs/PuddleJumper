@@ -166,7 +166,7 @@ public sealed class WindowAccessTests
     {
         PjMain w = new();
         w.Apply(Running, DateTimeOffset.Now);
-        Assert.Equal("Helping 3 people", Peer(w.AHero).GetName());
+        Assert.Equal("Helping 3 people. " + SnowflakeSummary.HelpingLine, Peer(w.AHero).GetName());
         Assert.Equal("Working", Peer(w.AHero).GetItemStatus());   // the shape is a picture: the level is said in words
         Assert.Empty(Peer(w.AHero).GetChildren() ?? []);
         w.Apply(Running with { State = ProxyState.PausedByUser }, DateTimeOffset.Now);
@@ -184,7 +184,7 @@ public sealed class WindowAccessTests
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
         Assert.Equal("Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", Peer(mark).GetName());
         Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
-        Assert.Equal("44 connections this period, 4.6 MB data used", Peer(w.ASince).GetName());
+        Assert.Equal("44 connections this month, 4.6 MB data used", Peer(w.ASince).GetName());
         w.Close();
     });
 
@@ -201,7 +201,7 @@ public sealed class WindowAccessTests
         w.NoteNotInstalled();
         w.Apply(null, DateTimeOffset.Now);
         Assert.Equal("Set up Puddle Jumper on this PC", Peer(w.AAction).GetName());
-        Assert.Contains("Windows asks your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
+        Assert.Contains("Windows asks for your permission", AutomationProperties.GetHelpText(w.AAction), StringComparison.Ordinal);
         w.Close();
     });
 
@@ -314,7 +314,7 @@ public sealed class WindowAccessTests
         Assert.Same(w.ALimitPeople, Looks.Focused(w));   // the first choice
         Assert.Equal(
             ["Limit people at once, how many", "About limiting people at once", "Limit data each month", "About the monthly limit", "About spreading it across the month", "Limit speed", "About the speed limit",
-             "Pause on battery", "Pause on a metered connection", "About pausing on a metered connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Remove sharing but keep the app", "Close", "Save"],
+             "Pause on battery", "Pause on a metered connection", "About pausing on a metered connection", "Keep logs", "About logs", "Check for new versions", "About checking for new versions", "About country counts", "Check again", "Remove sharing but keep the app", "Close", "Save"],
             TabOrder(w).Where(NotTheScrollArea));   // the month, day and speed boxes are off, so Tab goes past them, and so is the button that deletes logs while they are kept
         w.AKeepLogs.IsChecked = false;
         w.ALimitPeople.Focus();
@@ -711,7 +711,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(5));
         Assert.Equal("Use the Windows account that set up sharing.", w.AHero.Line);   // the same state: the reason stays for the minute
         w.Apply(Running, DateTimeOffset.Now.AddSeconds(10));                           // the person fixed it, and sharing is back
-        Assert.Equal(string.Empty, w.AHero.Line);                                     // the reason is not said over "Helping 3 people"
+        Assert.Equal(SnowflakeSummary.HelpingLine, w.AHero.Line);                      // the reason is not said over "Helping 3 people"
         Assert.DoesNotContain("Use the Windows account", Peer(w.AHero).GetName(), StringComparison.Ordinal);
         w.Apply(Running with { State = ProxyState.Off }, DateTimeOffset.Now.AddSeconds(15));
         Assert.Equal("Switch it on to share again.", w.AHero.Line);                   // and it does not come back with the old state

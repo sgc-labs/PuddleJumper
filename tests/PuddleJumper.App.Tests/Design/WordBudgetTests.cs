@@ -67,7 +67,7 @@ public sealed class WordBudgetTests
     [InlineData("needs administrator", 18)]
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
-    [InlineData("helping", 30)]
+    [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("paused", 33)]
     [InlineData("warning", 37)]
     [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
@@ -168,7 +168,7 @@ public sealed class WordBudgetTests
     [InlineData("needs administrator", 18)]
     [InlineData("ready", 35)]
     [InlineData("limited", 37)]
-    [InlineData("helping", 30)]
+    [InlineData("helping", 33)]   // 30 until it said that sharing is working
     [InlineData("helping, limited", 37)]
     [InlineData("ready, past months", 37)]
     [InlineData("paused", 33)]
@@ -203,7 +203,7 @@ public sealed class WordBudgetTests
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
-    [InlineData("warning, tries again", 5, 70)]   // the retry time and the stricter network, and who to ask
+    [InlineData("warning, tries again", 5, 71)]   // the retry time and the stricter network, and who to ask
     [InlineData("warning, unreachable", 5, 65)]
     [InlineData("problem", 5, 40)]
     [InlineData("program missing", 5, 40)]
@@ -224,7 +224,7 @@ public sealed class WordBudgetTests
     {
         Dictionary<string, int> budget = new()
         {
-            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 30, ["helping, limited"] = 37, ["paused"] = 33,
+            ["not set up"] = 18, ["ready"] = 35, ["limited"] = 37, ["helping"] = 33, ["helping, limited"] = 37, ["paused"] = 33,
             ["warning"] = 37, ["warning, helping"] = 36, ["warning, limited"] = 37, ["warning, tries again"] = 37, ["warning, unreachable"] = 38, ["problem"] = 39,
         };
         IReadOnlyList<string> notes = [.. MainWindow.AllNotes];
@@ -319,10 +319,10 @@ public sealed class WordBudgetTests
         { "spread ticked", false, true, false, 84, "current", true },
         { "speed limit on", false, false, false, 74, "current", true },
         { "country button", false, false, false, 74, "missing", true },
-        { "countries could not be checked", false, false, false, 76, "none", true },
+        { "countries could not be checked", false, false, false, 71, "none", true },
         { "list of countries old", false, false, false, 77, "old", true },
         { "everything at once", true, true, false, 116, "old", true },
-        { "everything at once, speed unreadable", true, true, true, 119, "none", true },
+        { "everything at once, speed unreadable", true, true, true, 114, "none", true },
     };
 
     // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
@@ -376,7 +376,7 @@ public sealed class WordBudgetTests
             ("spread, with no amount yet", SettingsWindow.SpreadWithoutAmount),
             ("countries old", w.ACountryReason.Text),
         ];
-        foreach (GeoIpReport? other in new GeoIpReport?[] { null, ListMissing with { Fixable = false }, new GeoIpReport(GeoIpState.Unreadable, null, false) }) { lines.Add(("countries off: " + (other?.State.ToString() ?? "unknown"), SettingsWindow.CountryReason(other))); }
+        foreach (GeoIpReport? other in new GeoIpReport?[] { ListMissing with { Fixable = false }, new GeoIpReport(GeoIpState.Unreadable, null, false) }) { lines.Add(("countries off: " + other?.State, SettingsWindow.CountryReason(other))); }   // a look that could not be made has no reason line: its button says Check again
         w.AGB.Text = "999999";   // the longest figure a day's share can be said with
         lines.Add(("spread, the largest amount", w.ASpreadNote.Text));
         foreach ((string name, string text) in lines)
@@ -466,22 +466,23 @@ public sealed class WordBudgetTests
     /// </summary>
     private static readonly Dictionary<string, (int Shown, int Behind)> QuestionBudgets = new()
     {
-        ["Remove sharing"] = (31, 19),
+        ["Remove sharing"] = (30, 13),   // that Puddle Jumper stays is on the line
         ["Remove Puddle Jumper (package)"] = (37, 29),
         ["Remove Puddle Jumper (installed apps)"] = (47, 34),   // 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (38, 27),   // what the update does to people being helped, as tested; #214: what Snowflake is
-        ["Finish updating Snowflake"] = (30, 6),
-        ["Replace Snowflake"] = (38, 42),   // as Update Snowflake, and that the version that comes back may be older
-        ["Put back Snowflake"] = (32, 12),   // the program gone, copied again from the app's folder
+        ["Update Snowflake"] = (38, 40),   // what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Finish updating Snowflake"] = (30, 19),
+        ["Replace Snowflake"] = (38, 55),   // as Update Snowflake, and that the version that comes back may be older
+        ["Put back Snowflake"] = (32, 25),   // the program gone, copied again from the app's folder
         ["Remove what is left"] = (18, 12),
+        ["Remove another account's sharing"] = (33, 21),   // set up under another Windows account: it goes for every account
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
-        ["Update the list of countries"] = (23, 28),
-        ["Add the list of countries"] = (23, 28),
-        ["Changed number of people"] = (35, 0),
+        ["Update the list of countries"] = (34, 16),   // the paused case is on the line, with who is moved
+        ["Add the list of countries"] = (34, 16),
+        ["Changed number of people"] = (38, 0),
         ["Tor bridge warning"] = (67, 0),
         ["Tor unreadable warning"] = (85, 0),
         ["Tor could not be checked warning"] = (92, 0),

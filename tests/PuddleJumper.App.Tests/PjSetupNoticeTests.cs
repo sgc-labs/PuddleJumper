@@ -18,7 +18,7 @@ public sealed class PjSetupNoticeTests
     /// <summary>The parts of the account a person acts on or must know before agreeing.</summary>
     private static readonly string[] Acted =
     [
-        "This PC's network address. The people you help can see it", "Tor Project's servers", "Google", "BlackBerry",
+        "This PC's internet address. The people you help can see it", "Tor Project's servers", "Google", "BlackBerry",
         "passes through this PC, encrypted, and goes only to the Tor Project's server", "cannot read it",
         "10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", "change all five in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
@@ -71,7 +71,7 @@ public sealed class PjSetupNoticeTests
         // the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
         SetupNoticeWindow w = new();
         TextBlock[] lines = [.. w.AParagraphs.Children.OfType<TextBlock>()];
-        Assert.Equal(["Some of your internet connection.", "This PC's network address.", "Nothing else."], SetupNotice.Shared.Select(item => item.Lead));
+        Assert.Equal(["Some of your internet connection.", "This PC's internet address.", "Nothing else."], SetupNotice.Shared.Select(item => item.Lead));
         for (int i = 0; i < SetupNotice.Shared.Count; i++)
         {
             System.Windows.Documents.Run[] runs = [.. lines[i].Inlines.OfType<System.Windows.Documents.Run>()];
@@ -113,7 +113,7 @@ public sealed class PjSetupNoticeTests
         string shown = OnShow(w);
         Assert.Contains("censored", shown, StringComparison.Ordinal);                                // who connects
         Assert.Contains("through this PC", shown, StringComparison.Ordinal);
-        Assert.Contains("can see this PC's network address", shown, StringComparison.Ordinal);       // what they see
+        Assert.Contains("can see this PC's internet address", shown, StringComparison.Ordinal);       // what they see
         Assert.Contains("Tor Project's servers", shown, StringComparison.Ordinal);                   // and who else learns it
         Assert.Contains("Google", shown, StringComparison.Ordinal);
         Assert.Contains("BlackBerry", shown, StringComparison.Ordinal);
@@ -130,7 +130,7 @@ public sealed class PjSetupNoticeTests
         Assert.Equal(0, sent["capGB"].GetInt32());                                                    // "no data limit" is what the setup really sends: no monthly cap
         Assert.DoesNotContain(sent.Keys, key => key.Contains("rate", StringComparison.OrdinalIgnoreCase) || key.Contains("speed", StringComparison.OrdinalIgnoreCase));   // and no speed limit
         // each of the lines is a short form of a sentence in the account, so none says anything the account does not
-        Assert.Contains("network address", SharingNotice.Address, StringComparison.Ordinal);
+        Assert.Contains("internet address", SharingNotice.Address, StringComparison.Ordinal);
         Assert.Contains("Puddle Jumper cannot read it.", SharingNotice.Data, StringComparison.Ordinal);
         Assert.Contains("starts sharing by itself", SetupNotice.StartsWithWindows, StringComparison.Ordinal);
         Assert.Contains("Pause sharing", SetupNotice.StartsWithWindows, StringComparison.Ordinal);

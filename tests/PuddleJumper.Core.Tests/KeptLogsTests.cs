@@ -153,6 +153,31 @@ public sealed class KeptLogsTests
     }
 
     [Fact]
+    public void AFolderClosedToThisAccountIsNoChoiceToKeepLogs()
+    {
+        // another account set up sharing: its folder hides the settings file, which is not the same as no proxy
+        using TestFolder folder = new();
+        string closedFolder = Directory.CreateDirectory(folder.Combine("closed")).FullName;
+        string conf = Path.Combine(closedFolder, "snowflake.conf");
+        File.WriteAllText(conf, "MetricsPort=2000\r\nKeepLogs=0\r\n");
+        DirectoryInfo info = new(closedFolder);
+        try
+        {
+            System.Security.AccessControl.DirectorySecurity closed = new();
+            closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);   // its owner may still open it again
+            info.SetAccessControl(closed);
+            Assert.False(SnowflakeLogChoice.Keeping(conf));
+            Assert.False(SnowflakeLogChoice.TurnedOff(conf));
+        }
+        finally
+        {
+            System.Security.AccessControl.DirectorySecurity open = new();
+            open.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+            info.SetAccessControl(open);
+        }
+    }
+
+    [Fact]
     public void RemovalLogsOnlyWhenTheFileSaysKeepLogs()
     {
         using TestFolder folder = new();

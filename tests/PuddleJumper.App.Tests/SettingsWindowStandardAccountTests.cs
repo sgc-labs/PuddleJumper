@@ -37,7 +37,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(PuddleJumper.App.SettingsWindow.StandardText + Environment.NewLine + PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator, w.AStandardNote.Text);
         Assert.True(w.AStandardNote.IsVisible);
         Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
-        Assert.Same(w.FindResource("Brand.TextDisabled"), w.ADayLabel.Foreground);
+        Assert.All(new[] { w.ADayLabel, w.APeopleUnit, w.AGBUnit, w.ASpeedUnit }, t => Assert.Same(w.FindResource("Brand.TextDisabled"), t.Foreground));
         Assert.True(w.ASignIn.IsEnabled);
         Assert.True(w.ACheckReleases.IsEnabled);
         // the only buttons left are the two that close the window: none that the helper would refuse
@@ -64,6 +64,25 @@ public sealed partial class SettingsWindowTests
             Assert.Equal(on, w.ADay.IsEnabled);
             Assert.Same(w.FindResource(on ? "Brand.Text" : "Brand.TextDisabled"), w.ADayLabel.Foreground);
         }
+        w.ALimitMonth.IsChecked = false;
+        w.Close();
+    });
+
+    [Fact]
+    public void EachUnitIsGreyedOnlyWhileItsBoxIs() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        SettingsWindow w = Make(new Probe());
+        Looks.ShowOutOfSight(w);
+        foreach (bool on in OffThenOn)
+        {
+            w.ALimitPeople.IsChecked = on;
+            w.ALimitMonth.IsChecked = on;
+            w.UpdateLayout();
+            Assert.Same(w.FindResource(on ? "Brand.TextSecondary" : "Brand.TextDisabled"), w.APeopleUnit.Foreground);
+            Assert.Same(w.FindResource(on ? "Brand.TextSecondary" : "Brand.TextDisabled"), w.AGBUnit.Foreground);
+        }
+        w.ALimitPeople.IsChecked = false;
         w.ALimitMonth.IsChecked = false;
         w.Close();
     });

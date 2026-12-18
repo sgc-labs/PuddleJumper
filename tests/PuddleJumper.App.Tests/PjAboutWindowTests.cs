@@ -26,7 +26,7 @@ public sealed class PjAboutWindowTests
         Assert.DoesNotContain("+", w.AVersion.Text, StringComparison.Ordinal);
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("GNU General Public License, version 3 or later", w.ALegal.Text, StringComparison.Ordinal);
-        Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("internet address", w.AShare.Text, StringComparison.Ordinal);
         // #32, item 12: the Tor Project's servers and the two address-finding servers learn the address too, and the data goes to one server
         Assert.Equal(PuddleJumper.App.SharingNotice.Both, w.AShare.Text);
         Assert.Contains("the Tor Project's servers Puddle Jumper talks to", w.AShare.Text, StringComparison.Ordinal);
@@ -403,7 +403,7 @@ public sealed class PjAboutWindowTests
         Assert.True(print.Children.IndexOf(w.AShare) < print.Children.IndexOf(w.ASnowflake) && print.Children.IndexOf(w.ASnowflake) < print.Children.IndexOf(w.ANotAffiliated));
         Assert.Contains("ABSOLUTELY NO WARRANTY", w.ALegal.Text, StringComparison.Ordinal);
         Assert.Contains("redistribute it", w.ALegal.Text, StringComparison.Ordinal);
-        Assert.Contains("network address", w.AShare.Text, StringComparison.Ordinal);
+        Assert.Contains("internet address", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("goes only to the Tor Project's server", w.AShare.Text, StringComparison.Ordinal);
         Assert.Contains("not affiliated with the Tor Project", w.ANotAffiliated.Text, StringComparison.Ordinal);
         w.Close();

@@ -36,9 +36,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// <summary>
     /// Learn more for a pause at the data limit. The host reports the same state when the month's limit is used and when, with
     /// "Spread it across the month" on, only the day's share is, so the app cannot tell which (<c>docs\proxy-host-facts.md</c>).
-    /// The text says both: it restarts at midnight for a day's share, and when a new period starts for the month's limit.
+    /// The text says both: it restarts at midnight for a day's share, and when the next month starts for the month's limit.
     /// </summary>
-    internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when a new period starts.";
+    internal const string PausedByCapMore = "It continues by itself: at midnight if the limit is spread across the month, or when the next month starts.";
 
     /// <summary>
     /// Learn more for a pause on a metered connection: what Windows means by metered, in Windows' own word, and where the choice is
@@ -69,7 +69,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     /// filtering name server on the network (a web filter) gives this state with the internet working (seen in a VM), as does a firewall that blocks the sharing program. An internet provider
     /// can block or filter those servers too, so it is named. With the time it tries again, the warning's Learn more is at its word budget: another word is a change to that budget.
     /// </summary>
-    internal const string CheckConnection = "If this lasts an hour, your network, internet provider or security software may be blocking it.";
+    internal const string CheckConnection = "If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.";
 
     /// <summary>
     /// Learn more for a pause. A pause stops the proxy's run, so anyone using it moves to another volunteer. It lasts until Continue;
@@ -162,7 +162,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = LeftBehindMore + " Remove what is left, then press Set up.",
     };
 
-    private const string LeftBehindMore = "Part of sharing is still on this PC, but its program is gone. A set-up or a removal may have stopped part way.";
+    private const string LeftBehindMore = "Part of sharing is still on this PC, but its program is gone. Setting up or removing sharing may have stopped part way.";
 
     /// <summary>Whether this is <see cref="LeftBehind"/>, for any account.</summary>
     public bool IsLeftBehind => Headline == LeftBehind.Headline && Level == LeftBehind.Level;
@@ -277,13 +277,13 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             {
                 More = "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.",
             },
-            _ => new(SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
+            _ => new(SummaryLevel.Problem, "Needs an update", "Sharing may have stopped. Update Puddle Jumper.") { More = "This version does not know what Puddle Jumper reported." },
         };
     }
 
     /// <summary>One of the two figures in the main window: a label, the count, and the data sent and received.</summary>
     /// <param name="Label">What the number counts and the time it covers: "Connections today", "Connections since 1 Dec" (the later of the period's start and when the proxy's totals were first made),
-    /// or "Connections this period" when there is no date. It always carries the unit and time, because at a large text size the line under it can scroll out of view,
+    /// or "Connections this month" when there is no date. It always carries the unit and time, because at a large text size the line under it can scroll out of view,
     /// and the number must read as a count over that time, not as people connected now. It says connections, not people: one person can make several.</param>
     /// <param name="Number">Connections that ended in that time, plus those open now.</param>
     /// <param name="Detail">Data this PC sent and received, such as "350 KB data used".</param>
@@ -305,7 +305,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     {
         ArgumentNullException.ThrowIfNull(reading);
         DateTimeOffset now = DateTimeOffset.Now;
-        string since = "this period";
+        string since = "this month";
         if (reading.PeriodStart is { } start && start <= now.AddDays(1))   // a period start in the future is a clock that was ahead: not shown
         {
             // A totals time later than now means the clock was ahead then. Never use it: it would say counting began after it did.
@@ -319,7 +319,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
-    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 1 Dec" or "this period".</param>
+    /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 1 Dec" or "this month".</param>
     private static Figure Figure1(string when, long connections, long kb)
     {
         int n = (int)Math.Min(connections, int.MaxValue);
@@ -347,7 +347,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
             string helping = "Helping " + Formats.FormatCount((int)Math.Min(r.ClientsNow, int.MaxValue), "person", "people");
             return problem
                 ? new(SummaryLevel.Warning, helping, NoNewPeople) { More = ServerDidNotAnswer + again + limit }   // people are connected, so this PC is online: no advice to check it
-                : new(SummaryLevel.Good, helping, limited ? LimitLine : string.Empty) { More = Network(r.Reach) + WorkingMore };
+                : new(SummaryLevel.Good, helping, limited ? LimitLine : HelpingLine) { More = Network(r.Reach) + WorkingMore };   // always a line, so the cards below stay where the other states put them
         }
         if (problem) { return new(SummaryLevel.Warning, "Sharing, with a warning", NoNewPeople) { More = ServerDidNotAnswer + again + " " + CheckConnection + limit }; }
         // The servers answer but nobody sent here could connect. Not "Ready to share", which would claim this PC can help.
@@ -367,6 +367,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
 
     /// <summary>The one line a stricter network gets (at most eight words): what is limited, in plain words, with nothing to fix.</summary>
     internal const string LimitLine = "Your network limits who you can help.";
+
+    /// <summary>The line under "Helping N people" on a network that limits nothing.</summary>
+    public const string HelpingLine = "Sharing is working.";
 
     /// <summary>
     /// The network test result in plain words. A moderate or strict result means the router is stricter about outside connections, so the Tor Project

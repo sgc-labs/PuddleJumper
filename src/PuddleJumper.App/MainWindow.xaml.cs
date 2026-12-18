@@ -209,10 +209,10 @@ public partial class MainWindow : Window
             ControlAction.SwitchOn => "Switch sharing on",
             ControlAction.SaveRecord => SupportReportFile.ButtonLabel,
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
-            ControlAction.PutBack => "Put back Snowflake",
+            ControlAction.PutBack => AsksFirst("Put back Snowflake"),
             ControlAction.OpenSecurity => OpenSecurityLabel,
-            ControlAction.RemoveLeftover => RemoveLeftoverLabel,
-            ControlAction.RemoveSharing => RemoveSharingLabel,
+            ControlAction.RemoveLeftover => AsksFirst(RemoveLeftoverLabel),
+            ControlAction.RemoveSharing => AsksFirst(RemoveSharingLabel),
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -233,8 +233,8 @@ public partial class MainWindow : Window
         {
             ControlAction.Start => "Turns sharing on.",
             ControlAction.Continue => PauseNotes.ContinueHelp,
-            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks your permission first.",
-            ControlAction.SwitchOn => "Switches sharing on again. Windows asks your permission first.",
+            ControlAction.SetUp => "Shows what Puddle Jumper shares and with whom, then puts it on this PC. Windows asks for your permission first.",
+            ControlAction.SwitchOn => "Switches sharing on again. Windows asks for your permission first.",
             ControlAction.SaveRecord => SupportReportFile.WhatItIs,
             ControlAction.GetUpdate => DownloadPageHelp,
             ControlAction.PutBack => PutBackHelp,
@@ -1184,10 +1184,10 @@ public partial class MainWindow : Window
     internal const string SharingRepairLine = "Sharing cannot start.";   // short enough for the card to fit whole at the window's smallest with the biggest text; Settings says the whole sentence
 
     /// <summary>What the Update Snowflake button does while a newer sharing program is ready (a screen reader's help text).</summary>
-    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission.";
+    internal const string SharingUpdateHelp = "Replaces Snowflake with the newer version. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks for your permission.";
 
     /// <summary>What it does while an update was cut short: it finishes that update, and sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks your permission.";
+    internal const string SharingRepairHelp = "Finishes the cut-short update of Snowflake. Asks first, and Windows asks for your permission.";
 
     /// <summary>What the hero's line says once an update finished and a second look found the program in use is the new one.</summary>
     internal const string SharingUpToDate = "Sharing is up to date.";
@@ -1202,13 +1202,13 @@ public partial class MainWindow : Window
     internal const string RemoveLeftoverLabel = "Remove what is left";
 
     /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so it can be set up again. Asks first, and Windows asks your permission.";
+    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so it can be set up again. Asks first, and Windows asks for your permission.";
 
     /// <summary>The main window's button when another Windows account set up sharing.</summary>
     internal const string RemoveSharingLabel = "Remove sharing";
 
     /// <summary>That button's help text for a screen reader.</summary>
-    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can set it up here. Asks first, and Windows asks your permission.";
+    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can set it up here. Asks first, and Windows asks for your permission.";
 
     /// <summary>Asks the given question before a removal, true for yes; a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> ConfirmRemoval { get; set; } = null!;
@@ -1240,6 +1240,7 @@ public partial class MainWindow : Window
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
             if (outcome.Result.Done) { _status.NoteNotInstalled(); }   // removed: nothing is set up now
+            _probedAt = DateTimeOffset.MinValue;   // a removal cut short may have changed what is there: ask Windows at once
             await AskAsync(waitIfBusy: true);
         }
         catch (OperationCanceledException)
@@ -1262,13 +1263,16 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
-    internal const string PutBackHelp = "Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks your permission.";
+    internal const string PutBackHelp = "Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks for your permission.";
 
     /// <summary>The line when Snowflake is a version no release of the app came with (a newer one, or a changed file). It is not called older.</summary>
     internal const string SharingDifferentLine = "Snowflake is a different version.";
 
     /// <summary>The button's help then: it puts back the one that comes with this app.</summary>
-    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks your permission.";
+    internal const string SharingDifferentHelp = "Puts back the version of Snowflake that comes with Puddle Jumper. Anyone being helped moves to another volunteer after a short pause. Asks first, and Windows asks for your permission.";
+
+    /// <summary>A button's words when pressing it asks a question first: with the ellipsis the design gives such a button. Its name for a screen reader stays without.</summary>
+    internal static string AsksFirst(string words) => words + ProgressLine.Ellipsis;
 
     /// <summary>The button's words: "Replace Snowflake" for a different version (it may be newer, so it is not an update), "Update Snowflake" otherwise.</summary>
     internal static string SharingButton(SharingProgramState state) => state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake";
@@ -1355,7 +1359,8 @@ public partial class MainWindow : Window
         if (offer)
         {
             AUpdateNow.Visibility = _status.AccountCanApprove ? Visibility.Visible : Visibility.Collapsed;   // a standard account is told, and given no button
-            AUpdateNow.Content = SharingButton(state);
+            AUpdateNow.Content = AsksFirst(SharingButton(state));
+            AutomationProperties.SetName(AUpdateNow, SharingButton(state));
             AutomationProperties.SetHelpText(AUpdateNow, SharingHelp(state));
             // Said when it appears or its words change; a look that finds what is already on show (each time the window comes back on screen) says nothing again.
             LiveRegion.Say(AUpdateText, _status.AccountCanApprove ? SharingLine(state) : SharingStandardLine(state), always: appears);

@@ -36,8 +36,8 @@ internal static class ConfirmWords
     /// <summary>Remove sharing but keep the app (Settings, Remove sharing but keep the app).</summary>
     internal static ConfirmCopy RemoveSharing { get; } = new(
         "Remove sharing from this PC?",
-        "Anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
-        "Puddle Jumper stays on this PC. You can set it up again later. Windows asks for your permission next.",
+        "Puddle Jumper stays. Anyone using sharing moves to another volunteer, and sharing's program, settings, logs and totals are deleted.",
+        "You can set it up again later. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
         Removes: true);
@@ -54,7 +54,7 @@ internal static class ConfirmWords
     /// <summary>Remove sharing that another Windows account set up, from the main window. The line says that it goes for every account.</summary>
     internal static ConfirmCopy RemoveOthersSharing { get; } = new(
         "Remove sharing from this PC?",
-        "Another Windows account set it up. It is removed for every account: anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
+        "It is removed for every account: anyone using it moves to another volunteer, and its program, settings, logs and totals are deleted.",
         "Puddle Jumper stays on this PC. Then you can set up sharing in this account. Windows asks for your permission next.",
         "Remove sharing",
         "Keep it",
@@ -98,7 +98,7 @@ internal static class ConfirmWords
     /// Said by each question that leads to the helper's update, which closes sharing's folders to every account but this one, administrators, SYSTEM and the service
     /// (<see cref="SnowflakeLayoutRights"/>). A PC set up by 0.9.0 let every account read them until then.
     /// </summary>
-    internal const string OnlyThisAccount = "Afterwards, only this Windows account can see how sharing is going.";
+    internal const string OnlyThisAccount = "Afterwards, only this Windows account and administrators can see how sharing is going.";
 
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
@@ -171,8 +171,8 @@ internal static class ConfirmWords
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
         return new(
             action + "?",
-            "Sharing stops for a moment, and anyone being helped moves to another volunteer.",
-            "It adds or updates the list of countries used for counts. If paused, sharing runs up to 30 seconds, then pauses again. Windows asks for your permission first.",
+            "Sharing stops for a moment, and anyone being helped moves to another volunteer. If paused, sharing runs up to 30 seconds, then pauses again.",
+            "It gets the latest list of countries used for counts. Windows asks for your permission next.",
             add ? "Add" : "Update",
             "Not now");
     }
@@ -182,7 +182,7 @@ internal static class ConfirmWords
     /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
     /// <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
-    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Save the change?", warning, string.Empty, "Save the change", no);
+    internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Lower how many people at once?", warning, string.Empty, "Save the change", no);
 
     /// <summary>Confirm setting up while Tor is on this PC. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.</summary>
     internal static ConfirmCopy TorOnThisPc(string warning)

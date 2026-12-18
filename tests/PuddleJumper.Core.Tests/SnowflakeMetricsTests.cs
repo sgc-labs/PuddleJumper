@@ -185,7 +185,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     public void RunningWithPeopleSaysHowMany()
     {
         SnowflakeSummary s = Summary("running");
-        Assert.Equal((SummaryLevel.Good, "Helping 3 people", string.Empty), (s.Level, s.Headline, s.Line));
+        Assert.Equal((SummaryLevel.Good, "Helping 3 people", SnowflakeSummary.HelpingLine), (s.Level, s.Headline, s.Line));
         Assert.Equal("Helping 1 person", Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 1").Headline);
     }
 
@@ -389,7 +389,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
         // a filtering name server gives this state with the internet working: what may be blocking the servers is named too
-        Assert.EndsWith("If this lasts an hour, your network, internet provider or security software may be blocking it.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("If this lasts an hour, your network, your internet provider, a firewall or an antivirus may be blocking it.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -397,7 +397,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 0", "sgc_snowflake_bridge_ok 1", "sgc_snowflake_bridge_ok 0");
         Assert.Contains("This usually clears by itself.", s.More, StringComparison.Ordinal);
-        Assert.EndsWith("your network, internet provider or security software may be blocking it.", s.More, StringComparison.Ordinal);
+        Assert.EndsWith("your network, your internet provider, a firewall or an antivirus may be blocking it.", s.More, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -541,8 +541,8 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
         Assert.Equal(new SnowflakeSummary.Figure(since, "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
-        Assert.Equal("Connections this period", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
-        Assert.Equal("Connections this period", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
+        Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
+        Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
     }
 
@@ -559,7 +559,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Null(SnowflakeMetrics.Parse(Page).TotalsSince);
         DateTimeOffset start = DateTimeOffset.Now.AddDays(-10);
         Assert.Equal(Day(start), SinceLabel(start, null));
-        Assert.Equal("Connections this period", SinceLabel(null, null));
+        Assert.Equal("Connections this month", SinceLabel(null, null));
     }
 
     [Fact]
@@ -588,7 +588,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(30)));
         Assert.Equal(Day(start), SinceLabel(start, DateTimeOffset.Now.AddDays(1).AddMinutes(-1)));
         // with no period start there is no date to give
-        Assert.Equal("Connections this period", SinceLabel(null, made));
+        Assert.Equal("Connections this month", SinceLabel(null, made));
     }
 
     [Fact]
@@ -652,13 +652,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
-    public void ADataLimitPauseNamesBothMidnightAndANewPeriod()
+    public void ADataLimitPauseNamesBothMidnightAndANewMonth()
     {
         // the host reports paused_cap for the month's limit and for a day's share of it ("Spread it across the month"), so the sentence is true of both
         SnowflakeSummary s = Summary("paused_cap");
         Assert.Equal("The data limit is used up.", s.Line);
         Assert.Contains("at midnight", s.More, StringComparison.Ordinal);
-        Assert.Contains("new period", s.More, StringComparison.Ordinal);
+        Assert.Contains("next month", s.More, StringComparison.Ordinal);
     }
 
     // ---- pause on a metered connection

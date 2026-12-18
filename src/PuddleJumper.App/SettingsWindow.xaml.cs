@@ -145,7 +145,7 @@ public partial class SettingsWindow : Window
         ARemove.Click += async (_, _) => await RemoveAsync();
         ARemoveAll.Click += async (_, _) => await RemoveAllAsync();
         UninstallPlan = AppUninstall.PlanForThisCopy();   // only the installed copy has an app to remove
-        ACountryButton.Click += async (_, _) => await UpdateCountriesAsync();
+        ACountryButton.Click += async (_, _) => await (_report is null ? LoadCountriesAsync() : UpdateCountriesAsync());   // after a failed look the button looks again
         // Said as the window opens, not only when something is pressed. Each look is away from the window's thread and they do not wait for one another.
         Loaded += async (_, _) => await Task.WhenAll(CheckProgramAsync(), LoadCountriesAsync(), CheckSharingAsync());
         System.ComponentModel.PropertyChangedEventHandler look = (_, e) => { if (Contrast.IsHighContrastSetting(e)) { _ = Dispatcher.InvokeAsync(() => BrandWindow.ColourTitleBar(this, hideTitle: false)); } };
@@ -408,6 +408,9 @@ public partial class SettingsWindow : Window
             ADeleteLogsNote.Visibility = Visibility.Collapsed;   // there is no button for it to explain
         }
         ADayLabel.SetResourceReference(TextBlock.ForegroundProperty, ADay.IsEnabled ? "Brand.Text" : "Brand.TextDisabled");   // the box's own words are greyed with it, as a switch's are
+        APeopleUnit.SetResourceReference(TextBlock.ForegroundProperty, APeople.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");   // and so is each box's unit
+        AGBUnit.SetResourceReference(TextBlock.ForegroundProperty, AGB.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
+        ASpeedUnit.SetResourceReference(TextBlock.ForegroundProperty, ASpeed.IsEnabled ? "Brand.TextSecondary" : "Brand.TextDisabled");
     }
 
     /// <summary>Opens or closes the note behind an "i"; an opened note is announced to a screen reader, which is not looking where it appears.</summary>
@@ -753,7 +756,8 @@ public partial class SettingsWindow : Window
             };
             if (_standard) { text = MainWindow.SharingStandardLine(state); }
             AUpdateNow.Visibility = _standard ? Visibility.Collapsed : Visibility.Visible;
-            AUpdateNow.Content = MainWindow.SharingButton(state);
+            AUpdateNow.Content = MainWindow.AsksFirst(MainWindow.SharingButton(state));
+            AutomationProperties.SetName(AUpdateNow, MainWindow.SharingButton(state));
             // The first check is read with the window, not announced over it; later changes are announced.
             if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
             else { AUpdateText.Text = text; }
@@ -991,14 +995,19 @@ public partial class SettingsWindow : Window
         if (report is null)
         {
             SayCountryState(CountriesNotChecked);
-            ACountryText.Text = CountriesNotCheckedNote;   // what the list is for: what to do is on show already, under the row (CountryReason)
-            ACountryButton.Visibility = Visibility.Collapsed;
+            ACountryText.Text = CountriesNotCheckedNote;   // what the list is for: what to do is the button under the row
+            ACountryButton.Content = CheckAgain;
+            AutomationProperties.SetName(ACountryButton, CheckAgain);
+            AutomationProperties.SetHelpText(ACountryButton, CheckAgainHelp);
+            ACountryButton.Visibility = Visibility.Visible;   // it only reads, so an account that cannot change sharing has it too
         }
         else
         {
             SayCountryState(report.Headline);
             ACountryText.Text = report.Sentence;
-            ACountryButton.Content = report.ButtonText;
+            ACountryButton.Content = MainWindow.AsksFirst(report.ButtonText);
+            AutomationProperties.SetName(ACountryButton, report.ButtonText);
+            AutomationProperties.SetHelpText(ACountryButton, CountryButtonHelp);
             ACountryButton.Visibility = report.Fixable && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;
         }
         ACountryHelp.Visibility = report is { Fixable: true } && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
@@ -1021,7 +1030,6 @@ public partial class SettingsWindow : Window
     /// </summary>
     internal static string CountryReason(GeoIpReport? report) => report switch
     {
-        null => "Close and reopen Settings to try again.",
         { State: GeoIpState.NotThere, Fixable: false } => "There is no list of countries on this PC.",   // the cause: the row above already says it is not counting
         { State: GeoIpState.Unreadable } => "The list of countries could not be read.",
         { State: GeoIpState.Old } => "The list of countries may be out of date.",
@@ -1038,7 +1046,16 @@ public partial class SettingsWindow : Window
     /// <summary>The row while it looks at the lists.</summary>
     internal const string CheckingCountries = "Checking the list of countries…";
 
-    /// <summary>The row when it could not look at them (the reason under it says what to do).</summary>
+    /// <summary>The button that looks at the lists again after a look failed.</summary>
+    internal const string CheckAgain = "Check again";
+
+    /// <summary>What that button does, for a screen reader.</summary>
+    internal const string CheckAgainHelp = "Checks the list of countries again.";
+
+    /// <summary>What the button that adds or updates the list does, for a screen reader.</summary>
+    internal const string CountryButtonHelp = "Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission.";
+
+    /// <summary>The row when it could not look at them (the button under it looks again).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
 
     /// <summary>The note behind the "i" when the check failed: what the list is for. The line under the row says what to do.</summary>

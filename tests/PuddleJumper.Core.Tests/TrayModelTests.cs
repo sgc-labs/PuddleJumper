@@ -44,8 +44,10 @@ public sealed class TrayModelTests
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
         TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], standard.Menu.Select(i => i.Command).ToArray());
-        TrayModel another = TrayModel.Of(SnowflakeSummary.SetUpByAnother, ControlAction.None);   // sharing another account set up
+        TrayModel another = TrayModel.Of(SnowflakeSummary.SetUpByAnother, ControlAction.RemoveSharing);   // sharing another account set up: removal is only in the window
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], another.Menu.Select(i => i.Command).ToArray());
+        TrayModel anotherStandard = TrayModel.Of(SnowflakeSummary.SetUpByAnotherStandard, ControlAction.None);
+        Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], anotherStandard.Menu.Select(i => i.Command).ToArray());
         foreach (ControlAction action in new[] { ControlAction.None, ControlAction.Start, ControlAction.Pause, ControlAction.Continue })
         {
             TrayMenuItem settings = Assert.Single(TrayModel.Of(Running, action).Menu, i => i.Command == TrayCommand.Settings);

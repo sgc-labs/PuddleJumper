@@ -12,7 +12,7 @@ internal static class SharingNotice
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
     internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
-    internal const string Address = "People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
+    internal const string Address = "People you help can see this PC's internet address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
     internal const string Data = "What the people send passes through this PC, encrypted, and goes only to the Tor Project's server. It is other people's data, and Puddle Jumper cannot read it. Sites they visit do not see your address.";
@@ -56,7 +56,7 @@ internal static class SafetyAnswers
         new("Do I use Tor myself?", "No. Other people reach the Tor network through this PC. Your own browsing does not go through Tor."),
         new("Can I see what they send?", "No. It is encrypted, and neither you nor Puddle Jumper can read it."),
         new("How much data does it use?", "As much as the people you help need, unless you set a limit. In Settings you can limit data each month, people at once and, except on Windows Home, speed."),
-        new("Who can see my network address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
+        new("Who can see my internet address?", "The people you help, the Tor Project's servers, servers run by Google and BlackBerry, and GitHub when Puddle Jumper checks for new versions. Your internet provider sees these connections, but not what passes through."),
         new("Which networks can I share on?", "Only your own connection, if your internet provider's terms allow it. Not a work, school or public network. Pause sharing while a VPN is connected, as the Tor Project asks."),
         Legal,
         new("What if I take this PC to work, school or abroad?", "Pausing does not last past a restart: sharing starts again wherever this PC is. Before using it on a work or school network, or in a country that blocks Tor, open Settings and press Remove sharing but keep the app."),
@@ -137,7 +137,7 @@ internal static class SetupNotice
     internal const string LineWho = "People whose internet is censored will connect through this PC. " + SharingNotice.NoFiles;
 
     /// <summary>Second line: who sees the address, and that nobody here reads the data. The full facts are under <see cref="ExactlyHeader"/>.</summary>
-    internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
+    internal const string LineSees = "They can see this PC's internet address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
     /// Third line: no data or speed limit until the person sets one in Settings (setup sends none, <see cref="MainWindow.SetupArguments"/>).
@@ -245,7 +245,7 @@ internal static class SetupNotice
     internal static IReadOnlyList<SharedItem> Shared { get; } =
     [
         new("Some of your internet connection.", "What the people you help send passes through this PC, encrypted, and goes only to the Tor Project's server. It is their data, and Puddle Jumper cannot read it. Sites they visit do not see your address."),
-        new("This PC's network address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
+        new("This PC's internet address.", "The people you help can see it. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find the address."),
         new("Nothing else.", "None of your files, and nothing about you or what you do on this PC."),
     ];
 

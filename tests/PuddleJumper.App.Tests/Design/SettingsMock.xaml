@@ -38,7 +38,7 @@
                             <d:InfoGlyphButton x:Name="APeopleInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About limiting people at once" />
                         </StackPanel>
                     </shell:EdgeRow>
-                    <TextBlock Text="The most people who can use it at the same time. A higher limit waits until nobody is connected; sharing then stops for at least 3 minutes. A lower one moves anyone using it now to another volunteer." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="The most people who can use it at the same time. A change stops sharing for at least 3 minutes: a lower limit at once, moving anyone using it now to another volunteer, and a higher one once nobody is connected." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=APeopleInfo, Converter={StaticResource AShow}}" />
                     <Separator Style="{StaticResource Brand.Style.Divider}" />
 
@@ -128,7 +128,7 @@
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />
                 </shell:EdgeRow>
-                    <TextBlock Text="Adds or updates the list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Windows asks for your permission first." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
+                    <TextBlock Text="Gets the latest list of countries. Sharing stops for a moment, and anyone being helped moves to another volunteer. Asks first, and Windows asks for your permission." Style="{StaticResource Brand.Style.Text.Secondary}" Margin="76,-4,20,12"
                                Visibility="{Binding IsChecked, ElementName=ACountryInfo, Converter={StaticResource AShow}}" />
                 </StackPanel>
             </ContentControl>
@@ -136,9 +136,9 @@
             <TextBlock Text="Remove" Style="{StaticResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
             <WrapPanel>
                 <Button x:Name="ARemove" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing from this PC. Windows asks your permission first." />
+                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing from this PC. Windows asks for your permission first." />
                 <Button x:Name="ARemoveAll" Style="{StaticResource Brand.Style.Button.QuietDanger}" Content="Remove Puddle Jumper…"
-                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing and Puddle Jumper from this PC. Windows asks your permission for each." />
+                        AutomationProperties.HelpText="Asks you to confirm, then removes sharing and Puddle Jumper from this PC. Windows asks for your permission for each." />
             </WrapPanel>
         </StackPanel>
 
@@ -147,7 +147,7 @@
                 <Button x:Name="AClose" Style="{StaticResource Brand.Style.Button.Secondary}" Content="Close" IsCancel="True" Margin="0,0,10,0"
                         AutomationProperties.HelpText="Closes this window without saving." />
                 <Button x:Name="ASave" Style="{StaticResource Brand.Style.Button.Primary}" Content="Save" IsDefault="True"
-                        AutomationProperties.HelpText="Saves your changes. If sharing is changed, Windows asks your permission first." />
+                        AutomationProperties.HelpText="Saves your changes. If sharing is changed, Windows asks for your permission first." />
             </WrapPanel>
         </Border>
     </StackPanel>
