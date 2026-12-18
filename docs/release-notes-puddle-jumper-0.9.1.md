@@ -31,7 +31,7 @@ This is new in 0.9.1, so please read it.
 
 Puddle Jumper asks GitHub for its list of releases a while after it starts, then about once a day while it runs, and when you press **Check for a newer version** in About. The request carries no account, no cookie and nothing that identifies you or your PC. GitHub sees your internet address, as any website does.
 
-**Check for new versions** in Settings turns the daily check off. It is on unless you turn it off, also when you update from 0.9.0. A first install has it under **Options** too. The button in About still asks when you press it.
+**Check for new versions** in Settings turns the automatic checks off. It is on unless you turn it off, also when you update from 0.9.0. A first install has it under **Options** too. The button in About still asks when you press it.
 
 Apart from that, its window and tray contact only the sharing on your own PC, and open a web page only when you press a button for one. On your PC, it now also keeps the totals of up to 24 months that have ended, and where you left its windows.
 
