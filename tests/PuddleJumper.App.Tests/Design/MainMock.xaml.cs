@@ -126,7 +126,7 @@ public partial class MainMock : UserControl
         AToday.Header = "Connections today";
         AToday.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "8" : "5";
         AToday.Detail = state == MainMockState.Ready ? "0 KB data used" : "350 KB data used";
-        ASince.Header = "Connections since 1 Dec";
+        ASince.Header = "Connections since 1" + (char)0xA0 + "Dec";   // the day and month kept on one line, as the real window does
         ASince.Content = state == MainMockState.Ready ? "0" : state == MainMockState.Helping ? "44" : "41";
         ASince.Detail = state == MainMockState.Ready ? "0 KB data used" : "4.6 MB data used";
         AUpdated.Text = state.HasNoSharingHere ? string.Empty : "Checked 10:42 AM";   // when it was last looked at, in every state once it is set up (figures or not)

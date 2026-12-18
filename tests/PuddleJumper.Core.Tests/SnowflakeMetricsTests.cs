@@ -539,7 +539,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
         // 5 and 41 ended, and 3 people are connected now: each figure counts both
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
-        Assert.Equal(new SnowflakeSummary.Figure(since, "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
+        Assert.Equal(new SnowflakeSummary.Figure("Connections " + SnowflakeSummary.Together(since["Connections ".Length..]), "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
         Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = null })[1].Label);
         Assert.Equal("Connections this month", SnowflakeSummary.Figures(r with { PeriodStart = DateTimeOffset.Now.AddDays(30) })[1].Label);   // a clock that was ahead
@@ -550,7 +550,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     private static string SinceLabel(DateTimeOffset? periodStart, DateTimeOffset? totalsSince) =>
         SnowflakeSummary.Figures(new SnowflakeReading { State = ProxyState.Running, PeriodStart = periodStart, TotalsSince = totalsSince })[1].Label;
 
-    private static string Day(DateTimeOffset t) => "Connections since " + t.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
+    private static string Day(DateTimeOffset t) => "Connections " + SnowflakeSummary.Together("since " + t.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture));
 
     [Fact]
     public void WithoutATotalsTimeThePeriodStartIsGiven()
@@ -612,14 +612,24 @@ public sealed class SnowflakeMetricsTests : IDisposable
     }
 
     [Fact]
+    public void OnlyTheCardsDateIsKeptOnOneLine()
+    {
+        string nb = ((char)0xA0).ToString();
+        Assert.Equal("since 5" + nb + "Dec", SnowflakeSummary.Together("since 5 Dec"));
+        Assert.Equal("since 5" + nb + "dic." + nb + "2026", SnowflakeSummary.Together("since 5 dic. 2026"));
+        Assert.Equal("today", SnowflakeSummary.Together("today"));
+        Assert.Equal("this month", SnowflakeSummary.Together("this month"));
+    }
+
+    [Fact]
     public void TheSecondFiguresDateIsWrittenAsBefore()
     {
         // the label's form does not change: "Since", a space, the day without a leading zero and the short month, as Windows writes them
         DateTimeOffset start = new(2026, 12, 1, 0, 0, 0, TimeSpan.Zero);
         DateTimeOffset made = new(2026, 12, 5, 9, 30, 0, TimeSpan.Zero);
         string want = "Connections since " + made.ToLocalTime().ToString("d MMM", CultureInfo.CurrentCulture);
-        Assert.Equal(want, SinceLabel(start, made));
-        Assert.Matches(@"^Connections since [1-9][0-9]? [A-Z][a-z]{2}$", SinceLabel(start, made));   // en-AU: "Connections since 5 Dec"
+        Assert.Equal("Connections " + SnowflakeSummary.Together(want["Connections ".Length..]), SinceLabel(start, made));
+        Assert.Matches("^Connections since [1-9][0-9]?" + (char)0xA0 + "[A-Z][a-z]{2}$", SinceLabel(start, made));   // en-AU: "Connections since 5 Dec", the date kept on one line
         Assert.StartsWith("1 connection " + want["Connections ".Length..] + ", ", SnowflakeSummary.Figures(new SnowflakeReading { PeriodStart = start, TotalsSince = made, PeriodConnections = 1 })[1].Spoken, StringComparison.Ordinal);
     }
 

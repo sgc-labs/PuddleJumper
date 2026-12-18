@@ -317,6 +317,9 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         return [Figure1("today", Plus(reading.DayConnections, open), reading.DayKB), Figure1(since, Plus(reading.PeriodConnections, open), reading.PeriodKB)];
     }
 
+    /// <summary>The card's words with the date's day and month kept on one line: at large text a card no longer splits "1 Dec" in two. What is spoken keeps plain spaces.</summary>
+    internal static string Together(string when) => when.StartsWith("since ", StringComparison.Ordinal) ? "since " + when[6..].Replace(' ', (char)0xA0) : when;
+
     private static long Plus(long ended, long open) => ended > long.MaxValue - open ? long.MaxValue : ended + open;
 
     /// <param name="when">The time the figure covers, as it follows "Connections": "today", "since 1 Dec" or "this month".</param>
@@ -325,7 +328,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         int n = (int)Math.Min(connections, int.MaxValue);
         string data = Formats.FormatTotal(kb * 1000.0);
         string number = n < 0 ? "?" : n.ToString("N0", CultureInfo.CurrentCulture);
-        return new Figure("Connections " + when, number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} data used");
+        return new Figure("Connections " + Together(when), number, data + " data used", $"{Formats.FormatCount(n, "connection", "connections")} {when}, {data} data used");
     }
 
     private static SnowflakeSummary Running(SnowflakeReading r, DateTimeOffset now)
