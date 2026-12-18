@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Which EditionID names Windows Home, where a speed limit is kept but never applied (issue #93).</summary>
+/// <summary>Which EditionID names Windows Home, where a speed limit is kept but never applied.</summary>
 public sealed class WindowsEditionTests
 {
     [Theory]

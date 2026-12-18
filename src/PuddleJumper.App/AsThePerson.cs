@@ -6,17 +6,17 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Opens a web page, a Settings page or a file as the person signed in, never with administrator rights: the app's link buttons, through the family's one
-/// starter (sgc-shared's <c>UnelevatedShell.Open</c>). The app runs without them, but a copy that could not start again without them carries on with them
-/// (<see cref="StartOutcome.SayRestartFailed"/>, <see cref="StartOutcome.SayStillElevated"/>), and a browser it started would have them too. In the shape of
-/// <see cref="Process.Start(ProcessStartInfo)"/>, so the windows that take a start for their tests take this.
+/// Opens a web page, Settings page or file for the app's link buttons as the signed-in user, never as administrator,
+/// through sgc-shared's <c>UnelevatedShell.Open</c>. The app normally runs without administrator rights, but a copy that
+/// could not start again without them carries on with them (<see cref="StartOutcome.SayRestartFailed"/>,
+/// <see cref="StartOutcome.SayStillElevated"/>), and a browser it started directly would have them too.
+/// Matches <see cref="Process.Start(ProcessStartInfo)"/> so windows can take a fake start in tests.
 /// </summary>
 internal static class AsThePerson
 {
     /// <summary>
-    /// Opens <see cref="ProcessStartInfo.FileName"/> with its arguments. Returns null: a start through the desktop's shell gives no process. Throws
-    /// <see cref="InvalidOperationException"/> when it was not opened, as <see cref="Process.Start(ProcessStartInfo)"/> does for a start it cannot make. A start
-    /// handed to the shell with no answer yet counts as opened: it may still open, so saying it was not could be untrue.
+    /// Opens <see cref="ProcessStartInfo.FileName"/> with its arguments and returns null, because a shell start gives no process.
+    /// Throws <see cref="InvalidOperationException"/> if the shell could not open it. A timed-out start counts as opened, since it may still open.
     /// </summary>
     internal static Process? Start(ProcessStartInfo info)
     {

@@ -99,7 +99,7 @@ public sealed class ProxyListsWindowsTests
     {
         using TestFolder temp = new();
         File.WriteAllText(temp.Combine("geoip"), "x");
-        _ = Assert.Throws<ArgumentException>(() => new ProxyLists().Write(temp.Path, GeoIpLists.V4Name, new byte[GeoIpLists.MostBytes + 1]));
+        _ = Assert.Throws<ArgumentException>(() => new ProxyLists().Write(temp.Path, GeoIpLists.V4Name, new byte[GeoIpLists.MaxBytes + 1]));
         Assert.Equal("x", File.ReadAllText(temp.Combine("geoip")));
     }
 
@@ -149,7 +149,7 @@ public sealed class ProxyListsWindowsTests
     [ElevatedFact]
     public void AReplacedListKeepsServiceRightsAndNoLeftovers()
     {
-        // sgc-labs/PuddleJumper#7: the bytes alone would pass for a file the proxy can no longer open
+        // the bytes alone would pass for a file the proxy can no longer open
         using TestFolder temp = new();
         string root = Path.Combine(AdminParent(temp), "proxy");
         byte[] first = GeoIpTestLists.Make(true, Made);

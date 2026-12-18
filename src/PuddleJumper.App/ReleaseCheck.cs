@@ -7,12 +7,15 @@ using PuddleJumper.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Telling people when a newer Puddle Jumper is out (issue #111): the one request to the internet (<see cref="ReleaseFeed"/>), the version this copy is, and
-/// what is newer than it. Nothing is ever downloaded or installed: the app says so and opens the fixed download page (<see cref="RefusalFixes.DownloadPage"/>).
+/// Finds out whether a newer Puddle Jumper is out. The app never downloads or installs it; it only says so
+/// and opens the fixed download page (<see cref="RefusalFixes.DownloadPage"/>).
 /// </summary>
 internal static class ReleaseCheck
 {
-    /// <summary>What every window a test builds answers for <see cref="NewestAsync"/>; null in the app (issue #1).</summary>
+    /// <summary>
+    /// Test replacement for <see cref="NewestAsync"/>; null in the app.
+    /// Note that when <see cref="Running"/> is null (not a release build), nothing is ever newer.
+    /// </summary>
     internal static Func<CancellationToken, Task<ReleaseVersion?>>? TestNewest { get; set; }
 
     /// <summary>The version this copy is, as About shows it; null when it is not of a release's shape (a build of its own), and then nothing is ever newer.</summary>
@@ -32,8 +35,8 @@ internal static class ReleaseCheck
 }
 
 /// <summary>
-/// Settings' "Check for new versions" (#111): on unless the person turns it off. Off is kept as the person's own value, which needs no permission
-/// (HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, CheckForNewVersions = 0); on takes the value away again.
+/// Settings' "Check for new versions": on unless the person turns it off. Off is stored as
+/// HKEY_CURRENT_USER\Software\SGC Labs\Puddle Jumper, CheckForNewVersions = 0, which needs no permission; on deletes the value.
 /// </summary>
 internal static class ReleaseChoice
 {
@@ -46,8 +49,8 @@ internal static class ReleaseChoice
     private const string FamilyPath = @"Software\SGC Labs";
 
     /// <summary>
-    /// The arguments that make this program save the choice and end, showing nothing: what a setup that runs with other rights than the person's starts it
-    /// with, as them, since it never writes into their part of the registry itself (the setup window's switch, sgc-shared's <c>SetupChoice</c>).
+    /// Arguments that make the program save the choice and exit without showing anything. A setup running with other rights
+    /// starts it as the person, because the setup never writes to the person's registry itself (sgc-shared's <c>SetupChoice</c>).
     /// </summary>
     internal const string OnArgument = "--check-for-new-versions=on", OffArgument = "--check-for-new-versions=off";
 
@@ -59,10 +62,13 @@ internal static class ReleaseChoice
         return args.Contains(OnArgument, StringComparer.Ordinal) ? true : null;
     }
 
-    /// <summary>What every window a test builds answers for <see cref="Read"/>; null in the app (issue #1).</summary>
+    /// <summary>Test replacement for <see cref="Read"/>; null in the app.</summary>
     internal static Func<bool>? TestRead { get; set; }
 
-    /// <summary>What every window a test builds does for <see cref="Write"/>; null in the app (issue #1).</summary>
+    /// <summary>
+    /// Test replacement for <see cref="Write"/>; null in the app.
+    /// <see cref="Read"/> is true unless the person turned checks off, and false (nothing is asked) when the choice cannot be read.
+    /// </summary>
     internal static Action<bool>? TestWrite { get; set; }
 
     /// <summary>Whether the app may check for new versions: true unless the person turned it off. When the choice cannot be read, false: nothing is asked.</summary>
@@ -126,8 +132,9 @@ internal static class ReleaseChoice
 }
 
 /// <summary>
-/// The newer version found while the app runs, shared by the timed check, About's button, the window's line and the tray's notification. Each newer version
-/// is told once; one that is not newer than this copy, or than one already told, changes nothing. Used on the window's thread only.
+/// The newer version found while the app runs, shared by the timed check, About, the main window and the tray.
+/// Each newer version is announced once; one not newer than this copy, or than one already announced, changes nothing.
+/// Use on the window's thread only.
 /// </summary>
 internal sealed class ReleaseNews
 {
@@ -162,9 +169,10 @@ internal sealed class ReleaseNews
 }
 
 /// <summary>
-/// The timed check (#111): the first a random 5 minutes to 6 hours after each start of the app (nothing is kept between runs), then every 20 to 28 hours, each at a random time, so the copies
-/// that are out there do not all ask at once and no two checks of one PC fall at the same hour. Before each, the person's choice is read again; while it is
-/// off nothing is sent. What is found goes to <see cref="ReleaseNews"/>; a failed check is not said anywhere and is tried again at the next.
+/// Checks for a new version at random times, so installed copies do not all ask at once and one PC's checks do not fall at the same hour.
+/// The first comes 5 minutes to 6 hours after each start (nothing is kept between runs), then every 20 to 28 hours.
+/// Reads the person's choice before each check and sends nothing while it is off.
+/// Results go to <see cref="ReleaseNews"/>; a failed check stays silent and is retried at the next one.
 /// </summary>
 internal sealed class ReleaseWatch : IDisposable
 {
@@ -219,7 +227,7 @@ internal sealed class ReleaseWatch : IDisposable
         }
     }
 
-    /// <summary>A random time from <paramref name="from"/> up to <paramref name="to"/>.</summary>
+    /// <summary>Picks a random time from <paramref name="from"/> up to <paramref name="to"/>.</summary>
     internal TimeSpan Between(TimeSpan from, TimeSpan to) => from + TimeSpan.FromSeconds(_random.NextDouble() * (to - from).TotalSeconds);
 
     /// <summary>Stops the check; one under way is cut short.</summary>

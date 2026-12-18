@@ -6,9 +6,9 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's own custom action in its MSI, so that uninstalling from Windows' list of apps removes sharing too (issue sgc-labs/Chappaai#222): what
+/// Puddle Jumper's own custom action in its MSI, so that uninstalling from Windows' list of apps removes sharing too: what
 /// it is, that the WiX source declares it so, and that an MSI without it, or with it changed in any way that matters, fails the pack. WiX's three actions
-/// that close an open copy of the app (#139) are the only others, held by <see cref="PjAppCloseSourceTests"/> and AppClose.
+/// that close an open copy of the app are the only others, held by <see cref="PjAppCloseSourceTests"/> and AppClose.
 /// </summary>
 public sealed class PjUninstallRemovalTests
 {
@@ -47,10 +47,10 @@ public sealed class PjUninstallRemovalTests
     [Fact]
     public void MsiRemovesTheHelperLockButNotItsLog()
     {
-        // #135: the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
+        // the MSI's rows match only the files there when the removal's script is written (Microsoft Learn, "RemoveFile table", "RemoveFiles action"), so
         // they remove the lock from an earlier run; the lock the removal's own helper makes, after that, the helper deletes (HelperLockTests in the library).
         // The log is never named: an update runs the removal of the version before (MajorUpgrade, afterInstallInitialize), and the log is kept through an
-        // update; the helper of a complete removal deletes it (sgc-labs/sgc-shared#95). The built MSI is held to the same by PjSupportLogKeptTests.
+        // update; the helper of a complete removal deletes it. The built MSI is held to the same by PjSupportLogKeptTests.
         System.Xml.Linq.XNamespace wix = "http://wixtoolset.org/schemas/v4/wxs";
         System.Xml.Linq.XDocument package = System.Xml.Linq.XDocument.Load(Repo.File("installer/Package.wxs"));
         System.Xml.Linq.XElement folder = Assert.Single(package.Descendants(wix + "Directory"), d => (string?)d.Attribute("Id") == "SupportFolder");
@@ -74,7 +74,7 @@ public sealed class PjUninstallRemovalTests
     [Fact]
     public void EachInstallFolderHasARemovalRowDeepestFirst()
     {
-        // #135: in the VM's removal log, current stayed (and so the install folder) once the helper had made current\support: the app's files went while
+        // in the VM's removal log, current stayed (and so the install folder) once the helper had made current\support: the app's files went while
         // support was still in current, and only support had a row. Every folder the package names from the install folder down has a RemoveFolder row
         // for a complete removal, which takes a folder only when it is empty (Microsoft Learn, "RemoveFile table": a null FileName), so nothing a person
         // put there goes. They sit together in SupportCleanup, deepest first in the source and by key (the order the table is read in is not documented).
@@ -104,7 +104,7 @@ public sealed class PjUninstallRemovalTests
         Assert.Equal(rows, package.Descendants(wix + "RemoveFolder"));
         Assert.Equal(component.Elements(wix + "RemoveFile"), package.Descendants(wix + "RemoveFile"));
         Assert.All(package.Descendants(wix + "RemoveFile"), f => Assert.Null(f.Attribute("Directory")));
-        // no RemoveFolderEx or other extension element: the one from an extension is WiX's closing of an open copy of the app (#139), which removes nothing
+        // no RemoveFolderEx or other extension element: the one from an extension is WiX's closing of an open copy of the app, which removes nothing
         System.Xml.Linq.XNamespace util = "http://wixtoolset.org/schemas/v4/wxs/util";
         Assert.Equal(new[] { util + "CloseApplication" }, package.Descendants().Where(e => e.Name.Namespace != wix).Select(e => e.Name));
     }
@@ -181,7 +181,7 @@ public sealed class PjUninstallRemovalTests
 }
 
 /// <summary>
-/// The built MSI's RemoveFile and Directory tables, held so that an update keeps the helper's support log (sgc-labs/sgc-shared#95, #103): an update runs
+/// The built MSI's RemoveFile and Directory tables, held so that an update keeps the helper's support log: an update runs
 /// the removal of the version before, which deletes every file its RemoveFile rows match, so the only file named is the helper's lock. The helper's own
 /// removal of the log runs only on a complete removal, never in an upgrade (UPGRADINGPRODUCTCODE), held by <see cref="PjUninstallRemovalTests"/>.
 /// </summary>
@@ -277,7 +277,7 @@ public sealed class PjSupportLogKeptTests
 }
 
 /// <summary>
-/// The WiX source of the closing of an open copy of the app (#139; installer\Package.wxs), held to the design before any MSI is built: the push check does
+/// The WiX source of the closing of an open copy of the app (installer\Package.wxs), held to the design before any MSI is built: the push check does
 /// not build one, and AppClose checks only a built MSI. Its five attributes, and the line that moves WiX's action to after RemoveExistingProducts (WiX's
 /// default, before InstallFiles, would come after RemoveFiles), every time.
 /// </summary>

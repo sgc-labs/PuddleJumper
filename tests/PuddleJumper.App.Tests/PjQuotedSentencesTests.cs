@@ -12,7 +12,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What the documents put in quotation marks is what Puddle Jumper says (sgc-labs/Chappaai#235, sgc-labs/Chappaai#220). The release plan told a person to look for "Ready" and "Puddle Jumper is helping N people right now", and the
+/// What the documents put in quotation marks is what Puddle Jumper says. The release plan told a person to look for "Ready" and "Puddle Jumper is helping N people right now", and the
 /// facts file quoted two network sentences, long after the app's words had changed; <see cref="PjProseNamesTests"/> holds the names of buttons only, so nothing noticed. Here every quoted text in
 /// <see cref="Documents"/> must be a sentence the program gives now (read from its constants and from the summaries it builds for every state), a name it shows (<see cref="PjUiNames"/>), or one of
 /// the few texts in <see cref="NotTheApps"/>, each listed with whose words it is. A document that quotes an old sentence, or a sentence that is changed in the code, fails.
@@ -46,7 +46,7 @@ public sealed class PjQuotedSentencesTests
             ["What the virtual machine run showed"] = "a section of the packaging page",
             ["Still to run in the virtual machines"] = "a list in the packaging page",
             ["To update, install the next version over this one."] = "the 0.8.0 beta page's words, as published",
-            ["What the owner still must do to publish"] = "a section of the packaging page",
+            ["Steps to publish"] = "a section of the packaging page",
             ["Signing"] = "a section of the packaging page",
             ["What it shares"] = "a section of the release notes",
             ["Not verified"] = "a heading in issues",
@@ -81,7 +81,6 @@ public sealed class PjQuotedSentencesTests
             ["Snowflake proxy"] = "a tag of the listing",
             ["Snowflake"] = "a name",
             ["Tor"] = "a name",
-            ["Stargate"] = "a word that is never used",
             ["official"] = "a word that is never used",
             ["Not made by the Tor Project"] = "the listing's own sentence",
             ["is not made by the Tor Project"] = "the listing's own sentence",
@@ -308,7 +307,7 @@ public sealed class PjQuotedSentencesTests
         string[] gone = [.. NotTheApps.SelectMany(d => d.Value.Keys.Select(k => (d.Key, k))).Where(e => !quoted.Contains(e)).Select(e => $"{e.Item1}: \"{e.Item2}\"")];
         Assert.True(gone.Length == 0, "Their document does not quote these any more: take them out of NotTheApps:\n" + string.Join("\n", gone));
         Assert.All(NotTheApps.Keys, d => Assert.Contains(d, Documents()));
-        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), setup::PuddleJumper.Setup.SetupWording.WindowsUpdatesMore, StringComparison.Ordinal);   // the setup window still says it (#92)
+        Assert.StartsWith(NotTheApps["docs/release-notes-puddle-jumper-0.9.0.md"].Keys.Single(k => k.StartsWith("Puddle Jumper needs", StringComparison.Ordinal)), setup::PuddleJumper.Setup.SetupWording.WindowsUpdatesMore, StringComparison.Ordinal);   // the setup window still says it
     }
 
     [Fact]
@@ -324,7 +323,7 @@ public sealed class PjQuotedSentencesTests
         Assert.False(Listed(new("docs/release-puddle-jumper.md", 1, "off")));
     }
 
-    /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice (sgc-labs/Chappaai#295) follows it.</summary>
+    /// <summary>What a Running summary says of the network under Learn more: the documents quote it alone, and the VPN advice follows it.</summary>
     private static string Network(SnowflakeSummary s)
     {
         string tail = SnowflakeSummary.WorkingMore;
@@ -414,7 +413,7 @@ public sealed class PjQuotedSentencesTests
         string geoip = page.Single(l => l.StartsWith("- `snowflake-geoip`:", StringComparison.Ordinal));   // the operations list
         Assert.Contains("`" + ElevatedReasons.NameOf(ElevatedWhy.ListsMissing) + "`", geoip, StringComparison.Ordinal);
         Assert.DoesNotContain(nameof(ElevatedRunner.CouldNotGoAhead), geoip, StringComparison.Ordinal);
-        string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner) + "." + nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];   // the runner's sentence; the support log's outcome word of the same name (sgc-labs/sgc-shared#34) is not it
+        string[] mentions = [.. page.Where(l => l.Contains(nameof(ElevatedRunner) + "." + nameof(ElevatedRunner.CouldNotGoAhead), StringComparison.Ordinal))];   // the runner's sentence; the support log's outcome word of the same name is not it
         Assert.NotEmpty(mentions);
         Assert.All(mentions, l => Assert.Contains("no reason on the list", l, StringComparison.Ordinal));
     }
@@ -422,14 +421,14 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void DocsPromiseAButtonOnlyWhenThereIsOne()
     {
-        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the record for troubleshooting (#119), Needs an update the download page
+        // Paused on battery, Paused: this connection is metered and Paused for now offer no button; Something went wrong offers the record for troubleshooting, Needs an update the download page
         ProxyState[] none = [.. Enum.GetValues<ProxyState>().Where(s => SnowflakeServiceControl.ActionFor(new SnowflakeReading { State = s }) == ControlAction.None)];
         Assert.Equal([ProxyState.PausedOnBattery, ProxyState.PausedOnMetered, ProxyState.PausedByCap], none);
         string listing = File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md"));
         string notes = File.ReadAllText(Repo.File("docs/release-notes-puddle-jumper-0.9.0.md"));
         Assert.Contains("a button when there is one thing to press", listing, StringComparison.Ordinal);
         Assert.DoesNotContain("offers the button for it", listing, StringComparison.Ordinal);
-        Assert.Contains("and a button when one fits", notes, StringComparison.Ordinal);
+        Assert.Contains("a button when one fits", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("one button that fits", notes, StringComparison.Ordinal);
     }
 
@@ -449,7 +448,8 @@ public sealed class PjQuotedSentencesTests
         // the question window asks more than the removals: the Tor question, Save the change?, Update Snowflake?, Delete the logs?, the countries and Open the new version?
         Assert.Contains(ConfirmCopies.Questions, q => !q.Copy.Question.StartsWith("Remove", StringComparison.Ordinal));
         string check = LinesOf("docs/release-puddle-jumper.md").Single(l => l.StartsWith("- **High contrast switched while running**", StringComparison.Ordinal));
-        Assert.Contains("the question window with any of its questions", check, StringComparison.Ordinal);
+        Assert.Contains("the question window", check, StringComparison.Ordinal);
+        Assert.Contains("any of its questions", check, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public sealed class PjQuotedSentencesTests
     [Fact]
     public void NoneOfTheseDocumentsCallsTheRecordASupportReport()
     {
-        // the name scan reads marked names only; "save a support report from About" was in plain words (sgc-labs/Chappaai#277)
+        // the name scan reads marked names only; "save a support report from About" was in plain words
         foreach (string d in Documents().Append("src/PuddleJumper.App/README.md").Append("docs/packaging-puddle-jumper.md"))
         {
             Assert.DoesNotContain("support report", File.ReadAllText(Repo.File(d)), StringComparison.OrdinalIgnoreCase);
@@ -496,7 +496,7 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains("is not made, endorsed or supported by the Tor Project", Section("Long description"), StringComparison.Ordinal);
         Assert.Equal(1, Regex.Count(listing, @"(?i)\bprox(y|ies)\b"));
         Assert.Contains("Snowflake proxy", tags, StringComparison.Ordinal);
-        Assert.Contains("the one exception is the tag \"Snowflake proxy\"", parts[0], StringComparison.Ordinal);
+        Assert.Contains("exception is the tag \"Snowflake proxy\"", parts[0], StringComparison.Ordinal);
     }
 
     [Fact]
@@ -507,6 +507,6 @@ public sealed class PjQuotedSentencesTests
         Assert.Contains("does one of five jobs", notes, StringComparison.Ordinal);
         Assert.Contains("| Five jobs, one at a time", notes, StringComparison.Ordinal);
         Assert.DoesNotContain("Four jobs", notes, StringComparison.Ordinal);
-        Assert.Contains("does five fixed jobs (set up, change settings, remove, add or update the list of countries, and update the sharing program)", File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")), StringComparison.Ordinal);
+        Assert.Contains("does five fixed jobs and nothing else. They are: set up, change settings, remove, add or update the list of countries, and update the sharing program.", File.ReadAllText(Repo.File("docs/puddle-jumper-store-listing.md")), StringComparison.Ordinal);
     }
 }

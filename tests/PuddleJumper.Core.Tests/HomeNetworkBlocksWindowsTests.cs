@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The real PC's home network blocks (Windows Firewall rules, issue #107). Changing them needs an administrator, so those are skipped otherwise; each leaves the PC as it found it.</summary>
+/// <summary>The real PC's home network blocks (Windows Firewall rules). Changing them needs an administrator, so those are skipped otherwise; each leaves the PC as it found it.</summary>
 public sealed class HomeNetworkBlocksWindowsTests
 {
     [Theory]
@@ -22,7 +22,7 @@ public sealed class HomeNetworkBlocksWindowsTests
         Assert.Null(blocks.Find("SgcLabs-NoSuchRule" + Guid.NewGuid().ToString("N")[..8]));
     }
 
-    /// <summary>Windows Firewall's policy, in memory: each read gives its HRESULT, as the real one does (issue #108).</summary>
+    /// <summary>Windows Firewall's policy, in memory: each read gives its HRESULT, as the real one does.</summary>
     private sealed class FakePolicy(int profilesHr, int profiles, Dictionary<int, (int Hr, bool On)> enabled, int modifyHr, int modifyState) : IFirewallPolicy
     {
         public List<int> Asked { get; } = [];

@@ -7,7 +7,7 @@ using Xunit.Sdk;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's setup window as the setup program ships it (#130): the .NET Framework 4.8 build, run on 4.8 with Puddle Jumper's own words and mark by the
+/// Puddle Jumper's setup window as the setup program ships it: the .NET Framework 4.8 build, run on 4.8 with Puddle Jumper's own words and mark by the
 /// shared library's Sgc.Setup.Net48Run, shows every screen of every job in the light, dark and high contrast sets. The rest of the setup tests run the .NET 11 build.
 /// </summary>
 public sealed class PjSetupNet48Tests
@@ -41,7 +41,7 @@ public sealed class PjSetupNet48Tests
     /// <summary>
     /// The setup program takes the family's configuration (sgc-shared's src\Sgc.SetupProgram.props), and nothing of its own: built, its .config names .NET
     /// Framework 4 (v4.0) and no sku, so on a PC without 4.8 it starts and the family's own check stops it, rather than .NET's message waiting for an answer.
-    /// What that run does on such a PC is still to be seen on the Windows 10 LTSC 1809 test machine (#117).
+    /// What that run does on such a PC is still to be seen on the Windows 10 LTSC 1809 test machine.
     /// </summary>
     [Fact]
     public void SetupUsesSharedConfigWithNoSku()

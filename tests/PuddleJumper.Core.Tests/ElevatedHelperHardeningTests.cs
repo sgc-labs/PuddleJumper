@@ -9,7 +9,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the review of the elevated path (issue sgc-labs/Chappaai#165) closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
+/// <summary>What the review of the elevated path closed: one helper at a time, what is looked at before the helper runs, and the proxy's removal and settings put back as they were.</summary>
 public sealed class ElevatedHelperHardeningTests
 {
     private const string Root = @"C:\ProgramData\SGC Labs\Snowflake";
@@ -225,7 +225,7 @@ public sealed class ElevatedHelperHardeningTests
     {
         SafeFs.EnablePrivileges();
         // whoami names the state in the PC's language ("Enabled", "Aktiviert"), so the states are compared with each other; the English words are
-        // checked too where Windows speaks English (sgc-labs/sgc-shared#26)
+        // checked too where Windows speaks English
         bool english = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "en";
         foreach (string privilege in new[] { "SeBackupPrivilege", "SeRestorePrivilege", "SeTakeOwnershipPrivilege" })
         {

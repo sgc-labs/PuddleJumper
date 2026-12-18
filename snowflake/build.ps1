@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
 # Builds sgc-snowflake.exe reproducibly, twice, and fails unless both builds give the same
-# bytes and those bytes match snowflake\SHA256SUMS (issue #38).
+# bytes and those bytes match snowflake\SHA256SUMS.
 #
 # - Toolchain: Go 1.27.5 windows-amd64, the zip's SHA-256 pinned below. The zip comes from
 #   -GoZip, or .build\snowflake\dl, or is downloaded from go.dev when neither has it. Every
@@ -16,7 +16,7 @@
 # - Flags: CGO_ENABLED=0, -trimpath, -buildvcs=false (otherwise the git commit is stamped into
 #   the exe and every commit changes its hash), -ldflags "-s -w -buildid=". The upstream
 #   commit is a constant in host.go, not an -X flag, so the source alone says what is built.
-# - Version information (issue #99): before each build, the generator in snowflake\verinfo (its
+# - Version information: before each build, the generator in snowflake\verinfo (its
 #   own module, pinned the same way) writes host\rsrc_windows_amd64.syso, which go build links
 #   in; the script deletes it afterwards. The version is the program's own: the Snowflake
 #   version in host\go.mod, then hostVersion from host.go. The exe must then say "Puddle Jumper
@@ -29,7 +29,7 @@
 #   missing, it writes snowflake\SHA256SUMS, snowflake\LICENSE-snowflake.txt (the Tor
 #   Project's licence for the proxy library) and snowflake\SOURCES.sha256 (hashes of the
 #   sources the exe is built from, one for host and one for verinfo, which a unit test
-#   compares with the sources in the repository, #75); otherwise all three must match what is there.
+#   compares with the sources in the repository); otherwise all three must match what is there.
 #   -Check never writes them: a missing one fails the run before anything is downloaded or
 #   built. -Check is the default when GITHUB_ACTIONS=true and -Update is not given, and it
 #   cannot be used with -Update. Runs go vet and the unit tests unless -NoTest.
@@ -195,7 +195,7 @@ function Read-NoticeText([string]$Path) {
     ($t.TrimEnd("`n") -split "`n") -join "`r`n"
 }
 
-# One SHA-256 over the files that make the exe (#75): host's own .go files other than tests, go.mod
+# One SHA-256 over the files that make the exe: host's own .go files other than tests, go.mod
 # and go.sum, in ordinal order of name; for each, its name, a line end, its text with CR LF read as
 # LF, and a NUL, all as UTF-8. SnowflakeSourcesPinTests works it out the same way, so a change to the
 # sources without a rebuild and a new pin fails every local check.
@@ -296,8 +296,8 @@ try {
 
     if (-not $NoTest) {
         Set-BuildEnv (Join-Path $work 'run1')
-        # ./... also takes in internal\testnet (the test network) and soak (the soak harness, issue
-        # #10), which are not part of the exe
+        # ./... also takes in internal\testnet (the test network) and soak (the soak harness),
+        # which are not part of the exe
         Write-Host 'go vet and the unit tests...'
         Invoke-Go $go @('vet', './...')
         Invoke-Go $go @('test', '-count=1', './...')

@@ -15,8 +15,8 @@ internal enum ErrorSource
 }
 
 /// <summary>
-/// Lets something happen at most once in each stretch of time (the tray says "a problem happened" once an hour, not at every failed
-/// poll). A plain class with its clock handed in, so a test runs an hour in no time. Safe to call from any thread.
+/// Allows one notice per time window, so the tray reports a problem once an hour rather than on every failed poll.
+/// The clock is passed in so tests can skip ahead. Safe to call from any thread.
 /// </summary>
 internal sealed class NoticeLimit
 {
@@ -45,7 +45,7 @@ internal sealed class NoticeLimit
 }
 
 /// <summary>
-/// The last resort (issue sgc-labs/Chappaai#207): an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the
+/// The last resort: an error nobody expected must not end Puddle Jumper, because the tray icon is how the person knows the
 /// proxy is being looked after and the proxy's helper runs unseen. A bug in a timer's callback or in the rest of an async method is
 /// caught here, counted, and said once an hour in a tray notification in plain words. The error's own text and stack are never read, so
 /// they can reach no message and no file; only <see cref="ErrorSource"/> and a count are kept. (The support log is written only by the
@@ -66,9 +66,7 @@ internal sealed class UnexpectedErrors : IDisposable
     private readonly List<Action> _undo = [];
     private volatile bool _disposed;
 
-    /// <summary>Makes a guard that says <see cref="Notice"/> through <paramref name="say"/> at the pace <paramref name="limit"/> allows.</summary>
-    /// <param name="say">Shows a sentence to the person. It may be called from any thread.</param>
-    /// <param name="limit">How often it may.</param>
+    /// <summary>Shows <see cref="Notice"/> through <paramref name="say"/> as often as <paramref name="limit"/> allows. <paramref name="say"/> may be called from any thread.</summary>
     internal UnexpectedErrors(Action<string> say, NoticeLimit limit) => (_say, _limit) = (say, limit);
 
     /// <summary>The errors caught so far, of every kind.</summary>
@@ -77,9 +75,7 @@ internal sealed class UnexpectedErrors : IDisposable
     /// <summary>The errors caught so far from one place.</summary>
     internal int CountOf(ErrorSource source) => Volatile.Read(ref _counts[(int)source]);
 
-    /// <summary>Starts the guard on the running app: errors on the window's thread and in forgotten tasks are caught and said to the tray.</summary>
-    /// <param name="window">The window thread's dispatcher.</param>
-    /// <param name="say">Shows a sentence in the tray; it is moved to the window's thread here.</param>
+    /// <summary>Starts catching errors on the window's thread and in unobserved tasks. Calls to <paramref name="say"/> are moved to the window's thread.</summary>
     internal static UnexpectedErrors Install(Dispatcher window, Action<string> say)
     {
         UnexpectedErrors guard = new(text => _ = window.BeginInvoke(() => say(text)), new NoticeLimit(NoticeEvery, () => DateTimeOffset.UtcNow));

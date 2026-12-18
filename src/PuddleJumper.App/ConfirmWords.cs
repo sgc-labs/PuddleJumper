@@ -42,8 +42,8 @@ internal static class ConfirmWords
         "Keep it",
         Removes: true);
 
-    /// <summary>Remove Puddle Jumper itself (Settings, Remove Puddle Jumper), which also removes sharing first.</summary>
-    /// <param name="kind">How the app will be removed: by its own package, or by Windows' list of installed apps.</param>
+    /// <summary>Remove Puddle Jumper, removing sharing first.</summary>
+    /// <param name="kind">Whether the app's own package removes it, or the person does so from Windows' list of installed apps.</param>
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
         ? new(
             "Remove Puddle Jumper from this PC?",
@@ -61,12 +61,12 @@ internal static class ConfirmWords
             Removes: true);
 
     /// <summary>
-    /// Delete the logs kept so far. What is deleted, that it is for good, what is spared and that the other settings being changed are saved too are on the line, because
-    /// the person must know them before agreeing; the caller's "no" button is <paramref name="keep"/> (when logs are being turned off, "Keep what is there" says the save still goes ahead).
+    /// Asks before deleting the logs. The line says what goes, that it is for good, what is spared (the totals)
+    /// and what else gets saved, because the person must know these before agreeing.
     /// </summary>
-    /// <param name="keep">What the button that keeps them says.</param>
-    /// <param name="savesOthers">True when other changes made in the window are saved with it (the button that deletes the logs saves them too): said on the line, not behind Learn more.</param>
-    /// <param name="turnsOff">True when Save was pressed with logs turned off: whichever button is pressed, turning logs off is saved (sgc-labs/Chappaai#286), which the line says.</param>
+    /// <param name="keep">Label of the button that keeps the logs. When logs are being turned off, "Keep what is there" says the save still goes ahead.</param>
+    /// <param name="savesOthers">True when the window's other changes are saved with the delete. The line says so, not Learn more.</param>
+    /// <param name="turnsOff">True when Save was pressed with logs turned off. That change is saved whichever button is pressed, and the line says so.</param>
     internal static ConfirmCopy DeleteLogs(string keep, bool savesOthers = false, bool turnsOff = false) => new(
         "Delete the logs?",
         "Puddle Jumper's log, its record of crashes and its note of what it did are deleted for good. The totals are not." + (savesOthers ? " Your other changes in this window are saved with it." : "") + (turnsOff ? " Turning logs off is saved either way." : ""),
@@ -85,8 +85,8 @@ internal static class ConfirmWords
         "Not now");
 
     /// <summary>
-    /// Put back the version of Snowflake that comes with this app when the one in use is one no version of the app came with (#97): it may be newer, so it is
-    /// not called an update. The same operation as an update, so the same consequences.
+    /// Put back the Snowflake that ships with this app when the one in use came with no version of it.
+    /// That one may be newer, so this is not called an update. Same operation, so same consequences.
     /// </summary>
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
@@ -95,7 +95,7 @@ internal static class ConfirmWords
         "Replace Snowflake",
         "Not now");
 
-    /// <summary>Copy the sharing program back from the app's folder when it has gone from its own (#81, the main window's Put back Snowflake): nobody is being helped then, since it cannot run.</summary>
+    /// <summary>Copy Snowflake back from the app's folder when it is missing. Nobody is being helped then, since it cannot run.</summary>
     internal static ConfirmCopy PutBackSharing { get; } = new(
         "Put back Snowflake?",
         "Snowflake (the program that does the sharing) is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
@@ -112,7 +112,7 @@ internal static class ConfirmWords
         _ => UpdateSharing,
     };
 
-    /// <summary>Finish an update that was cut short (the same button, the same operation): nobody is being helped then, since sharing cannot start until it is finished.</summary>
+    /// <summary>Finish an update that was cut short. Nobody is being helped then, since sharing cannot start until it is finished.</summary>
     internal static ConfirmCopy FinishUpdate { get; } = new(
         "Finish updating Snowflake?",
         "Snowflake is the program that does the sharing. Sharing cannot start until it is finished. Your settings and totals are kept.",
@@ -120,7 +120,7 @@ internal static class ConfirmWords
         "Finish updating",
         "Not now");
 
-    /// <summary>Close Settings with something changed and not saved (issue #46): "no" goes back to the window, changes and all.</summary>
+    /// <summary>Close Settings with unsaved changes. "No" goes back to the window with the changes kept.</summary>
     internal static ConfirmCopy CloseUnsaved { get; } = new(
         "Close without saving?",
         "What you changed in Settings is not saved.",
@@ -138,10 +138,10 @@ internal static class ConfirmWords
         "Not now");
 
     /// <summary>
-    /// Add or update the list of countries; the consequence (sharing stops for a moment) is on the line. A paused sharing runs for up to 30 seconds (the helper starts it and pauses it again
-    /// once its page answers, within the start limit; #62).
+    /// Add or update the list of countries. Sharing stops for a moment. A paused sharing runs for up to 30 seconds,
+    /// because the helper starts it and pauses it again once its page answers.
     /// </summary>
-    /// <param name="action">What the button in Settings says, such as "Update the list of countries".</param>
+    /// <param name="action">The Settings button text, such as "Update the list of countries".</param>
     internal static ConfirmCopy UpdateCountries(string action)
     {
         bool add = action.StartsWith("Add", StringComparison.Ordinal);
@@ -154,16 +154,13 @@ internal static class ConfirmWords
     }
 
     /// <summary>
-    /// Lowering the number of people at once; the consequence is the line (<c>SnowflakeSettingsForm.Warning</c> is the words, shown whole).
+    /// Confirm lowering the number of people at once. <paramref name="warning"/> says what the change does
+    /// and is shown whole as the line (it is <c>SnowflakeSettingsForm.Warning</c>).
+    /// <paramref name="no"/> is the text of the button that does not save.
     /// </summary>
-    /// <param name="warning">What changing it does.</param>
-    /// <param name="no">What the button that does not save says.</param>
     internal static ConfirmCopy SaveDisconnects(string warning, string no) => new("Save the change?", warning, string.Empty, "Save the change", no);
 
-    /// <summary>
-    /// Setting up while Tor is on this PC: the warning is the line, shown whole and never cut, and the question is the one title.
-    /// </summary>
-    /// <param name="warning">The warning (<see cref="TorOnPc.Warning"/>).</param>
+    /// <summary>Confirm setting up while Tor is on this PC. The warning (<see cref="TorOnPc.Warning"/>) is the line, shown whole and never cut.</summary>
     internal static ConfirmCopy TorOnThisPc(string warning)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(warning);

@@ -47,7 +47,7 @@ public sealed class RealMainPicturesTests
         _ => null,
     };
 
-    /// <summary>The real window told what it is told in a state: nothing set up, Windows saying sharing is stopped and starts by itself shortly (#159), or a reading.</summary>
+    /// <summary>The real window told what it is told in a state: nothing set up, Windows saying sharing is stopped and starts by itself shortly, or a reading.</summary>
     private static MainWindow Built(MainMockState state)
     {
         if (state == MainMockState.StartingSoon)
@@ -155,7 +155,7 @@ public sealed class RealMainPicturesTests
         {
             MainWindow w = Shown(state, mode);
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
-            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-{Scenes.Slug(mode)}");   // a blank, black or unstyled drawing fails, not only a small one (sgc-labs/sgc-shared#3)
+            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-{Scenes.Slug(mode)}");   // a blank, black or unstyled drawing fails, not only a small one
             if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name.Replace(' ', '-')}-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
             w.Close();
         }
@@ -236,7 +236,7 @@ public sealed class RealMainPicturesTests
             w.MaxHeight = 720;
             w.UpdateLayout();
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
-            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-light");   // what it draws is checked, not only that it draws (sgc-labs/sgc-shared#3)
+            PictureChecks.AssertDrawnAndLegible(w, picture, $"{state.Name}-225-light");   // what it draws is checked, not only that it draws
             if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-main-{state.Name}-225-light.png"), Scenes.Backdrop(BrandMode.Light)); }
             w.Close();
         }

@@ -24,22 +24,12 @@ public interface IProxyStatus
 }
 
 /// <summary>
-/// Changes a Snowflake proxy's settings without restarting its service (a port of tools\Snowflake-Settings.ps1). The file is rewritten, the running proxy is asked to read it again, and the change counts as done only when the proxy's
-/// own status page shows the new file's SHA-256 (it shows it once it has taken the file; a file it refuses leaves the old one's).
-/// Any failure puts back, newest first, what was changed.
+/// Changes a Snowflake proxy's settings without restarting its service (a port of tools\Snowflake-Settings.ps1). It rewrites the settings file and asks the running proxy to reread it.
+/// The change counts as done only when the status page shows the new file's SHA-256; a file the proxy refuses leaves the old hash there.
+/// If any step fails, the earlier steps are undone, newest first.
 /// </summary>
-/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
-/// <param name="files">The proxy's folder (checked, never changed here).</param>
-/// <param name="conf">The settings file.</param>
-/// <param name="status">The proxy's status page.</param>
-/// <param name="runtime">Waiting for a proxy that was started.</param>
-/// <param name="root">The proxy's folder.</param>
-/// <param name="service">The service's name.</param>
-/// <param name="delay">Waits (replaceable in tests).</param>
-/// <param name="limits">The proxy's speed limit, when this run may change it.</param>
-/// <param name="logs">What is deleted when a run asks for the logs kept so far to go (<c>deleteLogs</c>); none when this PC has no way to.</param>
-/// <param name="program">The proxy's program, read only to learn which one is installed. An older one refuses a settings file with a line it does not know, so
-/// <c>PauseOnMetered</c> is written only for a program known to read it; without this and <paramref name="pinnedSha256"/> it is never written.</param>
+/// <param name="files">The proxy's folder; checked, never changed here.</param>
+/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> is written only for a program known to read it, and never without both this and <paramref name="pinnedSha256"/>.</param>
 /// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
@@ -78,9 +68,9 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             args.ContainsKey("keepLogs") ? ElevatedArgs.Bool(args, "keepLogs") : null,
             args.ContainsKey("deleteLogs") && ElevatedArgs.Bool(args, "deleteLogs"),
             args.ContainsKey("pauseOnMetered") ? ElevatedArgs.Bool(args, "pauseOnMetered") : null);
-        if (changes.RateMbit is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
+        if (changes.RateMbit is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (changes.RateMbit is not null && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
-        // Logs are only ever deleted for a proxy that keeps none: the request says so itself, so a request that would delete the log of a proxy that goes on writing one is not understood.
+        // Logs are deleted only for a proxy that keeps none, so a request to delete logs must also say keepLogs is false.
         if (changes.DeleteLogs && changes.KeepLogs is not false) { throw new ArgumentException("Logs are deleted only together with keepLogs false."); }
         if (changes.DeleteLogs && logs is null) { throw new InvalidOperationException("Deleting logs is not available here."); }
         _ = SnowflakeConf.Write(changes.ApplyTo(SnowflakeSettings.Default(SnowflakePorts.Lowest)));   // throws for a value out of range
@@ -124,12 +114,12 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
                 new("Waiting for Puddle Jumper to be ready", Settle, Checks: true),
                 new("Saving your settings", Save, Restore),
             ];
-            // only what this save changes is said in the progress window: the two steps below do nothing at all for a save that leaves them as they are (#32)
+            // Only the changes in this save appear in the progress window. The two steps below do nothing when the save leaves them alone.
             if (changes.RateMbit is not null) { steps.Add(new("Setting how fast it can send", Limit, UndoLimit)); }
             if (changes.Enabled is not null) { steps.Add(new("Setting whether it starts with Windows", StartType, UndoStartType)); }
             steps.Add(new("Making Puddle Jumper use them", Apply, UndoApply));
-            // Last: only once the proxy has taken the new file does it let go of its logs, and nothing is deleted from a run that failed before then.
-            // Not put back (there is nothing to put back): a run cut short after it began says it could not be finished, and the same button finishes it.
+            // Last, so nothing is deleted if an earlier step failed: the proxy lets go of its logs only after it has taken the new file.
+            // Not undone, since there is nothing to restore. A run cut short says it could not be finished, and the same button finishes it.
             if (changes.DeleteLogs) { steps.Add(new ElevatedStep(DeleteLogsStep, DeleteKept, Irreversible: true)); }
             return steps;
         }
@@ -168,8 +158,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 
         private async Task Settle(CancellationToken ct)
         {
-            // A service that is starting, stopping, pausing or continuing may read the file at any moment, so whether it takes the
-            // old or the new one cannot be told: wait until it settles, or change nothing.
+            // A service that is starting, stopping, pausing or continuing may read the file at any moment,
+            // so we cannot tell which file it gets. Wait until it settles, or change nothing.
             string? state = null;
             for (TimeSpan waited = TimeSpan.Zero; waited <= SettleLimit; waited += TimeSpan.FromSeconds(1))
             {
@@ -349,12 +339,11 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
 }
 
 /// <summary>
-/// The settings file on the real disk, opened once relative to the proxy's folder (never by a path a link could redirect). A write goes to a new
-/// file beside it and takes the old one's place in one step (<see cref="WriteThenRename"/>), so a cut leaves the old file or the new one, whole.
+/// The settings file on disk, opened relative to the proxy's folder so a link cannot redirect it. A write goes to a new file and replaces the old one in one step (<see cref="WriteThenRename"/>), so a cut leaves a whole file.
 /// </summary>
 public sealed class ProxyConfFile : IProxyConf
 {
-    private const int MostBytes = 8192;
+    private const int MaxBytes = 8192;
 
     // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
     private const string FileSddl = "O:BAG:SY";
@@ -364,14 +353,14 @@ public sealed class ProxyConfFile : IProxyConf
     {
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using SafeNode file = SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false, SafeAccess.Read);
-        return SafeFs.ReadAll(file, MostBytes);
+        return SafeFs.ReadAll(file, MaxBytes);
     }
 
     /// <inheritdoc />
     public void Write(string root, byte[] bytes)
     {
         ArgumentNullException.ThrowIfNull(bytes);
-        if (bytes.Length > MostBytes) { throw new ArgumentException("Not a settings file.", nameof(bytes)); }
+        if (bytes.Length > MaxBytes) { throw new ArgumentException("Not a settings file.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using (SafeFs.OpenChild(folder, SnowflakeLayout.ConfName, directory: false)) { }   // there, and no link: a file that is missing is not made here
         SafeFs.EnablePrivileges();   // setting the owner of the new file needs them

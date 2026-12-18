@@ -34,7 +34,7 @@ internal static class UiNameScan
     }
 
     /// <summary>The names the app has are short (a handful of words); a marked phrase of more words is a sentence, not a name, and is neither looked up nor reported.</summary>
-    private const int MostWordsInAName = 10;
+    private const int MaxWordsInAName = 10;
 
     private const RegexOptions Plain = RegexOptions.CultureInvariant;
 
@@ -131,7 +131,7 @@ internal static class UiNameScan
         void Check(int first, int last, string raw, string why, bool button)
         {
             string key = Key(raw);
-            if (key.Length == 0 || !char.IsUpper(key[0]) || key.Split(' ').Length > MostWordsInAName) { return; }
+            if (key.Length == 0 || !char.IsUpper(key[0]) || key.Split(' ').Length > MaxWordsInAName) { return; }
             looked.Add(key);
             Func<string, bool> real = button ? IsPressed : IsReal;
             if (real(key)) { return; }
@@ -217,7 +217,7 @@ internal static class UiNameScan
             bool bold = m.Groups["b"].Success;
             string raw = bold ? m.Groups["b"].Value : m.Groups["q"].Value;
             string key = Key(raw);
-            if (!bold && !quotesPair || key.Length == 0 || !char.IsUpper(key[0]) || key.Contains(" > ", StringComparison.Ordinal) || key.Split(' ').Length > MostWordsInAName)
+            if (!bold && !quotesPair || key.Length == 0 || !char.IsUpper(key[0]) || key.Contains(" > ", StringComparison.Ordinal) || key.Split(' ').Length > MaxWordsInAName)
             {
                 marked.Add(new Marked(m, raw, string.Empty, bold, null, false));
                 continue;
@@ -257,7 +257,7 @@ internal static class UiNameScan
                 string[] words = rest.Split(' ', StringSplitOptions.RemoveEmptyEntries);
                 if (words.Length == 0 || Keys.Contains(Key(words[0]))) { break; }
                 int accepted = 0;
-                for (int n = Math.Min(MostWordsInAName, words.Length); n >= 1 && accepted == 0; n--)
+                for (int n = Math.Min(MaxWordsInAName, words.Length); n >= 1 && accepted == 0; n--)
                 {
                     string last = words[n - 1];
                     bool ends = n == words.Length || ",.;:)?!".Contains(last[^1], StringComparison.Ordinal) || words[n].StartsWith('(') || Connectors.Contains(words[n]);

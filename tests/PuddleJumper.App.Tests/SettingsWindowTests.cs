@@ -10,7 +10,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's settings window (issue #34): plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
+/// <summary>Puddle Jumper's settings window: plain choices, only what changed is sent, a warning where people would be dropped, and removing the proxy.</summary>
 public sealed partial class SettingsWindowTests
 {
     private static readonly SnowflakeSettings Now = new(10, 12345, 0, 1, true, true);
@@ -22,7 +22,7 @@ public sealed partial class SettingsWindowTests
         p.Declined ? new ElevatedOutcome(new ElevatedResult(false, ElevatedLauncher.NothingChanged, Undone: true), Declined: true)
         : !done && p.Failure is { } failure ? new ElevatedOutcome(failure, Declined: false) : Outcome(done);
 
-    /// <summary>A stand-in for the detector of issue sgc-labs/Chappaai#225: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
+    /// <summary>A stand-in for the upgrade detector: says the program was replaced when told to, counts the times it was asked and on which thread.</summary>
     private sealed class FakeProgram : IProgramReplaced
     {
         public bool Replaced { get; set; }
@@ -47,7 +47,7 @@ public sealed partial class SettingsWindowTests
     /// <summary>What a screen reader calls a control.</summary>
     private static string Name(UIElement e) => (System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(e) ?? throw new InvalidOperationException()).GetName();
 
-    /// <summary>The line a screen reader is told for the row of country counts: the same line the row shows (issue #50).</summary>
+    /// <summary>The line a screen reader is told for the row of country counts: the same line the row shows.</summary>
     private static string CountryHeadline(SettingsWindow w) => w.CountryHeadline;
 
     private sealed class Probe
@@ -75,7 +75,7 @@ public sealed partial class SettingsWindowTests
         /// <summary>When set, writing the sign-in entry works this many times and then throws an access refusal (Windows refusing to put it back).</summary>
         public int? SignInWritesBeforeRefusal { get; set; }
 
-        /// <summary>Each value Save wrote to the choice to check for new versions (#111).</summary>
+        /// <summary>Each value Save wrote to the choice to check for new versions.</summary>
         public List<bool> ReleaseWrites { get; } = [];
 
         /// <summary>What writing that choice throws; null when it works.</summary>
@@ -218,7 +218,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void ItResizesAboveAMinimumAndNeverScrollsSideways() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 5: a long form can be resized, with a sensible minimum, and its content reflows rather than clipping (#120)
+        // DESIGN_SYSTEM section 5: a long form can be resized, with a sensible minimum, and its content reflows rather than clipping
         SettingsWindow w = Make(new Probe());
         Assert.Equal(ResizeMode.CanResize, w.ResizeMode);
         Assert.True(w.MinWidth >= 380 && w.MinHeight >= 260, "Settings needs a minimum a person cannot shrink it below");
@@ -254,7 +254,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(w.ASpreadNote, said);   // a screen reader is told what ticking it does
         }
         Assert.Equal("That is about 1 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);   // what it does at that point is said on show, not behind the "i"
-        Assert.Contains("Unused data does not carry over", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // issue 12: what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
+        Assert.Contains("Unused data does not carry over", w.ASpreadInfoNote.Text, StringComparison.Ordinal);   // what happens to a day not used (the host keeps no carry-over: the day's share is counted from midnight)
         w.AGB.Text = "100";   // the figure follows what is typed
         Assert.Equal("That is about 3.3 GB a day. When that much is used, it stops until midnight.", w.ASpreadNote.Text);
         w.AGB.Text = "1x";    // half-way through typing: no figure, but what happens is still said
@@ -315,7 +315,7 @@ public sealed partial class SettingsWindowTests
         Assert.Empty(p.Asked);   // no warning for a change that drops nobody
     });
 
-    // ---- logs (issue sgc-labs/Chappaai#202)
+    // ---- logs
 
     [Fact]
     public void KeptLogsMeanSwitchOnDeleteOffAndWhatStillWorks() => Sta.Run(() =>
@@ -361,7 +361,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(w.ADeleteLogs.IsEnabled);
         Click(w.ASave);
         Assert.True(Sta.Until(() => p.Closed));
-        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true), p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved (sgc-labs/Chappaai#286)
+        Assert.Equal(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true), p.Asked.Single());   // Save goes on to save either way, and the question says that turning logs off is saved
         Assert.Contains("Turning logs off is saved either way.", p.Asked.Single().Line, StringComparison.Ordinal);
         Assert.Equal("Delete logs|Keep what is there", p.Labels.Single());   // what the window asks is what is on screen
         IReadOnlyDictionary<string, JsonElement> sent = p.Saved.Single();
@@ -455,7 +455,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void RaisingHowManyPeopleAsksNothing() => Sta.Run(() =>
     {
-        // issue #51: a higher limit waits for the first moment nobody is connected, so nobody is dropped for it
+        // a higher limit waits for the first moment nobody is connected, so nobody is dropped for it
         Sta.UseDispatcherContext();
         foreach ((bool limit, string people) in new[] { (true, "25"), (false, "10") })
         {
@@ -499,7 +499,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void TheCountryRowNeverSaysOnOffOrSetting() => Sta.Run(() =>
     {
-        // issue #50: no On or Off, nothing called a setting, in any of the row's four states; the words are pinned here as they are shown
+        // no On or Off, nothing called a setting, in any of the row's four states; the words are pinned here as they are shown
         Sta.UseDispatcherContext();
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
@@ -676,7 +676,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Click(w.ARemove);
         Assert.True(Sta.Until(() => p.Asked.Count == 1));
-        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel (sgc-labs/Chappaai#196)
+        Assert.Equal("Remove sharing|Keep it", Assert.Single(p.Labels));   // not OK and Cancel
         w.Close();
     });
 
@@ -820,7 +820,7 @@ public sealed partial class SettingsWindowTests
     {
         SettingsWindow w = Make(new Probe());
         Assert.Equal(SettingsWindow.SpeedNoteText, w.ASpeedNote.Text);
-        Assert.Equal("Only Puddle Jumper is limited, not the rest of your internet.", w.ASpeedNote.Text);   // no unit and no reason (#172)
+        Assert.Equal("Only Puddle Jumper is limited, not the rest of your internet.", w.ASpeedNote.Text);   // no unit and no reason
         w.Close();
     });
 
@@ -828,10 +828,10 @@ public sealed partial class SettingsWindowTests
     public void TheMonthlyLimitSaysWhatItCounts() => Sta.Run(() =>
     {
         SettingsWindow w = Make(new Probe());
-        Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README (#172)
+        Assert.DoesNotContain("bytes", w.AMonthNote.Text, StringComparison.Ordinal);   // what 1 GB is stays in the README
         Assert.Contains("Counts data sent and received with the people you help and with Tor.", w.AMonthNote.Text, StringComparison.Ordinal);   // both sides of the relay count
         Assert.Contains("sent and received together", System.Windows.Automation.AutomationProperties.GetName(w.AGB), StringComparison.Ordinal);
-        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (#32: what, not why)
+        Assert.Equal("A whole number of gigabytes, from 1 up.", System.Windows.Automation.AutomationProperties.GetHelpText(w.AGB));   // what it counts is in its name; the bytes are behind the "i" (what, not why)
         w.Close();
     });
 
@@ -953,7 +953,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(ConfirmWords.UpdateCountries("Update the list of countries"), p.Asked[0]);   // the design's words, buttons included
         Assert.Equal("Update the list of countries?", p.Asked[0].Question);
         Assert.Contains("stops for a moment", p.Asked[0].Line, StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
+        Assert.Contains("moves to another volunteer", p.Asked[0].Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
         Assert.Contains("If paused, sharing runs up to 30 seconds, then pauses again.", p.Asked[0].More, StringComparison.Ordinal);   // #62
         Assert.Equal(0, p.CountryRuns);
         Assert.Single(p.Looked);   // nothing was looked at again
@@ -1035,7 +1035,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(SettingsWindow.CheckingCountries, CountryHeadline(w));   // never shown once the window is closed
     });
 
-    // ---- issue sgc-labs/Chappaai#245: what the window finds as it opens is read with it, not announced as if it had changed
+    // ---- what the window finds as it opens is read with it, not announced as if it had changed
 
     [Fact]
     public void OpeningIsSilentAndACountryChangeIsAnnounced() => Sta.Run(() =>
@@ -1080,7 +1080,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    // ---- the row of country counts shows one plain line, a fact and not a setting (issue #50), and keeps the rest behind its "i"
+    // ---- the row of country counts shows one plain line, a fact and not a setting, and keeps the rest behind its "i"
 
     [Fact]
     public void TheCountryRowIsOneLineAndHelpOnlyWithAFix() => Sta.Run(() =>
@@ -1125,7 +1125,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    // ---- issue 224: the switches are toggles, and what needs the eye is in view and announced
+    // ---- the switches are toggles, and what needs the eye is in view and announced
 
     [Fact]
     public void AScreenReaderCanToggleEverySwitch() => Sta.Run(() =>
@@ -1281,7 +1281,7 @@ public sealed partial class SettingsWindowTests
         Assert.True(said.Height >= w.AProblem.FontSize, "the message has no room");
         Assert.Equal(w.AProblem.Text, w.AProblem.Text.Trim());
         Assert.Contains("1 to 200", w.AProblem.Text, StringComparison.Ordinal);
-        Assert.Equal(SummaryLevel.Paused, w.AMark.Level);   // a hint, with a ring: not the diamond of a fault, though Save is refused (#12)
+        Assert.Equal(SummaryLevel.Paused, w.AMark.Level);   // a hint, with a ring: not the diamond of a fault, though Save is refused
         w.Close();
     });
 
@@ -1385,7 +1385,7 @@ public sealed partial class SettingsWindowTests
         using IDisposable size = TextScale.Force(percent);
         SettingsWindow w = Make(new Probe());
         w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null);
-        if (wide) { w.Width = 1100; }   // room for both on one line, which they do not take: one above the other at every width, one width (#119)
+        if (wide) { w.Width = 1100; }   // room for both on one line, which they do not take: one above the other at every width, one width
         Looks.ShowOutOfSight(w);
         Rect keep = InClient(w.ARemove, w), all = InClient(w.ARemoveAll, w);
         Assert.True(all.Top >= keep.Bottom - 0.5, "one above the other");

@@ -6,17 +6,17 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The PC's home network blocks (issue #107): outbound Windows Firewall rules of this PC's own store that block one program, for every protocol and every
-/// network profile, from sending to <see cref="SnowflakeProxy.HomeNetworkAddresses"/>. Made through Windows Firewall's own interface (HNetCfg.FwPolicy2),
-/// with no PowerShell or netsh started. A block rule wins over Windows Firewall's rules that allow, except one set to override block rules; Windows Firewall
-/// must be on, a policy can tell Windows to ignore rules made on the PC, and other programs' own filters are not ruled by it (docs/for-it-departments.md says
-/// what it does not cover). Needs an elevated process to change anything; reading needs none.
+/// Outbound Windows Firewall rules in this PC's own store that block one program from sending to <see cref="SnowflakeProxy.HomeNetworkAddresses"/>,
+/// for every protocol and network profile. Made through HNetCfg.FwPolicy2, without starting PowerShell or netsh.
+/// A block rule wins over allow rules, except an allow rule set to override blocks. It needs Windows Firewall on, a policy can tell
+/// Windows to ignore rules made on the PC, and other programs' own filters are not affected. docs/for-it-departments.md lists the gaps.
+/// Changing rules needs an elevated process; reading does not.
 /// </summary>
 public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
 {
     /// <summary>
-    /// Whether an exception is Windows Firewall failing (its service stopped, access refused, a value refused): late-bound COM turns the error code into the matching
-    /// .NET exception (FileNotFoundException, UnauthorizedAccessException, ArgumentException) or a COMException.
+    /// True if the exception means Windows Firewall failed (service stopped, access refused, value refused).
+    /// Late-bound COM maps the error code to one of these .NET exceptions or a COMException.
     /// </summary>
     public static bool IsFirewallFailure(Exception e) => e is COMException or IOException or UnauthorizedAccessException or ArgumentException;
 
@@ -82,7 +82,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
             try { rule = store.Rules.Item(name); }
             catch (Exception e) when (e.HResult == NotFound) { return null; }   // late-bound COM turns the error code into FileNotFoundException, not a COMException
             string? app = (string?)((dynamic)rule!).ApplicationName;
-            // A rule of the name for every program has no program: it is there, and it is not ours. One saved from Windows Firewall's window may name the folder as %ProgramData%.
+            // A rule with no program applies to every program, so it exists but is not ours.
+            // A rule saved from the Windows Firewall window may spell the folder as %ProgramData%, so expand it.
             return app is null ? string.Empty : Environment.ExpandEnvironmentVariables(app);
         }
         finally
@@ -92,8 +93,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
     }
 
     /// <summary>
-    /// Whether Windows Firewall is on for the networks the PC is on now and whether it uses rules made on this PC (issue #108), for the record for
-    /// troubleshooting. Needs no administrator. Null when Windows Firewall could not be asked at all; nothing is thrown.
+    /// Reads whether Windows Firewall is on for the current networks and whether it uses local rules, for troubleshooting.
+    /// Needs no administrator. Returns null if Windows Firewall cannot be queried; never throws.
     /// </summary>
     public static FirewallState? ReadState()
     {
@@ -113,7 +114,7 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         }
     }
 
-    /// <summary>Reads the state from Windows Firewall's policy, or a test's. Each part that Windows does not answer with S_OK (or S_FALSE where it means "some") is left unread.</summary>
+    /// <summary>Reads the state from a firewall policy (real or test). A part Windows does not answer with S_OK (or S_FALSE meaning "some") is left unread.</summary>
     internal static FirewallState ReadState(IFirewallPolicy policy)
     {
         ArgumentNullException.ThrowIfNull(policy);
@@ -158,7 +159,8 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         public int LocalPolicyModifyState(out int state) => policy.GetLocalPolicyModifyState(out state);
     }
 
-    // netfw.idl (Windows SDK 10.0.26100): INetFwPolicy2 (dual), in its order. Only the three readers are called; the slots between hold their places in the table.
+    // INetFwPolicy2 from netfw.idl (Windows SDK 10.0.26100), in vtable order.
+    // Only three readers are called; the other members are placeholders that keep the slots in place.
     [ComImport, Guid("98325047-C671-4174-8D81-DEFCD3F03186"), InterfaceType(ComInterfaceType.InterfaceIsDual)]
     private interface INetFwPolicy2
     {
@@ -192,13 +194,13 @@ public sealed partial class WindowsHomeNetworkBlocks : IHomeNetworkBlocks
         int GetLocalPolicyModifyState(out int modifyState);
     }
 
-    /// <summary>Lets go of a Windows Firewall object at once, rather than whenever the garbage collector next runs (#120).</summary>
+    /// <summary>Releases a COM object now instead of waiting for the garbage collector.</summary>
     private static void Release(object? com)
     {
         if (com is not null && Marshal.IsComObject(com)) { _ = Marshal.ReleaseComObject(com); }
     }
 
-    /// <summary>Windows Firewall's policy and its rules, made once for a call and let go when it ends (#120).</summary>
+    /// <summary>Holds the firewall policy and its rules for one call and releases them at the end.</summary>
     private sealed class Store : IDisposable
     {
         private readonly object _policy;

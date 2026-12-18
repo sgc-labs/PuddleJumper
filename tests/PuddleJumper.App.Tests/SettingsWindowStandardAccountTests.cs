@@ -7,7 +7,7 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>What a standard account gets (sgc-labs/PuddleJumper#206): the choices about sharing to read, and nothing the helper would only refuse.</summary>
+/// <summary>What a standard account gets: the choices about sharing to read, and nothing the helper would only refuse.</summary>
 public sealed partial class SettingsWindowTests
 {
     private static readonly string[] CloseAndSave = ["AClose", "ASave"];

@@ -7,26 +7,10 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1). Each step is undone, newest
-/// first, if a later one fails: nothing is ever reused or replaced, only made. The lists that tell which country each visitor is in
-/// (geoip and geoip6) come from <paramref name="geoIp"/> when it has a pair the proxy can read; without one the proxy is set up all
-/// the same, and counts every country as unknown.
+/// Sets up a Snowflake proxy as a low-privilege Windows service (a port of tools\Snowflake-Setup.ps1).
+/// If a step fails, the earlier steps are undone, newest first. Nothing existing is reused or replaced.
+/// Country lists come from <paramref name="geoIp"/> when it has a usable pair; otherwise the proxy runs and counts every country as unknown.
 /// </summary>
-/// <param name="sc">The service manager: sc.exe for changes, Windows' own answers for reads.</param>
-/// <param name="events">The event log sources.</param>
-/// <param name="files">The proxy's folder.</param>
-/// <param name="runtime">Ports and waiting for the proxy.</param>
-/// <param name="exe">Where the proxy's program comes from.</param>
-/// <param name="pinnedSha256">The only program that may be used, as its SHA-256.</param>
-/// <param name="root">The proxy's folder, which must not exist.</param>
-/// <param name="service">The service's name.</param>
-/// <param name="now">The time, for the marker.</param>
-/// <param name="delay">Waits (replaceable in tests).</param>
-/// <param name="random">Chooses the port (replaceable in tests).</param>
-/// <param name="inventory">The tor services and other Snowflake proxies on this PC, or null to not look.</param>
-/// <param name="limits">The PC's speed limits, or null when none can be made.</param>
-/// <param name="geoIp">Where the country lists come from, or null to set up without them.</param>
-/// <param name="blocks">The PC's home network blocks, or null to make none (issue #107).</param>
 public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IProxyFiles files, IProxyRuntime runtime, ISnowflakeExeSource exe, string pinnedSha256, string root,
     string service = SnowflakeProxy.ServiceName, Func<DateTime>? now = null, Func<TimeSpan, CancellationToken, Task>? delay = null, Func<int, int>? random = null, IPcInventory? inventory = null, ISpeedLimits? limits = null, IGeoIpSource? geoIp = null,
     IHomeNetworkBlocks? blocks = null) : IElevatedOperation
@@ -35,8 +19,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
     public const string OperationName = SupportVocabulary.SetupOperationName;
 
     /// <summary>
-    /// Whether a new proxy pauses on a metered connection when the request does not say (issue #23): it does, so a set-up from an app that does not ask
-    /// does not use a phone's data. A proxy set up before the setting has no line for it and keeps sharing on a metered connection, as it always did.
+    /// Whether a new proxy pauses on a metered connection when the request does not say. It does, so an app that does not ask
+    /// does not use up a phone's data. A proxy set up before this setting keeps sharing on metered connections.
     /// </summary>
     public const bool PauseOnMeteredUnlessSaid = true;
 
@@ -45,7 +29,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
 
     private const string DisplayName = "SGC Labs Snowflake proxy";
 
-    /// <summary>The step that makes the home network block (issue #107); the update makes it with the same words for a proxy set up before there was one.</summary>
+    /// <summary>The step that makes the home network block. The update reuses this text for proxies set up before the block existed.</summary>
     internal const string BlockStep = "Keeping it off your home network";
 
     /// <inheritdoc />
@@ -62,7 +46,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         _ = SnowflakeConf.Write(settings);   // throws for a value out of range
         _ = SnowflakeServiceCommands.Create(service, DisplayName, SnowflakeLayout.ImagePath(root));   // and for a name that is not plain
         int rate = args.ContainsKey("rateMbit") ? ElevatedArgs.Number(args, "rateMbit") : 0;
-        if (rate is < 0 or > SnowflakeProxy.MostMbit) { throw new ArgumentException("The speed limit is out of range."); }
+        if (rate is < 0 or > SnowflakeProxy.MaxMbit) { throw new ArgumentException("The speed limit is out of range."); }
         if (rate > 0 && limits is null) { throw new InvalidOperationException("Speed limits are not available here."); }
         bool bridgeAccepted = args.ContainsKey("torWarningAccepted") && ElevatedArgs.Bool(args, "torWarningAccepted");
         bool notCheckedAccepted = args.ContainsKey("torNotCheckedAccepted") && ElevatedArgs.Bool(args, "torNotCheckedAccepted");
@@ -105,9 +89,12 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             if (setup.Events.KindOf(setup.Service) != EventSourceKind.None) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             if (setup.Files.ParentProblem(setup.Root) is not null) { throw new ElevatedRefusal(Unsafe()); }
             _parentExisted = setup.Files.ParentExists(setup.Root);   // a folder above the proxy's that this setup makes is taken away again if the setup fails
-            // A speed limit for this proxy's program is left from a removal cut short, and is made again, as the block below; one for another program is not this setup's to replace.
+            // A speed limit left for this program by an interrupted removal is made again, like the home network block below.
+            // A limit of that name for another program is not ours to replace, so setup refuses (SpeedLimitInTheWay).
+            // The block works the same way: ours is made again, another program's is refused.
             if (rateMbit > 0 && setup.Limits!.Find(SnowflakeProxy.SpeedLimitName(setup.Service)) is { } limit && !setup.IsOurExe(limit.ExePath)) { throw new ElevatedRefusal(ElevatedWhy.SpeedLimitInTheWay); }
-            // A home network block for this proxy's program is left from a removal cut short, and is made again; one of the name for another program is not this setup's to replace.
+            // A home network block for this program may be left over from an interrupted removal; it is made again.
+            // A block with that name for another program is not ours to replace.
             if (setup.Blocks?.Find(SnowflakeProxy.HomeNetworkBlockName(setup.Service)) is { } blocked && !setup.IsOurExe(blocked)) { throw new ElevatedRefusal(ElevatedWhy.NameInUse); }
             try { _exe = setup.Exe.Read(); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.ProgramNotAsBuilt); }   // missing, unreadable, or in a place others can change (UnsafePathException is an IOException)
@@ -117,8 +104,8 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Looks for the country lists. A source with none, or with lists that are not right, is not a failure: the proxy is set up without
-        /// them (it works the same and counts every country as unknown) and the app can offer to add them later.
+        /// Looks for the country lists. Missing or invalid lists are not a failure: the proxy works the same without them,
+        /// counting every country as unknown, and the app can offer to add them later.
         /// </summary>
         private async Task FindLists(CancellationToken ct)
         {
@@ -134,9 +121,10 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
         }
 
         /// <summary>
-        /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use. When this PC's services cannot all be read the look fails and so does the
-        /// setup, before anything is changed, with a reason of its own (<see cref="ElevatedWhy.CouldNotCheckPc"/>): a service that was not read could be either, and the
-        /// person's yes to the Tor question does not cover another proxy (sgc-labs/sgc-shared#33).
+        /// Refuses beside a Tor bridge or another Snowflake proxy, and collects the ports they use.
+        /// If the services cannot all be read, setup fails before changing anything, with its own reason
+        /// (<see cref="ElevatedWhy.CouldNotCheckPc"/>): an unread service could be either one,
+        /// and the person's yes to the Tor question does not cover another proxy.
         /// </summary>
         private void CheckBesideThisPc(out List<int> taken)
         {
@@ -147,10 +135,9 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             IReadOnlyList<int> proxyPorts;
             try { (tors, proxies, proxyPorts) = (pc.TorServices(), pc.SnowflakeServices(), pc.SnowflakePorts()); }
             catch (UnauthorizedAccessException) { throw new ElevatedRefusal(ElevatedWhy.CouldNotCheckPc); }   // WindowsPcInventory's one failure for a services key, list or value it could not read
-            // The app asks first and passes on what the yes was to: torWarningAccepted for the bridge warning, which covers any Tor, and torNotCheckedAccepted for Tor whose settings could not be read
-            // or fully checked, which never covers a bridge this look can see (a yes to an unknown is not a yes to a known bridge). Without the yes that fits, the refusal says what was found, so the app can
-            // ask again with the warning that fits (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2).
-            // Decided from what the torrcs say (TorOnPc.YesNeeded), the same facts the app's warning is chosen from, never from the warning's sentence.
+            // The app asks first. torWarningAccepted covers the bridge warning (any Tor); torNotCheckedAccepted covers Tor whose settings could not be checked,
+            // and never covers a bridge we can see. Without the matching yes, the refusal says what was found so the app can ask again.
+            // The need is decided from the torrc facts (TorOnPc.YesNeeded), not from the warning's text.
             TorYes needed = TorOnPc.YesNeeded(tors);
             if (needed == TorYes.Bridge && !bridgeAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorBridgeFound); }
             if (needed == TorYes.NotChecked && !notCheckedAccepted) { throw new ElevatedRefusal(ElevatedWhy.TorFoundNotChecked); }
@@ -168,7 +155,7 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             await _service.RunAsync(SnowflakeServiceCommands.Privs(setup.Service), "limiting the service's privileges", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureActions(setup.Service), "setting a restart for when sharing stops", ct).ConfigureAwait(false);
             await _service.RunAsync(SnowflakeServiceCommands.FailureFlag(setup.Service), "restarting it after sharing ends by itself", ct).ConfigureAwait(false);
-            _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates (issue #58)
+            _serviceSid = ServiceIdentity.Sid(setup.Service);   // worked out as Windows does, not read from sc showsid, whose label Windows translates
         }
 
         private Task UndoService(CancellationToken ct) => _serviceMade ? _service.DeleteAsync(setup.Service, ct) : Task.CompletedTask;
@@ -225,7 +212,11 @@ public sealed class SnowflakeSetup(IServiceManager sc, IEventSources events, IPr
             return Task.CompletedTask;
         }
 
-        /// <summary>No limit was asked for: one left for this program by a removal cut short would hold the new proxy to its old rate. Windows not answering about speed limits never stops a set-up without one; a limit that is found and cannot be taken away does, or sharing would be slowed with no word of it.</summary>
+        /// <summary>
+        /// No limit was asked for, so remove one left by an interrupted removal, or the new proxy would keep the old rate.
+        /// If Windows cannot answer about limits, setup goes on. A limit that is found but cannot be removed stops it,
+        /// or sharing would be slowed with no word of it.
+        /// </summary>
         private void ClearLeftLimit()
         {
             string name = SnowflakeProxy.SpeedLimitName(setup.Service);

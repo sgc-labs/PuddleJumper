@@ -6,7 +6,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1 (issue #36).</summary>
+/// <summary>Finding the Snowflake proxy's port and reading its page on 127.0.0.1.</summary>
 public sealed class SnowflakeProxyTests
 {
     [Fact]
@@ -90,7 +90,7 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void ASettingsFileOverTheLimitIsNotRead()
     {
-        Assert.Null(SnowflakeProxy.ReadMetricsPort("MetricsPort=2000\n" + new string('#', SnowflakeProxy.MostConfBytes)));
+        Assert.Null(SnowflakeProxy.ReadMetricsPort("MetricsPort=2000\n" + new string('#', SnowflakeProxy.MaxConfBytes)));
     }
 
     [Fact]
@@ -139,14 +139,14 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public async Task APageOverTheLimitIsNoReading()
     {
-        using Server big = new(GoodPage + new string('#', SnowflakeProxy.MostPageBytes));
+        using Server big = new(GoodPage + new string('#', SnowflakeProxy.MaxPageBytes));
         Assert.Null(await SnowflakeProxy.FetchAsync(big.Port, Me));
     }
 
     [Fact]
     public async Task ALongPageOfUnknownLengthIsStoppedMidRead()
     {
-        using Server big = new(GoodPage + new string('#', SnowflakeProxy.MostPageBytes), noLength: true);
+        using Server big = new(GoodPage + new string('#', SnowflakeProxy.MaxPageBytes), noLength: true);
         Assert.Null(await SnowflakeProxy.FetchAsync(big.Port, Me));
     }
 

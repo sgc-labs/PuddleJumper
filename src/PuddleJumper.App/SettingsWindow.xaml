@@ -8,15 +8,11 @@
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="CanResize" shell:TextScale.Grows="True" shell:Placement.Remembers="settings"
         FocusManager.FocusedElement="{Binding ElementName=ALimitPeople}">
-    <!-- Settings (issue 230, docs\design\puddle-jumper-design.md section 11.2): cards of switches and number boxes in one column, no sentence on show (each is behind
-         the small "i" of its setting), the removals as quiet danger buttons in their own section, and Cancel and Save in a footer that is always in view. The choices
-         scroll if the window is taller than the screen (a small screen, big text); what needs the person's eye (a number that is wrong, a refusal, an update while it was open)
-         is outside the scrolling part, above the footer, so it is never out of sight; sharing that can be updated is first in the scrolling part, under the title. Tab goes top to bottom, then to the buttons. Enter saves, Esc cancels.
-         The words on show are held to a budget (docs/design/puddle-jumper-design.md section 10): the usual state has no sentence, and a line that a person needs
-         (what the spread does at its limit, that a speed limit is a guide, why country counts are off) is there only while it applies, under its setting.
-         The sub-rows are indented by a spacer made the way the switch is: a 44-wide part that grows with the text (shell:TextScale.Zoom) and a 12 gap after it that does not,
-         so the words of a sub-row start where the words of the switch above start at every text size (a test measures it at 100% to 225%).
-         Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test) is given it by BrandWindow.Prepare. -->
+    <!-- Settings (docs\design\puddle-jumper-design.md section 11.2). One column of cards; each setting's explanation sits behind its "i".
+         The removals have their own section, and Cancel and Save stay in a footer that is always in view. The choices scroll on a small
+         screen or with big text; errors, refusals and update notices sit outside the scrolling part so they stay visible. Enter saves, Esc cancels.
+         Sub-rows are indented by a 44 spacer that grows with the text plus a fixed 12 gap, so they line up with the switch text at every size.
+         Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -28,12 +24,11 @@
             <!-- the columns of every row (the number, its unit, the "i") are one size in every card, so the boxes line up -->
             <StackPanel Margin="28,24,28,24" Grid.IsSharedSizeScope="True">
                 <TextBlock Text="Settings" Style="{DynamicResource Brand.Style.Text.Title}" AutomationProperties.HeadingLevel="Level1" />
-                <!-- only for a standard account (issue 206): why the choices about sharing cannot be changed -->
+                <!-- only for a standard account: why the choices about sharing cannot be changed -->
                 <TextBlock x:Name="AStandardNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,8,0,0" Visibility="Collapsed" />
 
-                <!-- Sharing that is not the program this version comes with: one button puts it right (issue 289). First, under the title, so it is in sight as the window
-                     opens and far from the Remove buttons at the end; the main window says it too, in its own scrolling part, under the headline. Said as it appears, but the keyboard is not
-                     taken from where it is. The family's notice card. -->
+                <!-- Shown when the installed sharing program is not the one this version ships; one button fixes it. At the top, away from
+                     the Remove buttons. Announced when it appears without moving the keyboard focus. -->
                 <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center"
@@ -146,7 +141,7 @@
                         <TextBlock x:Name="ASpeedNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <Separator x:Name="APauseDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- only on a PC that has a battery (issue 253): hiding the switch never changes what is saved, and the divider above it goes with it -->
+                        <!-- only on a PC that has a battery: hiding the switch never changes what is saved, and the divider above it goes with it -->
                         <Grid x:Name="APauseRow" Margin="20,4">
                             <CheckBox x:Name="APause" Style="{DynamicResource Brand.Style.Switch}" Content="Pause on battery" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="When on, it pauses on battery and carries on when plugged in." />
@@ -161,13 +156,13 @@
                             <d:InfoGlyphButton x:Name="AMeteredInfo" Grid.Column="1" Style="{DynamicResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About pausing on a metered connection"
                                           AutomationProperties.HelpText="Shows or hides a note about this setting." />
                         </Grid>
-                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered (issue 23): the connection does not pause sharing then -->
+                        <!-- on show when the switch is greyed out, or when Windows did not say whether the connection is metered: the connection does not pause sharing then -->
                         <TextBlock x:Name="AMeteredNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         <TextBlock x:Name="AMeteredAbout" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                     </StackPanel>
                 </ContentControl>
 
-                <!-- only the installed copy offers it (#68, #95): any other copy hides the heading and the card -->
+                <!-- only the installed copy offers it: any other copy hides the heading and the card -->
                 <TextBlock x:Name="ASignInTitle" Text="Windows" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl x:Name="ASignInCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
@@ -175,7 +170,7 @@
                             <CheckBox x:Name="ASignIn" Style="{DynamicResource Brand.Style.Switch}" Content="Open Puddle Jumper when I sign in" VerticalAlignment="Center"
                                       AutomationProperties.HelpText="Opens the app in the tray. Does not start or stop sharing." />
                         </Grid>
-                        <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is (issue 210) -->
+                        <!-- on show, not only in the help text (rule 8): the switch is only about opening the app; it leaves sharing as it is -->
                         <TextBlock x:Name="ASignInNote" Text="Does not start or stop sharing." Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="20,0,20,12" />
                     </StackPanel>
                 </ContentControl>
@@ -209,7 +204,7 @@
                         </DockPanel>
                         <Separator Style="{DynamicResource Brand.Style.Divider}" />
 
-                        <!-- The app's one request to the internet (issue 111): on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in" is. -->
+                        <!-- The app's one request to the internet: on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in" is. -->
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
@@ -236,7 +231,7 @@
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Unit" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Info" />
                             </Grid.ColumnDefinitions>
-                            <!-- A fact, not a setting (issue #50): one plain line that says whether Puddle Jumper counts which countries people connect from, with no
+                            <!-- A fact, not a setting: one plain line that says whether Puddle Jumper counts which countries people connect from, with no
                                  On or Off that would look like a switch with no switch. Shown and told to a screen reader as it is, and told again when it changes. -->
                             <TextBlock x:Name="ACountryState" Grid.ColumnSpan="3" Text="Checking the list of countries…" Style="{DynamicResource Brand.Style.Text.Body}"
                                        TextWrapping="Wrap" VerticalAlignment="Center" Padding="0,8" Margin="0,0,8,0"
@@ -259,7 +254,7 @@
                 </ContentControl>
 
                 <TextBlock x:Name="ARemoveTitle" Text="Remove" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,4" AutomationProperties.HeadingLevel="Level2" />
-                <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. One above the other, each as wide as the wider, at every text size (issue 119). -->
+                <!-- quiet danger buttons: an outline and no fill, so they cannot be mistaken for the way to leave; their edge is on the column of the heading and the cards. One above the other, each as wide as the wider, at every text size. -->
                 <StackPanel x:Name="ARemovals" HorizontalAlignment="Left">
                     <Button x:Name="ARemove" Style="{DynamicResource Brand.Style.Button.QuietDanger}" Content="Remove sharing but keep the app…" Margin="0,0,0,12"
                             AutomationProperties.Name="Remove sharing but keep the app"
@@ -272,12 +267,12 @@
         </ScrollViewer>
 
         <!-- What needs the person's eye is here, outside the scrolling part: a newer version is installed (one button opens it), a number is wrong, a change was refused. -->
-        <!-- They take at most two fifths of the window (in code, StripsShare), and scroll inside that: with all three on show at the biggest text on a small screen they would otherwise leave the choices a
-             few pixels (measured: 17), and nothing could be read or reached. A button in them takes the keyboard to itself and scrolls into view. -->
+        <!-- At most two fifths of the window (StripsShare), scrolling inside that, so the choices keep room at the biggest text size.
+             A button in here takes focus and scrolls into view. -->
         <ScrollViewer x:Name="AStrips" Style="{DynamicResource Brand.Style.ScrollViewer}" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
         <StackPanel Margin="28,0,28,12">
-            <!-- First, so it is in view whenever the strip is at the top (Say() scrolls there): an error or a note is never left below the fold of this strip. What is wrong, or what was not done, said in a sentence: a shape as well as the words (a diamond for a problem, a ring for "nothing was changed"). A box a person
-                 can select and copy from, announced to a screen reader when it appears. -->
+            <!-- First, so it is in view when the strip scrolls to the top. The error or note in a sentence, with a shape as well
+                 (a diamond for a problem, a ring for "nothing was changed"). Selectable, and announced when it appears. -->
             <Grid Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=AProblem}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />

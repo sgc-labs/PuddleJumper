@@ -6,7 +6,7 @@ using System.Text;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The record for troubleshooting's part about the sharing program (issue #105): what Windows and the sharing program say, and what its log shows, in words from
+/// The record for troubleshooting's part about the sharing program: what Windows and the sharing program say, and what its log shows, in words from
 /// closed lists alone. Everything is read from fakes and folders of the test's own, never this PC's service or ProgramData.
 /// </summary>
 public sealed class SharingRecordTests
@@ -297,7 +297,7 @@ public sealed class SharingRecordTests
     {
         using TestFolder folder = new();
         string root = Proxy(folder, "MetricsPort=2000\r\n");
-        File.WriteAllBytes(folder.MakeFile(@"Snowflake\data\snowflake.log"), new byte[SharingRecord.MostLogBytes + 1]);
+        File.WriteAllBytes(folder.MakeFile(@"Snowflake\data\snowflake.log"), new byte[SharingRecord.MaxLogBytes + 1]);
         Assert.Equal(SharingLogState.NotReadable, Gather(root).LogState);
     }
 
@@ -330,7 +330,7 @@ public sealed class SharingRecordTests
     [Fact]
     public void AFirewallOffOrIgnoringPcRulesIsSaidSo()
     {
-        // issue #108: the rule is made, and does nothing, while Windows Firewall is off for the network the PC is on, or a group policy stops it using rules made on the PC
+        // the rule is made, and does nothing, while Windows Firewall is off for the network the PC is on, or a group policy stops it using rules made on the PC
         Assert.Equal(
             "Windows Firewall:\r\n  It counts the networks this PC is on now as domain, private and public.\r\n" +
             "  Its setting on this PC for domain networks is on.\r\n" +

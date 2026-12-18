@@ -10,8 +10,8 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The design gallery (issue sgc-labs/sgc-shared#4): every component, and the real windows and the real tray menu, drawn in light, dark and high contrast, at
-/// 100% and, when pictures are written, at 150% (#121). With <c>PJ_DESIGN_OUT</c> set to a folder the pictures are written there as PNGs (docs\design\ holds
+/// The design gallery: every component, and the real windows and the real tray menu, drawn in light, dark and high contrast, at
+/// 100% and, when pictures are written, at 150%. With <c>PJ_DESIGN_OUT</c> set to a folder the pictures are written there as PNGs (docs\design\ holds
 /// the kept ones); otherwise the tests only check that every picture draws. The mock-ups stay as the tests' record of what each window says
 /// (<see cref="RealMainPicturesTests"/>), but no picture is drawn from them: every window in a picture is the real one. The gallery is a test, never part of the app.
 /// </summary>
@@ -121,7 +121,7 @@ public sealed class DesignGalleryTests
     [Fact]
     public void TheMarkInEveryScenesHeaderAndBannerIsTheOneBlueRingAndTheCraft() => Sta.Run(() =>
     {
-        // issue #80: the gallery's pictures show the mark as the app draws it: a ring in the one blue, and a craft whose only orange is its engine glow
+        // the gallery's pictures show the mark as the app draws it: a ring in the one blue, and a craft whose only orange is its engine glow
         foreach (double size in MarkSizes)
         {
             var root = Assert.IsType<Canvas>(Scenes.Mark(size).Child);

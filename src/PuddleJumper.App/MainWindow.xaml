@@ -6,7 +6,7 @@
         Title="Puddle Jumper" Width="480" Height="580" MinWidth="400" MinHeight="400"
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterScreen" shell:TextScale.Grows="True" shell:Placement.Remembers="main">
-    <!-- The main window (issue 230, docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, the two figures, and everything that
+    <!-- The main window (docs\design\puddle-jumper-design.md section 11.1): the band, one calm statement, the two figures, and everything that
          explains behind a closed Learn more, with the one action always in view in the footer. Every style is a dynamic resource: the application holds the
          family's look (App.xaml), and a window built without one (a test) is given it by BrandWindow.Prepare. -->
     <Grid>
@@ -37,9 +37,8 @@
                      and at most one short line; a screen reader is told the headline, the line and the level, and again when they change. -->
                 <d:StatusHero x:Name="AHero" Style="{DynamicResource Brand.Style.Hero}" />
 
-                <!-- A newer sharing program waits (issue 289): one short line and the one button that puts it in place, in the scrolling part, under the headline (issue 21: outside it, at the
-                     window's smallest size, it left the headline about one line of room; above the headline it would push the headline out of sight there), so nothing is pushed out of view and it scrolls with the rest. There only
-                     while an update is ready or one was cut short. Said as it appears, but the keyboard is not taken from where it is. The family's notice card. -->
+                <!-- A newer sharing program is ready: one line and the button that installs it. Inside the scrolling part, under the headline,
+                     so it never squeezes the headline at the smallest window size. Announced when it appears without moving the keyboard focus. -->
                 <ContentControl x:Name="AUpdate" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AUpdateText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
@@ -49,7 +48,7 @@
                     </shell:EdgeRow>
                 </ContentControl>
 
-                <!-- A newer Puddle Jumper is out (issue 111): the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
+                <!-- A newer Puddle Jumper is out: the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
                      page; nothing is downloaded or installed by the app. Said as it appears, without taking the keyboard. -->
                 <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
@@ -76,7 +75,7 @@
                 <!-- Where connections came from: here only while counting by country is on and there is something to say, and not at all otherwise. -->
                 <TextBlock x:Name="ACountries" Style="{DynamicResource Brand.Style.Text.Secondary}" Margin="0,12,0,0" Visibility="Collapsed" />
 
-                <!-- The totals of the months that are over (issue 22): closed until the person opens it, and not there before there is one. Its rows are made in code. -->
+                <!-- The totals of the months that are over: closed until the person opens it, and not there before there is one. Its rows are made in code. -->
                 <d:Disclosure x:Name="APast" Header="Past months" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
                           AutomationProperties.Name="Past months">
                     <StackPanel>
@@ -88,7 +87,7 @@
                     </StackPanel>
                 </d:Disclosure>
 
-                <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. Centred under the centred hero, as About's small print is under its banner (issue 119). -->
+                <!-- Everything that explains: closed until the person opens it, and not there when there is nothing to explain. Centred under the centred hero, as About's small print is under its banner. -->
                 <d:Disclosure x:Name="ALearn" Header="Learn more" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,12,0,0" HorizontalContentAlignment="Center" Visibility="Collapsed"
                           AutomationProperties.Name="Learn more">
                     <TextBlock x:Name="ADetails" Style="{DynamicResource Brand.Style.Text.Secondary}" />

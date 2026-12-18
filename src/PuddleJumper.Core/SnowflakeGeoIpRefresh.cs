@@ -6,14 +6,10 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The part of putting country lists into a proxy that does not touch the service: finding a pair that is newer than the one in place,
-/// saving it, and telling the settings to use it, each put back as it was. <see cref="SnowflakeGeoIpUpdate"/> stops and starts the service
-/// around it, and <see cref="SnowflakeUpdate"/> does the same around the replacing of the program, so one stop of the service covers both.
+/// The part of a GeoIP list update that does not touch the service: find a newer pair, save it, and point the settings at it.
+/// Each step can be undone. <see cref="SnowflakeGeoIpUpdate"/> and <see cref="SnowflakeUpdate"/> stop and start the service around it,
+/// so one stop covers both.
 /// </summary>
-/// <param name="conf">The settings file.</param>
-/// <param name="lists">The lists in the proxy's folder.</param>
-/// <param name="source">Where the new lists come from.</param>
-/// <param name="root">The proxy's folder.</param>
 internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSource source, string root)
 {
     private SnowflakeSettings _current = SnowflakeSettings.Default(SnowflakePorts.Lowest);
@@ -31,10 +27,7 @@ internal sealed class GeoIpRefresh(IProxyConf conf, IProxyLists lists, IGeoIpSou
     /// <summary>True when there is nothing to save and nothing to tell the settings.</summary>
     public bool NothingToDo => !WriteFiles && !SetFlags;
 
-    /// <summary>Looks for a pair that is newer than the one in place (or any, when none is), and works out what is to be done.</summary>
-    /// <param name="current">The settings as they are.</param>
-    /// <param name="oldConf">The settings file's bytes as they are, to put back.</param>
-    /// <param name="cancel">Stops the look.</param>
+    /// <summary>Looks for a pair newer than the one in place (or any, if none) and decides what to write.</summary>
     /// <exception cref="ElevatedRefusal">The source has no usable lists.</exception>
     public async Task FindAsync(SnowflakeSettings current, byte[] oldConf, CancellationToken cancel)
     {

@@ -23,7 +23,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState NotSetUp { get; } = new("not set up", SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.", "Set up", false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. You are shown what it shares before anything starts.");
 
-    /// <summary>The same in a standard account, which cannot set it up: no button (sgc-labs/PuddleJumper#201).</summary>
+    /// <summary>The same in a standard account, which cannot set it up: no button.</summary>
     public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.", null, false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. " + SnowflakeSummary.AskAnAdministrator);
 
@@ -55,7 +55,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Problem { get; } = new("problem", SummaryLevel.Problem, "Something went wrong", "It tries again every 5 minutes.", "Save a record for troubleshooting", true,
         "If this keeps happening, press Save a record for troubleshooting, then give the file to whoever is helping you.");
 
-    /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago (#159).</summary>
+    /// <summary>Windows says sharing is stopped, and starts it by itself shortly: the PC started only minutes ago.</summary>
     public static MainMockState StartingSoon { get; } = new("starting soon", SummaryLevel.Paused, "Starting soon", "Sharing starts by itself shortly.", "Start sharing", false,
         "Windows starts sharing a minute or two after this PC starts. Start sharing starts it now.");
 
@@ -63,15 +63,15 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState Update { get; } = new("update", SummaryLevel.Problem, "Needs an update", "Update Puddle Jumper.", "Open the download page", true,
         "This version does not know what Puddle Jumper reported.");
 
-    /// <summary>The sharing program is gone, and the app's own copy can be put back (#81).</summary>
+    /// <summary>The sharing program is gone, and the app's own copy can be put back.</summary>
     public static MainMockState ProgramMissing { get; } = new("program missing", SummaryLevel.Problem, "Snowflake is missing", "Put it back to share again.", "Put back Snowflake", false,
         "An antivirus may have removed it. Put back Snowflake copies it again from Puddle Jumper's folder. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history).");
 
-    /// <summary>The sharing program is gone and so is the app's own copy (#192).</summary>
+    /// <summary>The sharing program is gone and so is the app's own copy.</summary>
     public static MainMockState ProgramAndCopyMissing { get; } = new("program and copy missing", SummaryLevel.Problem, "Snowflake is missing", "Install Puddle Jumper again.", "Open the download page", false,
         "An antivirus may have removed it. Allow it in your antivirus first (Windows Security: Virus & threat protection, Protection history). After installing, press Put back Snowflake.");
 
-    /// <summary>An antivirus would not let the sharing program start (#82).</summary>
+    /// <summary>An antivirus would not let the sharing program start.</summary>
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Snowflake to share again.", "Open Windows Security", false,
         "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 

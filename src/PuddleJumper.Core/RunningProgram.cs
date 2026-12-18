@@ -5,10 +5,7 @@ using System.IO;
 
 namespace PuddleJumper.Core;
 
-/// <summary>What is known of a program's file: how long it is, when it was last written and which version it says it is.</summary>
-/// <param name="Length">The file's size in bytes.</param>
-/// <param name="LastWriteUtc">When the file was last written, in UTC.</param>
-/// <param name="Version">The version the file says it is (its file version, then its product version), or an empty text when it says none.</param>
+/// <summary>Size, last-write time (UTC) and version of a program file. Version is empty when the file has none.</summary>
 public sealed record ProgramFileFacts(long Length, DateTime LastWriteUtc, string Version);
 
 /// <summary>Looks at a program's file (replaceable in tests, so the detector can be driven through every case).</summary>
@@ -48,14 +45,12 @@ public enum ProgramFileState
 }
 
 /// <summary>
-/// Notices that the program file this run started from has since been replaced by another (issue sgc-labs/Chappaai#225): an upgrade that ran while the app was open
-/// in somebody else's session puts a newer version where the running one was, and the running one cannot do what it was asked any more. The
-/// identity taken at the start is the file's size, its last-write time and its version; the file is replaced when its path is missing now (an
-/// upgrade replaces the whole <c>current</c> folder, and a running program can be renamed away or kept by Windows, never overwritten) or when
-/// any of the three differs. The version is in because an installer may give files fixed times, so a new build of the same size could pass on
-/// size and time alone. A file that cannot be looked at is never called replaced: the answer is <see cref="ProgramFileState.Unknown"/>, so
-/// the person is never told a newer version is installed on a guess.
-/// <para>Cheap (one look at the file), never throws, and does nothing until asked.</para>
+/// Detects that the program file this run started from has been replaced, for example by an upgrade run in another session.
+/// At start it records the file's size, last-write time and version; the file counts as replaced if any one differs or the path is gone.
+/// A missing path means replaced: an upgrade replaces the whole <c>current</c> folder, and Windows lets a running program be renamed away or kept, never overwritten.
+/// Version is compared because an installer may give files fixed times, so a new build of the same size could pass on size and time alone.
+/// A file that cannot be read gives <see cref="ProgramFileState.Unknown"/>, so the user is never told a newer version is installed on a guess.
+/// Does one file lookup, only when asked, and never throws.
 /// </summary>
 public sealed class RunningProgram
 {
@@ -75,9 +70,7 @@ public sealed class RunningProgram
     /// <summary>What the file was at the start, or null when it could not be looked at then (every check then says <see cref="ProgramFileState.Unknown"/>).</summary>
     public ProgramFileFacts? AtStart => _atStart;
 
-    /// <summary>Remembers the file at <paramref name="path"/> as it is now. Never throws: a path that cannot be looked at gives a detector that always says Unknown.</summary>
-    /// <param name="path">The program's own file (its full path).</param>
-    /// <param name="reader">How to look at the file; the real disk when omitted.</param>
+    /// <summary>Records the file at <paramref name="path"/> as it is now. Never throws: an unreadable path gives a detector that always says Unknown.</summary>
     public static RunningProgram Remember(string? path, IProgramFileReader? reader = null)
     {
         reader ??= new DiskProgramFileReader();

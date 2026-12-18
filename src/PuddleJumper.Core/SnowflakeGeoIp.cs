@@ -9,12 +9,12 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The two lists that tell a Snowflake proxy which country an address is in (tor's <c>geoip</c> and <c>geoip6</c>), as they are
-/// installed in the proxy's folder. Without them the proxy works the same and counts every visitor's country as "??".
+/// The two country lists (tor's <c>geoip</c> and <c>geoip6</c>) as installed in the proxy's folder.
+/// Without them the proxy still works but counts every visitor's country as "??".
 /// </summary>
-/// <param name="V4">The IPv4 list: lines of <c>low,high,CC</c>, the addresses as whole numbers.</param>
-/// <param name="V6">The IPv6 list: lines of <c>low,high,CC</c>, the addresses as IPv6 text.</param>
-/// <param name="From">Where they came from, for the record only (<see cref="FromRelay"/>, <see cref="FromInstalled"/>): never shown to the person.</param>
+/// <param name="V4">Lines of <c>low,high,CC</c>, with addresses as whole numbers.</param>
+/// <param name="V6">Lines of <c>low,high,CC</c>, with addresses as IPv6 text.</param>
+/// <param name="From">Where the lists came from, for the record only. Never shown to the user.</param>
 public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
 {
     /// <summary>The lists of a tor relay on this PC.</summary>
@@ -35,8 +35,8 @@ public sealed record GeoIpFiles(byte[] V4, byte[] V6, string From)
 }
 
 /// <summary>
-/// The only pair of lists a build may install from its own files: the SHA-256 of each, as 64 lowercase hex digits. A list that is not
-/// exactly the pinned one is never used, whatever is in it (the same rule as the pinned program).
+/// The only pair of lists a build may install from its own files, as the SHA-256 of each in 64 lowercase hex digits.
+/// A list that does not match its hash is never used, the same rule as for the pinned program.
 /// </summary>
 public sealed partial class GeoIpPin
 {
@@ -69,10 +69,10 @@ public sealed partial class GeoIpPin
 }
 
 /// <summary>
-/// Where the country lists come from: the one place a real source is plugged in. A source returns lists only when it has checked
-/// where they came from (a pinned hash, an administrators-only folder, or a signature); <see cref="GeoIpLists.Problem(GeoIpFiles)"/>
-/// then checks that they are lists the proxy can read. It returns null when it has none to give, and throws (an
-/// <see cref="IOException"/> or <see cref="InvalidOperationException"/>) when it had some and they are not right.
+/// Where the country lists come from, and the one place a real source is plugged in. A source returns lists only after checking
+/// their origin (pinned hash, administrators-only folder or signature); <see cref="GeoIpLists.Problem(GeoIpFiles)"/> then checks
+/// the proxy can read them. Returns null when it has none, and throws <see cref="IOException"/> or
+/// <see cref="InvalidOperationException"/> when it has lists that are wrong.
 /// </summary>
 public interface IGeoIpSource
 {
@@ -81,11 +81,10 @@ public interface IGeoIpSource
 }
 
 /// <summary>
-/// What a country list must look like, as strictly as the proxy reads it. The proxy's reading library
-/// (gitlab.torproject.org/tpo/anti-censorship/geoip, as pinned in the host's go.sum) takes every line that does not start with
-/// <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line (so a blank line is not skipped, it panics) and looks
-/// addresses up by binary search (so the lines must be in order). A list that breaks any of this would be refused or would crash the
-/// proxy, so it is refused here, before it is written anywhere.
+/// Checks a country list as strictly as the proxy reads it. The proxy's geoip library (the version pinned in the host's go.sum)
+/// takes every line not starting with <c>#</c> as <c>low,high,CC</c>, indexes the first character of every line (so a blank
+/// line panics), and uses binary search (so lines must be in order). A list that breaks this would be refused or crash the proxy,
+/// so it is refused here, before it is written anywhere.
 /// </summary>
 public static class GeoIpLists
 {
@@ -93,13 +92,13 @@ public static class GeoIpLists
     public const string V4Name = "geoip", V6Name = "geoip6";
 
     /// <summary>A list is at least 100 KB (the real ones are about 10 MB and 16 MB) and at most 64 MB.</summary>
-    public const int LeastBytes = 100 * 1024, MostBytes = 64 * 1024 * 1024;
+    public const int MinBytes = 100 * 1024, MaxBytes = 64 * 1024 * 1024;
 
     /// <summary>A list has at least this many ranges.</summary>
     public const int LeastRanges = 1000;
 
     /// <summary>The longest a line may be: an IPv6 range is at most 82 characters, a comment may be longer.</summary>
-    public const int MostLineBytes = 100, MostCommentBytes = 1000;
+    public const int MaxLineBytes = 100, MaxCommentBytes = 1000;
 
     /// <summary>How far into a list its header is looked for.</summary>
     public const int HeaderBytes = 8192;
@@ -119,13 +118,11 @@ public static class GeoIpLists
             : null;
     }
 
-    /// <summary>Why these bytes are not a list the proxy can read (a plain phrase), or null when every line is fine.</summary>
-    /// <param name="bytes">The whole file.</param>
-    /// <param name="v6">True for the IPv6 list.</param>
+    /// <summary>Why these bytes are not a list the proxy can read, as a plain phrase, or null when every line is fine.</summary>
     public static string? Problem(ReadOnlySpan<byte> bytes, bool v6)
     {
-        if (bytes.Length < LeastBytes) { return "is too small to be a country list"; }
-        if (bytes.Length > MostBytes) { return "is too big to be a country list"; }
+        if (bytes.Length < MinBytes) { return "is too small to be a country list"; }
+        if (bytes.Length > MaxBytes) { return "is too big to be a country list"; }
         for (int i = 0; i < bytes.Length; i++)
         {
             byte b = bytes[i];
@@ -150,10 +147,10 @@ public static class GeoIpLists
             if (line.Length == 0) { return $"has a blank line (line {lineNumber}), which Puddle Jumper cannot read"; }
             if (line[0] == (byte)'#')
             {
-                if (line.Length > MostCommentBytes) { return $"has a comment that is too long (line {lineNumber})"; }
+                if (line.Length > MaxCommentBytes) { return $"has a comment that is too long (line {lineNumber})"; }
                 continue;
             }
-            if (line.Length > MostLineBytes) { return $"has a line that is too long (line {lineNumber})"; }
+            if (line.Length > MaxLineBytes) { return $"has a line that is too long (line {lineNumber})"; }
             if (!TryParseRange(line, v6, out UInt128 low, out UInt128 high)) { return $"has a line that is not a range and a country (line {lineNumber})"; }
             if (low > high) { return $"has a range that ends before it starts (line {lineNumber})"; }
             if (ranges > 0 && low <= previousHigh) { return $"is not in order, or has ranges that overlap (line {lineNumber})"; }
@@ -163,7 +160,7 @@ public static class GeoIpLists
         return ranges < LeastRanges ? "has too few ranges to be a country list" : null;
     }
 
-    /// <summary>Why the start of a list (its first bytes, enough to hold its header and its first range) is not one, or null. For looking at a list without reading all of it.</summary>
+    /// <summary>Like <c>Problem</c>, but for the first bytes of a list only (its header and first range). Returns null when they look fine.</summary>
     public static string? HeadProblem(ReadOnlySpan<byte> head, bool v6)
     {
         ReadOnlySpan<byte> rest = head;
@@ -176,7 +173,7 @@ public static class GeoIpLists
             if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
             if (line.Length == 0) { return "has a blank line before its first range"; }
             if (line[0] == (byte)'#') { continue; }
-            return line.Length <= MostLineBytes && TryParseRange(line, v6, out _, out _) ? null : "does not start with a range and a country";
+            return line.Length <= MaxLineBytes && TryParseRange(line, v6, out _, out _) ? null : "does not start with a range and a country";
         }
         return "has no ranges at its start";
     }
@@ -191,7 +188,7 @@ public static class GeoIpLists
             ReadOnlySpan<byte> line = end < 0 ? rest : rest[..end];
             rest = end < 0 ? [] : rest[(end + 1)..];
             if (line.Length > 0 && line[^1] == (byte)'\r') { line = line[..^1]; }
-            if (line.Length > MostCommentBytes) { return null; }
+            if (line.Length > MaxCommentBytes) { return null; }
             string text = System.Text.Encoding.ASCII.GetString(line);
             if (text.StartsWith(GeneratedPrefix, StringComparison.Ordinal))
             {
@@ -293,12 +290,11 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
         _ => Generated is { } made ? $"Puddle Jumper's list of countries is from {Date(made)}." : "Puddle Jumper has a list of countries.",
     };
 
-    /// <summary>True when the proxy has a list of countries it can read, so it counts the people it helps by country (it carries on the same without one, and counts them all as unknown).</summary>
+    /// <summary>True when the proxy has a readable country list and so counts people by country. Without one it works the same and counts everyone as unknown.</summary>
     public bool CountsOn => State is GeoIpState.Current or GeoIpState.Old or GeoIpState.UpdateAvailable;
 
     /// <summary>
-    /// The short plain answer to "does it count by country", said as a fact and not as a setting (it has no switch: issue #50): the line Settings shows, above
-    /// <see cref="Sentence"/>.
+    /// The line Settings shows above <see cref="Sentence"/>. It states whether counting by country is on, as a fact, because there is no switch for it.
     /// </summary>
     public string Headline => CountsOn ? CountingLine : NotCountingLine;
 
@@ -311,12 +307,11 @@ public sealed record GeoIpReport(GeoIpState State, DateTime? Generated, bool Fix
     /// <summary>What the button says, or empty when there is none.</summary>
     public string ButtonText => !Fixable ? string.Empty : State == GeoIpState.UpdateAvailable ? "Update the list of countries" : "Add the list of countries";
 
-    /// <summary>The state of a proxy's lists.</summary>
-    /// <param name="settings">What the proxy's settings file says (null when it could not be read).</param>
-    /// <param name="v4Head">The first bytes of the IPv4 list, or null when the file is not there.</param>
-    /// <param name="v6Head">The first bytes of the IPv6 list, or null when the file is not there.</param>
-    /// <param name="available">The lists that can be had now (from a source), or null when none can.</param>
-    /// <param name="nowUtc">The time now.</param>
+    /// <summary>Works out the state of a proxy's lists from its settings and the start of each list file.</summary>
+    /// <param name="settings">The proxy's settings, or null if they could not be read.</param>
+    /// <param name="v4Head">First bytes of the IPv4 list, or null if the file is missing.</param>
+    /// <param name="v6Head">First bytes of the IPv6 list, or null if the file is missing.</param>
+    /// <param name="available">Lists a source can supply now, or null.</param>
     public static GeoIpReport Of(SnowflakeSettings? settings, byte[]? v4Head, byte[]? v6Head, GeoIpFiles? available, DateTime nowUtc)
     {
         bool canGet = available is not null;

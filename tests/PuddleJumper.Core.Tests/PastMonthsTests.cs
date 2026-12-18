@@ -5,7 +5,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The months that are over: read from the proxy's page, and as the lines the window shows and copies (issue #22).</summary>
+/// <summary>The months that are over: read from the proxy's page, and as the lines the window shows and copies.</summary>
 public sealed class PastMonthsTests : IDisposable
 {
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;

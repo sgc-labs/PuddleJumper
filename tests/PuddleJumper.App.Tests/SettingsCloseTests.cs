@@ -18,7 +18,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Settings ends with Close, not Cancel (issue #46): opened to look, or to press a removal button, there is nothing to cancel. Close leaves without saving, as
+/// Settings ends with Close, not Cancel: opened to look, or to press a removal button, there is nothing to cancel. Close leaves without saving, as
 /// Cancel did, and when something was changed and not saved it asks first, whether the person pressed Close, Esc or the title bar's X. A window the program closes
 /// itself (after a save or a removal, or with the app) never stops on that question.
 /// </summary>
@@ -146,7 +146,7 @@ public sealed class SettingsCloseTests
         Assert.Empty(run.Asked);
     });
 
-    /// <summary>Settings with every limit off and spreading off, set here so the tests do not depend on the PC's settings (issue #1).</summary>
+    /// <summary>Settings with every limit off and spreading off, set here so the tests do not depend on the PC's settings.</summary>
     private static readonly SnowflakeSettings NoLimits = new(0, 12345, 0, 1, true, true);
 
     private static (PjSettings Window, Run Run) SettingsWithNoLimits(bool answer)

@@ -6,8 +6,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// A file read from a place only administrators can change: the file and every folder above it, checked, then opened through a
-/// handle that refuses links. Whoever can change the file could change what the proxy counts, so nothing else is read.
+/// Reads a file only if it and every folder above it can be changed by administrators alone, and opens it with a handle that refuses links.
+/// Anyone who could change the file could change what the proxy counts.
 /// </summary>
 public sealed class AdminOnlyFileReader : IGeoIpFileReader
 {
@@ -25,7 +25,7 @@ public sealed class AdminOnlyFileReader : IGeoIpFileReader
         }
         if (AdminOnly.CheckChain(path) is { } reason) { throw new UnsafePathException($"Refusing to use {path} as administrator: {reason}."); }
         using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
-        return SafeFs.ReadAll(file, GeoIpLists.MostBytes);
+        return SafeFs.ReadAll(file, GeoIpLists.MaxBytes);
     }
 }
 
@@ -45,7 +45,7 @@ public sealed class ProxyLists : IProxyLists
         RequireName(name);
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using SafeNode? file = OpenOrNull(folder, name, SafeAccess.Read);
-        return file is null ? null : SafeFs.ReadAll(file, GeoIpLists.MostBytes);
+        return file is null ? null : SafeFs.ReadAll(file, GeoIpLists.MaxBytes);
     }
 
     /// <inheritdoc />
@@ -62,7 +62,7 @@ public sealed class ProxyLists : IProxyLists
     {
         RequireName(name);
         ArgumentNullException.ThrowIfNull(bytes);
-        if (bytes.Length > GeoIpLists.MostBytes) { throw new ArgumentException("Not a country list.", nameof(bytes)); }
+        if (bytes.Length > GeoIpLists.MaxBytes) { throw new ArgumentException("Not a country list.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using (OpenOrNull(folder, name, SafeAccess.None)) { }   // a list that is a link is refused here, not replaced
         SafeFs.EnablePrivileges();   // setting the owner of the new file needs them

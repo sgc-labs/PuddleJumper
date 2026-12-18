@@ -4,7 +4,7 @@ using System.Globalization;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The Snowflake host's metrics page as a reading, and the sentence each state gets (issue #36).</summary>
+/// <summary>The Snowflake host's metrics page as a reading, and the sentence each state gets.</summary>
 public sealed class SnowflakeMetricsTests : IDisposable
 {
     private readonly CultureInfo _culture = CultureInfo.CurrentCulture;
@@ -198,7 +198,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
 
     private const string StricterRouter = "Your router only lets in connections it is expecting, as most home routers do. So Puddle Jumper can help some people but not others. Nothing is wrong, and nothing needs changing.";
 
-    // A stricter router is a limit, not a fault (sgc-labs/Chappaai#220): a calm note in the good state, never amber, and there whether or not someone is connected
+    // A stricter router is a limit, not a fault: a calm note in the good state, never amber, and there whether or not someone is connected
     // (it used to be said only while nobody was, so it vanished when the first person connected).
     [Theory]
     [InlineData("moderate", 0)]
@@ -219,7 +219,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("Nothing is wrong, and nothing needs changing.", s.More, StringComparison.Ordinal);   // what is limited, and that there is nothing to do
     }
 
-    // sgc-labs/Chappaai#295: the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
+    // the VPN advice of the README must reach a person who never reads it: under Learn more while sharing works (ready, helping, whatever the network says).
     [Theory]
     [InlineData("open", 0)]
     [InlineData("moderate", 0)]
@@ -230,11 +230,11 @@ public sealed class SnowflakeMetricsTests : IDisposable
     {
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients " + people.ToString(CultureInfo.InvariantCulture), "type=\"open\"", $"type=\"{type}\"");
         Assert.Equal(SummaryLevel.Good, s.Level);
-        Assert.EndsWith(SnowflakeSummary.WorkingMore, s.More, StringComparison.Ordinal);   // the VPN advice, then what Resource Monitor shows (sgc-labs/PuddleJumper#8)
+        Assert.EndsWith(SnowflakeSummary.WorkingMore, s.More, StringComparison.Ordinal);   // the VPN advice, then what Resource Monitor shows
         Assert.DoesNotContain("VPN", s.Headline + " " + s.Line, StringComparison.Ordinal);   // it is a thing to open Learn more for, not on show (the word budget)
     }
 
-    // sgc-labs/PuddleJumper#8: what a person sees in Resource Monitor or a firewall's log is said in the same two states as the VPN advice, after it, and nowhere a person is told of a fault.
+    // what a person sees in Resource Monitor or a firewall's log is said in the same two states as the VPN advice, after it, and nowhere a person is told of a fault.
     [Fact]
     public void ResourceMonitorIsExplainedOnlyWhileSharing()
     {
@@ -314,7 +314,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void TheRouterNoteStaysWhenTheBrokerFailsWhileHelping()
     {
-        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too (sgc-labs/Chappaai#220).
+        // The warning with people connected builds its Learn more on its own (no advice to check the connection): the router's note must be in it too.
         SnowflakeSummary s = Summary("running", "sgc_snowflake_clients 3", "sgc_snowflake_clients 2", "type=\"open\"", "type=\"moderate\"", "sgc_snowflake_broker_ok 1", "sgc_snowflake_broker_ok 0");
         Assert.Equal((SummaryLevel.Warning, "Helping 2 people"), (s.Level, s.Headline));
         Assert.EndsWith(StricterRouter, s.More, StringComparison.Ordinal);
@@ -323,7 +323,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void NoLineSaysWhichProgramVersionIsRunning()
     {
-        // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name (sgc-labs/Chappaai#220). Puddle Jumper's version is in About.
+        // "Proxy version 1" was the version of the sharing program's own metrics label: nothing a person can use, under the wrong name. Puddle Jumper's version is in About.
         // That line was built by the window (removed in 096c589), never by the summary, so this guards only the summary's own words; the window's guard is in PuddleJumperWindowTests.
         foreach (string state in new[] { "starting", "running", "paused_user", "off", "error" })
         {
@@ -358,7 +358,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal((level, headline), (s.Level, s.Headline));
     }
 
-    // #85: with outbound UDP blocked the window said "Ready to share" while every person sent here failed to connect
+    // with outbound UDP blocked the window said "Ready to share" while every person sent here failed to connect
     [Theory]
     [InlineData("open")]
     [InlineData("restricted")]
@@ -388,7 +388,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Equal("Sharing, with a warning", s.Headline);
         Assert.Equal("New people cannot connect just now.", s.Line);
         Assert.Contains("usually clears by itself", s.More, StringComparison.Ordinal);
-        // a filtering name server gives this state with the internet working (#82): what may be blocking the servers is named too
+        // a filtering name server gives this state with the internet working: what may be blocking the servers is named too
         Assert.EndsWith("If this lasts an hour, your network, internet provider or security software may be blocking it.", s.More, StringComparison.Ordinal);
     }
 
@@ -470,13 +470,13 @@ public sealed class SnowflakeMetricsTests : IDisposable
                 all.Add(replace.Length == 0 ? Summary(state) : Summary(state, replace.Split('|')));
             }
         }
-        // what a standard account is told where it gets no button (sgc-labs/PuddleJumper#206)
+        // what a standard account is told where it gets no button
         all.AddRange([SnowflakeSummary.ProgramMissing.NeedingAnAdministrator(), Summary("off").NeedingAnAdministrator(), SnowflakeSummary.NotAnsweringYet.WithoutTheButtons(), SnowflakeSummary.Of(null).WithoutTheButtons(),
             SnowflakeSummary.NotStaying.WithoutTheButtons(), SnowflakeSummary.NotRunningYet.WithoutTheButtons(), SnowflakeSummary.StartingSoon.WithoutTheButtons(), Summary("paused_user").WithoutTheButtons()]);
         foreach (SnowflakeSummary s in all)
         {
             Assert.InRange(s.Headline.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 1, 5);
-            // the metered pause says why and what comes next, in the Product Owner's words: the one line over eight
+            // the metered pause says why and what comes next: the one line over eight
             if (s.Line != MeteredLine) { Assert.InRange(s.Line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length, 0, 8); }
             Assert.False(s.Headline.EndsWith('.'), s.Headline);   // a headline is not a sentence
         }
@@ -502,7 +502,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
     [Fact]
     public void AnOpenFirstConnectionIsCountedOnlyOnce()
     {
-        // seen on a real PC 20 minutes after Set up: "Helping 2 people" beside "0 connections" (issue #47)
+        // seen on a real PC 20 minutes after Set up: "Helping 2 people" beside "0 connections"
         SnowflakeReading open = new() { State = ProxyState.Running, ClientsNow = 2, DayConnections = 0, PeriodConnections = 0, DayKB = 8400 };
         Assert.All(SnowflakeSummary.Figures(open), f => Assert.Equal("2", f.Number));
         Assert.Equal("Helping 2 people", SnowflakeSummary.Of(open).Headline);
@@ -537,7 +537,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         IReadOnlyList<SnowflakeSummary.Figure> figures = SnowflakeSummary.Figures(r);
         Assert.Equal(2, figures.Count);
         // the number large and the unit small; the data is everything passed on in the period, open connections included, so it is a detail of its own, not the finished ones' traffic
-        // 5 and 41 ended, and 3 people are connected now (issue #47): each figure counts both
+        // 5 and 41 ended, and 3 people are connected now: each figure counts both
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "8", "350 KB data used", "8 connections today, 350 KB data used"), figures[0]);
         Assert.Equal(new SnowflakeSummary.Figure(since, "44", "4.6 MB data used", "44 connections " + since["Connections ".Length..] + ", 4.6 MB data used"), figures[1]);
         Assert.Equal(new SnowflakeSummary.Figure("Connections today", "1", "350 KB data used", "1 connection today, 350 KB data used"), SnowflakeSummary.Figures(r with { DayConnections = 1, ClientsNow = 0 })[0]);
@@ -546,7 +546,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.DoesNotContain("finished,", figures[0].Spoken, StringComparison.Ordinal);   // never "N finished, X": that reads as their traffic
     }
 
-    // The second figure names the later of the period's start and the time the proxy's totals were first made (issue #55).
+    // The second figure names the later of the period's start and the time the proxy's totals were first made.
     private static string SinceLabel(DateTimeOffset? periodStart, DateTimeOffset? totalsSince) =>
         SnowflakeSummary.Figures(new SnowflakeReading { State = ProxyState.Running, PeriodStart = periodStart, TotalsSince = totalsSince })[1].Label;
 
@@ -661,7 +661,7 @@ public sealed class SnowflakeMetricsTests : IDisposable
         Assert.Contains("new period", s.More, StringComparison.Ordinal);
     }
 
-    // ---- issue 23: pause on a metered connection
+    // ---- pause on a metered connection
 
     [Fact]
     public void APauseForAMeteredConnectionIsItsOwnState() =>

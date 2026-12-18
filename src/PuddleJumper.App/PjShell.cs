@@ -16,27 +16,26 @@ internal interface IMainWindowHost : IShellWindow
     void OpenSettings();
 
     /// <summary>
-    /// Switches sharing on again (when its settings say it is off): Windows asks for permission, with the progress window over it. While a run's progress window is
-    /// still up it brings that forward and starts nothing.
+    /// Switches sharing back on when its settings have it off. Windows asks for permission, with the progress window over that prompt.
+    /// If a run's progress window is still up, brings that forward and starts nothing.
     /// </summary>
     void SwitchOn();
 }
 
 /// <summary>
-/// What Puddle Jumper gives the family's <see cref="AppShell{TWindow}"/> (issue #35): its own words for closing to the tray, and its tray menu's entries, each of
-/// which brings the window to the front before it opens anything over it. How the app starts and ends is the shell's.
+/// Puddle Jumper's part of the shared <see cref="AppShell{TWindow}"/>: its closed-to-tray note and its tray menu entries.
+/// Each entry brings the main window forward before opening anything over it.
 /// </summary>
 internal static class PjShell
 {
     /// <summary>What the person is told the first time the window is closed to the tray.</summary>
     internal const string ClosedToTrayNote = "Still here, by the clock or under the arrow beside it: right-click it to close, and sharing carries on.";
 
-    /// <summary>The shell's parts, with Puddle Jumper's tray made from its tray menu's entries.</summary>
-    /// <param name="acquireSingleInstance">Takes the one-copy lock, or null when another copy has it.</param>
-    /// <param name="createWindow">Makes the main window (not shown).</param>
-    /// <param name="createTray">Makes the tray icon from its menu's entries.</param>
+    /// <summary>Builds the shell's parts. createTray makes the tray icon from its menu's entries.</summary>
+    /// <param name="acquireSingleInstance">Takes the one-copy lock; returns null when another copy has it.</param>
+    /// <param name="createWindow">Makes the main window without showing it.</param>
     /// <param name="watchLook">Calls back when Windows' theme, high contrast or scaling may have changed.</param>
-    /// <param name="refreshStartup">Points the start-with-Windows choice, if it is on, at this program.</param>
+    /// <param name="refreshStartup">If start-with-Windows is on, points it at this program.</param>
     /// <param name="shutdown">Ends the app.</param>
     internal static ShellParts<IMainWindowHost> Parts(
         Func<Action, IDisposable?> acquireSingleInstance,

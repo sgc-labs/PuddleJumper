@@ -6,25 +6,17 @@ using System.Runtime.InteropServices;
 
 namespace PuddleJumper.Core;
 
-/// <summary>One TCP port something listens on: where, and which process.</summary>
-/// <param name="Address">The address it listens on.</param>
-/// <param name="Port">The port.</param>
-/// <param name="ProcessId">The process that listens.</param>
+/// <summary>A TCP port that a process listens on, and the address it listens on.</summary>
 public sealed record TcpListenerEntry(IPAddress Address, int Port, int ProcessId);
 
-/// <summary>One TCP connection's end on this PC: its own address and port, the other end's, and the process that holds this end.</summary>
-/// <param name="Local">This end's address.</param>
-/// <param name="LocalPort">This end's port.</param>
-/// <param name="Remote">The other end's address.</param>
-/// <param name="RemotePort">The other end's port.</param>
-/// <param name="ProcessId">The process that holds this end.</param>
+/// <summary>One end of a TCP connection on this PC, with the process that holds it.</summary>
 public sealed record TcpConnectionEntry(IPAddress Local, int LocalPort, IPAddress Remote, int RemotePort, int ProcessId);
 
 /// <summary>
-/// Which process listens on a port, and which holds a connection (Windows' TCP tables with owners). A Snowflake proxy's status page is
-/// believed only when it came from the proxy's own process: the page is read over a connection to 127.0.0.1, and the process that took
-/// that very connection is looked up before anything is sent on it (<see cref="ServerOf(int, int)"/>). Another program on the port is
-/// not the proxy however well it imitates the page.
+/// Reads Windows' TCP tables to find which process listens on a port or holds a connection.
+/// The proxy's status page is read over a connection to 127.0.0.1 and trusted only if the proxy's own process took it.
+/// That process is looked up before anything is sent on the connection (<see cref="ServerOf(int, int)"/>).
+/// Another program on the port is not the proxy, however well it imitates the page.
 /// </summary>
 public static class ProxyListeners
 {
@@ -35,11 +27,12 @@ public static class ProxyListeners
     public static IReadOnlyList<TcpListenerEntry> Read() => [.. Table(AfInet, TableOwnerPidListener, ParseV4), .. Table(AfInet6, TableOwnerPidListener, ParseV6)];
 
     /// <summary>
-    /// Null when what takes a connection to 127.0.0.1:<paramref name="port"/> is <paramref name="processId"/>, listening there alone, and that process listens on the
-    /// port nowhere but on this PC; otherwise why not, as a plain sentence. Windows gives a connection to the listener on its exact address before one on every
-    /// address (0.0.0.0), and a program of another account cannot listen on the exact address the proxy holds (Microsoft Learn, "Using SO_REUSEADDR and
-    /// SO_EXCLUSIVEADDRUSE"): so a program listening on the same port at another address (every address, [::1], 127.0.0.2) is beside the proxy, never in its
-    /// place, and is no reason to doubt its page.
+    /// Returns null when <paramref name="processId"/> takes connections to 127.0.0.1:<paramref name="port"/>, listens there alone,
+    /// and listens on the port nowhere but on this PC; otherwise returns why not, as a plain sentence.
+    /// Windows gives a connection to a listener on the exact address before one on every address (0.0.0.0), and another account's
+    /// program cannot listen on the exact address the proxy holds (Microsoft Learn, "Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE").
+    /// So a program on the same port at another address (every address, [::1], 127.0.0.2) sits beside the proxy, never in its place,
+    /// and is no reason to doubt its page.
     /// </summary>
     public static string? Problem(IEnumerable<TcpListenerEntry> listeners, int port, int processId)
     {

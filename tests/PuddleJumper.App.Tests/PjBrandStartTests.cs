@@ -9,7 +9,7 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The family's look at the start of the app (issue #24): the application holds it and follows Windows, and a window names its style.</summary>
+/// <summary>The family's look at the start of the app: the application holds it and follows Windows, and a window names its style.</summary>
 public sealed class PjBrandStartTests
 {
     private static string Read(string relative) => File.ReadAllText(Repo.File(relative));
@@ -27,7 +27,7 @@ public sealed class PjBrandStartTests
     public void AppResourcesMergeOnlyBrandAtTheTop()
     {
         // BrandLiveTests follows a window's resources, because a test beside the others cannot make an Application; it is a fair stand-in only while the application's are the same
-        // shape. PjAppLookTests runs the real Application, in a process of its own (#19)
+        // shape. PjAppLookTests runs the real Application, in a process of its own
         System.Xml.Linq.XDocument app = System.Xml.Linq.XDocument.Parse(Read("src/PuddleJumper.App/App.xaml"));
         System.Xml.Linq.XNamespace p = "http://schemas.microsoft.com/winfx/2006/xaml/presentation";
         System.Xml.Linq.XElement resources = Assert.Single(app.Root!.Elements(p + "Application.Resources")).Elements().Single();

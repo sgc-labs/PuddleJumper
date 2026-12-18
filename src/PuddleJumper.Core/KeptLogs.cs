@@ -7,27 +7,27 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// Deleting what Puddle Jumper's side keeps for finding out why something went wrong (issue sgc-labs/Chappaai#202): the proxy's log and crash log in its data
-/// folder, and the elevated helper's support log. The proxy's totals (<c>data\state.json</c>) and its settings are never among them.
+/// Deletes the logs Puddle Jumper keeps for troubleshooting: the proxy's log and crash log in its data folder, and the helper's support log.
+/// The proxy's totals (<c>data\state.json</c>) and settings are never deleted.
 /// </summary>
 public interface IKeptLogs
 {
-    /// <summary>Deletes the proxy's log files (and the temporary files its crash-log cleaning leaves) from the data folder of the proxy at <paramref name="root"/>. Throws <see cref="IOException"/> when one cannot be deleted. Nothing there is not a failure.</summary>
+    /// <summary>Deletes the proxy's log files and leftover crash-log temp files from the data folder under <paramref name="root"/>. Throws <see cref="IOException"/> if one cannot be deleted; no files is fine.</summary>
     Task DeleteProxyLogsAsync(string root, CancellationToken cancel);
 
     /// <summary>Deletes the helper's support log. Throws <see cref="IOException"/> when it cannot be deleted. Not being there is not a failure.</summary>
     void DeleteSupportLog();
 }
 
-/// <summary>The real PC's logs, deleted through handles that never follow a link (the proxy's service account may change the data folder).</summary>
-/// <param name="helperFolder">The folder the helper runs from (its own, already checked): the support log is in it.</param>
-/// <param name="delay">Waits between tries (replaceable in tests).</param>
+/// <summary>Deletes logs through handles that never follow a link, because the proxy's service account can change the data folder.</summary>
+/// <param name="helperFolder">The helper's own folder, already checked. The support log is in it.</param>
+/// <param name="delay">Wait between tries; tests replace it.</param>
 public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, CancellationToken, Task>? delay = null) : IKeptLogs
 {
     private const int Tries = 6;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
 
-    /// <summary>The names in the data folder that are the proxy's logs: the log and the one before it, the crash log and the one before it, and a temporary file of the crash log's cleaning.</summary>
+    /// <summary>True for the proxy's log and crash log, their previous copies, and the crash-log cleaning temp file.</summary>
     internal static bool IsProxyLog(string name) => ProxyLogName().IsMatch(name);
 
     /// <inheritdoc />
@@ -72,28 +72,27 @@ public sealed partial class KeptLogFiles(string helperFolder, Func<TimeSpan, Can
     private static partial Regex ProxyLogName();
 }
 
-/// <summary>What the app tells the helper about the logs: whether this run may write the support log (issue sgc-labs/Chappaai#202).</summary>
+/// <summary>Tells the helper whether this run may write the support log.</summary>
 public static class SnowflakeLogChoice
 {
     /// <summary>
-    /// Whether logs are kept: true when there is no settings file (a proxy not set up yet, so no choice has been made, and a first setup keeps the
-    /// support log), the setting when the file can be read, and false when the file is there but cannot be read (nothing is written on a guess that
-    /// the person did not choose to turn logs off). Reads the file each time, so a choice made in another window is seen.
+    /// Whether logs are kept. True when there is no settings file: no proxy is set up, so no choice has been made, and a first setup keeps the support log.
+    /// When the file can be read, its setting decides. False when the file exists but cannot be read, so nothing is written on a guess.
+    /// The file is read each time, so a choice made in another window is seen.
     /// </summary>
     /// <param name="confPath">The proxy's snowflake.conf.</param>
     public static bool Keeping(string confPath) => Read(confPath) is Choice.NoProxy or Choice.On;
 
     /// <summary>
-    /// For a run with no app in front of it (the removal by the installer, issue sgc-labs/Chappaai#222): true only when the settings file is read through the handle-based
-    /// reader (no link followed, as the helper is a system account then) and says logs are kept. No file, an unreadable one and a file that says off are all false.
+    /// For runs with no app, such as removal by the installer. True only if the settings file is read without following links
+    /// (the helper is a system account then) and says logs are kept. A missing or unreadable file gives false.
     /// </summary>
-    /// <param name="confPath">The proxy's snowflake.conf.</param>
     public static bool KeepingSafely(string confPath)
     {
         try
         {
             using SafeNode file = SafeFs.OpenRoot(confPath, directory: false, SafeAccess.Read);
-            return SnowflakeConf.TryParse(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, SnowflakeConf.MostBytes)), out SnowflakeSettings? settings, out _) && settings!.KeepLogs;
+            return SnowflakeConf.TryParse(System.Text.Encoding.ASCII.GetString(SafeFs.ReadAll(file, SnowflakeConf.MaxBytes)), out SnowflakeSettings? settings, out _) && settings!.KeepLogs;
         }
         catch (Exception)
         {
@@ -126,7 +125,7 @@ public static class SnowflakeLogChoice
         {
             FileInfo file = new(confPath);
             if (!file.Exists) { return Choice.NoProxy; }
-            if (file.Length > SnowflakeConf.MostBytes) { return Choice.Unknown; }
+            if (file.Length > SnowflakeConf.MaxBytes) { return Choice.Unknown; }
             if (!SnowflakeConf.TryParse(File.ReadAllText(file.FullName), out SnowflakeSettings? settings, out _)) { return Choice.Unknown; }
             return settings!.KeepLogs ? Choice.On : Choice.Off;
         }
@@ -137,8 +136,8 @@ public static class SnowflakeLogChoice
     }
 
     /// <summary>
-    /// Whether a run of the helper with these arguments may write the support log: what the run itself sets (a run that turns logs off, or deletes
-    /// them, writes none; one that turns them on may) or, when it says nothing, what is chosen now (<paramref name="keepingNow"/>).
+    /// Whether a helper run with these arguments may write the support log. A run that turns logs off or deletes them writes none; one that turns them on may.
+    /// When the run says nothing about logs, the current choice (<paramref name="keepingNow"/>) decides.
     /// </summary>
     public static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args, bool keepingNow)
     {

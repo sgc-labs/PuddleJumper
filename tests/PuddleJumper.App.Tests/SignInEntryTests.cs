@@ -5,7 +5,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Only the installed copy owns the sign-in entry (#68): a build, a test run or a copy in Downloads neither offers the choice nor points the entry
+/// Only the installed copy owns the sign-in entry: a build, a test run or a copy in Downloads neither offers the choice nor points the entry
 /// at itself. Pure: no test here reads or writes the real Run key.
 /// </summary>
 public sealed class SignInEntryTests

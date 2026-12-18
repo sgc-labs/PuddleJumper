@@ -30,26 +30,26 @@ public partial class SettingsWindow : Window
     /// <summary>True while a run of the helper is under way (its progress window may stay up after); for tests.</summary>
     internal bool IsBusy => _busy;
 
-    /// <summary>True on Windows Home, which never applies a speed limit (issue #93).</summary>
+    /// <summary>True on Windows Home, which never applies a speed limit.</summary>
     private readonly bool _home;
 
-    /// <summary>Whether Puddle Jumper started at sign-in as the window opened, or since the last save; null when this copy does not offer it (#95).</summary>
+    /// <summary>Whether Puddle Jumper starts at sign-in, as read on opening or last saved; null when this copy does not offer it.</summary>
     private bool? _signIn;
 
-    /// <summary>Whether the app checks for new versions, as the window opened or since the last save (#111).</summary>
+    /// <summary>Whether the app checks for new versions, as read on opening or last saved.</summary>
     private bool _checkReleases;
 
     /// <summary>
-    /// True while the person is closing the window themself: with Close, Esc, the title bar's X or Alt+F4. Only then is anything asked (issue #46): the window closes
-    /// itself after a save or a removal, and with the app when it ends, and none of those may stop on a question.
+    /// True while the person closes the window (Close, Esc, the title bar's X or Alt+F4). Only then is anything asked:
+    /// closing after a save, a removal or app exit must not stop on a question.
     /// </summary>
     private bool _personCloses;
     private SnowflakeSettings _settings;
     private GeoIpReport? _report;
 
     /// <summary>
-    /// Whether the first look at the country lists has been shown (issue sgc-labs/Chappaai#245). Until then the row is filled in silently: what a screen reader finds as the window opens is
-    /// not a change, so it is read with the window rather than announced over it. Every later look (after the list is added or updated) is a change and is announced.
+    /// Whether the first look at the country lists has been shown. The first result is filled in silently so a screen reader
+    /// reads it with the window; later results are changes and are announced.
     /// </summary>
     private bool _countriesShown;
     private readonly int _originalDay;
@@ -57,11 +57,9 @@ public partial class SettingsWindow : Window
     private SharingProgramState _sharing = SharingProgramState.Unknown;
 
     /// <summary>Creates the window on the settings now in use.</summary>
-    /// <param name="current">The settings the proxy uses now.</param>
     /// <param name="speedMbit">The speed limit Windows holds now, in megabits a second (0 for none), or null when it could not be read.</param>
-    /// <param name="homeEdition">True on Windows Home, which never applies a speed limit (issue #93): the switch is off, cannot be used, and says why.</param>
-    /// <param name="signIn">Whether Puddle Jumper starts when the person signs in; null when this copy does not offer it (#95).</param>
-    /// <param name="checkReleases">Whether the app checks for new versions (#111).</param>
+    /// <param name="homeEdition">True on Windows Home, which never applies a speed limit: the switch is off and greyed out, and says why.</param>
+    /// <param name="signIn">Whether Puddle Jumper starts at sign-in; null when this copy does not offer it.</param>
     public SettingsWindow(SnowflakeSettings current, int? speedMbit = 0, bool homeEdition = false, bool? signIn = null, bool checkReleases = true)
     {
         ArgumentNullException.ThrowIfNull(current);
@@ -85,13 +83,13 @@ public partial class SettingsWindow : Window
         AutomationProperties.SetHelpText(APeople, "A whole number from 1 to 200.");
         AutomationProperties.SetHelpText(AGB, "A whole number of gigabytes, from 1 up.");
         AutomationProperties.SetHelpText(ADay, "A day of the month from 1 to 28.");
-        // a fact a person needs to use a switch or a box well is in its help text too, not only in the line that is shown while it applies (design rule 8): a screen reader that tabs to it hears it
-        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MostMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
+        // Facts needed to use a control are in its help text too, so a screen reader that tabs to it hears them.
+        AutomationProperties.SetHelpText(ASpeed, "A whole number of megabits a second, from 1 to " + SnowflakeProxy.MaxMbit.ToString(CultureInfo.CurrentCulture) + ". " + SpeedGuideText);
         AutomationProperties.SetHelpText(ALimitSpeed, _home ? SpeedHomeText : "When on, you can set the fastest it may send. " + SpeedGuideText + (_speedKnown ? string.Empty : " " + SpeedUnknownText));
         ASpeedUnknown.Text = _home ? SpeedHomeText : SpeedUnknownText;
-        // Tab skips a greyed-out switch, so its "i" says it too (heard on Narrator, #28)
+        // Tab skips a greyed-out switch, so its "i" says why too.
         if (!SpeedUsable) { AutomationProperties.SetHelpText(ASpeedInfo, AutomationProperties.GetHelpText(ASpeedInfo) + " " + ASpeedUnknown.Text); }
-        // the choice is there only on a PC that has a battery, read as the window opens; what is saved is not touched either way (issue sgc-labs/Chappaai#253)
+        // The battery choice shows only on a PC with a battery; hiding it leaves the saved value alone.
         BatteryShown = BatteryPresence.Reported();
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
@@ -116,13 +114,13 @@ public partial class SettingsWindow : Window
         ASpeedNote.Text = SpeedNoteText;
         AMeteredAbout.Text = MeteredHelp;
         ASpeedGuide.Text = SpeedGuideText;
-        // A switch is changed by a screen reader or by voice control without a click: the boxes follow Checked and Unchecked, whoever changes it (issue sgc-labs/Chappaai#224).
+        // Screen readers and voice control change a switch without a click, so the boxes follow Checked and Unchecked.
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, AKeepLogs })
         {
             choice.Checked += (_, _) => Sync();
             choice.Unchecked += (_, _) => Sync();
         }
-        // Whatever the person edits, the sentence about a permission that was not given is about a form that is no longer the one it was said for (sgc-labs/Chappaai#260).
+        // Any edit makes the "permission not given" sentence out of date: it was about the form as it was then.
         foreach (CheckBox choice in new[] { ALimitPeople, ALimitMonth, ASpread, ALimitSpeed, APause, AMetered, AKeepLogs, ASignIn, ACheckReleases })
         {
             choice.Checked += (_, _) => PermissionSentenceIsOld();
@@ -168,7 +166,7 @@ public partial class SettingsWindow : Window
         RunHelper = (operation, args) => RefusalFixes.RunWithProgress(this, HelperPath, operation, args, _closed);
     }
 
-    /// <summary>Said under the title to a standard account (#206).</summary>
+    /// <summary>Said under the title to a standard account.</summary>
     internal const string StandardText = "Only an administrator can change or remove sharing.";
 
     /// <summary>Save's help for a standard account, whose save never asks Windows for anything.</summary>
@@ -178,8 +176,8 @@ public partial class SettingsWindow : Window
     private bool _standard;
 
     /// <summary>
-    /// Makes this the window a standard account gets (#206), before it is shown: the choices about sharing show what is set and cannot be changed, and nothing the
-    /// helper would refuse is offered. The person's own choices (opening at sign-in, checking for new versions) are changed and saved as anyone's are.
+    /// Sets up the window for a standard account, before it is shown: sharing choices are read-only and nothing the helper would refuse is offered.
+    /// The person's own choices (sign-in, checking for new versions) can still be changed and saved.
     /// </summary>
     internal void ForStandardAccount()
     {
@@ -209,27 +207,26 @@ public partial class SettingsWindow : Window
         bool person = _personCloses;
         _personCloses = false;   // asked once for each time they close it
         if (ModalOwner.IsHeld(this)) { e.Cancel = true; return; }
-        // Closed by the person with something changed and not saved: they are asked first, and "Go back" leaves the window as it was, changes and all (issue #46).
+        // Closed by the person with unsaved changes: ask first. "Go back" keeps the window and its changes.
         if (person && HasUnsavedChanges && !Confirm(ConfirmWords.CloseUnsaved)) { e.Cancel = true; }
     }
 
     /// <summary>
-    /// Whether Save would do something (issue #69): the question follows what Save does, not what is typed. A limit switched on, edited and switched off again, or a number written
-    /// another way (<c>010</c> for <c>10</c>), saves nothing, so it asks nothing. A number that is not one still asks: Save would refuse it, and the person is leaving it unsaid.
-    /// The form is read without a message and without moving the keyboard: closing is not saving.
+    /// Whether Save would do something, judged by what Save would send rather than what is typed: a limit switched on and off again,
+    /// or <c>010</c> for <c>10</c>, asks nothing. An invalid number still asks. Reads the form without a message or moving focus.
     /// </summary>
     internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
 
     /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
     private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
 
-    /// <summary>Whether "Check for new versions" differs from the person's saved choice (#111).</summary>
+    /// <summary>Whether "Check for new versions" differs from the saved choice.</summary>
     private bool ReleasesChanged => (ACheckReleases.IsChecked == true) != _checkReleases;
 
-    /// <summary>Writes the person's Run entry (#95); a test swaps it.</summary>
+    /// <summary>Writes the person's Run entry for starting at sign-in; a test swaps it.</summary>
     internal Action<bool> WriteSignIn { get; init; } = SignInStart.Write;
 
-    /// <summary>Writes the person's choice to check for new versions (#111); a test swaps it.</summary>
+    /// <summary>Writes the choice to check for new versions; a test swaps it.</summary>
     internal Action<bool> WriteReleaseChoice { get; init; } = ReleaseChoice.Write;
 
     /// <summary>Said when Windows refuses to change the sign-in entry or the choice to check for new versions.</summary>
@@ -271,8 +268,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Whether "Pause on battery" is shown: only when Windows reports a battery (or cannot say). Hiding it changes nothing that is saved: the switch keeps what it was set to, and a save that
-    /// changes other settings sends nothing about it unless the person changed it (they cannot while it is hidden).
+    /// Whether "Pause on battery" is shown: only when Windows reports a battery or cannot say.
+    /// Hiding it changes nothing saved; Save sends it only when the person changed it.
     /// </summary>
     internal bool BatteryShown
     {
@@ -291,8 +288,8 @@ public partial class SettingsWindow : Window
     internal Func<Task<ElevatedOutcome>> RunRemove { get; set; }
 
     /// <summary>
-    /// What the button that removes the app as well will do, or null when there is no such button (this is not the installed copy). Setting it
-    /// shows or hides the button; a test sets it so nothing asks Windows.
+    /// What the button that also removes the app will do, or null when this is not the installed copy.
+    /// Setting it shows or hides the button; a test sets it so nothing asks Windows.
     /// </summary>
     internal AppUninstallPlan? UninstallPlan
     {
@@ -319,10 +316,10 @@ public partial class SettingsWindow : Window
         return result;
     };
 
-    /// <summary>What every Settings window a test builds does for <see cref="StartUninstall"/> unless the test sets its own; null in the app (issue #1).</summary>
+    /// <summary>Default <see cref="StartUninstall"/> for every window a test builds; null in the app.</summary>
     internal static Func<AppUninstallPlan, UninstallStart>? TestStartUninstall { get; set; }
 
-    /// <summary>What every Settings window a test builds answers for <see cref="ReadCountries"/> unless the test sets its own; null in the app (issue #1).</summary>
+    /// <summary>Default <see cref="ReadCountries"/> for every window a test builds; null in the app.</summary>
     internal static Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>>? TestReadCountries { get; set; }
 
     /// <summary>Tells the person something in an app window, with Close and the notice's fix when it has one; true when the fix was pressed. A test swaps it.</summary>
@@ -332,8 +329,8 @@ public partial class SettingsWindow : Window
     internal Func<Task<ElevatedOutcome>> RunCountries { get; set; }
 
     /// <summary>
-    /// Runs one named operation in the helper behind the progress window (the update of the sharing program goes through this, with its name and its arguments, so a
-    /// test sees exactly what is asked of the helper); a test swaps it for one that touches nothing.
+    /// Runs one named helper operation behind the progress window. The sharing update goes through it so a test sees exactly
+    /// what is asked of the helper; a test swaps it for one that touches nothing.
     /// </summary>
     internal Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>> RunHelper { get; set; }
 
@@ -348,8 +345,8 @@ public partial class SettingsWindow : Window
     internal static Dictionary<string, JsonElement> SharingUpdateArguments(string userSid) => new() { ["userSid"] = JsonSerializer.SerializeToElement(userSid) };
 
     /// <summary>
-    /// Looks at the proxy's list of countries and at whether a newer one can be had, off the window's thread (it reads about 26 MB to be sure
-    /// of the app's own copy); null when it could not be looked at. A test swaps it.
+    /// Checks the proxy's country list and whether a newer one is available, off the window's thread (it reads about 26 MB).
+    /// Null when it could not check; a test swaps it.
     /// </summary>
     internal Func<SnowflakeSettings, CancellationToken, Task<GeoIpReport?>> ReadCountries { get; set; } =
         (settings, cancel) =>
@@ -359,7 +356,7 @@ public partial class SettingsWindow : Window
             return Task.Run(() => GeoIpCheck.ForThisPcAsync(settings, AppContext.BaseDirectory, cancel), cancel);
         };
 
-    /// <summary>Asks the person a yes-or-no question in an app window (its words, <see cref="ConfirmCopy"/>, buttons included; the keyboard is on the one that changes nothing); a test swaps it.</summary>
+    /// <summary>Asks a yes-or-no question in an app window, with focus on the button that changes nothing; a test swaps it.</summary>
     internal Func<ConfirmCopy, bool> Confirm { get; set; }
 
     private static string HelperPath => System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
@@ -412,7 +409,7 @@ public partial class SettingsWindow : Window
     /// <summary>Said while spreading is ticked and no amount is typed yet: what happens at a day's share, which does not need the figure.</summary>
     internal const string SpreadWithoutAmount = "After 1/30 of the monthly amount is used, it stops until midnight.";
 
-    /// <summary>Behind the "i" of "Check for new versions" (#111): what is asked, of whom, how often, what they see, and that nothing is fetched.</summary>
+    /// <summary>Note behind the "i" of "Check for new versions": what is asked of GitHub and how often, what GitHub sees, and that nothing is downloaded.</summary>
     internal const string ReleasesNoteText = "A while after it starts, then about once a day while it runs, Puddle Jumper asks GitHub for its list of releases. GitHub sees your internet address, as any website does. Nothing is downloaded or installed.";
 
     /// <summary>Said under Delete logs while it is greyed out because the logs are being kept.</summary>
@@ -427,10 +424,10 @@ public partial class SettingsWindow : Window
     /// <summary>What the metered switch does, for a screen reader and behind its "i": Windows' own word, with the case most people meet.</summary>
     internal const string MeteredHelp = "When on, it pauses on a connection Windows calls metered, such as a phone's hotspot.";
 
-    /// <summary>Said under the metered switch when the proxy asked Windows and got no answer (issue #23), as on Windows 10 before version 2004: the connection does not pause sharing.</summary>
+    /// <summary>Said under the metered switch when Windows gave the proxy no answer, as on Windows 10 before version 2004.</summary>
     internal const string MeteredUnknownText = "Windows cannot say if this connection is metered, so this does not pause sharing.";
 
-    /// <summary>Said under the metered switch, greyed out, when it cannot be told that the sharing program in use is one that knows the setting, and no button here would change that.</summary>
+    /// <summary>Said under the greyed-out metered switch when the sharing program is not known to support it and no button here would fix that.</summary>
     internal const string MeteredUnavailableText = "Not available right now.";
 
     /// <summary>Said under the metered switch, greyed out, while the button above the footer would put the right sharing program in place: "Update Snowflake first."</summary>
@@ -439,8 +436,8 @@ public partial class SettingsWindow : Window
     private ConnectionCost _cost = ConnectionCost.NotReported;
 
     /// <summary>
-    /// Says what the proxy last heard from Windows about the connection, when that is that it cannot tell. The proxy asks only while the saved choice is on, so anything
-    /// else says nothing here.
+    /// Records what the proxy last heard from Windows about the connection. A note shows only when Windows could not tell;
+    /// the proxy asks only while the saved choice is on.
     /// </summary>
     internal void ShowCost(ConnectionCost cost)
     {
@@ -449,13 +446,13 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The metered switch can be changed only while the sharing program in use is the one that comes with this version: an earlier one refuses a settings file with that
-    /// line, so the helper writes it for no other. A switch that is greyed out says why once the program has been looked at.
+    /// The metered switch works only with the sharing program that comes with this version: an earlier one refuses a settings file with that line.
+    /// Once the program has been checked, a greyed-out switch says why.
     /// </summary>
     private void ShowMetered()
     {
         bool usable = _sharing == SharingProgramState.UpToDate;
-        AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change (#206)
+        AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change
         string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
             : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
@@ -469,8 +466,8 @@ public partial class SettingsWindow : Window
     internal const string SpeedUnknownText = "Could not read the speed limit. Close and reopen Settings.";
 
     /// <summary>
-    /// Said under the speed limit, which is off and greyed out, on Windows Home (issue #93): Home keeps the Windows rule the limit is made of but never applies it, so the
-    /// switch cannot be used there. Shown whenever the window is open, not behind the "i", and read to a screen reader with the switch.
+    /// Shown under the speed limit, which is off and greyed out, on Windows Home: Home keeps the Windows rule the limit uses but never applies it.
+    /// Shown whenever the window is open, not behind the "i", and read to a screen reader with the switch.
     /// </summary>
     internal const string SpeedHomeText = "Not available on Windows Home.";
 
@@ -487,8 +484,7 @@ public partial class SettingsWindow : Window
         _form.PauseOnMetered = AMetered.IsChecked == true;
         _form.KeepLogs = AKeepLogs.IsChecked == true;
         _form.DeleteKept = false;   // not on the form: a yes to deleting the logs is asked at each Save and is for that save only, so one that did not finish leaves nothing changed behind
-        // On Windows Home the limit is not the person's to change: the form keeps what Windows holds, so Save never asks for a limit there and the window
-        // never thinks the switch was changed (issue #93). A limit Home already keeps is left as it is: it does nothing there.
+        // On Windows Home the form keeps whatever limit Windows holds, so Save never sends one and the switch never counts as changed.
         if (!_home)
         {
             _form.LimitSpeed = ALimitSpeed.IsChecked == true;
@@ -515,7 +511,7 @@ public partial class SettingsWindow : Window
             return true;
         }
         string problem = _form.Problem!;
-        Say(problem, isProblem: false);   // a hint in the note style (a ring, the text colour), not a fault with a diamond: Save is still refused and the keyboard still goes to the box (#12)
+        Say(problem, isProblem: false);   // a hint in the note style (a ring, the text colour), not a fault with a diamond: Save is still refused and the keyboard still goes to the box
         if (OffendingBox(problem) is { } box)
         {
             _ = box.Focus();   // the keyboard goes to the number to fix, with what is in it selected to type over
@@ -559,12 +555,12 @@ public partial class SettingsWindow : Window
         AProblem.Text = string.Empty;
     }
 
-    /// <summary>Said when Windows' permission prompt is declined, or could not be shown: nothing was done (issue sgc-labs/Chappaai#224; before, the window said nothing at all).</summary>
+    /// <summary>Said when Windows' permission prompt is declined or could not be shown: nothing was changed.</summary>
     internal const string PermissionNotGiven = "Windows did not get your permission, so nothing was changed.";
 
     /// <summary>
-    /// How long the sentence above stays up, whatever is edited, so a screen reader has been told it (it is announced when it is said, and a line that is gone before the reader fetches it
-    /// is heard as nothing). Edits made after that clear it: what it says is about the form as it was when Windows was asked (sgc-labs/Chappaai#260).
+    /// How long the "permission not given" sentence stays up whatever is edited, so a screen reader has time to fetch it.
+    /// Edits after that clear it.
     /// </summary>
     internal static readonly TimeSpan PermissionSentenceHold = TimeSpan.FromSeconds(3);
 
@@ -574,8 +570,8 @@ public partial class SettingsWindow : Window
     private DateTimeOffset _permissionSaid = DateTimeOffset.MinValue;
 
     /// <summary>
-    /// A box or a switch was edited: the sentence that Windows did not get permission goes, once it has been up for <see cref="PermissionSentenceHold"/>. An edit made inside the hold
-    /// does not leave it up for good: it goes when the hold is over (the person who ticks one switch and stops would otherwise see it for ever, sgc-labs/Chappaai#260). Any other line stays.
+    /// On an edit, clears the "permission not given" sentence once it has been up for <see cref="PermissionSentenceHold"/>.
+    /// An edit inside the hold clears it when the hold ends. Other sentences stay.
     /// </summary>
     private void PermissionSentenceIsOld()
     {
@@ -614,9 +610,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Says what a run of the helper that did not finish came to, in the strip above the footer: that permission was not given (the progress window just
-    /// closes then), or the short line the progress window shows for how the run ended (<see cref="ElevatedProgressModel.FailureLine"/>), which is gone from the screen once that
-    /// window is closed.
+    /// Says in the strip why a helper run did not finish: permission was not given, or the progress window's failure line,
+    /// which is gone once that window closes.
     /// </summary>
     private void SayNotDone(ElevatedOutcome outcome)
     {
@@ -629,7 +624,7 @@ public partial class SettingsWindow : Window
         else { Say(ElevatedProgressModel.FailureLine(outcome.Result), isProblem: true); }
     }
 
-    /// <summary>What says whether this copy was replaced by an upgrade while it was open (issue sgc-labs/Chappaai#225); a test swaps it for a fake.</summary>
+    /// <summary>Says whether an upgrade replaced this copy while it was open; a test swaps it.</summary>
     internal IProgramReplaced ProgramCheck { get; set; } = ThisProgram.Check;
 
     /// <summary>What the button for the new version does: opens the installed copy and ends this one; a test swaps it.</summary>
@@ -638,7 +633,10 @@ public partial class SettingsWindow : Window
     /// <summary>Said above the footer once this copy was replaced.</summary>
     internal const string UpdatedWhileOpenText = UpdatedWhileOpen.Sentence;
 
-    /// <summary>Shows the notice and its one button, and puts the keyboard on the button (it is the one thing to do, and it is below the scrolling part: Tab would take a while), unless the look finished by itself while the person was typing in a box; or hides them.</summary>
+    /// <summary>
+    /// Shows or hides the updated-while-open notice. When shown, the keyboard goes to its button, which sits below the scrolling part,
+    /// unless the check finished on its own while the person was typing in a box.
+    /// </summary>
     private void ShowUpdatedWhileOpen(bool replaced, bool pressed)
     {
         AStale.Visibility = replaced ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
@@ -646,11 +644,11 @@ public partial class SettingsWindow : Window
         AUpdate.Visibility = Visibility.Collapsed;   // see ShowSharingUpdate: the two buttons are never shown together
         ShowMetered();   // its note must not name the button just taken away
         LiveRegion.Say(AStaleText, UpdatedWhileOpen.Sentence, always: true);
-        // The notice sits below a message that is showing (a message is first in the strip, so it is never left below the fold), so it is scrolled into view: a person who is told only by a screen
-        // reader, and sees a message and nothing of the update, is not told the same as one who looks.
+        // Scroll the notice into view: it sits below any message in the strip, and a sighted person
+        // should see what a screen reader hears.
         UpdateLayout();
         AStale.BringIntoView();
-        // a person typing in a box is not pulled out of it (the look can be slow): the notice is announced, and Tab reaches the button; anywhere else, the one thing to do gets the keyboard
+        // Do not pull a person out of a box they are typing in (the check can be slow); Tab still reaches the button.
         if (pressed || Keyboard.FocusedElement is not TextBox) { _ = AOpenNew.Focus(); }
     }
 
@@ -683,7 +681,7 @@ public partial class SettingsWindow : Window
         return replaced;
     }
 
-    /// <summary>Looks at the sharing program in use and offers its update when it is not the one that comes with this version (issue sgc-labs/Chappaai#233).</summary>
+    /// <summary>Offers the sharing program's update when the one in use is not the one that ships with this version.</summary>
     internal async Task CheckSharingAsync()
     {
         SharingProgramState state;
@@ -697,25 +695,25 @@ public partial class SettingsWindow : Window
     /// <summary>Said above the footer while the sharing program in use can be replaced by the one that comes with this version.</summary>
     internal const string SharingUpdateText = "A newer version of Snowflake is ready. Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
 
-    /// <summary>How much of the window the messages above the footer may take before they scroll inside it, so the choices always have room: two fifths of the tallest the window may be.</summary>
+    /// <summary>How much of the window the messages above the footer may take before they scroll, so the choices keep room: two fifths of the window's maximum height.</summary>
     internal const double StripsShare = 0.4;
 
     private void LimitStrips() => AStrips.MaxHeight = double.IsInfinity(MaxHeight) ? double.PositiveInfinity : Math.Max(96, MaxHeight * StripsShare);
 
-    /// <summary>Said above the footer once an update finished and a second look found the program in use is the one that comes with this version (issue sgc-labs/Chappaai#252 review: it finished silently).</summary>
+    /// <summary>Said once an update finished and a second check found the program up to date.</summary>
     internal const string SharingUpdated = "Sharing is up to date.";
 
-    /// <summary>Said above the footer while a different version of Snowflake is in use (#97): one the app does not know, so not called older.</summary>
+    /// <summary>Said while a version of Snowflake the app does not know is in use, so it is not called older.</summary>
     internal const string SharingDifferentText = MainWindow.SharingDifferentLine + " Anyone Puddle Jumper is helping moves to another volunteer after a short pause.";
 
     /// <summary>Said above the footer while an update of the sharing program was cut short: sharing cannot start until it is finished.</summary>
-    internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest (#97)
+    internal const string SharingRepairText = "Sharing cannot start: Snowflake's update was cut short. Update Snowflake finishes it.";   // the main window's card says less, to fit whole at its smallest
 
     /// <summary>Shows the one button for an update that is ready or a repair that is needed, and nothing for any other answer (not set up, up to date, or not sure).</summary>
     private void ShowSharingUpdate(SharingProgramState state)
     {
         _sharing = state;
-        // not while this copy was replaced by an upgrade: "Open the new version" is the one thing to press then, and the new copy offers the update itself (a press here would only stop at that notice)
+        // Not while this copy was replaced: "Open the new version" is the one thing to press, and the new copy offers the update itself.
         bool offer = MainWindow.OffersSharingButton(state) && AStale.Visibility != Visibility.Visible;
         AUpdate.Visibility = offer ? Visibility.Visible : Visibility.Collapsed;   // shown before it is said, as the problem is
         if (offer)
@@ -729,7 +727,7 @@ public partial class SettingsWindow : Window
             if (_standard) { text = MainWindow.SharingStandardLine(state); }
             AUpdateNow.Visibility = _standard ? Visibility.Collapsed : Visibility.Visible;
             AUpdateNow.Content = MainWindow.SharingButton(state);
-            // what the window opens with is read with it, not announced over it (as the country lists are, issue sgc-labs/Chappaai#245); a change after that is a change and is announced
+            // The first check is read with the window, not announced over it; later changes are announced.
             if (_sharingLooked) { LiveRegion.Say(AUpdateText, text); }
             else { AUpdateText.Text = text; }
             AutomationProperties.SetHelpText(AUpdateNow, MainWindow.SharingHelp(state));   // the same words as the main window's button, so a repair is not described as an update
@@ -739,7 +737,7 @@ public partial class SettingsWindow : Window
         ShowMetered();
     }
 
-    /// <summary>Whether the first look at the sharing program has been shown (as <see cref="_countriesShown"/> is for the country lists): what it found as the window opened is not announced, what it finds later is.</summary>
+    /// <summary>Whether the first sharing check has been shown; only later results are announced.</summary>
     private bool _sharingLooked;
 
     private async Task UpdateSharingAsync()
@@ -762,8 +760,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// The number box a problem is about: the one that, made valid, changes what is wrong with the form (the form says the first
-    /// problem it finds, so mending that one changes the sentence). Null when no box is the cause.
+    /// The number box a problem is about: the one that, made valid, changes the form's problem, since the form reports only the first problem it finds.
+    /// Null when no box is the cause.
     /// </summary>
     private TextBox? OffendingBox(string problem)
     {
@@ -796,14 +794,14 @@ public partial class SettingsWindow : Window
         _form.DeleteKept = false;
         if (deleteKept)
         {
-            // the button that deletes the logs saves every other change in the window too, and that is said in the question; turning the logs off is not an "other" one: it is why the button is there
+            // The question says this saves other changes too; turning logs off does not count, since that is why the button is there.
             bool saveOthers = _form.Changes() is { } pending && pending.Keys.Any(k => k != "keepLogs");
             if (!Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepThem, savesOthers: saveOthers))) { return; }
             _form.DeleteKept = true;
         }
         else if (_form.TurnsLogsOff)
         {
-            _form.DeleteKept = Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead (sgc-labs/Chappaai#286)
+            _form.DeleteKept = Confirm(ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true));   // "no" keeps them, as the person had them: the save, which turns logs off, still goes ahead
         }
         IReadOnlyDictionary<string, JsonElement>? changes = _form.Changes();
         if (changes is not null && _form.Warning is { } warning && !Confirm(ConfirmWords.SaveDisconnects(warning, ConfirmWords.DoNotSave))) { return; }
@@ -825,7 +823,7 @@ public partial class SettingsWindow : Window
         {
             ElevatedOutcome outcome = await AskHelper(() => RunSave(changes));
             if (outcome.Result.Done) { CloseAfterProgress(); return; }
-            string? left = PutOwnChoicesBack(signInWas, releasesWas);   // the window says nothing was changed: so the person's own choices are as they were too (#118)
+            string? left = PutOwnChoicesBack(signInWas, releasesWas);   // the window says nothing was changed: so the person's own choices are as they were too
             SayNotDone(outcome);
             if (left is not null) { Say(left, isProblem: true); }   // Windows would not even put them back: say exactly what did change
         }, failed: () =>
@@ -834,10 +832,10 @@ public partial class SettingsWindow : Window
         }, leftIfFailedThrows: () => OnlyOwnChoicesChanged(signInWas is { } s && _signIn != s, releasesWas is { } r && _checkReleases != r));
     }
 
-    /// <summary>Said in the rare case that a save did not go through and Windows would not put the sign-in choice back either (#118).</summary>
+    /// <summary>Said when a save failed and Windows would not put the sign-in choice back.</summary>
     internal const string OnlySignInChanged = "Only the sign-in choice was saved.";
 
-    /// <summary>Said in the rare case that a save did not go through and Windows would not put the choice to check for new versions back either (#111).</summary>
+    /// <summary>Said when a save failed and Windows would not put "Check for new versions" back.</summary>
     internal const string OnlyReleasesChanged = "Only Check for new versions was saved.";
 
     /// <summary>Said in the rare case that a save did not go through and Windows would put neither of the person's own choices back.</summary>
@@ -861,8 +859,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Writes the sign-in entry back as it was before a save that did not go through; the switch keeps the person's choice, unsaved, as every other edit
-    /// does. False when Windows refused, and then the entry stays as saved.
+    /// Writes the sign-in entry back as it was before a save that failed; the switch keeps the unsaved choice, as other edits do.
+    /// False when Windows refused, and then the entry stays as saved.
     /// </summary>
     private bool PutSignInBack(bool was)
     {
@@ -896,8 +894,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// Removes the proxy as Remove does and then the app: nothing is done without the person's yes, the app is only touched once the proxy is gone,
-    /// and when the removal of the app cannot be started they are told what is left and how to finish it.
+    /// Removes the proxy as Remove does, then the app. Nothing is done without the person's yes, and the app is only touched once the proxy is gone.
+    /// If the app's removal cannot be started, the person is told what is left and how to finish.
     /// </summary>
     private async Task RemoveAllAsync()
     {
@@ -919,8 +917,7 @@ public partial class SettingsWindow : Window
             {
                 case UninstallStart.OpenedInstalledApps: _ = Tell(AppUninstall.PressUninstall); break;
                 case UninstallStart.Failed:
-                    // the fix opens Windows' list of installed apps, through the same start as a plan that has no setup program to run
-                    // the list that could not be opened is not offered again
+                    // The fix opens Windows' list of installed apps; it is not offered when that list is what failed to open.
                     UninstallNotice said = plan.Kind == UninstallKind.InstalledAppsPage ? AppUninstall.CouldNotStart with { Fix = null } : AppUninstall.CouldNotStart;
                     try
                     {
@@ -934,7 +931,7 @@ public partial class SettingsWindow : Window
         });
     }
 
-    /// <summary>Looks at the country lists and shows what it found: whether Puddle Jumper counts which countries people connect from, why not, and a button when one helps.</summary>
+    /// <summary>Checks the country lists and shows whether country counts are on, why not, and a button when one helps.</summary>
     internal async Task LoadCountriesAsync()
     {
         GeoIpReport? report;
@@ -991,8 +988,8 @@ public partial class SettingsWindow : Window
     }
 
     /// <summary>
-    /// A few words on show, under the row, for why counts are off or may be old (the whole sentence, and the date, are behind the "i"); nothing while counts are on and
-    /// current, and nothing while counts are off only because the list is not there and a button adds it (the button says so).
+    /// A few words under the row on why counts are off or may be old; the whole sentence and the date are behind the "i".
+    /// Nothing while counts are on and current, or while counts are off only because the list is missing and a button adds it (the button says so).
     /// </summary>
     internal static string CountryReason(GeoIpReport? report) => report switch
     {
@@ -1004,9 +1001,9 @@ public partial class SettingsWindow : Window
     };
 
     /// <summary>
-    /// What the row of country counts says: one plain line, a fact and not a setting, since nothing in Settings switches counting on or off (issue #50). The same words
-    /// are shown and told to a screen reader, and told again whenever they change after the window has opened (the first look is read with the window, not announced:
-    /// issue sgc-labs/Chappaai#245).
+    /// The country row's line, read from its automation name. It states a fact, not a setting:
+    /// nothing in Settings turns counting on or off. A screen reader gets the same words as shown.
+    /// The first line is read with the window; later changes are announced.
     /// </summary>
     internal string CountryHeadline => AutomationProperties.GetName(ACountryState);
 
@@ -1016,7 +1013,7 @@ public partial class SettingsWindow : Window
     /// <summary>The row when it could not look at them (the reason under it says what to do).</summary>
     internal const string CountriesNotChecked = "Could not check the list of countries.";
 
-    /// <summary>The note behind the "i" when it could not look: what the list is for, not what to do (the line under the row says that, so the note does not repeat it).</summary>
+    /// <summary>The note behind the "i" when the check failed: what the list is for. The line under the row says what to do.</summary>
     internal const string CountriesNotCheckedNote = "With a list of countries, Puddle Jumper can tell which countries the people it helps are in. It works the same without one.";
 
     private void SayCountryState(string line)
@@ -1026,23 +1023,23 @@ public partial class SettingsWindow : Window
         else { ACountryState.Text = line; }
     }
 
-    /// <summary>What the "i" of the country counts does, before anything is said about why counts are off or old (the reason is added to it while there is one). Not "this setting": it is not one (issue #50).</summary>
+    /// <summary>Help text for the country counts' "i"; any reason counts are off or old is added to it. Not "this setting", since it is not one.</summary>
     internal const string CountryInfoHelp = "Shows or hides a note about country counts.";
 
-    /// <summary>Said while counts are on: where they are shown. The main window says which countries people connected from, once there is someone to say it of (and says nothing before).</summary>
+    /// <summary>Said while counts are on: the main window shows them once there are some.</summary>
     internal const string CountsNotShown = "The main window shows which countries people connected from, once there are some.";
 
-    /// <summary>What the speed limit holds back: the policy names the proxy's own program. That it was not measured is said on show while the limit is on (issue #38).</summary>
+    /// <summary>What the speed limit covers: the policy names only the proxy's program.</summary>
     internal const string SpeedNoteText = "Only Puddle Jumper is limited, not the rest of your internet.";
 
     /// <summary>
-    /// What the logs are, what is lost with them off and what is not (issue sgc-labs/Chappaai#202). Said only as true as the code: the proxy's log and its record of crashes
-    /// stop being written (the proxy's settings file says so), the helper writes no support log for the runs that follow, and the proxy's totals, which the
-    /// monthly limit counts from, are kept either way.
+    /// What the logs are and what turning them off changes; keep it as true as the code. The proxy's log and crash record stop
+    /// being written (the proxy's settings file says so), the helper writes no support log for the runs that follow,
+    /// and the proxy's totals, which the monthly limit counts from, are kept either way.
     /// </summary>
     internal const string LogsNoteText = StandardLogsNoteText + " Delete logs works once this is off.";
 
-    /// <summary>The same note for a standard account, which has no Delete logs (#206).</summary>
+    /// <summary>The logs note for a standard account, which has no Delete logs.</summary>
     internal const string StandardLogsNoteText = "Logs are short notes for working out what went wrong: Puddle Jumper's log, its record of crashes and a note of each change made with your permission. With this off, none are written: Puddle Jumper still helps people, its totals still add up and your limits still work, but the record for troubleshooting in About gets nothing new.";
 
     private async Task UpdateCountriesAsync()
@@ -1078,8 +1075,8 @@ public partial class SettingsWindow : Window
     private void CloseAfterProgress() => RefusalFixes.AfterProgress(this, () => { if (!_closed.IsCancellationRequested) { Close(); } });
 
     /// <param name="work">What the button does.</param>
-    /// <param name="failed">What puts things back when <paramref name="work"/> throws.</param>
-    /// <param name="leftIfFailedThrows">What to say, or null, when <paramref name="failed"/> throws too: which of the person's own choices are still as saved.</param>
+    /// <param name="failed">Puts things back when <paramref name="work"/> throws.</param>
+    /// <param name="leftIfFailedThrows">What to say, or null, when <paramref name="failed"/> throws too: which of the person's own choices stay as saved.</param>
     private async Task RunBusyAsync(Func<Task> work, Action? failed = null, Func<string?>? leftIfFailedThrows = null)
     {
         _busy = true;
@@ -1094,7 +1091,7 @@ public partial class SettingsWindow : Window
         }
         catch (Exception)
         {
-            // never an unhandled exception from a button (sgc-labs/Chappaai#259); nothing about the failure itself is said or kept
+            // A button never lets an exception go unhandled; nothing about the failure is said or kept.
             if (!_closed.IsCancellationRequested && _ifThrown is { } result)
             {
                 SayNotDone(new ElevatedOutcome(result, Declined: false));

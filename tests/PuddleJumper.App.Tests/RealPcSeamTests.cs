@@ -61,7 +61,7 @@ public sealed class RealPcSeamTests
         AboutWindow about = new(_ => null, System.IO.Path.GetTempPath());
         try
         {
-            // the check for a newer version (#111): the list of releases is never asked for, and the person's choice is neither read nor written
+            // the check for a newer version: the list of releases is never asked for, and the person's choice is neither read nor written
             Assert.Null(about.CheckReleases(CancellationToken.None).GetAwaiter().GetResult());
             Assert.True(ReleaseChoice.Read());
             settings.WriteReleaseChoice(false);

@@ -6,19 +6,21 @@ namespace PuddleJumper.App;
 internal static class Program
 {
     /// <summary>
-    /// Starts the program again as the person when it was started with administrator rights (<see cref="UnelevatedStart"/>, issue #73), then starts WPF
-    /// exactly as the generated entry did.
+    /// Restarts as the signed-in user if started with administrator rights (<see cref="UnelevatedStart"/>),
+    /// then starts WPF as the generated entry point would.
     /// </summary>
     [STAThread]
     private static int Main(string[] args)
     {
-        // Started with administrator rights (an installer or a prompt that was run elevated started it with its own rights, issue #73): start again as the person through the desktop's shell and end, before the one-copy lock and any window.
+        // An elevated installer or prompt may start us with its own rights. Restart as the user through
+        // the desktop shell and exit, before taking the single-instance lock or showing any window.
         StartOutcome outcome = UnelevatedStart.Resolve(args, UnelevatedStart.ReadToken(), new DesktopShellStarter(), Environment.ProcessPath ?? string.Empty);
         if (outcome == StartOutcome.Ended) { return 0; }
-        // Setup saves what the person chose under Options by starting this program as them, once for each choice (#111): save it, show nothing and end, before the
-        // one-copy lock. A copy still holding an administrator's elevated half writes nothing (issue #73): it could be led to write somewhere else.
+        // Setup saves each Options choice by starting this program as the user. Save it and exit
+        // without UI, before the single-instance lock. A copy still running elevated writes nothing,
+        // because it could be led to write somewhere else.
         if (ReleaseChoice.Asked(args) is { } check) { return MaySave(outcome) ? Save(() => ReleaseChoice.Write(check)) : 1; }
-        // only the installed copy starts at sign-in (#68)
+        // Only the installed copy starts at sign-in.
         if (SignInStart.Asked(args) is { } start) { return MaySave(outcome) && SignInStart.Owns() ? Save(() => SignInStart.Write(start)) : 1; }
         App app = new() { StartNote = UnelevatedStart.NoteFor(outcome) };
         app.InitializeComponent();

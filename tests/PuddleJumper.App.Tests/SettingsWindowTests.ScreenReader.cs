@@ -7,7 +7,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// The second round of review of Settings (issues sgc-labs/Chappaai#252, sgc-labs/Chappaai#253): the facts a person needs reach a screen reader through the control the keyboard lands on, and "Pause on battery" is there only on a PC that has a
+// The facts a person needs reach a screen reader through the control the keyboard lands on, and "Pause on battery" is there only on a PC that has a
 // battery, without ever touching what is saved. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
@@ -57,7 +57,7 @@ public sealed partial class SettingsWindowTests
     public void WhyCountsAreOffOrOldIsInGlyphHelpAndSaid(GeoIpState state, bool fixable) => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        // the first look, as the window opens, is read with the window and not announced (issue sgc-labs/Chappaai#245, held in SettingsWindowTests); a reason that appears after a later look is said as it appears
+        // the first look, as the window opens, is read with the window and not announced (SettingsWindowTests holds that); a reason that appears after a later look is said as it appears
         Probe p = new() { Report = new GeoIpReport(GeoIpState.Current, Made, Fixable: false) };
         SettingsWindow w = Make(p);
         Settle(Looked(w));
@@ -94,7 +94,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    // ---- issue 253: Pause on battery only where there is a battery
+    // ---- Pause on battery only where there is a battery
 
     [Theory]
     [InlineData(true, 128, false)]    // Windows says there is no system battery: a desktop PC

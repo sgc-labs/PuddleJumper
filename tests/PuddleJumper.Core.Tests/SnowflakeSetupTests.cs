@@ -257,7 +257,7 @@ public sealed class SnowflakeSetupTests
     {
         { "capacity", -1 }, { "capacity", 201 }, { "capGB", 1_000_000 }, { "capacity", "ten" }, { "capGB", -1 }, { "capDay", 0 }, { "capDay", 29 },
         { "pauseOnBattery", 1 }, { "userSid", "S-1-5-18" }, { "userSid", "S-1-5-21-1-2-3-4\n" }, { "userSid", "" }, { "userSid", 5 },
-        // A yes to a warning about Tor is true or false and nothing else: text, a number or null is never read as a yes (sgc-labs/PuddleJumper#2).
+        // A yes to a warning about Tor is true or false and nothing else: text, a number or null is never read as a yes.
         { "torNotCheckedAccepted", "true" }, { "torNotCheckedAccepted", 1 }, { "torNotCheckedAccepted", null },
         { "torWarningAccepted", "true" }, { "torWarningAccepted", 1 }, { "torWarningAccepted", null },
     };
@@ -300,7 +300,7 @@ public sealed class SnowflakeSetupTests
         Assert.Empty(pc.Log);
     }
 
-    // ---- issue 23: a new proxy pauses on a metered connection unless the request says otherwise
+    // ---- a new proxy pauses on a metered connection unless the request says otherwise
 
     [Fact]
     public async Task PauseOnMeteredDefaultsOnFalseOmitsItAndOneIsRefused()

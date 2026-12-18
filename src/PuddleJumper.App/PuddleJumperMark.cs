@@ -20,7 +20,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall (issue #33),
+/// Puddle Jumper's mark drawn in WPF, on assets\logo-pj\mark.svg's 256 by 256 grid: still, or in its slow snowfall,
 /// as assets\logo-pj\build-animated.ps1 moves it in the README's lockup.
 /// </summary>
 /// <remarks>
@@ -50,8 +50,8 @@ public sealed class PuddleJumperMark
     /// <summary>How often the craft glides off and the next comes through.</summary>
     public static readonly TimeSpan CycleLength = TimeSpan.FromSeconds(12);
 
-    // x, y, radius, still opacity (mark.svg's five stars, then five flakes that only show while snowing), snowing opacity, fall
-    // period (s), sway (units either side), sway cycle (s): build-animated.ps1's table
+    // x, y, radius, still opacity, snowing opacity, fall period (s), sway (units either side), sway cycle (s).
+    // The first five are mark.svg's stars; the rest show only while snowing. Taken from build-animated.ps1's table.
     internal static readonly IReadOnlyList<Flake> Flakes =
     [
         new(54, 60, 2.6, .75, .85, 15.0, 5.0, 13.0), new(122, 34, 1.6, .45, .7, 21.0, 4.0, 11.0), new(36, 214, 1.4, .35, .65, 23.5, 4.5, 14.0),
@@ -75,8 +75,8 @@ public sealed class PuddleJumperMark
     /// <summary>How far past its resting place, along the same path, the craft has glided when it is under the rim.</summary>
     internal const double Ahead = 158;
 
-    // A new PropertyPath for each use, never a shared static one: Storyboard.Begin briefly keeps its target inside the path, so
-    // two UI threads starting marks at once would trip over each other.
+    // A new PropertyPath per use, not a shared static one: Storyboard.Begin briefly keeps its target in the path,
+    // so two UI threads starting marks at once would clash.
     private static PropertyPath TranslateX => new("(0).(1)", UIElement.RenderTransformProperty, TranslateTransform.XProperty);
     private static PropertyPath TranslateY => new("(0).(1)", UIElement.RenderTransformProperty, TranslateTransform.YProperty);
     private static PropertyPath OpacityPath => new(UIElement.OpacityProperty);
@@ -131,7 +131,7 @@ public sealed class PuddleJumperMark
         root.Children.Add(sky);
         Rectangle rim = Tile(17, 17, 222, 222, 51, null);
         // The rim is the family's Brand.HeaderRim token: the mark's own dark grey (#2B3037) in light and dark, and Windows' text colour should high contrast come on
-        // before a window has drawn its mark again, so the dark tile still has an edge (issue sgc-labs/Chappaai#197). A reference to the token, not the brush itself.
+        // before a window has drawn its mark again, so the dark tile still has an edge. A reference to the token, not the brush itself.
         rim.SetResourceReference(Shape.StrokeProperty, "Brand.HeaderRim");
         rim.StrokeThickness = 2;
         root.Children.Add(rim);
@@ -271,8 +271,8 @@ public sealed class PuddleJumperMark
 
     /// <summary>
     /// Shows or hides the moving mark: it moves only while it is on screen. Shown, the storyboard begins, where it was stopped if it
-    /// ran before; hidden, it is stopped and released. Not paused: WPF keeps working every frame for a paused storyboard (issue
-    /// sgc-labs/Chappaai#136). Does nothing for the still mark.
+    /// ran before; hidden, it is stopped and released. Not paused: WPF keeps working every frame for a paused storyboard.
+    /// Does nothing for the still mark.
     /// </summary>
     public void SetShown(bool shown)
     {
@@ -338,9 +338,8 @@ public sealed class PuddleJumperMark
     }
 
     /// <summary>
-    /// The ship's parts, in mark.svg's order and in the ship's own frame (nose toward +x): the engine glow behind the tail, the two
-    /// wings, the slate strip along each wing's leading edge, the fuselage (a pointed nose and a square tail), the slate nozzle across
-    /// the tail, and the dark canopy. Path data and fill colour of each.
+    /// Path data and fill colour of each ship part, in mark.svg's order and the ship's own frame (nose toward +x):
+    /// engine glow, wings, leading-edge strips, fuselage, nozzle, canopy.
     /// </summary>
     internal static readonly (string Data, string Colour)[] ShipParts =
     [
@@ -379,7 +378,7 @@ public sealed class PuddleJumperMark
         return b;
     }
 
-    /// <summary>A colour from '#RRGGBB'. Read as one number, which builds the same for the app (.NET 11) and the setup window (.NET Framework 4.8, sgc-labs/PuddleJumper#130).</summary>
+    /// <summary>A colour from '#RRGGBB', parsed as one number so the same code builds for the app (.NET 11) and the setup window (.NET Framework 4.8).</summary>
     internal static Color Hex(string hex)
     {
         uint rgb = Convert.ToUInt32(hex.Substring(1, 6), 16);   // base 16 is culture-free; no span form, so the same call builds for both

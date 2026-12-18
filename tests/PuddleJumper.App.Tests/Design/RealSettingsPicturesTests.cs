@@ -12,7 +12,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The real Settings window, drawn as WPF draws it in the three colour sets (issue #24), to compare with the design's picture of it (<c>settings-*.png</c>). With
+/// The real Settings window, drawn as WPF draws it in the three colour sets, to compare with the design's picture of it (<c>settings-*.png</c>). With
 /// <c>PJ_DESIGN_OUT</c> set the pictures are written there; otherwise the tests only check that the real window draws, in every set, at a normal and the biggest text size.
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
@@ -181,7 +181,7 @@ public sealed class RealSettingsPicturesTests
     [MemberData(nameof(Modes))]
     public void OpenAndClosedInfoGlyphsDifferInShape(BrandMode mode) => Sta.Run(() =>
     {
-        // not by colour alone (issue #24, first review): the closed glyph is the "i", the open one a cross, in the glyph's own template, and each is really drawn
+        // not by colour alone (first review): the closed glyph is the "i", the open one a cross, in the glyph's own template, and each is really drawn
         foreach (bool open in OpenOrNot)
         {
             SettingsWindow w = Shown(mode, open, problem: false);
@@ -204,7 +204,7 @@ public sealed class RealSettingsPicturesTests
     {
         using IDisposable size = TextScale.Force(225);
         // the busiest the window gets: an update while it was open, or sharing to update (never both: the stale strip takes the update's place, ShowSharingUpdate),
-        // each sharing line with its own button's words (#97); the longest of them is the one saved as a picture
+        // each sharing line with its own button's words; the longest of them is the one saved as a picture
         (string Text, SharingProgramState State)[] sharing =
         [
             (SettingsWindow.SharingUpdateText, SharingProgramState.UpdateReady),
@@ -231,10 +231,10 @@ public sealed class RealSettingsPicturesTests
                 strip = w.AUpdate;
             }
             w.UpdateLayout();
-            Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling, sgc-labs/Chappaai#256) nothing is a stop
+            Assert.Equal(ScrollAccess.NeedsScrolling(w.AScroll.ScrollableHeight), w.AScroll.IsTabStop);   // if the choices scroll the keyboard can reach them, and if not (a pixel of rounding is not scrolling) nothing is a stop
             BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(BrandMode.Light));
             AssertDrawn(picture, w);
-            // the stale strip is drawn above the footer under the problem; sharing to update is first in the choices, under the title, above the problem (issue 289): all inside the window, none over another
+            // the stale strip is drawn above the footer under the problem; sharing to update is first in the choices, under the title, above the problem: all inside the window, none over another
             System.Windows.Rect at = Inside(strip, w), problem = Inside(w.AProblem, w), save = Inside(w.ASave, w);
             bool apart = updatedWhileOpen
                 ? problem.Bottom <= at.Top + 0.5 && at.Bottom <= save.Top + 0.5
@@ -293,7 +293,7 @@ public sealed class RealSettingsPicturesTests
     /// <summary>
     /// The picture is of a window that was really drawn: its colour is its own, and the words are on it. It is not enough that something is not the window's colour (a card's own colour
     /// and its border alone would be): the label of the first switch and the note under the logs are each measured, in their own box. The window is left laid out for
-    /// the picture's 100%, so a box read from it is the same box in the picture (sgc-labs/PuddleJumper#229).
+    /// the picture's 100%, so a box read from it is the same box in the picture.
     /// </summary>
     private static void AssertDrawn(BitmapSource picture, SettingsWindow w)
     {

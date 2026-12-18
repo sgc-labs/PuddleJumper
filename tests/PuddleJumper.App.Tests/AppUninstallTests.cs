@@ -8,7 +8,7 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper removing itself after the proxy (issue sgc-labs/Chappaai#193): the plan, the command, and what is said. Nothing here starts a real setup program.</summary>
+/// <summary>Puddle Jumper removing itself after the proxy: the plan, the command, and what is said. No real setup program is started.</summary>
 public sealed class AppUninstallTests
 {
     private const string ProgramFiles = @"C:\Program Files";
@@ -196,7 +196,7 @@ public sealed class AppUninstallTests
             }
         }
         Assert.Contains("Then Puddle Jumper closes and Windows removes it", ConfirmWords.RemoveApp(UninstallKind.Package).More, StringComparison.Ordinal);
-        Assert.Contains("you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);   // Windows 11 keeps Uninstall in a menu (#89)
+        Assert.Contains("you press Uninstall beside Puddle Jumper (on Windows 11, under its three dots)", ConfirmWords.RemoveApp(UninstallKind.InstalledAppsPage).More, StringComparison.Ordinal);   // Windows 11 keeps Uninstall in a menu
     }
 
     [Fact]

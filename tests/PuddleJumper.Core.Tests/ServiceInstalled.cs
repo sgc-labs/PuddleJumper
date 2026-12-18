@@ -7,7 +7,7 @@ using Xunit.Sdk;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// Whether a service is installed on this PC, for the tests that read a real built-in service (issue #77). A Windows container has no print
+/// Whether a service is installed on this PC, for the tests that read a real built-in service. A Windows container has no print
 /// service, so Spooler is not there; its cases are skipped with a reason rather than failed.
 /// </summary>
 internal static class ServiceInstalled

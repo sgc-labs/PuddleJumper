@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The installer test calls sharing proven when the window's status matches <c>sharing.prove.ready</c> in <c>docs/audit/lifecycle.json</c>
-/// (sgc-labs/sgc-shared#115). The pattern is held here against what the window says in each running state, so a warning can never pass as proof.
+/// The installer test calls sharing proven when the window's status matches <c>sharing.prove.ready</c> in <c>docs/audit/lifecycle.json</c>.
+/// The pattern is held here against what the window says in each running state, so a warning can never pass as proof.
 /// </summary>
 public sealed class SharingProofPatternTests
 {

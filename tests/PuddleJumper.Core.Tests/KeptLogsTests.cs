@@ -4,7 +4,7 @@ using System.Text.Json;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Deleting the logs Puddle Jumper's side keeps, and what the app tells the helper about them (issue sgc-labs/Chappaai#202). Everything happens in folders of the test's own.</summary>
+/// <summary>Deleting the logs Puddle Jumper's side keeps, and what the app tells the helper about them. Everything happens in folders of the test's own.</summary>
 public sealed class KeptLogsTests
 {
     private static readonly Func<TimeSpan, CancellationToken, Task> NoWait = (_, _) => Task.CompletedTask;
@@ -165,7 +165,7 @@ public sealed class KeptLogsTests
         Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // the person turned logs off
         File.WriteAllText(conf, "this is not a settings file");
         Assert.False(SnowflakeLogChoice.KeepingSafely(conf));   // not read: not a choice to write
-        File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MostBytes));
+        File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MaxBytes));
         Assert.False(SnowflakeLogChoice.KeepingSafely(conf));
     }
 
@@ -176,7 +176,7 @@ public sealed class KeptLogsTests
         string conf = Conf(folder, "this is not a settings file");
         Assert.False(SnowflakeLogChoice.Keeping(conf));   // nothing is written on a guess
         Assert.False(SnowflakeLogChoice.TurnedOff(conf));   // and the person is not told they chose it
-        File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MostBytes));
+        File.WriteAllText(conf, "MetricsPort=2000\r\n# " + new string('x', SnowflakeConf.MaxBytes));
         Assert.False(SnowflakeLogChoice.Keeping(conf));
         Assert.False(SnowflakeLogChoice.TurnedOff(conf));
     }

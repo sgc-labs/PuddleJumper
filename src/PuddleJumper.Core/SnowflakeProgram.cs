@@ -5,8 +5,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The sharing program in the proxy's folder, and the two names it has beside itself while it is replaced (<see cref="SnowflakeLayout.NewExeName"/>
-/// and <see cref="SnowflakeLayout.OldExeName"/>), so the update can be tested without touching ProgramData. Only these three names are ever used.
+/// The sharing program in the proxy's folder, plus the two names it has beside itself during an update
+/// (<see cref="SnowflakeLayout.NewExeName"/>, <see cref="SnowflakeLayout.OldExeName"/>). Only these three names are ever used.
+/// Reads are capped at 64 MB. Tests can swap this out to avoid touching ProgramData.
 /// </summary>
 public interface IProxyProgram
 {
@@ -16,7 +17,7 @@ public interface IProxyProgram
     /// <summary>True when there is a file of this name.</summary>
     bool Exists(string root, string name);
 
-    /// <summary>Makes the file with the folder's permissions, or replaces the whole content of the one that is there, and reads it back before it counts. Only the new name is ever written: the program that runs is never changed in place.</summary>
+    /// <summary>Writes the file with the folder's permissions, or replaces its content, then reads it back to check. Only the new name is written; the running program is never changed in place.</summary>
     void Write(string root, string name, byte[] bytes);
 
     /// <summary>Renames a file to another of the three names in one step, replacing the file that has that name (if any), or with <paramref name="replace"/> false failing when there is one.</summary>
@@ -27,13 +28,14 @@ public interface IProxyProgram
 }
 
 /// <summary>
-/// The sharing program in the proxy's real folder, every step through handles that never follow a link. A file is made with the folder's
-/// permissions (administrators change it; the service and the person read and run it), and a write is read back before it counts.
+/// The sharing program in the proxy's real folder. Every step uses handles that do not follow links.
+/// New files take the folder's permissions: administrators change them; the service and the person read and run them.
+/// Each write is read back before it counts.
 /// </summary>
 public sealed class ProxyProgramFiles : IProxyProgram
 {
     /// <summary>The most bytes the program may have.</summary>
-    public const int MostBytes = 64 * 1024 * 1024;
+    public const int MaxBytes = 64 * 1024 * 1024;
 
     // Only the owner is set (to administrators, not whoever runs this): the permissions are inherited from the folder, as setup's own files are.
     private const string FileSddl = "O:BAG:SY";
@@ -44,7 +46,7 @@ public sealed class ProxyProgramFiles : IProxyProgram
         RequireName(name);
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         using SafeNode? file = OpenOrNull(folder, name, SafeAccess.Read);
-        return file is null ? null : SafeFs.ReadAll(file, MostBytes);
+        return file is null ? null : SafeFs.ReadAll(file, MaxBytes);
     }
 
     /// <inheritdoc />
@@ -61,7 +63,7 @@ public sealed class ProxyProgramFiles : IProxyProgram
     {
         if (name != SnowflakeLayout.NewExeName) { throw new ArgumentException($"Only {SnowflakeLayout.NewExeName} is written: '{name}'.", nameof(name)); }
         ArgumentNullException.ThrowIfNull(bytes);
-        if (bytes.Length > MostBytes) { throw new ArgumentException("Not a program of this size.", nameof(bytes)); }
+        if (bytes.Length > MaxBytes) { throw new ArgumentException("Not a program of this size.", nameof(bytes)); }
         using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
         SafeNode? existing = OpenOrNull(folder, name, SafeAccess.ReadWrite);
         if (existing is null) { SafeFs.EnablePrivileges(); }   // setting the owner of a new file needs them; replacing one does not

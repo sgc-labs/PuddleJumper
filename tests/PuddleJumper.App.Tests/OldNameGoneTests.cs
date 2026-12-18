@@ -6,8 +6,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Issue sgc-labs/Chappaai#336: the Chappa'ai app had two earlier names, and no tracked text file in this repository may say either (any case, any
-/// extension), nor any file or folder name. Nothing here needs one: Puddle Jumper never read the old names (no build with them was released), and the
+/// The Chappa'ai app had two earlier names, and no tracked text file in this repository may say either (any case, any
+/// extension), nor any file or folder name. No code needs them: Puddle Jumper never read the old names (no build with them was released), and the
 /// test that must never run beside a real proxy looks for any service with "snowflake" in its command line instead. The words are built from pieces so
 /// that this file does not say them. Binary files are not read, and neither is the library folder (lib/), which belongs to another repository.
 /// </summary>

@@ -9,7 +9,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper is one thing to the person (issue sgc-labs/Chappaai#218): it is what shares, and "the proxy" is never a second thing in any text they read.
+/// Puddle Jumper is one thing to the person: it is what shares, and "the proxy" is never a second thing in any text they read.
 /// "Snowflake" is said where the app says what it is and whose technology it uses: the setup notice (and the README) and, behind About's small print,
 /// the paragraph that says what Snowflake is. Everywhere else the person is told about "sharing". Code, comments and the developer documents keep their
 /// own words; these tests read only what a person reads.
@@ -76,7 +76,7 @@ public sealed class PjVocabularyTests
         yield return MainWindow.SharingDifferentLine;
         yield return MainWindow.SharingDifferentHelp;
         yield return PuddleJumper.Core.SnowflakeSummary.AskAnAdministrator;
-        yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons (sgc-labs/PuddleJumper#206)
+        yield return SettingsWindow.StandardText;   // what a standard account reads in place of the buttons
         yield return SettingsWindow.StandardSaveHelp;
         foreach (SharingProgramState state in new[] { SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different }) { yield return MainWindow.SharingStandardLine(state); }
         foreach (SnowflakeSummary standard in StandardAccountSummaries())
@@ -134,7 +134,7 @@ public sealed class PjVocabularyTests
         yield return TorOnPc.FoundAfterAllWarning;
     }
 
-    /// <summary>What the window says to a standard account that is offered no button (sgc-labs/PuddleJumper#206).</summary>
+    /// <summary>What the window says to a standard account that is offered no button.</summary>
     private static IEnumerable<SnowflakeSummary> StandardAccountSummaries()
     {
         DateTimeOffset now = new(2026, 12, 15, 9, 0, 0, TimeSpan.Zero);
@@ -169,25 +169,25 @@ public sealed class PjVocabularyTests
         Assert.True(checkedCount > 60, "the list of sentences is not the list it was meant to be");
     }
 
-    /// <summary>What names the program being updated (#102): the card, the strip, the button and its help, and the question. "Sharing" stays the word for the state.</summary>
+    /// <summary>What names the program being updated: the card, the strip, the button and its help, and the question. "Sharing" stays the word for the state.</summary>
     private static readonly string[] UpdateOfSnowflake =
     [
         MainWindow.SharingUpdateLine, MainWindow.SharingRepairLine, MainWindow.SharingUpdateHelp, MainWindow.SharingRepairHelp,
         SettingsWindow.SharingUpdateText, SettingsWindow.SharingRepairText, ConfirmWords.UpdateSharing.Question, ConfirmWords.UpdateSharing.Yes, ConfirmWords.FinishUpdate.Question,
         MainWindow.SharingDifferentLine, MainWindow.SharingDifferentHelp, MainWindow.SharingPutBack, SettingsWindow.SharingDifferentText,
-        ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // #97: a different version put back
-        ConfirmWords.UpdateSharing.Line, ConfirmWords.ReplaceSharing.Line, ConfirmWords.FinishUpdate.Line,   // #214: each box says once what Snowflake is
+        ConfirmWords.ReplaceSharing.Question, ConfirmWords.ReplaceSharing.Yes, ConfirmWords.ReplaceSharing.More,   // a different version put back
+        ConfirmWords.UpdateSharing.Line, ConfirmWords.ReplaceSharing.Line, ConfirmWords.FinishUpdate.Line,   // each box says once what Snowflake is
         SnowflakeSummary.ProgramMissing.Headline, SnowflakeSummary.ProgramMissing.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramMissing), MainWindow.SharingBack, MainWindow.PutBackHelp,
-        ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // #81: the program gone and put back
-        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp,   // #82: allowed again
+        ConfirmWords.PutBackSharing.Question, ConfirmWords.PutBackSharing.Line, ConfirmWords.PutBackSharing.Yes, "Put back Snowflake",   // the program gone and put back
+        SnowflakeSummary.ProgramBlocked.Line, SnowflakeSummary.ProgramBlocked.More, SnowflakeServiceControl.Sentence(ControlResult.ProgramBlocked), MainWindow.OpenSecurityHelp,   // allowed again
         MainWindow.SharingStandardLine(SharingProgramState.UpdateReady), MainWindow.SharingStandardLine(SharingProgramState.NeedsRepair), MainWindow.SharingStandardLine(SharingProgramState.Different),
-        .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // #206: the same things said to a standard account
+        .. StandardAccountSummaries().Where(s => s.More.Contains("Snowflake", StringComparison.Ordinal)).Select(s => s.More),   // the same things said to a standard account
     ];
 
     [Fact]
     public void SnowflakeIsNamedOnlyInAllowedSentences()
     {
-        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program (#102)
+        // allowed: the setup notice, About (its small print: what Snowflake is, and the data sentence that names the Tor Project's server), and the update of the program
         foreach ((string file, string value) in XamlTexts())
         {
             if (file is "AboutWindow.xaml" or "SetupNoticeWindow.xaml" || UpdateOfSnowflake.Contains(value)) { continue; }
@@ -196,7 +196,7 @@ public sealed class PjVocabularyTests
         string[] allowed = [SharingNotice.What, SharingNotice.Data, SharingNotice.Both, AboutWindow.SnowflakeText, SetupNotice.What, .. SetupNotice.Paragraphs, .. UpdateOfSnowflake];
         foreach (string sentence in Sentences())
         {
-            // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence (#32)
+            // the speed limit's own name, as Windows shows it, is a name to look for, not the word in a sentence
             string words = sentence.Replace(SnowflakeProxy.SpeedLimitName(SnowflakeProxy.ServiceName), string.Empty, StringComparison.Ordinal);
             if (words.Contains("Snowflake", StringComparison.OrdinalIgnoreCase)) { Assert.Contains(sentence, allowed); }
         }

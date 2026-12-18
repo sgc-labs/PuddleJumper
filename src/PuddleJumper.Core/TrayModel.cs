@@ -32,22 +32,20 @@ public enum TrayCommand
     Exit,
 }
 
-/// <summary>One entry of the tray menu.</summary>
-/// <param name="Text">What the person reads.</param>
-/// <param name="Command">What it does.</param>
+/// <summary>One entry in the tray menu.</summary>
 public sealed record TrayMenuItem(string Text, TrayCommand Command);
 
 /// <summary>
-/// What the tray icon shows for a summary: the tooltip (Windows cuts a tray tooltip at 127 characters), the level for
-/// the health badge, and a short menu. Only what the proxy can do now is in the menu, so every entry works.
+/// What the tray icon shows: a tooltip, the health badge level, and a short menu.
+/// The menu lists only what the proxy can do now, so every entry works.
 /// </summary>
-/// <param name="Tooltip">The tooltip, at most 127 characters.</param>
-/// <param name="Level">The level for the health badge; null while still checking, when there is no badge (the paused ring would say paused).</param>
+/// <param name="Tooltip">At most 127 characters; Windows cuts a tray tooltip there.</param>
+/// <param name="Level">Badge level. Null while still checking, so no badge shows (the paused ring would read as paused).</param>
 /// <param name="Menu">The menu, top to bottom.</param>
 public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyList<TrayMenuItem> Menu)
 {
     /// <summary>The most characters a tray tooltip may have.</summary>
-    public const int MostTooltipCharacters = 127;
+    public const int MaxTooltipCharacters = 127;
 
     /// <summary>The tray's model for a summary and the action the person can take.</summary>
     public static TrayModel Of(SnowflakeSummary summary, ControlAction action)
@@ -65,12 +63,12 @@ public sealed record TrayModel(string Tooltip, SummaryLevel? Level, IReadOnlyLis
         if (!summary.HasNoSharingHere && !summary.IsLooking) { menu.Add(new("Settings", TrayCommand.Settings)); }
         menu.Add(new("About Puddle Jumper", TrayCommand.About));
         menu.Add(new("Close Puddle Jumper", TrayCommand.Exit));
-        // the headline is short and does not name the app, so the tooltip is "Puddle Jumper - " and the headline: it always says whose it is. It is also the icon's name for a screen
-        // reader, so every state's reads the same way: no state ends in a stop or an ellipsis ("Checking…" in the window is "Checking" here) (sgc-labs/Chappaai#312).
+        // The headline does not name the app, so prefix it. Trailing dots and ellipses are cut
+        // so every state reads the same way for a screen reader ("Checking…" becomes "Checking").
         string tooltip = "Puddle Jumper - " + summary.Headline.TrimEnd('…', '.', ' ');
         return new TrayModel(Fit(tooltip), summary.IsLooking ? null : summary.Level, menu);
     }
 
     private static string Fit(string text) =>
-        text.Length <= MostTooltipCharacters ? text : string.Concat(text.AsSpan(0, MostTooltipCharacters - 1), "…");
+        text.Length <= MaxTooltipCharacters ? text : string.Concat(text.AsSpan(0, MaxTooltipCharacters - 1), "…");
 }

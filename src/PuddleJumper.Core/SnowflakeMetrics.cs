@@ -23,7 +23,7 @@ public enum ProxyState
     /// <summary>Paused while the PC runs on battery.</summary>
     PausedOnBattery,
 
-    /// <summary>Paused while Windows says this PC's connection is metered (issue #23); it continues by itself a minute after it is not.</summary>
+    /// <summary>Paused while Windows reports a metered connection; resumes a minute after it stops.</summary>
     PausedOnMetered,
 
     /// <summary>Paused because the data cap for this period is used.</summary>
@@ -37,8 +37,8 @@ public enum ProxyState
 }
 
 /// <summary>
-/// What the proxy last heard from Windows about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>, issue #23), so a window can say whether pausing on a
-/// metered connection can work here. The proxy asks only while that setting is on.
+/// What Windows last told the proxy about how this PC's connection is charged (<c>sgc_snowflake_connection_cost</c>).
+/// The proxy only asks while pausing on metered connections is on.
 /// </summary>
 public enum ConnectionCost
 {
@@ -62,8 +62,7 @@ public enum ConnectionCost
 }
 
 /// <summary>
-/// Which kinds of visitor the proxy's network suits, from the NAT type the proxy library found (the facts are in
-/// <c>docs\proxy-host-facts.md</c>).
+/// Which kinds of visitor the network suits, from the NAT type the proxy library found. See <c>docs\proxy-host-facts.md</c>.
 /// </summary>
 public enum NetworkReach
 {
@@ -87,14 +86,14 @@ public sealed record SnowflakeReading
     public long ClientsNow { get; init; }
 
     /// <summary>
-    /// People the Tor Project matched with this proxy whose connection did not open, in a row since the last one that did, in this run of the proxy
-    /// (<c>sgc_snowflake_unopened_in_a_row</c>, #85). 0 when the proxy does not report it (one from before it).
+    /// People matched with this proxy whose connection did not open, counted in a row since the last one that did, in this run (<c>sgc_snowflake_unopened_in_a_row</c>).
+    /// 0 when the proxy does not report it.
     /// </summary>
     public long UnopenedInARow { get; init; }
 
     /// <summary>
-    /// The NAT type the proxy found, as the proxy library names it: "unknown" until tested, then "open", "moderate" or "strict". The library's
-    /// older names "unrestricted" and "restricted" are read too. Use <see cref="Reach"/> for what it means.
+    /// The NAT type as the proxy library names it: "unknown", "open", "moderate" or "strict". The older names "unrestricted" and "restricted" are also read.
+    /// Use <see cref="Reach"/> for what it means.
     /// </summary>
     public string NatType { get; init; } = "unknown";
 
@@ -134,8 +133,8 @@ public sealed record SnowflakeReading
     public DateTimeOffset? PeriodStart { get; init; }
 
     /// <summary>
-    /// When the proxy's totals were first made (sgc_snowflake_totals_since_seconds): nothing was counted before it, unless the PC's clock was ahead then.
-    /// Null when the page does not say: totals an older proxy made, or an older proxy (the 0.8.0 beta's has no such line).
+    /// When the proxy's totals were first made (<c>sgc_snowflake_totals_since_seconds</c>). Nothing was counted before then, unless the PC's clock was ahead.
+    /// Null when the page has no such line, as with older proxies.
     /// </summary>
     public DateTimeOffset? TotalsSince { get; init; }
 
@@ -146,9 +145,8 @@ public sealed record SnowflakeReading
     public long Starts { get; init; }
 
     /// <summary>
-    /// Connections that have ended, by the country the proxy's list put them in, from the proxy library's own counter
-    /// (<c>tor_snowflake_proxy_connections_total{country}</c>; docs\proxy-host-facts.md). That counter is in memory, so it starts from zero each time the proxy
-    /// starts up, and it is not the month's total. Empty when none have ended since then. "??" is a connection whose country is not known.
+    /// Connections that have ended, by country, from the proxy library's counter (<c>tor_snowflake_proxy_connections_total{country}</c>).
+    /// The counter is in memory and restarts at zero with the proxy, so it is not the month's total. "??" means the country is unknown.
     /// </summary>
     public IReadOnlyList<CountryCount> Countries { get; init; } = [];
 
@@ -156,21 +154,21 @@ public sealed record SnowflakeReading
     public string Version { get; init; } = string.Empty;
 
     /// <summary>
-    /// The months that are over, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and
-    /// <c>sgc_snowflake_past_month_connections</c>, issue #22). Empty until the first one ends, and for a proxy from before it.
+    /// Finished months, newest first, at most <see cref="PuddleJumper.Core.PastMonths.Most"/> (<c>sgc_snowflake_past_month_kb</c> and <c>sgc_snowflake_past_month_connections</c>).
+    /// Empty until the first month ends, and for older proxies.
     /// </summary>
     public IReadOnlyList<PastMonth> PastMonths { get; init; } = [];
 
     /// <summary>What Windows last said about how this PC's connection is charged, or <see cref="ConnectionCost.NotReported"/> when the page does not say.</summary>
     public ConnectionCost ConnectionCost { get; init; }
 
-    /// <summary>The SHA-256 of the settings file the host last read and took (64 lowercase hex digits), or empty when the page does not say (a host older than this series).</summary>
+    /// <summary>SHA-256 of the settings file the host last read and accepted (64 lowercase hex digits). Empty when the page has none.</summary>
     public string SettingsSha256 { get; init; } = string.Empty;
 }
 
 /// <summary>
-/// The Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as <see cref="SnowflakeReading"/>. Only
-/// sgc_snowflake_* series are read; a page without sgc_snowflake_state is not the host's.
+/// Reads the Snowflake host's metrics page (127.0.0.1 only, Prometheus text) as a <see cref="SnowflakeReading"/>.
+/// Only sgc_snowflake_* series are read; a page without sgc_snowflake_state is not the host's.
 /// </summary>
 public static partial class SnowflakeMetrics
 {
@@ -207,7 +205,7 @@ public static partial class SnowflakeMetrics
             if (country)
             {
                 // the library's counter of ended connections by country: one line each, the label a two-character code (anything else is skipped)
-                if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MostCountries || countries.ContainsKey(code.ToUpperInvariant())))
+                if (name == CountryCounter && value >= 1 && labels.TryGetValue("country", out string? code) && CountryCode().IsMatch(code) && (countries.Count < MaxCountries || countries.ContainsKey(code.ToUpperInvariant())))
                 {
                     string key = code.ToUpperInvariant();
                     countries[key] = countries.GetValueOrDefault(key) + Whole(value);
@@ -337,7 +335,7 @@ public static partial class SnowflakeMetrics
     private const string CountryCounter = "tor_snowflake_proxy_connections_total";
 
     /// <summary>The most countries read from one page (there are fewer than 300 codes; a page with more is not the proxy's).</summary>
-    private const int MostCountries = 300;
+    private const int MaxCountries = 300;
 
     [GeneratedRegex(@"^[A-Za-z0-9?]{2}\z", RegexOptions.CultureInvariant)]
     private static partial Regex CountryCode();

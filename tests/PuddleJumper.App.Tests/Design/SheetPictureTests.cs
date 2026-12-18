@@ -15,7 +15,7 @@ namespace PuddleJumper.App.Tests.Design;
 public sealed class SheetPictureTests
 {
     /// <summary>
-    /// A sheet's one-unit lines are solid at the picture's own scale (#209): laid out for the machine's scale, they were split over two pixels. On any one
+    /// A sheet's one-unit lines are solid at the picture's own scale: laid out for the machine's scale, they were split over two pixels. On any one
     /// machine only a case at another scale than the screen's fails without the fix.
     /// </summary>
     [Theory]

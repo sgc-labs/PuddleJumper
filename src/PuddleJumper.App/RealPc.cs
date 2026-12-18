@@ -3,9 +3,9 @@
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The places where a window asks the PC it runs on a question (or changes it) when nothing else has been set to answer: every one counts here when it
-/// is reached for real. The app reaches each as often as it needs; a test never should, because what the PC answers changes what a window says (issue #1).
-/// The tests' start-up gives each place a stand-in (TestInit), and the end of the test run fails if any count is above zero.
+/// Each place where a window asks the PC a question or changes it. Every real reach is counted.
+/// Tests must never reach one, because the PC's answers change what a window shows. TestInit gives each
+/// place a stand-in, and the test run fails if any count is above zero.
 /// </summary>
 internal enum RealPcSeam
 {
@@ -33,7 +33,8 @@ internal enum RealPcSeam
     /// <summary>The sharing program installed here (<see cref="SharingProgramReader"/>).</summary>
     SharingProgram,
 
-    /// <summary>The elevated helper, started with Windows' permission question, by Set up, Switch sharing on, Update Snowflake, Save, Remove or the lists of countries (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
+    /// <summary>The elevated helper, started through Windows' permission prompt by Set up, Switch sharing on,
+    /// Update Snowflake, Save, Remove or the country lists (<see cref="RefusalFixes.RunWithProgress"/>).</summary>
     ElevatedHelper,
 
     /// <summary>Who is signed in to Windows (<see cref="RealPc.UserSid"/>), which the helper is told it acts for.</summary>
@@ -51,25 +52,25 @@ internal enum RealPcSeam
     /// <summary>The Tor services on this PC, read from the registry and Tor's settings before Set up (<see cref="MainWindow.CheckTor"/>).</summary>
     TorServices,
 
-    /// <summary>Which edition of Windows this is, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>): Windows Home cannot hold a speed limit (issue #93).</summary>
+    /// <summary>The Windows edition, read from the registry as Settings opens (<see cref="RealPc.HomeEdition"/>); Windows Home cannot hold a speed limit.</summary>
     WindowsEdition,
 
-    /// <summary>The person's Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>, #95).</summary>
+    /// <summary>The Run entry that starts Puddle Jumper at sign-in, read and written by Settings (<see cref="SignInStart"/>).</summary>
     SignInStart,
 
     /// <summary>The page Puddle Jumper is downloaded from, opened in the browser by the button "Needs an update" offers (<see cref="MainWindow.OpenDownloadPage"/>).</summary>
     DownloadPage,
 
-    /// <summary>Windows Security, opened by the button "Blocked by your antivirus" offers (<see cref="MainWindow.OpenWindowsSecurity"/>, #82).</summary>
+    /// <summary>Windows Security, opened from "Blocked by your antivirus" (<see cref="MainWindow.OpenWindowsSecurity"/>).</summary>
     WindowsSecurity,
 
-    /// <summary>The list of releases on GitHub, the app's one request to the internet, asked a while after each start, about once a day while the app runs, and by About's button (<see cref="ReleaseCheck.NewestAsync"/>, #111).</summary>
+    /// <summary>The GitHub release list, the app's only internet request: checked after start, about daily, and from About (<see cref="ReleaseCheck.NewestAsync"/>).</summary>
     ReleaseFeed,
 
-    /// <summary>The person's choice to check for new versions, read and written by Settings and read before each timed check (<see cref="ReleaseChoice"/>, #111).</summary>
+    /// <summary>The user's choice to check for new versions. Settings reads and writes it; each timed check reads it (<see cref="ReleaseChoice"/>).</summary>
     ReleaseChoice,
 
-    /// <summary>The clipboard, which "Copy" under Past months writes to (<see cref="MainWindow.CopyToClipboard"/>, #22).</summary>
+    /// <summary>The clipboard, written by "Copy" under Past months (<see cref="MainWindow.CopyToClipboard"/>).</summary>
     Clipboard,
 }
 
@@ -94,7 +95,7 @@ internal static class RealPc
 {
     internal static RealPcCounts Counts { get; } = new();
 
-    /// <summary>What every window a test builds answers for <see cref="UserSid"/>; null in the app (issue #1).</summary>
+    /// <summary>What every window a test builds gets from <see cref="UserSid"/>; null in the app.</summary>
     internal static Func<string>? TestUserSid { get; set; }
 
     /// <summary>The account that is signed in to Windows, the one the helper is told it acts for (and the only account it accepts); empty when Windows does not say.</summary>
@@ -106,10 +107,10 @@ internal static class RealPc
         return me.User?.Value ?? string.Empty;
     }
 
-    /// <summary>What every window a test builds answers for <see cref="HomeEdition"/>; null in the app (issue #1).</summary>
+    /// <summary>Test stand-in for <see cref="HomeEdition"/>; null in the app.</summary>
     internal static Func<bool>? TestHomeEdition { get; set; }
 
-    /// <summary>True on Windows Home, which keeps a speed limit but never applies it (issue #93); false on any other edition and when Windows does not say.</summary>
+    /// <summary>True on Windows Home, which keeps a speed limit but never applies it; false otherwise or when Windows does not say.</summary>
     internal static bool HomeEdition()
     {
         if (TestHomeEdition is { } fake) { return fake(); }

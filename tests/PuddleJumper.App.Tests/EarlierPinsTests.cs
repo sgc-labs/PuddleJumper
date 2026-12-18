@@ -6,7 +6,7 @@ using PuddleJumper.Core;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Issue #97: the app calls a sharing program older only when an earlier version came with it, so every sgc-snowflake.exe hash that
+/// The app calls a sharing program an earlier version only when that version came with it, so every sgc-snowflake.exe hash that
 /// snowflake\SHA256SUMS ever held, but the one it holds now, must be in <see cref="SnowflakeOperations.EarlierExeSha256"/>. A pin changed
 /// without adding the old one would make the next upgrade say "a different version" where "a newer version is ready" is true.
 /// Read from git's history of the file; skipped where there is none to read (git missing, or a shallow clone), never a pass that checked nothing.

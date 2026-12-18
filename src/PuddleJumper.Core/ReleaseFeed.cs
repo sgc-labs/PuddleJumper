@@ -8,9 +8,9 @@ using System.Xml;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// A version of Puddle Jumper as its release tags write it (issue #111): three numbers and, for a pre-release, a label (0.9.2, 0.8.0-beta). Only this shape is
-/// accepted, each number at most four digits and the label short, so nothing read from the internet can be more than a version. Ordered as Semantic
-/// Versioning 2.0.0 orders versions (its section 11): a pre-release comes before the release with the same numbers.
+/// A Puddle Jumper version as its release tags write it: three numbers and an optional pre-release label (0.9.2, 0.8.0-beta).
+/// Only this exact shape is accepted, with numbers of at most four digits and a short label, so text from the internet can only parse as a version.
+/// Ordering follows Semantic Versioning 2.0.0, section 11: a pre-release sorts before the release with the same numbers.
 /// </summary>
 public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<ReleaseVersion>
 {
@@ -20,7 +20,7 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<Rel
         RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(100));
 
     /// <summary>The longest label (the part after the dash) that is accepted.</summary>
-    internal const int MostLabel = 32;
+    internal const int MaxLabel = 32;
 
     private readonly string[] _label;
 
@@ -52,13 +52,13 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<Rel
     public static bool TryParse(string? text, out ReleaseVersion? version)
     {
         version = null;
-        if (string.IsNullOrEmpty(text) || text.Length > 14 + 1 + MostLabel) { return false; }
+        if (string.IsNullOrEmpty(text) || text.Length > 14 + 1 + MaxLabel) { return false; }
         Match m;
         try { m = Shape.Match(text); }
         catch (RegexMatchTimeoutException) { return false; }
         if (!m.Success) { return false; }
         string[] label = m.Groups[4].Success ? m.Groups[4].Value.Split('.') : [];
-        if (m.Groups[4].Success && m.Groups[4].Value.Length > MostLabel) { return false; }
+        if (m.Groups[4].Success && m.Groups[4].Value.Length > MaxLabel) { return false; }
         foreach (string part in label)
         {
             if (part.Length > 1 && part[0] == '0' && part.All(char.IsAsciiDigit)) { return false; }   // no leading zeros in a number (section 9)
@@ -128,11 +128,12 @@ public sealed class ReleaseVersion : IComparable<ReleaseVersion>, IEquatable<Rel
 }
 
 /// <summary>
-/// The one request Puddle Jumper makes to the internet (issue #111): the repository's list of releases, GitHub's Atom feed, read to find the newest version.
-/// The feed lists pre-releases (every 0.9.x is one), which GitHub's "latest release" leaves out, and is not under the API's limit on requests. It sends a
-/// plain User-Agent and nothing else: no cookies, no sign-in, nothing that tells one PC from another. It follows at most three redirects and only to
-/// github.com, takes at most 1 MB and 20 seconds, and reads nothing but versions of the expected shape. Nothing is downloaded or installed; the app only
-/// says a newer version is out and opens a fixed page. See docs/decisions.md (15 Dec 2026).
+/// Reads the repository's GitHub Atom feed to find the newest version. This is the only request the app makes.
+/// The feed lists pre-releases (every 0.9.x is one), which GitHub's "latest release" leaves out, and is not under the API's request limit.
+/// Requests send only a plain User-Agent: no cookies, no sign-in, nothing that tells one PC from another.
+/// They follow at most three redirects, only to github.com, and take at most 1 MB and 20 seconds.
+/// Only versions of the expected shape are read. Nothing is downloaded or installed; the app only says a newer version is out and opens a fixed page.
+/// See docs/decisions.md.
 /// </summary>
 public static class ReleaseFeed
 {
@@ -149,13 +150,13 @@ public static class ReleaseFeed
     internal const string UserAgent = "PuddleJumper";
 
     /// <summary>The most the feed may be.</summary>
-    internal const int MostBytes = 1 << 20;
+    internal const int MaxBytes = 1 << 20;
 
     /// <summary>The most redirects followed.</summary>
-    internal const int MostRedirects = 3;
+    internal const int MaxRedirects = 3;
 
     /// <summary>The most entries read.</summary>
-    internal const int MostEntries = 200;
+    internal const int MaxEntries = 200;
 
     /// <summary>The longest the whole request, redirects and body, may take.</summary>
     internal static readonly TimeSpan Limit = TimeSpan.FromSeconds(20);
@@ -182,12 +183,12 @@ public static class ReleaseFeed
     }, disposeHandler: true)
     {
         Timeout = Limit,
-        MaxResponseContentBufferSize = MostBytes,   // a second guard: the body is read as a stream below, never buffered whole by the client
+        MaxResponseContentBufferSize = MaxBytes,   // a second guard: the body is read as a stream below, never buffered whole by the client
     };
 
-    /// <summary>The newest version the feed lists, or null when it cannot be read or lists none (offline, an error, an odd answer).</summary>
-    /// <remarks>Asked on a thread of its own: the first request looks up this PC's proxy settings before it waits for anything, and that can take seconds, with the window that asked standing still.</remarks>
-    /// <param name="cancel">Ends the request; a cancel asked for is thrown.</param>
+    /// <summary>The newest version the feed lists, or null if it cannot be read or lists none (offline, an error, an odd answer).</summary>
+    /// <remarks>Runs on its own thread: the first request looks up this PC's proxy settings, which can take seconds and would freeze the calling window.</remarks>
+    /// <param name="cancel">Ends the request. A requested cancel is thrown, not returned as null.</param>
     public static Task<ReleaseVersion?> NewestAsync(CancellationToken cancel = default) => Task.Run(() => NewestAsync(Http, Limit, cancel), cancel);
 
     /// <summary>The rule of <see cref="NewestAsync(CancellationToken)"/>, with what sends the requests and the time limit given (for the tests).</summary>
@@ -197,7 +198,7 @@ public static class ReleaseFeed
         return text is null ? null : await Task.Run(() => Newest(text), CancellationToken.None).ConfigureAwait(false);
     }
 
-    /// <summary>The feed's text, or null. Only github.com is asked, by https, at most <see cref="MostRedirects"/> redirects deep, within the limits above.</summary>
+    /// <summary>The feed's text, or null. Only github.com is asked, by https, at most <see cref="MaxRedirects"/> redirects deep, within the limits above.</summary>
     internal static async Task<string?> FetchAsync(HttpMessageInvoker http, TimeSpan limit, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(http);
@@ -206,12 +207,12 @@ public static class ReleaseFeed
         try
         {
             Uri at = new(Address);
-            for (int hop = 0; hop <= MostRedirects; hop++)
+            for (int hop = 0; hop <= MaxRedirects; hop++)
             {
                 using HttpRequestMessage request = new(HttpMethod.Get, at);
                 request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
-                // an HttpClient would otherwise read the whole body before it returns (its SendAsync waits for the content); the headers are enough here,
-                // and the body is read below, at most MostBytes of it
+                // Read only the headers here. HttpClient would otherwise buffer the whole body;
+                // the body is read below, capped at MaxBytes.
                 using HttpResponseMessage response = await (http is HttpClient client
                     ? client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token)
                     : http.SendAsync(request, timeout.Token)).ConfigureAwait(false);
@@ -222,14 +223,14 @@ public static class ReleaseFeed
                     continue;
                 }
                 if (response.StatusCode != HttpStatusCode.OK) { return null; }
-                if (response.Content.Headers.ContentLength > MostBytes) { return null; }
+                if (response.Content.Headers.ContentLength > MaxBytes) { return null; }
                 using Stream body = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
                 using MemoryStream page = new();
                 byte[] buffer = new byte[16384];
                 int read;
                 while ((read = await body.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
                 {
-                    if (page.Length + read > MostBytes) { return null; }
+                    if (page.Length + read > MaxBytes) { return null; }
                     page.Write(buffer, 0, read);
                 }
                 return System.Text.Encoding.UTF8.GetString(page.GetBuffer(), 0, (int)page.Length);
@@ -256,18 +257,18 @@ public static class ReleaseFeed
     }
 
     /// <summary>
-    /// The newest version an Atom feed of the repository's releases lists, or null. An entry counts only when its link (the release's page) or its id (GitHub's
-    /// tag: name) names this repository and a tag of the form puddle-jumper-v and a version; when both are there they must agree. No document type, no
-    /// entities, no outside files; at most <see cref="MostEntries"/> entries.
+    /// The newest version an Atom feed of releases lists, or null. An entry counts only if its link or id names this repository,
+    /// a puddle-jumper-v tag and a version; if both are present they must agree. DTDs, entities and outside files are refused.
+    /// Reads at most <see cref="MaxEntries"/> entries.
     /// </summary>
     public static ReleaseVersion? Newest(string? feed)
     {
-        if (string.IsNullOrEmpty(feed) || feed.Length > MostBytes) { return null; }
+        if (string.IsNullOrEmpty(feed) || feed.Length > MaxBytes) { return null; }
         XmlReaderSettings settings = new()
         {
             DtdProcessing = DtdProcessing.Prohibit,
             XmlResolver = null,
-            MaxCharactersInDocument = MostBytes,
+            MaxCharactersInDocument = MaxBytes,
             MaxCharactersFromEntities = 1024,
             IgnoreComments = true,
             IgnoreProcessingInstructions = true,
@@ -283,7 +284,7 @@ public static class ReleaseFeed
             while (xml.Read())
             {
                 if (xml.NodeType != XmlNodeType.Element || xml.Depth != 1 || xml.LocalName != "entry" || xml.NamespaceURI != Atom) { continue; }
-                if (++entries > MostEntries) { break; }
+                if (++entries > MaxEntries) { break; }
                 if (ReadEntry(xml) is { } found && (newest is null || found > newest)) { newest = found; }
             }
             return newest;

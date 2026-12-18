@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>snowflake.conf as the Go host reads it: the C# writer makes what the host's own test files hold, and the reader is as strict as the host (issue #38).</summary>
+/// <summary>snowflake.conf as the Go host reads it: the C# writer makes what the host's own test files hold, and the reader is as strict as the host.</summary>
 public sealed class SnowflakeConfTests
 {
     private static string Host(string name) => File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "TestData", "host", name)).Replace("\r\n", "\n", StringComparison.Ordinal);
@@ -135,12 +135,12 @@ public sealed class SnowflakeConfTests
     [Fact]
     public void OversizedConfIsRefusedAndMissingKeysDefault()
     {
-        Assert.False(SnowflakeConf.TryParse("MetricsPort=2000\n# " + new string('x', SnowflakeConf.MostBytes), out _, out _));
+        Assert.False(SnowflakeConf.TryParse("MetricsPort=2000\n# " + new string('x', SnowflakeConf.MaxBytes), out _, out _));
         Assert.True(SnowflakeConf.TryParse("MetricsPort=2000\r\n", out SnowflakeSettings? s, out _));
         Assert.Equal(new SnowflakeSettings(10, 2000, 0, 1, false, true), s);
     }
 
-    // ---- issue 23: pause on a metered connection
+    // ---- pause on a metered connection
 
     [Fact]
     public void PauseOnMeteredIsWrittenOnlyWhenOn()

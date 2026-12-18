@@ -7,7 +7,7 @@ using Sgc.Core;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The library's sentences about a speed limit name Puddle Jumper's (sgc-labs/sgc-shared#85): the app hands the name in, the same Windows policy name as before, and both of its
+/// The library's sentences about a speed limit name Puddle Jumper's: the app hands the name in, the same Windows policy name as before, and both of its
 /// programs (the window and the helper that runs with permission) do so before anything can be said.
 /// </summary>
 public sealed class PjSpeedLimitNameTests

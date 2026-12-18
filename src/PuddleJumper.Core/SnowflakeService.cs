@@ -6,12 +6,12 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The few things done to a Snowflake proxy's service, each with the waiting and the exit codes sorted out: changes through sc.exe, judged by its
-/// exit code, and reads from Windows' own service functions, whose answers are numbers and do not change with the PC's language (issue #58).
+/// Changes and reads a Snowflake proxy's Windows service. Changes go through sc.exe and are judged by its exit code.
+/// Reads use Windows' service functions, which return numbers that do not depend on the PC's language.
 /// </summary>
 /// <param name="sc">Runs sc.exe and reads the service from Windows.</param>
-/// <param name="delay">Waits between looks (the tests pass one that does not wait).</param>
-/// <param name="readLimit">How long one read may take; 15 s when not given, as long as sc.exe was given.</param>
+/// <param name="delay">Waits between checks; tests pass one that does not wait.</param>
+/// <param name="readLimit">Time limit for one read. Defaults to 15 seconds, the same limit as one sc.exe run.</param>
 public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null, TimeSpan? readLimit = null)
 {
     /// <summary>How long one read of the service may take, the same as one sc.exe run (<c>ScExe</c>).</summary>
@@ -30,16 +30,16 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     private readonly TimeSpan _readLimit = readLimit ?? ReadLimit;
 
     /// <summary>
-    /// Runs one read with a time limit. Windows' service functions block and cannot be cancelled, so a service manager that hangs would otherwise
-    /// hold the helper, and its run lock, for good; sc.exe had a 15 s limit and this keeps it (review of issue #58). A read that runs out of time
-    /// throws, so the operation fails and undoes what it did; the read left running is watched, so its late error is never an unobserved one.
+    /// Runs one read with the same 15 s limit sc.exe had. Windows' service functions cannot be cancelled, so a hung service manager
+    /// would otherwise block the helper and its run lock for good. On timeout this throws, so the operation fails and undoes what it did.
+    /// The abandoned read is watched so its late error is not unobserved.
     /// </summary>
     private T Limited<T>(Func<T> read, string name, CancellationToken cancel) =>
         TimeLimit.TryRun(read, _readLimit, cancel, out T result) ? result
             : throw new InvalidOperationException($"Windows did not answer about {name} within {_readLimit.TotalSeconds:0} seconds.");
 
     /// <summary>The service's state (RUNNING, STOPPED...) or null when there is no such service.</summary>
-    /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave a state it does not document.</exception>
+    /// <exception cref="InvalidOperationException">Windows would not say (for example access denied), or gave an undocumented state.</exception>
     public Task<string?> StateAsync(string name, CancellationToken cancel)
     {
         cancel.ThrowIfCancellationRequested();
@@ -62,8 +62,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// The service's command line and start type, or null when there is no such service or Windows would not say: each caller treats both as a
-    /// service it cannot prove is this proxy's, as it did when sc.exe failed.
+    /// The service's command line and start type. Returns null when there is no such service or Windows would not say;
+    /// callers treat both as a service they cannot prove is this proxy's.
     /// </summary>
     /// <exception cref="InvalidOperationException">Windows did not answer in time.</exception>
     /// <exception cref="OperationCanceledException">The run was cancelled while Windows was answering.</exception>
@@ -81,7 +81,10 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
         if (!r.Ok) { throw new InvalidOperationException($"{what} failed (sc.exe said {r.ExitCode})."); }
     }
 
-    /// <summary>Stops the service and waits until it has stopped. Windows may refuse a stop while it starts, so it asks up to three times; the proxy waits up to 10 s for its connections to close. A service that is not there counts as stopped.</summary>
+    /// <summary>
+    /// Stops the service and waits until it has stopped. Windows may refuse a stop while the service is starting, so this asks up to three times.
+    /// The proxy waits up to 10 s for its connections to close. A missing service counts as stopped.
+    /// </summary>
     /// <exception cref="InvalidOperationException">It would not stop.</exception>
     public async Task StopAsync(string name, CancellationToken cancel)
     {
@@ -101,10 +104,10 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// Pauses a running service again after a change that had to stop and start it, and waits until Windows shows it paused. The host keeps a
-    /// pause only in memory and the service manager cannot start a service paused, so a paused proxy is started, waited for and then paused.
+    /// Pauses the service again after a change that stopped and started it, then waits until Windows shows it paused.
+    /// The host keeps a pause only in memory and a service cannot be started paused, so a paused proxy is started, waited for, then paused.
     /// </summary>
-    /// <exception cref="InvalidOperationException">sc.exe refused, or it was not shown paused within <see cref="PauseSeconds"/> seconds.</exception>
+    /// <exception cref="InvalidOperationException">sc.exe refused, or the service was not paused within <see cref="PauseSeconds"/> seconds.</exception>
     public async Task PauseAgainAsync(string name, CancellationToken cancel)
     {
         await RunAsync(SnowflakeServiceCommands.Pause(name), "pausing sharing again", cancel).ConfigureAwait(false);
@@ -117,9 +120,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     }
 
     /// <summary>
-    /// For a proxy that was paused when a change began and whose start again could not be confirmed: it is paused again if it is running, and
-    /// stopped if it cannot be paused or is in any other state, so it is never left sharing. True when it was left paused, false when stopped
-    /// (or gone).
+    /// For a proxy that was paused before a change and could not be confirmed after it. Pauses it again if running, otherwise stops it,
+    /// so it is never left sharing. True if left paused, false if stopped or gone.
     /// </summary>
     /// <exception cref="InvalidOperationException">It would not stop.</exception>
     public async Task<bool> HoldPausedAsync(string name, CancellationToken cancel)
@@ -144,8 +146,8 @@ public sealed class SnowflakeService(IServiceManager sc, Func<TimeSpan, Cancella
     {
         await StopAsync(name, cancel).ConfigureAwait(false);
         ScResult r = await sc.RunAsync(SnowflakeServiceCommands.Delete(name), cancel).ConfigureAwait(false);
-        // 1072: the service is already marked for deletion (a program such as Services or Event Viewer has it open): it goes when that lets go, and
-        // the rest of a removal need not wait for that. Each counts only when sc.exe printed it (sgc-labs/Chappaai#291).
+        // 1072 means the service is marked for deletion (something like Services or Event Viewer has it open). It goes when that lets go,
+        // so removal need not wait. Each code counts only when sc.exe printed it.
         if (!r.Ok && !r.Said(NotFound) && !r.Said(MarkedForDeletion)) { throw new InvalidOperationException($"Removing the service {name} failed (sc.exe said {r.ExitCode})."); }
     }
 }

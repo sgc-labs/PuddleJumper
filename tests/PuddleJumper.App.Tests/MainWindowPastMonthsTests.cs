@@ -12,7 +12,7 @@ using PjMain = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Past months in Puddle Jumper's main window (issue #22): there only when a month is over, a line to a month, and copied as text.</summary>
+/// <summary>Past months in Puddle Jumper's main window: there only when a month is over, a line to a month, and copied as text.</summary>
 public sealed class MainWindowPastMonthsTests
 {
     private static readonly PastMonth November = new(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12);

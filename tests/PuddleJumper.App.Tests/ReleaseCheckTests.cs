@@ -14,13 +14,13 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Telling people when a newer Puddle Jumper is out (#111): the person's choice, kept in their part of the registry; the news shared by the timed check, About's
+/// Telling people when a newer Puddle Jumper is out: the person's choice, kept in their part of the registry; the news shared by the timed check, About's
 /// button, the main window's card and the tray; the timed check's timing and its switch; About's button and what it says. No test reaches the internet: the
 /// list of releases is always a stand-in.
 /// </summary>
 public sealed class ReleaseCheckTests
 {
-    /// <summary>The switch's answer is saved only by a copy without an administrator's elevated half (#73, #111).</summary>
+    /// <summary>The switch's answer is saved only by a copy without an administrator's elevated half.</summary>
     [Theory]
     [InlineData(nameof(StartOutcome.CarryOn), true)]
     [InlineData(nameof(StartOutcome.SayRestartFailed), false)]
@@ -305,7 +305,7 @@ public sealed class ReleaseCheckTests
     [Fact]
     public void GetNewerButtonSitsUnderTheVersion() => Sta.Run(() =>
     {
-        // the two versions are read together (#111): version, then what gets the newer one, in the banner
+        // the two versions are read together: version, then what gets the newer one, in the banner
         PjAbout w = About(_ => Task.FromResult<ReleaseVersion?>(null));
         StackPanel actions = Assert.IsType<StackPanel>(w.AVersion.Parent);
         Assert.Equal(new UIElement[] { w.AVersion, w.ACheckNew, w.AGetNew, w.ANewState }, actions.Children.Cast<UIElement>());

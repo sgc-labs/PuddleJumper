@@ -152,7 +152,7 @@ public sealed class SnowflakeRemoveTests
         Assert.Empty(pc.Log);
     }
 
-    // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up (sgc-labs/Chappaai#229)
+    // ---- the removal Windows Installer starts asks nobody, so it removes only what Puddle Jumper is proved to have set up
 
     /// <summary>What Chappa'ai's script and Puddle Jumper both wrote before the marker named the app.</summary>
     private const string OldMarker = "service=SgcSnowflake\r\nkind=snowflake\r\nset up=2026-12-02 00:00 UTC by Chappa'ai\r\nhost-sha256-at-setup=943a34adf5611c6332107ca8bd662952def5a9cb3cc6381c3c0e88785aa3f3f2\r\n";

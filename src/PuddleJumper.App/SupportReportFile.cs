@@ -21,10 +21,12 @@ internal static class SupportReportFile
     /// <summary>Said when there is no log, it could not be read safely, or it holds no run.</summary>
     internal const string NothingYet = "Puddle Jumper has not recorded anything yet.";
 
-    /// <summary>Said instead when there is nothing recorded because the person turned logs off in Settings (issue sgc-labs/Chappaai#202): it says why and where to change it.</summary>
+    /// <summary>Said when nothing was recorded because logs are turned off in Settings.</summary>
     internal const string NothingBecauseOff = "Logs are turned off in Settings, so Puddle Jumper has recorded nothing. Turn them on there to have a record next time.";
 
-    /// <summary>Said when the file was written. True to the record: it says what was done and when (<see cref="SupportReport"/>) and how sharing has run (<see cref="PuddleJumper.Core.SharingRecord"/>), and holds nothing else of the PC. Nothing was sent.</summary>
+    /// <summary>Said when the file was written. Keep this text true to the file: it holds only what
+    /// <see cref="SupportReport"/> and <see cref="PuddleJumper.Core.SharingRecord"/> write, and nothing else of the PC
+    /// (no folders, account or computer names, or addresses). Nothing was sent.</summary>
     internal const string Saved = "Saved. Nothing was sent. You can give that file to whoever is helping you. It says what was done and when and how sharing has run, and has no folders, account or computer names or addresses in it.";
 
     /// <summary>Said when the file could not be written where the person chose.</summary>
@@ -34,8 +36,8 @@ internal static class SupportReportFile
     internal const string SuggestedName = "Puddle Jumper record for troubleshooting.txt";
 
     /// <summary>
-    /// The folder the save box opens in: the person's Documents, so it never opens in the program's own folder (Program Files, where a standard user may
-    /// not save and where Windows would then offer its own "save in Documents instead" question). Null if Windows gives none: the box then chooses.
+    /// Opens the save box in Documents rather than the program's folder in Program Files, where a standard user may not save.
+    /// Null if Windows gives no Documents folder; the box then chooses.
     /// </summary>
     internal static string? StartFolder(string documents) => string.IsNullOrWhiteSpace(documents) ? null : documents;
 

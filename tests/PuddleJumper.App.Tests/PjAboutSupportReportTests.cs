@@ -9,7 +9,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's "Save a record for troubleshooting" button (issues sgc-labs/Chappaai#180, sgc-labs/Chappaai#252): a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
+/// <summary>Puddle Jumper's "Save a record for troubleshooting" button: a record of what the helper did, to a file the person chooses, with nothing about their PC in it.</summary>
 public sealed class PjAboutSupportReportTests
 {
     private const string Log = "run 2026-12-02T10:15Z SnowflakeSetup\nbegin 1/2 CheckPc\nstep 1/2 CheckPc ok 12\nbegin 2/2 StartProxy\nstep 2/2 StartProxy TimedOut 30000\nundo 1/2 CheckPc ok 1\nend PutBack exit=1 30100\n";
@@ -80,7 +80,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void AboutOffersTheSaveAsSoonAsItShows() => Sta.Run(() =>
     {
-        // #119: the main window's button for an error opens About with the save started, so the person is offered where to save it at once
+        // the main window's button for an error opens About with the save started, so the person is offered where to save it at once
         Sta.UseDispatcherContext();
         string dir = NewFolder();
         try
@@ -137,7 +137,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void TheRecordEndsWithTheSharingProgram() => Sta.Run(() =>
     {
-        // issue #105: a sharing program that stopped or crashed is in the record too, after what the helper did
+        // a sharing program that stopped or crashed is in the record too, after what the helper did
         Sta.UseDispatcherContext();
         string dir = NewFolder();
         try
@@ -157,7 +157,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void NoHelperLogMeansNoRecordAndNoSharingAsk()
     {
-        // the record is made only when the helper has something to say: with logs off and nothing kept, About still says so and saves nothing (issue sgc-labs/Chappaai#202)
+        // the record is made only when the helper has something to say: with logs off and nothing kept, About still says so and saves nothing
         string dir = NewFolder();
         try
         {
@@ -201,7 +201,7 @@ public sealed class PjAboutSupportReportTests
             using (LiveRegion.Watch(said))
             {
                 Finish(w.SaveReportAsync());
-                Finish(w.SaveReportAsync());   // the same answer twice: a screen reader is told both times (issue #63)
+                Finish(w.SaveReportAsync());   // the same answer twice: a screen reader is told both times
             }
             Assert.False(asked);
             Assert.Equal("Puddle Jumper has not recorded anything yet.", w.AReportState.Text);
@@ -321,7 +321,7 @@ public sealed class PjAboutSupportReportTests
         finally { Directory.Delete(dir, recursive: true); }
     });
 
-    // Issue sgc-labs/Chappaai#325: Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
+    // Windows disables About under its save box, but a screen reader's Invoke still reached About's buttons (Close, Licence...) under it.
     [Fact]
     public void AboutIsOffForScreenReadersWhileSaving() => Sta.Run(() =>
     {
@@ -386,7 +386,7 @@ public sealed class PjAboutSupportReportTests
             PlaceLog(dir, Log);
             string target = Path.Combine(dir, "pressed.txt");
             PjAbout w = Window(dir, _ => target);
-            // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent (issue sgc-labs/Chappaai#252)
+            // the name is the label that is on the button (a voice command says what it sees), the help text says what it does and that nothing is sent
             Assert.Equal("Save a record for troubleshooting", w.AReport.Content);
             Assert.Equal("Save a record for troubleshooting", AutomationProperties.GetName(w.AReport));
             string help = AutomationProperties.GetHelpText(w.AReport);
@@ -405,7 +405,7 @@ public sealed class PjAboutSupportReportTests
     [Fact]
     public void AboutButtonsAreNamedByLabelWithHelpText() => Sta.Run(() =>
     {
-        // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice (second review of the About window)
+        // a short name that is the label on the button: a voice command says what it sees, and a reader does not read the detail twice
         PjAbout w = Window(Path.GetTempPath(), _ => null);
         foreach (System.Windows.Controls.Button b in new[] { w.ALicence, w.ASource, w.ANotices, w.AReport, w.AClose })
         {
@@ -421,13 +421,13 @@ public sealed class PjAboutSupportReportTests
     {
         // The report holds when each thing was done (UTC) and the kind of failure, never a name, folder or address: see SupportReportTests in Sgc.Core.Tests (the shared library keeps those).
         Assert.Contains("what was done and when", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
-        Assert.Contains("how sharing has run", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);   // issue #105: SharingRecordTests in the Core tests
+        Assert.Contains("how sharing has run", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);   // SharingRecordTests in the Core tests
         Assert.Contains("Nothing was sent", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.Contains("no folders, account or computer names or addresses", PuddleJumper.App.SupportReportFile.Saved, StringComparison.Ordinal);
         Assert.DoesNotContain("Stargate", PuddleJumper.App.SupportReportFile.Saved + PuddleJumper.App.SupportReportFile.NothingYet + PuddleJumper.App.SupportReportFile.NotSaved, StringComparison.OrdinalIgnoreCase);
     }
 
-    // ---- issue sgc-labs/Chappaai#252: one name for the record everywhere a person meets it
+    // ---- one name for the record everywhere a person meets it
 
     [Fact]
     public void TheSaveBoxIsTitledLikeTheButtonAndOffersATxtInDocuments() => Sta.Run(() =>
@@ -466,7 +466,7 @@ public sealed class PjAboutSupportReportTests
             Assert.Contains(press, summary.More, StringComparison.Ordinal);
             Assert.DoesNotContain("support report", summary.More, StringComparison.OrdinalIgnoreCase);
         }
-        // "Something went wrong" has the button in its own footer (#119), so it sends the person to that one, by the same name
+        // "Something went wrong" has the button in its own footer, so it sends the person to that one, by the same name
         string error = PuddleJumper.Core.SnowflakeSummary.Of(new PuddleJumper.Core.SnowflakeReading { State = PuddleJumper.Core.ProxyState.Error }).More;
         Assert.Contains("press " + SupportReportFile.ButtonLabel, error, StringComparison.Ordinal);
         Assert.DoesNotContain("open About", error, StringComparison.Ordinal);

@@ -13,13 +13,9 @@ namespace PuddleJumper.Core;
 /// </summary>
 public static class GeoIpCheck
 {
-    /// <summary>The report for this proxy, or null when its lists or settings could not be read at all (the app then says it could not check, and offers nothing).</summary>
-    /// <param name="settings">The proxy's settings (null when they could not be read).</param>
-    /// <param name="lists">The lists in the proxy's folder.</param>
-    /// <param name="source">Where a pair can come from (the same source the helper uses).</param>
-    /// <param name="root">The proxy's folder.</param>
-    /// <param name="nowUtc">The time now.</param>
-    /// <param name="cancel">Stops the check (the window was closed).</param>
+    /// <summary>
+    /// Returns the report for this proxy, or null when its settings or lists could not be read. The app then says it could not check.
+    /// </summary>
     public static async Task<GeoIpReport?> ReadAsync(SnowflakeSettings? settings, IProxyLists lists, IGeoIpSource source, string root, DateTime nowUtc, CancellationToken cancel)
     {
         ArgumentNullException.ThrowIfNull(lists);
@@ -45,10 +41,7 @@ public static class GeoIpCheck
         }
     }
 
-    /// <summary>The report for the real proxy on this PC: its folder, the source the helper uses, from an app installed in <paramref name="appFolder"/>.</summary>
-    /// <param name="settings">The proxy's settings (null when they could not be read).</param>
-    /// <param name="appFolder">The folder the app (and its helper) is installed in.</param>
-    /// <param name="cancel">Stops the check.</param>
+    /// <summary>Builds the report for the proxy installed on this PC, using the same source as the helper in <paramref name="appFolder"/>.</summary>
     public static Task<GeoIpReport?> ForThisPcAsync(SnowflakeSettings? settings, string appFolder, CancellationToken cancel) =>
         ReadAsync(settings, new ProxyLists(), SnowflakeOperations.GeoIpSource(appFolder, new WindowsPcInventory()), SnowflakeProxy.RootPath, DateTime.UtcNow, cancel);
 

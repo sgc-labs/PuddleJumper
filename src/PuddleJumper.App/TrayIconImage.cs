@@ -9,8 +9,8 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Puddle Jumper's tray icon: its own hand-drawn pixel maps (assets\logo-pj\tray-spec.md) for a dark taskbar, a light taskbar
-/// and high contrast, at 16, 20 and 24 pixels and doubled for 32, drawn with the shared health badge (<see cref="TrayIconPainter"/>).
+/// The tray icon, drawn from hand-made pixel maps (assets\logo-pj\tray-spec.md) for dark taskbars, light taskbars and high contrast,
+/// at 16, 20 and 24 pixels and doubled for 32, with the shared health badge from <see cref="TrayIconPainter"/>.
 /// </summary>
 internal static class TrayIconImage
 {
@@ -25,7 +25,8 @@ internal static class TrayIconImage
     /// <summary>The icon with the badge for a level, as a frozen picture of the look's size.</summary>
     internal static BitmapSource Render(SummaryLevel level, TrayLook look) => TrayIconPainter.Render(Marks, level, look);
 
-    /// <summary>The same picture as a Windows icon (the tray library takes only that), with no badge for no level (still checking). It owns its handle; make a few, once.</summary>
+    /// <summary>The picture as a Windows icon, because the tray library takes only that. A null level (still checking) draws no badge.
+    /// Each icon owns a handle, so make only a few, once.</summary>
     internal static System.Drawing.Icon RenderIcon(SummaryLevel? level, TrayLook look) =>
         level is { } shown ? TrayIconPainter.RenderIcon(Marks, shown, look) : TrayIconPainter.RenderIcon(Marks, look);
 

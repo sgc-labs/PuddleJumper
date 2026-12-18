@@ -8,7 +8,7 @@ using Microsoft.Win32;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// What a service is and does, read from Windows' numbers rather than from sc.exe's printed labels, which Windows translates (issue #58).
+/// What a service is and does, read from Windows' numbers rather than from sc.exe's printed labels, which Windows translates.
 /// The real-PC tests only read: built-in services are asked about, none is changed.
 /// </summary>
 public sealed class ServiceQueryTests

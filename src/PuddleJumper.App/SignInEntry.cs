@@ -5,10 +5,12 @@ using System.IO;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Which copy of Puddle Jumper may own the sign-in entry (#68): only the installed one, <c>Program Files\PuddleJumper\current\PuddleJumper.App.exe</c>.
-/// Any other copy (a build, a test run, a copy in Downloads) neither offers Settings' "Open Puddle Jumper when I sign in" nor points an entry that is
-/// already there at itself: such a copy may be deleted afterwards, leaving the entry starting nothing, and the removal from Windows' list of apps takes
-/// away only an entry naming the installed program (sgc-labs/Chappaai#310).
+/// Decides which copy may own the sign-in entry: only the installed
+/// <c>Program Files\PuddleJumper\current\PuddleJumper.App.exe</c>.
+/// Any other copy (a build, a test run, a copy in Downloads) neither offers Settings'
+/// "Open Puddle Jumper when I sign in" nor points an existing entry at itself.
+/// Such a copy may be deleted later, leaving the entry starting nothing, and removal
+/// from Windows' list of apps takes away only an entry naming the installed program.
 /// </summary>
 internal static class SignInEntry
 {

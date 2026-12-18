@@ -10,7 +10,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The setup notice (issue #24): the consent in three short lines that are always on show, and every fact the old notice held one click away behind
+/// The setup notice: the consent in three short lines that are always on show, and every fact the old notice held one click away behind
 /// "Exactly what is shared". Nothing a person must know before agreeing is left out, and nothing is shown that the code does not do.
 /// </summary>
 public sealed class PjSetupNoticeTests
@@ -23,7 +23,7 @@ public sealed class PjSetupNoticeTests
         "10 people at once, no monthly limit, no speed limit, and paused while this PC is on battery or a metered connection", "change all five in Settings",
         "starts sharing by itself a short while after Windows starts", "whether or not its window is open",
         "press Pause sharing", "press Remove Puddle Jumper",
-        "Sites they visit do not see your address.", "Tor is a network, run by volunteers,",   // #171: what sites see, and what Tor is
+        "Sites they visit do not see your address.", "Tor is a network, run by volunteers,",   // what sites see, and what Tor is
     ];
 
     /// <summary>The button a disclosure opens with (it is in the expander's template, so it is found in the drawn tree).</summary>
@@ -53,7 +53,7 @@ public sealed class PjSetupNoticeTests
         SetupNoticeWindow w = new();
         Assert.Equal("Set up Puddle Jumper?", w.AHeading.Text);
         Assert.Equal(AutomationHeadingLevel.Level2, AutomationProperties.GetHeadingLevel(w.AHeading));   // the band's name above it is the page's heading, so the question is the next one down
-        Assert.Equal(5, w.ALines.Children.Count);   // four, and on a PC with a battery (as here) the travel line (#89)
+        Assert.Equal(5, w.ALines.Children.Count);   // four, and on a PC with a battery (as here) the travel line
         Assert.Equal(SetupNotice.Lines, w.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
         Assert.Equal("Exactly what is shared", w.AExact.Header);
         Assert.Equal("Exactly what is shared", AutomationProperties.GetName(w.AExact));
@@ -68,7 +68,7 @@ public sealed class PjSetupNoticeTests
     [Fact]
     public void DetailsOpenWithWhatIsSharedInBold() => Sta.Run(() =>
     {
-        // issue #45: the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
+        // the first thing under "Exactly what is shared" says what is shared, not what Puddle Jumper is
         SetupNoticeWindow w = new();
         TextBlock[] lines = [.. w.AParagraphs.Children.OfType<TextBlock>()];
         Assert.Equal(["Some of your internet connection.", "This PC's network address.", "Nothing else."], SetupNotice.Shared.Select(item => item.Lead));
@@ -91,11 +91,11 @@ public sealed class PjSetupNoticeTests
         string all = Disclosure(w);
         // the facts come from SharingNotice (the one source About and the README use) and from the notice's own words
         Assert.Contains(SharingNotice.What, all, StringComparison.Ordinal);       // what it is, that Tor's technology does it, that the Tor Project does not make it
-        // what is shared comes first (issue #45), from the side of what is shared: SharingNotice.Address and SharingNotice.Data's facts, each in Acted below
+        // what is shared comes first, from the side of what is shared: SharingNotice.Address and SharingNotice.Data's facts, each in Acted below
         Assert.Equal(SetupNotice.Shared.Select(item => item.Text), Shown(w).Take(3));
         Assert.Contains(SetupNotice.Defaults, all, StringComparison.Ordinal);     // the four choices it starts with, and that Settings changes them
         Assert.Contains(SetupNotice.StartsWithWindows, all, StringComparison.Ordinal);   // that it starts by itself, and how to stop it and remove it
-        Assert.DoesNotContain(SetupNotice.Next, all, StringComparison.Ordinal);   // that Windows asks next is the notice's own last line, on show: not said again behind it (#119)
+        Assert.DoesNotContain(SetupNotice.Next, all, StringComparison.Ordinal);   // that Windows asks next is the notice's own last line, on show: not said again behind it
         // and the parts of those facts a person acts on
         foreach (string part in Acted)
         {
@@ -120,7 +120,7 @@ public sealed class PjSetupNoticeTests
         Assert.Contains("What they send passes through", shown, StringComparison.Ordinal);           // that it passes through
         Assert.Contains("Puddle Jumper cannot read it", shown, StringComparison.Ordinal);   // and that the person cannot read it: it is encrypted to the server
         Assert.Contains("There is no data or speed limit unless you set one in Settings.", shown, StringComparison.Ordinal);   // that nothing caps data or speed until the person sets a limit
-        Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum (#157)
+        Assert.DoesNotContain($"{SetupNotice.People} people", shown, StringComparison.Ordinal);   // how many at once is behind "Exactly what is shared", where it is not read as a maximum
         Assert.Contains("It starts with Windows.", shown, StringComparison.Ordinal);
         Assert.Contains("Pause it any time; remove it in Settings.", shown, StringComparison.Ordinal);
         Assert.Contains("Windows will ask for your permission next.", shown, StringComparison.Ordinal);   // what comes after Set up
@@ -170,7 +170,7 @@ public sealed class PjSetupNoticeTests
         Assert.False(entered.Chosen);
     });
 
-    // ---- sgc-labs/Chappaai#286: an Enter that does nothing says why
+    // ---- an Enter that does nothing says why
 
     [Fact]
     public void FirstEnterOnQuestionHintsToPressTab() => Sta.Run(() =>
@@ -307,7 +307,7 @@ public sealed class PjSetupNoticeTests
     {
         SetupNoticeWindow w = new();
         Looks.ShowOutOfSight(w);
-        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button (sgc-labs/Chappaai#252)
+        Assert.False(w.ASetUp.IsDefault);                                          // Enter is not Set up, wherever the keyboard is, until Tab has put it on that button
         ToggleButton header = Header(w.AExact);
         _ = header.Focus();
         Assert.Same(header, Looks.Focused(w));
@@ -383,7 +383,7 @@ public sealed class PjSetupNoticeTests
     }
 
     /// <summary>
-    /// Issue #15: the 0.9.8 build's tree held the consent three times (the window's description, an announcement and the text itself), and the window was called only "Puddle Jumper". A screen reader
+    /// The 0.9.8 build's tree held the consent three times (the window's description, an announcement and the text itself), and the window was called only "Puddle Jumper". A screen reader
     /// is given it once, as the name of the heading where the keyboard starts: the window has no description repeating it, and the lines on show are not in the tree a second time. The title says
     /// what the window is: that it comes before anything is set up. Checked in a laid-out window at 100%, 150% and 225% text and in high contrast, where the tree is built the same way.
     /// </summary>
@@ -489,7 +489,7 @@ public sealed class PjSetupNoticeTests
         }
     });
 
-    // ---- issue 253: the account leaves out the battery on a PC that has none
+    // ---- the account leaves out the battery on a PC that has none
 
     [Fact]
     public void TheAccountSaysPausedOnBatteryOnlyOnAPcThatHasABatteryAndSaysTheNumberOfChoicesItLeavesYou() => Sta.Run(() =>
@@ -498,7 +498,7 @@ public sealed class PjSetupNoticeTests
         {
             SetupNoticeWindow with = new();
             Assert.Contains("and paused while this PC is on battery or a metered connection. You can change all five in Settings.", Disclosure(with), StringComparison.Ordinal);
-            // #89: a PC with a battery may be carried to work, school or abroad, so it is told to remove sharing first, on show and before what comes next
+            // a PC with a battery may be carried to work, school or abroad, so it is told to remove sharing first, on show and before what comes next
             Assert.Equal([SetupNotice.LineWho, SetupNotice.LineSees, SetupNotice.LineLimits, SetupNotice.LineTravels, SetupNotice.LineNext], with.ALines.Children.OfType<TextBlock>().Select(t => t.Text));
             Assert.Contains(SetupNotice.LineTravels, System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(with.AHeading).GetName(), StringComparison.Ordinal);
             with.Close();

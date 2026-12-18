@@ -11,7 +11,7 @@ using PjSetup = setup::PuddleJumper.Setup;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Where About opens (sgc-labs/PuddleJumper#143): centred on the window that opened it and wholly on that window's screen, or where it was last left (sgc-labs/sgc-shared#58).
+/// Where About opens: centred on the window that opened it and wholly on that window's screen, or where it was last left.
 /// WPF itself centres an owned window and holds it to a real screen, so a made-up screen would show nothing: these windows are on the real one, on the hidden desktop that window
 /// tests run on, where nobody sees them.
 /// </summary>

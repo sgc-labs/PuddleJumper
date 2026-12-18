@@ -8,7 +8,7 @@ using PuddleJumper.App;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Issue #73: a program started with the installer's full administrator token starts itself again as the person and ends; when it cannot,
+/// A program started with the installer's full administrator token starts itself again as the person and ends; when it cannot,
 /// it carries on and says so once. The decision and the flow around the shell call are tested with fakes: no test starts a process.
 /// </summary>
 public sealed class UnelevatedStartTests

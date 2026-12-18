@@ -10,7 +10,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// "Pause on a metered connection" in Settings (issue #23). Same probe and same way of making the window as the rest of SettingsWindowTests.
+// "Pause on a metered connection" in Settings. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
     [Theory]

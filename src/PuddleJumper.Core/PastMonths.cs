@@ -6,12 +6,12 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The totals of one month that is over (issue #22): the days it ran, the traffic relayed and the connections helped. Totals only: the proxy keeps
-/// no address, no country and no time of day with them.
+/// Totals for one finished month: days counted, traffic relayed and connections helped.
+/// The proxy stores no address, country or time of day with them.
 /// </summary>
-/// <param name="From">The first day that was counted.</param>
-/// <param name="To">The last day of the month, as the person's month runs (it starts on the day they chose).</param>
-/// <param name="KB">Traffic relayed, in KB, both ways together, with the people helped and with Tor.</param>
+/// <param name="From">First day counted.</param>
+/// <param name="To">Last day of the month. A month starts on the day the person chose.</param>
+/// <param name="KB">Traffic relayed in KB, both directions, with the people helped and with Tor.</param>
 /// <param name="Connections">Client connections that ended.</param>
 public sealed record PastMonth(DateOnly From, DateOnly To, long KB, long Connections)
 {

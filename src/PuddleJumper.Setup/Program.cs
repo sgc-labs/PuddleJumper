@@ -15,12 +15,12 @@ using Sgc.Setup;
 
 namespace PuddleJumper.Setup;
 
-/// <summary>The setup program Burn starts inside Puddle Jumper's setup .exe (#109).</summary>
+/// <summary>The setup program that Burn starts from Puddle Jumper's setup .exe.</summary>
 internal static class Program
 {
     /// <summary>
-    /// The whole program: the family's setup window with Puddle Jumper's facts. Not <c>[STAThread]</c>: Burn's thread is not one, and the window makes its
-    /// own (sgc-labs/sgc-shared#42).
+    /// Runs the shared setup window with Puddle Jumper's facts. Not <c>[STAThread]</c>: Burn's thread is not STA,
+    /// so the window creates its own.
     /// </summary>
     private static void Main() => SetupApplication.Run(SetupWording.FactsFor(ProcessToken.OfThisProcess(), SignedInAccount.IsAnotherThanThisProcess()));
 }

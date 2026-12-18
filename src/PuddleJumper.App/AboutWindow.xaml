@@ -8,11 +8,9 @@
         Style="{DynamicResource Brand.Style.Window}"
         WindowStartupLocation="CenterOwner" ShowInTaskbar="False" ResizeMode="NoResize" shell:Placement.Remembers="about"
         FocusManager.FocusedElement="{Binding ElementName=AClose}">
-    <!-- About (issue 230, docs\design\puddle-jumper-design.md section 11.5): the banner with the moving mark, the name and the version, one sentence, the
-         three things a person may want to open, the record for troubleshooting, and the small print behind a closed disclosure. The banner and the text scroll if the
-         window is taller than the screen (a small screen at high scaling, or long sentences); Close stays below them, always in view. Enter and Esc both
-         press Close. Every style is a dynamic resource: the application holds the family's look (App.xaml), and a window built without one (a test) is
-         given it by BrandWindow.Prepare. -->
+    <!-- About (docs\design\puddle-jumper-design.md section 11.5): the banner with the moving mark, name and version, one sentence,
+         three links, the troubleshooting record and the small print behind a disclosure. The content scrolls; Close stays in view.
+         Enter and Esc both press Close. Styles are dynamic resources; BrandWindow.Prepare supplies them when a test builds the window without App.xaml. -->
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
@@ -27,7 +25,7 @@
                         <shell:MarkView x:Name="AMark" Stretch="Uniform"
                                         AutomationProperties.Name="Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it" />
                     </d:BrandHeader.Mark>
-                    <!-- The version, and right under it what there is to do about a newer one (issue 111): the check, or once a newer version is known the button that gets it.
+                    <!-- The version, and right under it what there is to do about a newer one: the check, or once a newer version is known the button that gets it.
                          What a check came to is said under the button, where the person is looking. Nothing is downloaded or installed by the app. -->
                     <d:BrandHeader.Actions>
                         <StackPanel>
@@ -54,8 +52,8 @@
                         <Button x:Name="ANotices" Content="Other software" Style="{DynamicResource Brand.Style.Button.Quiet}" Margin="4,0,4,8" Click="OnNotices"
                                 AutomationProperties.HelpText="Opens the list of other software it uses, and their licences." />
                     </WrapPanel>
-                    <!-- What the button is for is said on show, in one line under it (issue 252): "support report" read like a request for help or a self test, and it is neither. The name is short and
-                         the detail is the help text, so a screen reader and a voice command both have the label that is on the button. -->
+                    <!-- One line under the button says what it is for. The label stays short and the detail is the help text, so a screen reader
+                         and voice commands use the same name as the button. -->
                     <Button x:Name="AReport" Content="Save a record for troubleshooting" Style="{DynamicResource Brand.Style.Button.Secondary}" HorizontalAlignment="Center" Margin="0,8,0,0" Click="OnReport"
                             AutomationProperties.Name="Save a record for troubleshooting"
                             AutomationProperties.HelpText="Saves a text file about setup and sharing on this PC, for someone helping you. Nothing is sent." />
@@ -79,7 +77,7 @@
                                  Visibility="Collapsed" />
                     </Grid>
 
-                    <!-- A beginner's questions before they share (#89), one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
+                    <!-- A beginner's questions before they share, one line each, the question in bold (SafetyAnswers, filled in by the code), and the Tor Project's
                          legal FAQ under the answer about the law. Closed until the person opens it. -->
                     <d:Disclosure x:Name="ASafe" Header="Is it safe for me?" Style="{DynamicResource Brand.Style.Disclosure}" Margin="0,16,0,0" HorizontalContentAlignment="Center"
                               AutomationProperties.Name="Is it safe for me">

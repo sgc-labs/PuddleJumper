@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The home network block (issue #107) through setup, update and removal: made with the proxy, given to a proxy set up before there was one, taken away
+/// The home network block through setup, update and removal: made with the proxy, given to a proxy set up before there was one, taken away
 /// with it, never a rule of the name for another program, and a removal never held up by Windows Firewall.
 /// </summary>
 public sealed class SnowflakeHomeNetworkBlockTests

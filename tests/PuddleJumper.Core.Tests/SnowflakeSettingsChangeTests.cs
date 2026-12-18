@@ -236,7 +236,7 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Empty(pc.Log);
     }
 
-    // ---- logs (issue sgc-labs/Chappaai#202)
+    // ---- logs
 
     [Fact]
     public async Task LogsOffKeyIsTakenDeletesNothingAndOnRemovesIt()
@@ -373,7 +373,7 @@ public sealed class SnowflakeSettingsChangeTests
     [Fact]
     public async Task OnlyWhatTheSaveChangesIsSaidInTheProgressWindow()
     {
-        // #32: a save of the number of people is not told "Setting how fast it can send" or "Setting whether it starts with Windows", which it does not do
+        // a save of the number of people is not told "Setting how fast it can send" or "Setting whether it starts with Windows", which it does not do
         FakePc pc = await WithProxyAsync();
         string[] Say(params (string, object)[] args) => [.. Change(pc).Plan(Args(args)).Select(s => s.Say)];
         string[] people = Say(("capacity", 20));
@@ -399,7 +399,7 @@ public sealed class SnowflakeSettingsChangeTests
         _ = Assert.Throws<ArgumentException>(() => SnowflakeServiceCommands.StartType(Service, "auto obj= x"));
     }
 
-    // ---- issue 23: pause on a metered connection
+    // ---- pause on a metered connection
 
     [Fact]
     public async Task OffRemovesPauseOnMeteredAndOnIsWrittenAndTaken()

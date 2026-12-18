@@ -15,9 +15,9 @@ using System.Runtime.InteropServices;
 namespace PuddleJumper.Setup;
 
 /// <summary>
-/// The account signed in to this Windows session, to tell when the setup was run as another one ("Run as administrator" in a standard account, with an
-/// administrator's password). "Open Puddle Jumper" then starts the app as the signed-in person, not as the setup's own account
-/// (<see cref="Sgc.Core.UnelevatedShell"/>), so the setup's own token says nothing about what that person can do (sgc-labs/PuddleJumper#201).
+/// The account signed in to this Windows session. Setup can run as a different account ("Run as administrator" with an administrator's password),
+/// but "Open Puddle Jumper" starts the app as the signed-in person (<see cref="Sgc.Core.UnelevatedShell"/>),
+/// so setup's own token does not show what that person can do.
 /// </summary>
 internal static class SignedInAccount
 {

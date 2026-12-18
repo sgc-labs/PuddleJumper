@@ -5,7 +5,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// Windows Home keeps a speed limit but never applies it (issue #93): there the switch is off and cannot be used, the window says in words that it is not available on
+// Windows Home keeps a speed limit but never applies it: there the switch is off and cannot be used, the window says in words that it is not available on
 // Windows Home (not only by greying it out), and Save never asks for a limit. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {

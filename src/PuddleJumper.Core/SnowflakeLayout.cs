@@ -6,9 +6,8 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// How a Snowflake proxy is laid out on disk and how Chappa'ai recognises its own (port of Get-SnowflakeImagePath, the sgc-setup.txt marker
-/// and Read-PinnedExe's hash check from tools\ChappaaiSnowflake.ps1 and Snowflake-Setup.ps1). Removal acts only on a folder whose marker says
-/// it is this service's Snowflake proxy, and setup uses only an exe whose SHA-256 is the pinned one.
+/// Where a Snowflake proxy lives on disk and how Chappa'ai recognises its own install.
+/// Removal only touches a folder whose marker says it is this service's proxy, and setup only uses an exe with the pinned SHA-256.
 /// </summary>
 public static partial class SnowflakeLayout
 {
@@ -16,19 +15,19 @@ public static partial class SnowflakeLayout
     public const string ExeName = "sgc-snowflake.exe", ConfName = "snowflake.conf", MarkerName = "sgc-setup.txt";
 
     /// <summary>
-    /// The names the program has beside itself while it is being replaced (an update): the new one as it is put in place, and the old one kept until the new one answers.
-    /// Both are in the proxy's folder (the same volume, so a rename is one step), and neither is ever run.
+    /// Names used while the exe is replaced in an update: the new one as it is put in place, the old one kept until the new one answers.
+    /// Both sit in the proxy's folder, so a rename stays on one volume. Neither is run.
     /// </summary>
     public const string NewExeName = "sgc-snowflake.exe.new", OldExeName = "sgc-snowflake.exe.old";
 
     /// <summary>
-    /// The marker's line that says Puddle Jumper set the proxy up (issue sgc-labs/Chappaai#229). Chappa'ai's script writes <c>app=Chappaai</c>, and a marker written by either before
-    /// this line was has no such line, so it cannot be told whose it is.
+    /// Marker line saying Puddle Jumper set the proxy up. Chappa'ai's script writes <c>app=Chappaai</c>;
+    /// older markers from either app have no such line, so their owner cannot be told.
     /// </summary>
     public const string SetUpByPuddleJumperLine = "app=PuddleJumper";
 
     /// <summary>The most bytes a marker may have.</summary>
-    public const int MostMarkerBytes = 4096;
+    public const int MaxMarkerBytes = 4096;
 
     /// <summary>The one command line a Snowflake proxy service has: its exe and its conf, both in its folder.</summary>
     public static string ImagePath(string root)
@@ -37,7 +36,10 @@ public static partial class SnowflakeLayout
         return "\"" + Path.Combine(root, ExeName) + "\" -config \"" + Path.Combine(root, ConfName) + "\"";
     }
 
-    /// <summary>The marker setup writes in the folder: which service it belongs to, that it is a Snowflake proxy, that Puddle Jumper set it up, when, and the hash of the program put there at set-up (an update of the program does not rewrite it, so the line says "at set-up").</summary>
+    /// <summary>
+    /// The marker text setup writes: service, kind, app, time, and the program's hash at set-up.
+    /// An update does not rewrite it, hence "at set-up".
+    /// </summary>
     public static string Marker(string service, DateTime setUpUtc, string hostSha256)
     {
         RequireService(service);
@@ -49,15 +51,14 @@ public static partial class SnowflakeLayout
     public static bool MarkerIsFor(string? text, string service)
     {
         RequireService(service);
-        if (text is null || text.Length > MostMarkerBytes) { return false; }
+        if (text is null || text.Length > MaxMarkerBytes) { return false; }
         string[] lines = Lines(text);
         return lines.Contains("service=" + service, StringComparer.Ordinal) && lines.Contains("kind=snowflake", StringComparer.Ordinal);
     }
 
     /// <summary>
-    /// True when marker text is this service's (<see cref="MarkerIsFor"/>) and proves Puddle Jumper set the proxy up: it has exactly one line that names an app,
-    /// and that line is <see cref="SetUpByPuddleJumperLine"/>. A marker that names no app (one written before the line was, by either app), another app or
-    /// two proves nothing, so the answer is false.
+    /// True when the marker is this service's and has exactly one <c>app=</c> line, which is <see cref="SetUpByPuddleJumperLine"/>.
+    /// A marker with no app line, another app, or two app lines proves nothing.
     /// </summary>
     public static bool MarkerProvesPuddleJumper(string? text, string service) =>
         MarkerIsFor(text, service) && Lines(text!).Where(l => l.StartsWith("app=", StringComparison.OrdinalIgnoreCase)).ToArray() is [SetUpByPuddleJumperLine];

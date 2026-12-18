@@ -10,8 +10,8 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// What the strict review of the Settings window asked for (issues sgc-labs/Chappaai#225, sgc-labs/Chappaai#233, sgc-labs/Chappaai#242, sgc-labs/Chappaai#244): the update while it was open, the button that updates sharing, the facts a person
-// needs on show and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
+// Settings while an update runs, the button that updates sharing, the facts a person needs on show
+// and the names a voice control can say. Same probe and same way of making the window as the rest of SettingsWindowTests.
 public sealed partial class SettingsWindowTests
 {
     private static readonly string[] UpdateFacts = ["moves to another volunteer after a short pause", "If paused, sharing runs up to 30 seconds, then pauses again", "Windows asks for your permission next"];
@@ -20,7 +20,7 @@ public sealed partial class SettingsWindowTests
 
     private static string HelpOf(DependencyObject e) => System.Windows.Automation.AutomationProperties.GetHelpText(e);
 
-    // ---- issue 225: this copy was replaced by an upgrade while it was open
+    // ---- this copy was replaced by an upgrade while it was open
 
     [Fact]
     public void AnUnreplacedCopyIsCheckedOffThreadAndSavesQuietly() => Sta.Run(() =>
@@ -66,7 +66,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void AReplacedCopyHidesTheSnowflakeUpdate() => Sta.Run(() =>
     {
-        // issue 12: both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update Snowflake here only stops at the replaced notice
+        // both strips showed at once at the biggest text and a reader could not tell which fixes the warning; a press of Update Snowflake here only stops at the replaced notice
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.UpdateReady };
         p.Version.Replaced = true;
@@ -193,7 +193,7 @@ public sealed partial class SettingsWindowTests
         }
     }
 
-    // ---- issue 233: the button that updates sharing
+    // ---- the button that updates sharing
 
     [Theory]
     [InlineData(SharingProgramState.UpToDate)]
@@ -240,12 +240,12 @@ public sealed partial class SettingsWindowTests
         else
         {
             Assert.Equal(PuddleJumper.App.MainWindow.SharingUpdateHelp, help);
-            Assert.Contains("moves to another volunteer after a short pause", help, StringComparison.Ordinal);   // the cost; what a paused one does is on the line on show (#32, #125)
+            Assert.Contains("moves to another volunteer after a short pause", help, StringComparison.Ordinal);   // the cost; what a paused one does is on the line on show
         }
         Assert.Contains("Windows asks", help, StringComparison.Ordinal);
-        Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end (sgc-labs/Chappaai#289); the main window says it outside its scrolling part
+        Assert.True(w.AUpdate.IsDescendantOf(w.AScroll));   // first in the choices, under the title, away from the Remove buttons at the end; the main window says it outside its scrolling part
         Assert.Single(Looks.Walk(w).OfType<Button>(), b => b.IsVisible && b.Content as string == "Update Snowflake");
-        Assert.Contains("moves to another volunteer after a short pause", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // what the handover test showed (#125)
+        Assert.Contains("moves to another volunteer after a short pause", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // what the handover test showed
         Assert.DoesNotContain("minute", SettingsWindow.SharingUpdateText, StringComparison.Ordinal);   // how long the update takes was never measured
         w.Close();
     });
@@ -269,7 +269,7 @@ public sealed partial class SettingsWindowTests
             Assert.Contains(fact, asked, StringComparison.Ordinal);
         }
         Assert.Equal("Update Snowflake?", copy.Question);
-        Assert.Contains("moves to another volunteer after a short pause", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more (#125)
+        Assert.Contains("moves to another volunteer after a short pause", copy.Line, StringComparison.Ordinal);   // what the person must know before agreeing is on the line, not behind Learn more
         Assert.Contains("up to 30 seconds", copy.Line, StringComparison.Ordinal);
         Assert.Contains("pauses again", copy.Line, StringComparison.Ordinal);
         Assert.Empty(p.HelperRuns);
@@ -308,7 +308,7 @@ public sealed partial class SettingsWindowTests
     [Fact]
     public void ADifferentVersionIsNotNewerAndIsReplacedAfterAsking() => Sta.Run(() =>
     {
-        // #97: a program no version of the app came with (a newer one, after an older app was put over a newer one) is not "a newer version"
+        // a program no version of the app came with (a newer one, after an older app was put over a newer one) is not "a newer version"
         Sta.UseDispatcherContext();
         Probe p = new() { Sharing = SharingProgramState.Different, SharingAfter = SharingProgramState.UpToDate };
         SettingsWindow w = Make(p);
@@ -375,7 +375,7 @@ public sealed partial class SettingsWindowTests
         { ElevatedRunner.CouldNotGoAhead, true, ElevatedWhy.None, "Nothing was changed. Try again." },
         { ElevatedLauncher.LostTouch, false, ElevatedWhy.None, "It may be only part done. Check Puddle Jumper, then try again." },
         { ElevatedLauncher.NeedsAdministrator, true, ElevatedWhy.None, "Nothing was changed. Sign in to an administrator account, then try again." },
-        { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // #5: no prompt, nothing to try
+        { ElevatedLauncher.AdministratorProtection, true, ElevatedWhy.None, "Nothing was changed. This change cannot be made with Windows' Administrator protection on." },   // no prompt, nothing to try
         { ElevatedLauncher.UnsupportedAccount, true, ElevatedWhy.None, "Nothing was changed. Sign in to a local or Microsoft account." },   // refused before Windows asks
         { ElevatedLauncher.RefusedAfterApproval, true, ElevatedWhy.None, "Nothing was changed. The app could not make this change." },        // the same account would be refused again: no "try again"
         { ElevatedLauncher.DidNotStart, true, ElevatedWhy.None, "Nothing was changed. Try again." },
@@ -566,7 +566,7 @@ public sealed partial class SettingsWindowTests
     public void JustTurningLogsOffIsNotAnOtherChange() => Sta.Run(() =>
     {
         // Delete logs is only reachable once the switch is off, so for a person who had logs on and has just turned them off, that change is why the button is there:
-        // the question must not tell them "your other changes are saved with it" when there are none (second review of Settings)
+        // the question must not tell them "your other changes are saved with it" when there are none
         Sta.UseDispatcherContext();
         Probe p = new();
         SettingsWindow w = Make(p);   // logs were on
@@ -701,7 +701,7 @@ public sealed partial class SettingsWindowTests
         SettingsWindow w = Make(p);
         Settle(Looked(w));
         Assert.Contains("stops for a moment", HelpOf(w.ACountryButton), StringComparison.Ordinal);
-        Assert.Contains("moves to another volunteer after a short pause", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake, said the same way (#125)
+        Assert.Contains("moves to another volunteer after a short pause", HelpOf(w.ACountryButton), StringComparison.Ordinal);   // the same restart as Update Snowflake, said the same way
         Assert.Contains("stops for a moment", w.ACountryHelp.Text, StringComparison.Ordinal);
         Assert.Contains("moves to another volunteer", w.ACountryHelp.Text, StringComparison.Ordinal);
         w.Close();
@@ -732,7 +732,7 @@ public sealed partial class SettingsWindowTests
         w.Close();
     });
 
-    // ---- issue 260: the sentence about a permission that was not given goes when something else is edited
+    // ---- the sentence about a permission that was not given goes when something else is edited
 
     private static readonly (string Name, Action<SettingsWindow> Edit)[] Edits =
     [

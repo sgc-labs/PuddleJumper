@@ -73,7 +73,7 @@ internal static class Scenes
             {
                 throw new InvalidOperationException($"the picture's sheet was laid out at {sheet.ActualWidth}x{sheet.ActualHeight}, smaller than the {sheet.DesiredSize} it asks for: it would be cut");
             }
-            return Looks.AtScale(holder, scale, () =>   // laid out for the picture's scale, not the machine's (#209)
+            return Looks.AtScale(holder, scale, () =>   // laid out for the picture's scale, not the machine's
             {
                 RenderTargetBitmap bitmap = new((int)Math.Ceiling(sheet.ActualWidth * scale), (int)Math.Ceiling(sheet.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
                 bitmap.Render(sheet);
@@ -161,7 +161,7 @@ internal static class Scenes
     internal static string Slug(BrandMode mode) => mode switch { BrandMode.Light => "light", BrandMode.Dark => "dark", _ => "high-contrast" };
 
     /// <summary>
-    /// The scales the pictures are drawn at (#121, DESIGN_SYSTEM §12): 100%, and when pictures are written also 150%, drawn again at 144 dpi rather than
+    /// The scales the pictures are drawn at (DESIGN_SYSTEM §12): 100%, and when pictures are written also 150%, drawn again at 144 dpi rather than
     /// stretched, so text and hairlines are as Windows draws them at 150%. A normal test run draws 100% only.
     /// </summary>
     internal static double[] Scales => OutFolder is null ? [1.0] : [1.0, 1.5];
@@ -171,7 +171,7 @@ internal static class Scenes
 
     /// <summary>
     /// Writes a real window's picture: <paramref name="at100"/> (drawn and checked by the caller) to <paramref name="path"/>, and the window drawn again
-    /// at 150% beside it (<c>name-150.png</c>, #121) when pictures are asked for (<see cref="OutFolder"/>).
+    /// at 150% beside it (<c>name-150.png</c>) when pictures are asked for (<see cref="OutFolder"/>).
     /// </summary>
     internal static void SaveWindow(Window window, BitmapSource at100, string path, Color backdrop)
     {
@@ -183,7 +183,7 @@ internal static class Scenes
     }
 
     /// <summary>What a shown window holds, drawn at <paramref name="scale"/>: its own page colour, then its content (the frame is drawn around it by a sheet, as Windows would).</summary>
-    internal static RenderTargetBitmap ShotOf(Window window, double scale = 1) => Looks.AtScale(window, scale, () =>   // laid out for the picture's scale (#209)
+    internal static RenderTargetBitmap ShotOf(Window window, double scale = 1) => Looks.AtScale(window, scale, () =>   // laid out for the picture's scale
     {
         FrameworkElement content = (FrameworkElement)window.Content;
         RenderTargetBitmap picture = new((int)Math.Floor(content.ActualWidth * scale), (int)Math.Floor(content.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);   // whole pixels only: a fractional width leaves a last column part drawn (as sgc-labs/sgc-shared#57)

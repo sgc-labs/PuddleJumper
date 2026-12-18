@@ -45,7 +45,7 @@ public sealed class TorOnPcTests
     [Fact]
     public void TheWarningSaysSetUpAndDoesNotRepeatTheQuestion()
     {
-        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it (#32, item 14)
+        // a stopped tor service still counts (TorServices lists stopped ones), so "runs on this PC" would be false for it
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
         Assert.StartsWith("This PC is set up to give people whose internet is censored a private way into Tor (as a bridge),", bridge, StringComparison.Ordinal);
         Assert.DoesNotContain("already gives", bridge, StringComparison.Ordinal);   // a stopped bridge is not helping anyone now
@@ -60,7 +60,7 @@ public sealed class TorOnPcTests
     [Fact]
     public void TheWarningsSayInPlainWordsWhatABridgeIsAndOnlyTheOneForABridgeSaysTheWord()
     {
-        // sgc-labs/Chappaai#250: a person who has Tor may not know "bridge" or "relay". Only the person who set up a bridge is told the word, with what it is in plain words;
+        // a person who has Tor may not know "bridge" or "relay". Only the person who set up a bridge is told the word, with what it is in plain words;
         // the warning for Tor whose settings could not be read says what matters without it.
         string bridge = TorOnPc.Warning([new("B", "b", "BridgeRelay 1")])!;
         string unknown = TorOnPc.Warning([new("O", "c", null)])!;
@@ -105,7 +105,7 @@ public sealed class TorOnPcTests
     public void AYesCoversOnlyWhatItsWarningSaid()
     {
         Assert.Equal(TorYes.Bridge, TorOnPc.YesTo(TorOnPc.BridgeWarning));
-        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.UnreadableWarning));      // never a yes to a bridge (sgc-labs/PuddleJumper#2)
+        Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.UnreadableWarning));      // never a yes to a bridge
         Assert.Equal(TorYes.NotChecked, TorOnPc.YesTo(TorOnPc.FoundAfterAllWarning));
         Assert.Equal(TorYes.None, TorOnPc.YesTo(TorOnPc.CouldNotCheckWarning));         // never a yes to Tor being here
         Assert.Equal(TorYes.None, TorOnPc.YesTo(null));
@@ -167,7 +167,7 @@ public sealed class TorOnPcTests
     {
         (ElevatedResult r, FakePc pc) = await SetUpAsync(p => p.Tors.Add(new("tor", @"C:\Tor\torrc", "BridgeRelay 1")));
         Assert.False(r.Done);
-        Assert.Equal(ElevatedWhy.TorBridgeFound, r.Why);   // says what it found, so the app can ask again naming the bridge (sgc-labs/sgc-shared#37, sgc-labs/PuddleJumper#2)
+        Assert.Equal(ElevatedWhy.TorBridgeFound, r.Why);   // says what it found, so the app can ask again naming the bridge
         Assert.Equal(ElevatedReasons.Say(ElevatedWhy.TorBridgeFound), r.Reason);
         Assert.True(ElevatedReasons.FoundTor(r.Why));
         Assert.Null(pc.ServiceState);

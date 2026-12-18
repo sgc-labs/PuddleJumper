@@ -6,7 +6,7 @@ using Sgc.TestSupport;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The setting that starts Puddle Jumper when the person signs in has one name, "Open Puddle Jumper when I sign in" (#120): the app, its documents and its gallery
+/// The setting that starts Puddle Jumper when the person signs in has one name, "Open Puddle Jumper when I sign in": the app, its documents and its gallery
 /// never call it anything else. The notes of versions already published, and the tests that list an old name, are the only places one stays.
 /// </summary>
 public sealed class SignInSettingNameTests

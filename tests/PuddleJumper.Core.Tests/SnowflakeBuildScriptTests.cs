@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// snowflake\build.ps1 itself (issue #39), moved here from Chappaai's tests with the Snowflake host build (WorkflowSecurityTests has the workflow's rules). The file is plain
+/// snowflake\build.ps1 itself, moved here from Chappaai's tests with the Snowflake host build (WorkflowSecurityTests has the workflow's rules). The file is plain
 /// text Windows PowerShell can read, and every way the script is told to stop before it does anything stops: from a copy in a temporary folder with no SHA256SUMS or licence file,
 /// each case ends before anything is downloaded, unpacked or built, and the zip it is pointed at does not exist, so a check that stopped working would fail on that and not download.
 /// </summary>

@@ -6,7 +6,7 @@ using System.Text;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The pinned proxy program was built from the sources in the repository (#75). snowflake\build.ps1 writes
+/// The pinned proxy program was built from the sources in the repository. snowflake\build.ps1 writes
 /// snowflake\SOURCES.sha256 beside SHA256SUMS: one hash over the files that make sgc-snowflake.exe. A change to
 /// them without a rebuild and a new pin fails here, in every local check, before GitHub's "Snowflake host"
 /// build would. The hash is worked out the same way in build.ps1 (Get-SourcesSha256).
@@ -18,7 +18,7 @@ public sealed class SnowflakeSourcesPinTests
     {
         string folder = Path.Combine(RepoRoot.Path, "snowflake");
         string pinned = File.ReadAllText(Path.Combine(folder, "SOURCES.sha256")).Replace("\r\n", "\n", StringComparison.Ordinal).Trim();
-        // the program's own sources, and the generator of its version information (#99)
+        // the program's own sources, and the generator of its version information
         string now = SourcesSha256(Path.Combine(folder, "host")) + "  host\n" + SourcesSha256(Path.Combine(folder, "verinfo")) + "  verinfo";
         Assert.True(pinned == now,
             "snowflake\\host or snowflake\\verinfo changed after sgc-snowflake.exe was pinned. Run snowflake\\build.ps1 -Update, then commit " +
@@ -29,7 +29,7 @@ public sealed class SnowflakeSourcesPinTests
     [Fact]
     public void ProxyReadsSnowflakeConfBrieflyAtStartAndReloadOnly()
     {
-        // sgc-labs/PuddleJumper#7: WriteThenRename replaces snowflake.conf over a file that Go's os.Open holds without delete sharing, which fails until it is closed again. That is
+        // WriteThenRename replaces snowflake.conf over a file that Go's os.Open holds without delete sharing, which fails until it is closed again. That is
         // acceptable only because the file is open for the length of one small read, at start and when the service is told to reload; a timer that read it, or a read that kept it open, would
         // make every settings change fail. docs/elevated-helper.md (F7f) says so and points here.
         string host = Path.Combine(RepoRoot.Path, "snowflake", "host");

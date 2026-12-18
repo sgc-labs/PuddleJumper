@@ -36,11 +36,11 @@ internal sealed class ReplaceHooks
 }
 
 /// <summary>
-/// Replaces a file in the proxy's folder so that signing out, a restart or a power cut at any moment leaves a whole file: the old one or the
-/// new one, never a mixture (sgc-labs/PuddleJumper#7). The new content goes to a file of the same name with <see cref="Suffix"/> after it, is
-/// flushed to the disk and read back, and only then takes the old file's name in one step (<see cref="SafeFs.RenameChild"/>). A leftover of a
-/// write that was cut is taken away at the start of the next one, and by the removal of the folder. The folder is the proxy's own, which only
-/// administrators can change, and every step is by name relative to its handle, never by a path a link could redirect.
+/// Replaces a file in the proxy's folder so a sign-out, restart or power cut leaves either the old file or the new one, never a mix.
+/// The content goes to the name plus <see cref="Suffix"/>, is flushed and read back, then takes the old name in one atomic step
+/// (<see cref="SafeFs.RenameChild"/>). The next write, or removing the folder, clears a leftover from a cut write.
+/// Security: only administrators can change the proxy's folder, and every step works by name relative to the folder's handle,
+/// never by a path a link could redirect.
 /// </summary>
 internal static class WriteThenRename
 {
@@ -48,24 +48,21 @@ internal static class WriteThenRename
     public const string Suffix = ".new";
 
     /// <summary>
-    /// How many times the rename is tried, a tenth of a second apart. A running proxy opens its settings file for an instant when it reads it,
-    /// and a file open like that cannot be replaced until it is closed.
+    /// How many times the rename is tried, 100 ms apart. A running proxy briefly holds its settings file open when it reads it,
+    /// and an open file cannot be replaced.
     /// </summary>
     public const int RenameTries = 5;
 
     private static readonly TimeSpan RenameWait = TimeSpan.FromMilliseconds(100);
 
     /// <summary>
-    /// Puts <paramref name="bytes"/> in <paramref name="folder"/> as <paramref name="name"/>, the file that was there or none. It is not
-    /// changed until the new one is whole and checked; a failure at any step takes the new file away again and leaves the old one as it was.
+    /// Writes <paramref name="bytes"/> to <paramref name="name"/> in <paramref name="folder"/>, replacing the file there, if there is one.
+    /// Nothing under that name changes until the new file is whole and checked; on any failure the new file is removed and the name is left as it was.
     /// </summary>
-    /// <param name="folder">The proxy's folder, opened.</param>
-    /// <param name="name">The file's name.</param>
-    /// <param name="bytes">All of the new content.</param>
-    /// <param name="securityDescriptor">The new file's owner and permissions (from <see cref="SafeFs.FromSddl"/>), or null to inherit the folder's.</param>
+    /// <param name="securityDescriptor">Owner and permissions for the new file (from <see cref="SafeFs.FromSddl"/>), or null to inherit the folder's.</param>
     /// <param name="hooks">For tests.</param>
-    /// <exception cref="IOException">The new file was not written as given, or could not take the old one's place.</exception>
-    /// <exception cref="UnsafePathException">The file that took the old one's place is not the one that was written and checked.</exception>
+    /// <exception cref="IOException">The new file was not written as given, or could not take the old file's place.</exception>
+    /// <exception cref="UnsafePathException">The file now under the name is not the one that was written and checked.</exception>
     public static void Replace(SafeNode folder, string name, byte[] bytes, byte[]? securityDescriptor, ReplaceHooks? hooks = null)
     {
         ArgumentNullException.ThrowIfNull(folder);
@@ -87,8 +84,8 @@ internal static class WriteThenRename
                 hooks?.After?.Invoke(ReplaceStep.Checked);
             }   // closed: a file that is open cannot be renamed
             Rename(folder, beside, name, hooks);
-            // The file that now has the name must be the one made, written and checked above, not another put at the .new name between the close and the rename.
-            // The folder is administrators' only, so nothing else can do that; this is a second line, not the first.
+            // The file under the name must be the one we wrote and checked, not another dropped at the .new name before the rename.
+            // Only administrators can change the folder, so this is a second line of defence.
             using SafeNode now = SafeFs.OpenChild(folder, name, directory: false);
             if (!string.Equals(now.FileId, written, StringComparison.Ordinal)) { throw new UnsafePathException($"{name} is not the file that was written and checked; refused."); }
         }

@@ -164,7 +164,7 @@ public sealed class GeoIpReportTests
     [Fact]
     public void TheHeadlineNeverSaysOnOrOff()
     {
-        // Settings shows it with no switch beside it (issue #50): "on" or "off" there reads as a switch that is missing
+        // Settings shows it with no switch beside it: "on" or "off" there reads as a switch that is missing
         foreach (string line in new[] { GeoIpReport.CountingLine, GeoIpReport.NotCountingLine })
         {
             string[] words = line.TrimEnd('.').Split(' ');

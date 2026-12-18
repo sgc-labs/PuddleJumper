@@ -38,7 +38,7 @@ public partial class SetupNoticeWindow : Window
         AutomationProperties.SetHelpText(ACancel, SetupNotice.CancelHelp);
         AExact.Header = SetupNotice.ExactlyHeader;
         AutomationProperties.SetName(AExact, SetupNotice.ExactlyHeader);
-        // the answer first (issue #45): each line of what is shared leads with it in bold, then the rest of the account
+        // Each line of what is shared starts with the answer in bold, then the rest.
         foreach (SetupNotice.SharedItem item in SetupNotice.Shared)
         {
             TextBlock line = DialogLook.Line(this, "Brand.Style.Text.Secondary", string.Empty, top: 8);
@@ -59,8 +59,10 @@ public partial class SetupNoticeWindow : Window
     }
 
     /// <summary>
-    /// An Enter pressed on the question agrees to nothing (neither button is the default), and a person who sees nothing happen is told why, under the heading, once (sgc-labs/Chappaai#286), whether the keyboard is on the question or on the scrolling text; the line goes when the keyboard moves on to a button. A key that repeats
-    /// does not count: the Enter that opened this window may still be held down, and the person has not pressed anything here. The key is not handled, so nothing else about Enter changes.
+    /// Neither button is the default, so Enter on the heading or the scrolling text agrees to nothing.
+    /// Show a hint under the heading saying why, once; it goes when the keyboard moves to a button.
+    /// Repeats are ignored because the Enter that opened this window may still be held down.
+    /// The key is left unhandled.
     /// </summary>
     private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
     {

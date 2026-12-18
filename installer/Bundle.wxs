@@ -2,10 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
      Copyright (C) 2026 SGC Labs contributors
 
-     Puddle Jumper's setup .exe (#109, sgc-labs/sgc-shared#42): WiX's Burn engine with the family's setup window (PuddleJumper.Setup, on sgc-shared's Sgc.Setup)
+     Puddle Jumper's setup .exe: WiX's Burn engine with the family's setup window (PuddleJumper.Setup, on sgc-shared's Sgc.Setup)
      around the MSI. The one download of a release. Its entry is the one in Windows' Apps list.
 
-     Condition (#184): on a Windows older than 10 version 1607 (build 14393, sgc-shared's WindowsUpdates.FirstSupportedBuild) Burn shows Windows' own "needs
+     Condition: on a Windows older than 10 version 1607 (build 14393, sgc-shared's WindowsUpdates.FirstSupportedBuild) Burn shows Windows' own "needs
      a newer version of Windows" message and ends with 0x8007047E (1150) before it creates its window or starts the setup window. The 0.9.0 setup, which refused with the
      setup window's page, then crashed on Windows 7. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
@@ -14,8 +14,8 @@
           IconSourceFile="$(var.Icon)" DisableModify="yes" AboutUrl="https://github.com/sgc-labs/PuddleJumper"
           HelpUrl="https://github.com/sgc-labs/PuddleJumper" Copyright="Copyright (C) 2026 SGC Labs contributors">
     <BootstrapperApplication SourceFile="$(var.Setup)\PuddleJumper.Setup.exe">
-      <!-- every file published beside the setup window goes with it: its .config (the family's: .NET Framework 4 and no sku, #130), the family's two
-           libraries, and WiX's API library and mbanative.dll, which stay files of their own (the GPLv3 section 7 permission, #109). PjPack checks the
+      <!-- every file published beside the setup window goes with it: its .config (the family's: .NET Framework 4 and no sku), the family's two
+           libraries, and WiX's API library and mbanative.dll, which stay files of their own (the GPLv3 section 7 permission). PjPack checks the
            list (ReleaseInspector.InspectWindow) -->
       <Payloads Include="$(var.Setup)\*">
         <Exclude Files="$(var.Setup)\PuddleJumper.Setup.exe" />

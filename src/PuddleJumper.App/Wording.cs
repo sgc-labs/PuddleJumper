@@ -12,7 +12,6 @@ internal static class SharingNotice
     /// <summary>What Puddle Jumper is for, in the words the About window, the setup notice and the README's first paragraph use.</summary>
     internal const string What = "Puddle Jumper lets you help people in countries that censor the internet. They can connect to the Tor network through your PC. It uses Tor's Snowflake technology, and is not made by the Tor Project. Tor is a network, run by volunteers, that keeps the sites people visit from learning where they are.";
 
-    /// <summary>Who sees the PC's address.</summary>
     internal const string Address = "People you help can see this PC's network address. So can the Tor Project's servers Puddle Jumper talks to, and two servers, one run by Google and one by BlackBerry, that help it find that address.";
 
     /// <summary>Whose data passes through the PC, and where it goes.</summary>
@@ -35,15 +34,13 @@ internal static class SharingNotice
 /// </summary>
 internal static class SafetyAnswers
 {
-    /// <summary>The name of the closed disclosure in About that holds the answers (the same words are its <c>Header</c> in <c>AboutWindow.xaml</c>, where the names a document may quote are read).</summary>
+    /// <summary>Header of the About disclosure that holds the answers; the same words as its <c>Header</c> in <c>AboutWindow.xaml</c>.</summary>
     internal const string Header = "Is it safe for me?";
 
-    /// <summary>The disclosure's name for a screen reader and a voice command: its header without the question mark, as no name in the app ends like a sentence (<c>AccessibleNamesTests</c>).</summary>
+    /// <summary>Accessible name for the disclosure: the header without the question mark, since no name in the app ends like a sentence (<c>AccessibleNamesTests</c>).</summary>
     internal const string HeaderName = "Is it safe for me";
 
     /// <summary>One question, shown in bold, and its answer.</summary>
-    /// <param name="Question">What a beginner asks.</param>
-    /// <param name="Reply">The answer.</param>
     internal sealed record Answer(string Question, string Reply)
     {
         /// <summary>The whole line, as a screen reader is given it.</summary>
@@ -66,8 +63,8 @@ internal static class SafetyAnswers
     ];
 
     /// <summary>
-    /// The answers for a standard account, which has no button to change a limit or remove sharing (sgc-labs/PuddleJumper#221): those name an administrator. Where
-    /// it may not pause either, the networks answer leaves pausing to the account that set up sharing, in the status's words (<see cref="SnowflakeSummary.VpnMore"/>).
+    /// Answers for a standard account, which cannot change limits or remove sharing, so those answers name an administrator.
+    /// If it cannot pause either, the networks answer leaves pausing to the account that set up sharing.
     /// </summary>
     /// <param name="mayPause">Whether Windows lets this account start and pause sharing (<see cref="ProxyStatus.MayControl"/>).</param>
     internal static IReadOnlyList<Answer> ForStandardAccount(bool mayPause) =>
@@ -102,30 +99,34 @@ internal static class PauseNotes
 }
 
 /// <summary>
-/// The confirmation shown before Puddle Jumper is set up, so nothing is shared before the person has read what it shares, with whom, the
-/// choices it starts with, that it starts with Windows and how to stop it. The facts follow <c>docs\release-notes-puddle-jumper-0.9.0.md</c>.
+/// The confirmation before setup, so nothing is shared until the person has read what is shared, with whom,
+/// the starting choices, that it starts with Windows, and how to stop it.
 /// </summary>
 internal static class SetupNotice
 {
-    /// <summary>The numbers a new proxy starts with: ten people at once, no monthly limit (so any day starts the month), a speed limit of none, paused on battery so a laptop is not drained, and paused on a metered connection so a phone's data is not used.</summary>
+    /// <summary>
+    /// Starting values for a new proxy: ten people at once, no monthly limit (so any day starts the month), no speed limit.
+    /// It pauses on battery so a laptop is not drained, and on a metered connection so a phone's data is not used.
+    /// </summary>
     internal const int People = 10;
 
     /// <summary>No monthly limit.</summary>
     internal const int MonthlyGB = 0;
 
-    /// <summary>The day the (unused) month starts on.</summary>
+    /// <summary>Unused while there is no monthly limit, so any day would do.</summary>
     internal const int MonthStartsOnDay = 1;
 
     /// <summary>Whether it pauses on battery.</summary>
     internal const bool PauseOnBattery = true;
 
-    /// <summary>Whether it pauses on a connection Windows calls metered (issue #23).</summary>
+    /// <summary>Pause on a connection Windows calls metered, so a phone's data is not used.</summary>
     internal const bool PauseOnMetered = true;
 
     /// <summary>
-    /// The window's title (issue #15): what the window is, so a screen reader saying the window's name as it opens says that it comes before anything is set up rather than only the app's name.
-    /// The band already shows "Puddle Jumper", so the title bar's text is drawn in the bar's own colour, except in high contrast and on a Windows that cannot colour a title bar (before Windows 11),
-    /// where Windows draws the title bar and shows this title. The window is not in the taskbar.
+    /// The window's name, which a screen reader says as the window opens. It says the window comes before setup, not only the app's name.
+    /// The band already shows "Puddle Jumper", so the title bar text is drawn in the bar's own colour.
+    /// In high contrast, and before Windows 11 (which cannot colour a title bar), Windows draws the title bar and shows this title.
+    /// The window is not in the taskbar.
     /// </summary>
     internal const string WindowTitle = "Before setting up Puddle Jumper";
 
@@ -139,30 +140,30 @@ internal static class SetupNotice
     internal const string LineSees = "They can see this PC's network address, and so can the Tor Project's servers and servers run by Google and BlackBerry. What they send passes through encrypted, and Puddle Jumper cannot read it.";
 
     /// <summary>
-    /// The third line: that nothing caps data or speed until the person sets a limit in Settings (the setup sends no monthly cap and no speed limit, <see cref="MainWindow.SetupArguments"/>; on Windows Home
-    /// Settings offers no speed limit, so the line there is <see cref="LineLimitsHome"/>, issue #93), that it starts with Windows (the sharing service starts by itself after Windows starts), and that it can be paused or removed. How many people at once,
-    /// a number a line on show read as a maximum the app imposes (#157), is said with the other choices it starts with in <see cref="Defaults"/>, behind "Exactly what is shared".
+    /// Third line: no data or speed limit until the person sets one in Settings (setup sends none, <see cref="MainWindow.SetupArguments"/>).
+    /// Settings on Windows Home offers no speed limit, so there the line is <see cref="LineLimitsHome"/>.
+    /// It also says the proxy starts with Windows (the sharing service starts by itself) and can be paused or removed.
+    /// The people-at-once number is in <see cref="Defaults"/>, under "Exactly what is shared", because shown here it read as a cap the app imposes.
     /// </summary>
     internal const string LineLimits = "There is no data or speed limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
 
-    /// <summary><see cref="LineLimits"/> on Windows Home, which cannot apply a speed limit, so none is spoken of (issue #93).</summary>
+    /// <summary><see cref="LineLimits"/> for Windows Home, which cannot apply a speed limit.</summary>
     internal const string LineLimitsHome = "There is no data limit unless you set one in Settings. It starts with Windows. Pause it any time; remove it in Settings.";
 
     /// <summary>The last line: what comes next, so that nobody is surprised by Windows' permission prompt (<see cref="Next"/>).</summary>
     internal const string LineNext = Next;
 
     /// <summary>
-    /// Said on a PC with a battery, before <see cref="LineNext"/> (sgc-labs/PuddleJumper#89): sharing starts by itself after every restart, wherever the PC is by then, and a pause ends at a restart, so
-    /// it says remove, not pause. About's "Is it safe for me?" and the README keep the fuller advice (<see cref="SafetyAnswers"/>: the button in Settings, and the README the second one too).
+    /// Shown on a PC with a battery. Sharing starts again after every restart, wherever the PC is, and a pause ends at a restart, so it says remove, not pause.
+    /// <see cref="SafetyAnswers"/> holds the fuller advice.
     /// </summary>
     internal const string LineTravels = "Going to work, school or abroad? Remove sharing first.";
 
     /// <summary>The lines that are always on show, top to bottom: everything a person might refuse over.</summary>
     internal static IReadOnlyList<string> Lines => LinesFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
-    /// <summary>The lines on show for a PC with or without a battery: only one with a battery is likely to be carried somewhere else.</summary>
-    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    /// <param name="home">True on Windows Home.</param>
+    /// <summary>Adds <see cref="LineTravels"/> only with a battery, since only such a PC is likely to be carried elsewhere.</summary>
+    /// <param name="battery">True when this PC has a battery, or Windows could not say.</param>
     internal static IReadOnlyList<string> LinesFor(bool battery, bool home = false)
     {
         string limits = home ? LineLimitsHome : LineLimits;
@@ -180,8 +181,8 @@ internal static class SetupNotice
     internal const string SetUpHelp = "Sets up Puddle Jumper. Windows asks for your permission next.";
 
     /// <summary>
-    /// Said under the heading after the first Enter pressed while the keyboard is still on the question (sgc-labs/Chappaai#286): neither button is the default, so that Enter agrees to nothing, and a person
-    /// who sees nothing happen is told why and where Set up is. It is not part of <see cref="Spoken"/> (the consent is said once, as the keyboard lands) and it is announced once, when it appears.
+    /// Shown under the heading after the first Enter on the question. Neither button is the default, so Enter agrees to nothing; this says why and where Set up is.
+    /// Announced once when it appears, and not part of <see cref="Spoken"/>.
     /// </summary>
     internal const string EnterHint = "Nothing was set up. Press Tab to reach Set up.";
 
@@ -195,18 +196,18 @@ internal static class SetupNotice
     internal const string What = SharingNotice.What;
 
     /// <summary>
-    /// The choices it starts with (the same numbers <see cref="MainWindow.SetupArguments"/> sends), said for this PC: pausing on battery is left out of the account on a PC that has no battery (issue sgc-labs/Chappaai#253),
-    /// since it does nothing there and Settings does not show it. The setup still sends it, so the setting is the same on every PC. The speed limit is left out on Windows Home, which cannot apply one (issue #93).
+    /// The starting choices (as <see cref="MainWindow.SetupArguments"/> sends them), described for this PC.
+    /// Pausing on battery is left out without a battery, where it does nothing and Settings hides it; setup still sends it.
+    /// The speed limit is left out on Windows Home, which cannot apply one.
     /// </summary>
     internal static string Defaults => DefaultsFor(BatteryPresence.Reported(), RealPc.HomeEdition(), WindowsTellsMetered);
 
-    /// <summary>Whether this Windows has the call the sharing program asks about a metered connection (GetNetworkConnectivityHint, from Windows 10 version 2004, build 19041).</summary>
+    /// <summary>True from Windows 10 version 2004 (build 19041), which has GetNetworkConnectivityHint, the call the sharing program uses to tell a metered connection.</summary>
     internal static bool WindowsTellsMetered => OperatingSystem.IsWindowsVersionAtLeast(10, 0, 19041);
 
-    /// <summary>The choices it starts with, with or without the one that needs a battery, the one Windows Home cannot apply and the one an old Windows cannot tell.</summary>
-    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    /// <param name="home">True on Windows Home.</param>
-    /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>). Before that the sharing program never pauses for it, so it is not said.</param>
+    /// <summary>The starting choices, leaving out any this PC cannot use.</summary>
+    /// <param name="battery">True when this PC has a battery, or Windows could not say.</param>
+    /// <param name="metered">True where Windows can say a connection is metered (<see cref="WindowsTellsMetered"/>); otherwise the sharing program never pauses for it.</param>
     internal static string DefaultsFor(bool battery, bool home = false, bool metered = true)
     {
         string? pause = (battery, metered) switch
@@ -224,15 +225,12 @@ internal static class SetupNotice
         return $"{start} You can change {all} in Settings.";
     }
 
-    /// <summary>That it starts with Windows, and how to stop it.</summary>
     internal const string StartsWithWindows = "Puddle Jumper starts sharing by itself a short while after Windows starts, whether or not its window is open. To stop for a while, press Pause sharing; it shares again when you press Continue sharing or this PC restarts. To take it off this PC, open Settings and press Remove Puddle Jumper.";
 
     /// <summary>What comes next.</summary>
     internal const string Next = "Windows will ask for your permission next.";
 
-    /// <summary>One line of the answer to "Exactly what is shared": what is shared, shown in bold, then who it is shared with.</summary>
-    /// <param name="Lead">What is shared.</param>
-    /// <param name="Rest">Who gets it, and what that means.</param>
+    /// <summary>One line under "Exactly what is shared": what is shared, in bold, then who gets it.</summary>
     internal sealed record SharedItem(string Lead, string Rest)
     {
         /// <summary>The whole line, as a screen reader is given it.</summary>
@@ -254,8 +252,7 @@ internal static class SetupNotice
     /// <summary>The paragraphs, top to bottom.</summary>
     internal static IReadOnlyList<string> Paragraphs => ParagraphsFor(BatteryPresence.Reported(), RealPc.HomeEdition());
 
-    /// <summary>The paragraphs for a PC with or without a battery: the three lines of what is shared, then what Puddle Jumper is, the choices it starts with and that it starts with Windows. What comes next is the notice's own last line (<see cref="LineNext"/>), on show above, so it is not said twice (#119).</summary>
-    /// <param name="battery">True when this PC has a battery (or Windows could not say).</param>
-    /// <param name="home">True on Windows Home.</param>
+    /// <summary>What is shared, what Puddle Jumper is, the starting choices and that it starts with Windows. <see cref="LineNext"/> is already on show, so it is not repeated.</summary>
+    /// <param name="battery">True when this PC has a battery, or Windows could not say.</param>
     internal static IReadOnlyList<string> ParagraphsFor(bool battery, bool home = false) => [.. Shared.Select(item => item.Text), What, DefaultsFor(battery, home), StartsWithWindows];
 }

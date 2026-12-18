@@ -10,7 +10,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's main window shows what the proxy says, never more or less (issue #36). Built, never shown.</summary>
+/// <summary>Puddle Jumper's main window shows what the proxy says, never more or less. Built, never shown.</summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PuddleJumperWindowTests
 {
@@ -44,7 +44,7 @@ public sealed class PuddleJumperWindowTests
         w.Close();
     });
 
-    // ---- a person who opens the window by hand while sharing is stopped or slow to answer (sgc-labs/Chappaai#274): the window path, polled as it polls ----
+    // ---- a person who opens the window by hand while sharing is stopped or slow to answer: the window path, polled as it polls ----
 
     /// <summary>A window that polls with an answer of its own and a clock of its own: nothing real is asked.</summary>
     private static (PjWindow Window, Func<DateTimeOffset> Now, Action<TimeSpan> Pass) Polling(ControlResult probed, ProxyStatus? status = null, Func<SnowflakeReading?>? answer = null)
@@ -84,7 +84,7 @@ public sealed class PuddleJumperWindowTests
     public void DelayedStartSaysStartingSoonThenNotRunning() => Sta.Run(() =>
     {
         bool soon = true;
-        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.NotRunning);   // Windows: stopped, waiting for its delayed start (#159)
+        (PjWindow w, _, Action<TimeSpan> pass) = Polling(ControlResult.NotRunning);   // Windows: stopped, waiting for its delayed start
         w.StartsSoon = _ => Task.FromResult(soon);
         Poll(w);
         Assert.Equal("Starting soon", w.AHero.Headline);
@@ -298,7 +298,7 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void WhenWindowsSaysThereIsNoSharingTheWindowOffersSetUpAtOnceAndAnAnswerReplacesWhatWasSaid() => Sta.Run(() =>
+    public void NoSharingOffersSetUpAndTheAnswerReplacesTheText() => Sta.Run(() =>
     {
         (PjWindow none, _, _) = Polling(ControlResult.NotInstalled);
         Poll(none);
@@ -374,7 +374,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal(Visibility.Visible, w.AFigures.Visibility);
         Assert.True(System.Windows.Controls.Grid.GetIsSharedSizeScope(w.AFigures), "the two tiles share their row heights, so their figures stand level");
         Assert.Equal("Connections today", w.AToday.Header);
-        Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now (issue #47): never fewer than the headline
+        Assert.Equal("8", w.AToday.Content);                 // 5 ended and the 3 people connected now: never fewer than the headline
         Assert.Equal("350 KB data used", w.AToday.Detail);
         Assert.Equal("8 connections today, 350 KB data used", AutomationProperties.GetName(w.AToday));
         Assert.Equal("Connections this period", w.ASince.Header);   // no date for the start of the period in this reading
@@ -435,7 +435,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(ProxyState.PausedOnMetered, null)]
     [InlineData(ProxyState.PausedByCap, null)]
     [InlineData(ProxyState.Off, "Switch sharing on")]
-    [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button (#119)
+    [InlineData(ProxyState.Error, "Save a record for troubleshooting")]   // a problem always has a button
     public void TheButtonOffersWhatThePersonCanDoInThatState(ProxyState state, string? label) => Sta.Run(() =>
     {
         var w = new PjWindow();
@@ -496,7 +496,7 @@ public sealed class PuddleJumperWindowTests
         w.Apply(null, Taken);
         Assert.Equal("Not set up yet", w.AHero.Headline);
         Assert.Equal("An administrator has to set up sharing.", w.AHero.Line);
-        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Set up would only refuse (sgc-labs/PuddleJumper#201)
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);   // Set up would only refuse
         Assert.Equal(Visibility.Collapsed, w.ASettings.Visibility);
         Assert.Equal(string.Empty, w.AUpdated.Text);
         w.Close();
@@ -712,7 +712,7 @@ public sealed class PuddleJumperWindowTests
     private static ElevatedOutcome TorFoundRefusal(ElevatedWhy why = ElevatedWhy.TorBridgeNotConfirmed) =>
         new(new ElevatedResult(false, ElevatedReasons.Say(why), Undone: true, why), Declined: false);
 
-    /// <summary>The helper's refusals for Tor it found, and the warning the question asked again shows for each when the app's own look could not see this PC (sgc-labs/sgc-shared#37).</summary>
+    /// <summary>The helper's refusals for Tor it found, and the warning the question asked again shows for each when the app's own look could not see this PC.</summary>
     public static TheoryData<ElevatedWhy, string, int, TorYes> TorFoundKinds() => new()
     {
         { ElevatedWhy.TorBridgeFound, TorOnPc.BridgeWarning, 1, TorYes.Bridge },               // the bridge named, as the question would have if the check had worked; no second look
@@ -752,7 +752,7 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void AnOlderHelperFindingTorMakesTheAppLookAgain() => Sta.Run(() =>
     {
-        // sgc-labs/PuddleJumper#2: "with the bridge named, as the question would have if the check had worked"; a helper from before sgc-labs/sgc-shared#37 does not say what it found
+        // "with the bridge named, as the question would have if the check had worked"; a helper from before sgc-labs/sgc-shared#37 does not say what it found
         Sta.UseDispatcherContext();
         string bridge = TorOnPc.Warning([new TorService("tor", "C:\\tor\\torrc", "BridgeRelay 1", "C:\\tor\\tor.exe")])!;
         int looks = 0;
@@ -813,7 +813,7 @@ public sealed class PuddleJumperWindowTests
     [Fact]
     public void AYesToUnreadableTorIsNotAYesToABridge() => Sta.Run(() =>
     {
-        // sgc-labs/PuddleJumper#2: "A yes given to an unknown is never taken as a yes to a known bridge"; the helper, with administrator rights, can read a torrc the app could not
+        // "A yes given to an unknown is never taken as a yes to a known bridge"; the helper, with administrator rights, can read a torrc the app could not
         Sta.UseDispatcherContext();
         List<ConfirmCopy> asked = [];
         List<TorYes> told = [];
@@ -945,7 +945,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Contains("starts sharing by itself a short while after Windows starts", all, StringComparison.Ordinal);
         Assert.Contains("press Pause sharing", all, StringComparison.Ordinal);
         Assert.Contains("press Remove Puddle Jumper", all, StringComparison.Ordinal);
-        Assert.Contains("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);   // on show, once (#119)
+        Assert.Contains("Windows will ask for your permission next.", PuddleJumper.App.SetupNotice.Lines, StringComparer.Ordinal);   // on show, once
         Assert.DoesNotContain("broker", all, StringComparison.OrdinalIgnoreCase);                 // no jargon
         Assert.DoesNotContain("relay", all, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("service", all, StringComparison.OrdinalIgnoreCase);
@@ -956,7 +956,7 @@ public sealed class PuddleJumperWindowTests
     public void NoticeWindowHasItsWordsTwoButtonsAndSafeEnterEsc() => Sta.Run(() =>
     {
         var notice = new PuddleJumper.App.SetupNoticeWindow();
-        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose (issue #15)
+        Assert.Equal("Before setting up Puddle Jumper", notice.Title);   // what the window is, not only whose
         Assert.Equal(PuddleJumper.App.SetupNotice.Heading, notice.AHeading.Text);
         Assert.Equal(System.Windows.Automation.AutomationHeadingLevel.Level2, System.Windows.Automation.AutomationProperties.GetHeadingLevel(notice.AHeading));
         Assert.Equal(PuddleJumper.App.SetupNotice.Lines, notice.ALines.Children.OfType<System.Windows.Controls.TextBlock>().Select(t => t.Text));
@@ -1480,7 +1480,7 @@ public sealed class PuddleJumperWindowTests
         Assert.Equal("Your network limits who you can help.", w.AHero.Line);
         Assert.Equal(people == 0 ? "Ready to share" : "Helping 3 people", w.AHero.Headline);
         Assert.Contains("Nothing is wrong, and nothing needs changing.", w.ADetails.Text, StringComparison.Ordinal);
-        Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person (sgc-labs/Chappaai#220); the app's own version is in About
+        Assert.DoesNotContain("ersion", w.ADetails.Text, StringComparison.Ordinal);   // "Proxy version 1" meant nothing to a person; the app's own version is in About
         Assert.DoesNotContain("ersion", w.AHero.Line, StringComparison.Ordinal);
         w.Close();
     });
@@ -1496,12 +1496,12 @@ public sealed class PuddleJumperWindowTests
         Point bottom = w.AFigures.TranslatePoint(new Point(0, w.AFigures.ActualHeight), scroll);
         Assert.True(bottom.Y <= scroll.ViewportHeight + 0.5, "the figures are inside the window at its usual size");
         Assert.True(w.ALearn.IsVisible);   // and so is the way to the explanation
-        Assert.True(scroll.ScrollableHeight <= ScrollAccess.ScrollTolerance, $"{scroll.ScrollableHeight} is hidden");   // a fraction of a pixel of rounding is not something to scroll to (sgc-labs/Chappaai#256)
+        Assert.True(scroll.ScrollableHeight <= ScrollAccess.ScrollTolerance, $"{scroll.ScrollableHeight} is hidden");   // a fraction of a pixel of rounding is not something to scroll to
         Assert.False(scroll.IsTabStop);
         Assert.Equal(Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);   // and shows no scroll bar
         w.ALearn.IsExpanded = true;       // opened: it may be longer than the window, and is then reached by scrolling
         w.UpdateLayout();
-        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0" (sgc-labs/Chappaai#256)
+        bool scrolls = ScrollAccess.NeedsScrolling(scroll.ScrollableHeight);   // the rule the window uses, not "anything above 0"
         Assert.Equal(scrolls, scroll.IsTabStop);
         Assert.Equal(scrolls, scroll.Focusable);
         Assert.Equal(scrolls ? Visibility.Visible : Visibility.Collapsed, scroll.ComputedVerticalScrollBarVisibility);
@@ -1518,7 +1518,7 @@ public sealed class PuddleJumperWindowTests
     [InlineData(225)]
     public void APixelShortHasNoScrollStopAFewUnitsDo(int percent) => Sta.Run(() =>
     {
-        // The main window is where a scroll bar and a tab stop were seen for about a pixel of rounding (sgc-labs/Chappaai#256). Its height is made to the pixel here, from what it
+        // The main window is where a scroll bar and a tab stop were seen for about a pixel of rounding. Its height is made to the pixel here, from what it
         // holds, so the case happens on any PC: one pixel short is not something to scroll to, a few units short is.
         using IDisposable text = TextScale.Force(percent);
         Rect area = new(-20000, -20000, 1920, 4000);   // a screen with room for the window at any of these heights, so only the height set here decides

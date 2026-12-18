@@ -27,7 +27,7 @@ public sealed class PjPackPlanTests : IDisposable
         {
             string path = Path.Combine(publish, file);
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            // a program stands in as a copy of the app's own build, which has our version information (#99)
+            // a program stands in as a copy of the app's own build, which has our version information
             if (file.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) { File.Copy(typeof(PuddleJumper.App.AboutWindow).Assembly.Location, path, overwrite: true); }   // two files' names can make the same folder
             else if (file.EndsWith(".runtimeconfig.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.SelfContainedSettings()); }
             else if (file.EndsWith(".deps.json", StringComparison.Ordinal)) { File.WriteAllText(path, FakeLayout.DependencyList(file[..^".deps.json".Length])); }
@@ -98,7 +98,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Equal(expected.Length, PackPlan.Problems(request).Count);
     }
 
-    // ---- the shared .NET beside the two programs (#130) ----
+    // ---- the shared .NET beside the two programs ----
 
     [Theory]
     [InlineData("framework")]
@@ -390,7 +390,7 @@ public sealed class PjPackPlanTests : IDisposable
 
         Assert.Equal(["publish", Path.Combine(Repo.Root, PackFacts.SetupWindowProject)], window.Take(2));
         Assert.Equal("true", Property(window, "ReleasePublish"));   // published for an installer: no symbols (Directory.Build.props)
-        Assert.Equal("net48", Value(window, "-f"));   // the .NET Framework 4.8 build, which Windows has built in, so the setup program carries no .NET (#130)
+        Assert.Equal("net48", Value(window, "-f"));   // the .NET Framework 4.8 build, which Windows has built in, so the setup program carries no .NET
         Assert.Equal(PackPlan.SetupWindowDir(request), Value(window, "-o"));
 
         Assert.Equal(["build", Path.Combine(Repo.Root, PackFacts.BundleProject)], setup.Take(2));
@@ -404,7 +404,7 @@ public sealed class PjPackPlanTests : IDisposable
             Assert.Equal("Release", Value(args, "-c"));
             Assert.DoesNotContain(args, a => a.Contains("sign", StringComparison.OrdinalIgnoreCase));   // signing is #98's, with its own approvals
         }
-        // the two WiX projects build from nothing, with their intermediate files in the work folder: their own obj once gave back an earlier pack's MSI (9 Dec 2026)
+        // the two WiX projects build from nothing, with their intermediate files in the work folder: their own obj once gave back an earlier pack's MSI
         foreach ((IReadOnlyList<string> args, string project) in new[] { (msi, "msi"), (setup, "setup") })
         {
             Assert.Contains("--no-incremental", args);
@@ -440,7 +440,7 @@ public sealed class PjPackPlanTests : IDisposable
         Assert.Contains($"UpgradeCode=\"{PackFacts.MsiUpgradeCode}\"", package, StringComparison.Ordinal);
         Assert.Contains($"UpgradeCode=\"{PackFacts.BundleUpgradeCode}\"", bundle, StringComparison.Ordinal);
         Assert.Equal(PackFacts.BundleUpgradeCode, PuddleJumper.App.AppUninstall.BundleUpgradeCode);   // the app's own removal finds the setup by it
-        Assert.Contains($"<Upgrade Id=\"{PackFacts.BetaUpgradeCode}\">", package, StringComparison.Ordinal);   // the MSI replaces the beta (docs\decisions.md, 10 Dec 2026)
+        Assert.Contains($"<Upgrade Id=\"{PackFacts.BetaUpgradeCode}\">", package, StringComparison.Ordinal);   // the MSI replaces the beta (docs\decisions.md)
         Assert.DoesNotContain(PackFacts.BetaUpgradeCode, bundle, StringComparison.OrdinalIgnoreCase);   // the setup program is never related to the beta's
         Assert.Contains(PackFacts.BetaUpgradeCode, File.ReadAllText(Repo.File("docs/decisions.md")), StringComparison.Ordinal);
         Assert.Contains($"\"{UninstallRemoval.ActionTarget}\"", package, StringComparison.Ordinal);
@@ -450,7 +450,7 @@ public sealed class PjPackPlanTests : IDisposable
     [Fact]
     public void TheEngineRefusesAnOlderWindows()
     {
-        // before the setup window is started (#184): the 0.9.0 setup, which refused from that window, then crashed on Windows 7
+        // before the setup window is started: the 0.9.0 setup, which refused from that window, then crashed on Windows 7
         XElement bundle = XDocument.Load(Repo.File("installer/Bundle.wxs")).Root!.Element(XName.Get("Bundle", "http://wixtoolset.org/schemas/v4/wxs"))!;
         Assert.Equal($"WindowsBuildNumber >= {Sgc.Setup.WindowsUpdates.FirstSupportedBuild}", (string?)bundle.Attribute("Condition"));
     }
@@ -489,7 +489,7 @@ public sealed class PjPackPlanTests : IDisposable
 }
 
 /// <summary>
-/// Stand-ins for the shared .NET layout's two kinds of JSON, shaped as a release publish writes them (read on 9 Dec 2026 from a publish of this repository:
+/// Stand-ins for the shared .NET layout's two kinds of JSON, shaped as a release publish writes them (read from a publish of this repository:
 /// PuddleJumper.Elevated.runtimeconfig.json and .deps.json), with only what the checks read.
 /// </summary>
 internal static class FakeLayout
@@ -554,7 +554,7 @@ internal static class FakeLayout
 }
 
 /// <summary>
-/// Fake MSI tables carrying what the real one holds (read on 9 Dec 2026 from the MSI WiX 7.0.1 made from installer\Package.wxs; the version is the
+/// Fake MSI tables carrying what the real one holds (read from the MSI WiX 7.0.1 made from installer\Package.wxs; the version is the
 /// repository's own unless a test says another), so the checks can be tested by changing one thing at a time.
 /// </summary>
 internal sealed class FakeMsi : IMsiTables
@@ -585,7 +585,7 @@ internal sealed class FakeMsi : IMsiTables
         {
             msi.Add("Directory", ("Directory", id), ("Directory_Parent", parent), ("DefaultDir", dir));
         }
-        // the removal rows (#135, sgc-labs/sgc-shared#95), as WiX 7.0.1 wrote them (read back from a built MSI, 14 Dec 2026): the lock by name, then the folders
+        // the removal rows, as WiX 7.0.1 wrote them (read back from a built MSI): the lock by name, then the folders
         foreach ((string key, string name, string folder) in new[]
         {
             ("Clean1SupportFiles", "ofl51zyp|helper.lock", "SupportFolder"), ("Clean2SupportFolder", "", "SupportFolder"),
@@ -613,7 +613,7 @@ internal sealed class FakeMsi : IMsiTables
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.MsiUpgradeCode), ("VersionMax", ""), ("ActionProperty", "WIX_DOWNGRADE_DETECTED"));
         msi.Add("Upgrade", ("UpgradeCode", PackFacts.BetaUpgradeCode), ("VersionMin", "0.0.0"), ("VersionMax", ""), ("Attributes", "256"), ("Remove", ""), ("ActionProperty", "PJBETAFOUND"));
         msi.Add("CustomAction", ("Action", UninstallRemoval.ActionName), ("Type", UninstallRemoval.ActionType.ToString(System.Globalization.CultureInfo.InvariantCulture)), ("Source", "HelperExe"), ("Target", UninstallRemoval.ActionTarget));
-        // WiX's closing of an open copy (#139), as the 7.0.1 util extension writes it (read back from a built MSI, 10 Dec 2026)
+        // WiX's closing of an open copy, as the 7.0.1 util extension writes it (read back from a built MSI)
         msi.Add(AppClose.Table, ("CloseApplication", "PjCloseOpenApp"), ("Target", PackFacts.MainExe), ("Attributes", "40"), ("TerminateExitCode", "1"), ("Timeout", "5000"));
         msi.Add("CustomAction", ("Action", AppClose.ActionName), ("Type", "1"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplications"));
         msi.Add("CustomAction", ("Action", AppClose.DeferredName), ("Type", "3073"), ("Source", AppClose.BinaryName), ("Target", "WixCloseApplicationsDeferred"));
@@ -667,7 +667,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     /// <summary>
-    /// Burn's manifest as WiX 7.0.1 wrote it for installer\Bundle.wxs (read on 9 Dec 2026 with <c>wix burn extract</c>), for <paramref name="version"/>.
+    /// Burn's manifest as WiX 7.0.1 wrote it for installer\Bundle.wxs (read with <c>wix burn extract</c>), for <paramref name="version"/>.
     /// </summary>
     internal static XDocument Manifest(string? version = null)
     {
@@ -818,7 +818,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void AFolderWithAPublicIdIsAProblem()
     {
-        // #134: INSTALLFOLDER=D:\Apps on msiexec's command line would put the helper the removal runs as the system in a folder others may change
+        // INSTALLFOLDER=D:\Apps on msiexec's command line would put the helper the removal runs as the system in a folder others may change
         Assert.DoesNotContain(MsiProblems(FakeMsi.Real()), p => p.Contains("public id", StringComparison.Ordinal));
         FakeMsi open = FakeMsi.Real().Add("Directory", ("Directory", "INSTALLFOLDER"), ("Directory_Parent", "ProgramFiles64Folder"), ("DefaultDir", "PuddleJumper"));
         Assert.Contains(MsiProblems(open), p => p.Contains("folder INSTALLFOLDER has a public id", StringComparison.Ordinal));
@@ -844,7 +844,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     [Fact]
     public void MissingDotNetOrACrashDumpProgramIsAProblem()
     {
-        // each file of the shared .NET layout (#130) is one the MSI must put in current\, as the program files are
+        // each file of the shared .NET layout is one the MSI must put in current\, as the program files are
         foreach (string file in PackFacts.RuntimeLayoutFiles)
         {
             Assert.Contains(file, PackFacts.LayoutFiles);
@@ -930,7 +930,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     /// <summary>
-    /// An open copy of the app is closed before its files are replaced or removed (#139): one row for the app, asked to end its session and ended if it
+    /// An open copy of the app is closed before its files are replaced or removed: one row for the app, asked to end its session and ended if it
     /// does not, after 5 s, with no restart asked, WM_CLOSE, elevated message or question; WiX's three actions as WiX makes them; the immediate one after
     /// RemoveExistingProducts (ICE63) and before RemoveFiles and InstallFiles, every time. Each way it could be wrong is a problem.
     /// </summary>
@@ -1004,7 +1004,7 @@ public sealed class PjReleaseInspectorTests : IDisposable
     }
 
     /// <summary>
-    /// The setup window runs on the .NET Framework 4.8 Windows has (#130): the real 4.8 build with its files and Burn's has no problem, and each way it could be
+    /// The setup window runs on the .NET Framework 4.8 Windows has: the real 4.8 build with its files and Burn's has no problem, and each way it could be
     /// wrong is one: a file missing, a file it does not run with (a copy of .NET), a .config that names a sku (any version, 4.8's included: .NET's own message
     /// would wait for an answer, even in a quiet run) or does not name .NET Framework 4, a build for .NET 11, a manifest that does not name Windows 10.
     /// </summary>

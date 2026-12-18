@@ -15,7 +15,7 @@ namespace PuddleJumper.Core;
 /// <summary>The Application event log sources in the real registry. Needs an elevated process to change anything.</summary>
 public sealed partial class RegistryEventSources : IEventSources
 {
-    /// <summary>The value that marks a source as a Snowflake setup's, beside the ones Windows uses (Windows' own eventcreate.exe makes sources that look alike otherwise).</summary>
+    /// <summary>The registry value that marks an event source as Snowflake's, since eventcreate.exe makes sources that look alike.</summary>
     public const string MarkName = "SgcKind", MarkValue = "snowflake";
 
     private const string KeyBase = @"SYSTEM\CurrentControlSet\Services\EventLog\Application\";
@@ -73,18 +73,17 @@ public sealed partial class RegistryEventSources : IEventSources
 }
 
 /// <summary>
-/// The proxy's folder on the real disk, every step through handles that never follow a link (docs/decisions.md): made with its
-/// permissions set at creation, and checked admin-only straight after. Needs an elevated process.
+/// The proxy's folder on the real disk. Every step uses handles that never follow links. The folder is created with its
+/// permissions set, then checked as admin-only. Needs an elevated process.
 /// </summary>
-/// <param name="delay">Waits between tries to delete a folder (replaceable in tests).</param>
+/// <param name="delay">Waits between tries to delete a folder; tests replace it.</param>
 public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyFiles
 {
     private const int DeleteTries = 10;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
     private readonly Action<string>? _parentDecided;
 
-    /// <summary>For tests: <paramref name="parentDecided"/> runs in <see cref="Create"/> after the folder above was looked at (and made if it was
-    /// not there) and before it is opened to build in, so a test can change that folder in between as another account could.</summary>
+    /// <summary>For tests: <paramref name="parentDecided"/> runs in <see cref="Create"/> after the parent folder is checked (or made) and before it is opened, so a test can change it as another account could.</summary>
     internal ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay, Action<string> parentDecided) : this(delay) => _parentDecided = parentDecided;
 
     /// <inheritdoc />
@@ -125,8 +124,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// True for a folder that is not a link and has nothing in it, or nothing but an empty folder named <paramref name="only"/>: one any account could have made first in a folder that lets every account add
-    /// folders, to keep the proxy's own from ever being made. Only such a folder is replaced; a folder with anything in it is never touched.
+    /// True for a non-link folder that is empty, or holds only an empty folder named <paramref name="only"/>. Another account could make such a folder first
+    /// to block the proxy's own. Only these are replaced; a folder with anything else in it is left alone.
     /// </summary>
     private static bool IsEmptyFolderOfAnother(string folder, string? only = null)
     {
@@ -148,9 +147,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// Takes away an empty folder another account made where the proxy's goes, so the proxy's own can be made. The folder is deleted through the
-    /// handle of the folder above, which Windows refuses if anything has been put inside it since it was looked at, and the new one is made with
-    /// permissions set at creation, which Windows refuses if one has appeared since. True when it was taken away.
+    /// Removes an empty folder another account made where the proxy's folder goes, so the proxy's own can be made. Returns true if it was removed.
+    /// The delete goes through the parent folder's handle, which Windows refuses if anything was put inside since the check.
+    /// The new folder gets its permissions at creation, which Windows refuses if a folder has appeared there since.
     /// </summary>
     private static bool ReplaceEmptyFolderOfAnother(string folder, string? only = null)
     {
@@ -196,8 +195,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         }
     }
 
-    // The marker is left out on purpose: a removal asks this only when ReadMarker found no marker it could trust, so a marker file that is there
-    // but could not be read (too big, or one others could write) makes the folder not only ours, and it is left alone.
+    // The marker is left out on purpose. This is asked only when no trusted marker was found, so a marker that is
+    // there but unreadable (too big, or writable by others) means the folder is not ours, and it is left alone.
     private static readonly string[] OurFileNames = [SnowflakeLayout.ExeName, SnowflakeLayout.NewExeName, SnowflakeLayout.OldExeName, SnowflakeLayout.ConfName, GeoIpLists.V4Name, GeoIpLists.V6Name, SnowflakeLayout.ConfName + WriteThenRename.Suffix, GeoIpLists.V4Name + WriteThenRename.Suffix, GeoIpLists.V6Name + WriteThenRename.Suffix];
 
     /// <inheritdoc />
@@ -233,8 +232,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
         try
         {
             using SafeNode parentNode = SafeFs.OpenRoot(parent, directory: true);
-            // Checked again on the very handle the folder is made through, so whatever happened at that path since the look above, the folder
-            // built in is owned by administrators and no one else can delete or rename what is in it or change its permissions.
+            // Checked again on the handle the folder is created through, so whatever changed at the path since the earlier look,
+            // the new folder is owned by administrators and no one else can delete, rename or change permissions of its contents.
             if (AdminOnly.CheckDescriptor(parent, SafeFs.GetSecurity(parentNode), parent: true) is { } parentNow) { throw new UnsafePathException($"Refusing {parent}: {parentNow}"); }
             // An empty folder another account made under the proxy's own name is taken away; one that stays makes the creating fail.
             if (Exists(full) && AdminOnly.Check(full) is not null) { _ = ReplaceEmptyFolderOfAnother(full); }
@@ -258,8 +257,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             made = null;
             if (ours)
             {
-                // A removal that fails here must not hide why the setup failed or keep the folder above from being cleaned up. What it leaves
-                // holds the marker (written first), so the app's Remove takes it away.
+                // A failed removal must not hide why setup failed or stop the parent folder cleanup.
+                // What it leaves holds the marker (written first), so the app's Remove can delete it.
                 try { RemoveNow(full); }
                 catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
             }
@@ -304,8 +303,8 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 
     /// <summary>
-    /// A file's permissions with those it takes from its folder replaced by <paramref name="fileDacl"/> (owner and group as they were), or null for a file
-    /// with permissions of its own, which keeps them.
+    /// Replaces the permissions a file inherits from its folder with <paramref name="fileDacl"/>, keeping owner and group.
+    /// Returns null for a file with permissions of its own, which keeps them.
     /// </summary>
     internal static byte[]? WithFolderRights(byte[] current, string fileDacl)
     {
@@ -329,7 +328,7 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
             using SafeNode folder = SafeFs.OpenRoot(root, directory: true);
             using SafeNode marker = SafeFs.OpenChild(folder, SnowflakeLayout.MarkerName, directory: false, SafeAccess.Read);
             if (AdminOnly.CheckDescriptor("the marker", SafeFs.GetSecurity(marker)) is not null) { return null; }   // a marker someone else could write never decides what is removed
-            return Encoding.ASCII.GetString(SafeFs.ReadAll(marker, SnowflakeLayout.MostMarkerBytes));
+            return Encoding.ASCII.GetString(SafeFs.ReadAll(marker, SnowflakeLayout.MaxMarkerBytes));
         }
         catch (Exception e) when (e is IOException or UnsafePathException)
         {
@@ -396,9 +395,9 @@ public sealed class ProxyFolder(Func<TimeSpan, CancellationToken, Task>? delay =
     }
 }
 
-/// <summary>The real PC's ports, and a wait for the proxy's own status page.</summary>
-/// <param name="sc">The service manager, to see the service run.</param>
-/// <param name="delay">Waits a second between looks (replaceable in tests).</param>
+/// <summary>Reads the real PC's ports and waits for the proxy's status page.</summary>
+/// <param name="sc">The service manager, used to see the service run.</param>
+/// <param name="delay">Waits a second between checks; tests replace it.</param>
 public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpan, CancellationToken, Task>? delay = null) : IProxyRuntime
 {
     private readonly Func<TimeSpan, CancellationToken, Task> _delay = delay ?? Task.Delay;
@@ -482,28 +481,28 @@ public sealed partial class WindowsProxyRuntime(IServiceManager sc, Func<TimeSpa
     private static partial Regex RangeLine();
 }
 
-/// <summary>The proxy's program, read once from where it was installed, only when it and every folder above it can be changed by administrators alone.</summary>
+/// <summary>Reads the proxy's program once from its install location, only if administrators alone can change it and every folder above it.</summary>
 /// <param name="path">The full path of the installed program.</param>
 public sealed class InstalledExeSource(string path) : ISnowflakeExeSource
 {
-    private const int MostBytes = 64 * 1024 * 1024;
+    private const int MaxBytes = 64 * 1024 * 1024;
 
     /// <inheritdoc />
     public byte[] Read()
     {
         if (AdminOnly.CheckChain(path) is { } reason) { throw new UnsafePathException($"Refusing to use {path} as administrator: {reason}."); }
         using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
-        return SafeFs.ReadAll(file, MostBytes);
+        return SafeFs.ReadAll(file, MaxBytes);
     }
 }
 
 /// <summary>
-/// The tor services and Snowflake proxies on the real PC, from the registry (which only administrators can change) and from files
-/// opened by handle without following links. A torrc that cannot be read in full is reported as unreadable, never guessed at.
+/// Finds tor services and Snowflake proxies on the real PC, using the registry (which only administrators can change)
+/// and files opened by handle without following links. A torrc that cannot be read in full is reported as unreadable, not guessed at.
 /// </summary>
 public sealed class WindowsPcInventory : IPcInventory
 {
-    private const int MostTextBytes = 1024 * 1024;
+    private const int MaxTextBytes = 1024 * 1024;
     private const string ServicesKey = @"SYSTEM\CurrentControlSet\Services";
 
     /// <inheritdoc />
@@ -540,10 +539,9 @@ public sealed class WindowsPcInventory : IPcInventory
     }
 
     /// <summary>
-    /// The command line of every service that has one. A services key, list or value that cannot be read (refused, or a read that failed) fails the whole look
-    /// with <see cref="UnauthorizedAccessException"/>, never passes over that service: the look exists to find a Tor bridge or another Snowflake proxy, and a key
-    /// that is not read could hide either. Every caller already treats an unauthorized read as "could not look" (the app's Tor question, the country-list
-    /// check, the next source of lists); in the helper's setup it stops the setup before anything is changed.
+    /// The command line of every service that has one. If a services key, list or value cannot be read, the whole look fails with
+    /// <see cref="UnauthorizedAccessException"/> instead of skipping that service, because an unread key could hide a Tor bridge or another Snowflake proxy.
+    /// Every caller treats that exception as "could not look"; in the helper's setup it stops the setup before anything is changed.
     /// </summary>
     private static List<(string Name, string Image)> ImagePaths()
     {
@@ -561,9 +559,8 @@ public sealed class WindowsPcInventory : IPcInventory
         finally { root?.Dispose(); }
     }
 
-    /// <summary>The services' command lines from <paramref name="names"/> and <paramref name="imagePathOf"/> (null for a service that is gone or has none); a read that is refused or fails is an <see cref="UnauthorizedAccessException"/> for the whole look.</summary>
-    /// <param name="names">The services' names.</param>
-    /// <param name="imagePathOf">A service's ImagePath value as the registry gives it.</param>
+    /// <summary>Gets the command lines of the services in <paramref name="names"/> via <paramref name="imagePathOf"/> (null for a service that is gone or has none).
+    /// A read that is refused or fails throws <see cref="UnauthorizedAccessException"/> for the whole look.</summary>
     internal static List<(string Name, string Image)> ImagePaths(Func<IReadOnlyList<string>> names, Func<string, object?> imagePathOf)
     {
         try
@@ -587,14 +584,14 @@ public sealed class WindowsPcInventory : IPcInventory
         }
     }
 
-    /// <summary>A text file's content through its handle, or null when it cannot be read in full: not a full local path, a link, too big, or not plain text (a UTF-16 file reads as unreadable, never as empty).</summary>
+    /// <summary>Reads a text file through its handle. Returns null if it cannot be read in full: not a full local path, a link, too big, or not plain text (UTF-16 counts as unreadable, not empty).</summary>
     internal static string? ReadText(string path)
     {
         try
         {
             if (!Path.IsPathFullyQualified(path)) { return null; }
             using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
-            return Decode(SafeFs.ReadAll(file, MostTextBytes));
+            return Decode(SafeFs.ReadAll(file, MaxTextBytes));
         }
         catch (Exception e) when (e is IOException or UnsafePathException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {

@@ -145,14 +145,14 @@ public sealed class PublishFixture : IDisposable
 
 /// <summary>
 /// Puddle Jumper's install layout, as <c>dotnet publish -c Release -p:ReleasePublish=true</c> makes it (docs\packaging-puddle-jumper.md,
-/// issues sgc-labs/sgc-shared#6 and sgc-labs/Chappaai#179): the app and its elevated helper sharing one copy of .NET in the install folder (#130), the one proxy
+/// sgc-labs/sgc-shared#6): the app and its elevated helper sharing one copy of .NET in the install folder, the one proxy
 /// program the code pins, and every licence. These
 /// tests run the real publish on the real projects, so a change to a project that breaks the layout fails here and not in the installer.
 /// </summary>
 [Trait("Tier", "Slow")]   // real publishes, about 50 seconds: the full run and the push run it; tests\check.ps1 -Quick leaves it out (docs\review-checklist.md)
 public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassFixture<PublishFixture>
 {
-    private const string App = "PuddleJumper.App.exe", Helper = "PuddleJumper.Elevated.exe", HelperProgram = "PuddleJumper.Elevated.Helper.exe";   // Helper is the launcher in front of HelperProgram (sgc-labs/Chappaai#183)
+    private const string App = "PuddleJumper.App.exe", Helper = "PuddleJumper.Elevated.exe", HelperProgram = "PuddleJumper.Elevated.Helper.exe";   // Helper is the launcher in front of HelperProgram
 
     // ---- what is in the folder ----
 
@@ -192,7 +192,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     [Fact]
     public void EachFileIsInADepsListOrIsAProgramOrLicenceOfOurs()
     {
-        // one shared copy of .NET (#130): the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file
+        // one shared copy of .NET: the runtime, WPF and the libraries are loose files beside the programs. Nothing else may be: a file
         // no dependency list names is never loaded by .NET, so it would only be code or data no one asked for in a folder an administrator's program runs from.
         // The packer refuses a folder that is not so (PackPlan.RuntimeLayoutProblems): a real publish passes that one check
         string layout = fixture.Shipped;
@@ -239,7 +239,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     }
 
     /// <summary>
-    /// What the helper can reach binds from the folder as its runtime binds it (#130): every library, from the helper's own code down, is in the folder at the
+    /// What the helper can reach binds from the folder as its runtime binds it: every library, from the helper's own code down, is in the folder at the
     /// version asked for or later, and loads there. Then System.Management, the helper's way into Windows' management data and the one library that reaches into
     /// System.CodeDom, runs from the folder: its CodeDom types resolve, and a query of Windows gives one answer.
     /// </summary>
@@ -329,7 +329,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotNull(AdminOnly.CheckChain(Path.Combine(fixture.Shipped, Helper)));
     }
 
-    // ---- the helper carries its own .NET (sgc-labs/Chappaai#179) ----
+    // ---- the helper carries its own .NET ----
 
     [Fact]
     public async Task HelperRunsWithNoDotNetOnPathAndAFakeRootAndHook()
@@ -372,7 +372,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     {
         string layout = fixture.Shipped;
         // self-contained: the runtime settings name the .NET that is included, and no framework to look for elsewhere (DOTNET_ROOT, the PATH, Program Files\dotnet);
-        // and neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57): the switch now lives in this file, which only administrators can change.
+        // and neither program reads DOTNET_STARTUP_HOOKS: the switch now lives in this file, which only administrators can change.
         // The packer refuses runtime settings that are not so (PackPlan.RuntimeSettingsProblems): the real publish's pass that one check
         IReadOnlyList<string> problems = PjPack.PackPlan.RuntimeSettingsProblems(Path.Combine(layout, settings));
         Assert.True(problems.Count == 0, string.Join("\n", problems));
@@ -411,14 +411,14 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
             "RuntimeIdentifier", "SelfContained", "PublishSingleFile", "SgcSharedRuntimeLayout", "IncludeNativeLibrariesForSelfExtract", "PublishTrimmed", "PublishReadyToRun", "DebugType", "StartupHookSupport", "AppHostDotNetSearch");
         Assert.Equal("win-x64", p["RuntimeIdentifier"]);
         Assert.Equal("true", p["SelfContained"]);
-        Assert.Equal("true", p["SgcSharedRuntimeLayout"]);   // the app and the helper share one copy of .NET (#130)
+        Assert.Equal("true", p["SgcSharedRuntimeLayout"]);   // the app and the helper share one copy of .NET
         Assert.Equal("false", p["PublishSingleFile"]);
         Assert.Equal("false", p["IncludeNativeLibrariesForSelfExtract"]);   // nothing is ever unpacked into a folder the environment can name
         Assert.Equal("false", p["PublishTrimmed"]);
         Assert.Equal("false", p["PublishReadyToRun"]);
         Assert.Equal("none", p["DebugType"], ignoreCase: true);
         Assert.Equal("AppLocal", p["AppHostDotNetSearch"]);
-        Assert.Equal("false", p["StartupHookSupport"]);   // neither program reads DOTNET_STARTUP_HOOKS (sgc-labs/PuddleJumper#57)
+        Assert.Equal("false", p["StartupHookSupport"]);   // neither program reads DOTNET_STARTUP_HOOKS
     }
 
     [Theory]
@@ -433,7 +433,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.NotEqual("none", p["DebugType"].ToLowerInvariant());
     }
 
-    // ---- what Windows shows for the helper: its file properties (sgc-labs/sgc-shared#5) ----
+    // ---- what Windows shows for the helper: its file properties ----
 
     [Theory]
     [InlineData("src/PuddleJumper.Elevated/PuddleJumper.Elevated.csproj", "src/PuddleJumper.App/PuddleJumper.App.csproj", "Puddle Jumper")]
@@ -442,7 +442,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Dictionary<string, string> h = Dotnet.Evaluate(helper, releasePublish: false, "Product", "AssemblyTitle", "Description", "Company", "Version", "Copyright");
         Dictionary<string, string> a = Dotnet.Evaluate(app, releasePublish: false, "Product", "Company", "Version", "Copyright");
         Assert.Equal(product, h["Product"]);
-        Assert.Equal(a["Product"], h["Product"]);                      // identical within a build (sgc-labs/Chappaai#98)
+        Assert.Equal(a["Product"], h["Product"]);                      // identical within a build
         Assert.Equal(product + " setup helper", h["AssemblyTitle"]);   // the approval prompt's program name
         Assert.Contains(product, h["Description"], StringComparison.Ordinal);
         Assert.Equal("SGC Labs", h["Company"]);
@@ -547,7 +547,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
         Assert.Equal(Path.GetFullPath(Repo.LibraryFile("src/Sgc.Launcher/SHA256SUMS")), Path.GetFullPath(p["SgcLauncherSums"]), ignoreCase: true);
     }
 
-    // ---- the launcher in front of the helper (sgc-labs/Chappaai#183) ----
+    // ---- the launcher in front of the helper ----
 
     [Theory]
     [InlineData("--depsfile", "other.deps.json")]
@@ -556,7 +556,7 @@ public sealed partial class PublishLayoutTests(PublishFixture fixture) : IClassF
     public void LauncherRefusesDotNetHostOptions(string option, string file)
     {
         if (!fixture.Inputs.RealLauncher) { return; }   // the stand-in launcher is not the one under test
-        // the .NET host takes these from the front of the helper's command line, before any of the helper's code runs (#130): from a folder the
+        // the .NET host takes these from the front of the helper's command line, before any of the helper's code runs: from a folder the
         // person can write, .NET and its settings would come from there; the launcher passes the helper only a line that starts with its own first word
         string rogue = Path.Combine(fixture.Scratch, "rogue-" + option.TrimStart('-'));
         Directory.CreateDirectory(rogue);

@@ -239,7 +239,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
         using IDisposable size = TextScale.Force(percent);
         // a screen far bigger than the window, so the minimum is the window's own and not the screen's
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
-        // every card the window can show: its three lines and two labels differ in length (#97)
+        // every card the window can show: its three lines and two labels differ in length
         SharingProgramState[] cards = updateCard ? [SharingProgramState.UpdateReady, SharingProgramState.NeedsRepair, SharingProgramState.Different] : [SharingProgramState.UpToDate];
         foreach (SharingProgramState card in cards)
         {
@@ -287,7 +287,7 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     public void SmallestWindowDrawnAt225And100InThreeThemes() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();
-        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for (#121)
+        string folder = Design.Scenes.OutFolder ?? Path.Combine(AppContext.BaseDirectory, "pictures");   // with the audit's pictures when they are asked for
         using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
         (string Name, int Percent, BrandMode Mode)[] scenes =
         [

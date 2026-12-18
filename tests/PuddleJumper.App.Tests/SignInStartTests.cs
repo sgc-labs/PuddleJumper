@@ -6,7 +6,7 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// Setting sharing up turns "Open Puddle Jumper when I sign in" on (#158), so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
+// Setting sharing up turns "Open Puddle Jumper when I sign in" on, so the app is in the tray after a restart. A copy that does not offer the choice, a person for whom it is
 // already on, and Windows refusing the write all leave it as it was.
 public sealed class SignInStartTests
 {

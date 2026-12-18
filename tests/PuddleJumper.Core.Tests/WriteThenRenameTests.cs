@@ -5,7 +5,7 @@ using System.Text;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The helper's rewrites of the settings file and the two country lists (sgc-labs/PuddleJumper#7): the new content goes to a file beside the old
+/// The helper's rewrites of the settings file and the two country lists: the new content goes to a file beside the old
 /// one and takes its place in one step, so signing out, a restart or a power cut at any moment leaves the old file or the new one, whole.
 /// A cut is stood in for by looking at the folder after each step: nothing runs between one step and the next in a cut process, so that is exactly what it leaves.
 /// </summary>

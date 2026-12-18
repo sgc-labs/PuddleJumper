@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the tray icon says and offers (issue #35).</summary>
+/// <summary>What the tray icon says and offers.</summary>
 public sealed class TrayModelTests
 {
     private static readonly SnowflakeSummary Running = new(SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.");
@@ -19,7 +19,7 @@ public sealed class TrayModelTests
     [InlineData(ControlAction.Start, "Start sharing", TrayCommand.Start)]
     [InlineData(ControlAction.Pause, "Pause sharing", TrayCommand.Pause)]
     [InlineData(ControlAction.Continue, "Continue sharing", TrayCommand.Continue)]
-    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again (sgc-labs/Chappaai#236)
+    [InlineData(ControlAction.SwitchOn, "Switch sharing on", TrayCommand.SwitchOn)]   // sharing was switched off in its settings: the tray can switch it on again
     public void TheMenuOffersOnlyWhatWorksNow(ControlAction action, string text, TrayCommand command)
     {
         TrayModel m = TrayModel.Of(Running, action);
@@ -42,7 +42,7 @@ public sealed class TrayModelTests
         TrayModel notSetUp = TrayModel.Of(SnowflakeSummary.NotSetUp, ControlAction.SetUp);
         Assert.DoesNotContain(notSetUp.Menu, i => i.Command == TrayCommand.Settings);   // the same as the window's Settings button
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], notSetUp.Menu.Select(i => i.Command).ToArray());
-        TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's (sgc-labs/PuddleJumper#201)
+        TrayModel standard = TrayModel.Of(SnowflakeSummary.NeedsAdministrator, ControlAction.None);   // a standard account's
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], standard.Menu.Select(i => i.Command).ToArray());
         TrayModel another = TrayModel.Of(SnowflakeSummary.SetUpByAnother, ControlAction.None);   // sharing another account set up
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], another.Menu.Select(i => i.Command).ToArray());
@@ -56,7 +56,7 @@ public sealed class TrayModelTests
     [Fact]
     public void WhileCheckingTheMenuIsOpenAboutExitAndNoBadge()
     {
-        // the window has no Settings button yet either: nothing is known about whether anything is set up (#21)
+        // the window has no Settings button yet either: nothing is known about whether anything is set up
         TrayModel m = TrayModel.Of(SnowflakeSummary.Looking, ControlAction.None);
         Assert.Equal([TrayCommand.Open, TrayCommand.About, TrayCommand.Exit], m.Menu.Select(i => i.Command).ToArray());
         Assert.Equal("Puddle Jumper - Checking", m.Tooltip);
@@ -80,7 +80,7 @@ public sealed class TrayModelTests
     {
         SnowflakeSummary long1 = new(SummaryLevel.Problem, new string('x', 300), string.Empty);
         string tip = TrayModel.Of(long1, ControlAction.None).Tooltip;
-        Assert.Equal(TrayModel.MostTooltipCharacters, tip.Length);
+        Assert.Equal(TrayModel.MaxTooltipCharacters, tip.Length);
         Assert.EndsWith("…", tip, StringComparison.Ordinal);
         Assert.StartsWith("Puddle Jumper - xxx", tip, StringComparison.Ordinal);
     }
@@ -91,9 +91,9 @@ public sealed class TrayModelTests
         foreach (ProxyState state in Enum.GetValues<ProxyState>())
         {
             SnowflakeSummary s = SnowflakeSummary.Of(new SnowflakeReading { State = state, ClientsNow = 1, BrokerOk = false });
-            Assert.True(TrayModel.Of(s, ControlAction.None).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+            Assert.True(TrayModel.Of(s, ControlAction.None).Tooltip.Length <= TrayModel.MaxTooltipCharacters);
         }
-        Assert.True(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Tooltip.Length <= TrayModel.MostTooltipCharacters);
+        Assert.True(TrayModel.Of(SnowflakeSummary.Of(null), ControlAction.Start).Tooltip.Length <= TrayModel.MaxTooltipCharacters);
     }
 
     /// <summary>Every state the tray can name: each reading's state, no reading, and each of the summaries the app sets itself.</summary>
@@ -121,7 +121,7 @@ public sealed class TrayModelTests
     [Fact]
     public void EveryStateIsNamedAfterTheAppWithNoStop()
     {
-        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest (sgc-labs/Chappaai#312). This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
+        // the tooltip is the icon's name for a screen reader: "Checking" was the one that ended differently from the rest. This holds for the real headlines, which are short: a sentence cut at 127 characters ends in an ellipsis on purpose (ALongSentenceIsCut...)
         SnowflakeSummary[] all = [.. EveryState()];
         Assert.True(all.Length >= 15, "the states were not all collected");
         foreach (SnowflakeSummary s in all)

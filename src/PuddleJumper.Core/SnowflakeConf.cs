@@ -5,24 +5,19 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>The settings of a Snowflake proxy, as its snowflake.conf holds them (the same keys and ranges the Go host parses).</summary>
-/// <param name="Capacity">People at once, 0 (no limit) to 200.</param>
-/// <param name="MetricsPort">The port of the status page on 127.0.0.1, 1024 to 65535.</param>
-/// <param name="CapGB">The data cap for a period in GB (1 GB is 1,000,000 KB), 0 for none, up to 999999.</param>
-/// <param name="CapDay">The day of the month a period starts, 1 to 28.</param>
-/// <param name="PauseOnBattery">Pause while the PC runs on battery.</param>
-/// <param name="Enabled">Switched on; false makes the host report "off".</param>
-/// <param name="GeoIP">The IPv4 country file is beside the conf (named geoip).</param>
-/// <param name="GeoIPv6">The IPv6 country file is beside the conf (named geoip6).</param>
-/// <param name="TestRun">A test proxy: its broker, relay, STUN and NAT probe are a closed port on 127.0.0.1, so nothing leaves the PC.</param>
-/// <param name="KeepLogs">The proxy writes its log and its crash log (data\snowflake.log, data\crash.log); false sends both nowhere. Its totals (data\state.json) are kept either way. On when the conf does not say.</param>
-/// <param name="CapSpread">Also stop for the rest of the day once the day has used a thirtieth of the cap (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days; only with a cap (issue sgc-labs/Chappaai#204). Written only when on.</param>
-/// <param name="PauseOnMetered">Pause while Windows says this PC's connection is metered (issue #23): off when the conf does not say, so a proxy set up before the setting keeps doing what it did; written only when on. A new proxy is set up with it on (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>).</param>
+/// <summary>
+/// The settings of a Snowflake proxy, as snowflake.conf holds them (same keys and ranges the Go host parses).
+/// Capacity is 0 (no limit) to 200. MetricsPort is the status page port on 127.0.0.1, 1024 to 65535. CapGB is 0 (none) to 999999, with 1 GB = 1,000,000 KB. CapDay, the day a period starts, is 1 to 28.
+/// Enabled false makes the host report "off". GeoIP and GeoIPv6 mean the country files geoip and geoip6 sit beside the conf. TestRun points broker, relay, STUN and NAT probe at a closed port on 127.0.0.1, so nothing leaves the PC.
+/// KeepLogs (on when the conf does not say) controls data\snowflake.log and data\crash.log. The totals in data\state.json are kept either way.
+/// CapSpread also stops for the day once a thirtieth of the cap is used (<see cref="DailyShareKB"/>), so the month's data is not all used in the first days. Only with a cap.
+/// PauseOnMetered is off when the conf does not say, so older proxies behave as before. New proxies get it on (<see cref="SnowflakeSetup.PauseOnMeteredUnlessSaid"/>). CapSpread and PauseOnMetered are written only when on.
+/// </summary>
 public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB, int CapDay, bool PauseOnBattery, bool Enabled, bool GeoIP = false, bool GeoIPv6 = false, bool TestRun = false, bool KeepLogs = true, bool CapSpread = false, bool PauseOnMetered = false)
 {
     /// <summary>
-    /// A day's share of a monthly cap of <paramref name="capGB"/> GB (1 GB is 1,000,000 KB) when it is spread across the month: a thirtieth of it,
-    /// rounded down, in KB (the same function as the proxy's DailyShareKB in snowflake\host\state.go). 0 for no cap.
+    /// A day's share of a monthly cap of <paramref name="capGB"/> GB spread over the month: a thirtieth, rounded down, in KB.
+    /// 1 GB is 1,000,000 KB here (decimal). Matches DailyShareKB in snowflake\host\state.go. 0 for no cap.
     /// </summary>
     public static long DailyShareKB(int capGB) => capGB <= 0 ? 0 : capGB * 1_000_000L / 30;
 
@@ -31,14 +26,14 @@ public sealed record SnowflakeSettings(int Capacity, int MetricsPort, int CapGB,
 }
 
 /// <summary>
-/// Writes and reads snowflake.conf as strictly as the host does (port of New-SnowflakeConf and ConvertFrom-SnowflakeConf from
-/// tools\ChappaaiSnowflake.ps1): ASCII, at most 4 KB, one Key=Value per line, known keys only and each once, numbers in range with no
-/// sign or leading zero, and the test endpoints only for a test proxy. Nothing else can reach the file.
+/// Writes and reads snowflake.conf as strictly as the host does (see New-SnowflakeConf and ConvertFrom-SnowflakeConf in tools\ChappaaiSnowflake.ps1).
+/// Rules: ASCII, at most 4 KB, one Key=Value per line, known keys once each, numbers in range with no sign or leading zero, test endpoints only for a test proxy.
+/// The strictness means nothing else can reach the file.
 /// </summary>
 public static partial class SnowflakeConf
 {
     /// <summary>The most bytes a conf may have.</summary>
-    public const int MostBytes = 4096;
+    public const int MaxBytes = 4096;
 
     private static readonly (string Key, int Low, int High)[] Ranges =
     [
@@ -82,7 +77,7 @@ public static partial class SnowflakeConf
     {
         settings = null;
         why = string.Empty;
-        if (text is null || text.Length > MostBytes) { why = "empty or over 4 KB"; return false; }
+        if (text is null || text.Length > MaxBytes) { why = "empty or over 4 KB"; return false; }
         if (text.Any(c => (c < 0x20 && c is not ('\r' or '\n')) || c > 0x7E)) { why = "has characters other than plain ASCII"; return false; }
         Dictionary<string, string> seen = new(StringComparer.Ordinal);
         foreach (string line in text.Split('\n').Select(l => l.TrimEnd('\r')))

@@ -8,7 +8,7 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>How the sharing program's log stands for the record (issue #105).</summary>
+/// <summary>Whether the sharing program keeps a log, and whether it could be read.</summary>
 public enum SharingLogState
 {
     /// <summary>Logs are kept and the log was read.</summary>
@@ -48,7 +48,6 @@ public enum HostEvent
     /// <summary>"host: resumed".</summary>
     Resumed,
 
-    /// <summary>"host: on battery: paused".</summary>
     PausedOnBattery,
 
     /// <summary>"host: metered connection: paused".</summary>
@@ -85,15 +84,15 @@ public enum HostEvent
     SettingsRefused,
 }
 
-/// <summary>What the sharing program's log says, counted from its fixed lines alone (issue #105). No text from the log is kept.</summary>
+/// <summary>Counts taken from the sharing program's fixed log lines. No log text is kept.</summary>
 public sealed record SharingLog
 {
     /// <summary>The time of the oldest line read, or null when no line had a time.</summary>
     public DateTime? From { get; init; }
 
     /// <summary>
-    /// When the program last started by its log, or null when that is before the oldest line kept. With <see cref="LogsOffSince"/> it may have started
-    /// again later: a program started while logs are off writes no first line.
+    /// When the program last started according to its log, or null if that is before the oldest line kept.
+    /// It may have started again later: with <see cref="LogsOffSince"/>, a start while logs are off writes no first line.
     /// </summary>
     public DateTime? LastStart { get; init; }
 
@@ -125,7 +124,7 @@ public sealed record SharingLog
     public (HostEvent Event, DateTime At)? Last { get; init; }
 }
 
-/// <summary>Everything the record says about the sharing program (issue #105). Every field is a number, a time or a value from a closed list.</summary>
+/// <summary>Everything the record says about the sharing program. Fields are numbers, times or values from a closed list.</summary>
 public sealed record SharingFacts
 {
     /// <summary>Whether Windows answered about the service.</summary>
@@ -137,7 +136,7 @@ public sealed record SharingFacts
     /// <summary>The service's start type, or null when Windows did not say it.</summary>
     public ServiceConfig? Config { get; init; }
 
-    /// <summary>What Windows Firewall says of itself for the home network rule (issue #108), or null when it could not be asked.</summary>
+    /// <summary>What Windows Firewall says about the home network rule, or null if it could not be asked.</summary>
     public FirewallState? Firewall { get; init; }
 
     /// <summary>The status page's reading, or null when it did not answer.</summary>
@@ -157,17 +156,17 @@ public sealed record SharingFacts
 }
 
 /// <summary>
-/// The part of the record for troubleshooting about the sharing program itself (issue #105): what Windows says of its service, whether Windows Firewall
-/// lets the home network rule work (issue #108, from Windows' own answers alone), what its status page says, and what its own log and crash log show, when
-/// logs are kept. All of it is read as the person, with no administrator rights. It is written from closed
-/// lists alone: the service's state and start type are Windows' numbers, the status page's state is one of <see cref="ProxyState"/>, and the log is read
-/// only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted; no text from any of them is copied. The crash log cannot be
-/// opened without administrator rights and is not: only whether one with something in it is listed in the folder, and when it last changed.
+/// The troubleshooting part of the record about the sharing program: what Windows says of its service, whether Windows Firewall
+/// lets the home network rule work, its status page, and its own logs when kept. All of it is read without administrator rights.
+/// It is written from closed lists only: the service's state and start type are Windows' numbers, the status page's state is a
+/// <see cref="ProxyState"/>, and the log is read only for whole fixed lines of the program's own (<see cref="HostEvent"/>), which are counted.
+/// No text from any of them is copied. The crash log needs administrator rights to open, so it is not opened; the record notes only
+/// whether a non-empty one is listed in the folder and when it last changed.
 /// </summary>
 public static partial class SharingRecord
 {
     /// <summary>The most of one log file read: the program caps each at 1 MB.</summary>
-    internal const int MostLogBytes = 2 << 20;
+    internal const int MaxLogBytes = 2 << 20;
 
     private const string DateFormat = "d MMM yyyy HH:mm";
 
@@ -176,13 +175,7 @@ public static partial class SharingRecord
 
     private static SnowflakeReading? ReadPage() => SnowflakeProxy.ReadAsync().GetAwaiter().GetResult();
 
-    /// <summary>Reads the facts. Nothing that goes wrong is thrown: what could not be read is said so.</summary>
-    /// <param name="windows">Windows' service functions.</param>
-    /// <param name="service">The service's name.</param>
-    /// <param name="root">The sharing program's folder (its log is in <c>data</c>).</param>
-    /// <param name="confPath">Its settings file, for whether logs are kept.</param>
-    /// <param name="page">Reads its status page; null when it does not answer.</param>
-    /// <param name="firewall">Reads Windows Firewall's state; null when it could not be asked.</param>
+    /// <summary>Reads the facts. Errors are not thrown; anything unreadable is recorded as such.</summary>
     internal static SharingFacts Gather(IServiceQuery windows, string service, string root, string confPath, Func<SnowflakeReading?> page, Func<FirewallState?> firewall)
     {
         ArgumentNullException.ThrowIfNull(windows);
@@ -255,7 +248,7 @@ public static partial class SharingRecord
         try
         {
             using SafeNode file = SafeFs.OpenChild(data, name, directory: false, SafeAccess.Read);
-            return SafeFs.ReadAll(file, MostLogBytes);
+            return SafeFs.ReadAll(file, MaxLogBytes);
         }
         catch (Exception e) when (SafeFs.IsNotThere(e))
         {
@@ -264,8 +257,8 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// The crash records with something in them, and when the newest last changed, from the folder's list alone: only administrators, SYSTEM and the service
-    /// may open them, and the program writes nothing but crash output to them, so one with something in it is a crash. Null when the folder could not be listed.
+    /// Counts non-empty crash records and finds when the newest changed, from the folder listing only.
+    /// Only administrators, SYSTEM and the service can open them, and the program writes only crash output there. Null if the folder cannot be listed.
     /// </summary>
     private static (int?, DateTime?) ListCrashRecords(string root)
     {
@@ -435,8 +428,8 @@ public static partial class SharingRecord
     }
 
     /// <summary>
-    /// Whether the home network rule can work (issue #108): it does nothing while Windows Firewall is off, or while a group policy stops it using rules made
-    /// on this PC. Windows' FirewallEnabled reads the PC's own setting, which a group policy can override (Microsoft Learn), so it is said as the setting.
+    /// Whether the home network rule can work: it does nothing while the firewall is off or a group policy blocks locally made rules.
+    /// FirewallEnabled reads the PC's own setting, which a group policy can override (Microsoft Learn), so it is reported as a setting.
     /// </summary>
     private static void FirewallLines(FirewallState? wall, Action<string> line)
     {

@@ -2,13 +2,13 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>Pause and Continue for the proxy's service (issue #36). The real service is never touched: tests use a name that does not exist.</summary>
+/// <summary>Pause and Continue for the proxy's service. The real service is never touched: tests use a name that does not exist.</summary>
 public sealed class SnowflakeServiceControlTests
 {
     private const string NoSuchService = "ChappaaiNoSuchServiceForTests";
 
     [Theory]
-    [InlineData(2, true, 60, true)]       // delayed automatic start, a minute after Windows started: Windows starts it shortly (#159)
+    [InlineData(2, true, 60, true)]       // delayed automatic start, a minute after Windows started: Windows starts it shortly
     [InlineData(2, true, 299, true)]
     [InlineData(2, true, 300, false)]     // five minutes on: it is stopped
     [InlineData(2, false, 60, false)]     // automatic without the delay would be running already
@@ -63,10 +63,10 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(1062, ControlResult.NotRunning)]
     [InlineData(1052, ControlResult.Refused)]  // the service does not take that now, and trying again will not help
     [InlineData(1061, ControlResult.Failed)]   // it cannot take a request just now
-    [InlineData(2, ControlResult.ProgramMissing)]   // StartService: the program the service runs is not there (#81)
+    [InlineData(2, ControlResult.ProgramMissing)]   // StartService: the program the service runs is not there
     [InlineData(3, ControlResult.ProgramMissing)]   // nor its folder
-    [InlineData(226, ControlResult.ProgramMissing)]   // ERROR_VIRUS_DELETED: an antivirus removed it (#82)
-    [InlineData(225, ControlResult.ProgramBlocked)]   // ERROR_VIRUS_INFECTED: an antivirus would not let it run (#82)
+    [InlineData(226, ControlResult.ProgramMissing)]   // ERROR_VIRUS_DELETED: an antivirus removed it
+    [InlineData(225, ControlResult.ProgramBlocked)]   // ERROR_VIRUS_INFECTED: an antivirus would not let it run
     [InlineData(224, ControlResult.Failed)]   // its neighbours mean nothing of the kind
     [InlineData(227, ControlResult.Failed)]
     [InlineData(1, ControlResult.Failed)]
@@ -84,7 +84,7 @@ public sealed class SnowflakeServiceControlTests
     [InlineData(ProxyState.PausedOnMetered, ControlAction.None)]   // the same: it continues by itself a minute after the connection is not metered
     [InlineData(ProxyState.PausedByCap, ControlAction.None)]
     [InlineData(ProxyState.Off, ControlAction.SwitchOn)]   // the summary says "Press Switch on": the button is there
-    [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button (#119): the record to give to whoever helps
+    [InlineData(ProxyState.Error, ControlAction.SaveRecord)]   // a problem always has a button: the record to give to whoever helps
     [InlineData(ProxyState.Unknown, ControlAction.GetUpdate)]   // "Needs an update": the download page has the newer version
     [InlineData((ProxyState)99, ControlAction.GetUpdate)]
     public void TheActionOfferedFollowsTheState(ProxyState state, ControlAction expected)
@@ -175,7 +175,7 @@ public sealed class SnowflakeServiceControlTests
     [Fact]
     public void SourceUsesServiceControlSendNotProcessOrScExe()
     {
-        // issue #120: the same service functions the status check uses, judged by Windows' error number; no child process
+        // the same service functions the status check uses, judged by Windows' error number; no child process
         string source = File.ReadAllText(Path.Combine(RepoRoot.Path, "src", "PuddleJumper.Core", "SnowflakeServiceControl.cs"));
         Assert.DoesNotContain("Process", source, StringComparison.Ordinal);
         Assert.DoesNotContain("sc.exe", source, StringComparison.OrdinalIgnoreCase);
@@ -320,7 +320,7 @@ public sealed class SnowflakeServiceControlTests
     public async Task TwoProbesAtOnceShareOneReadAndNeitherFailsEarly()
     {
         // the tray and the window ask on their own: while Windows has not answered, the second waits on the first one's read for the rest of the
-        // limit (outside audit of #58), and neither gives up before it
+        // limit, and neither gives up before it
         using Stuck query = new($"shared read {Guid.NewGuid():N}");
         System.Diagnostics.Stopwatch took = System.Diagnostics.Stopwatch.StartNew();
         Task<ControlResult> first = SnowflakeServiceControl.ProbeAsync(query, "SgcSnowflake", CancellationToken.None, TimeSpan.FromMilliseconds(400));

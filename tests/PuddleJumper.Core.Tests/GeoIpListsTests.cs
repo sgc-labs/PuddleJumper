@@ -44,7 +44,7 @@ public sealed class GeoIpListsTests
     {
         Assert.Contains("too small", GeoIpLists.Problem(GeoIpTestLists.Make(false, Made, ranges: 1000).AsSpan(0, 20_000), v6: false), StringComparison.Ordinal);
         Assert.Contains("too small", GeoIpLists.Problem([], v6: false), StringComparison.Ordinal);
-        Assert.Contains("too big", GeoIpLists.Problem(new byte[GeoIpLists.MostBytes + 1], v6: false), StringComparison.Ordinal);
+        Assert.Contains("too big", GeoIpLists.Problem(new byte[GeoIpLists.MaxBytes + 1], v6: false), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -53,7 +53,7 @@ public sealed class GeoIpListsTests
         byte[] padded = Encoding.ASCII.GetBytes("# " + new string('x', 900) + "\n");
         byte[] comments = [.. Enumerable.Range(0, 120).SelectMany(_ => padded)];
         byte[] few = [.. comments, .. Encoding.ASCII.GetBytes("16777216,16777471,AU\n")];
-        Assert.True(few.Length > GeoIpLists.LeastBytes);
+        Assert.True(few.Length > GeoIpLists.MinBytes);
         Assert.Contains("too few ranges", GeoIpLists.Problem(few, v6: false), StringComparison.Ordinal);
     }
 

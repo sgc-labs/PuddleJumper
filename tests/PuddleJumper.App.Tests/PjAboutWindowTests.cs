@@ -10,7 +10,7 @@ using PjAbout = PuddleJumper.App.AboutWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's About window (issue #33): the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
+/// <summary>Puddle Jumper's About window: the notice GPL-3.0 asks for, the licence, source and notices, and a plain line when one cannot be opened.</summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class PjAboutWindowTests
 {
@@ -87,7 +87,7 @@ public sealed class PjAboutWindowTests
         w.Close();
     });
 
-    // ---- the mark in motion (issue #33): as Chappa'ai's About window does it ----
+    // ---- the mark in motion: as Chappa'ai's About window does it ----
 
     /// <summary>Off screen and shown without taking the focus, so the tests never disturb the desktop.</summary>
     private static PjAbout OffScreen(PjAbout w)
@@ -292,7 +292,7 @@ public sealed class PjAboutWindowTests
     [Fact]
     public void TheRingIsOneBlueMovingOrStill() => Sta.Run(() =>
     {
-        // issue #80: no blue-to-orange gradient on the ring; orange is only the craft's engine glow
+        // no blue-to-orange gradient on the ring; orange is only the craft's engine glow
         foreach (bool moving in MovingOrStill)
         {
             PjAbout w = Moving(() => !moving);
@@ -343,7 +343,7 @@ public sealed class PjAboutWindowTests
         }
     });
 
-    // ---- the family's look (issue #24) ----
+    // ---- the family's look ----
 
     private static Style Resolved(FrameworkElement owner, string key) => (Style)owner.FindResource(key);
 
@@ -354,7 +354,7 @@ public sealed class PjAboutWindowTests
         Assert.Same(Resolved(w, "Brand.Style.Banner"), w.ABanner.Style);
         Assert.Same(w.AMark, w.ABanner.Mark);                        // the mark in the band is the one the window moves
         Assert.Equal("Puddle Jumper", w.ABanner.Title);
-        Assert.Same(w.AVersion.Parent, w.ABanner.Actions);           // the version sits under the name, in the band's muted colour, with the newer version's button under it (#111)
+        Assert.Same(w.AVersion.Parent, w.ABanner.Actions);           // the version sits under the name, in the band's muted colour, with the newer version's button under it
         Assert.Same(w.AVersion, ((System.Windows.Controls.StackPanel)w.ABanner.Actions!).Children[0]);
         w.Show();
         Assert.True(w.Mark!.IsMoving);                               // in motion, as before, while shown
@@ -554,7 +554,7 @@ public sealed class PjAboutWindowTests
         Looks.ShowOutOfSight(w);
         IntPtr handle = new System.Windows.Interop.WindowInteropHelper(w).Handle;
         (IntPtr Window, int Attribute, int Value, int Result)[] mine = [.. set.Where(s => s.Window == handle)];
-        Assert.Equal(5, mine.Length);                       // dark mode, caption, text and border, and no small icon or title drawn (#104)
+        Assert.Equal(5, mine.Length);                       // dark mode, caption, text and border, and no small icon or title drawn
         Assert.All(mine, s => Assert.Equal(0, s.Result));   // what Windows answered: S_OK for each, so the numbers are attributes it knows
         w.Close();
     });

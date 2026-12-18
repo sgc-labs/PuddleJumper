@@ -4,7 +4,7 @@
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's's real elevated helper, as built (docs/elevated-helper.md): a program with no console and no window, and started by anything but its app,
+/// Puddle Jumper's real elevated helper, as built (docs/elevated-helper.md): a program with no console and no window, and started by anything but its app,
 /// in a folder others can change, or without administrator rights, it does nothing and says nothing. The checks are the shared ones
 /// (<see cref="ElevatedHelperChecks"/>), run on this app's own helper.
 /// </summary>

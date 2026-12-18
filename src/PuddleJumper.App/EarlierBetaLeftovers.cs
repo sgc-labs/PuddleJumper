@@ -6,13 +6,12 @@ using Sgc.Core;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// Removes, at each start of the installed copy, the small per-user copy the 0.8.0 beta's installer left in the profile of whoever
-/// opens the app (#142). The setup window removes it only for the person who ran it; this covers everyone else on the PC who opened the beta,
-/// the next time they open Puddle Jumper. The work is <see cref="VelopackLeftovers.RemoveForThisPerson"/>'s, the same code the setup window runs:
-/// only the beta's exact layout, never through a link, and nothing at all when this program runs as SYSTEM or with an administrator's full token.
-/// It runs on a worker thread, so it never holds up the window, and nothing it meets ends or stops the app. It keeps no state: once the files are
-/// gone each later start finds nothing and does nothing. What it did is written only to the debugger's output (<see cref="Trace"/>), so it adds
-/// no file of its own to the profile.
+/// At each start of the installed copy, removes the per-user copy the 0.8.0 beta's installer left in this user's profile.
+/// The setup window cleans up only for the person who ran it; this covers every other user who opened the beta.
+/// <see cref="VelopackLeftovers.RemoveForThisPerson"/> does the work: only the beta's exact layout, never through a link,
+/// and nothing when running as SYSTEM or with an administrator's full token.
+/// Runs on a worker thread so it never delays the window, and nothing it meets stops or ends the app.
+/// Keeps no state: once the files are gone, later starts do nothing. Results go only to <see cref="Trace"/>, so it adds no file to the profile.
 /// </summary>
 internal static class EarlierBetaLeftovers
 {

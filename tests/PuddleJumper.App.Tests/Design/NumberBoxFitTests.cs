@@ -7,7 +7,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// Every number box in Settings shows the longest value it accepts whole (#124): the monthly data box drew its default of 100 as "10". Measured in the real
+/// Every number box in Settings shows the longest value it accepts whole: the monthly data box drew its default of 100 as "10". Measured in the real
 /// window, in light, dark and high contrast, at 100% to 225% text: the text box's own scroller has room for the whole figure and is not scrolled. The longest
 /// values are the ones <c>SnowflakeSettingsForm.Problem</c> accepts: 200 people, 999999 GB, day 28, 10000 megabits a second.
 /// </summary>

@@ -8,21 +8,15 @@ namespace PuddleJumper.Core;
 /// <summary>What the person's own button asks the service to do.</summary>
 internal enum ServiceRequest
 {
-    /// <summary>Start it.</summary>
     Start,
-
-    /// <summary>Pause it.</summary>
     Pause,
-
-    /// <summary>Continue it after a pause.</summary>
     Continue,
 }
 
 /// <summary>
-/// Start, Pause and Continue, asked of Windows' service manager directly (sgc-labs/PuddleJumper#120), as the status is read (<see cref="WindowsServiceQuery"/>): no
-/// child process, and the answer is Windows' own error number. Each call opens the service with only the right it needs (<c>SERVICE_START</c>, or
-/// <c>SERVICE_PAUSE_CONTINUE</c>), which the service's own permissions give the person's account; nothing here asks for more. See Microsoft Learn:
-/// <c>OpenSCManagerW</c>, <c>OpenServiceW</c>, <c>StartServiceW</c>, <c>ControlService</c>.
+/// Starts, pauses and continues a Windows service by calling the service manager directly, like <see cref="WindowsServiceQuery"/> does for status.
+/// No child process is run, and failures come back as Windows error numbers. Each call opens the service with only the right it needs
+/// (<c>SERVICE_START</c> or <c>SERVICE_PAUSE_CONTINUE</c>), which the service's permissions grant to the user's account.
 /// </summary>
 internal static class ServiceControlCalls
 {
@@ -33,9 +27,7 @@ internal static class ServiceControlCalls
     private const int ControlContinue = 3;              // SERVICE_CONTROL_CONTINUE
     private const int StatusBytes = 28;                 // SERVICE_STATUS: seven 32-bit numbers
 
-    /// <summary>Asks Windows; returns 0 when it accepted, else its error number (for <see cref="SnowflakeServiceControl.ResultOf"/>).</summary>
-    /// <param name="service">The service's name.</param>
-    /// <param name="request">What to ask.</param>
+    /// <summary>Sends the request. Returns 0 if Windows accepted it, else the Windows error number (see <see cref="SnowflakeServiceControl.ResultOf"/>).</summary>
     internal static int Send(string service, ServiceRequest request)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -53,10 +45,9 @@ internal static class ServiceControlCalls
     }
 
     /// <summary>
-    /// Whether this account may ask the service to start and to pause: opens it with those two rights and asks nothing. Returns 0 when Windows gives them, else its
-    /// error number (5, access denied, is an account that was not given them).
+    /// Checks whether this account may start and pause the service, by opening it with those rights without sending a request.
+    /// Returns 0 if allowed, else the Windows error number (5 means access denied).
     /// </summary>
-    /// <param name="service">The service's name.</param>
     internal static int Rights(string service)
     {
         ArgumentNullException.ThrowIfNull(service);

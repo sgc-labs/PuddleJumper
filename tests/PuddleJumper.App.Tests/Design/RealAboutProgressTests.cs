@@ -12,7 +12,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The About window and the progress window the way a person gets them (issue #24), not only as mock-ups: held to the design's word budget, to the mock-up's
+/// The About window and the progress window the way a person gets them, not only as mock-ups: held to the design's word budget, to the mock-up's
 /// own words, and drawn in the three colour sets. With <c>PJ_DESIGN_OUT</c> set the pictures are written as PNGs (the gallery's way), so what the real
 /// windows look like can be put beside <c>docs\design\dialogs-*.png</c>.
 /// </summary>
@@ -73,7 +73,7 @@ public sealed class RealAboutProgressTests
         Assert.Equal(SharingNotice.Both, drawnPrint[1]);
         Assert.Equal(AboutWindow.SnowflakeText, drawnPrint[2]);
         Assert.Equal(drawnPrint, realPrint);
-        // and the answers behind "Is it safe for me?" (#89), with the legal FAQ's button in the same place
+        // and the answers behind "Is it safe for me?", with the legal FAQ's button in the same place
         Assert.Equal(mock.ASafe.Header, w.ASafe.Header);
         Assert.Equal(SafetyAnswers.Header, w.ASafe.Header);
         Assert.Equal(w.Answers, ((StackPanel)mock.ASafe.Content).Children.OfType<TextBlock>().Select(t => string.Concat(t.Inlines.OfType<System.Windows.Documents.Run>().Select(r => r.Text))));   // a line built from runs has no Text of its own
@@ -139,7 +139,7 @@ public sealed class RealAboutProgressTests
     /// <summary>
     /// The words a failed run may show (design, section 10): the headline (4), a line of at most <see cref="ElevatedProgressModel.MostWordsOnShow"/> (13), Learn more (2), Close and a fix
     /// of up to four words; or the one reason shown whole however long, that another program answered Windows' permission step (19), with the headline and Close. Raised from 20 on purpose
-    /// when the line on show was given the next step (#17).
+    /// when the line on show was given the next step.
     /// </summary>
     private const int FailedBudget = 24;
 
@@ -192,7 +192,7 @@ public sealed class RealAboutProgressTests
                 int words = Shown(w);
                 Assert.True(words <= FailedBudget, $"{words} words on show for: {reason}");
                 Assert.False(w.AMore.IsExpanded);                                              // closed until a person opens it
-                // nothing is lost: the whole reason is on show or behind Learn more, and what is on show is the truth about the PC and what to do next (#17)
+                // nothing is lost: the whole reason is on show or behind Learn more, and what is on show is the truth about the PC and what to do next
                 if (w.AMore.IsVisible)
                 {
                     Assert.Equal(reason, w.AWhy.Text);
@@ -289,7 +289,7 @@ public sealed class RealAboutProgressTests
         ]);
     });
 
-    /// <summary>About, closed, with its small print open and with its answers open (#89), at the biggest text size (225%): the window with the most words to read (#121).</summary>
+    /// <summary>About, closed, with its small print open and with its answers open, at the biggest text size (225%): the window with the most words to read.</summary>
     [Fact]
     public void TheRealAboutWindowDrawsAtTheBiggestText() => Sta.Run(() =>
     {
@@ -303,7 +303,7 @@ public sealed class RealAboutProgressTests
     });
 
     /// <summary>
-    /// The kept pictures <c>docs\design\dialogs-*.png</c> (issues sgc-labs/Chappaai#239, sgc-labs/Chappaai#240): the same eight cells in the same order as the gallery's mock-up sheet, but each is the
+    /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same eight cells in the same order as the gallery's mock-up sheet, but each is the
     /// real window, with made-up data only. Set <c>PJ_DESIGN_OUT</c> to write them.
     /// </summary>
     [Theory]

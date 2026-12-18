@@ -22,7 +22,6 @@ internal enum StartDecision
 /// <summary>What the start of the program ended up doing (<see cref="UnelevatedStart.Resolve"/>), once the restart, if one was wanted, has been tried.</summary>
 internal enum StartOutcome
 {
-    /// <summary>Carry on starting.</summary>
     CarryOn,
 
     /// <summary>The program was started again as the person: this copy must end at once, before any window, tray icon or lock.</summary>
@@ -35,24 +34,23 @@ internal enum StartOutcome
     SayStillElevated,
 }
 
-/// <summary>The two facts of the program's token the decision needs.</summary>
-/// <param name="ElevationType">TokenElevationType: 1 default (no split token: UAC off, or the built-in Administrator, or a standard account), 2 full (an administrator's elevated half), 3 limited (the person's own half).</param>
+/// <summary>The token's elevation type and flag, which is all the decision needs.</summary>
+/// <param name="ElevationType">TokenElevationType: 1 default (no split token: UAC off, the built-in Administrator, or a standard account), 2 full (an administrator's elevated half), 3 limited.</param>
 /// <param name="Elevated">TokenIsElevated: whether the token has administrator rights now.</param>
 internal readonly record struct TokenFacts(int ElevationType, bool Elevated);
 
 /// <summary>Starts a program as the person, never with administrator rights (the one place a test must never reach for real).</summary>
 internal interface IUnelevatedStarter
 {
-    /// <summary>Starts <paramref name="program"/> with the account's own, limited token.</summary>
-    /// <param name="program">The program, by its full path.</param>
-    /// <param name="arguments">Its command line after the program's name, already quoted.</param>
-    /// <param name="workingDirectory">The folder it starts in.</param>
+    /// <summary>Starts <paramref name="program"/> (a full path) with the account's own limited token.</summary>
+    /// <param name="arguments">The command line after the program's name, already quoted.</param>
+    /// <param name="workingDirectory">The folder the program starts in.</param>
     /// <returns>True when Windows was asked to start it and did not refuse.</returns>
     bool TryStart(string program, string arguments, string workingDirectory);
 }
 
 /// <summary>
-/// Issue #73: the earlier MSI's last page had "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
+/// The earlier MSI's last page had "Launch Puddle Jumper" ticked, and an install started from an elevated prompt (an administrator
 /// starting the installer elevated, or a deployment tool) started the program with the installer's own full token, measured in a VM
 /// (TokenElevationType 2, high integrity). The setup window now hands that start to the desktop's shell (sgc-shared's <c>UnelevatedShell</c>), but a
 /// copy can still be started elevated another way, from an elevated prompt or a tool that runs elevated. The window and the tray menu would then run with administrator rights they never need: the
@@ -70,15 +68,15 @@ internal static class UnelevatedStart
     internal const string RestartedMarker = "--restarted-unelevated";
 
     /// <summary>
-    /// What the person is told, once, when the restart was wanted and could not be done (no desktop to ask, the shell refused or failed, or no full
-    /// path to this program). The Start menu is the desktop's own, so a copy opened from it has the person's own rights.
+    /// Shown once when the restart was wanted but failed: no desktop to ask, the shell refused or failed,
+    /// or there was no full path to this program. The Start menu belongs to the desktop, so a copy
+    /// opened from it gets the person's own rights.
     /// </summary>
     internal const string RestartFailedNote = "Puddle Jumper is running with administrator rights. Close it from the tray menu, then open it from the Start menu.";
 
     /// <summary>
-    /// What the person is told, once, when a copy that was already started again through the desktop's shell is still elevated (the desktop itself
-    /// runs with administrator rights), or when the token is elevated with an elevation type other than 1 or 2. It gives no advice: opening the program
-    /// from the Start menu would give it the same rights again.
+    /// Told once when a restarted copy is still elevated (the desktop itself is elevated), or the elevation type is not 1 or 2.
+    /// It gives no advice: opening from the Start menu would give the same rights again.
     /// </summary>
     internal const string StillElevatedNote = "Puddle Jumper is running with administrator rights and could not start again without them.";
 

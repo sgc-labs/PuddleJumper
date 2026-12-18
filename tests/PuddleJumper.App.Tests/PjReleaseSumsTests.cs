@@ -5,7 +5,7 @@ using System.IO;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// <c>SHA256SUMS.txt</c> lists every program in the setup program and our .dll files beside them, each taken out of the setup program itself (#74): the script that makes it, and the release page's
+/// <c>SHA256SUMS.txt</c> lists every program in the setup program and our .dll files beside them, each taken out of the setup program itself: the script that makes it, and the release page's
 /// command for it. The script is run on a real setup program by hand (it needs WiX's tool, msiexec and the real build); these tests keep it and the page in step (the five names are checked against the script and the page, not against the setup program itself).
 /// </summary>
 public sealed class PjReleaseSumsTests
@@ -45,7 +45,7 @@ public sealed class PjReleaseSumsTests
     public void ReleasePageNamesEveryLibraryToSign()
     {
         string packaging = File.ReadAllText(Repo.File("docs/packaging-puddle-jumper.md"));
-        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## What the owner still must do", StringComparison.Ordinal)];
+        string signing = packaging[packaging.IndexOf("## Signing", StringComparison.Ordinal)..packaging.IndexOf("## Steps to publish", StringComparison.Ordinal)];
         string[] libraries = [.. System.Text.RegularExpressions.Regex.Matches(signing, "`([A-Za-z.]+\\.dll)`").Select(m => m.Groups[1].Value).Distinct()];
         Assert.Equal(9, libraries.Length);   // our five, the tray icon library's three, the setup window's Sgc.Setup.dll; Sgc.Shell.dll is named for both
         string page = File.ReadAllText(Repo.File("docs/release-puddle-jumper.md"));
@@ -58,7 +58,7 @@ public sealed class PjReleaseSumsTests
     }
 
     /// <summary>
-    /// Since #130 the list carries our seven .dll files too (#130's final audit): the five beside the app and the helper by name, and the setup window's
+    /// The list carries our seven .dll files too: the five beside the app and the helper by name, and the setup window's
     /// two under setup-window/, since its Sgc.Shell.dll is the .NET Framework 4.8 build and not the app's. Each is the packaging page's own list, and the
     /// release page names each the way the list shows it.
     /// </summary>

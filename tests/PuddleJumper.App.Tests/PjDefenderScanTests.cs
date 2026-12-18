@@ -8,7 +8,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The release's Microsoft Defender check (#3): tools\Test-Defender.ps1 and its place in tools\Get-ReleaseSums.ps1. The script is run in Windows PowerShell
+/// The release's Microsoft Defender check: tools\Test-Defender.ps1 and its place in tools\Get-ReleaseSums.ps1. The script is run in Windows PowerShell
 /// against a stand-in for MpCmdRun.exe (a .cmd file that says what a scenario needs and logs how it was called) and stand-ins for what
 /// Get-MpComputerStatus and Get-MpPreference say, so these tests never ask this PC's Defender anything. Only a clean result lets a release go on: a
 /// detection, any output it does not know, and a Defender that is not this PC's antivirus or not set as on a home PC each stop it, and the record

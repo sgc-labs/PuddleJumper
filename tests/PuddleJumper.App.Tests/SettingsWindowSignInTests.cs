@@ -5,8 +5,8 @@ using Sgc.TestSupport;
 
 namespace PuddleJumper.App.Tests;
 
-// "Open Puddle Jumper when I sign in" is in Settings, not the tray menu (#95). It is the person's own Run entry, so Save writes it without asking Windows' permission; only the
-// installed copy offers it (#68), and any other copy shows no such switch.
+// "Open Puddle Jumper when I sign in" is in Settings, not the tray menu. It is the person's own Run entry, so Save writes it without asking Windows' permission; only the
+// installed copy offers it, and any other copy shows no such switch.
 public sealed partial class SettingsWindowTests
 {
     [Theory]
@@ -19,7 +19,7 @@ public sealed partial class SettingsWindowTests
         Assert.Equal(Visibility.Visible, w.ASignInCard.Visibility);
         Assert.Equal(Visibility.Visible, w.ASignInTitle.Visibility);
         Assert.Equal("Open Puddle Jumper when I sign in", w.ASignIn.Content);
-        // on show whichever way it is set (#89), and true whether sharing is on or off (#210); the help text ends with the same words
+        // on show whichever way it is set, and true whether sharing is on or off; the help text ends with the same words
         Assert.Equal("Does not start or stop sharing.", w.ASignInNote.Text);
         Assert.Equal(Visibility.Visible, w.ASignInNote.Visibility);
         Assert.EndsWith(w.ASignInNote.Text, System.Windows.Automation.AutomationProperties.GetHelpText(w.ASignIn), StringComparison.Ordinal);
@@ -113,7 +113,7 @@ public sealed partial class SettingsWindowTests
     [InlineData(false)]   // the helper ran and did not finish
     public void AFailedSaveUndoesTheSignInWriteAndStaysOpenUnsaved(bool declined) => Sta.Run(() =>
     {
-        // #118: "nothing was changed" is said, so the sign-in entry written first is written back as it was
+        // "nothing was changed" is said, so the sign-in entry written first is written back as it was
         Sta.UseDispatcherContext();
         Probe p = new() { Declined = declined, SaveDone = false };
         SettingsWindow w = Make(p, signIn: false);

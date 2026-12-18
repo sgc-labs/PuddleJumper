@@ -31,26 +31,23 @@ internal static class RefusalFixes
     /// <summary>What the person is told when the installed copy could not be started.</summary>
     internal const string CouldNotOpen = "Puddle Jumper could not open the installed copy. Open it from the Start menu instead.";
 
-    /// <summary>
-    /// Runs one operation in the helper behind the progress window, with the button for a refusal's fix (the one way every button in the app that
-    /// needs the helper goes about it).
-    /// </summary>
+    /// <summary>Runs one helper operation behind the progress window, offering a fix if the helper is refused. Every button that needs the helper goes through here.</summary>
     internal static Task<ElevatedOutcome> RunWithProgress(Window owner, string helper, string operation, IReadOnlyDictionary<string, JsonElement> args, CancellationToken cancel)
     {
         if (TestRun is { } fake) { return fake(operation, args); }
-        RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here (issue #1)
+        RealPc.Counts.Reached(RealPcSeam.ElevatedHelper);   // the real one asks Windows for permission and starts the helper: a test never gets here
         return ElevatedFlow.RunAsync(owner, (progress, c) => ElevatedLauncher.RunAsync(helper, operation, args, new RunAsHelperStarter(KeepsSupportLog(args)), progress, c, findFix: Find, installAgain: InstallAgain), cancel, MainWindow.AppName, Apply);
     }
 
-    /// <summary>What every run of the helper a test starts does instead of starting it, unless the window's own button is swapped; null in the app (issue #1).</summary>
+    /// <summary>Test stand-in for running the helper; null in the app.</summary>
     internal static Func<string, IReadOnlyDictionary<string, JsonElement>, Task<ElevatedOutcome>>? TestRun { get; set; }
 
-    /// <summary>The button that goes with a refusal only installing Puddle Jumper again fixes (a file that comes with it is missing or changed): the page the installer is downloaded from (sgc-labs/Chappaai#250).</summary>
+    /// <summary>The fix when only reinstalling helps (a shipped file is missing or changed): the download page.</summary>
     internal static ElevatedFix InstallAgain { get; } = new(ElevatedFixKind.GetInstaller, DownloadPage);
 
     /// <summary>
-    /// Whether the helper may write its support log for a run (issue sgc-labs/Chappaai#202): not when the person keeps no logs, which is what the proxy's settings
-    /// file says now, or what the run itself changes it to. Said to the helper on its command line, so it writes nothing from its first moment.
+    /// Whether the helper may write its support log: not when the proxy's settings file, or this run's change to it, says to keep no logs.
+    /// Passed on the helper's command line so it writes nothing from its first moment.
     /// </summary>
     internal static bool KeepsSupportLog(IReadOnlyDictionary<string, JsonElement> args) =>
         SnowflakeLogChoice.KeepsSupportLog(args, SnowflakeLogChoice.Keeping(SnowflakeProxy.ConfPath));
@@ -102,9 +99,9 @@ internal static class RefusalFixes
     }
 
     /// <summary>
-    /// Starts the installed copy as the person (never with administrator rights, even from a copy that kept them: sgc-shared's <c>UnelevatedShell</c>), by its
-    /// full path, in its own folder. A start handed to the desktop's shell with no answer yet counts as started, as the restart at start counts it
-    /// (<see cref="DesktopShellStarter"/>): the installed copy may still open.
+    /// Starts the installed copy by its full path, in its own folder, as the person (through <c>UnelevatedShell</c>),
+    /// so it never gets administrator rights, even from an elevated copy.
+    /// A timed-out shell start counts as started, since the copy may still open.
     /// </summary>
     internal static bool StartInstalledCopy(string app) =>
         Sgc.Core.UnelevatedShell.Open(app).Outcome is Sgc.Core.ShellStartOutcome.Started or Sgc.Core.ShellStartOutcome.TimedOut;
@@ -124,9 +121,7 @@ internal static class RefusalFixes
         open.Closed += (_, _) => owner.Dispatcher.BeginInvoke(DispatcherPriority.Input, then);   // after the window's own Closed handler has let the owner go
     }
 
-    /// <summary>Gives the keyboard to a control of <paramref name="owner"/> after a run (<see cref="AfterProgress"/>).</summary>
-    /// <param name="owner">The window the run was started from.</param>
-    /// <param name="target">The control to give it to, chosen when it is given (what is on screen may have changed by then).</param>
+    /// <summary>Focuses a control of <paramref name="owner"/> after a run. <paramref name="target"/> is picked at that moment, since the screen may have changed.</summary>
     internal static void FocusAfterProgress(Window owner, Func<UIElement> target) => AfterProgress(owner, () => FocusIn(owner, target));
 
     private static void FocusIn(Window owner, Func<UIElement> target)

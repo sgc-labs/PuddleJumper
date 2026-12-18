@@ -1,11 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- The tests of Puddle Jumper's own program (issue sgc-labs/Chappaai#208): its windows, tray, settings, About, installer, publish layout, claims and accessibility, its helper as built,
+  <!-- The tests of Puddle Jumper's own program: its windows, tray, settings, About, installer, publish layout, claims and accessibility, its helper as built,
        its build output and assets. A test project references its own app, the shared library and the test support, and no other app (DependencyRuleTests). -->
   <PropertyGroup>
     <IsPackable>false</IsPackable>
     <UseWPF>true</UseWPF>
-    <!-- the test program's entry point is AppLookHost.Main, which runs the installed app's look path in a process of its own (#19); with no argument it does nothing -->
+    <!-- the test program's entry point is AppLookHost.Main, which runs the installed app's look path in a process of its own; with no argument it does nothing -->
     <GenerateProgramFile>false</GenerateProgramFile>
   </PropertyGroup>
 
@@ -29,7 +29,7 @@
     <ProjectReference Include="..\..\src\PuddleJumper.Elevated\PuddleJumper.Elevated.csproj" ReferenceOutputAssembly="false" Private="false" />
     <!-- the tool that builds Puddle Jumper's setup program: what it checks, the commands it gives .NET and what it reads back are tested here (PjPackTests) -->
     <ProjectReference Include="..\..\tools\PjPack\PjPack.csproj" />
-    <!-- the setup program (#109), under an alias of its own: it compiles the app's PuddleJumperMark too, so the two would clash -->
+    <!-- the setup program, under an alias of its own: it compiles the app's PuddleJumperMark too, so the two would clash -->
     <ProjectReference Include="..\..\src\PuddleJumper.Setup\PuddleJumper.Setup.csproj" Aliases="setup" />
   </ItemGroup>
 

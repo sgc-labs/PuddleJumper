@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The check that skips the real-service cases where a service is not installed (issue #77).</summary>
+/// <summary>The check that skips the real-service cases where a service is not installed.</summary>
 public sealed class ServiceInstalledTests
 {
     [Fact]

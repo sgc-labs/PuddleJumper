@@ -13,7 +13,7 @@ using Sgc.Shell;
 
 namespace PuddleJumper.App.Tests;
 
-// Issue sgc-labs/Chappaai#311: a question over Settings (or over the main window) holds the window under it. Windows disables the window under a dialog, but UI Automation still reported its buttons
+// a question over Settings (or over the main window) holds the window under it. Windows disables the window under a dialog, but UI Automation still reported its buttons
 // as enabled and pressed them: Settings' Cancel (now Close) pressed under its own question closed Settings, the question was left without a window and never answered, and the main window then never
 // opened Settings again. Same probe and same way of making the window as the rest of SettingsWindowTests; the questions are the real ones, and a person's press is done the way a screen reader does it.
 public sealed partial class SettingsWindowTests
@@ -234,7 +234,7 @@ public sealed partial class SettingsWindowTests
         main.Close();
     });
 
-    // Issue sgc-labs/Chappaai#325: every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
+    // every window that is open under a question is held, not only the one it was asked from. With Settings open and About shown over the main window (the tray's About),
     // Windows disables Settings under About, but a screen reader's Invoke on Settings' Cancel (now Close) closed Settings under it, and the tray could then open a second Settings inside the first one's wait.
     [Fact]
     public void AboutSwitchesSettingsOffUntilClosed() => Sta.Run(() =>

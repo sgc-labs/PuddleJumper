@@ -8,7 +8,7 @@ using PjPack;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// How PjPack reads an MSI's tables through Windows Installer (issue #70): a table the MSI does not have is empty, any other failure to read a table is an error and never
+/// How PjPack reads an MSI's tables through Windows Installer: a table the MSI does not have is empty, any other failure to read a table is an error and never
 /// "no rows" (a check that something is absent must not pass because the question failed), and the file is let go of. Each test makes its own small database in its own folder:
 /// no release, no installer and nothing on the PC is touched.
 /// </summary>

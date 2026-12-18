@@ -18,10 +18,10 @@ namespace PuddleJumper.Core;
 /// <param name="delay">Waits (replaceable in tests).</param>
 /// <param name="limits">The PC's speed limits, or null to leave them.</param>
 /// <param name="onlyPuddleJumpers">
-/// True for a removal nobody was asked about (the installer's, issue sgc-labs/Chappaai#229): a proxy is removed only when its marker proves Puddle Jumper set it up
+/// True for a removal nobody was asked about (the installer's): a proxy is removed only when its marker proves Puddle Jumper set it up
 /// (<see cref="SnowflakeLayout.MarkerProvesPuddleJumper"/>), and otherwise all of it is left as it is. This is one check more, never one fewer.
 /// </param>
-/// <param name="blocks">The PC's home network blocks, or null to leave them (issue #107).</param>
+/// <param name="blocks">The PC's home network blocks, or null to leave them.</param>
 public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IProxyFiles files, string root, string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, bool onlyPuddleJumpers = false,
     IHomeNetworkBlocks? blocks = null) : IElevatedOperation
 {
@@ -74,8 +74,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
                 string? image = _service.Config(remove.Service, ct)?.ImagePath;
                 if (!string.Equals(image, SnowflakeLayout.ImagePath(remove.Root), StringComparison.Ordinal)) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             }
-            // Chappa'ai sets up a proxy with the same service, folder and kind, so nothing but the marker tells the two apart. With neither a folder nor a service there is no
-            // proxy of anyone's, and what is left of one (a record, a speed limit) is taken away as before.
+            // Chappa'ai sets up a proxy with the same service, folder and kind, so only the marker tells them apart.
+            // With no folder and no service there is no proxy to protect, so leftovers (a record, a speed limit) are still removed.
             if (remove.OnlyPuddleJumpers && (_hasRoot || _hasService) && !provenOurs) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             if (FindLimit() is { } limit)
             {
@@ -108,8 +108,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         }
 
         /// <summary>
-        /// The speed limit of this proxy's name, or null. Windows not answering about speed limits is read as none, so a removal is never held up by it.
-        /// A limit left that way names a program that is gone; the next set-up with a limit makes it again.
+        /// The speed limit for this proxy's name, or null. If Windows does not answer, it counts as none so removal is not held up.
+        /// A limit left behind that way names a program that is gone, and the next set-up with a limit makes it again.
         /// </summary>
         private SpeedLimit? FindLimit()
         {
@@ -118,8 +118,8 @@ public sealed class SnowflakeRemove(IServiceManager sc, IEventSources events, IP
         }
 
         /// <summary>
-        /// The program the home network block is for, or null. Windows Firewall's own service not answering is read as no block: the rule stops nothing
-        /// once the program is gone, and a removal is never held up by it.
+        /// The program the home network block is for, or null. If Windows Firewall does not answer, it counts as no block:
+        /// the rule stops nothing once the program is gone.
         /// </summary>
         private string? FindBlock()
         {

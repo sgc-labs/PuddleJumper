@@ -46,7 +46,7 @@ public sealed class GeoIpExtractTests
     private static string Sha(byte[] bytes) => Convert.ToHexStringLower(SHA256.HashData(bytes));
 
     /// <summary>The bundle in a folder of its own, run through the tool into <c>out</c> beside it; the outcome and the folder.</summary>
-    private static ExtractOutcome Go(TestFolder folder, byte[] bundle, string? sha = null, string name = BundleName, bool allowOlder = false, long mostUnpacked = Extractor.MostUnpackedBytes)
+    private static ExtractOutcome Go(TestFolder folder, byte[] bundle, string? sha = null, string name = BundleName, bool allowOlder = false, long mostUnpacked = Extractor.MaxUnpackedBytes)
     {
         string path = folder.Combine(name);
         File.WriteAllBytes(path, bundle);

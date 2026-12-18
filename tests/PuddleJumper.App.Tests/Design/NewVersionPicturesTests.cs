@@ -12,7 +12,7 @@ using Sgc.Shell.Design;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The pictures of a newer version being out (#111): the real main window with its card, and About after its button found one. With <c>PJ_DESIGN_OUT</c> set
+/// The pictures of a newer version being out: the real main window with its card, and About after its button found one. With <c>PJ_DESIGN_OUT</c> set
 /// they are written as <c>main-new-version-*.png</c>, <c>about-new-version-*.png</c> and, for the button's other answers, <c>about-check-*.png</c>, at 100% and 150%, in the three colour sets.
 /// </summary>
 public sealed class NewVersionPicturesTests

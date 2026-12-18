@@ -11,8 +11,8 @@ public static partial class SnowflakeLayoutRights
     private const string ReadRights = "0x1200a9", ChangeRights = "0x1301bf";
 
     /// <summary>
-    /// The proxy's folder: Administrators and SYSTEM full control; the service and the person who set sharing up (<paramref name="userSid"/>) read only.
-    /// Protected (nothing inherited). No other account may read it.
+    /// Security descriptor for the proxy's folder. Administrators and SYSTEM get full control; the service and the user who set up sharing
+    /// (<paramref name="userSid"/>) can only read. The descriptor is protected, so nothing is inherited.
     /// </summary>
     public static string RootSddl(string serviceSid, string userSid)
     {
@@ -28,11 +28,11 @@ public static partial class SnowflakeLayoutRights
     }
 
     /// <summary>
-    /// Its data folder: the service writes its totals and log there, the person who set sharing up (<paramref name="userSid"/>) may read them for the support
-    /// record, and the folder's owner may only read its permissions. No other account may read it: whoever may read a file may also hold it open so that no
-    /// one else can, which would stop the service reading its totals or writing its log. The service may also set the permissions of the files there, not of
-    /// the folder: it gives its crash records a list of their own as it makes them, and Windows refuses that (issue #193) when the owner's limit above is
-    /// inherited by new files and the maker has no such right from the folder.
+    /// SDDL for the data folder. The service writes its totals and log there, and the user who set up sharing
+    /// (<paramref name="userSid"/>) may read them for the support record. The folder's owner may only read its permissions.
+    /// No other account may read it: a reader can hold a file open so the service cannot read its totals or write its log.
+    /// The service may set permissions on the files inside, not on the folder, so it can give each new crash record its own list.
+    /// Windows refuses that when new files inherit the owner's limit and the service has no such right from the folder.
     /// </summary>
     public static string DataSddl(string serviceSid, string userSid)
     {
@@ -66,11 +66,14 @@ public static class SnowflakePorts
     /// <summary>Ports tor's usual setups use: never picked, so a proxy never takes one a relay or a browser expects.</summary>
     public static readonly IReadOnlyList<int> TorPorts = [9001, 9030, 9040, 9050, 9051, 9150, 9151];
 
-    /// <summary>A port nothing listens on and Windows has not reserved. Random tries first, then every port once from a random start, so a crowded range still finds the last free one.</summary>
-    /// <param name="taken">Ports in use, or that a tor relay or another proxy is set to use.</param>
-    /// <param name="excluded">Port ranges Windows keeps for itself (Hyper-V, WinNAT), each inclusive.</param>
-    /// <param name="random">A random whole number from 0 up to but not including its argument; the default is cryptographic.</param>
-    /// <exception cref="InvalidOperationException">No port from 10000 to 40000 is free.</exception>
+    /// <summary>
+    /// Picks a port from 10000 to 40000 that nothing listens on and Windows has not reserved.
+    /// It tries random ports first, then scans every port once from a random start.
+    /// </summary>
+    /// <param name="taken">Ports in use, or set to be used by a tor relay or another proxy.</param>
+    /// <param name="excluded">Port ranges Windows reserves (Hyper-V, WinNAT), inclusive.</param>
+    /// <param name="random">Returns a number from 0 up to but not including its argument. Defaults to a cryptographic source.</param>
+    /// <exception cref="InvalidOperationException">No port in the range is free.</exception>
     public static int Pick(IEnumerable<int> taken, IEnumerable<(int From, int To)> excluded, Func<int, int>? random = null)
     {
         ArgumentNullException.ThrowIfNull(taken);

@@ -20,7 +20,7 @@ using PjSettings = PuddleJumper.App.SettingsWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Every Puddle Jumper window can be used without a mouse or without sight (issue #35, #36): each control has a name and a help
+/// Every Puddle Jumper window can be used without a mouse or without sight: each control has a name and a help
 /// sentence a screen reader says, Tab goes in a sensible order, the keyboard starts where the person would want it, Enter and Esc do
 /// what they say, an error is announced and (in settings) takes the keyboard to what needs fixing, and the keyboard is never left
 /// on a button that went away.
@@ -140,7 +140,7 @@ public sealed class WindowAccessTests
         }
         Assert.Contains("200", AutomationProperties.GetHelpText(w.APeople), StringComparison.Ordinal);   // the limits the form enforces
         Assert.Contains("28", AutomationProperties.GetHelpText(w.ADay), StringComparison.Ordinal);
-        Assert.Contains(SnowflakeProxy.MostMbit.ToString(System.Globalization.CultureInfo.CurrentCulture), AutomationProperties.GetHelpText(w.ASpeed), StringComparison.Ordinal);
+        Assert.Contains(SnowflakeProxy.MaxMbit.ToString(System.Globalization.CultureInfo.CurrentCulture), AutomationProperties.GetHelpText(w.ASpeed), StringComparison.Ordinal);
         w.Close();
     });
 
@@ -183,7 +183,7 @@ public sealed class WindowAccessTests
         w.Apply(Running with { DayConnections = 5, DayKB = 350, PeriodConnections = 41, PeriodKB = 4600 }, DateTimeOffset.Now);
         MarkView mark = Assert.IsType<MarkView>(w.AHeader.Mark);
         Assert.Equal("Puddle Jumper's logo: a ring seen at an angle, with a small spaceship that has just come out of it", Peer(mark).GetName());
-        Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now (issue #47)
+        Assert.Equal("8 connections today, 350 KB data used", Peer(w.AToday).GetName());   // 5 ended and the 3 connected now
         Assert.Equal("44 connections this period, 4.6 MB data used", Peer(w.ASince).GetName());
         w.Close();
     });
@@ -234,7 +234,7 @@ public sealed class WindowAccessTests
         string[] order = TabOrder(w);
         Assert.Equal("About Puddle Jumper, scrolling text", order[0]);
         Assert.Equal("Legal, and what is shared", order[^1]);
-        Assert.Equal(8, order.Length);   // and "Is it safe for me" (#89)
+        Assert.Equal(8, order.Length);   // and "Is it safe for me"
         Assert.Same(w.AClose, Looks.Focused(w));
         Assert.True(w.AClose.TransformToAncestor(w).TransformBounds(new Rect(w.AClose.RenderSize)).Bottom <= w.RenderSize.Height + 0.5);   // Close is in the window, below the scrolling area
         w.Close();
@@ -259,7 +259,7 @@ public sealed class WindowAccessTests
     public void AboutOnlyScrollsWhenMoreThanAPixelIsHidden(int percent) => Sta.Run(() =>
     {
         // Layout rounds to whole pixels, so About held to a screen just short of it hides a pixel of its foot: not something to scroll to, so Tab
-        // must not stop on an area that does not move and no bar is drawn for it (sgc-labs/Chappaai#256). The tab-order test above runs on whatever screen the machine
+        // must not stop on an area that does not move and no bar is drawn for it. The tab-order test above runs on whatever screen the machine
         // has; this one makes the case happen.
         using IDisposable text = TextScale.Force(percent);
         double height = 4000;

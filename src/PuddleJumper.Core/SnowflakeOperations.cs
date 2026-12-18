@@ -7,12 +7,12 @@ namespace PuddleJumper.Core;
 /// <summary>The operations Puddle Jumper's elevated helper may do, on the real PC: the whole allowlist, and nothing else.</summary>
 public static class SnowflakeOperations
 {
-    /// <summary>The SHA-256 of the one sgc-snowflake.exe this version may install. Change it with the program, in one commit: snowflake\build.ps1 -Update writes the same value to snowflake\SHA256SUMS, and a test keeps the two equal.</summary>
+    /// <summary>SHA-256 of the one sgc-snowflake.exe this version may install. Change it together with the program; a test checks it matches snowflake\SHA256SUMS.</summary>
     public const string PinnedExeSha256 = "913d6a807fd1679afda28688751bd207307ff4558040265a11b45e4f115c9b23";
 
     /// <summary>
-    /// The earlier programs that read the <c>PauseOnMetered</c> line, so a settings change keeps it for them. When the pin
-    /// changes and the old pin reads the line, the old pin is added here in the same commit, or a settings change would switch the pause off without a word.
+    /// SHA-256 of earlier programs that read the <c>PauseOnMetered</c> line. When the pin changes and the old program reads that line,
+    /// add the old pin here in the same commit, or a settings change would silently turn the pause off.
     /// </summary>
     public static IReadOnlyList<string> EarlierMeteredExeSha256 { get; } =
     [
@@ -22,10 +22,8 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// The SHA-256 of every sgc-snowflake.exe an earlier build of Puddle Jumper came with (the history of snowflake\SHA256SUMS; the 0.8.0 beta's is
-    /// <c>7c491aaa…</c>). Only a program in this list is called older: the app says "a newer version of Snowflake is ready" for it, and for any other one
-    /// that is not <see cref="PinnedExeSha256"/> (a newer version's, or a changed file) it says a different version is in use (issue #97). When the pin
-    /// changes, the old pin is added here in the same commit.
+    /// SHA-256 of every sgc-snowflake.exe an earlier build shipped. Only these are called older ("a newer version is ready");
+    /// any other file that is not <see cref="PinnedExeSha256"/> is reported as a different version. Add the old pin here when the pin changes.
     /// </summary>
     public static IReadOnlyList<string> EarlierExeSha256 { get; } =
     [
@@ -55,11 +53,9 @@ public static class SnowflakeOperations
     ];
 
     /// <summary>
-    /// The SHA-256 of the one pair of country lists (geoip and geoip6) this version may install from the files that come with the app,
-    /// read from the manifest <c>assets\geoip\SHA256SUMS</c> that is embedded in this assembly when the build had one (docs/geoip-lists.md),
-    /// or null when this version carries none. With no pin the files beside the app are never used, so nothing unapproved can be
-    /// installed, and the app says country counts are off without calling it an error. The manifest, the two lists and
-    /// THIRD-PARTY-NOTICES.md's entry for them go in one commit (<c>GeoIpShippingTests</c> fails otherwise).
+    /// SHA-256 pin for the bundled country lists (geoip and geoip6), read from the embedded manifest <c>assets\geoip\SHA256SUMS</c>, or null if none.
+    /// With no pin the bundled files are never used and the app says country counts are off.
+    /// Change the manifest, the lists and THIRD-PARTY-NOTICES.md together; <c>GeoIpShippingTests</c> checks it.
     /// </summary>
     public static GeoIpPin? BundledGeoIpPin => GeoIpManifest.Bundled;
 
@@ -70,9 +66,7 @@ public static class SnowflakeOperations
     public static (string V4, string V6) InstalledGeoIpPaths(string appFolder) =>
         (Path.Combine(appFolder, "snowflake", GeoIpLists.V4Name), Path.Combine(appFolder, "snowflake", GeoIpLists.V6Name));
 
-    /// <summary>The country lists a new proxy gets, and a proxy is updated with: a tor relay's on this PC when there is one, otherwise the pair that came with the app. This is the one place a real source is added (for example a signed download).</summary>
-    /// <param name="appFolder">The folder the helper runs from.</param>
-    /// <param name="inventory">The tor services on this PC.</param>
+    /// <summary>The country lists for new and updated proxies: a tor relay's on this PC if present, else the bundled pair.</summary>
     public static IGeoIpSource GeoIpSource(string appFolder, IPcInventory inventory)
     {
         AdminOnlyFileReader reader = new();
@@ -81,9 +75,8 @@ public static class SnowflakeOperations
     }
 
     /// <summary>
-    /// What the helper does when Windows Installer removes the app (issue sgc-labs/Chappaai#222): the same removal as the Remove button's (<see cref="SnowflakeRemove"/>, built by
-    /// the same <see cref="MakeRemove"/> as the allowlist's, so its seams are the real ones), with its waits bounded so the removal of the app is never held
-    /// up for long, and with one check more: nobody is asked here, so only a proxy whose marker proves Puddle Jumper set it up is removed (issue sgc-labs/Chappaai#229). The support log is written only when the person has not turned logs off (<see cref="SnowflakeLogChoice.KeepingSafely"/>).
+    /// What the helper does when Windows Installer removes the app: the same removal as the Remove button, with bounded waits so uninstall is not held up.
+    /// Nobody is asked, so only a proxy whose marker shows Puddle Jumper set it up is removed. The support log is written only if logs are not turned off.
     /// </summary>
     public static ElevatedUninstallJob UninstallRemoval { get; } = new(
         delay => MakeRemove(new WindowsServiceManager(), new RegistryEventSources(), new ProxyFolder(delay), new WindowsSpeedLimits(), new WindowsHomeNetworkBlocks(), delay, onlyPuddleJumpers: true),
@@ -92,7 +85,7 @@ public static class SnowflakeOperations
         startEntry: StartEntryName,
         personal: new PersonalValues(PersonalKeyPath, StartAtSignInName, CheckForNewVersionsName));
 
-    /// <summary>The name of Puddle Jumper's value in the person's Run key (start when they sign in to Windows): the app writes it, a removal by the installer takes it away (sgc-labs/Chappaai#310).</summary>
+    /// <summary>Name of Puddle Jumper's value in the user's Run key. The app writes it; the installer's removal deletes it.</summary>
     public const string StartEntryName = "PuddleJumper";
 
     /// <summary>

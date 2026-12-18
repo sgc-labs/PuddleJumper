@@ -4,16 +4,14 @@ using System.Text.RegularExpressions;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A Windows service that runs tor.exe: its name, the torrc it was told to use, the torrc's text (null when there is none or it could not be read in full) and the path of its tor.exe.</summary>
-/// <param name="Name">The service's name.</param>
-/// <param name="Torrc">The torrc's path from the service's command line, or empty.</param>
-/// <param name="Text">What the torrc says, or null.</param>
-/// <param name="Exe">The full path of its tor.exe from the service's command line, or empty when that could not be told.</param>
+/// <summary>A Windows service that runs tor.exe, with its torrc path, the torrc text (null if missing or not fully read) and its tor.exe path.</summary>
+/// <param name="Torrc">The torrc path from the service's command line, or empty.</param>
+/// <param name="Exe">The tor.exe path from the service's command line, or empty if it could not be found.</param>
 public sealed record TorService(string Name, string Torrc, string? Text, string Exe = "");
 
 /// <summary>
-/// What a person's yes to a warning about Tor on this PC covers, as the app passes it on to the setup (sgc-labs/PuddleJumper#2): a yes to the bridge warning covers any Tor, a yes to Tor whose settings
-/// could not be read or fully checked covers only that, and a yes to "cannot tell whether Tor is here" covers nothing. A yes to an unknown is never taken as a yes to a known bridge.
+/// What a yes to a Tor warning covers when the app passes it to the setup. A yes to the bridge warning covers any Tor.
+/// A yes to unreadable Tor covers only that, and a yes to "cannot tell" covers nothing. An unknown is never taken as a bridge yes.
 /// </summary>
 public enum TorYes
 {
@@ -41,8 +39,8 @@ public interface IPcInventory
 }
 
 /// <summary>
-/// What a tor service's torrc means for a Snowflake proxy beside it: whether it makes tor a bridge (never run both: every Snowflake
-/// client sees this PC's address, which a bridge keeps hidden) and which ports it uses (a proxy's status page must not take one).
+/// What a tor service's torrc means for a Snowflake proxy beside it: whether it makes tor a bridge, and which ports it uses.
+/// Running both exposes this PC's address, which a bridge keeps hidden, and the proxy's status page must not take a tor port.
 /// </summary>
 public static partial class TorOnPc
 {
@@ -60,10 +58,11 @@ public static partial class TorOnPc
     }
 
     /// <summary>
-    /// The plain warning to show before setting up beside these tor services (one is a bridge, or none can be told not to be one), saying why it is better not to; null when there is no
-    /// reason to warn. It is a warning, not a stop: the app asks "Do you want to set it up anyway?" after it, and the person may go ahead. "Bridge" is said only to a person who has one
-    /// (who set it up and knows the word), and is said in plain words where it is used; the warning for Tor whose settings could not be read or fully checked (no torrc that could be read, or one that includes others) does not use the word at all, since that
-    /// person may not know it (sgc-labs/Chappaai#250). Neither says "relay".
+    /// The warning to show before setting up beside these tor services, or null when there is no reason to warn.
+    /// It is a warning, not a stop: the app then asks "Do you want to set it up anyway?" and the person may go ahead.
+    /// It says "bridge" only to someone who has one, and explains it in plain words where it is used.
+    /// The warning for Tor whose settings could not be read or fully checked (no readable torrc, or one that includes others)
+    /// avoids the word, since that person may not know it. Neither warning says "relay".
     /// </summary>
     public static string? Warning(IEnumerable<TorService> services) => YesNeeded(services) switch
     {
@@ -74,9 +73,8 @@ public static partial class TorOnPc
     };
 
     /// <summary>
-    /// The yes a setup beside these tor services needs, decided from what their torrcs say: <see cref="TorYes.Bridge"/> when one is a bridge (even beside Tor that could not be checked),
-    /// <see cref="TorYes.NotChecked"/> when none is but one cannot be told not to be, and <see cref="TorYes.None"/> otherwise. <see cref="Warning"/> and the helper's own check both decide from this,
-    /// never from the sentence shown, so a bridge is never taken for Tor that could not be checked (sgc-labs/PuddleJumper#2).
+    /// The yes a setup beside these tor services needs: Bridge if one is a bridge, NotChecked if none is but one cannot be ruled out, else None.
+    /// Callers decide from this, not from the warning text, so a bridge is never mistaken for unchecked Tor.
     /// </summary>
     public static TorYes YesNeeded(IEnumerable<TorService> services)
     {
@@ -86,23 +84,24 @@ public static partial class TorOnPc
         return kinds.Contains("unknown") ? TorYes.NotChecked : TorYes.None;
     }
 
-    /// <summary>The warning for Tor set up as a bridge on this PC: shown when the app's own look finds one, and when the helper finds one after all (<c>ElevatedWhy.TorBridgeFound</c>, sgc-labs/PuddleJumper#2).</summary>
+    /// <summary>The warning for Tor set up as a bridge, shown when the app or the helper (<c>ElevatedWhy.TorBridgeFound</c>) finds one.</summary>
     public const string BridgeWarning = "This PC is set up to give people whose internet is censored a private way into Tor (as a bridge), and that works best while this PC's address stays secret. Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here.";
 
     /// <summary>The warning for Tor whose settings could not be read or fully checked: Tor is known to be here.</summary>
     public const string UnreadableWarning = "Tor is set up on this PC, and its settings could not be read or fully checked. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
     /// <summary>
-    /// The warning for when the app cannot look at this PC's services at all (a refused or failed read), so that it cannot tell whether Tor is here: it does not say Tor is. The person is asked and can go ahead,
-    /// instead of being sent round again by the helper's own check (it reads them with administrator rights and refuses until the person has seen a warning).
+    /// The warning for when the app cannot read this PC's services at all (the read was refused or failed), so it cannot tell whether Tor is here. It does not say Tor is.
+    /// The person is asked and can go ahead. Otherwise the helper's own check, which reads the services with administrator rights,
+    /// would refuse until the person had seen a warning and send them round again.
     /// </summary>
     public const string CouldNotCheckWarning = "Puddle Jumper could not look at what is set up on this PC, so it cannot tell whether Tor is here. If it is, and it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
     /// <summary>
-    /// The warning shown when the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, which reads this PC's services with administrator rights, then refused with
-    /// <c>ElevatedWhy.TorFoundNotChecked</c> (Tor whose settings could not be read or fully checked) before changing anything; or when an older helper refused with <c>ElevatedWhy.TorBridgeNotConfirmed</c>,
-    /// which does not say what it found, and the app's second look still cannot see a bridge. It says Tor is here, and that nothing was changed. A bridge the helper finds (<c>ElevatedWhy.TorBridgeFound</c>)
-    /// is asked about with <see cref="BridgeWarning"/> instead. A yes to "cannot tell" is not taken as a yes to this (sgc-labs/PuddleJumper#2).
+    /// The warning shown after the person said yes to <see cref="CouldNotCheckWarning"/> (or was not warned) and the helper, reading services with administrator rights, then refused before changing anything.
+    /// That is <c>ElevatedWhy.TorFoundNotChecked</c> (Tor whose settings could not be read or fully checked), or <c>ElevatedWhy.TorBridgeNotConfirmed</c> from an older helper when the app's second look still sees no bridge.
+    /// It says Tor is here and that nothing was changed. A yes to "cannot tell" does not count as a yes to this.
+    /// A bridge the helper finds (<c>ElevatedWhy.TorBridgeFound</c>) is asked about with <see cref="BridgeWarning"/> instead.
     /// </summary>
     public const string FoundAfterAllWarning = "Puddle Jumper looked again, with permission to see more, and Tor is set up on this PC. Nothing was changed. If it gives people whose internet is censored a private way into Tor, it works best while this PC's address stays secret, and Puddle Jumper shows that address to everyone it helps. We recommend you do not set Puddle Jumper up here unless you know Tor is not used that way.";
 
@@ -114,7 +113,7 @@ public static partial class TorOnPc
         _ => TorYes.None,
     };
 
-    /// <summary>"bridge" when the torrc makes tor a bridge; "unknown" when that cannot be told (no torrc that could be read, or one that includes others); otherwise empty.</summary>
+    /// <summary>"bridge" if the torrc makes tor a bridge; "unknown" if it cannot be told (no readable torrc, or one that includes others); otherwise empty.</summary>
     public static string BridgeKind(string? text)
     {
         if (text is null) { return "unknown"; }
@@ -124,7 +123,7 @@ public static partial class TorOnPc
         return string.Empty;
     }
 
-    /// <summary>The ports a torrc listens on or reserves (relay, directory, socks, control, metrics and transport ports); the ones marked NoListen are only advertised and not counted.</summary>
+    /// <summary>The ports a torrc listens on or reserves (relay, directory, socks, control, metrics, transport). Ports marked NoListen are only advertised, so they are skipped.</summary>
     public static IReadOnlyList<int> Ports(string? text)
     {
         if (text is null) { return []; }

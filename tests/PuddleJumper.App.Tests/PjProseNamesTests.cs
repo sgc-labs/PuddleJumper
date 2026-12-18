@@ -146,7 +146,7 @@ public sealed class PjProseNamesTests
             ["docs/design/puddle-jumper-design.md"] = 38,
             ["docs/puddle-jumper-store-listing.md"] = 7,
             ["docs/elevated-helper.md"] = 3,
-            ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went (#109)
+            ["docs/packaging-puddle-jumper.md"] = 5,   // 6 until the Velopack installer's text went
             ["docs/geoip-lists.md"] = 3,
             ["docs/for-it-departments.md"] = 4,
             ["docs/release-puddle-jumper.md"] = 1,

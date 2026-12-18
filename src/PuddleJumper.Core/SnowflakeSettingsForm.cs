@@ -5,9 +5,8 @@ using System.Text.Json;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// What the settings window holds while the person edits: the proxy's settings as choices a beginner understands (a limit on people at
-/// once, a monthly limit, battery, a metered connection), what is wrong with them in a plain sentence, and exactly the settings that changed, ready for the
-/// elevated helper's <c>snowflake-settings</c>.
+/// Holds the proxy settings while the person edits them, as plain choices (people at once, monthly limit, battery, metered connection).
+/// Reports a plain-sentence problem and the settings that changed, for the helper's <c>snowflake-settings</c>.
 /// </summary>
 public sealed class SnowflakeSettingsForm
 {
@@ -49,14 +48,14 @@ public sealed class SnowflakeSettingsForm
     public int MonthStartsOnDay { get; set; }
 
     /// <summary>
-    /// Whether the monthly amount is spread across the month (issue sgc-labs/Chappaai#204): it also stops for the rest of the day once the day has used a
-    /// thirtieth of it (<see cref="DailyShareText"/>). Off unless chosen; only matters with the monthly limit on.
+    /// Spreads the monthly amount over the month: sharing also stops for the rest of the day once the day has used a thirtieth of it
+    /// (<see cref="DailyShareText"/>). Off by default; only matters with the monthly limit on.
     /// </summary>
     public bool SpreadMonth { get; set; }
 
     /// <summary>
-    /// What a day's share of a monthly amount is, as the person reads it ("about 3.3 GB a day", or in MB below 1 GB), or an empty string when
-    /// there is no amount to share. It is the number the proxy stops at, rounded to read: the proxy takes a thirtieth rounded down.
+    /// Reads a day's share of a monthly amount as text, such as "about 3.3 GB a day" (MB below 1 GB), or empty when there is no amount.
+    /// It is rounded to read; the proxy itself rounds a thirtieth down.
     /// </summary>
     public static string DailyShareText(int monthGB)
     {
@@ -76,10 +75,10 @@ public sealed class SnowflakeSettingsForm
     /// <summary>Whether it pauses while the PC runs on battery.</summary>
     public bool PauseOnBattery { get; set; }
 
-    /// <summary>Whether it pauses while Windows says this PC's connection is metered (issue #23).</summary>
+    /// <summary>Whether it pauses while Windows reports the connection as metered.</summary>
     public bool PauseOnMetered { get; set; }
 
-    /// <summary>Whether the proxy's log and crash log, and the helper's support log, are kept (issue sgc-labs/Chappaai#202); on unless the person turns it off.</summary>
+    /// <summary>Whether the proxy's log, crash log and the helper's support log are kept. On unless the person turns it off.</summary>
     public bool KeepLogs { get; set; }
 
     /// <summary>True when the logs kept so far are to be deleted with this save (only ever while <see cref="KeepLogs"/> is off).</summary>
@@ -93,7 +92,7 @@ public sealed class SnowflakeSettingsForm
         LimitPeople && People is < 1 or > 200 ? "Type a number from 1 to 200, or turn the limit off."
         : LimitMonth && MonthGB is < 1 or > 999999 ? "Type an amount from 1 to 999999 GB, or turn the limit off."
         : LimitMonth && MonthStartsOnDay is < 1 or > 28 ? "Type a day from 1 to 28 for the month to start on."   // only while its box can be edited
-        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MostMbit ? "Type a speed from 1 to 10000 megabits a second, or turn the limit off."
+        : LimitSpeed && SpeedMbit is < 1 or > SnowflakeProxy.MaxMbit ? "Type a speed from 1 to 10000 megabits a second, or turn the limit off."
         : null;
 
     /// <summary>Only the settings that differ from the ones in use, in the helper's argument names; null when nothing differs or the choices have a problem.</summary>
@@ -123,12 +122,11 @@ public sealed class SnowflakeSettingsForm
     }
 
     /// <summary>
-    /// A sentence to show before saving when the change would disconnect people using the proxy now, or null. Only a lower limit on people at once does
-    /// (issue #51): the proxy fixes its limit when it starts, so a new limit needs a restart, which drops everyone; the host restarts at once for a lower
-    /// one and waits for the first moment nobody is connected for a higher one, or for no limit, so a raise disconnects nobody who is connected and asks nothing
-    /// (Settings' note under the setting says that sharing then stops for at least 3 minutes while it starts again).
-    /// "Lower" is against the saved setting, which is the limit in force unless a raise is still waiting for that quiet moment: lowering it again
-    /// before then, to a number still above the one in force, is warned of here but drops nobody (the warning overstates, never understates).
+    /// A warning to show before saving when the change would disconnect people using the proxy now, or null.
+    /// The proxy fixes its people-at-once limit when it starts, so a new limit needs a restart, which drops everyone
+    /// and stops sharing for at least 3 minutes. The host restarts at once for a lower limit. For a higher limit or no limit
+    /// it waits until nobody is connected, so a raise disconnects nobody and gets no warning.
+    /// "Lower" compares with the saved setting, not the limit in force while a raise waits, so the warning may overstate but never understates.
     /// </summary>
     public string? Warning => LowersPeopleLimit
         ? "Lowering how many people can use it at once moves anyone using it now to another volunteer. It starts helping again after at least 3 minutes."

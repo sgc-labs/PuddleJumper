@@ -26,7 +26,7 @@ public sealed class SnowflakeSettingsFormTests
     [Fact]
     public void EveryMessageAboutANumberTellsThePersonWhatToTypeAndReadsLikeTheOthers()
     {
-        // #12: the four read as hints ("Type ..."), not as a fault the person caused
+        // the four read as hints ("Type ..."), not as a fault the person caused
         SnowflakeSettingsForm people = new(Now) { People = 0 };
         SnowflakeSettingsForm month = new(Now) { LimitMonth = true, MonthGB = 0, MonthStartsOnDay = 1 };
         SnowflakeSettingsForm day = new(Now) { LimitMonth = true, MonthGB = 5, MonthStartsOnDay = 29 };
@@ -36,10 +36,10 @@ public sealed class SnowflakeSettingsFormTests
         Assert.Equal("Type a day from 1 to 28 for the month to start on.", day.Problem);
         Assert.Equal("Type a speed from 1 to 10000 megabits a second, or turn the limit off.", speed.Problem);
         // the sentence says the range the check holds, top included: a number over it is told the same, not "1 or more", which it already is
-        Assert.Contains($"to {SnowflakeProxy.MostMbit} ", speed.Problem, StringComparison.Ordinal);
-        Assert.Equal(speed.Problem, new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MostMbit + 1 }.Problem);
+        Assert.Contains($"to {SnowflakeProxy.MaxMbit} ", speed.Problem, StringComparison.Ordinal);
+        Assert.Equal(speed.Problem, new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MaxMbit + 1 }.Problem);
         Assert.Equal(month.Problem, new SnowflakeSettingsForm(Now) { LimitMonth = true, MonthGB = 1000000, MonthStartsOnDay = 1 }.Problem);
-        Assert.Null(new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MostMbit }.Problem);
+        Assert.Null(new SnowflakeSettingsForm(Now) { LimitSpeed = true, SpeedMbit = SnowflakeProxy.MaxMbit }.Problem);
         foreach (string? sentence in new[] { people.Problem, month.Problem, day.Problem, speed.Problem })
         {
             Assert.StartsWith("Type ", sentence, StringComparison.Ordinal);
@@ -189,7 +189,7 @@ public sealed class SnowflakeSettingsFormTests
     [Theory]
     [InlineData(10, true, 5, true)]       // lower: the proxy restarts at once, so it warns
     [InlineData(10, true, 1, true)]
-    [InlineData(10, true, 20, false)]     // higher: it waits for nobody to be connected (issue #51), so nobody is dropped and nothing is asked
+    [InlineData(10, true, 20, false)]     // higher: it waits for nobody to be connected, so nobody is dropped and nothing is asked
     [InlineData(10, false, 10, false)]    // no limit: higher still
     [InlineData(10, true, 10, false)]     // no change at all
     [InlineData(0, true, 10, true)]       // a limit where there was none: fewer can come, so it restarts at once and warns
@@ -223,7 +223,7 @@ public sealed class SnowflakeSettingsFormTests
         f.LimitMonth = false;   // off: the 0 behind it no longer matters
         Assert.Null(f.Problem);
         f.MonthStartsOnDay = 29;
-        Assert.Null(f.Problem);   // nor does a day in its greyed-out box (#32, item 25): the person cannot edit it, so it cannot block Save
+        Assert.Null(f.Problem);   // nor does a day in its greyed-out box: the person cannot edit it, so it cannot block Save
         f.MonthStartsOnDay = 0;
         Assert.Null(f.Problem);
         f.LimitMonth = true;      // on: the box can be edited, so it is checked
@@ -270,7 +270,7 @@ public sealed class SnowflakeSettingsFormTests
         Assert.NotEmpty(op.Plan(changes));
     }
 
-    // ---- issue 23: pause on a metered connection
+    // ---- pause on a metered connection
 
     [Fact]
     public void PauseOnMeteredStartsAsInUseAndOnlyAChangeIsSent()

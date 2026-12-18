@@ -15,7 +15,7 @@ using PjMark = PuddleJumper.App.PuddleJumperMark;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall (issue #33).</summary>
+/// <summary>Puddle Jumper's mark in WPF: mark.svg's picture, still or in its slow snowfall.</summary>
 public sealed class PuddleJumperMarkTests
 {
     private static readonly XNamespace Svg = "http://www.w3.org/2000/svg";
@@ -219,7 +219,7 @@ public sealed class PuddleJumperMarkTests
         Assert.Null(ringShape.Fill);
         Assert.Equal(PjMark.Hex("#338CED"), ((SolidColorBrush)surfaceShape.Fill).Color);
         Assert.Equal(Num(surface, "fill-opacity"), surfaceShape.Fill.Opacity, 6);
-        // the ring is one blue all round (issue #80): a plain brush of mark.svg's own stroke colour, in both
+        // the ring is one blue all round: a plain brush of mark.svg's own stroke colour, in both
         Assert.Equal("#338CED", (string)ring.Attribute("stroke")!);
         var stroke = Assert.IsType<SolidColorBrush>(ringShape.Stroke);
         Assert.Equal(PjMark.Hex((string)ring.Attribute("stroke")!), stroke.Color);
@@ -231,7 +231,7 @@ public sealed class PuddleJumperMarkTests
     [Fact]
     public void TheRingIsOneBlueWithNoOrangeOrGradient() => Sta.Run(() =>
     {
-        // issue #80: a ring that went blue to orange read as split. Orange stays only in the craft's engine glow.
+        // a ring that went blue to orange read as split. Orange stays only in the craft's engine glow.
         XElement svg = MarkSvg();
         Assert.Empty(svg.Descendants(Svg + "linearGradient"));
         Assert.Empty(svg.Descendants(Svg + "radialGradient"));

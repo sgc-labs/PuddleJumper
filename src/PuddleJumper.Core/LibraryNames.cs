@@ -5,8 +5,8 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The names the shared library's sentences use, which the library does not know itself: the app's, and its speed limit's (sgc-labs/sgc-shared#85). Both of Puddle Jumper's
-/// programs (the window and the helper that runs with permission) give them first, before anything can be said.
+/// Names the shared library needs but cannot know: the app's name and its speed limit's name.
+/// Both programs (the window and the elevated helper) must set them before the library says anything.
 /// </summary>
 public static class LibraryNames
 {

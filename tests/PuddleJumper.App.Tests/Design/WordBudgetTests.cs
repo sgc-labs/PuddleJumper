@@ -11,7 +11,7 @@ using Sgc.Shell;
 namespace PuddleJumper.App.Tests.Design;
 
 /// <summary>
-/// The word budget (issue sgc-labs/sgc-shared#4): the owner's complaint was that the screens explain everything all the time, so each window has a hard limit on the
+/// The word budget: so that the screens do not explain everything all the time, each window has a hard limit on the
 /// words that are on show when it opens. Whatever more needs saying is behind a closed "Learn more" or an info glyph. The limits are in
 /// docs\design\puddle-jumper-design.md; the mock-ups, which hold the exact new copy, are counted here.
 /// </summary>
@@ -70,7 +70,7 @@ public sealed class WordBudgetTests
     [InlineData("helping", 30)]
     [InlineData("paused", 33)]
     [InlineData("warning", 37)]
-    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
@@ -105,7 +105,7 @@ public sealed class WordBudgetTests
     private static readonly Dictionary<string, SnowflakeReading?> RealStates = new()
     {
         ["ready"] = Counted(ProxyState.Running),
-        ["ready, past months"] = Counted(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] },   // closed, as it opens: its two words (#22)
+        ["ready, past months"] = Counted(ProxyState.Running) with { PastMonths = [new PastMonth(new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), 350, 12)] },   // closed, as it opens: its two words
         ["limited"] = Counted(ProxyState.Running, nat: "moderate"),
         ["helping"] = Counted(ProxyState.Running, people: 3),
         ["helping, limited"] = Counted(ProxyState.Running, nat: "moderate", people: 3),
@@ -134,7 +134,7 @@ public sealed class WordBudgetTests
             if (without is not null) { w.ApplyView(without.Show(null, Taken)); }
             else if (state == "not answering yet")
             {
-                ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer (sgc-labs/Chappaai#274)
+                ProxyStatus status = new();   // what an open window is told after 15 seconds with no answer
                 _ = status.Observe(null, Taken, forWindow: true);
                 w.ApplyView(status.Observe(null, Taken + ProxyStatus.WindowPatience, forWindow: true)!);
             }
@@ -176,7 +176,7 @@ public sealed class WordBudgetTests
     [InlineData("warning, limited", 37)]
     [InlineData("warning, tries again", 37)]
     [InlineData("warning, unreachable", 38)]   // #85
-    [InlineData("problem", 39)]   // 30 until its footer had the record's button (#119); "data used" is a word longer on each tile (#224)
+    [InlineData("problem", 39)]   // 30 until its footer had the record's button; "data used" is a word longer on each tile
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
@@ -201,7 +201,7 @@ public sealed class WordBudgetTests
     [InlineData("warning", 5, 65)]
     [InlineData("warning, helping", 5, 65)]
     [InlineData("warning, limited", 5, 65)]
-    [InlineData("warning, tries again", 5, 70)]   // the retry time and the stricter network, and who to ask (#82)
+    [InlineData("warning, tries again", 5, 70)]   // the retry time and the stricter network, and who to ask
     [InlineData("warning, unreachable", 5, 65)]
     [InlineData("problem", 5, 40)]
     [InlineData("program missing", 5, 40)]
@@ -254,7 +254,7 @@ public sealed class WordBudgetTests
     public void SettingsShowsNoSentenceUntilAnInfoGlyphIsPressed() => Sta.Run(() =>
     {
         int closed = Shown(BrandMode.Light, new SettingsMock());
-        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions (#111), 71 since Pause on a metered connection (#23)
+        Assert.InRange(closed, 40, 74);   // the mock keeps the logs, so it has the line under Delete logs on show as well as the sign-in line; 66 since Check for new versions, 71 since Pause on a metered connection
         Assert.True(Behind(BrandMode.Light, new SettingsMock(), new SettingsMock(notesOpen: true)) >= 80, "the notes exist, behind their seven glyphs, and the mock opens all seven");
     });
 
@@ -301,10 +301,8 @@ public sealed class WordBudgetTests
         return (shown, all - shown);
     }
 
-    // Every state of the real Settings window that changes what is on show, each held to its budget EXACTLY: the real count may be the budget or one under it, never more and never two or more under, so
-    // a sentence added to any state, or one cut, fails here and the budget (and the design's table, section 10) is changed on purpose. The design's own number for the window was 60, which the usual state was
-    // under until the switch Check for new versions (#111) added its 4 words (63, and 68 since #23); the states that put a line on show are over it only by that line, and the worst of them together is 119 (97 until the installed
-    // copy's line under Open Puddle Jumper when I sign in, #89, 103 until the line under Delete logs, 110 until #111, 112 until the sign-in switch took setup's name, and 114 until Pause on a metered connection, #23, added its 5 words to every state).
+    // Each state's word budget. The count may be the budget or one under it: a sentence added or cut fails here.
+    // Change the number and the design table together.
     public static TheoryData<string, bool, bool, bool, int, string, bool> SettingsStates => new()
     {
         { "usual", false, false, false, 68, "current", true },
@@ -390,7 +388,7 @@ public sealed class WordBudgetTests
     /// <summary>
     /// The setup notice's budget: its heading, its four lines (who connects, what they and the Tor Project's, Google's and BlackBerry's servers can see, no data or speed limit unless one is set and
     /// the rest of what is agreed, and that Windows asks next), the band, "Exactly what is shared" and the two buttons, and on a PC with a battery a fifth line, to remove sharing before going to work,
-    /// school or abroad (#89: 98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
+    /// school or abroad (98 until then, and still 98 on a PC with none). It is larger than the other windows' because it may not leave out a fact a person might refuse over, and it is the true
     /// number (docs\design\puddle-jumper-design.md, section 10).
     /// </summary>
     private const int SetupNoticeBudget = 107;
@@ -454,14 +452,14 @@ public sealed class WordBudgetTests
     {
         ["Remove sharing"] = (31, 19),
         ["Remove Puddle Jumper (package)"] = (37, 29),
-        ["Remove Puddle Jumper (installed apps)"] = (47, 34),   // #89: 40 until the Windows 11 three dots
+        ["Remove Puddle Jumper (installed apps)"] = (47, 34),   // 40 until the Windows 11 three dots
         ["Delete the logs (button)"] = (31, 21),
         ["Delete the logs (turning logs off)"] = (40, 21),
         ["Delete the logs (button, other changes saved with it)"] = (41, 21),
-        ["Update Snowflake"] = (38, 27),   // #125: what the update does to people being helped, as tested; #214: what Snowflake is
+        ["Update Snowflake"] = (38, 27),   // what the update does to people being helped, as tested; #214: what Snowflake is
         ["Finish updating Snowflake"] = (30, 6),
-        ["Replace Snowflake"] = (38, 42),   // #97: as Update Snowflake, and that the version that comes back may be older
-        ["Put back Snowflake"] = (32, 12),   // #81: the program gone, copied again from the app's folder
+        ["Replace Snowflake"] = (38, 42),   // as Update Snowflake, and that the version that comes back may be older
+        ["Put back Snowflake"] = (32, 12),   // the program gone, copied again from the app's folder
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (23, 28),
@@ -494,12 +492,12 @@ public sealed class WordBudgetTests
     [Fact]
     public void AboutShowsOneSentenceAndItsButtons() => Sta.Run(() =>
     {
-        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 56, 58);   // exact: 58 (63 until #198 shortened the line under Save a record for troubleshooting; 58 until #89 added the closed "Is it safe for me?", 5 words), the line under Save a record for troubleshooting being 18 of them (issue sgc-labs/Chappaai#252; #105 for how sharing has run) and Check for a newer version 5 (#111)
+        Assert.InRange(Shown(BrandMode.Light, new AboutMock()), 56, 58);   // exact: 58, of which the line under Save a record for troubleshooting is 18 and Check for a newer version 5
         Assert.True(Behind(BrandMode.Light, new AboutMock(), new AboutMock()) >= 50, "the small print is behind its disclosure");
     });
 
     [Fact]
-    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 31));   // #126: who is moved to another volunteer is on the line
+    public void TheRemovalQuestionIsOneSentence() => Sta.Run(() => Assert.InRange(Shown(BrandMode.Light, new ConfirmMock()), 12, 31));   // who is moved to another volunteer is on the line
 
     [Theory]
     [InlineData(ProgressStage.Working, 8)]

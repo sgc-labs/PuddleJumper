@@ -44,7 +44,7 @@ public sealed class SharingProgramUpdateTests
     [Fact]
     public void AnUnpinnedProgramIsDifferentAndABadCopyIsUnknown()
     {
-        // #97: an older app put over a newer one finds the newer program, and a changed file is not one either: neither is called older
+        // an older app put over a newer one finds the newer program, and a changed file is not one either: neither is called older
         using TestFolder root = new();
         using TestFolder app = new();
         _ = Program(root, SnowflakeLayout.ExeName, Encoding.ASCII.GetBytes("a newer version's program, or a changed one"));
@@ -89,9 +89,9 @@ public sealed class SharingProgramUpdateTests
     {
         using TestFolder root = new();
         string path = root.Combine(SnowflakeLayout.ExeName);
-        using (FileStream big = File.Create(path)) { big.SetLength(SharingProgramUpdate.MostBytes + 1); }   // sparse: nothing is written
+        using (FileStream big = File.Create(path)) { big.SetLength(SharingProgramUpdate.MaxBytes + 1); }   // sparse: nothing is written
         Assert.Equal(SharingProgramState.Unknown, SharingProgramUpdate.Check(root.Path, Pin));
-        using (FileStream atLimit = new(path, FileMode.Open)) { atLimit.SetLength(SharingProgramUpdate.MostBytes); }
+        using (FileStream atLimit = new(path, FileMode.Open)) { atLimit.SetLength(SharingProgramUpdate.MaxBytes); }
         Assert.Equal(SharingProgramState.Different, SharingProgramUpdate.Check(root.Path, Pin, earlierSha256: Earlier));   // the largest allowed is read, and is neither the pinned one nor an earlier one
     }
 
@@ -105,7 +105,7 @@ public sealed class SharingProgramUpdateTests
         string bad = Program(app, "bad.exe", Encoding.ASCII.GetBytes("not the pinned one"));
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin));
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
-        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse the run: install again (#192)
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse the run: install again
         _ = Program(root, SnowflakeLayout.NewExeName, Current);   // the new file beside it changes nothing
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));
     }
@@ -113,7 +113,7 @@ public sealed class SharingProgramUpdateTests
     [Fact]
     public void AProgramGoneWithNothingBesideItInAFolderSetupMadeIsMissingAndOfferedOnlyWithThePinnedCopy()
     {
-        // #81: an antivirus took it, say
+        // an antivirus took it, say
         using TestFolder root = new();
         using TestFolder app = new();
         string good = Program(app, "good.exe", Current);
@@ -122,7 +122,7 @@ public sealed class SharingProgramUpdateTests
         _ = Program(root, SnowflakeLayout.MarkerName, Encoding.ASCII.GetBytes("marker"));
         Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin, good));
         Assert.Equal(SharingProgramState.Missing, SharingProgramUpdate.Check(root.Path, Pin));
-        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: install again (#192)
+        Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, bad));   // the helper would refuse: install again
         Assert.Equal(SharingProgramState.NoCopy, SharingProgramUpdate.Check(root.Path, Pin, app.Combine("gone-too.exe")));   // the app's own copy went too: nothing to put back
         _ = Program(root, SnowflakeLayout.OldExeName, Older);
         Assert.Equal(SharingProgramState.NeedsRepair, SharingProgramUpdate.Check(root.Path, Pin, good));   // the old one beside it: a run cut short, as before

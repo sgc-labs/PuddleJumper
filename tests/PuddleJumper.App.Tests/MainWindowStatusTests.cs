@@ -12,9 +12,9 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press (sgc-labs/Chappaai#288), the real reason a run of the helper did not
-/// finish kept after the progress window is closed (sgc-labs/Chappaai#259), the tray's Switch sharing on reaching the helper (sgc-labs/Chappaai#236), and a newer sharing program said on the main
-/// window with its button, and in Settings away from the Remove buttons (sgc-labs/Chappaai#289).
+/// What the main window says about sharing between a press and its answer: "Starting up" from the Start press, the real reason a run of the helper did not
+/// finish kept after the progress window is closed, the tray's Switch sharing on reaching the helper, and a newer sharing program said on the main
+/// window with its button, and in Settings away from the Remove buttons.
 /// </summary>
 [Trait("Screen", "Size")]   // also run on the runner's small screen emulated (tests\check.ps1, Sgc.TestSupport's ScreenLimits)
 public sealed class MainWindowStatusTests
@@ -40,7 +40,7 @@ public sealed class MainWindowStatusTests
         Assert.True(Sta.Until(() => main.CheckSharingAsync().IsCompleted));
         Assert.Equal(SharingProgramState.UpToDate, main.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
         Assert.Equal(SharingProgramState.UpToDate, settings.ReadSharingProgram(CancellationToken.None).GetAwaiter().GetResult());
-        Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it (sgc-labs/Chappaai#327)
+        Assert.Equal(0, SharingProgramReader.RealReads);   // the real reader is what the app uses, and no test reaches it
         main.Close();
     });
     /// <summary>
@@ -58,7 +58,7 @@ public sealed class MainWindowStatusTests
         w.Apply(Reading(ProxyState.Error), Taken);   // a state with something to explain
         Looks.Settle(w);
         Assert.Equal(Visibility.Visible, w.ALearn.Visibility);
-        // the control stretches so its text can open full width without moving it (sgc-labs/sgc-shared#62); its header, what a person sees and clicks, is centred
+        // the control stretches so its text can open full width without moving it; its header, what a person sees and clicks, is centred
         FrameworkElement header = (FrameworkElement)w.ALearn.Template.FindName("AHeader", w.ALearn);
         double Centre(FrameworkElement e) => e.TranslatePoint(new System.Windows.Point(e.ActualWidth / 2, 0), w).X;
         Assert.InRange(Centre(header) - Centre(w.AHero), -1, 1);
@@ -108,7 +108,7 @@ public sealed class MainWindowStatusTests
 
     private static int Words(string text) => text.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
 
-    // ---- sgc-labs/Chappaai#288: "Starting up" from the press, not two seconds after it ----
+    // ---- "Starting up" from the press, not two seconds after it ----
 
     /// <summary>A window that polls with answers of its own (no reading, and Windows saying the service is there and stopped), on a clock of its own.</summary>
     private static (PjWindow Window, Action<TimeSpan> Pass) Stopped(Func<ControlAction, CancellationToken, Task<ControlResult>> run)
@@ -129,7 +129,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void AnErrorsFooterButtonSavesATroubleshootingRecord() => Sta.Run(() =>
     {
-        // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; the error retries by itself, so the button is the record its Learn more names (#119)
+        // DESIGN_SYSTEM section 12: a problem has a button that fixes it or says what to do; the error retries by itself, so the button is the record its Learn more names
         int saves = 0;
         var w = new PjWindow { SaveRecord = () => saves++ };
         w.Apply(Reading(ProxyState.Error), Taken);
@@ -163,7 +163,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void ANoteIsTimedByTheWindowsOwnClock() => Sta.Run(() =>
     {
-        // #120: every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock
+        // every time the window keeps (a note's end, a start Windows took, when it last looked at the counts) comes from Clock, never the PC's clock
         (PjWindow w, Action<TimeSpan> pass) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
         pass(TimeSpan.FromDays(400));   // far from the PC's own time, so a mix of the two shows
         DateTimeOffset now = w.Clock();
@@ -267,7 +267,7 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- sgc-labs/Chappaai#259: the reason a run of the helper did not finish is kept in the main window ----
+    // ---- the reason a run of the helper did not finish is kept in the main window ----
 
     private static ElevatedOutcome Failed(string reason, bool undone) => new(new ElevatedResult(false, reason, undone), Declined: false);
 
@@ -405,7 +405,7 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
-    // ---- sgc-labs/Chappaai#236: the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
+    // ---- the tray's Switch sharing on reaches the helper's switch-on, through the real forwarding ----
 
     [Fact]
     public void TraySwitchOnReachesTheHelperThroughTheHost() => Sta.Run(() =>
@@ -428,7 +428,7 @@ public sealed class MainWindowStatusTests
         Assert.Equal("Switches sharing on again. Windows asks your permission first.", ShellTrayIcon.HelpFor(TrayCommand.SwitchOn));
     }
 
-    // ---- sgc-labs/Chappaai#289: a newer sharing program waits ----
+    // ---- a newer sharing program waits ----
 
     private static PjWindow Updating(Func<SharingProgramState> state, Func<CancellationToken, Task<ElevatedOutcome>>? run = null, Func<bool>? confirm = null)
     {
@@ -461,7 +461,7 @@ public sealed class MainWindowStatusTests
         {
             Assert.Equal(line, w.AUpdateText.Text);
             Assert.InRange(Words(line), 1, 8);
-            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update (#97)
+            Assert.Equal(state == SharingProgramState.Different ? "Replace Snowflake" : "Update Snowflake", w.AUpdateNow.Content);   // a different version may be newer: putting the app's back is not an update
             Assert.Equal(PjWindow.SharingHelp(state), System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow));
             Assert.Contains("Windows asks your permission", System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow), StringComparison.Ordinal);
             Assert.Equal(System.Windows.Automation.AutomationLiveSetting.Polite, System.Windows.Automation.AutomationProperties.GetLiveSetting(w.AUpdateText));
@@ -475,7 +475,7 @@ public sealed class MainWindowStatusTests
     [InlineData(SharingProgramState.Different, "An administrator has to replace Snowflake (the program that does the sharing).")]
     public void AStandardAccountIsToldWhoCanUpdateWithNoButton(SharingProgramState state, string line) => Sta.Run(() =>
     {
-        // sgc-labs/PuddleJumper#206: the helper would only refuse it
+        // the helper would only refuse it
         Sta.UseDispatcherContext();
         int runs = 0;
         PjWindow w = new(new ProxyStatus { AccountCanApprove = false })
@@ -491,7 +491,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Assert.Equal(Visibility.Visible, w.AUpdate.Visibility);
         Assert.Equal(line, w.AUpdateText.Text);
-        Assert.InRange(Words(line), 1, 12);   // #214: six more, to say what Snowflake is
+        Assert.InRange(Words(line), 1, 12);   // six more, to say what Snowflake is
         Assert.Equal(Visibility.Collapsed, w.AUpdateNow.Visibility);
         Wait(w.UpdateSharingAsync());
         Assert.Equal(0, runs);
@@ -501,7 +501,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void ReplacingSnowflakeSaysPutBackNotUpToDate() => Sta.Run(() =>
     {
-        // #97: the version that comes with the app may be older than the different one it replaced
+        // the version that comes with the app may be older than the different one it replaced
         SharingProgramState state = SharingProgramState.Different;
         int runs = 0;
         PjWindow w = Updating(() => state, _ => { runs++; state = SharingProgramState.UpToDate; return Task.FromResult(new ElevatedOutcome(new ElevatedResult(true, null, false), false)); });
@@ -522,7 +522,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void AMissingProgramOffersPutBackOnce() => Sta.Run(() =>
     {
-        // #81: an antivirus took the program; Windows says the service is stopped, and a look at the folder finds it gone
+        // an antivirus took the program; Windows says the service is stopped, and a look at the folder finds it gone
         SharingProgramState state = SharingProgramState.Missing;
         int runs = 0, asked = 0;
         (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
@@ -580,7 +580,7 @@ public sealed class MainWindowStatusTests
             }
             else if (found == SharingProgramState.NoCopy)
             {
-                // #192: the app's own copy is gone too: installing again is offered, never Start
+                // the app's own copy is gone too: installing again is offered, never Start
                 Assert.Equal(SnowflakeSummary.ProgramAndCopyMissing.Headline, w.AHero.Headline);
                 Assert.Equal(SnowflakeSummary.ProgramAndCopyMissing.Line, w.AHero.Line);
                 Assert.Equal(RefusalFixes.InstallAgain.ButtonText, w.AAction.Content);
@@ -598,7 +598,7 @@ public sealed class MainWindowStatusTests
     [Fact]
     public void AStartAnAntivirusStoppedOffersWindowsSecurity() => Sta.Run(() =>
     {
-        // #82: Windows answered ERROR_VIRUS_INFECTED
+        // Windows answered ERROR_VIRUS_INFECTED
         int opened = 0;
         (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.ProgramBlocked));
         bool opens = false;
@@ -698,7 +698,7 @@ public sealed class MainWindowStatusTests
         Wait(w.CheckSharingAsync());
         Assert.StartsWith("Sharing cannot start", w.AUpdateText.Text, StringComparison.Ordinal);   // what it means for the person, on the line itself
         string help = System.Windows.Automation.AutomationProperties.GetHelpText(w.AUpdateNow);
-        Assert.Contains("Finishes the cut-short update", help, StringComparison.Ordinal);   // why sharing waits is the line on show (#32)
+        Assert.Contains("Finishes the cut-short update", help, StringComparison.Ordinal);   // why sharing waits is the line on show
         Assert.DoesNotContain("newer sharing program", help, StringComparison.Ordinal);            // not the help of an update that is merely ready
         state = SharingProgramState.UpdateReady;
         Wait(w.CheckSharingAsync());

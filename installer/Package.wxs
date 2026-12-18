@@ -2,24 +2,24 @@
 <!-- SPDX-License-Identifier: GPL-3.0-or-later
      Copyright (C) 2026 SGC Labs contributors
 
-     Puddle Jumper's MSI (#109), built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
-     helper and the sign-in entry already expect), a Start menu entry, a desktop shortcut when asked for, the one action of our own, which removes sharing on a complete removal, and WiX's closing of an open copy of the app (#139, below). It has no window of its
+     Puddle Jumper's MSI, built by WiX v7 with no Velopack: only our own published files, in Program Files\PuddleJumper\current (the folder the app, the
+     helper and the sign-in entry already expect), a Start menu entry, a desktop shortcut when asked for, the one action of our own, which removes sharing on a complete removal, and WiX's closing of an open copy of the app (below). It has no window of its
      own: it is installed by the setup .exe (Bundle.wxs), whose window is the family's, and Burn hides its entry from the Apps list so the setup's is the one. -->
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util">
-  <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (decided 9 Dec 2026, docs/decisions.md); the beta is replaced through its own row below (10 Dec 2026). -->
+  <!-- Its own upgrade code, not the 0.8.0 beta's Velopack code (docs/decisions.md); the beta is replaced through its own row below. -->
   <Package Name="Puddle Jumper" Manufacturer="SGC Labs" Version="$(var.Version)" UpgradeCode="{DA699A74-CEF3-4AB4-BF24-C922A3A6926F}"
            Scope="perMachine" Compressed="yes" Language="1033">
     <!-- the older version is removed inside the install's transaction, so an update that fails puts it back (afterInstallInitialize) -->
     <MajorUpgrade Schedule="afterInstallInitialize" DowngradeErrorMessage="A newer version of Puddle Jumper is already installed." />
     <!-- the 0.8.0 beta, under Velopack's upgrade code: every version of it is removed the same way, in the same transaction, as its own removal for an upgrade
-         (UPGRADINGPRODUCTCODE set, so its sharing and settings stay; docs/decisions.md, 10 Dec 2026; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
+         (UPGRADINGPRODUCTCODE set, so its sharing and settings stay; docs/decisions.md; Microsoft Learn, "Upgrade table", "RemoveExistingProducts action") -->
     <Upgrade Id="{F6632131-55F1-56E9-BBEC-8ACC6C9D7780}">
       <UpgradeVersion Minimum="0.0.0" IncludeMinimum="yes" Property="PJBETAFOUND" />
     </Upgrade>
     <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
 
     <StandardDirectory Id="ProgramFiles64Folder">
-      <!-- a private id (not all capitals), so the folder cannot be moved from the command line: the removal runs the helper in it as the system (#134) -->
+      <!-- a private id (not all capitals), so the folder cannot be moved from the command line: the removal runs the helper in it as the system -->
       <Directory Id="InstallFolder" Name="PuddleJumper">
         <Directory Id="CurrentFolder" Name="current">
           <Component Id="AppExe">
@@ -32,11 +32,11 @@
             <Exclude Files="$(var.Publish)\PuddleJumper.App.exe" />
             <Exclude Files="$(var.Publish)\PuddleJumper.Elevated.exe" />
           </Files>
-          <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes (the leftover seen in #100).
+          <!-- the helper makes current\support (its lock, and the support log if logs are kept) as it runs; nothing installed it, so the removal says it goes.
                The row names the lock only, never the log or its guard: an update runs the removal of the version before too, and the log is kept through an update (not one from the 0.8.0 beta, whose own removal deletes the whole install folder); the helper
-               a complete removal starts deletes the log, its guard and the lock it makes later itself (#135, sgc-labs/sgc-shared#67, sgc-labs/sgc-shared#95).
+               a complete removal starts deletes the log, its guard and the lock it makes later itself.
                These rows match only what is there when the removal's script is written.
-               In the removal's log (#135) current stayed when the app's files went, because support was still in it, and no row asked for it again; so current and
+               In the removal's log current stayed when the app's files went, because support was still in it, and no row asked for it again; so current and
                the install folder each have a row too, and like support each goes only when empty (Microsoft Learn, "RemoveFile table"). Deepest first, in the source and by key. -->
           <Directory Id="SupportFolder" Name="support">
             <Component Id="SupportCleanup" Guid="*">
@@ -75,21 +75,16 @@
       </Component>
     </StandardDirectory>
 
-    <!-- An open copy of the app is closed before this package replaces or removes its files (#139): in an install over an older version, an update, a repair
-         and a removal. The setup window's answer to Windows Installer's files-in-use message closed nothing (#139), and the app's own window only hides to the
-         tray, so WiX's CloseApplication does it, by the program's file name. First, as the installing person, every window of every copy on that person's
-         desktop is asked to end its session (WM_QUERYENDSESSION, then WM_ENDSESSION, with ENDSESSION_CLOSEAPP), which the app takes as Windows signing out
-         (App.SessionEnding): WPF ends an app whose SessionEnding is not cancelled. Then, as the system, any copy still running after up to 5 seconds, in any
-         session and under any account, is ended (TerminateProcess, exit code 1), never left for a restart (RebootPrompt="no"). The sharing program is a
-         separate program and keeps running.
-         Where: after RemoveExistingProducts, before RemoveFiles and InstallFiles. Nothing that writes to the install's script may come between InstallInitialize
-         and RemoveExistingProducts (ICE63; Microsoft Learn, "RemoveExistingProducts action"), and the closing writes the ending step to it. The older version is
-         removed first, as its own removal: from this version on, that removal closes the app the same way before its files go; the 0.8.0 beta has no such step,
-         so its open copy's files are moved aside by Windows Installer, and the copy is then closed here (WiX's util extension, "CloseApplication"; its source,
-         CloseApps.cpp and UtilExtension_Platform.wxi; docs/decisions.md, 10 Dec 2026). -->
+    <!-- Close any running copy of the app before its files are replaced or removed (install over an older version, update, repair,
+         removal). The app hides to the tray instead of closing, so WiX's CloseApplication sends each copy WM_QUERYENDSESSION and
+         WM_ENDSESSION with ENDSESSION_CLOSEAPP, which WPF treats as sign-out (App.SessionEnding), and ends any copy still running
+         after 5 seconds, without asking for a restart. The sharing program is separate and keeps running.
+         Scheduled after RemoveExistingProducts and before RemoveFiles and InstallFiles: nothing that writes to the script may sit between
+         InstallInitialize and RemoveExistingProducts (ICE63). The 0.8.0 beta has no such step, so its open copy is closed here after
+         Windows Installer moves its files aside. See docs/decisions.md. -->
     <util:CloseApplication Id="PjCloseOpenApp" Target="PuddleJumper.App.exe" EndSessionMessage="yes" RebootPrompt="no" TerminateProcess="1" Timeout="5" />
 
-    <!-- A complete removal removes sharing too (sgc-labs/Chappaai#222): the installed helper, as the system, before the files go, never failing the removal.
+    <!-- A complete removal removes sharing too: the installed helper, as the system, before the files go, never failing the removal.
          Not in an update (UPGRADINGPRODUCTCODE), a repair or an install. -->
     <CustomAction Id="PjRemoveSharingOnUninstall" FileRef="HelperExe" ExeCommand="--remove-for-uninstall" Execute="deferred" Impersonate="no" Return="ignore" />
     <InstallExecuteSequence>

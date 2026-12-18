@@ -8,11 +8,10 @@ using Sgc.Shell;
 namespace PuddleJumper.App;
 
 /// <summary>
-/// The tray icon (issue #35): the health badge and tooltip follow the proxy through the same <see cref="ProxyStatus"/> as the
-/// window, a click opens the window, and a short menu offers only what works now. It asks the proxy every 30 seconds while the
-/// window is closed (while it is open the window's own, faster, asking feeds the same status). What a menu choice came to is
-/// said in a notification, since the window may be hidden. Everything it reaches outside itself comes in through
-/// <see cref="TrayParts"/>, so the tests run it with no real tray.
+/// The tray icon. Its badge and tooltip follow the same <see cref="ProxyStatus"/> as the window, a click opens the window,
+/// and the short menu offers only what works now. It asks the proxy every 30 seconds while the window is closed; while the
+/// window is open, the window's own faster polling feeds the same status. Menu results are shown in a notification, since
+/// the window may be hidden. Outside parts come in through <see cref="TrayParts"/> so tests can run it without a real tray.
 /// </summary>
 internal sealed class TrayHost : ITrayHost
 {
@@ -44,7 +43,7 @@ internal sealed class TrayHost : ITrayHost
         _look = parts.Look();
         parts.Icon.Clicked += OnClicked;
         _status.Changed += Apply;
-        _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in (sgc-labs/Chappaai#228)
+        _ = _status.ShowLooking(_now());   // raises Changed: the first icon, tooltip and menu: checking, until the first reading is in
         parts.Icon.Show();
         parts.Timer.Tick += OnTick;
         parts.Timer.Start();
@@ -55,8 +54,7 @@ internal sealed class TrayHost : ITrayHost
     internal int CachedIcons => _icons.Count;
 
     /// <summary>
-    /// Says something in a notification next to the tray icon. No title and no icon of its own: Windows already puts the
-    /// app's name and mark at the top of the notification.
+    /// Shows text in a notification by the tray icon. It sets no title or icon because Windows already shows the app's name and icon.
     /// </summary>
     public void Say(string text)
     {
@@ -65,8 +63,8 @@ internal sealed class TrayHost : ITrayHost
     }
 
     /// <summary>
-    /// Draws the icons again if high contrast, the taskbar's theme or the scaling changed since they were drawn. Called when
-    /// Windows says its settings changed; does nothing when they are the same, so it is cheap to call for any change.
+    /// Redraws the icons if high contrast, the taskbar theme or scaling changed. Call it on any Windows settings change;
+    /// it does nothing when the look is the same.
     /// </summary>
     public void RefreshLook()
     {
@@ -103,7 +101,7 @@ internal sealed class TrayHost : ITrayHost
         if (_acting || _status.Current?.Action != offered) { return; }   // not inside the try: a press turned away must not free the one still working
         _acting = true;
         bool pressing = command == TrayCommand.Start;
-        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window (sgc-labs/Chappaai#288); raises Changed, which draws it
+        if (pressing) { _ = _status.NoteStartPressed(_now()); }   // "Starting up" from the press, as in the window; raises Changed, which draws it
         try
         {
             CancellationToken stop = _stop.Token;
@@ -114,8 +112,8 @@ internal sealed class TrayHost : ITrayHost
             if (command == TrayCommand.Continue && result == ControlResult.Done) { _status.NoteContinueAccepted(); }
             if (command == TrayCommand.Pause && result == ControlResult.Done) { _status.NotePaused(); }   // a silent service then says "Paused" with Continue, until Windows says otherwise
             if (command == TrayCommand.Start && result == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
-            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // #81: the icon then says it is missing, and Open offers to put it back
-            if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // #82: the icon then says an antivirus blocked it, and Open offers Windows Security
+            if (result == ControlResult.ProgramMissing) { await LookAtProgramAsync(stop); }   // the icon then says it is missing, and Open offers to put it back
+            if (result == ControlResult.ProgramBlocked) { _ = _status.NoteProgramBlocked(true); }   // the icon then says an antivirus blocked it, and Open offers Windows Security
             Say(SnowflakeServiceControl.Sentence(result));
             await Task.Delay(_parts.Settle, stop);   // the service takes a moment to change what its page says
             await AskAsync();
@@ -150,17 +148,18 @@ internal sealed class TrayHost : ITrayHost
             if (reading is not null) { _knownThere = _stoppedInGrace = false; }   // it answered: if it stops answering, whether it is still there is a new question
             if (_startsSeen != _status.StartsAccepted) { _startsSeen = _status.StartsAccepted; _knownThere = false; _probedAt = DateTimeOffset.MinValue; }   // or "Did not stay on" could be said of one that runs
             if (_stoppedInGrace && !_status.InSignInGrace(_now())) { _stoppedInGrace = _knownThere = false; }   // or "Start sharing" could be offered for one that has started since
-            // One said to be up, by the tray or by a window since closed, is asked about whatever was learned before: it may stop at any moment, and only Windows can say so.
-            if (reading is null && !_status.IsNotInstalled && (!_knownThere || _status.IsServiceUp) && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeEvery)
+            // A service reported up (by the tray or a since-closed window) is still probed,
+            // whatever was learned before: it may stop at any time, and only Windows can tell.
+            if (reading is null && !_status.IsNotInstalled && (!_knownThere || _status.IsServiceUp) && _parts.Probe is { } probe && _now() - _probedAt >= TrayParts.ProbeInterval)
             {
-                _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all? (sgc-labs/Chappaai#282)
+                _probedAt = _now();   // no answer: is it that sharing is not set up on this PC at all?
                 ControlResult probed = ControlResult.Failed;
                 try { probed = await probe(_stop.Token); }
                 catch (OperationCanceledException) { return; }
                 catch (Exception) { /* not told: it stays as it was */ }
                 if (_disposed) { return; }
-                // Only "not there" is told. A service that is there and stopped is what a service set to start a little after Windows looks like for its first minutes (sgc-labs/Chappaai#228): the tray,
-                // which nobody is looking at, keeps "Checking" for those minutes rather than offer a Start the service may not need.
+                // Only "not installed" is reported from a stopped service. A service set to start after Windows looks stopped for its first minutes,
+                // so the tray keeps showing "Checking" then rather than offer a Start it may not need.
                 if (probed == ControlResult.NotInstalled) { _status.NoteNotInstalled(); }
                 else if (probed == ControlResult.Done) { _status.NoteStopped(false); }   // up and silent: its status cannot be read, not "Not running"
                 else if (probed == ControlResult.Changing) { _status.NoteChanging(); }
@@ -170,13 +169,14 @@ internal sealed class TrayHost : ITrayHost
                 {
                     _stoppedInGrace = _status.InSignInGrace(_now());
                     if (_status.IsServiceUp) { _status.NoteStopped(true); }   // it was said to be up and is not: that must not stay said
-                    await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone (#81); asked as seldom as the probe itself
+                    await LookAtProgramAsync(_stop.Token);   // stopped may be a program that is gone; asked as seldom as the probe itself
                 }
                 if (_disposed) { return; }
-                // Windows gave an answer (there and stopped, or no right to ask): asking again changes nothing the tray does, so it is not asked again until something makes it a
-                // new question (above: a reading come and gone, an accepted Start, the first minutes over, or the service said to be up). A service that stays stopped would
-                // otherwise cost a question to Windows' service manager every 30 seconds for as long as the tray runs. Removing sharing through Puddle Jumper says "not set
-                // up" itself. A probe that failed (Windows did not answer, or not in time) is asked again, at the usual pace, and so is a service that is up and silent, or paused, or one set up by another account (it may be removed).
+                // Once Windows gives a firm answer (stopped, or no right to ask), stop probing until something makes it a new question:
+                // a reading comes and goes, a Start is accepted, the first minutes end, or the service is said to be up. This avoids asking
+                // the service manager every 30 seconds for a service that stays stopped. Removing sharing through Puddle Jumper says
+                // "not set up" itself. A failed probe (Windows did not answer, or not in time) is asked again at the usual pace, and so is
+                // a service that is up and silent, paused, or set up by another account (it may be removed).
                 _knownThere = probed is not (ControlResult.Failed or ControlResult.Done or ControlResult.Changing or ControlResult.Paused or ControlResult.SetUpByAnother);
             }
             _ = _status.Observe(reading, _now());   // raises Changed, which draws it
@@ -187,7 +187,7 @@ internal sealed class TrayHost : ITrayHost
         }
     }
 
-    /// <summary>Looks whether sharing's program is missing and tells the status (#81). A look that fails tells it nothing.</summary>
+    /// <summary>Tells the status whether sharing's program is missing. A failed check tells it nothing.</summary>
     private async Task LookAtProgramAsync(CancellationToken stop)
     {
         if (_parts.Program is not { } program) { return; }
@@ -257,7 +257,7 @@ internal sealed class TrayHost : ITrayHost
                 }
                 catch (Exception)
                 {
-                    // the icon is tried again at the next reading; the menu below still follows what is offered now (#101)
+                    // The icon is retried at the next reading; the menu below still updates.
                 }
             }
             string key = string.Join('|', menu.Select(m => m.Command));

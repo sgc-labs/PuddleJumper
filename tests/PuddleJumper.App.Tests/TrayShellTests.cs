@@ -16,7 +16,7 @@ using PuddleJumper.App;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="PjShell"/> that can be tried without touching the real tray (issue #35).</summary>
+/// <summary>The real pieces under <see cref="TrayHost"/> and <see cref="PjShell"/> that can be tried without touching the real tray.</summary>
 public sealed class TrayShellTests
 {
     [Fact]
@@ -28,7 +28,7 @@ public sealed class TrayShellTests
         Assert.NotNull(icon.Menu);
         MenuItem[] items = [.. icon.Menu.Items.OfType<MenuItem>()];
         Assert.Equal(["Open Puddle Jumper", "Start sharing", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], items.Select(i => (string)i.Header).ToArray());
-        Assert.All(items, i => Assert.False(i.IsCheckable));   // plain entries: the sign-in choice is in Settings (#95)
+        Assert.All(items, i => Assert.False(i.IsCheckable));   // plain entries: the sign-in choice is in Settings
         foreach (MenuItem item in items) { item.RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent)); }
         Assert.Equal([TrayCommand.Open, TrayCommand.Start, TrayCommand.Settings, TrayCommand.About, TrayCommand.Exit], chosen);
     });
@@ -36,7 +36,7 @@ public sealed class TrayShellTests
     [Fact]
     public void ReplacedIconsStayUsableAndCanBeSetAgain() => Sta.Run(() =>
     {
-        // The tray library disposes the icon it held when given another, and the tray keeps one icon per state and sets them again (#101): handed its own, a state shown
+        // The tray library disposes the icon it held when given another, and the tray keeps one icon per state and sets them again: handed its own, a state shown
         // before came back as a disposed icon, the set failed, and the icon and the menu stayed as they were.
         using ShellTrayIcon icon = new();   // never shown: no icon is put in the real tray
         using System.Drawing.Icon good = (System.Drawing.Icon)System.Drawing.SystemIcons.Application.Clone();
@@ -139,7 +139,7 @@ public sealed class TrayShellTests
     [Fact]
     public void AnOpenMenuGetsTheNewEntriesWhenItCloses() => Sta.Run(() =>
     {
-        // The first reading comes a moment after the app starts and changes "checking"'s entries to the state's: a swap while the person has the menu open took it from under them (sgc-labs/Chappaai#312).
+        // The first reading comes a moment after the app starts and changes "checking"'s entries to the state's: a swap while the person has the menu open took it from under them.
         using ShellTrayIcon icon = new();
         List<TrayCommand> chosen = [];
         icon.SetMenu([new TrayMenuItem("One", TrayCommand.Open)], _ => { });
@@ -174,7 +174,7 @@ public sealed class TrayShellTests
     [Fact]
     public void ARightClickRefreshesAStuckOpenMenu() => Sta.Run(() =>
     {
-        // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good (sgc-labs/Chappaai#312)
+        // the wait for "closed" must not be the only way out: a menu whose IsOpen stays true (or whose Closed is never raised) would keep the "checking" entries for good
         using ShellTrayIcon icon = new();
         List<TrayCommand> chosen = [];
         icon.SetMenu([new TrayMenuItem("One", TrayCommand.Open)], _ => { });

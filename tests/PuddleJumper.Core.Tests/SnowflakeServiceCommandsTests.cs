@@ -4,7 +4,7 @@ using System.Text;
 
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>The sc.exe command lines a Snowflake proxy's service needs (issue #38), how sc.exe's results are judged, and the service's reads (issue #58).</summary>
+/// <summary>The sc.exe command lines a Snowflake proxy's service needs, how sc.exe's results are judged, and the service's reads.</summary>
 public sealed class SnowflakeServiceCommandsTests
 {
     [Fact]
@@ -56,7 +56,7 @@ public sealed class SnowflakeServiceCommandsTests
         Assert.False(r.Said(SnowflakeService.MarkedForDeletion));
     }
 
-    // ---- an sc.exe another program ended early (sgc-labs/Chappaai#291): it chose the exit code, and sc.exe printed nothing
+    // ---- an sc.exe another program ended early: it chose the exit code, and sc.exe printed nothing
 
     [Fact]
     public void ASuccessThatPrintedNothingIsNotASuccess()
@@ -107,7 +107,7 @@ public sealed class SnowflakeServiceCommandsTests
     public void ExitZeroWithAPrintedFailureIsNotOk(string output, bool ok) =>
         Assert.Equal(ok, new ScResult(0, output).Ok);
 
-    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8 (sgc-labs/Chappaai#291)
+    // ---- what sc.exe writes is in the PC's OEM code page, not UTF-8
 
     private static readonly string[] Letters = ["\u00C4", "\u0416", "\u0391", "\u30A2"];   // A-umlaut, Zhe, Alpha, katakana A: none is ASCII
 
@@ -251,7 +251,7 @@ public sealed class SnowflakeServiceCommandsTests
         _ = Assert.Throws<InvalidOperationException>(() => service.Config("SgcSnowflake"));
         Assert.Equal(0, await service.ProcessIdAsync("SgcSnowflake", CancellationToken.None));   // "Windows did not say", as before
 
-        // a run cancelled while Windows has not answered is a cancel at once, not a 15 s wait ending as a failure (outside audit of #58)
+        // a run cancelled while Windows has not answered is a cancel at once, not a 15 s wait ending as a failure
         using CancellationTokenSource cancelled = new();
         SnowflakeService slow = new(pc, (_, _) => Task.CompletedTask, TimeSpan.FromSeconds(30));
         cancelled.CancelAfter(TimeSpan.FromMilliseconds(100));

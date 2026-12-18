@@ -6,7 +6,7 @@ using System.Security.Principal;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// What a replaced settings file or country list must still be afterwards (sgc-labs/PuddleJumper#7): owned by Administrators, changeable by administrators alone, and with exactly the permissions
+/// What a replaced settings file or country list must still be afterwards: owned by Administrators, changeable by administrators alone, and with exactly the permissions
 /// it had before, which are the folder's, so the proxy's service account can still read it. A test that only compares the bytes would pass for a file the proxy can no longer open.
 /// </summary>
 internal static class ReplacedFileRights

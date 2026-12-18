@@ -9,7 +9,7 @@ using PjConfirm = Sgc.Shell.ConfirmWindow;
 
 namespace PuddleJumper.App.Tests;
 
-/// <summary>The question Puddle Jumper asks in a window of its own, in place of Windows' message box (issue sgc-labs/Chappaai#196).</summary>
+/// <summary>The question Puddle Jumper asks in a window of its own, in place of Windows' message box.</summary>
 public sealed class ConfirmWindowTests
 {
     // The generic behaviour of the window (buttons, keys, text size, Learn more, announcements) is tested in sgc-shared, with sample words: tests\Sgc.Shell.Tests\ConfirmWindowTests.cs.
@@ -125,7 +125,7 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Keep it", remove.No);
         Assert.Contains("moved to another volunteer", remove.Line, StringComparison.Ordinal);        // who is affected, and what goes, is on show and not behind Learn more
         Assert.Contains("deleted", remove.Line, StringComparison.Ordinal);
-        // #12: the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
+        // the line names the sharing program, so it cannot be read as Puddle Jumper itself going; that the app stays is said behind Learn more
         Assert.Contains("the sharing program and its settings, logs and totals are deleted", remove.Line, StringComparison.Ordinal);
         Assert.StartsWith("Puddle Jumper stays on this PC", remove.More, StringComparison.Ordinal);
         Assert.DoesNotContain("Chappa'ai", remove.More, StringComparison.Ordinal);
@@ -149,7 +149,7 @@ public sealed class ConfirmWindowTests
             Assert.Contains(how, app.Line + " " + app.More, StringComparison.Ordinal);
             Assert.Contains("its program, settings, logs and totals are deleted", app.Line, StringComparison.Ordinal);
         }
-        // #12: the line names what is deleted instead of saying "not yours" (the removal deletes the service, its record of what happens, its speed limit
+        // the line names what is deleted instead of saying "not yours" (the removal deletes the service, its record of what happens, its speed limit
         // and its own folder, SnowflakeRemove, and the app's own install folder: nothing of the person's)
 
         ConfirmCopy logs = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere);
@@ -163,7 +163,7 @@ public sealed class ConfirmWindowTests
         Assert.Contains("Your other changes in this window are saved with it", logsAndSave.Line, StringComparison.Ordinal);   // Delete logs saves the rest of what was edited: said before agreeing
         Assert.Contains("Windows asks for your permission with the save", logs.More, StringComparison.Ordinal);
         Assert.DoesNotContain("either way", logs.Line, StringComparison.Ordinal);       // the button does not save when it is answered no: it must not say that logs are turned off either way
-        // sgc-labs/Chappaai#286: Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
+        // Save with logs turned off goes on to save whichever button is pressed, and the line says so, on show and not behind Learn more
         ConfirmCopy turnsOff = ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true);
         Assert.Equal("Delete the logs?", turnsOff.Question);
         Assert.Equal(ConfirmWords.KeepWhatIsThere, turnsOff.No);
@@ -174,7 +174,7 @@ public sealed class ConfirmWindowTests
 
         ConfirmCopy updateSharing = ConfirmWords.UpdateSharing;
         Assert.Equal("Update Snowflake", updateSharing.Yes);
-        Assert.Contains("Anyone being helped moves to another volunteer after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line (#125)
+        Assert.Contains("Anyone being helped moves to another volunteer after a short pause", updateSharing.Line, StringComparison.Ordinal);   // the cost is on the line
         Assert.Contains("up to 30 seconds", updateSharing.Line, StringComparison.Ordinal);
         Assert.Contains("Windows asks for your permission", updateSharing.More, StringComparison.Ordinal);
         Assert.Equal((ConfirmWords.CloseUnsavedYes, ConfirmWords.CloseUnsavedNo), (ConfirmWords.CloseUnsaved.Yes, ConfirmWords.CloseUnsaved.No));
@@ -185,8 +185,8 @@ public sealed class ConfirmWindowTests
         Assert.Equal("Update", update.Yes);
         Assert.Equal("Not now", update.No);
         Assert.Contains("stops for a moment", update.Line, StringComparison.Ordinal);   // the consequence is on show
-        Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake (#125)
-        Assert.Contains("If paused, sharing runs up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does (#62), behind Learn more for the word budget
+        Assert.Contains("moves to another volunteer", update.Line, StringComparison.Ordinal);   // the same restart as Update Snowflake
+        Assert.Contains("If paused, sharing runs up to 30 seconds", update.More, StringComparison.Ordinal);   // what a paused sharing does, behind Learn more for the word budget
         Assert.Contains("Windows asks for your permission", update.More, StringComparison.Ordinal);
         Assert.Equal("Add", ConfirmWords.UpdateCountries("Add the list of countries").Yes);
     }

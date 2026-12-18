@@ -52,13 +52,13 @@ internal interface ITrayTimer : IDisposable
     void Stop();
 }
 
-/// <summary>What the tray does for the app when the person picks something.</summary>
-/// <param name="WindowOpen">Whether the main window is open (then it asks the proxy, not the tray).</param>
+/// <summary>What the tray asks the app to do when the person picks a menu entry.</summary>
+/// <param name="WindowOpen">Whether the main window is open; then the window asks the proxy, not the tray.</param>
 /// <param name="Open">Shows the main window.</param>
-/// <param name="Settings">Shows the main window and then the settings.</param>
-/// <param name="About">Shows the main window and then the About window.</param>
+/// <param name="Settings">Shows the main window, then the settings.</param>
+/// <param name="About">Shows the main window, then the About window.</param>
 /// <param name="Exit">Closes Puddle Jumper.</param>
-/// <param name="SwitchOn">Shows the main window and switches sharing on through it (Windows asks for permission there, with its progress window).</param>
+/// <param name="SwitchOn">Shows the main window and switches sharing on there, where Windows asks for permission with its progress window.</param>
 internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Settings, Action About, Action Exit, Action? SwitchOn = null);
 
 /// <summary>What <see cref="TrayHost"/> reaches the outside through. <see cref="Real"/> is the real one; a test swaps each part.</summary>
@@ -70,8 +70,8 @@ internal sealed record TrayActions(Func<bool> WindowOpen, Action Open, Action Se
 /// <param name="MakeIcon">Draws the icon for a level, or with no badge for none (still checking).</param>
 /// <param name="Settle">How long to wait after a menu choice before asking the proxy what it did.</param>
 /// <param name="Now">The clock the tray's readings are stamped with (null: the real one); a test sets it to see what happens minutes after the tray started.</param>
-/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeEvery"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
-/// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing (#81).</param>
+/// <param name="Probe">Asks Windows whether sharing's service is there, and stopped or not (null: never asked); the tray asks only while nothing answers, at most every <see cref="ProbeInterval"/>, and once Windows has said it is there and not up, not again until a reading has come and gone, a Start is accepted, the service is said to be up, or (for "stopped" said in the first minutes) those minutes are over.</param>
+/// <param name="Program">Looks at sharing's program file (null: never looked at): asked when Windows says sharing is stopped or could not find the program, to say when the program is missing.</param>
 internal sealed record TrayParts(
     ITrayIcon Icon,
     ITrayTimer Timer,
@@ -84,8 +84,8 @@ internal sealed record TrayParts(
     Func<CancellationToken, Task<ControlResult>>? Probe = null,
     Func<CancellationToken, Task<SharingProgramState>>? Program = null)
 {
-    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers: the pace the window asks at (sgc-labs/Chappaai#282).</summary>
-    internal static readonly TimeSpan ProbeEvery = TimeSpan.FromSeconds(30);
+    /// <summary>How often, at most, the tray asks Windows whether sharing is set up while nothing answers; the same pace as the window.</summary>
+    internal static readonly TimeSpan ProbeInterval = TimeSpan.FromSeconds(30);
 
     /// <summary>How often the tray asks the proxy while the window is closed.</summary>
     internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(30);
@@ -119,15 +119,15 @@ internal sealed class ShellTrayIcon : ITrayIcon
     private readonly IDisposable _following;
     private Action<TrayCommand> _choose = _ => { };
 
-    /// <summary>Wires the icon's click and the menu about to open, and has the menu follow Windows' light, dark and high contrast looks while the app runs (sgc-labs/Chappaai#309).</summary>
+    /// <summary>Wires the click and menu events, and has the menu follow Windows' light, dark and high contrast looks.</summary>
     internal ShellTrayIcon()
     {
         _icon.TrayLeftMouseUp += (_, _) => Clicked?.Invoke();
         _icon.TrayBalloonTipClicked += (_, _) => Clicked?.Invoke();   // a notification says what there is to see in the window, so pressing it opens the window
         _icon.PreviewTrayContextMenuOpen += (_, _) =>
         {
-            // A right-click again means the menu that was open is gone. If its "closed" was never told to us (IsOpen left true), the entries that waited for it go in now, before this
-            // menu opens, so a stale "open" can never keep the first entries for good.
+            // A new right-click means the last menu is gone, even if its Closed event never came (IsOpen stuck true).
+            // Put in any waiting entries now, before this menu opens, so a stale menu cannot keep the first entries for good.
             if (_waiting is { } entries) { Apply(entries, force: true); }
         };
         // Told after the application's own follower (it was started first, and each is queued in turn) has put the new set in.
@@ -136,12 +136,12 @@ internal sealed class ShellTrayIcon : ITrayIcon
         _settle = new DispatcherTimer(SettleAfter,DispatcherPriority.Normal, (_, _) => RestyleIfMoved(BrandTheme.Current), Dispatcher.CurrentDispatcher) { IsEnabled = false };
     }
 
-    /// <summary>What the menu's colours come from: the set Windows asks for, the colours of Windows it takes in high contrast, and the token dictionary the application holds (a new one each time it reloads the set).</summary>
+    /// <summary>What the menu's colours come from: Windows' mode, its high contrast colours, and the app's token dictionary (replaced on each reload).</summary>
     private readonly record struct Look(BrandMode Mode, WindowsColours Colours, ResourceDictionary? Tokens);
 
     private static Look LookNow(BrandMode mode) => new(mode, BrandTheme.Sample(), BrandTheme.TokenSetIn(Application.Current?.Resources));
 
-    /// <summary>How long after a report the look is checked once more: a little after the application's own follower looks again (one second, to let the system's colours settle), which is when it may reload its set.</summary>
+    /// <summary>When to check the look again after a report: just after the app's own follower rechecks (one second on) and may reload its set.</summary>
     internal static readonly TimeSpan SettleAfter = TimeSpan.FromMilliseconds(1500);
 
     private Look _lookedAt;
@@ -223,7 +223,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     /// <summary>The tooltip as the tray library holds it now: empty until the icon is in the tray, then the words last set.</summary>
     internal string AppliedToolTip => _icon.ToolTipText ?? string.Empty;
 
-    /// <summary>What puts the icon in the tray: the library's own add. A test swaps it, so the order of the add and the tooltip is tried without an icon in the person's real tray.</summary>
+    /// <summary>Adds the icon to the tray. A test swaps it to check the order of add and tooltip without a real tray icon.</summary>
     internal Action<TaskbarIcon> AddToTray { get; set; } = icon => icon.ForceCreate(enablesEfficiencyMode: false);
 
     /// <inheritdoc />
@@ -242,7 +242,7 @@ internal sealed class ShellTrayIcon : ITrayIcon
     }
 
     /// <inheritdoc />
-    /// <remarks>The library disposes the icon it held when given another, and the caller sets the same icons again (#101): it gets a copy of its own.</remarks>
+    /// <remarks>Stores a copy: the library disposes its old icon when given a new one, and the caller sets the same icons again.</remarks>
     public void SetIcon(System.Drawing.Icon icon) => _icon.Icon = (System.Drawing.Icon)icon.Clone();
 
     /// <inheritdoc />
@@ -266,8 +266,8 @@ internal sealed class ShellTrayIcon : ITrayIcon
             }
             if (shown.IsOpen && !force)
             {
-                // The entries changed while the person has the menu open (the first reading, a second or so after the app starts, changes them from "checking" to what the state offers).
-                // Swapping the menu then took it from under them: it is kept as it is, and the newest entries are put in when it closes (sgc-labs/Chappaai#312).
+                // The entries changed while the menu is open. The first reading, soon after start, changes them from "checking" to what the state offers.
+                // Swapping the menu would pull it from under the person, so keep it and put the newest entries in when it closes.
                 _waiting = items;
                 shown.Closed -= OnShownClosed;
                 shown.Closed += OnShownClosed;

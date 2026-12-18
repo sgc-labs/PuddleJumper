@@ -41,7 +41,7 @@ public sealed class GeoIpShippingTests
         return root;
     }
 
-    /// <summary>Writes assets\geoip into a checkout the way the owner would: through the tool, from a made-up bundle. Returns the entry line.</summary>
+    /// <summary>Writes assets\geoip into a checkout the way a refresh does: through the tool, from a made-up bundle. Returns the entry line.</summary>
     private static string Ship(TestFolder folder, string root, DateTime? made = null)
     {
         GeoIpFiles pair = GeoIpTestLists.IpFirePair(made ?? Made);

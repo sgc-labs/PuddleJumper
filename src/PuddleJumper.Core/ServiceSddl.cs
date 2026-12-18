@@ -7,10 +7,9 @@ using Sgc.Core;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// A service's permissions (SDDL) with the person's account given exactly what Chappa'ai's setup gives it (port of Get-RestartSddl and
-/// Get-SnowflakeUserSddl from tools\ChappaaiAdmin.ps1 and ChappaaiSnowflake.ps1): query, start, stop, read and, for a Snowflake proxy,
-/// pause and continue; never a right to change how the service is configured. Every other rule, the DACL's flags, the owner and group
-/// and the SACL are kept as they were.
+/// Edits a service's SDDL so the user's account gets the same rights as the Chappa'ai setup scripts give it: query, start, stop, read,
+/// and pause/continue for a Snowflake proxy. It never grants the right to change the service configuration.
+/// Other rules, the DACL flags, owner, group and SACL are left as they were.
 /// </summary>
 public static partial class ServiceSddl
 {
@@ -27,12 +26,11 @@ public static partial class ServiceSddl
         return new RawSecurityDescriptor("O:" + userSid).GetSddlForm(AccessControlSections.Owner)[2..];
     }
 
-    /// <summary>The service's SDDL with every rule for the account removed and, when <paramref name="grant"/>, exactly one added back.</summary>
-    /// <param name="sddl">The service's current SDDL (from <c>sc sdshow</c>).</param>
-    /// <param name="userSid">A local or domain user account (S-1-5-21 and four numbers).</param>
-    /// <param name="grant">False to take the account's rules away and add none.</param>
-    /// <param name="rights">The access rights to grant: <see cref="StartStopRights"/> or <see cref="StartStopPauseRights"/>.</param>
-    /// <exception cref="ArgumentException">Not a user account, not a service SDDL, or rights this class does not grant.</exception>
+    /// <summary>Removes every rule for the account from the service's SDDL and, if <paramref name="grant"/> is true, adds one back.</summary>
+    /// <param name="sddl">The current SDDL, as printed by <c>sc sdshow</c>.</param>
+    /// <param name="userSid">SID of a local or domain user account.</param>
+    /// <param name="rights"><see cref="StartStopRights"/> or <see cref="StartStopPauseRights"/>.</param>
+    /// <exception cref="ArgumentException">The SID is not a user account, the SDDL is not a service SDDL, or the rights are not allowed.</exception>
     public static string WithUser(string sddl, string userSid, bool grant, string rights = StartStopRights)
     {
         ArgumentNullException.ThrowIfNull(sddl);

@@ -581,7 +581,7 @@ public sealed class SnowflakeUpdateTests
         Assert.Empty(Moves(pc));
     }
 
-    /// <summary>A proxy whose program has gone with nothing beside it (#81: an antivirus took it, say): Windows has stopped the service, since it could not run.</summary>
+    /// <summary>A proxy whose program has gone with nothing beside it (an antivirus took it, say): Windows has stopped the service, since it could not run.</summary>
     private static async Task<FakePc> WithProgramGoneAsync()
     {
         FakePc pc = await WithOldProgramAsync();

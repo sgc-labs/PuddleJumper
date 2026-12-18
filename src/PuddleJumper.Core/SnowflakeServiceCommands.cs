@@ -5,13 +5,12 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core;
 
 /// <summary>
-/// The sc.exe command lines a Snowflake proxy's service needs (from tools\Snowflake-Setup.ps1), each as the argument list for
-/// <see cref="IScRunner"/>. No sc command is judged by its words: changes are judged by the exit code and the failure number (<see cref="ScResult.Ok"/>,
-/// <see cref="ScResult.Said"/>), start and stop by the state Windows reports afterwards, and the app's Start, Pause and Continue
-/// (<see cref="SnowflakeServiceControl"/>) by the exit code alone. The one read, <see cref="SdShow"/>, prints the permissions as SDDL, which Windows
-/// does not translate. No label sc.exe prints is read, because Windows
-/// translates them (issue #58): what a service is and does is read through <see cref="IServiceQuery"/>. A service name is checked once, here,
-/// so no command line is ever built from one that is not a plain name.
+/// The sc.exe argument lists a Snowflake proxy service needs (from tools\Snowflake-Setup.ps1), for <see cref="IScRunner"/>.
+/// No label sc.exe prints is read, because Windows translates them; <see cref="IServiceQuery"/> reads what a service is and does.
+/// Changes are judged by exit code and failure number (<see cref="ScResult.Ok"/>, <see cref="ScResult.Said"/>); start and stop by the state Windows reports afterwards.
+/// The app's Start, Pause and Continue (<see cref="SnowflakeServiceControl"/>) are judged by exit code alone.
+/// The one read, <see cref="SdShow"/>, prints permissions as SDDL, which Windows does not translate.
+/// Service names are checked here once, so no command line is built from a name that is not plain.
 /// </summary>
 public static partial class SnowflakeServiceCommands
 {

@@ -6,7 +6,7 @@ using System.Text;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// Finding the newest published Puddle Jumper (issue #111): the shape a version must have and how versions are ordered, reading GitHub's Atom feed of the
+/// Finding the newest published Puddle Jumper: the shape a version must have and how versions are ordered, reading GitHub's Atom feed of the
 /// repository's releases, and the one request, with its limits. No test reaches the internet: every request goes to a stand-in.
 /// </summary>
 public sealed class ReleaseFeedTests
@@ -59,10 +59,10 @@ public sealed class ReleaseFeedTests
     [Fact]
     public void ALabelIsAtMost32Characters()
     {
-        Assert.Equal(32, ReleaseVersion.MostLabel);
-        Assert.True(ReleaseVersion.TryParse("0.9.0-" + new string('a', ReleaseVersion.MostLabel), out _));
-        Assert.False(ReleaseVersion.TryParse("0.9.0-" + new string('a', ReleaseVersion.MostLabel + 1), out _));
-        Assert.False(ReleaseVersion.TryParse("9999.9999.9999-" + new string('a', ReleaseVersion.MostLabel + 1), out _));
+        Assert.Equal(32, ReleaseVersion.MaxLabel);
+        Assert.True(ReleaseVersion.TryParse("0.9.0-" + new string('a', ReleaseVersion.MaxLabel), out _));
+        Assert.False(ReleaseVersion.TryParse("0.9.0-" + new string('a', ReleaseVersion.MaxLabel + 1), out _));
+        Assert.False(ReleaseVersion.TryParse("9999.9999.9999-" + new string('a', ReleaseVersion.MaxLabel + 1), out _));
     }
 
     [Fact]
@@ -149,7 +149,7 @@ public sealed class ReleaseFeedTests
     }
 
     [Theory]
-    [InlineData("sgc-labs/Chappaai")]
+    [InlineData("sgc-labs/MALP")]
     [InlineData("someone-else/PuddleJumper")]
     [InlineData("sgc-labs/PuddleJumper/x")]
     public void AnotherRepositorysEntryIsLeftOut(string repo)
@@ -217,7 +217,7 @@ public sealed class ReleaseFeedTests
     [Fact]
     public void AFeedLargerThan1MbIsNotRead()
     {
-        string padding = "  <subtitle>" + new string('x', ReleaseFeed.MostBytes) + "</subtitle>\n";
+        string padding = "  <subtitle>" + new string('x', ReleaseFeed.MaxBytes) + "</subtitle>\n";
         Assert.Null(ReleaseFeed.Newest(Head + padding + Entry("puddle-jumper-v0.9.0") + Tail));
     }
 
@@ -385,7 +385,7 @@ public sealed class ReleaseFeedTests
 
         Stand forever = new(_ => Redirect("https://github.com/again"));
         Assert.Null(await Ask(forever));
-        Assert.Equal(ReleaseFeed.MostRedirects + 1, forever.Asked.Count);
+        Assert.Equal(ReleaseFeed.MaxRedirects + 1, forever.Asked.Count);
     }
 
     [Theory]
@@ -403,9 +403,9 @@ public sealed class ReleaseFeedTests
     [Fact]
     public async Task ABodyOverTheLimitIsNotReadSizedOrNot()
     {
-        Stand said = new(_ => Ok(new string('x', ReleaseFeed.MostBytes + 1)));
+        Stand said = new(_ => Ok(new string('x', ReleaseFeed.MaxBytes + 1)));
         Assert.Null(await Ask(said));
-        Stand unsaid = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new Unsized(ReleaseFeed.MostBytes + 1) });
+        Stand unsaid = new(_ => new HttpResponseMessage(HttpStatusCode.OK) { Content = new Unsized(ReleaseFeed.MaxBytes + 1) });
         Assert.Null(await Ask(unsaid));
     }
 
@@ -419,7 +419,7 @@ public sealed class ReleaseFeedTests
         {
             Assert.Null(await ReleaseFeed.NewestAsync(client, TimeSpan.FromSeconds(10), CancellationToken.None));
         }
-        Assert.InRange(long32.Taken, ReleaseFeed.MostBytes, ReleaseFeed.MostBytes + (64 << 10));
+        Assert.InRange(long32.Taken, ReleaseFeed.MaxBytes, ReleaseFeed.MaxBytes + (64 << 10));
 
         Stand feed = new(_ => Ok(Feed(Entry("puddle-jumper-v0.9.2"))));
         using HttpClient real = new(feed, disposeHandler: false);
@@ -451,8 +451,8 @@ public sealed class ReleaseFeedTests
     [Fact]
     public void TheLimitsAreAsDocumented()
     {
-        Assert.Equal(1024 * 1024, ReleaseFeed.MostBytes);
-        Assert.Equal(3, ReleaseFeed.MostRedirects);
+        Assert.Equal(1024 * 1024, ReleaseFeed.MaxBytes);
+        Assert.Equal(3, ReleaseFeed.MaxRedirects);
         Assert.Equal(TimeSpan.FromSeconds(20), ReleaseFeed.Limit);
         Assert.Equal("PuddleJumper", ReleaseFeed.UserAgent);
         Assert.Equal("https://github.com/sgc-labs/PuddleJumper/releases.atom", ReleaseFeed.Address);

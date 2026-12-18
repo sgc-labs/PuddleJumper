@@ -6,7 +6,6 @@ namespace PuddleJumper.Core;
 [Flags]
 public enum FirewallProfiles
 {
-    /// <summary>None.</summary>
     None = 0,
 
     /// <summary>NET_FW_PROFILE2_DOMAIN.</summary>
@@ -20,8 +19,8 @@ public enum FirewallProfiles
 }
 
 /// <summary>
-/// Whether Windows Firewall uses rules made on this PC on the networks it is on now (INetFwPolicy2.LocalPolicyModifyState, issue #108). Windows gives one
-/// answer for all of them, with S_FALSE in place of S_OK when it holds for only some (Microsoft Learn, "Working with Multiple Profiles").
+/// Whether Windows Firewall applies rules made on this PC on the networks it is on now (INetFwPolicy2.LocalPolicyModifyState).
+/// Windows gives one answer for all networks and returns S_FALSE instead of S_OK when it holds for only some (Microsoft Learn, "Working with Multiple Profiles").
 /// </summary>
 public enum LocalRulesUse
 {
@@ -40,7 +39,7 @@ public enum LocalRulesUse
     /// <summary>NET_FW_MODIFY_STATE_GP_OVERRIDE with S_FALSE: on some of the networks.</summary>
     IgnoredByPolicyOnSome,
 
-    /// <summary>NET_FW_MODIFY_STATE_INBOUND_BLOCKED: unsolicited inbound traffic is not allowed. Windows says nothing more, so whether rules made on this PC are used is not known.</summary>
+    /// <summary>NET_FW_MODIFY_STATE_INBOUND_BLOCKED: unsolicited inbound traffic is blocked. Windows does not say whether rules made on this PC are used.</summary>
     InboundBlocked,
 
     /// <summary>NET_FW_MODIFY_STATE_INBOUND_BLOCKED with S_FALSE: on some of the networks.</summary>
@@ -51,8 +50,8 @@ public enum LocalRulesUse
 }
 
 /// <summary>
-/// What Windows Firewall says of itself for the home network rule (issue #108): the rule can be made and still do nothing while Windows Firewall is off, or
-/// while a group policy stops it using rules made on this PC. Read with no administrator rights (<see cref="WindowsHomeNetworkBlocks.ReadState"/>).
+/// What Windows Firewall reports about itself, for the home network rule. The rule can exist and do nothing if the firewall is off
+/// or a group policy stops it using rules made on this PC. Needs no administrator rights (<see cref="WindowsHomeNetworkBlocks.ReadState"/>).
 /// </summary>
 public sealed record FirewallState
 {
@@ -72,12 +71,10 @@ public sealed record FirewallState
 /// <summary>The three things read from Windows Firewall's policy, each giving Windows' HRESULT (S_FALSE kept), so a test can stand in for Windows Firewall.</summary>
 internal interface IFirewallPolicy
 {
-    /// <summary>CurrentProfileTypes.</summary>
     int CurrentProfileTypes(out int profiles);
 
     /// <summary>FirewallEnabled for one kind of network.</summary>
     int FirewallEnabled(int profile, out bool enabled);
 
-    /// <summary>LocalPolicyModifyState.</summary>
     int LocalPolicyModifyState(out int state);
 }

@@ -5,7 +5,7 @@ using System.Text.RegularExpressions;
 namespace PuddleJumper.Core.Tests;
 
 /// <summary>
-/// The security rules of this repository's GitHub workflows (issue #39), moved here from Chappaai's tests with the Snowflake host workflow. A workflow
+/// The security rules of this repository's GitHub workflows, moved here from Chappaai's tests with the Snowflake host workflow. A workflow
 /// that breaks one fails a local check before it can run on GitHub. The rules, for .github\workflows\snowflake.yml, geoip-freshness.yml and build.yml:
 /// every action is pinned to a full commit, not a tag; the token can only read (the two writes that exist are named below, with the reason);
 /// every checkout keeps no credentials; the workflows run on pull_request and never on pull_request_target or workflow_run; no ${{ }} expression

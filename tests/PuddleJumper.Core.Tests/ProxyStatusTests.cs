@@ -2,7 +2,7 @@
 // Copyright (C) 2026 SGC Labs contributors
 namespace PuddleJumper.Core.Tests;
 
-/// <summary>What the window and the tray share about the proxy between readings (issue #35).</summary>
+/// <summary>What the window and the tray share about the proxy between readings.</summary>
 public sealed class ProxyStatusTests
 {
     private static readonly DateTimeOffset T = new(2026, 12, 2, 9, 5, 7, TimeSpan.Zero);
@@ -23,7 +23,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void SilenceIsCheckingForThreeMinutesThenNotRunning()
     {
-        // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses (sgc-labs/Chappaai#228).
+        // A service set to start after Windows does is up a minute or two after sign-in: it is the time since the app started that counts, not a number of misses.
         ProxyStatus s = new();
         Assert.Null(s.Observe(null, T));   // whatever is shown (checking) stays
         Assert.Null(s.Current);            // nothing was shown in its place
@@ -38,7 +38,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void OnlyAStoppedServiceEndsTheGraceAtOnce()
     {
-        // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false (sgc-labs/Chappaai#274).
+        // The person opened Puddle Jumper by hand while sharing is installed but stopped: nothing is answering now, so "Checking" would be false.
         ProxyStatus stopped = new();
         stopped.NoteStopped(true);
         ProxyView v = stopped.Observe(null, T.AddSeconds(1))!;
@@ -75,7 +75,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AMissingProgramOffersPutBackAtOnce()
     {
-        // #81: nothing can start until it is put back, so there is no grace and Start is not offered
+        // nothing can start until it is put back, so there is no grace and Start is not offered
         ProxyStatus s = new();
         Assert.False(s.NoteProgramMissing(false));
         Assert.True(s.NoteProgramMissing(true));
@@ -158,7 +158,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void ABlockedProgramOffersWindowsSecurity()
     {
-        // #82: an antivirus would not let it run; allowing it is the fix, then Start
+        // an antivirus would not let it run; allowing it is the fix, then Start
         ProxyStatus s = new();
         Assert.False(s.NoteProgramBlocked(false));
         Assert.True(s.NoteProgramBlocked(true));
@@ -195,7 +195,7 @@ public sealed class ProxyStatusTests
     [Fact]
     public void AServiceDueToStartSoonIsStartingSoon()
     {
-        // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong (#159).
+        // After a restart the service waits for its delayed start and reads as stopped: nothing is wrong.
         foreach (TimeSpan since in new[] { TimeSpan.FromSeconds(2), ProxyStatus.SignInGrace + TimeSpan.FromMinutes(1) })   // inside the app's own grace, and after it
         {
             ProxyStatus s = new();
@@ -334,7 +334,7 @@ public sealed class ProxyStatusTests
         ProxyView looking = s.ShowLooking(T);
         Assert.Same(looking, s.Current);
         Assert.Equal(SnowflakeSummary.Looking, looking.Summary);
-        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet (sgc-labs/Chappaai#228)
+        Assert.Equal("Checking…", looking.Summary.Headline);   // not "not running": nobody has asked yet
         Assert.Equal(ControlAction.None, looking.Action);       // so there is nothing to start, pause or continue
         Assert.Null(looking.Reading);
         Assert.Single(seen);                                    // the tray is told, so it draws it
@@ -569,7 +569,7 @@ public sealed class ProxyStatusTests
         ProxyView v = s.Show(null, T);
         Assert.Equal("Not set up yet", v.Summary.Headline);
         Assert.Equal("An administrator has to set up sharing.", v.Summary.Line);
-        Assert.Equal(ControlAction.None, v.Action);   // Set up would only refuse (sgc-labs/PuddleJumper#201)
+        Assert.Equal(ControlAction.None, v.Action);   // Set up would only refuse
         Assert.True(v.Summary.IsNotSetUp);
         Assert.Equal(ControlAction.Pause, s.Show(Running(), T.AddSeconds(5)).Action);   // once an administrator has set it up, it is as for anyone
         Assert.Equal(ControlAction.Start, s.Show(null, T.AddSeconds(10)).Action);
@@ -726,7 +726,7 @@ public sealed class ProxyStatusTests
         Assert.False(s.WatchesForStart(T.AddSeconds(5)));
     }
 
-    // ---- a Start press that Windows has not answered yet (sgc-labs/Chappaai#288) ----
+    // ---- a Start press that Windows has not answered yet ----
 
     [Fact]
     public void AStartPressIsStartingUpEvenIfLastStopped()

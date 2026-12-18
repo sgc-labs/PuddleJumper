@@ -25,13 +25,13 @@ public partial class AboutWindow : Window
     internal const string LegalText = "Copyright (C) 2026 SGC Labs contributors. This program comes with ABSOLUTELY NO WARRANTY. " +
         "This is free software, and you are welcome to redistribute it under the terms of the GNU General Public License, version 3 or later.";
 
-    /// <summary>The one sentence About says on show about what Puddle Jumper is (the design's word budget for the window is 59 words, section 10; the longer account of what it is stays in the setup notice).</summary>
+    /// <summary>The one line About shows on what Puddle Jumper is. The design caps the window at 59 words (section 10), so the fuller account stays in the setup notice.</summary>
     internal const string Sentence = "Lets people whose internet is censored connect through this PC.";
 
     /// <summary>What sharing means for the person who installs it (the same as the README and the confirmation before Set up say).</summary>
     internal const string ShareText = SharingNotice.Both;
 
-    /// <summary>What Snowflake is, in Puddle Jumper's own words, and whose it is: the Tor Project's, not Puddle Jumper's. Behind the small print, next to the line that says Puddle Jumper is not affiliated with the Tor Project.</summary>
+    /// <summary>What Snowflake is and that it is the Tor Project's; shown in the small print beside the line saying Puddle Jumper is not affiliated with them.</summary>
     internal const string SnowflakeText = "Snowflake is technology from the Tor Project that lets people reach the internet through volunteers' computers. Puddle Jumper uses it, but is not made by or endorsed by the Tor Project.";
 
     /// <summary>The GNU copy of the licence, opened when LICENSE is not beside the program.</summary>
@@ -52,7 +52,8 @@ public partial class AboutWindow : Window
     private IDisposable? _seen;
     private bool _markHigh;
 
-    /// <summary>Builds the window.</summary>
+    /// <summary>Builds the window. Links open through <see cref="AsThePerson.Start"/>, so they never run with administrator rights,
+    /// and LICENSE is looked for in the program directory.</summary>
     public AboutWindow() : this(AsThePerson.Start, AppContext.BaseDirectory) { }
 
     /// <summary>Builds the window; <paramref name="start"/> opens a file or address (<see cref="AsThePerson.Start"/>, never with administrator rights, outside the tests) and <paramref name="programDir"/> is where LICENSE would be.</summary>
@@ -87,10 +88,7 @@ public partial class AboutWindow : Window
         SetMark();
     }
 
-    /// <summary>
-    /// Puts a beginner's questions behind "Is it safe for me?" (#89): each a line that leads with the question in bold, as the setup notice's "Exactly what is shared" does, and the button
-    /// that opens the Tor Project's legal FAQ straight under the answer about the law.
-    /// </summary>
+    /// <summary>Fills "Is it safe for me?" with one line per answer, the question in bold, and puts the legal FAQ button right under the answer about the law.</summary>
     private void AddAnswers(IReadOnlyList<SafetyAnswers.Answer> answers)
     {
         AAnswers.Children.Clear();
@@ -120,10 +118,7 @@ public partial class AboutWindow : Window
     /// <summary>True while the window listens for Windows' animation settings changing: from shown until closed.</summary>
     internal bool IsWatchingMotionSettings => _watching;
 
-    /// <summary>
-    /// Redraws the mark if Windows' animation settings now ask for the other kind, moving or still. Left alone otherwise, so a
-    /// moving mark does not start its cycle again.
-    /// </summary>
+    /// <summary>Redraws the mark only when the animation settings now want the other kind, so a moving mark does not restart its cycle.</summary>
     internal void RefreshMotion()
     {
         if (!_watching || Mark is null) { return; }
@@ -228,10 +223,10 @@ public partial class AboutWindow : Window
     /// <summary>Why a folder may not be trusted to hold the helper's log, or null; null here means the real check (<see cref="Sgc.Core.AdminOnly.CheckChain"/>).</summary>
     internal Func<string, string?>? LogCheck { get; set; }
 
-    /// <summary>True when the person turned logs off in Settings (issue sgc-labs/Chappaai#202), so an empty report is said to be why; the proxy's settings file unless a test says otherwise.</summary>
+    /// <summary>True when logs are turned off in Settings, so an empty report can say why. Reads the proxy's settings file unless a test replaces it.</summary>
     internal Func<bool> LogsAreOff { get; set; } = () => PuddleJumper.Core.SnowflakeLogChoice.TurnedOff(PuddleJumper.Core.SnowflakeProxy.ConfPath);
 
-    /// <summary>The record's part about the sharing program (issue #105); this PC's unless a test says otherwise.</summary>
+    /// <summary>The report's part about the sharing program; this PC's unless a test replaces it.</summary>
     internal Func<string> SharingPart { get; set; } = PuddleJumper.Core.SharingRecord.ThisPc;
 
     /// <summary>The time a report is made (UTC); the clock unless a test says otherwise.</summary>
@@ -239,7 +234,7 @@ public partial class AboutWindow : Window
 
     private async void OnReport(object sender, RoutedEventArgs e) => await SaveReportSafelyAsync();
 
-    /// <summary>True when the record is to be saved as soon as the window shows: the main window's button for a problem opens About for it (#119).</summary>
+    /// <summary>True to save the report as soon as the window shows; set when the main window's problem button opens About.</summary>
     internal bool SavesReportWhenShown { get; init; }
 
     /// <inheritdoc />
@@ -262,8 +257,8 @@ public partial class AboutWindow : Window
     }
 
     /// <summary>
-    /// Saves the record for troubleshooting (the support report of issue sgc-labs/Chappaai#180) where the person chooses. The log is read, and the file written, off the window's thread; nothing is
-    /// asked of the person when there is nothing to report.
+    /// Saves the support report where the person chooses. Reads the log and writes the file off the UI thread,
+    /// and asks nothing when there is nothing to report.
     /// </summary>
     internal async Task SaveReportAsync()
     {
@@ -294,7 +289,7 @@ public partial class AboutWindow : Window
     {
         Microsoft.Win32.SaveFileDialog box = SaveBox(suggested, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
         bool? chosen;
-        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too (issue sgc-labs/Chappaai#325)
+        using (ModalOwner.Hold(this)) { chosen = (ShowSaveBox ?? (b => b.ShowDialog(this)))(box); }   // About, and what is under it, are off while the box is up, for a screen reader too
         return chosen == true ? box.FileName : null;
     }
 
@@ -302,11 +297,10 @@ public partial class AboutWindow : Window
     internal Func<Microsoft.Win32.SaveFileDialog, bool?>? ShowSaveBox { get; set; }
 
     /// <summary>
-    /// The save box for the record, as it is shown (not shown here, so a test reads what it says): titled with the button's own words (issue sgc-labs/Chappaai#252), offering the record's name as a text file, asking
-    /// before it replaces a file, and opening in Documents.
+    /// Builds the report's save box without showing it, so a test can read it: titled with the button's words,
+    /// a .txt file, asks before replacing a file, and opens in Documents.
     /// </summary>
-    /// <param name="suggested">The file name offered.</param>
-    /// <param name="documents">The person's Documents folder, or empty when Windows gives none.</param>
+    /// <param name="documents">The Documents folder, or empty when Windows gives none.</param>
     internal static Microsoft.Win32.SaveFileDialog SaveBox(string suggested, string documents) => new()
     {
         Title = SupportReportFile.ButtonLabel,
@@ -320,16 +314,15 @@ public partial class AboutWindow : Window
 
     private void ShowReportState(string sentence)
     {
-        // shown first, then said (issue #63): a collapsed block is not in what a screen reader sees, and WPF raises no
-        // live-region change for a Text change by itself. Always, because the same sentence can come again on the next press.
+        // Show it before saying it: a screen reader skips a collapsed block, and WPF raises no
+        // live-region change for a Text change by itself. Always, since the same sentence can repeat.
         AReportState.Visibility = Visibility.Visible;
         LiveRegion.Say(AReportState, sentence, always: true);
     }
 
-    /// <summary>Said while About asks whether a newer version is out (#111).</summary>
+    /// <summary>Shown while About checks for a newer version.</summary>
     internal const string CheckingText = "Checking…";
 
-    /// <summary>Said when this is the newest version.</summary>
     internal const string NewestText = "This is the newest version.";
 
     /// <summary>Said when the list of releases could not be read: offline, an error, or an answer that was not as expected.</summary>
@@ -358,8 +351,8 @@ public partial class AboutWindow : Window
     internal static string GetVersionText(ReleaseVersion newer) => "Get version " + newer;
 
     /// <summary>
-    /// Once a newer version is known, the button that gets it stands under the version in place of the check. A keyboard that was on the check moves with it, so a
-    /// screen reader says what is there now; a find by the timed check is said by the main window.
+    /// Replaces the check button with the one that gets the newer version. Keyboard focus on the check moves with it,
+    /// so a screen reader reads the new button. The main window announces finds by the timed check.
     /// </summary>
     private void ShowNewer()
     {
@@ -381,8 +374,8 @@ public partial class AboutWindow : Window
     private async void OnCheckNew(object sender, RoutedEventArgs e) => await CheckNewAsync();
 
     /// <summary>
-    /// The "Check for a newer version" button: one request for the list of releases, then either the button that gets the newer version in its place, or what it came to
-    /// said under it. Never throws; nothing alarming is said when it cannot check.
+    /// Handles "Check for a newer version": one request for the release list, then shows the button for the newer version or says the result.
+    /// Never throws, and says nothing alarming when it cannot check.
     /// </summary>
     internal async Task CheckNewAsync()
     {

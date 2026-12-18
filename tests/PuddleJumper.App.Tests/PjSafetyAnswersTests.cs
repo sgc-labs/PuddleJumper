@@ -12,7 +12,7 @@ using PjWindow = PuddleJumper.App.MainWindow;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// A beginner's questions before they share (issue #89): answered in About behind "Is it safe for me?", which a person can open before Set up and at any time after, and in the README's
+/// A beginner's questions before they share: answered in About behind "Is it safe for me?", which a person can open before Set up and at any time after, and in the README's
 /// "Questions before you share", word for word, so the two cannot drift apart.
 /// </summary>
 [Trait("Screen", "Size")]   // it shows the window, so it is also run on the small screen emulated (tests\check.ps1)

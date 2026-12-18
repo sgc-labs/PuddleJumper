@@ -123,7 +123,7 @@
             <ContentControl Style="{StaticResource Brand.Style.Card}" Padding="0">
                 <StackPanel>
                 <shell:EdgeRow Style="{StaticResource ARow}">
-                    <!-- a fact, not a setting (issue #50): one plain line and its "i" -->
+                    <!-- a fact, not a setting: one plain line and its "i" -->
                     <TextBlock x:Name="ACountryState" Text="Counting which countries people connect from." Style="{StaticResource Brand.Style.Text.Body}" TextWrapping="Wrap"
                                VerticalAlignment="Center" Padding="0,8" AutomationProperties.LiveSetting="Polite" />
                     <d:InfoGlyphButton x:Name="ACountryInfo" Style="{StaticResource Brand.Style.InfoGlyph}" AutomationProperties.Name="About country counts" />

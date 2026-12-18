@@ -5,9 +5,9 @@ using System.Globalization;
 
 namespace PuddleJumper.Core;
 
-/// <summary>Connections from one country, as the proxy counts them (issue #30).</summary>
-/// <param name="Code">The country's two-letter code as the proxy's list gives it (upper case), or <see cref="CountryNames.Unknown"/>.</param>
-/// <param name="Connections">Connections that have ended, from there.</param>
+/// <summary>Ended connections from one country, as the proxy counts them.</summary>
+/// <param name="Code">Upper-case two-letter code from the proxy's list, or <see cref="CountryNames.Unknown"/>.</param>
+/// <param name="Connections">Connections from there that have ended.</param>
 public readonly record struct CountryCount(string Code, long Connections);
 
 /// <summary>
@@ -42,7 +42,7 @@ public static class CountryNames
     private static readonly FrozenDictionary<string, string> Names = Table.Split(';').Select(p => p.Split('=')).ToFrozenDictionary(p => p[0], p => p[1], StringComparer.Ordinal);
 
     /// <summary>The most countries the sentence names.</summary>
-    public const int MostNamed = 3;
+    public const int MaxNamed = 3;
 
     /// <summary>Every code that has a name.</summary>
     public static IReadOnlyCollection<string> Codes => Names.Keys;
@@ -56,9 +56,10 @@ public static class CountryNames
     }
 
     /// <summary>
-    /// The one plain sentence about where connections have come from, or empty when there is nothing to say (none have finished since the proxy started).
-    /// The counts are connections that have ended, not people, and they start again from zero each time the proxy starts up (its counter is in memory),
-    /// so the sentence says "since the proxy last started up". Countries are counted without the unknown ones, which are said separately and never hidden.
+    /// One plain sentence about where connections came from, or empty when none have ended since the proxy started.
+    /// The counts are ended connections, not people. The proxy keeps them in memory, so they reset on each start
+    /// and the sentence says "since the proxy last started up".
+    /// Known countries are counted without the unknown ones, which are always stated separately and never hidden.
     /// </summary>
     /// <param name="counts">What the proxy's page says, one entry per country.</param>
     public static string Sentence(IReadOnlyList<CountryCount> counts)
@@ -69,11 +70,11 @@ public static class CountryNames
         if (known.Count == 0 && !unknown) { return string.Empty; }
         const string Since = "Since sharing last started, connections have come from ";
         if (known.Count == 0) { return "Since sharing last started, connections have come in, but where they came from is not known."; }
-        List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MostNamed).Select(c => Name(c.Code))];
+        List<string> top = [.. known.OrderByDescending(c => c.Connections).ThenBy(c => Name(c.Code), StringComparer.Ordinal).Take(MaxNamed).Select(c => Name(c.Code))];
         string where = known.Count switch
         {
             1 => "1 country: " + top[0] + ".",
-            _ when known.Count <= MostNamed => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries: {Join(top)}."),
+            _ when known.Count <= MaxNamed => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries: {Join(top)}."),
             _ => string.Create(CultureInfo.CurrentCulture, $"{known.Count} countries, most from {Join(top)}."),
         };
         return Since + where + (unknown ? " Some came from " + UnknownText + "." : string.Empty);

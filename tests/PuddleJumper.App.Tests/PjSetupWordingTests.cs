@@ -11,7 +11,7 @@ using PjSetup = setup::PuddleJumper.Setup;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// Puddle Jumper's setup window (#109): its words are the app's where the app says the same thing, keep to the budgets of docs\design\puddle-jumper-design.md
+/// Puddle Jumper's setup window: its words are the app's where the app says the same thing, keep to the budgets of docs\design\puddle-jumper-design.md
 /// ("Setup window"), use none of the words the family's voice forbids, and every source file compiled into the setup program carries the GPLv3 section 7 permission
 /// its link to WiX's MS-RL library needs.
 /// </summary>
@@ -54,7 +54,7 @@ public sealed partial class PjSetupWordingTests
         SetupWindow w = new(PjSetup.SetupWording.Facts);
         try
         {
-            // a finished install, update or repair says where the app is, with the folder the real setup gives it (#160)
+            // a finished install, update or repair says where the app is, with the folder the real setup gives it
             string folder = step == SetupStep.Done && job != SetupJob.Remove ? PjSetup.SetupWording.Facts.InstallFolderIn(@"C:\Program Files\") : "";
             w.Offer([true, true]);   // the "Options" link, on show wherever the window offers it, closed
             w.Present(SetupScreens.For(step, job, refusal, W, 1603, installFolder: folder));
@@ -94,7 +94,7 @@ public sealed partial class PjSetupWordingTests
         finally { w.MayClose = true; w.Close(); }
     });
 
-    /// <summary>The setup cannot tell whether sharing was ever set up, so an update's two lines about sharing say so only of sharing that was (sgc-labs/PuddleJumper#217).</summary>
+    /// <summary>The setup cannot tell whether sharing was ever set up, so an update's two lines about sharing say so only of sharing that was.</summary>
     [Fact]
     public void AnUpdateDoesNotSayThatSharingWasSetUp()
     {
@@ -123,7 +123,7 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// A finished install, update or repair says where Puddle Jumper is (#160): the folder the MSI installs into, Program Files\PuddleJumper (installer\Package.wxs, under
+    /// A finished install, update or repair says where Puddle Jumper is: the folder the MSI installs into, Program Files\PuddleJumper (installer\Package.wxs, under
     /// ProgramFiles64Folder), first among the page's facts; a removal says nothing of a folder.
     /// </summary>
     [Fact]
@@ -145,7 +145,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>
     /// In a standard account a first install says that an administrator sets sharing up, before and after, not to open Puddle Jumper and do it: Set up there
-    /// could only refuse (sgc-labs/PuddleJumper#201). An administrator, elevated or not, and a token Windows would not read get the usual words, and no other
+    /// could only refuse. An administrator, elevated or not, and a token Windows would not read get the usual words, and no other
     /// page differs. The token is the setup program's own: Windows' type 1 is a token that is not split, 2 the full half of a split one, 3 the filtered half.
     /// </summary>
     [Fact]
@@ -221,7 +221,7 @@ public sealed partial class PjSetupWordingTests
     }
 
     /// <summary>
-    /// What a first install offers under "Options" (#111): the app's own two choices, under the names Settings gives them or says they do, and the desktop shortcut
+    /// What a first install offers under "Options": the app's own two choices, under the names Settings gives them or says they do, and the desktop shortcut
     /// the MSI makes. Each choice names the value the app reads in the person's part of the registry and the arguments the app takes when the setup starts it as them.
     /// </summary>
     [Fact]
@@ -273,16 +273,16 @@ public sealed partial class PjSetupWordingTests
     [Fact]
     public void TheWordsTheAppSaysTooAreTheAppsOwn()
     {
-        // issue 12: whether the people who connect can reach this PC's files, in the very sentence Set up gives
+        // whether the people who connect can reach this PC's files, in the very sentence Set up gives
         Assert.Equal(SharingNotice.NoFiles, PjSetup.SetupWording.NoFiles);
         Assert.Contains(SharingNotice.NoFiles, W.Install.Facts);
         // that it is not made by the Tor Project (DESIGN_SYSTEM.md section 11), as the app's own sentence says it
         string tor = W.Install.LearnMore.Single(s => s.Contains("Tor Project", StringComparison.Ordinal));
         Assert.Contains(tor, SharingNotice.What, StringComparison.Ordinal);
-        // the 0.8.0 beta is no earlier install the setup refuses: its MSI replaces it, so the run is an update (docs\decisions.md, 10 Dec 2026; PjPackTests checks the row)
+        // the 0.8.0 beta is no earlier install the setup refuses: its MSI replaces it, so the run is an update (docs\decisions.md; PjPackTests checks the row)
         Assert.Empty(PjSetup.SetupWording.Facts.EarlierUpgradeCodes);
         Assert.Null(W.RemoveEarlier);
-        // the beta was a Velopack release (app id "PuddleJumper", its packId in the 0.8.0 build), and the update removes the copy it left in the person's profile (#141)
+        // the beta was a Velopack release (app id "PuddleJumper", its packId in the 0.8.0 build), and the update removes the copy it left in the person's profile
         Assert.Equal("PuddleJumper", PjSetup.SetupWording.Facts.EarlierVelopackAppId);
         // the program "Open Puddle Jumper" starts is where the MSI puts it
         string package = File.ReadAllText(Repo.File("installer/Package.wxs"));
@@ -293,7 +293,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>
     /// A removal started from the app has removed sharing before the setup starts, and the removal's own sharing step has no rollback, so a removal that was
-    /// stopped or failed never says that nothing was changed, nor that all of it is still there (sgc-labs/PuddleJumper#133).
+    /// stopped or failed never says that nothing was changed, nor that all of it is still there.
     /// </summary>
     [Fact]
     public void AStoppedOrFailedRemovalNeverSaysNothingWasChanged()
@@ -328,7 +328,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>
     /// A job Windows refused its permission outright (error 1260, before anything ran) changed nothing, so its page says that and what to do behind Learn more,
-    /// and never asks for a restart, which would not change the PC's settings (sgc-labs/PuddleJumper#151, #155). For a removal the app's own removal asks the
+    /// and never asks for a restart, which would not change the PC's settings. For a removal the app's own removal asks the
     /// same permission, so it could not have removed sharing first.
     /// </summary>
     [Theory]
@@ -370,7 +370,7 @@ public sealed partial class PjSetupWordingTests
 
     /// <summary>
     /// A job Windows can finish only when the PC restarts (exit code 3010) is not done yet: its page asks for the restart, never says the job is done, and has only Close,
-    /// as the setup never restarts the PC itself (sgc-labs/sgc-shared#94). An install, update or repair says what comes after the restart.
+    /// as the setup never restarts the PC itself. An install, update or repair says what comes after the restart.
     /// </summary>
     [Theory]
     [InlineData(SetupJob.Install, "installation", "Then open Puddle Jumper.")]
@@ -458,7 +458,7 @@ public sealed partial class PjSetupWordingTests
                 : Path.GetFullPath(Path.Combine(Repo.File("src/PuddleJumper.Setup"), named)));
         }
         Assert.Contains(files, f => f.EndsWith("PuddleJumperMark.cs", StringComparison.Ordinal));
-        Assert.Contains(files, f => f.EndsWith("Net48.cs", StringComparison.Ordinal));   // the 4.8 build's stand-ins (#130)
+        Assert.Contains(files, f => f.EndsWith("Net48.cs", StringComparison.Ordinal));   // the 4.8 build's stand-ins
         Assert.All(files, f => Assert.True(File.Exists(f), f));
         foreach (string f in files)
         {

@@ -91,7 +91,7 @@ public sealed class SnowflakeWindowsTests
         Assert.True(folder.Exists(temp.Path));
     }
 
-    // Issue #193: the sharing program makes crash.log, and the temporary file a scrub writes, with a list of their own (snowflake\host\crashacl_windows.go).
+    // the sharing program makes crash.log, and the temporary file a scrub writes, with a list of their own (snowflake\host\crashacl_windows.go).
     // The person running the tests stands in for the service's identity, in a folder with the data folder's own list. Elevated, the Administrators entry
     // would allow it whatever the list said.
     [NotElevatedFact]
@@ -121,7 +121,7 @@ public sealed class SnowflakeWindowsTests
         _ = Assert.Throws<UnauthorizedAccessException>(() => MakeWithOwnList(Path.Combine(before, "crash.log"), me));
     }
 
-    // Issue #223: what 0.9.0 gave the data folder, word for word, and what a file made there took from it. An update must mend both.
+    // what 0.9.0 gave the data folder, word for word, and what a file made there took from it. An update must mend both.
     private const string DataSddlOf090 = $"O:BAG:SYD:P(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)(A;OICI;0x1301bf;;;{ServiceSid})(A;OICI;0x1200a9;;;BU)(A;OICI;RC;;;OW)";
 
     [NotElevatedFact]
@@ -348,7 +348,7 @@ public sealed class SnowflakeWindowsTests
         ProxyFolder folder = new(delay: (_, _) => Task.CompletedTask);
         try
         {
-            folder.Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>(Files) { [SnowflakeLayout.MarkerName] = new byte[SnowflakeLayout.MostMarkerBytes + 1] });
+            folder.Create(root, ServiceSid, FakePc.UserSid, new Dictionary<string, byte[]>(Files) { [SnowflakeLayout.MarkerName] = new byte[SnowflakeLayout.MaxMarkerBytes + 1] });
             Assert.Null(folder.ReadMarker(root));   // too big to be read, so no marker as far as the removal can tell
             FakePc pc = new();   // no service, record or speed limit: only the folder decides
             SnowflakeRemove remove = new(pc, pc, folder, root, "SgcSnowflake", (_, _) => Task.CompletedTask);

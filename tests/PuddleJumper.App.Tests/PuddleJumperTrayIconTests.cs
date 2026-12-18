@@ -13,7 +13,7 @@ namespace PuddleJumper.App.Tests;
 
 /// <summary>
 /// Puddle Jumper's tray icon: its own hand-drawn pixel maps with a health badge, crisp at the sizes Windows shows (16, 20, 24 and
-/// 32 pixels at 100%, 125%, 150% and 200% scaling), for a dark taskbar, a light one and high contrast (issue #35).
+/// 32 pixels at 100%, 125%, 150% and 200% scaling), for a dark taskbar, a light one and high contrast.
 /// </summary>
 public sealed class PuddleJumperTrayIconTests
 {
@@ -157,8 +157,8 @@ public sealed class PuddleJumperTrayIconTests
     [Fact]
     public void ThePausedRingIsDarkEnoughOnTheWhiteDisc() => Sta.Run(() =>
     {
-        // #103: a thin #8A8A8A ring (3.4 to 1 on white, lightened further by smoothing) was a faint blur on a light taskbar, where the disc does not stand out
-        Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 5.5, "the ring's colour is over 5.5 to 1 on the disc");   // the family's Paused colour, #5B6675 (sgc-labs/sgc-shared#49), is 5.8 to 1 on white
+        // a thin #8A8A8A ring (3.4 to 1 on white, lightened further by smoothing) was a faint blur on a light taskbar, where the disc does not stand out
+        Assert.True(Looks.Ratio(PjTray.DotColour(SummaryLevel.Paused), Colors.White) >= 5.5, "the ring's colour is over 5.5 to 1 on the disc");   // the family's Paused colour, #5B6675, is 5.8 to 1 on white
         foreach (int size in Sizes)
         {
             foreach (bool light in Bools)
@@ -320,7 +320,7 @@ public sealed class PuddleJumperTrayIconTests
     [InlineData(36)]
     public void BetweenTheMapsTheMarkKeepsAllItsInkAndNoMore(int size) => Sta.Run(() =>
     {
-        // 28 and 36 (175%, 225%) are no multiple of a map: each pixel takes its share of the 24 map's pixels (sgc-labs/sgc-shared#16), so the mark has the
+        // 28 and 36 (175%, 225%) are no multiple of a map: each pixel takes its share of the 24 map's pixels, so the mark has the
         // same ink for its size as at 24, where nearest-neighbour doubled some columns and not others
         Assert.Equal(24, PjTray.Marks.Dark.MapFor(size).Size);
         double Ink(int at)
@@ -688,7 +688,7 @@ public sealed class PuddleJumperTrayIconTests
     [Fact]
     public void TheRingIsOneBlueAndTheEngineGlowIsTheOnlyOrange()
     {
-        // issue #80: a ring that goes from blue to orange reads as split. The palette has the one blue, no mauve between and no orange ring.
+        // a ring that goes from blue to orange reads as split. The palette has the one blue, no mauve between and no orange ring.
         Color blue = Color.FromRgb(0x33, 0x8C, 0xED);
         Color orange = Color.FromRgb(0xE7, 0x66, 0x24);
         foreach (TrayMarkLook look in new[] { PjTray.Marks.Dark, PjTray.Marks.Light })
@@ -720,7 +720,7 @@ public sealed class PuddleJumperTrayIconTests
     }
 
     [Theory]
-    [InlineData(16, 2)]   // at 16 the smaller ring sits close behind the slimmer ship (#80)
+    [InlineData(16, 2)]   // at 16 the smaller ring sits close behind the slimmer ship
     [InlineData(20, 3)]
     [InlineData(24, 3)]
     public void TheSmallCraftIsBluntAndTheRingIsOnePiece(int size, int minimumGap)

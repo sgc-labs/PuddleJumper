@@ -40,16 +40,14 @@ public interface IProxyFiles
     /// <summary>True when the proxy's folder is there but is an empty one that other accounts can change, which <see cref="Create"/> replaces.</summary>
     bool LeftEmptyByAnother(string root);
 
-    /// <summary>Makes the proxy's folder with its permissions set at creation, its data folder, and these files (name to content), none of them an existing one.</summary>
-    /// <param name="root">The folder to make.</param>
-    /// <param name="serviceSid">The service's own identity.</param>
-    /// <param name="userSid">The account that sets sharing up, the only one besides the service, administrators and the system that may read the folders.</param>
-    /// <param name="files">Name to content.</param>
+    /// <summary>Creates the proxy folder with its permissions set at creation, plus its data folder and the given files. None of them may already exist.</summary>
+    /// <param name="userSid">The account that runs setup. Besides the service, administrators and the system, only this account may read the folders.</param>
+    /// <param name="files">File name to content.</param>
     void Create(string root, string serviceSid, string userSid, IReadOnlyDictionary<string, byte[]> files);
 
     /// <summary>
-    /// Gives the folder of a proxy set up earlier and its data folder, and the files in them that take their permissions from them, the permissions
-    /// <see cref="Create"/> gives them now. A file with permissions of its own (the crash records) keeps them.
+    /// Gives an existing proxy folder, its data folder and the files that inherit from them the permissions <see cref="Create"/> sets.
+    /// A file with its own permissions (the crash records) keeps them.
     /// </summary>
     void ProtectFolders(string root, string serviceSid, string userSid);
 
@@ -60,9 +58,9 @@ public interface IProxyFiles
     string? ReadMarker(string root);
 
     /// <summary>
-    /// True when the folder holds nothing but what a setup puts in it other than the marker (the program, the settings file, the country lists and the data
-    /// folder, none of them a link), so a setup or a removal cut short, which can leave it with no marker, can be finished by a removal. A marker file that is
-    /// there counts against it: this is asked only when no marker could be read, and one that is there but unreadable never makes a folder ours. False by default.
+    /// True when the folder holds only what setup puts in it (the program, settings file, country lists and data folder, none a link), apart from the marker.
+    /// Lets a removal finish a setup that was cut short. Only asked when no marker could be read, and an unreadable marker file never counts as ours.
+    /// Returns false by default.
     /// </summary>
     bool HoldsOnlyOurFiles(string root) => false;
 
@@ -76,8 +74,9 @@ public interface IProxyFiles
     bool ParentAloneIsUnsafe(string root);
 
     /// <summary>
-    /// Removes the folder the proxy's folder goes in when it is empty (so a setup that made it, and failed, or a removal, leaves the PC as it
-    /// was found), and only then: never anything inside it, never a link, never a folder others can change. True when it was removed.
+    /// Removes the parent of <paramref name="root"/> (the folder the proxy's folder goes in), and only when it is empty,
+    /// so a failed setup or a removal leaves the PC as it was found.
+    /// Never removes anything inside it, a link, or a folder others can change. True when it was removed.
     /// </summary>
     bool RemoveEmptyParent(string root);
 }
@@ -102,9 +101,7 @@ public interface ISnowflakeExeSource
     byte[] Read();
 }
 
-/// <summary>A speed limit on a program: the program it is for, and the most it may send, in bits a second.</summary>
-/// <param name="ExePath">The program the limit applies to.</param>
-/// <param name="BitsPerSecond">The most it may send.</param>
+/// <summary>A speed limit on one program (<paramref name="ExePath"/>): the most it may send, in bits per second.</summary>
 public sealed record SpeedLimit(string ExePath, long BitsPerSecond);
 
 /// <summary>The PC's speed limits (Windows QoS policies made on this PC), by name.</summary>
@@ -124,8 +121,8 @@ public interface ISpeedLimits
 }
 
 /// <summary>
-/// The PC's home network blocks: Windows Firewall rules, made on this PC, that stop one program sending anything to the home network
-/// (<see cref="SnowflakeProxy.HomeNetworkAddresses"/>), by name.
+/// Windows Firewall rules made on this PC, by name, that stop a program sending anything to the home network
+/// (<see cref="SnowflakeProxy.HomeNetworkAddresses"/>).
 /// </summary>
 public interface IHomeNetworkBlocks
 {

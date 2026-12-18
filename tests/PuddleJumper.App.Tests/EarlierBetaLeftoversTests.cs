@@ -10,7 +10,7 @@ using PjSetup = setup::PuddleJumper.Setup;
 namespace PuddleJumper.App.Tests;
 
 /// <summary>
-/// The installed copy removes the 0.8.0 beta's per-user copy at its start (#142): only the installed copy, on a worker thread, never failing, with the
+/// The installed copy removes the 0.8.0 beta's per-user copy at its start: only the installed copy, on a worker thread, never failing, with the
 /// shared clean-up and the setup window's id. Every test works in a made-up profile folder of its own under the temp folder, never a real profile.
 /// </summary>
 public sealed class EarlierBetaLeftoversTests : IDisposable

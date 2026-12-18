@@ -10,9 +10,9 @@ using Sgc.Core;
 
 namespace PuddleJumper.Core;
 
-/// <summary>A service's state and process, as Windows keeps them (numbers, so nothing here depends on the PC's language).</summary>
-/// <param name="State">Windows' state number: 1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7 paused.</param>
-/// <param name="ProcessId">The service's process, or 0 when it has none.</param>
+/// <summary>A service's state and process ID, as numbers so nothing depends on the PC's language.</summary>
+/// <param name="State">Windows state number: 1 stopped, 2 start pending, 3 stop pending, 4 running, 5 continue pending, 6 pause pending, 7 paused.</param>
+/// <param name="ProcessId">The service's process ID, or 0 when it has none.</param>
 public sealed record ServiceStatus(int State, int ProcessId)
 {
     /// <summary>The state as sc.exe names it (RUNNING, STOPPED, PAUSED, START_PENDING...), or null for a number Windows does not document.</summary>
@@ -29,10 +29,10 @@ public sealed record ServiceStatus(int State, int ProcessId)
     };
 }
 
-/// <summary>A service's command line and start type, as Windows keeps them.</summary>
-/// <param name="ImagePath">The command line, exactly as Windows keeps it.</param>
-/// <param name="StartCode">Windows' start type number: 2 automatic, 3 by hand, 4 disabled (0 and 1 are for drivers).</param>
-/// <param name="Delayed">Whether an automatic start waits until shortly after Windows has started.</param>
+/// <summary>A service's command line and start type, as Windows stores them.</summary>
+/// <param name="ImagePath">The command line, unchanged.</param>
+/// <param name="StartCode">Windows start type: 2 automatic, 3 manual, 4 disabled (0 and 1 are for drivers).</param>
+/// <param name="Delayed">True when an automatic start is delayed until after boot.</param>
 public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed)
 {
     /// <summary>The start type as <c>sc config start=</c> takes it (auto, delayed-auto, demand, disabled), or null for a type this does not know.</summary>
@@ -46,8 +46,7 @@ public sealed record ServiceConfig(string ImagePath, int StartCode, bool Delayed
 }
 
 /// <summary>
-/// What Windows says about a service, read through its own service functions rather than from sc.exe's printed words, which are translated
-/// on a Windows in another language (issue #58).
+/// Reads service state and settings through Windows service functions, not sc.exe output, which is translated on non-English Windows.
 /// </summary>
 public interface IServiceQuery
 {
@@ -64,8 +63,7 @@ public interface IServiceQuery
 public interface IServiceManager : IScRunner, IServiceQuery;
 
 /// <summary>
-/// The real PC's services: changes through System32's sc.exe (<see cref="ScExe"/>, judged by its exit code), reads through
-/// <see cref="WindowsServiceQuery"/>.
+/// The real service manager: changes go through System32's sc.exe (judged by exit code), reads go through <see cref="WindowsServiceQuery"/>.
 /// </summary>
 public sealed class WindowsServiceManager : IServiceManager
 {
@@ -83,8 +81,9 @@ public sealed class WindowsServiceManager : IServiceManager
 }
 
 /// <summary>
-/// Reads a service through advapi32 with query rights only: the service manager is opened to connect, the service to read its status or its
-/// configuration, and nothing else. Any account may ask about a service whose permissions let it; a service that is not there is null.
+/// Reads a service through advapi32 with query rights only: it opens the service manager to connect and the service
+/// to read its status or configuration. Any account the service's permissions allow can query it.
+/// A service that does not exist reads as null.
 /// </summary>
 public sealed class WindowsServiceQuery : IServiceQuery
 {
@@ -96,7 +95,7 @@ public sealed class WindowsServiceQuery : IServiceQuery
     private const int ErrorServiceDoesNotExist = 1060;
     private const int ErrorInsufficientBuffer = 122;
     private const int StatusProcessBytes = 36;   // SERVICE_STATUS_PROCESS: nine 32-bit numbers
-    private const int MostConfigBytes = 64 * 1024;   // QueryServiceConfigW never needs more than 8 KB
+    private const int MaxConfigBytes = 64 * 1024;   // QueryServiceConfigW never needs more than 8 KB
     private const int ConfigReads = 3;   // reads of the settings, each with the size the one before said it needs
 
     /// <inheritdoc />
@@ -118,11 +117,11 @@ public sealed class WindowsServiceQuery : IServiceQuery
         int error = Marshal.GetLastPInvokeError();
         if (error != ErrorInsufficientBuffer) { throw new Win32Exception(error); }
 
-        // The settings can grow between asking for the size and reading them (another administrator changing the command line at that moment), so
-        // a read that finds the buffer too small asks again with the new size, a few times at most.
+        // The settings can grow between the size query and the read, for example if an administrator edits the command line.
+        // If the buffer is too small, ask again with the new size, a few times at most.
         for (int attempt = 1; ; attempt++)
         {
-            if (needed is <= 0 or > MostConfigBytes) { throw new Win32Exception(ErrorInsufficientBuffer); }
+            if (needed is <= 0 or > MaxConfigBytes) { throw new Win32Exception(ErrorInsufficientBuffer); }
             IntPtr buffer = Marshal.AllocHGlobal(needed);
             try
             {
@@ -225,10 +224,8 @@ public sealed class WindowsServiceQuery : IServiceQuery
 public static class ServiceIdentity
 {
     /// <summary>
-    /// S-1-5-80 followed by the SHA-1 of the service name in upper case (UTF-16), read as five little-endian 32-bit numbers. The SID follows from
-    /// the name alone (<c>sc showsid</c> gives one even for a name no service has); setup turns it on for the proxy's service with
-    /// <c>sc sidtype unrestricted</c>. Only a plain service name is taken (ASCII letters, digits, '_' and '-'), so upper-casing it here gives what
-    /// Windows' own upper-casing gives.
+    /// The service SID: S-1-5-80 plus the SHA-1 of the upper-cased service name (UTF-16), as five little-endian 32-bit numbers.
+    /// Only plain names (ASCII letters, digits, '_' and '-') are accepted, so upper-casing here matches Windows.
     /// </summary>
     /// <exception cref="ArgumentException">The name is not a plain service name.</exception>
     public static string Sid(string serviceName)

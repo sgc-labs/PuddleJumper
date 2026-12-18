@@ -1,9 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Puddle Jumper's setup program (#109): the window inside the setup .exe (installer\Bundle.wxs), the family's setup window (sgc-shared's Sgc.Setup) with
+  <!-- Puddle Jumper's setup program: the window inside the setup .exe (installer\Bundle.wxs), the family's setup window (sgc-shared's Sgc.Setup) with
        Puddle Jumper's name, mark and words. Burn, WiX's engine, starts it; it never runs on its own. It links WixToolset.BootstrapperApplicationApi (MS-RL), so
        every source file compiled into it carries the GPLv3 section 7 permission (PjSetupLicenceTests). -->
-  <!-- Built twice from one source (#130, sgc-labs/sgc-shared#60). The setup program ships the .NET Framework 4.8 build, which Windows 10 1903 and later and
+  <!-- Built twice from one source. The setup program ships the .NET Framework 4.8 build, which Windows 10 1903 and later and
        Windows 11 have built in, so the setup program carries no .NET of its own: a 64-bit program (WiX's 64-bit mbanative.dll beside it), framework-dependent
        on the Windows-installed .NET Framework. The .NET 11 build is what the tests (PuddleJumper.App.Tests) run against. -->
   <PropertyGroup>
@@ -37,7 +37,7 @@
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <!-- the family's few newer calls, for 4.8 only (sgc-shared's Sgc.Shell compiles the same file) -->
     <Compile Include="$(SgcRoot)src\Sgc.Shell\Compat\Net48.cs" Link="Compat\Net48.cs" />
-    <!-- Named here, not left to the SDK (issue 116): the SDK adds it only on a PC with no .NET Framework 4.8 targeting pack, so the locked restore differed
+    <!-- Named here, not left to the SDK: the SDK adds it only on a PC with no .NET Framework 4.8 targeting pack, so the locked restore differed
          between PCs. With it named, every PC builds against the same reference assemblies, and packages.lock.json matches. -->
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
   </ItemGroup>

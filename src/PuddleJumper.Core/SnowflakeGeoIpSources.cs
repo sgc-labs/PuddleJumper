@@ -25,18 +25,14 @@ public interface IGeoIpFileReader
 {
     /// <summary>The file's bytes (at most 64 MB), or null when there is no such file.</summary>
     /// <exception cref="UnsafePathException">The file, or a folder above it, can be changed by others, or is a link.</exception>
-    /// <exception cref="IOException">It cannot be read.</exception>
+    /// <exception cref="IOException">The file cannot be read.</exception>
     byte[]? Read(string path);
 }
 
 /// <summary>
-/// The lists that came with the app (<c>snowflake\geoip</c> and <c>snowflake\geoip6</c> beside it), used only when they are exactly
-/// the pair this build pins. Without a pin it gives nothing, so a build that has not approved a pair never installs one.
+/// Reads the lists shipped with the app (<c>snowflake\geoip</c> and <c>geoip6</c>), but only if they match the pair this build pins.
+/// With no pin it returns nothing, so an unapproved pair is never installed.
 /// </summary>
-/// <param name="reader">Reads a file from the app's own folder, which only administrators can change.</param>
-/// <param name="v4Path">The full path of the IPv4 list.</param>
-/// <param name="v6Path">The full path of the IPv6 list.</param>
-/// <param name="pin">The hashes of the one pair this build may install, or null for none.</param>
 public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, string v6Path, GeoIpPin? pin) : IGeoIpSource
 {
     /// <inheritdoc />
@@ -52,11 +48,9 @@ public sealed class PinnedGeoIpSource(IGeoIpFileReader reader, string v4Path, st
 }
 
 /// <summary>
-/// The lists of a tor relay on this PC (what tools\Snowflake-Setup.ps1 did first): the files its torrc names, or those beside its
-/// tor.exe, each read only from where administrators alone can change it and only when it is a list the proxy can read.
+/// Reads the lists of a tor relay on this PC: the files its torrc names, or those beside its tor.exe.
+/// Files are read only from places that only administrators can change, and only if the proxy can parse them.
 /// </summary>
-/// <param name="inventory">The tor services on this PC.</param>
-/// <param name="reader">Reads a file only when it and every folder above it are administrators'.</param>
 public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileReader reader) : IGeoIpSource
 {
     /// <inheritdoc />
@@ -71,10 +65,10 @@ public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileR
         return Task.FromResult<GeoIpFiles?>(null);
     }
 
-    /// <summary>The places to look for one of a relay's lists, best first: only the one its torrc names when it names one, otherwise beside tor.exe, in a data folder beside it, and in the data folder next to its own folder (the Tor Expert Bundle's layout).</summary>
-    /// <param name="tor">The relay.</param>
-    /// <param name="name">The list's own file name (geoip or geoip6).</param>
-    /// <param name="option">The torrc option that names it.</param>
+    /// <summary>
+    /// Lists where to look for one of a relay's list files, best first. If the torrc names the file, only that path is returned.
+    /// Otherwise it tries beside tor.exe, in a data folder beside it, and in the data folder one level up (the Tor Expert Bundle layout).
+    /// </summary>
     public static IReadOnlyList<string> Candidates(TorService tor, string name, string option)
     {
         ArgumentNullException.ThrowIfNull(tor);
@@ -126,8 +120,7 @@ public sealed partial class RelayGeoIpSource(IPcInventory inventory, IGeoIpFileR
     private static partial Regex Comment();
 }
 
-/// <summary>The first of several sources that has lists a proxy can read. A source that has nothing, or has something not right, is passed over for the next.</summary>
-/// <param name="sources">In order of preference.</param>
+/// <summary>Returns the lists from the first source that has a usable pair. A source with nothing, or with bad files, is skipped.</summary>
 public sealed class FirstGeoIpSource(params IGeoIpSource[] sources) : IGeoIpSource
 {
     /// <inheritdoc />
