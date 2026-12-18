@@ -18,8 +18,8 @@ import (
 // 127.0.0.1 only. It never calls upstream's Metrics.Start: that registers on Go's
 // global DefaultServeMux (a second call panics) and binds any address it is given.
 //
-// Series: upstream's four (tor_snowflake_proxy_*), Go's and the process's, and
-// sgc_snowflake_*. The page holds no addresses: upstream counts connections by
+// Series: upstream's four (tor_snowflake_proxy_*) and sgc_snowflake_*, plus Go's and
+// the process's in a test run. The page holds no addresses: upstream counts connections by
 // country, and every other series is a count or a state.
 
 const metricsHost = "127.0.0.1"
