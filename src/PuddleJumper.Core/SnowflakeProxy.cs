@@ -3,6 +3,7 @@
 using System.Globalization;
 using System.Net;
 using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using Sgc.Core;
 
@@ -60,6 +61,35 @@ public static class SnowflakeProxy
 
     /// <summary>The proxy's folder: %ProgramData%\SGC Labs\Snowflake, with ProgramData from Windows' records.</summary>
     public static string RootPath => Path.Combine(MachineFolders.Get(MachineFolder.ProgramData), "SGC Labs", "Snowflake");
+
+    /// <summary>
+    /// The status page's key: the proxy makes a new one each time it starts and saves it in its data folder, which only administrators,
+    /// the system, the service and the account that set sharing up can read. The page answers only a request that carries it.
+    /// </summary>
+    public static string StatusKeyPath => Path.Combine(RootPath, "data", "status.key");
+
+    /// <summary>A key's length: 32 random bytes written as lower-case hex.</summary>
+    internal const int StatusKeyLength = 64;
+
+    /// <summary>
+    /// The key in the file at <paramref name="path"/>, or null when it is missing, cannot be read (another account set sharing up),
+    /// or is not exactly <see cref="StatusKeyLength"/> lower-case hex characters.
+    /// </summary>
+    internal static string? ReadStatusKey(string path)
+    {
+        try
+        {
+            using SafeNode file = SafeFs.OpenRoot(path, directory: false, SafeAccess.Read);
+            byte[] bytes = SafeFs.ReadAll(file, StatusKeyLength);
+            return bytes.Length == StatusKeyLength && bytes.All(b => b is >= (byte)'0' and <= (byte)'9' or >= (byte)'a' and <= (byte)'f')
+                ? System.Text.Encoding.ASCII.GetString(bytes)
+                : null;
+        }
+        catch (Exception)
+        {
+            return null;   // whatever goes wrong, the answer is "no key": the page then answers no reading, and the window says so
+        }
+    }
 
     /// <summary>
     /// The metrics port named in a settings file (1024 to 65535), or null. It is read as strictly as the proxy reads it:
@@ -123,21 +153,26 @@ public static class SnowflakeProxy
     /// <summary>
     /// Fetches the proxy's reading from 127.0.0.1:<paramref name="port"/>. Returns null if nothing answers, the page is not the proxy's,
     /// or a process other than <paramref name="processId"/> (the service) took the connection: the page is trusted only from that process.
+    /// The request carries the page's key (<see cref="StatusKeyPath"/>) in its Authorization header; the key is sent only once the
+    /// service's process is known to have taken the connection, and never in the address.
     /// </summary>
-    public static Task<SnowflakeReading?> FetchAsync(int port, int processId, CancellationToken cancel = default) => FetchAsync(port, processId, FetchLimit, cancel);
+    public static Task<SnowflakeReading?> FetchAsync(int port, int processId, CancellationToken cancel = default) => FetchAsync(port, processId, StatusKeyPath, FetchLimit, cancel);
 
     /// <summary>The longest the whole fetch, headers and body, may take.</summary>
     internal static readonly TimeSpan FetchLimit = TimeSpan.FromSeconds(4);
 
-    internal static async Task<SnowflakeReading?> FetchAsync(int port, int processId, TimeSpan limit, CancellationToken cancel)
+    internal static async Task<SnowflakeReading?> FetchAsync(int port, int processId, string keyPath, TimeSpan limit, CancellationToken cancel)
     {
         if (port is < 1024 or > 65535 || processId <= 0) { return null; }
+        // read for each fetch: the service makes a new key each time it starts. With no key, no header is sent and the page answers nothing.
+        string? key = await Task.Run(() => ReadStatusKey(keyPath), CancellationToken.None).ConfigureAwait(false);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(limit);   // HttpClient's own timeout ends at the headers; this one covers the body too
         try
         {
             using HttpRequestMessage request = new(HttpMethod.Get, $"http://127.0.0.1:{port.ToString(CultureInfo.InvariantCulture)}/metrics");
             request.Headers.ConnectionClose = true;   // and the connection is not kept for another fetch
+            if (key is not null) { request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key); }
             using HttpClient http = ClientFor(processId);
             using HttpResponseMessage response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             if (response.StatusCode != HttpStatusCode.OK) { return null; }

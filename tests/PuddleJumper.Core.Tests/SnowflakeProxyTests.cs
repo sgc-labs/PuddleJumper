@@ -39,23 +39,188 @@ public sealed class SnowflakeProxyTests
     /// <summary>The servers here run in the test's own process, so that is the process a fetch must find at the other end.</summary>
     private static readonly int Me = Environment.ProcessId;
 
+    /// <summary>A key file that is never there, so a test never reads this PC's real key.</summary>
+    private static readonly string NoKey = Path.Combine(Path.GetTempPath(), "pj-no-key-" + Guid.NewGuid().ToString("N"), "status.key");
+
+    private const string KeyA = "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
+    private const string KeyB = "ffeeddccbbaa99887766554433221100ffeeddccbbaa99887766554433221100";
+
+    /// <summary>Fetches as the app does, with the key read from <paramref name="keyPath"/> (by default, no key file).</summary>
+    private static Task<SnowflakeReading?> Fetch(int port, int processId, string? keyPath = null, CancellationToken cancel = default) =>
+        SnowflakeProxy.FetchAsync(port, processId, keyPath ?? NoKey, SnowflakeProxy.FetchLimit, cancel);
+
+    /// <summary>A key file in a new folder holding <paramref name="content"/>; the folder is deleted with it.</summary>
+    private sealed class KeyFile : IDisposable
+    {
+        private readonly string _folder = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pj-key-" + Guid.NewGuid().ToString("N"));
+
+        public KeyFile(string content)
+        {
+            Directory.CreateDirectory(_folder);
+            Path = System.IO.Path.Combine(_folder, "status.key");
+            File.WriteAllText(Path, content, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        }
+
+        public string Path { get; }
+
+        public void Dispose() => Directory.Delete(_folder, recursive: true);
+    }
+
+    /// <summary>
+    /// Takes every right on <paramref name="path"/> away from this account until the result is disposed. Disposing it gives the file its
+    /// folder's rights again: an empty list that is not protected takes them from the folder. Writing back the list read before would not, as
+    /// .NET writes no part of a list it read and did not change.
+    /// </summary>
+    private static Reopen ShutToThisAccount(string path)
+    {
+        FileInfo info = new(path);
+        System.Security.AccessControl.FileSecurity shut = new();
+        shut.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);   // no one but its owner may change it back
+        info.SetAccessControl(shut);
+        return new Reopen(info);
+    }
+
+    private sealed class Reopen(FileInfo info) : IDisposable
+    {
+        public void Dispose()
+        {
+            System.Security.AccessControl.FileSecurity inherit = new();
+            inherit.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);
+            info.SetAccessControl(inherit);
+        }
+    }
+
+    [Fact]
+    public void TheKeyIsInTheProxysDataFolder()
+    {
+        Assert.Equal(Path.Combine(SnowflakeProxy.RootPath, "data", "status.key"), SnowflakeProxy.StatusKeyPath);
+    }
+
+    [Fact]
+    public void AKeyIsSixtyFourLowerCaseHexCharacters()
+    {
+        using KeyFile good = new(KeyA);
+        Assert.Equal(KeyA, SnowflakeProxy.ReadStatusKey(good.Path));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("00112233445566778899aabbccddeeff00112233445566778899aabbccddeef")]      // one short
+    [InlineData("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff0")]    // one over
+    [InlineData("00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF")]     // upper case
+    [InlineData("00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff\n")]   // a line end
+    [InlineData(" 0112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")]
+    [InlineData("g0112233445566778899aabbccddeeff00112233445566778899aabbccddeeff")]
+    public void AKeyFileThatIsNotExactlyAKeyIsNoKey(string content)
+    {
+        using KeyFile bad = new(content);
+        Assert.Null(SnowflakeProxy.ReadStatusKey(bad.Path));
+    }
+
+    [Fact]
+    public void ALargeKeyFileIsNoKey()
+    {
+        using KeyFile big = new(KeyA + new string('0', 1 << 20));
+        Assert.Null(SnowflakeProxy.ReadStatusKey(big.Path));
+    }
+
+    [Fact]
+    public void AMissingKeyFileOrAFolderInItsPlaceIsNoKey()
+    {
+        Assert.Null(SnowflakeProxy.ReadStatusKey(NoKey));
+        string folder = Path.Combine(Path.GetTempPath(), "pj-key-dir-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path.Combine(folder, "status.key"));
+        try { Assert.Null(SnowflakeProxy.ReadStatusKey(Path.Combine(folder, "status.key"))); }
+        finally { Directory.Delete(folder, recursive: true); }
+    }
+
+    [Fact]
+    public void AKeyFileThisAccountMayNotReadIsNoKey()
+    {
+        using KeyFile key = new(KeyA);
+        using (ShutToThisAccount(key.Path))
+        {
+            Assert.True(SnowflakeProxy.SettingsRefused(key.Path));   // Windows refuses this account
+            Assert.Null(SnowflakeProxy.ReadStatusKey(key.Path));
+        }
+        Assert.Equal(KeyA, SnowflakeProxy.ReadStatusKey(key.Path));   // and reads it once it may again
+    }
+
+    [Fact]
+    public void AKeyFileHeldShutByAnotherIsNoKey()
+    {
+        using KeyFile key = new(KeyA);
+        using (FileStream held = new(key.Path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            Assert.Null(SnowflakeProxy.ReadStatusKey(key.Path));
+        }
+        Assert.Equal(KeyA, SnowflakeProxy.ReadStatusKey(key.Path));
+    }
+
+    [Fact]
+    public async Task TheKeyIsSentInTheAuthorizationHeaderAndNeverInTheAddress()
+    {
+        using KeyFile key = new(KeyA);
+        using Server server = new(GoodPage);
+        Assert.NotNull(await Fetch(server.Port, Me, key.Path));
+        Assert.Equal("Bearer " + KeyA, server.Authorization);
+        Assert.Equal("GET /metrics HTTP/1.1", server.FirstLine);
+        Assert.DoesNotContain(KeyA, server.FirstLine, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task WithNoKeyNoHeaderIsSent()
+    {
+        using Server server = new(GoodPage);
+        Assert.NotNull(await Fetch(server.Port, Me));   // a page that asks for no key is still read
+        Assert.Equal("GET /metrics HTTP/1.1", server.FirstLine);
+        Assert.Null(server.Authorization);
+    }
+
+    [Fact]
+    public async Task TheKeyIsNeverSentToAProcessThatIsNotTheService()
+    {
+        using KeyFile key = new(KeyA);
+        using Server server = new(GoodPage);
+        Assert.Null(await Fetch(server.Port, Me + 1, key.Path));
+        Assert.Equal(string.Empty, server.FirstLine);   // refused before a byte was sent
+        Assert.Null(server.Authorization);
+    }
+
+    [Fact]
+    public async Task APageThatNeedsTheKeyIsReadOnlyWithTheRightOne()
+    {
+        using Server server = new(GoodPage, requireKey: KeyA);
+        using KeyFile right = new(KeyA), wrong = new(KeyB), malformed = new("not a key");
+        Assert.NotNull(await Fetch(server.Port, Me, right.Path));
+        Assert.Null(await Fetch(server.Port, Me, wrong.Path));
+        Assert.Null(await Fetch(server.Port, Me, malformed.Path));
+        Assert.Null(await Fetch(server.Port, Me));   // no key file
+        Assert.Null(server.Authorization);            // and then no header was sent
+        using (ShutToThisAccount(right.Path))
+        {
+            Assert.Null(await Fetch(server.Port, Me, right.Path));   // a key file this account may not read
+        }
+        Assert.NotNull(await Fetch(server.Port, Me, right.Path));   // the key is read again for each fetch
+    }
+
     [Fact]
     public async Task APageServedByAnyProcessButTheOneNamedIsNoReading()
     {
         using Server server = new(GoodPage);
-        Assert.Null(await SnowflakeProxy.FetchAsync(server.Port, Me + 1));
+        Assert.Null(await Fetch(server.Port, Me + 1));
         Assert.Equal(string.Empty, server.FirstLine);   // refused before a byte was sent
-        Assert.Null(await SnowflakeProxy.FetchAsync(server.Port, 0));
-        Assert.Null(await SnowflakeProxy.FetchAsync(server.Port, -1));
+        Assert.Null(await Fetch(server.Port, 0));
+        Assert.Null(await Fetch(server.Port, -1));
     }
 
     [Fact]
     public async Task EachFetchIsCheckedOnItsOwnConnection()
     {
         using Server server = new(GoodPage);
-        Assert.NotNull(await SnowflakeProxy.FetchAsync(server.Port, Me));
-        Assert.Null(await SnowflakeProxy.FetchAsync(server.Port, Me + 1));   // a connection kept from the first fetch would skip the check
-        Assert.NotNull(await SnowflakeProxy.FetchAsync(server.Port, Me));
+        Assert.NotNull(await Fetch(server.Port, Me));
+        Assert.Null(await Fetch(server.Port, Me + 1));   // a connection kept from the first fetch would skip the check
+        Assert.NotNull(await Fetch(server.Port, Me));
     }
 
     [Theory]
@@ -110,7 +275,7 @@ public sealed class SnowflakeProxyTests
     public async Task APageFromTheHostIsAReading()
     {
         using Server server = new(GoodPage);
-        SnowflakeReading? r = await SnowflakeProxy.FetchAsync(server.Port, Me);
+        SnowflakeReading? r = await Fetch(server.Port, Me);
         Assert.NotNull(r);
         Assert.Equal(ProxyState.Running, r.State);
         Assert.Equal(2, r.ClientsNow);
@@ -122,17 +287,17 @@ public sealed class SnowflakeProxyTests
     public async Task ADifferentPageIsNoReading()
     {
         using Server server = new("tor_relay_traffic_bytes_total 5\n");
-        Assert.Null(await SnowflakeProxy.FetchAsync(server.Port, Me));
+        Assert.Null(await Fetch(server.Port, Me));
     }
 
     [Fact]
     public async Task AnErrorAnswerAndARedirectAreNoReading()
     {
         using Server error = new(GoodPage, "500 Internal Server Error");
-        Assert.Null(await SnowflakeProxy.FetchAsync(error.Port, Me));
+        Assert.Null(await Fetch(error.Port, Me));
         using Server target = new(GoodPage);   // a redirect that was followed would land on a good page
         using Server redirect = new(GoodPage, "302 Found", $"Location: http://127.0.0.1:{target.Port}/metrics\r\n");
-        Assert.Null(await SnowflakeProxy.FetchAsync(redirect.Port, Me));
+        Assert.Null(await Fetch(redirect.Port, Me));
         Assert.Equal(string.Empty, target.FirstLine);   // and the second server was never asked
     }
 
@@ -140,14 +305,14 @@ public sealed class SnowflakeProxyTests
     public async Task APageOverTheLimitIsNoReading()
     {
         using Server big = new(GoodPage + new string('#', SnowflakeProxy.MaxPageBytes));
-        Assert.Null(await SnowflakeProxy.FetchAsync(big.Port, Me));
+        Assert.Null(await Fetch(big.Port, Me));
     }
 
     [Fact]
     public async Task ALongPageOfUnknownLengthIsStoppedMidRead()
     {
         using Server big = new(GoodPage + new string('#', SnowflakeProxy.MaxPageBytes), noLength: true);
-        Assert.Null(await SnowflakeProxy.FetchAsync(big.Port, Me));
+        Assert.Null(await Fetch(big.Port, Me));
     }
 
     [Fact]
@@ -155,7 +320,7 @@ public sealed class SnowflakeProxyTests
     {
         using Server stalled = new(GoodPage, stallBody: true);
         DateTime start = DateTime.UtcNow;
-        Assert.Null(await SnowflakeProxy.FetchAsync(stalled.Port, Me, TimeSpan.FromMilliseconds(600), CancellationToken.None));
+        Assert.Null(await SnowflakeProxy.FetchAsync(stalled.Port, Me, NoKey, TimeSpan.FromMilliseconds(600), CancellationToken.None));
         Assert.True(DateTime.UtcNow - start < TimeSpan.FromSeconds(3), "the limit covers the body as well as the headers");
     }
 
@@ -164,7 +329,7 @@ public sealed class SnowflakeProxyTests
     {
         int port;
         using (TcpListener free = new(IPAddress.Loopback, 0)) { free.Start(); port = ((IPEndPoint)free.LocalEndpoint).Port; }
-        Assert.Null(await SnowflakeProxy.FetchAsync(port, Me));
+        Assert.Null(await Fetch(port, Me));
     }
 
     [Theory]
@@ -173,7 +338,7 @@ public sealed class SnowflakeProxyTests
     [InlineData(70000)]
     public async Task APortOutOfRangeIsNeverTried(int port)
     {
-        Assert.Null(await SnowflakeProxy.FetchAsync(port, Me));
+        Assert.Null(await Fetch(port, Me));
     }
 
     [Fact]
@@ -181,7 +346,7 @@ public sealed class SnowflakeProxyTests
     {
         using Server slow = new(GoodPage, delayMs: 3000);
         using CancellationTokenSource cancel = new(200);
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => SnowflakeProxy.FetchAsync(slow.Port, Me, cancel.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Fetch(slow.Port, Me, cancel: cancel.Token));
     }
 
     /// <summary>A one-page HTTP server on 127.0.0.1, answering any number of requests until disposed.</summary>
@@ -194,9 +359,11 @@ public sealed class SnowflakeProxyTests
 
         private readonly bool _noLength, _stallBody;
 
-        public Server(string page, string status = "200 OK", string extra = "", int delayMs = 0, bool noLength = false, bool stallBody = false)
+        private readonly string? _requireKey;
+
+        public Server(string page, string status = "200 OK", string extra = "", int delayMs = 0, bool noLength = false, bool stallBody = false, string? requireKey = null)
         {
-            (_page, _status, _extra, _delayMs, _noLength, _stallBody) = (page, status, extra, delayMs, noLength, stallBody);
+            (_page, _status, _extra, _delayMs, _noLength, _stallBody, _requireKey) = (page, status, extra, delayMs, noLength, stallBody, requireKey);
             _listener.Start();
             Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
             _ = Task.Run(Loop);
@@ -207,6 +374,9 @@ public sealed class SnowflakeProxyTests
         public string FirstLine { get; private set; } = string.Empty;
 
         public string HostHeader { get; private set; } = string.Empty;
+
+        /// <summary>The last request's Authorization header, or null when it sent none.</summary>
+        public string? Authorization { get; private set; }
 
         private async Task Loop()
         {
@@ -232,12 +402,19 @@ public sealed class SnowflakeProxyTests
             string first = await reader.ReadLineAsync(_stop.Token) ?? string.Empty;
             if (first.Length == 0) { return; }   // closed before asking anything
             FirstLine = first;
+            Authorization = null;
             string? line;
             while (!string.IsNullOrEmpty(line = await reader.ReadLineAsync(_stop.Token)))
             {
                 if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase)) { HostHeader = line[5..].Trim(); }
+                if (line.StartsWith("Authorization:", StringComparison.OrdinalIgnoreCase)) { Authorization = line["Authorization:".Length..].Trim(); }
             }
             if (_delayMs > 0) { await Task.Delay(_delayMs, _stop.Token); }
+            if (_requireKey is not null && Authorization != "Bearer " + _requireKey)
+            {
+                await stream.WriteAsync(Encoding.ASCII.GetBytes("HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\nforbidden\n"), _stop.Token);
+                return;
+            }
             byte[] body = Encoding.UTF8.GetBytes(_page);
             string length = _noLength ? string.Empty : $"Content-Length: {(_stallBody ? body.Length + 100000 : body.Length)}\r\n";
             byte[] head = Encoding.ASCII.GetBytes($"HTTP/1.1 {_status}\r\nContent-Type: text/plain\r\n{_extra}{length}Connection: close\r\n\r\n");
