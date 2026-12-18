@@ -17,7 +17,7 @@ import (
 
 // Crash logs get their own access list, not the data folder's (see crashlog.go).
 // Administrators and SYSTEM get full control. The service gets read, write and delete.
-// No one else gets access, not even the signed-in users who can read the data folder.
+// No one else gets access, not even the account that set sharing up, which can read the data folder.
 // The list is protected, so nothing is inherited from the folder. OWNER RIGHTS limits
 // the file's owner to reading the list.
 //
