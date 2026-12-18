@@ -167,7 +167,8 @@ internal static class SetupWording
         // Windows' own yes-or-no message, shown before the window when .NET Framework 4.8 is missing. An install, update or repair stops;
         // yes opens Microsoft's page for 4.8 (shared FrameworkCheck). Not shown in quiet or passive runs, nor for a removal, which goes on.
         FrameworkNeeded = Page("Puddle Jumper's setup needs .NET Framework 4.8", "Nothing was changed. Open Microsoft's page?"),
-        NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed."),
+        // the button opens the newer copy, when its program is at the installed path
+        NewerInstalled = Page("A newer Puddle Jumper is installed", "Nothing was changed.", primary: "Open Puddle Jumper"),
         // the button opens Windows Update in Settings (ms-settings:windowsupdate, the shared window's OpenWindowsUpdate)
         WindowsUpdates = Page("Windows needs its updates first", "Install them, then run this again.",
             more: [WindowsUpdatesMore], primary: "Open Windows Update"),

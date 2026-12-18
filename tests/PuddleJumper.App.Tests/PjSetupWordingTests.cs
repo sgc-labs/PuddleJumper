@@ -326,6 +326,19 @@ public sealed partial class PjSetupWordingTests
         Assert.DoesNotContain("Open", s.Page.Line + string.Join(" ", s.Page.LearnMore), StringComparison.Ordinal);
     }
 
+    /// <summary>A newer Puddle Jumper installed is a calm page that opens it, and offers only Close when its program is gone.</summary>
+    [Fact]
+    public void ANewerPuddleJumperInstalledOffersToOpenIt()
+    {
+        SetupScreen there = SetupScreens.For(SetupStep.Refused, SetupJob.Install, SetupRefusal.NewerInstalled, W, programThere: true);
+        Assert.Equal("A newer Puddle Jumper is installed", there.Page.Headline);
+        Assert.Equal(Sgc.Core.SummaryLevel.Paused, there.Level);
+        Assert.Equal((SetupButton.Open, SetupButton.Close), (there.Primary, there.Secondary));
+        Assert.Equal("Open Puddle Jumper", there.Label(SetupButton.Open, W));
+        SetupScreen gone = SetupScreens.For(SetupStep.Refused, SetupJob.Update, SetupRefusal.NewerInstalled, W);
+        Assert.Equal((SetupButton.Close, SetupButton.None), (gone.Primary, gone.Secondary));
+    }
+
     /// <summary>
     /// A job Windows refused its permission outright (error 1260, before anything ran) changed nothing, so its page says that and what to do behind Learn more,
     /// and never asks for a restart, which would not change the PC's settings. For a removal the app's own removal asks the
