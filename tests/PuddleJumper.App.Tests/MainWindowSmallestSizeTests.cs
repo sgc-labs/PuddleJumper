@@ -45,14 +45,16 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     };
 
     /// <summary>The busiest the part of the window that must be whole gets: figures, the countries line, the update card with its button, and the footer's button; the longest headline is a warning's.</summary>
-    private static PjMain Busiest(bool warning, SharingProgramState card = SharingProgramState.UpdateReady)
+    private static PjMain Busiest(bool warning, SharingProgramState card = SharingProgramState.UpdateReady, ReleaseNews? news = null)
     {
-        PjMain w = new() { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(card) };
+        PjMain w = new(new ProxyStatus(), news ?? new ReleaseNews()) { CountsOn = true, ReadSharingProgram = _ => Task.FromResult(card) };
         w.Apply(warning ? Running with { ClientsNow = 0, BrokerOk = false } : Running, Taken);
         w.ACountries.Text = "Most connections came from Germany, the United States and Brazil.";
         w.ACountries.Visibility = Visibility.Visible;
         return w;
     }
+
+    private static ReleaseVersion V(string text) => ReleaseVersion.TryParse(text, out ReleaseVersion? v) ? v! : throw new ArgumentException(text, nameof(text));
 
     private static FrameworkElement Frame(Window w) => (FrameworkElement)w.Content;
 
@@ -261,6 +263,30 @@ public sealed class MainWindowSmallestSizeTests(ITestOutputHelper output)
     [Theory]
     [MemberData(nameof(Sizes))]
     public void SmallestWindowWithUpdateCardStaysWhole(int percent, bool warning) => Sta.Run(() => AtItsSmallest(percent, warning, updateCard: true));
+
+    /// <summary>With the note that a newer version is out as well: its two buttons stay side by side and inside the window at every text size.</summary>
+    [Theory]
+    [InlineData(100)]
+    [InlineData(150)]
+    [InlineData(225)]
+    public void SmallestWindowWithNewVersionNoteStaysWhole(int percent) => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        using IDisposable size = TextScale.Force(percent);
+        using IDisposable screen = ScrollAccess.UseWorkArea(_ => new Rect(-30001, -30001, 3840, 2160));
+        foreach (Looks.Theme theme in new[] { Looks.Theme.Light, Looks.Theme.Dark })
+        {
+            ReleaseNews news = new(V("0.9.0"));
+            Assert.True(news.Offer(V("0.9.1")));
+            PjMain w = Busiest(warning: true, news: news);
+            ShowAtItsSmallest(w, theme);
+            Assert.True(w.ARelease.IsVisible, "the note was not shown");
+            CheckWhole(w, $"{percent}% text, {theme}, new version note", updateCard: true);
+            Rect later = Box(w.AReleaseLater, w), get = Box(w.AReleaseGet, w);
+            Assert.True(Math.Abs(later.Top - get.Top) < 0.5 && later.Right <= get.Left, $"{percent}%: Later ({later}) is not just before the download button ({get})");
+            w.Close();
+        }
+    });
 
     /// <summary>At ordinary text the band is one row even at the window's smallest width: the name, then the two links beside it. At bigger text it may wrap (above).</summary>
     [Theory]
