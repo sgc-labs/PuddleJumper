@@ -12,16 +12,13 @@ public sealed class SnowflakeProxyTests
     [Fact]
     public void OnlyWindowsAccessDeniedIsARefusalOfTheSettings()
     {
-        string folder = Path.Combine(Path.GetTempPath(), "pj-refused-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(folder);
-        string file = Path.Combine(folder, "snowflake.conf");
-        File.WriteAllText(file, "MetricsPort=2000\n");
+        using TestFolder folder = new();
+        string file = folder.MakeFile("snowflake.conf", "MetricsPort=2000\n");
         FileInfo info = new(file);
-        System.Security.AccessControl.FileSecurity open = info.GetAccessControl();
         try
         {
             Assert.False(SnowflakeProxy.SettingsRefused(file));                                  // readable
-            Assert.False(SnowflakeProxy.SettingsRefused(Path.Combine(folder, "missing.conf")));   // not there
+            Assert.False(SnowflakeProxy.SettingsRefused(folder.Combine("missing.conf")));   // not there
             System.Security.AccessControl.FileSecurity closed = new();
             closed.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);         // no one but its owner may change it back
             info.SetAccessControl(closed);
@@ -29,8 +26,9 @@ public sealed class SnowflakeProxyTests
         }
         finally
         {
+            System.Security.AccessControl.FileSecurity open = new();
+            open.SetAccessRuleProtection(isProtected: false, preserveInheritance: false);         // the folder's access again, so the file can be deleted
             info.SetAccessControl(open);
-            Directory.Delete(folder, recursive: true);
         }
     }
 

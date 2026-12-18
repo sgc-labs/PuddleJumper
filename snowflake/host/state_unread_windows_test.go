@@ -36,7 +36,7 @@ func TestTotalsThatCannotBeOpenedAreNotTakenForNone(t *testing.T) {
 		t.Fatal(err)
 	}
 	release := holdAlone(t, path)
-	defer release()
+	defer func() { release() }() // the handle is let go once, by whichever release is current
 	waits := 0
 	if _, err := loadLedgerPatiently(path, now, 100, 1, func(time.Duration) { waits++ }); !errors.Is(err, errStateUnread) {
 		t.Fatalf("a file held by another program: %v", err)
