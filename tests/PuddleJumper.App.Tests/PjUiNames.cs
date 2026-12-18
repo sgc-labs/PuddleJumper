@@ -85,6 +85,7 @@ internal static class PjUiNames
         Add(UpdatedWhileOpen.Button, pressed: true);
         Add(MainWindow.OpenSecurityLabel, pressed: true);
         Add(MainWindow.RemoveLeftoverLabel, pressed: true);
+        Add(MainWindow.RemoveSharingLabel, pressed: true);
         Add(SetupNotice.Heading);   // a heading, not a button
         Add(SetupNotice.ExactlyHeader, pressed: true);   // the header of a disclosure a person opens
         Add(AppUninstall.YesLabel, pressed: true);
@@ -135,6 +136,7 @@ internal static class PjUiNames
         ConfirmWords.FinishUpdate,
         ConfirmWords.PutBackSharing,
         ConfirmWords.RemoveLeftover,
+        ConfirmWords.RemoveOthersSharing,
         ConfirmWords.OpenNewVersion,
         ConfirmWords.CloseUnsaved,
         ConfirmWords.UpdateCountries("Update the list of countries"),

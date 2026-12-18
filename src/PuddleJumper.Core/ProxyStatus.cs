@@ -172,7 +172,7 @@ public sealed class ProxyStatus
             : reading is null && mayStartByItself ? SnowflakeSummary.NotRunningYet
             : SnowflakeSummary.Of(reading, now);
         // A silent service may still be sharing, so Pause stays on offer: pausing it is never wrong, and it is the one way to be sure it is not sharing.
-        ControlAction action = notSetUp ? (AccountCanApprove ? ControlAction.SetUp : ControlAction.None) : byAnother || starting ? ControlAction.None : silent ? ControlAction.Pause
+        ControlAction action = notSetUp ? (AccountCanApprove ? ControlAction.SetUp : ControlAction.None) : byAnother ? ControlAction.RemoveSharing : starting ? ControlAction.None : silent ? ControlAction.Pause
             : leftBehind ? ControlAction.RemoveLeftover
             : missing ? (_noCopy ? ControlAction.GetUpdate : ControlAction.PutBack)
             : blocked ? ControlAction.OpenSecurity : paused ? ControlAction.Continue : SnowflakeServiceControl.ActionFor(reading);
@@ -189,7 +189,7 @@ public sealed class ProxyStatus
     {
         if (AccountCanApprove) { return new(reading, summary, action, now); }
         if (summary.More == SnowflakeSummary.PausedOnMeteredMore) { return new(reading, summary.NeedingAnAdministrator(), action, now); }
-        if (action is ControlAction.SwitchOn or ControlAction.PutBack or ControlAction.RemoveLeftover) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
+        if (action is ControlAction.SwitchOn or ControlAction.PutBack or ControlAction.RemoveLeftover or ControlAction.RemoveSharing) { return new(reading, summary.NeedingAnAdministrator(), ControlAction.None, now); }
         if (action == ControlAction.GetUpdate) { return new(reading, summary.AfterInstallingAsStandard(), action, now); }
         if (action is ControlAction.Start or ControlAction.Pause or ControlAction.Continue && !MayControl())
         {
@@ -284,7 +284,7 @@ public sealed class ProxyStatus
 
     /// <summary>
     /// Windows says the service exists but its settings are closed to this account, so another account set it up.
-    /// <see cref="SnowflakeSummary.SetUpByAnother"/> is shown, with nothing offered, until a reading or another answer from Windows.
+    /// <see cref="SnowflakeSummary.SetUpByAnother"/> is shown until a reading or another answer from Windows. Only Remove sharing is offered, and only to an administrator.
     /// </summary>
     public void NoteSetUpByAnother()
     {

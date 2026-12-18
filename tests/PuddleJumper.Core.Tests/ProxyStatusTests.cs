@@ -165,7 +165,7 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
-    public void SharingSetUpByAnotherAccountOffersNothing()
+    public void SharingSetUpByAnotherAccountOffersOnlyRemoval()
     {
         foreach (bool canApprove in new[] { true, false })
         {
@@ -173,8 +173,9 @@ public sealed class ProxyStatusTests
             s.NoteSetUpByAnother();
             Assert.True(s.IsSetUpByAnother);
             ProxyView v = s.Observe(null, T.AddSeconds(1))!;   // no grace: it is not this account's to wait for
-            Assert.Equal(SnowflakeSummary.SetUpByAnother, v.Summary);
-            Assert.Equal(ControlAction.None, v.Action);
+            Assert.Equal(canApprove ? SnowflakeSummary.SetUpByAnother : SnowflakeSummary.SetUpByAnotherStandard, v.Summary);
+            Assert.Equal(canApprove ? ControlAction.RemoveSharing : ControlAction.None, v.Action);   // an administrator may remove it, as in Settings under 0.9.0
+            Assert.Contains(canApprove ? "Remove sharing takes it off this PC" : "An administrator can remove sharing", v.Summary.More, StringComparison.Ordinal);
             Assert.True(v.Summary.HasNoSharingHere);
             Assert.Equal(SummaryLevel.Paused, v.Summary.Level);
             Assert.Equal("Someone else set sharing up", v.Summary.Headline);
@@ -185,6 +186,7 @@ public sealed class ProxyStatusTests
         pressed.NoteStartAccepted(T);
         pressed.NoteSetUpByAnother();   // what Windows says now outranks a press made before it
         Assert.Equal(SnowflakeSummary.SetUpByAnother, pressed.Show(null, T.AddSeconds(1)).Summary);
+        Assert.Equal(ControlAction.RemoveSharing, pressed.Show(null, T.AddSeconds(1)).Action);
     }
 
     [Fact]

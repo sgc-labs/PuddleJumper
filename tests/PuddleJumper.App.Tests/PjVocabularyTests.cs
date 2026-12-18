@@ -89,11 +89,12 @@ public sealed class PjVocabularyTests
         yield return MainWindow.SharingBack;
         yield return MainWindow.PutBackHelp;
         yield return MainWindow.RemoveLeftoverHelp;
+        yield return MainWindow.RemoveSharingHelp;
         yield return SettingsWindow.LeftBehindText;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.RemoveLeftover, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.FinishUpdate, ConfirmWords.RemoveLeftover, ConfirmWords.RemoveOthersSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -151,6 +152,9 @@ public sealed class PjVocabularyTests
         ProxyStatus left = new() { AccountCanApprove = false };
         _ = left.NoteLeftBehind(true);
         yield return left.Show(null, now).Summary;
+        ProxyStatus another = new() { AccountCanApprove = false };
+        another.NoteSetUpByAnother();
+        yield return another.Show(null, now).Summary;
     }
 
     [Fact]

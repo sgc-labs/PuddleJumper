@@ -54,6 +54,8 @@ If Smart App Control blocks it, it can't be installed while Smart App Control is
 
 Please don't skip the second step. Until you do it, sharing goes on with the Snowflake program you have, without the fixes to sharing, the pause on a metered connection or past months.
 
+After the update, only the Windows account that pressed **Update Snowflake** can see how sharing is going. Other accounts are told that someone else set sharing up. An administrator there can press **Remove sharing** to take it off this PC, for every account, and then set it up again.
+
 ### Remove it
 
 Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then removes the app. Removing it from Windows' Settings > Apps also stops sharing, but only the sharing Puddle Jumper set up. If sharing can't be stopped in time (about a minute), it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
@@ -108,6 +110,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 | Is it safe for me? | `Wording.cs`; `AboutWindow.xaml` (#89) |
 | The record for troubleshooting | `SharingRecord.cs` and the Windows Firewall part beside it (#105, #108) |
 | A standard account is told an administrator has to set up sharing | `SnowflakeSummary.NeedsAdministrator`; `ProxyStatus.AccountCanApprove` (#201) |
+| After the update only that account sees sharing; Remove sharing in another account | `SnowflakeLayoutRights.RootSddl`, `DataSddl`; `ConfirmWords.OnlyThisAccount`, `RemoveOthersSharing`; `ControlAction.RemoveSharing`; `SnowflakeSummary.SetUpByAnother`; `docs\decisions.md`, 19 Dec 2026 |
 | A wrong clock keeps the date the totals started; only after Update Snowflake | `snowflake\host\state.go` (`Since`, `readSince`; #84); `Totals` is as it was, so 0.9.0's program and the new one read each other's totals. The settings have one new key, `PauseOnMetered`, written only for the program this version pins (`SnowflakeSettingsChange`), and past months are in a file of their own that 0.9.0's program never opens |
 | The status page needs a key made at each start | `snowflake\host\statuskey.go`, `metrics.go`, `serveStatus` in `host.go`; `SnowflakeProxy.ReadStatusKey`; `docs\proxy-host-facts.md`, on where and how |
 | Windows' Startup apps | `SignInStart.Refused` (#204) |

@@ -76,8 +76,8 @@ public partial class MainWindow : Window
         ProgressClosed = WhenProgressClosed;
         ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.ForSharing(_sharing));
         RunUpdate = UpdateWithHelper;
-        ConfirmRemoveLeftover = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.RemoveLeftover);
-        RunRemoveLeftover = RemoveLeftoverWithHelper;
+        ConfirmRemoval = copy => ConfirmWindow.Ask(AppName, this, copy);
+        RunRemoval = RemoveWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
@@ -212,6 +212,7 @@ public partial class MainWindow : Window
             ControlAction.PutBack => "Put back Snowflake",
             ControlAction.OpenSecurity => OpenSecurityLabel,
             ControlAction.RemoveLeftover => RemoveLeftoverLabel,
+            ControlAction.RemoveSharing => RemoveSharingLabel,
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -225,6 +226,7 @@ public partial class MainWindow : Window
             ControlAction.PutBack => "Put back Snowflake",
             ControlAction.OpenSecurity => OpenSecurityLabel,
             ControlAction.RemoveLeftover => RemoveLeftoverLabel,
+            ControlAction.RemoveSharing => RemoveSharingLabel,
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -238,6 +240,7 @@ public partial class MainWindow : Window
             ControlAction.PutBack => PutBackHelp,
             ControlAction.OpenSecurity => OpenSecurityHelp,
             ControlAction.RemoveLeftover => RemoveLeftoverHelp,
+            ControlAction.RemoveSharing => RemoveSharingHelp,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -394,7 +397,8 @@ public partial class MainWindow : Window
         if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
         if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
         if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
-        if (action == ControlAction.RemoveLeftover) { await RemoveLeftoverAsync(); return; }
+        if (action == ControlAction.RemoveLeftover) { await RemoveAsync(ConfirmWords.RemoveLeftover); return; }
+        if (action == ControlAction.RemoveSharing) { await RemoveAsync(ConfirmWords.RemoveOthersSharing); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -1200,21 +1204,27 @@ public partial class MainWindow : Window
     /// <summary>That button's help text for a screen reader.</summary>
     internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so it can be set up again. Asks first, and Windows asks your permission.";
 
-    /// <summary>Asks whether to remove what is left of sharing, true for yes; a test swaps it.</summary>
-    internal Func<bool> ConfirmRemoveLeftover { get; set; } = null!;
+    /// <summary>The main window's button when another Windows account set up sharing.</summary>
+    internal const string RemoveSharingLabel = "Remove sharing";
 
-    /// <summary>What Remove what is left does after a yes; a test swaps it for one that touches nothing.</summary>
-    internal Func<CancellationToken, Task<ElevatedOutcome>> RunRemoveLeftover { get; set; } = null!;
+    /// <summary>That button's help text for a screen reader.</summary>
+    internal const string RemoveSharingHelp = "Removes sharing from this PC, for every account, so you can set it up here. Asks first, and Windows asks your permission.";
 
-    /// <summary>The helper's removal, the one Settings' Remove sharing asks for: it removes the service whether or not sharing's folder is there.</summary>
-    private Task<ElevatedOutcome> RemoveLeftoverWithHelper(CancellationToken cancel)
+    /// <summary>Asks the given question before a removal, true for yes; a test swaps it.</summary>
+    internal Func<ConfirmCopy, bool> ConfirmRemoval { get; set; } = null!;
+
+    /// <summary>What Remove what is left and Remove sharing do after a yes; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunRemoval { get; set; } = null!;
+
+    /// <summary>The helper's removal, the one Settings' Remove sharing asks for: it removes the service whether or not sharing's folder is there, and whichever account set it up.</summary>
+    private Task<ElevatedOutcome> RemoveWithHelper(CancellationToken cancel)
     {
         string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
         return RefusalFixes.RunWithProgress(this, helper, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), cancel);
     }
 
-    /// <summary>Asks, then runs the helper's removal; once it is done the window offers Set up. A no, a declined prompt or a failed removal leaves the state as it was.</summary>
-    private async Task RemoveLeftoverAsync()
+    /// <summary>Asks <paramref name="question"/>, then runs the helper's removal; once it is done the window offers Set up. A no, a declined prompt or a failed removal leaves the state as it was.</summary>
+    private async Task RemoveAsync(ConfirmCopy question)
     {
         if (!_status.AccountCanApprove) { return; }   // the helper would refuse it
         _acting = true;
@@ -1224,9 +1234,9 @@ public partial class MainWindow : Window
         try
         {
             if (await StopIfReplacedAsync()) { return; }
-            if (!ConfirmRemoveLeftover()) { Note(NothingChanged); return; }
+            if (!ConfirmRemoval(question)) { Note(NothingChanged); return; }
             helper = Helper.Asked;
-            ElevatedOutcome outcome = await RunRemoveLeftover(_closed);
+            ElevatedOutcome outcome = await RunRemoval(_closed);
             helper = Helper.Answered;
             NoteHowItEnded(outcome);
             if (outcome.Result.Done) { _status.NoteNotInstalled(); }   // removed: nothing is set up now

@@ -161,12 +161,13 @@ public sealed class PuddleJumperWindowTests
     });
 
     [Fact]
-    public void AnotherAccountsSharingHasNoButtonOrSettings() => Sta.Run(() =>
+    public void AnotherAccountsSharingOffersRemovalButNoSettings() => Sta.Run(() =>
     {
         (PjWindow w, _, _) = Polling(ControlResult.SetUpByAnother);
         Poll(w);
         Assert.Equal("Someone else set sharing up", w.AHero.Headline);
-        Assert.NotEqual(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(System.Windows.Visibility.Visible, w.AAction.Visibility);
+        Assert.Equal(PjWindow.RemoveSharingLabel, w.AAction.Content);
         Assert.Equal(System.Windows.Visibility.Collapsed, w.ASettings.Visibility);
         w.Close();
     });

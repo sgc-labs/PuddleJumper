@@ -27,9 +27,9 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState NeedsAdministrator { get; } = new("needs administrator", SummaryLevel.Paused, "Not set up yet", "An administrator has to set up sharing.", null, false,
         "Puddle Jumper lets people whose internet is censored connect through this PC. " + SnowflakeSummary.AskAnAdministrator);
 
-    /// <summary>Set up under another Windows account, whose settings this account may not read: no button, no Settings, no figures.</summary>
-    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Someone else set sharing up", "Use the Windows account that set up sharing.", null, false,
-        "Only the Windows account that set up sharing can see how it is going and change its settings.");
+    /// <summary>Set up under another Windows account, whose settings this account may not read: no Settings, no figures; an administrator may remove it.</summary>
+    public static MainMockState SetUpByAnother { get; } = new("set up by another", SummaryLevel.Paused, "Someone else set sharing up", "Use the Windows account that set up sharing.", "Remove sharing", false,
+        SnowflakeSummary.SetUpByAnother.More);
 
     /// <summary>Set up and waiting for someone.</summary>
     public static MainMockState Ready { get; } = new("ready", SummaryLevel.Good, "Ready to share", "Waiting for someone to connect.", "Pause sharing", true,
@@ -144,6 +144,7 @@ public partial class MainMock : UserControl
         "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,
         PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,
         PuddleJumper.App.MainWindow.RemoveLeftoverLabel => PuddleJumper.App.MainWindow.RemoveLeftoverHelp,
+        PuddleJumper.App.MainWindow.RemoveSharingLabel => PuddleJumper.App.MainWindow.RemoveSharingHelp,
         _ => "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.",
     };
 }

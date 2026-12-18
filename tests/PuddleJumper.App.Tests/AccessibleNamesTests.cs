@@ -125,6 +125,7 @@ public sealed class AccessibleNamesTests
         yield return ("finish updating", ConfirmWords.FinishUpdate);
         yield return ("put back the program", ConfirmWords.PutBackSharing);
         yield return ("remove what is left", ConfirmWords.RemoveLeftover);
+        yield return ("remove another account's sharing", ConfirmWords.RemoveOthersSharing);
         yield return ("open the new version", ConfirmWords.OpenNewVersion);
         yield return ("close without saving", ConfirmWords.CloseUnsaved);
         yield return ("update the list of countries", ConfirmWords.UpdateCountries("Update the list of countries"));

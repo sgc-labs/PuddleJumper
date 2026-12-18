@@ -100,6 +100,12 @@ public enum ControlAction
     /// Needs Windows' permission. Only the main window has it; the tray offers it through Open.
     /// </summary>
     RemoveLeftover,
+
+    /// <summary>
+    /// Remove sharing that another Windows account set up, so this account can set up its own. Runs the same removal as <see cref="RemoveLeftover"/>,
+    /// then Set up is offered. Needs an administrator and Windows' permission. Only the main window has it; the tray offers it through Open.
+    /// </summary>
+    RemoveSharing,
 }
 
 /// <summary>

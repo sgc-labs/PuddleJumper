@@ -51,6 +51,15 @@ internal static class ConfirmWords
         "Not now",
         Removes: true);
 
+    /// <summary>Remove sharing that another Windows account set up, from the main window. The line says that it goes for every account.</summary>
+    internal static ConfirmCopy RemoveOthersSharing { get; } = new(
+        "Remove sharing from this PC?",
+        "Another Windows account set it up. It is removed for every account: anyone using it is moved to another volunteer, and the sharing program and its settings, logs and totals are deleted.",
+        "Puddle Jumper stays on this PC. Then you can set up sharing in this account. Windows asks for your permission next.",
+        "Remove sharing",
+        "Keep it",
+        Removes: true);
+
     /// <summary>Remove Puddle Jumper, removing sharing first.</summary>
     /// <param name="kind">Whether the app's own package removes it, or the person does so from Windows' list of installed apps.</param>
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package
@@ -85,11 +94,17 @@ internal static class ConfirmWords
         keep == KeepWhatIsThere ? "Keeps the logs. Your other changes are still saved." : "Keeps the logs. Nothing is saved.",
         Removes: true);
 
+    /// <summary>
+    /// Said by each question that leads to the helper's update, which closes sharing's folders to every account but this one, administrators, SYSTEM and the service
+    /// (<see cref="SnowflakeLayoutRights"/>). A PC set up by 0.9.0 let every account read them until then.
+    /// </summary>
+    internal const string OnlyThisAccount = "Afterwards, only this Windows account can see how sharing is going.";
+
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(
         "Update Snowflake?",
         "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
-        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Update Snowflake",
         "Not now");
 
@@ -100,7 +115,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy ReplaceSharing { get; } = new(
         "Replace Snowflake?",
         "Snowflake is the program that does the sharing. Anyone being helped moves to another volunteer after a short pause. If paused, sharing runs up to 30 seconds, then pauses again.",
-        "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. Windows asks for your permission next.",
+        "Snowflake goes back to the version that comes with Puddle Jumper, which may be older. Your settings and totals are kept. If a newer list of countries is ready, it is added at the same time. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Replace Snowflake",
         "Not now");
 
@@ -108,7 +123,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy PutBackSharing { get; } = new(
         "Put back Snowflake?",
         "Snowflake (the program that does the sharing) is copied again from Puddle Jumper's folder. Sharing can start again once it is back.",
-        "Your settings and totals are kept. Windows asks for your permission next.",
+        "Your settings and totals are kept. " + OnlyThisAccount + " Windows asks for your permission next.",
         "Put back Snowflake",
         "Not now");
 
@@ -125,7 +140,7 @@ internal static class ConfirmWords
     internal static ConfirmCopy FinishUpdate { get; } = new(
         "Finish updating Snowflake?",
         "Snowflake is the program that does the sharing. Sharing cannot start until it is finished. Your settings and totals are kept.",
-        "Windows asks for your permission next.",
+        OnlyThisAccount + " Windows asks for your permission next.",
         "Finish updating",
         "Not now");
 

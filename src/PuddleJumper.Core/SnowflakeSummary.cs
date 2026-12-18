@@ -185,13 +185,22 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     };
 
     /// <summary>
-    /// Sharing was set up under another Windows account whose settings this account may not read. Nothing can be shown or changed,
-    /// so nothing is offered. The line matches Windows' refusal (<see cref="OtherAccountLine"/>).
+    /// Sharing was set up under another Windows account whose settings this account may not read. Nothing can be shown or changed;
+    /// an administrator is offered Remove sharing (<see cref="ControlAction.RemoveSharing"/>). The line matches Windows' refusal (<see cref="OtherAccountLine"/>).
     /// </summary>
     public static SnowflakeSummary SetUpByAnother { get; } = new(SummaryLevel.Paused, "Someone else set sharing up", OtherAccountLine)
     {
-        More = "Only the Windows account that set up sharing can see how it is going and change its settings.",
+        More = OnlyTheAccountThatSetItUp + " Remove sharing takes it off this PC, for every account. Then you can set it up here.",
     };
+
+    /// <summary>The same for a standard account, which cannot remove it: who can.</summary>
+    public static SnowflakeSummary SetUpByAnotherStandard { get; } = SetUpByAnother with
+    {
+        More = OnlyTheAccountThatSetItUp + " An administrator can remove sharing from this PC." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
+    };
+
+    private const string OnlyTheAccountThatSetItUp = "Only the Windows account that set up sharing can see how it is going and change its settings.";
+
     /// <summary>The metered pause for a standard account, whose switch is greyed: who can change it, not an order it cannot follow.</summary>
     internal const string PausedOnMeteredStandardMore = "Windows says the connection in use is metered, such as a phone's hotspot. To share on it anyway, an administrator has to switch off Pause on a metered connection. " + AskAnAdministrator;
 
@@ -220,6 +229,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         {
             return this with { Line = "An administrator has to remove it.", More = LeftBehindMore + Environment.NewLine + Environment.NewLine + AskAnAdministrator };
         }
+        if (Equals(SetUpByAnother)) { return SetUpByAnotherStandard; }
         if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
         return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;
     }
@@ -247,7 +257,7 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
     public bool IsNotSetUp => Equals(NotSetUp) || Equals(NeedsAdministrator);
 
     /// <summary>Whether there is no sharing this Windows account can see: nothing is set up, or another account set it up. There is no time to show and no Settings.</summary>
-    public bool HasNoSharingHere => IsNotSetUp || Equals(SetUpByAnother);
+    public bool HasNoSharingHere => IsNotSetUp || Equals(SetUpByAnother) || Equals(SetUpByAnotherStandard);
 
     /// <summary>The summary for a reading, or for no reading when the status page did not answer.</summary>
     /// <param name="now">When the reading was taken, used for how far off a retry is; defaults to the clock.</param>
