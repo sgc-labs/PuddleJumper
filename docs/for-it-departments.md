@@ -60,7 +60,7 @@ Three things to know:
 
 ## Network
 
-**Inbound.** One TCP port is open, on `127.0.0.1` only. It serves a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. If another program has that port first, sharing runs without the page and takes the port when it is free. Until then the app says it cannot check sharing. Setting sharing up, updating it or its country lists, and saving its settings while it runs all wait for the page. No other TCP port is open (tested). Any program on the PC can read the page without a password. It holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks. It uses them at start, for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
+**Inbound.** One TCP port is open, on `127.0.0.1` only. It serves a status page, on a port from 10000 to 40000 chosen at set-up and written in `snowflake.conf`. If another program has that port first, sharing runs without the page and takes the port when it is free. Until then the app says it cannot check sharing. Setting sharing up, updating it or its country lists, and saving its settings while it runs all wait for the page. No other TCP port is open (tested). The page answers only a request that carries its key. The sharing program makes a new key each time it starts and keeps it in `data\status.key`, which only administrators, SYSTEM, the service and the account that set sharing up can read. The page holds counts and states, no addresses. The sharing program also uses UDP ports that Windows picks. It uses them at start, for the daily network check (below), and while people are being connected. No router port forwarding is needed. Windows Firewall gets one rule, which only blocks (above).
 
 **Outbound.** These are all the hosts the code names:
 
@@ -105,6 +105,7 @@ The person at the PC sees counts: connections finished and open now, data, and c
 | `...\sgc-setup.txt`, `sgc-snowflake.exe`, `geoip`, `geoip6` | the marker that says which app set it up, the program and the country lists (about 41 MB in all) |
 | `...\data\state.json` | totals for the day and the month: data in and out (with the people helped and with Tor), connections ended |
 | `...\data\totals-since.json` | when those totals were first started, so the window does not name a day before sharing was set up |
+| `...\data\status.key` | the status page's key, 64 characters, made new each time the sharing program starts |
 | `...\data\past-months.json` | for each of up to 24 months that have ended: its first and last day, data in and out, connections ended |
 | `...\data\snowflake.log`, `snowflake.log.1` | 1 MB each at most: when sharing started, paused and stopped, when connections opened and closed, errors. Network addresses are replaced with `[scrubbed]` |
 | `...\data\crash.log`, `crash.log.1` | about 256 KB each, checked when the program starts (and, for a moment while it is scrubbed, a `.crash-*.tmp` file): what a crash of the sharing program printed. Addresses are scrubbed the next time it starts, so the newest can hold one until then; only administrators, SYSTEM and the service can open these files |

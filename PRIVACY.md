@@ -14,6 +14,7 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 
 - Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`. It also keeps the totals of up to 24 months that have ended.
 - A short log in the same folder, about 2 MB at most, in which network addresses are scrubbed.
+- A random key for the sharing program's status page, in the same folder, made new each time sharing starts. It holds nothing about you.
 - A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts. Until then, the newest crash can hold one.
 - A short note of what was done each time Windows asked for your permission. It is 32 KB at most and is kept in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, but only while sharing runs. The count is not written to disk. It keeps no list of the people it helped.

@@ -25,6 +25,7 @@ The rest can wait until a question sends you there.
 | `past.go` | Up to 24 finished months, `past-months.json`. |
 | `status.go` | `Status`: what the host knows now (state, NAT type, clients, errors). |
 | `metrics.go` | The status page: its own HTTP server and Prometheus registry. |
+| `statuskey.go` | The status page's key: made at each start, saved to `data\status.key`, checked on each request. |
 | `bridgecount.go` | Counts bytes on the connection to the Tor bridge, which the library does not report. |
 | `logcap.go` | The log: scrubbing and two files of at most 1 MB. |
 | `crashlog.go`, `crashacl_*.go` | Copies Go's crash output to a file and locks the file's access list. |
@@ -57,7 +58,7 @@ The rest can wait until a question sends you there.
 
 `snowflake.conf` sits beside the exe. It is `Key=Value`, at most 4096 bytes, printable ASCII. Unknown keys, repeated keys and out-of-range values are refused, and `MetricsPort` is required (`config.go`, `ParseConfig`). The host reads it at start and when the service manager sends a parameter change (`reload` in `host.go`). A bad file on reload is refused and the old settings stay. `MetricsPort`, `TestRun` and the test endpoints change only at the next start. The host never writes the file; `Config.Format` exists for the tests.
 
-The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (`metrics.go`, `listenMetrics`). It accepts a request only when its `Host` header is `127.0.0.1:<port>` or `localhost:<port>`. If another program holds the port, the host runs without the page and takes the port when it is free (`serveStatus`). `docs\proxy-host-facts.md` lists the states and series.
+The status page is Prometheus text on `127.0.0.1:<MetricsPort>`, at `/metrics` (`metrics.go`, `listenMetrics`). It accepts a request only when its `Host` header is `127.0.0.1:<port>` or `localhost:<port>` and it carries the key in `data\status.key` as `Authorization: Bearer <key>` (`statuskey.go`). The key is new at each start. If another program holds the port, or the key cannot be saved, the host runs without the page and starts it once both are in place (`serveStatus`). `docs\proxy-host-facts.md` lists the states and series.
 
 Everything else the host writes goes to a `data` folder beside the settings file:
 
@@ -65,6 +66,7 @@ Everything else the host writes goes to a `data` folder beside the settings file
 - `totals-since.json`, `past-months.json`: when the totals began, and the finished months.
 - `snowflake.log`, `snowflake.log.1`: the log. `KeepLogs=0` creates no file.
 - `crash.log`, `crash.log.1`: crash output, 256 KB at most.
+- `status.key`: the status page's key, written at each start (`saveStatusKey`, through a temporary file and a rename).
 
 If `state.json` exists but cannot be read, `NewHost` returns an error and the service exits, so Windows restarts it. Starting with empty totals would reset the data cap (`state.go`, `loadLedgerPatiently`, `errStateUnread`).
 
