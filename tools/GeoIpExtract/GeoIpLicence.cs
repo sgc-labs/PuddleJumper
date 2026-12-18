@@ -8,8 +8,8 @@ namespace GeoIpExtract;
 /// <summary>
 /// What a country list's own header must say before it is shipped: that it is the IPFire Project's data, under CC BY-SA 4.0, as Tor's
 /// <c>geoip-db-tool</c> writes it (the header of the lists in Tor Expert Bundle releases, read from the files themselves). Anything
-/// else, and any line that talks of redistribution, rights or commercial use, is refused: the owner decides what to do with a licence
-/// nobody here has read.
+/// else, and any line that talks of redistribution, rights or commercial use, is refused: a licence nobody here has
+/// read is for a person to decide on.
 /// </summary>
 public static partial class GeoIpLicence
 {

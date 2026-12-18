@@ -5,7 +5,7 @@ using System.Globalization;
 namespace PjPack;
 
 /// <summary>
-/// Puddle Jumper's own custom action in its MSI, the only one beside WiX's closing of an open copy of the app (<see cref="AppClose"/>) (issue sgc-labs/Chappaai#222; <c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
+/// Puddle Jumper's own custom action in its MSI, the only one beside WiX's closing of an open copy of the app (<see cref="AppClose"/>) (<c>installer\Package.wxs</c>; docs\packaging-puddle-jumper.md, "Uninstall and
 /// the proxy"): when Windows removes Puddle Jumper completely, the installed helper removes the proxy as well. It runs as the system (deferred, no
 /// impersonation), can never fail or hold up the removal (continue on failure; the helper ends with exit code 0 anyway), runs only for a complete
 /// removal and never for an upgrade or a repair, and runs while the helper still exists (after InstallInitialize, before RemoveFiles). These are the
@@ -32,7 +32,7 @@ public static class UninstallRemoval
     public const string Condition = "REMOVE=\"ALL\" AND NOT UPGRADINGPRODUCTCODE";
 
     /// <summary>
-    /// Folders the person running the installer decides, which no action running as the system may be given (sgc-labs/PuddleJumper#96). <c>[%</c> is any
+    /// Folders the person running the installer decides, which no action running as the system may be given. <c>[%</c> is any
     /// environment variable: a setter runs in the installing person's process, so every one of them is theirs.
     /// </summary>
     public static IReadOnlyList<string> PersonPaths { get; } = ["[TempFolder]", "[LocalAppDataFolder]", "[AppDataFolder]", "[PersonalFolder]", "[DesktopFolder]", "[OriginalDatabase]", "[%"];
@@ -93,7 +93,7 @@ public static class UninstallRemoval
 
     /// <summary>
     /// Every action that runs as the system (deferred, no impersonation) and is given, by the type-51 action that sets its data, a folder the person decides
-    /// (<see cref="PersonPaths"/>), each as a sentence (sgc-labs/PuddleJumper#96). The data of a deferred action is the property of its own name, which a
+    /// (<see cref="PersonPaths"/>), each as a sentence. The data of a deferred action is the property of its own name, which a
     /// type-51 action sets: its Source is the deferred action's name and its Target the value.
     /// </summary>
     public static IEnumerable<string> PersonPathProblems(string[][] actions)

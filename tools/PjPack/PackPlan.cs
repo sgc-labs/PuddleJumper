@@ -23,7 +23,7 @@ public static class PackFacts
     /// <summary>The app's program, inside <c>current\</c> of the install folder.</summary>
     public const string MainExe = "PuddleJumper.App.exe";
 
-    /// <summary>The elevated launcher, beside the app: the app starts it from its own folder by this name, and it starts the helper (issue sgc-labs/Chappaai#183).</summary>
+    /// <summary>The elevated launcher, beside the app: the app starts it from its own folder by this name, and it starts the helper.</summary>
     public const string HelperExe = "PuddleJumper.Elevated.exe";
 
     /// <summary>The managed helper the launcher (<see cref="HelperExe"/>) starts, beside it.</summary>
@@ -59,7 +59,7 @@ public static class PackFacts
     /// <summary>The setup window's project.</summary>
     public const string SetupWindowProject = @"src\PuddleJumper.Setup\PuddleJumper.Setup.csproj";
 
-    /// <summary>The build of the setup window the setup program carries: .NET Framework 4.8, which Windows has built in, so it carries no .NET (#130).</summary>
+    /// <summary>The build of the setup window the setup program carries: .NET Framework 4.8, which Windows has built in, so it carries no .NET.</summary>
     public const string SetupWindowFramework = "net48";
 
     /// <summary>The program's icon, from this app's own folder of assets (the setup program's too).</summary>
@@ -68,7 +68,7 @@ public static class PackFacts
     /// <summary>The MSI the package project makes for a version (its OutputName): carried inside the setup program, never published alone.</summary>
     public static string MsiName(string version) => $"PuddleJumper-{version}.msi";
 
-    /// <summary>The setup program the bundle project makes for a version (its OutputName), with the version in the name (#87): the one file that is published.</summary>
+    /// <summary>The setup program the bundle project makes for a version (its OutputName), with the version in the name: the one file that is published.</summary>
     public static string SetupName(string version) => $"PuddleJumperSetup-{version}.exe";
 
     /// <summary>
@@ -77,7 +77,7 @@ public static class PackFacts
     /// </summary>
     public static IReadOnlyList<string> DotNetPrograms { get; } = ["PuddleJumper.App", "PuddleJumper.Elevated"];
 
-    /// <summary>.NET's own host and core, beside the programs since they share one self-contained copy of .NET (#130): without them neither program starts.</summary>
+    /// <summary>.NET's own host and core, beside the programs since they share one self-contained copy of .NET: without them neither program starts.</summary>
     public static IReadOnlyList<string> RuntimeFiles { get; } = ["hostfxr.dll", "hostpolicy.dll", "coreclr.dll", "System.Private.CoreLib.dll"];
 
     /// <summary>The files of the shared .NET layout the publish folder must hold: each program's three and .NET's own four (<see cref="PackPlan.RuntimeLayoutProblems"/>).</summary>
@@ -126,7 +126,7 @@ public sealed record PackStep(string What, IReadOnlyList<string> Arguments);
 /// <summary>What is checked before anything is built, and the commands that build the setup program.</summary>
 public static partial class PackPlan
 {
-    private const int MostMajorOrMinor = 255, MostPatch = 65535;   // the MSI's own limits on a product version
+    private const int MaxMajorOrMinor = 255, MaxPatch = 65535;   // the MSI's own limits on a product version
 
     [GeneratedRegex(@"^(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})\.(0|[1-9][0-9]{0,4})$", RegexOptions.CultureInvariant)]
     private static partial Regex PlainVersion();
@@ -138,8 +138,8 @@ public static partial class PackPlan
         Match m = PlainVersion().Match(version);
         if (!m.Success) { return $"The version '{version}' is not three plain numbers such as 0.9.0."; }
         int major = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), minor = int.Parse(m.Groups[2].Value, CultureInfo.InvariantCulture), patch = int.Parse(m.Groups[3].Value, CultureInfo.InvariantCulture);
-        return major > MostMajorOrMinor || minor > MostMajorOrMinor || patch > MostPatch
-            ? $"The version '{version}' is too big for an MSI: the first two numbers may be at most {MostMajorOrMinor} and the third at most {MostPatch}."
+        return major > MaxMajorOrMinor || minor > MaxMajorOrMinor || patch > MaxPatch
+            ? $"The version '{version}' is too big for an MSI: the first two numbers may be at most {MaxMajorOrMinor} and the third at most {MaxPatch}."
             : null;
     }
 
@@ -234,7 +234,7 @@ public static partial class PackPlan
     }
 
     /// <summary>
-    /// What is wrong with the shared .NET the two programs run on, each as one plain sentence; empty when the folder is what a release publish makes (#130). The
+    /// What is wrong with the shared .NET the two programs run on, each as one plain sentence; empty when the folder is what a release publish makes. The
     /// folder is published by hand, so nothing here is taken on trust: each program's .dll, dependency list and runtime settings and .NET's own host and core
     /// are there (<see cref="PackFacts.RuntimeLayoutFiles"/>); each runtime settings file names the .NET beside it and none on the PC, and turns startup hooks
     /// off (<see cref="RuntimeSettingsProblems"/>); every file a dependency list names is there, as the .NET host would otherwise look for it elsewhere; and
@@ -292,7 +292,7 @@ public static partial class PackPlan
     /// .NET included beside the program (<c>includedFrameworks</c> with Microsoft.NETCore.App, which a self-contained publish writes) and no .NET to look for
     /// on the PC (<c>framework</c> or <c>frameworks</c>, which a framework-dependent one writes), name no other folder to look for libraries in
     /// (<c>additionalProbingPaths</c>), and turn startup hooks off, so DOTNET_STARTUP_HOOKS loads
-    /// nothing into the helper before its own code (#57).
+    /// nothing into the helper before its own code.
     /// </summary>
     public static IReadOnlyList<string> RuntimeSettingsProblems(string path)
     {
@@ -382,7 +382,7 @@ public static partial class PackPlan
 
     /// <summary>
     /// Where each WiX project keeps its intermediate files for this pack (<c>BaseIntermediateOutputPath</c>), never the project's own <c>obj</c>: WiX's
-    /// incremental build does not count the published files as inputs, so an <c>obj</c> left by an earlier pack gave back that pack's MSI (seen 9 Dec 2026).
+    /// incremental build does not count the published files as inputs, so an <c>obj</c> left by an earlier pack gave back that pack's MSI.
     /// </summary>
     public static string IntermediateDir(PackRequest request, string project) => Path.Combine(Need(request).WorkDir, "obj", project) + Path.DirectorySeparatorChar;
 
@@ -516,7 +516,7 @@ public static partial class PackPlan
         return size <= 0 || size > data.Length ? string.Empty : System.Text.Encoding.UTF8.GetString([.. data.GetContent(0, size)]);
     }
 
-    /// <summary>Whether a shipped program says who made it, what it is and its version, as Properties and Task Manager show them (#99).</summary>
+    /// <summary>Whether a shipped program says who made it, what it is and its version, as Properties and Task Manager show them.</summary>
     public static bool HasOurVersionInfo(string path)
     {
         FileVersionInfo info = FileVersionInfo.GetVersionInfo(path);

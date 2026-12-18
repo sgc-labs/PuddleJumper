@@ -2,7 +2,7 @@
 
   <!-- Takes the two country lists (geoip, geoip6) out of a Tor Expert Bundle that has ALREADY been downloaded and verified, checks them
        and their licence, and writes assets\geoip (the two lists, SHA256SUMS and NOTICE.txt). A developer tool: it is never shipped, it
-       downloads nothing and reads no network. Program.cs says how to run it; docs\geoip-lists.md says what the owner does around it. -->
+       downloads nothing and reads no network. Program.cs says how to run it; docs\geoip-lists.md says how it is used. -->
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <RootNamespace>GeoIpExtract</RootNamespace>
@@ -12,7 +12,7 @@
   <ItemGroup>
     <ProjectReference Include="$(SgcRoot)src\Sgc.Core\Sgc.Core.csproj" />
     <ProjectReference Include="..\..\src\PuddleJumper.Core\PuddleJumper.Core.csproj" />
-    <!-- tools\SgcPgp.cs as a library: the verify option checks the Tor release's signatures with it, no GnuPG (#29) -->
+    <!-- tools\SgcPgp.cs as a library: the verify option checks the Tor release's signatures with it, no GnuPG -->
     <ProjectReference Include="$(SgcRoot)tools\SgcPgpCheck\SgcPgpCheck.csproj" />
   </ItemGroup>
 

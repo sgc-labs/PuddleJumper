@@ -11,7 +11,7 @@ PJ_DESIGN_OUT set, so every picture they draw is written as a PNG: the real wind
 high contrast, each at 100% and again at 150% scaling (-150), some at 225% text (-225), and the controls (components-*).
 Then draws every screen of the setup window (setup-*) the same way, from its .NET Framework 4.8 build with Puddle Jumper's words, by the shared
 library's Sgc.Setup.Net48Run.
-No picture is drawn from a stand-in copy of a window (#121). Then writes rendered/INDEX.md, saying which is which, and nothing more. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
+No picture is drawn from a stand-in copy of a window. Then writes rendered/INDEX.md, saying which is which, and nothing more. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
 -Release runs this first, so a release audit never sees old pictures. Pictures made by hand or in a virtual machine (the
 installer) stay in docs/audit/screenshots/ itself and are not touched. Exit code: 0 done, 1 the tests failed or drew nothing.
 #>
@@ -29,7 +29,7 @@ try {
     $code = $LASTEXITCODE
 } finally { Remove-Item Env:\PJ_DESIGN_OUT -ErrorAction SilentlyContinue }
 if ($code -eq 0) {
-    # the setup window, from its .NET Framework 4.8 build (the one the setup program ships) with Puddle Jumper's words, by the library's Sgc.Setup.Net48Run (#130)
+    # the setup window, from its .NET Framework 4.8 build (the one the setup program ships) with Puddle Jumper's words, by the library's Sgc.Setup.Net48Run
     $runner = Join-Path $repo 'lib/sgc-shared/tests/Sgc.Setup.Net48Run'
     & $dotnet build (Join-Path $runner 'Sgc.Setup.Net48Run.csproj') -c Release --nologo -v q
     if ($LASTEXITCODE -eq 0) { & $dotnet build (Join-Path $repo 'src/PuddleJumper.Setup/PuddleJumper.Setup.csproj') -c Release -f net48 --nologo -v q }

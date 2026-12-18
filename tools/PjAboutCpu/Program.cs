@@ -11,7 +11,7 @@ using PuddleJumper.App;
 namespace PjAboutCpu;
 
 /// <summary>
-/// Measures the CPU Puddle Jumper's About window uses (release checklist step 7; Chappa'ai's own measure is sgc-labs/Chappaai#136):
+/// Measures the CPU Puddle Jumper's About window uses (release checklist step 7):
 /// the CPU this process uses, all its threads (WPF's UI and render threads among them), as a percentage of one core, while the window
 /// is shown with its mark moving, minimised, hidden, shown with the still mark (as with Windows' animation effects off) and closed.
 /// Each state settles for two seconds before it is measured, and every run measures them all; the last line is the median of the runs.

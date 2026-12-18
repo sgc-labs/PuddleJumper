@@ -108,7 +108,7 @@ public static class ReleaseInspector
 
     /// <summary>
     /// The MSI's files, taken out, against the publish folder the pack was made from: the same names and the same bytes, so a setup program built from
-    /// anything else (an MSI left from an earlier build, seen 9 Dec 2026) is never passed.
+    /// anything else (an MSI left from an earlier build) is never passed.
     /// </summary>
     public static void CompareWithPublish(string takenOut, string publishDir, List<string> report, List<string> problems)
     {
@@ -212,7 +212,7 @@ public static class ReleaseInspector
         report.Add($"{PackFacts.SetupWindow}: version {PackPlan.FileVersionOf(window)}, {Directory.EnumerateFiles(folder).Count()} files beside it in the setup program");
     }
 
-    /// <summary>The files the setup window runs with: itself and exactly these, and no .NET of its own (#130).</summary>
+    /// <summary>The files the setup window runs with: itself and exactly these, and no .NET of its own.</summary>
     public static readonly string[] SetupWindowFiles =
         [PackFacts.SetupWindow, PackFacts.SetupWindow + ".config", "Sgc.Setup.dll", "Sgc.Shell.dll", "WixToolset.BootstrapperApplicationApi.dll", "mbanative.dll"];
 
@@ -220,7 +220,7 @@ public static class ReleaseInspector
     public static readonly string[] BurnFiles = ["manifest.xml", "BootstrapperApplicationData.xml", "BootstrapperExtensionData.xml", "WixBundle.ico"];
 
     /// <summary>
-    /// The setup window runs on the .NET Framework 4.8 Windows has, and nothing else (#130, sgc-labs/sgc-shared#60): it is built for 4.8; its .config is the
+    /// The setup window runs on the .NET Framework 4.8 Windows has, and nothing else: it is built for 4.8; its .config is the
     /// family's (sgc-shared's src\Sgc.SetupProgram.props), naming one supportedRuntime, .NET Framework 4 (v4.0), and no sku, so on a PC with an older .NET
     /// Framework 4 the program still starts and the family's own check (Sgc.Setup's FrameworkCheck) stops it, where a sku would have .NET show its own message,
     /// which waits for an answer even in a quiet run; its manifest names Windows 10 and per-monitor DPI, which on 4.8 decide that Windows tells it its real
@@ -321,7 +321,7 @@ public static class ReleaseInspector
 
         // A folder whose id has no small letter is a public property, which whoever starts Windows Installer may set on its command line; a private one "cannot be
         // overridden at a command line" (Microsoft Learn, "Private Properties"). A public install folder could be one others can change, and the removal runs
-        // the helper in it as the system (#134). TARGETDIR is Windows Installer's own root.
+        // the helper in it as the system. TARGETDIR is Windows Installer's own root.
         foreach (string open in directories.Keys.Where(id => id != "TARGETDIR" && !id.Any(char.IsLower)).Order(StringComparer.Ordinal))
         {
             problems.Add($"The MSI's folder {open} has a public id: it can be moved from the command line.");
@@ -369,7 +369,7 @@ public static class ReleaseInspector
         bool replaces = upgrade.Any(u => string.Equals(u[0], PackFacts.MsiUpgradeCode, StringComparison.OrdinalIgnoreCase)) && sequence.Any(s => s[0] == "RemoveExistingProducts");
         report.Add($"A newer MSI replaces an older one: {(replaces ? "yes (it removes the old product first)" : "no")}.");
         Expect(replaces, $"The MSI does not replace an older Puddle Jumper (no Upgrade row for {PackFacts.MsiUpgradeCode}, or no RemoveExistingProducts).", problems);
-        // The 0.8.0 beta came from Velopack under an upgrade code of its own (docs\decisions.md, 10 Dec 2026): one row that removes every version of it, the way
+        // The 0.8.0 beta came from Velopack under an upgrade code of its own (docs\decisions.md): one row that removes every version of it, the way
         // an older Puddle Jumper is removed (not detect-only, no highest version, the whole product), so 0.9.0 installs over the beta (Microsoft Learn, "Upgrade table").
         string[][] beta = [.. msi.Rows("Upgrade", "UpgradeCode", "VersionMin", "VersionMax", "Attributes", "Remove", "ActionProperty").Where(u => string.Equals(u[0], PackFacts.BetaUpgradeCode, StringComparison.OrdinalIgnoreCase))];
         bool replacesBeta = beta is [{ } row] && row[1] == "0.0.0" && row[2].Length == 0 && int.TryParse(row[3], System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int attributes)
@@ -377,7 +377,7 @@ public static class ReleaseInspector
         report.Add($"It replaces the 0.8.0 beta: {(replacesBeta ? "yes (every version of its upgrade code, removed first)" : "no")}.");
         Expect(replacesBeta, $"The MSI does not replace the 0.8.0 beta: it needs exactly one Upgrade row for {PackFacts.BetaUpgradeCode} that removes every version of it, or the beta stays beside it.", problems);
 
-        // Nothing in the MSI runs but the removal of sharing (sgc-labs/PuddleJumper#57) and WiX's closing of an open copy of the app (#139): no start of the
+        // Nothing in the MSI runs but the removal of sharing and WiX's closing of an open copy of the app: no start of the
         // app, as the setup window offers "Open Puddle Jumper" itself.
         string[] actions = [.. msi.Rows("CustomAction", "Action").Select(a => a[0])];
         foreach (string other in actions.Where(a => a != UninstallRemoval.ActionName && !AppClose.Actions.Contains(a)))

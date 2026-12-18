@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 SGC Labs contributors
-# Makes SHA256SUMS.txt for a release (issue #74): the SHA-256 of the setup program, then of each of the five programs inside it and of our seven .dll
-# files that hold their code (#130), each taken out of the setup program itself, then of any other file given (LICENSE, THIRD-PARTY-NOTICES.md). So anyone whose antivirus holds one program back
+# Makes SHA256SUMS.txt for a release: the SHA-256 of the setup program, then of each of the five programs inside it and of our seven .dll
+# files that hold their code, each taken out of the setup program itself, then of any other file given (LICENSE, THIRD-PARTY-NOTICES.md). So anyone whose antivirus holds one program back
 # can check that very file against the release.
 #   .\tools\Get-ReleaseSums.ps1 -Setup dist\PuddleJumper\releases\PuddleJumperSetup-0.9.0.exe -Also LICENSE,THIRD-PARTY-NOTICES.md -Out SHA256SUMS.txt
 #
@@ -12,7 +12,7 @@
 # behind, so an old one cannot be uploaded by mistake. The line format is that of Get-FileHash, upper case hash, two spaces, the file name; the file is
 # UTF-8 without a byte order mark, with line feeds, as the beta's was.
 #
-# Before it writes the list, Microsoft Defender checks the setup program and everything taken out of it (issue #3, tools\Test-Defender.ps1: the
+# Before it writes the list, Microsoft Defender checks the setup program and everything taken out of it (tools\Test-Defender.ps1: the
 # security intelligence updated, then a custom scan that changes nothing). Its record is written to -ScanOut, by default beside the setup program as
 # <setup name>-defender.txt; it is kept for the release's own records and is not published. If Defender finds anything, or the check cannot be made
 # (Defender off, another antivirus in charge, cloud protection off, the update or a scan failing), it stops with an error and writes no SHA256SUMS.txt,
@@ -28,7 +28,7 @@ $ErrorActionPreference = 'Stop'
 # the five programs the setup program carries, by file name: the app, the elevated launcher, the helper it starts, the sharing program, and the setup window
 $Programs = @('PuddleJumper.App.exe', 'PuddleJumper.Elevated.exe', 'PuddleJumper.Elevated.Helper.exe', 'sgc-snowflake.exe', 'PuddleJumper.Setup.exe')
 
-# since #130 the code of our programs is in .dll files beside them: ours that the MSI installs beside the app and the helper, listed by file name, and the
+# the code of our programs is in .dll files beside them: ours that the MSI installs beside the app and the helper, listed by file name, and the
 # setup window's two, listed as setup-window/<name>, because the setup window's Sgc.Shell.dll (built for .NET Framework 4.8) is not the app's
 $Libraries = @('PuddleJumper.App.dll', 'PuddleJumper.Core.dll', 'PuddleJumper.Elevated.dll', 'Sgc.Core.dll', 'Sgc.Shell.dll')
 $WindowLibraries = @('Sgc.Setup.dll', 'Sgc.Shell.dll')
@@ -83,7 +83,7 @@ try {
         $lines += Get-Line $hits[0].FullName "setup-window/$name"
     }
     foreach ($f in $Also) { $lines += Get-Line (Resolve-Path -LiteralPath $f).Path ([IO.Path]::GetFileName($f)) }
-    # Microsoft Defender's check (#3): the setup program, and every file taken out of it (the setup window and the files the MSI installs)
+    # Microsoft Defender's check: the setup program, and every file taken out of it (the setup window and the files the MSI installs)
     & (Join-Path $PSScriptRoot 'Test-Defender.ps1') -Path $setupPath, $work -Label ([IO.Path]::GetFileName($setupPath)), 'taken out of the setup program' -Out $scanRecord
     $defender = $LASTEXITCODE
     if ($defender -ne 0) { throw "Microsoft Defender's check did not pass (exit code $defender; record: $scanRecord), so no SHA256SUMS.txt is written and the release stops." }

@@ -3,7 +3,7 @@
 namespace PjPack;
 
 /// <summary>
-/// The MSI's file and folder removal rows, held so that an update keeps the helper's support log (sgc-labs/sgc-shared#95, #103): an update runs the
+/// The MSI's file and folder removal rows, held so that an update keeps the helper's support log: an update runs the
 /// removal of the version before (MajorUpgrade, afterInstallInitialize), and that removal deletes every file its RemoveFile rows match (Microsoft Learn,
 /// "RemoveFile table"). So the only file named is the helper's lock, in the helper's support folder, on removal only; the other rows are folders, which go
 /// only when empty. The log of a complete removal is deleted by the helper itself, which the MSI starts only when no upgrade is running

@@ -27,7 +27,7 @@ public sealed record ExtractOutcome(bool Done, string Message, string Entry = ""
 public static partial class Extractor
 {
     /// <summary>The most of a bundle that is read, packed and unpacked (the real ones are about 30 MB and 100 MB).</summary>
-    public const long MostPackedBytes = 200L * 1024 * 1024, MostUnpackedBytes = 512L * 1024 * 1024;
+    public const long MaxPackedBytes = 200L * 1024 * 1024, MaxUnpackedBytes = 512L * 1024 * 1024;
 
     /// <summary>The names the tool writes, in the folder.</summary>
     public const string NoticeName = "NOTICE.txt";
@@ -38,7 +38,7 @@ public static partial class Extractor
     /// <param name="outFolder">Where the four files go (assets\geoip).</param>
     /// <param name="allowOlder">Write even when the pair already in the folder is newer.</param>
     /// <param name="mostUnpackedBytes">The most the bundle may unpack to (only a test changes it).</param>
-    public static ExtractOutcome Run(string bundlePath, string expectedSha256, string outFolder, bool allowOlder = false, long mostUnpackedBytes = MostUnpackedBytes)
+    public static ExtractOutcome Run(string bundlePath, string expectedSha256, string outFolder, bool allowOlder = false, long mostUnpackedBytes = MaxUnpackedBytes)
     {
         ArgumentException.ThrowIfNullOrEmpty(bundlePath);
         ArgumentException.ThrowIfNullOrEmpty(outFolder);
@@ -56,7 +56,7 @@ public static partial class Extractor
             FileInfo info = new(bundlePath);
             if (!info.Exists) { return Refused($"There is no file at {bundlePath}."); }
             if (info.Attributes.HasFlag(FileAttributes.ReparsePoint)) { return Refused("The bundle is a link, not the file itself, so it is not used."); }
-            if (info.Length is 0 or > MostPackedBytes) { return Refused("The bundle is empty or larger than any Tor Expert Bundle, so it is not used."); }
+            if (info.Length is 0 or > MaxPackedBytes) { return Refused("The bundle is empty or larger than any Tor Expert Bundle, so it is not used."); }
             bundle = File.ReadAllBytes(bundlePath);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
@@ -136,7 +136,7 @@ public static partial class Extractor
         return head[..got];
     }
 
-    /// <summary>The two lists of the bundle, or why they cannot be had (each exactly once, as a plain file, at most 64 MB, inside a bundle that unpacks to at most <see cref="MostUnpackedBytes"/>).</summary>
+    /// <summary>The two lists of the bundle, or why they cannot be had (each exactly once, as a plain file, at most 64 MB, inside a bundle that unpacks to at most <see cref="MaxUnpackedBytes"/>).</summary>
     private static (byte[]? Four, byte[]? Six, string? Why) Unpack(byte[] bundle, long mostUnpackedBytes)
     {
         using MemoryStream packed = new(bundle, writable: false);
@@ -152,7 +152,7 @@ public static partial class Extractor
             string list = entryName switch { "data/geoip" => GeoIpLists.V4Name, "data/geoip6" => GeoIpLists.V6Name, _ => string.Empty };
             if (list.Length == 0) { continue; }
             if (entry.EntryType is not (TarEntryType.RegularFile or TarEntryType.V7RegularFile) || entry.DataStream is null) { why ??= $"{entryName} is not a plain file in the bundle."; continue; }
-            if (entry.Length > GeoIpLists.MostBytes) { why ??= $"{entryName} is larger than a country list can be."; continue; }
+            if (entry.Length > GeoIpLists.MaxBytes) { why ??= $"{entryName} is larger than a country list can be."; continue; }
             using MemoryStream data = new((int)entry.Length);
             entry.DataStream.CopyTo(data);
             byte[] bytes = data.ToArray();

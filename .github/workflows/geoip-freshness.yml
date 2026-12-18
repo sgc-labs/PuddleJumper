@@ -1,9 +1,9 @@
-# Once a month, checks whether Tor's country lists have changed since the pair Puddle Jumper ships (issue sgc-labs/Chappaai#178).
+# Once a month, checks whether Tor's country lists have changed since the pair Puddle Jumper ships.
 # It finds the newest stable Tor Expert Bundle on dist.torproject.org, checks the bundle against the signed checksum list
 # (the list's signature must be made by the Tor Browser signing key, fingerprint below), takes data/geoip and data/geoip6 out
 # of it and compares their SHA-256 with assets\geoip\SHA256SUMS. If they differ it opens ONE issue saying so. It never
-# changes the repository: the owner approves a new pair by running the refresh in docs\geoip-lists.md.
-# Runs on Ubuntu, not Windows (the Windows minutes are the organisation's free allowance, issue sgc-labs/Chappaai#147). No secrets are used;
+# changes the repository: a new pair comes in only by running the refresh in docs\geoip-lists.md.
+# Runs on Ubuntu, not Windows (the Windows minutes are the organisation's free allowance). No secrets are used;
 # the token can read the code and write issues. The action is pinned to a full commit, not a tag.
 name: GeoIP freshness
 
@@ -47,7 +47,7 @@ jobs:
           gpg --batch --status-fd 1 --verify sha256sums-signed-build.txt.asc sha256sums-signed-build.txt | tee verify.txt
           grep -q "^\[GNUPG:\] VALIDSIG .* $KEY\$" verify.txt || { echo "::error::the checksum list is not signed by the Tor Browser signing key"; exit 1; }
           # VALIDSIG only says the maths is right: GnuPG prints it for an expired or revoked key too, with EXPKEYSIG or REVKEYSIG in place
-          # of GOODSIG (issue #65). So it must also be a plain good signature, from a key that is neither expired nor revoked.
+          # of GOODSIG. So it must also be a plain good signature, from a key that is neither expired nor revoked.
           grep -q '^\[GNUPG:\] GOODSIG ' verify.txt && ! grep -qE '^\[GNUPG:\] (EXPSIG|EXPKEYSIG|REVKEYSIG|BADSIG|ERRSIG) ' verify.txt \
             || { echo "::error::the checksum list's signature is not a current good signature (expired or revoked key, or expired signature)"; exit 1; }
           want="$(grep -F "  $bundle" sha256sums-signed-build.txt | cut -d' ' -f1)"

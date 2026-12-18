@@ -6,7 +6,7 @@ namespace PjPack;
 
 /// <summary>
 /// How Puddle Jumper's MSI closes an open copy of the app before it replaces or removes its files (sgc-labs/PuddleJumper#139; <c>installer\Package.wxs</c>;
-/// docs\decisions.md, 10 Dec 2026): WiX's own <c>util:CloseApplication</c>. Its immediate action asks every window of every copy on the installing
+/// docs\decisions.md): WiX's own <c>util:CloseApplication</c>. Its immediate action asks every window of every copy on the installing
 /// person's desktop to end its session, then waits; the deferred action it writes to the install's script ends, as the system, any copy still running,
 /// in any session. These are the rules the built MSI is held to (WiX's util extension 7.0.1, its source CloseApps.cpp and UtilExtension_Platform.wxi),
 /// so a change to the WiX source that breaks one fails the pack.

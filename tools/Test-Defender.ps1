@@ -10,16 +10,15 @@ tools\Get-ReleaseSums.ps1 runs it on the setup program and on everything taken o
 itself, on the files of a draft release downloaded into a test virtual machine. Nothing leaves the PC except what Defender itself sends (its update,
 and its own cloud lookups and samples under the PC's settings). Nothing is uploaded anywhere by this script.
 
-What it does, from Microsoft's page "Configure and manage Microsoft Defender Antivirus with the mpcmdrun.exe command-line tool" (Microsoft Learn,
-updated 5 Dec 2026, read 10 Dec 2026):
+What it does, from Microsoft's page "Configure and manage Microsoft Defender Antivirus with the mpcmdrun.exe command-line tool" (Microsoft Learn):
 1. Finds MpCmdRun.exe: the newest version folder under ProgramData\Microsoft\Windows Defender\Platform (the page: "The latest version of MpCmdRun
    is always in" that folder), else Program Files\Windows Defender.
 2. Checks that Defender is this PC's antivirus and set as on a home PC that was left as Windows set it up (Get-MpComputerStatus, Get-MpPreference):
    its service and antivirus on, running mode Normal (the active mode; Passive, EDR Block Mode or any other word means another antivirus is in
    charge, and a scan would not say what a person with Defender sees), real-time protection on, cloud-delivered protection on (MAPSReporting 2),
    samples sent automatically (SubmitSamplesConsent 1 or 3) and block at first sight not turned off. Anything else stops the check, saying which.
-   Tamper protection is recorded, not refused: it stops Defender's settings being changed, and this script changes none (on the development PC,
-   10 Dec 2026, a custom scan and an update ran with tamper protection on). If Defender is off or replaced, Get-MpComputerStatus itself fails,
+   Tamper protection is recorded, not refused: it stops Defender's settings being changed, and this script changes none (on a test PC a custom scan
+   and an update ran with tamper protection on). If Defender is off or replaced, Get-MpComputerStatus itself fails,
    and that stops the check too.
 3. MpCmdRun -SignatureUpdate. Any exit code but 0 stops the check.
 4. For each path: MpCmdRun -Scan -ScanType 3 -File <path> -DisableRemediation. Custom scan; -DisableRemediation means file exclusions are ignored,
@@ -31,7 +30,7 @@ updated 5 Dec 2026, read 10 Dec 2026):
    - anything else (an error, a scan of another path, output in words this script does not know): the check could not be made.
    The page does not show the output of a detection; the two forms above are read where they appear, and everything Defender said is kept in the
    record either way, so a detection in words not foreseen still stops the release (as "could not be made") and is not lost.
-Microsoft's page says to run MpCmdRun from an elevated prompt. On the development PC (Windows 11, platform 4.18.26110.5, 10 Dec 2026) the update and
+Microsoft's page says to run MpCmdRun from an elevated prompt. On the development PC (Windows 11, platform 4.18.26110.5) the update and
 custom scans of files the user can read worked from a normal prompt, so this script asks for nothing; where either fails, the check stops.
 
 The record (-Out) says the result, when, on which Windows, Defender's platform, engine and security intelligence versions, the settings above, each

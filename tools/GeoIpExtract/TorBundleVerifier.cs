@@ -14,7 +14,7 @@ namespace GeoIpExtract;
 public sealed record VerifyOutcome(bool Ok, string Message, string Sha256 = "");
 
 /// <summary>
-/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program (issue #29): the same checks as
+/// Checks a Tor Expert Bundle that was downloaded by hand, with no network and no other program: the same checks as
 /// <c>tools\ChappaaiTorDownload.ps1</c>, made with the same OpenPGP code (<c>tools\SgcPgp.cs</c>), not with GnuPG. In this order, stopping
 /// at the first that fails:
 /// the key file is the Tor Browser Developers key (pinned by fingerprint); the checksum list's signature is good, by that key; the bundle's
@@ -29,12 +29,12 @@ public static partial class TorBundleVerifier
     public const string PinnedFingerprint = "EF6E286DDA85EA2A4BA7DE684E2C6E8793298290";
 
     /// <summary>A signature older than this is refused (the same limit as <c>ChappaaiTorDownload.ps1</c>): a stale mirror or a replayed old release.</summary>
-    public const int MostSignatureAgeDays = 90;
+    public const int MaxSignatureAgeDays = 90;
 
     /// <summary>The name Tor gives each release's signed list of file hashes (its <c>.asc</c> is the signature).</summary>
     public const string SumsName = "sha256sums-signed-build.txt";
 
-    private const long MostKeyBytes = 1024 * 1024, MostSignatureBytes = 64 * 1024, MostSumsBytes = 1024 * 1024;
+    private const long MaxKeyBytes = 1024 * 1024, MaxSignatureBytes = 64 * 1024, MaxSumsBytes = 1024 * 1024;
 
     /// <summary>Checks the four files against the key. Reads only the files it is given.</summary>
     /// <param name="bundlePath">The full path of <c>tor-expert-bundle-windows-&lt;arch&gt;-&lt;version&gt;.tar.gz</c>.</param>
@@ -56,11 +56,11 @@ public static partial class TorBundleVerifier
         byte[] sums, bundle;
         try
         {
-            key = Encoding.ASCII.GetString(Read(keyPath, "key file", MostKeyBytes));
-            bundleSig = Encoding.ASCII.GetString(Read(bundleSignaturePath, "bundle's signature", MostSignatureBytes));
-            sums = Read(sumsPath, "checksum list", MostSumsBytes);
-            sumsSig = Encoding.ASCII.GetString(Read(sumsSignaturePath, "checksum list's signature", MostSignatureBytes));
-            bundle = Read(bundlePath, "bundle", Extractor.MostPackedBytes);
+            key = Encoding.ASCII.GetString(Read(keyPath, "key file", MaxKeyBytes));
+            bundleSig = Encoding.ASCII.GetString(Read(bundleSignaturePath, "bundle's signature", MaxSignatureBytes));
+            sums = Read(sumsPath, "checksum list", MaxSumsBytes);
+            sumsSig = Encoding.ASCII.GetString(Read(sumsSignaturePath, "checksum list's signature", MaxSignatureBytes));
+            bundle = Read(bundlePath, "bundle", Extractor.MaxPackedBytes);
         }
         catch (VerifyException e)
         {
@@ -90,9 +90,9 @@ public static partial class TorBundleVerifier
             return Fail($"A signature's time could not be read: {e.Message}.");
         }
         long oldest = Math.Min(bundleSigned, sumsSigned);
-        if (nowUnix - oldest > MostSignatureAgeDays * 86400L)
+        if (nowUnix - oldest > MaxSignatureAgeDays * 86400L)
         {
-            return Fail($"The release was signed {Date(DateTimeOffset.FromUnixTimeSeconds(oldest))}, over {MostSignatureAgeDays} days ago, so it looks out of date or replayed. Download the newest release.");
+            return Fail($"The release was signed {Date(DateTimeOffset.FromUnixTimeSeconds(oldest))}, over {MaxSignatureAgeDays} days ago, so it looks out of date or replayed. Download the newest release.");
         }
         if (outFolder is not null && NewerNamed(outFolder, version) is { } newer)
         {

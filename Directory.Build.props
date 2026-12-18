@@ -1,5 +1,5 @@
 <Project>
-  <!-- Shared by every project of the solution (issue sgc-labs/Chappaai#40): strict, reproducible builds. -->
+  <!-- Shared by every project of the solution: strict, reproducible builds. -->
   <!-- Where the shared library is (docs/repo-split-plan.md): lib\sgc-shared in a repository that has it as a git submodule, else the checkout itself (the one
        repository that holds everything, and the library's own). The projects name the library's projects, props and manifests relative to this. -->
   <PropertyGroup>
@@ -26,7 +26,7 @@
     <NeutralLanguage>en-AU</NeutralLanguage>
   </PropertyGroup>
   <!-- Deterministic alone keeps the folder a build was made in, and that folder is under the user
-       profile. Release builds, and every build on GitHub, write /_/ in its place (issue sgc-labs/Chappaai#146): in
+       profile. Release builds, and every build on GitHub, write /_/ in its place: in
        each PDB's document table and SourceLink map, and in the PDB path inside the .dll and .exe.
        Other Debug builds keep real paths, so the debugger still finds the files.
        SourceLink maps the folder only in a git checkout. A build from a copy with no .git (such as
@@ -46,13 +46,13 @@
     <DebugType>none</DebugType>
     <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
-  <!-- The app and its elevated helper share one copy of .NET in the install folder instead of each carrying its own (#130; the library's
+  <!-- The app and its elevated helper share one copy of .NET in the install folder instead of each carrying its own (the library's
        src\Release.Publish.props). Set here, read before either project's own body and so before the import that reads it, because a helper's
        project holds no property of its own (the library's ElevatedHelperProject test). -->
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'PuddleJumper.App' Or '$(MSBuildProjectName)' == 'PuddleJumper.Elevated'">
     <SgcSharedRuntimeLayout>true</SgcSharedRuntimeLayout>
   </PropertyGroup>
-  <!-- Package versions are locked (#116): each project of this repository keeps a packages.lock.json beside it, with every package it
+  <!-- Package versions are locked: each project of this repository keeps a packages.lock.json beside it, with every package it
        uses, direct or through another, and that package's hash. A restore on GitHub (GITHUB_ACTIONS) is in locked mode, so it fails
        when a package, a version or a hash differs from what is committed instead of quietly taking another. Dependabot's own restore
        also runs under GITHUB_ACTIONS, but its updater image sets DEPENDABOT, and it must be free to rewrite the lock files it updates.

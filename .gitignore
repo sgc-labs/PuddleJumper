@@ -71,7 +71,7 @@
 !/tests/snowflake-handover/go.sum
 !/tests/snowflake-handover/README.md
 
-# the .exe (issue sgc-labs/Chappaai#40): the solution and its projects; build output never
+# the .exe: the solution and its projects; build output never
 !/PuddleJumper.sln
 !/global.json
 !/Directory.Build.props
