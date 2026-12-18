@@ -6,7 +6,7 @@
 Draws Puddle Jumper's windows again for the independent audit, into docs/audit/screenshots/rendered/ (git-ignored).
 
 .DESCRIPTION
-Runs the design tests (PuddleJumper.App.Tests.Design) and the main window's smallest-size pictures on the Release build with
+Runs the design tests (PuddleJumper.App.Tests.Design) and the main window's and Settings' smallest-size pictures on the Release build with
 PJ_DESIGN_OUT set, so every picture they draw is written as a PNG: the real windows and the real tray menu in light, dark and
 high contrast, each at 100% and again at 150% scaling (-150), some at 225% text (-225), and the controls (components-*).
 Then draws every screen of the setup window (setup-*) the same way, from its .NET Framework 4.8 build with Puddle Jumper's words, by the shared
@@ -25,7 +25,7 @@ if (Test-Path -LiteralPath $out) { Remove-Item -LiteralPath $out -Recurse -Force
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:PJ_DESIGN_OUT = $out
 try {
-    & $dotnet test (Join-Path $repo 'tests/PuddleJumper.App.Tests') -c Release --filter 'FullyQualifiedName~PuddleJumper.App.Tests.Design.|FullyQualifiedName~MainWindowSmallestSizeTests.ThePicturesAtItsSmallest' --nologo -v q
+    & $dotnet test (Join-Path $repo 'tests/PuddleJumper.App.Tests') -c Release --filter 'FullyQualifiedName~PuddleJumper.App.Tests.Design.|FullyQualifiedName~MainWindowSmallestSizeTests.SmallestWindowDrawnAt225And100InThreeThemes|FullyQualifiedName~SettingsWindowSmallestSizeTests.ThePicturesAtItsSmallestAt225PercentAreDrawn' --nologo -v q
     $code = $LASTEXITCODE
 } finally { Remove-Item Env:\PJ_DESIGN_OUT -ErrorAction SilentlyContinue }
 if ($code -eq 0) {
@@ -46,7 +46,7 @@ $controls = @($pictures | Where-Object { $_.Name -like 'components-*' })
 $windows = @($pictures | Where-Object { $_.Name -notlike 'components-*' })
 $index = @(
     '# Rendered pictures', '',
-    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s smallest-size test) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows'' "High contrast black" theme.', '',
+    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s and Settings'' smallest-size tests) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows'' "High contrast black" theme.', '',
     '## The real windows and tray menu', '',
     ($windows | ForEach-Object { "- $($_.Name)" }), '',
     '## The controls', '',
