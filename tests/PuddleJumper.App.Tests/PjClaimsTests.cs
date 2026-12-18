@@ -19,6 +19,19 @@ public sealed class PjClaimsTests
     private static string Flat(string text) => System.Text.RegularExpressions.Regex.Replace(text, @"\s+", " ");
 
     [Fact]
+    public void ReadmeHasNoOldNameNotesAndDescribesTheMark()
+    {
+        string readme = Readme;
+        Assert.DoesNotContain("working name", readme, StringComparison.OrdinalIgnoreCase);   // the name was decided
+        Assert.DoesNotContain("#173", readme, StringComparison.Ordinal);
+        Assert.DoesNotContain("stars drifting", readme, StringComparison.OrdinalIgnoreCase);   // the moving mark has snow falling behind the ring; stars are only in the still one
+        Assert.Contains("snow falls behind the ring", readme, StringComparison.Ordinal);
+        Assert.Contains("every 12 seconds the craft glides off", readme, StringComparison.Ordinal);   // PuddleJumperMark.CycleLength
+        Assert.Equal(TimeSpan.FromSeconds(12), PuddleJumper.App.PuddleJumperMark.CycleLength);
+        Assert.Contains("Pre-release versions for testing are on the Releases page.", readme, StringComparison.Ordinal);   // the status line names no version, so it holds before and after a release
+    }
+
+    [Fact]
     public void ReadmeSaysPauseSharingOnAVpnAsTorAsksAndAppWontCheck()
     {
         // the Tor Project's page for Snowflake volunteers asks them not to run a proxy while connected to a VPN (some countries censor VPN servers)
@@ -28,7 +41,7 @@ public sealed class PjClaimsTests
         // not a block and no detection: what a VPN does differs, and the app cannot tell reliably
         Assert.Contains("Puddle Jumper does not check for a VPN and does not stop you", readme, StringComparison.Ordinal);
         // a pause ends when Windows restarts, so a VPN that connects at sign-in would have sharing back on: the advice says so
-        Assert.Contains("if the VPN connects again when you sign in, pause sharing again.", readme, StringComparison.Ordinal);
+        Assert.Contains("A pause does not last through a restart of Windows (below), so if the VPN connects again when you sign in, pause sharing again.", readme, StringComparison.Ordinal);
         Assert.Contains("A pause does not last through a restart of Windows: sharing starts again.", readme, StringComparison.Ordinal);   // the "below" it points at
         // why the people helped may not reach it is our reading, not the Tor Project's words, and is marked as ours
         Assert.Contains("Our reading of why:", readme, StringComparison.Ordinal);
@@ -121,14 +134,36 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheReadmeSaysWhoSeesTheTrafficAndWhatItKeeps()
+    public void TheReadmeSaysWhatSharingMeansAsTheWindowsDo()
     {
         string readme = Flat(Readme);
         Assert.Contains("So can the Tor Project's servers that Puddle Jumper talks to", readme, StringComparison.Ordinal);
         Assert.Contains("one run by Google and one by BlackBerry", readme, StringComparison.Ordinal);
         Assert.Contains("passes through this PC to the Tor Project's Snowflake server and nowhere else", readme, StringComparison.Ordinal);
         Assert.Contains("10 people at once, no monthly limit, no speed limit, paused while on battery", readme, StringComparison.Ordinal);   // the numbers SetupNotice tells and MainWindow sends
+        Assert.Contains("a bridge added later is not noticed", readme, StringComparison.Ordinal);
+        Assert.Contains("Switch sharing on", readme, StringComparison.Ordinal);
+        Assert.Contains("A pause does not last through a restart of Windows", readme, StringComparison.Ordinal);
+        Assert.Contains("it waits at least 3 minutes after it stopped", readme, StringComparison.Ordinal);
         Assert.Contains("it cannot tell one person from another", readme, StringComparison.Ordinal);
+        Assert.Contains("is not the traffic of the finished ones", readme, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void HostFactsGiveNatTypesAndTheProxyWait()
+    {
+        string facts = Read("docs/proxy-host-facts.md");
+        Assert.Contains("**`open`, `moderate` or `strict`**", facts, StringComparison.Ordinal);
+        Assert.Contains("`unrestricted` (now open) and `restricted` (now moderate or strict)", facts, StringComparison.Ordinal);
+        Assert.DoesNotContain("then `restricted` or `unrestricted`", facts, StringComparison.Ordinal);
+        Assert.Contains("**no sooner than** 3 minutes", facts, StringComparison.Ordinal);
+        Assert.DoesNotContain("can take up to about 3 minutes", facts, StringComparison.Ordinal);
+        Assert.Contains("connections still open included", facts, StringComparison.Ordinal);
+        Assert.Contains("host-metrics-nat-*.txt", facts, StringComparison.Ordinal);
+        foreach (string kind in new[] { "open", "moderate", "strict" })
+        {
+            Assert.True(File.Exists(Repo.File($"tests/PuddleJumper.Core.Tests/TestData/host-metrics-nat-{kind}.txt")), kind);   // the pages the facts file names are there
+        }
     }
 
     [Fact]
@@ -153,9 +188,15 @@ public sealed class PjClaimsTests
     }
 
     [Fact]
-    public void TheLifecycleTestRunsTheRealProgramAsAThrowawayService()
+    public void ElevatedRunnerCommentMatchesTheLifecycleTest()
     {
-        Assert.Contains("SnowflakeLifecycleWindowsTests", Read("tests/Run-ElevatedTests.ps1"), StringComparison.Ordinal);   // the elevated run includes it
+        string runner = Read("tests/Run-ElevatedTests.ps1");
+        Assert.DoesNotContain("no service, no tor and no proxy touched", runner, StringComparison.Ordinal);
+        Assert.Contains("SnowflakeLifecycleWindowsTests", runner, StringComparison.Ordinal);   // the elevated run includes it
+        Assert.Contains("ChappaaiTest<random>", runner, StringComparison.Ordinal);
+        Assert.Contains("talks to the Tor Project's servers", Flat(runner.Replace("#", string.Empty, StringComparison.Ordinal)), StringComparison.Ordinal);
+        Assert.Contains("skipped", runner, StringComparison.Ordinal);
+        // the test the comment describes really is the one that makes the throwaway service (a different name would make the comment false)
         string lifecycle = Read("tests/PuddleJumper.Core.Tests/SnowflakeLifecycleWindowsTests.cs");
         Assert.Contains("\"ChappaaiTest\" + Guid.NewGuid()", lifecycle, StringComparison.Ordinal);
         Assert.DoesNotContain("TestRun", lifecycle, StringComparison.Ordinal);   // the real proxy program, with its real servers, not the test-run mode
