@@ -155,6 +155,15 @@ internal sealed class ReleaseNews
     /// <summary>The newest version found that is newer than this copy; null until one is.</summary>
     internal ReleaseVersion? Newer { get; private set; }
 
+    /// <summary>The version whose note the person put away with Later; its note stays away while the app runs, and a newer one brings it back.</summary>
+    internal ReleaseVersion? PutAway { get; private set; }
+
+    /// <summary>Whether the main window's note is wanted: a newer version is known and its note was not put away.</summary>
+    internal bool NoteWanted => Newer is { } newer && (PutAway is not { } away || newer > away);
+
+    /// <summary>Puts the note for the version known now away, for as long as the app runs.</summary>
+    internal void PutAwayNote() => PutAway = Newer;
+
     /// <summary>Raised when <see cref="Newer"/> changes.</summary>
     internal event EventHandler? Found;
 

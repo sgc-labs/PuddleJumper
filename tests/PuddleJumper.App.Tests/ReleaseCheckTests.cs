@@ -425,6 +425,40 @@ public sealed class ReleaseCheckTests
     });
 
     [Fact]
+    public void LaterPutsTheCardAwayUntilANewerVersionIsFound() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        ReleaseNews news = new(V("0.9.0"));
+        Assert.True(news.Offer(V("0.9.1")));
+        PjWindow w = new(new ProxyStatus(), news);
+        try
+        {
+            Assert.Equal("Later", w.AReleaseLater.Content);
+            Assert.Equal("Puts this note away for now.", AutomationProperties.GetHelpText(w.AReleaseLater));
+            Click(w.AReleaseLater);
+            Assert.Equal(Visibility.Collapsed, w.ARelease.Visibility);
+            Assert.False(news.NoteWanted);
+            Assert.Equal(V("0.9.1"), news.Newer);   // About and the tray still know it
+        }
+        finally
+        {
+            w.Close();
+        }
+        PjWindow again = new(new ProxyStatus(), news);
+        try
+        {
+            Assert.Equal(Visibility.Collapsed, again.ARelease.Visibility);   // a window opened later keeps it away
+            Assert.True(news.Offer(V("0.9.2")));
+            Assert.Equal(Visibility.Visible, again.ARelease.Visibility);
+            Assert.Equal("Puddle Jumper 0.9.2 is out.", again.AReleaseText.Text);
+        }
+        finally
+        {
+            again.Close();
+        }
+    });
+
+    [Fact]
     public void AWindowMadeAfterTheNewsShowsTheCardFromTheStart() => Sta.Run(() =>
     {
         Sta.UseDispatcherContext();

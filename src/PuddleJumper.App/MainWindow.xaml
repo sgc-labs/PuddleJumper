@@ -49,13 +49,18 @@
                 </ContentControl>
 
                 <!-- A newer Puddle Jumper is out: the same notice card, there only once the timed check or About's button found one. Its button opens the fixed download
-                     page; nothing is downloaded or installed by the app. Said as it appears, without taking the keyboard. -->
+                     page; nothing is downloaded or installed by the app. Later puts the card away while the app runs, until a newer version is found.
+                     Said as it appears, without taking the keyboard. -->
                 <ContentControl x:Name="ARelease" Style="{DynamicResource Brand.Style.Notice}" Margin="0,16,0,0" Visibility="Collapsed">
                     <shell:EdgeRow Gap="12">
                         <TextBlock x:Name="AReleaseText" Style="{DynamicResource Brand.Style.Text.Body}" VerticalAlignment="Center" TextWrapping="Wrap"
                                    AutomationProperties.LiveSetting="Polite" />
-                        <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Click="OnGetRelease"
-                                AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." />
+                        <StackPanel Orientation="Horizontal">
+                            <Button x:Name="AReleaseLater" Style="{DynamicResource Brand.Style.Button.Quiet}" Content="Later" Margin="0,0,8,0" Click="OnReleaseLater"
+                                    AutomationProperties.HelpText="Puts this note away for now." />
+                            <Button x:Name="AReleaseGet" Style="{DynamicResource Brand.Style.Button.Secondary}" Content="Open the download page" Click="OnGetRelease"
+                                    AutomationProperties.HelpText="Opens the page Puddle Jumper is downloaded from, in your browser." />
+                        </StackPanel>
                     </shell:EdgeRow>
                 </ContentControl>
 

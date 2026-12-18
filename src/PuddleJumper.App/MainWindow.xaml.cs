@@ -860,16 +860,24 @@ public partial class MainWindow : Window
         return "Puddle Jumper " + newer.Text + " is out.";
     }
 
-    /// <summary>Shows the card for a newer version once one is found; said to a screen reader as it appears or changes, without moving the keyboard.</summary>
+    /// <summary>Shows the card for a newer version once one is found and its note was not put away; said to a screen reader as it appears or changes, without moving the keyboard.</summary>
     private void ShowRelease()
     {
-        if (News.Newer is not { } newer) { return; }
+        if (!News.NoteWanted || News.Newer is not { } newer) { return; }
         ARelease.Visibility = Visibility.Visible;   // shown before it is said, so a screen reader can find what it was told about
         LiveRegion.Say(AReleaseText, ReleaseLine(newer));
     }
 
     /// <summary>The card's button: the fixed download page, in the browser.</summary>
     private void OnGetRelease(object sender, RoutedEventArgs e) => OpenDownloadPage();
+
+    /// <summary>Later: the card goes away while the app runs, in this window and any opened after it, until a newer version is found. The keyboard moves to the footer's button.</summary>
+    private void OnReleaseLater(object sender, RoutedEventArgs e)
+    {
+        News.PutAwayNote();
+        ARelease.Visibility = Visibility.Collapsed;
+        _ = AAction.IsVisible ? AAction.Focus() : Focus();   // the button went with the keyboard on it: keep it somewhere
+    }
 
     /// <summary>
     /// Windows Security's address, where a file an antivirus stopped can be allowed (Microsoft Learn, "Launch the Windows Settings app").
