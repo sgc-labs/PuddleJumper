@@ -74,6 +74,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
+    [InlineData("left behind", 24)]
     public void TheMainWindowStaysWithinItsBudgetInEveryState(string state, int budget) => Sta.Run(() =>
     {
         MainMockState mock = MainMockState.All.Single(s => s.Name == state);
@@ -180,6 +181,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 21)]
     [InlineData("program and copy missing", 20)]
     [InlineData("program blocked", 21)]
+    [InlineData("left behind", 24)]
     public void RealMainWindowFitsBudgetInEveryCulture(string state, int budget) => Sta.Run(() =>
     {
         foreach (string culture in Cultures)
@@ -207,6 +209,7 @@ public sealed class WordBudgetTests
     [InlineData("program missing", 5, 40)]
     [InlineData("program and copy missing", 5, 40)]
     [InlineData("program blocked", 5, 40)]
+    [InlineData("left behind", 5, 40)]
     public void TheExplanationIsBehindLearnMoreAndIsNotAnEssay(string state, int least, int most) => Sta.Run(() =>
     {
         (_, int behind, _) = RealMain(state);
@@ -278,20 +281,22 @@ public sealed class WordBudgetTests
     /// The real Settings window with a countries report that the window itself looks up (so its own Loaded handler can only say the same), laid out and counted: the
     /// words on show as it opens and the words behind its "i" buttons.
     /// </summary>
-    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true, bool standard = false)
+    private static (int Shown, int Behind) RealSettings(bool installed, SnowflakeSettings settings, int? speed, GeoIpReport? report, bool battery = true, bool standard = false, bool leftBehind = false)
     {
         Sta.UseDispatcherContext();
         using IDisposable power = BatteryPresence.Force(battery);   // read as the window is made: "Pause on battery" is there only on a PC that has a battery
         SettingsWindow w = new(settings, speed, signIn: installed ? false : null)
         {
             ProgramCheck = new NeverReplaced(),
-            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate),
+            ReadSharingProgram = _ => Task.FromResult(leftBehind ? SharingProgramState.NotSetUp : SharingProgramState.UpToDate),
             ReadCountries = (_, _) => Task.FromResult(report),
         };
         if (installed) { w.UninstallPlan = new AppUninstallPlan(UninstallKind.InstalledAppsPage, null); }   // the installed copy's second removal button
         if (standard) { w.ForStandardAccount(); }
+        if (leftBehind) { w.ForLeftBehind(); }
         Looks.ShowOutOfSight(w);
-        Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown");   // so the count is of the state that is meant
+        if (leftBehind) { Looks.Settle(w); }   // no countries to look at
+        else { Assert.True(Sta.Until(() => w.ACountryText.Visibility == Visibility.Visible), "the countries report was never shown"); }   // so the count is of the state that is meant
         FrameworkElement content = (FrameworkElement)w.Content;
         int shown = Words(content);
         foreach (ToggleButton glyph in Looks.Walk(w).OfType<ToggleButton>().Where(g => g.Style == g.TryFindResource("Brand.Style.InfoGlyph"))) { glyph.IsChecked = true; }
@@ -319,6 +324,17 @@ public sealed class WordBudgetTests
         { "everything at once", true, true, false, 116, "old", true },
         { "everything at once, speed unreadable", true, true, true, 119, "none", true },
     };
+
+    // Part of sharing left behind: the limits, the logs and the countries are not shown, so it says less than the usual window; held exactly like the others.
+    [Theory]
+    [InlineData(false, 29, 101)]
+    [InlineData(true, 46, 101)]
+    public void LeftBehindSettingsHoldsItsWordBudget(bool installed, int budget, int behindBudget) => Sta.Run(() =>
+    {
+        (int shown, int behind) = RealSettings(installed, SnowflakeSettings.Default(SnowflakePorts.Lowest), 0, CountsCurrent, leftBehind: true);
+        Assert.True(shown <= budget && shown >= budget - 1 && behind <= behindBudget && behind >= behindBudget - 1,
+            $"left behind (installed {installed}): {shown} words on show, budget {budget}; {behind} words behind the glyphs, budget {behindBudget}");
+    });
 
     [Theory]
     [MemberData(nameof(SettingsStates))]
@@ -460,6 +476,7 @@ public sealed class WordBudgetTests
         ["Finish updating Snowflake"] = (30, 6),
         ["Replace Snowflake"] = (38, 42),   // as Update Snowflake, and that the version that comes back may be older
         ["Put back Snowflake"] = (32, 12),   // the program gone, copied again from the app's folder
+        ["Remove what is left"] = (18, 12),
         ["Open the new version"] = (26, 0),
         ["Close Settings without saving"] = (16, 0),
         ["Update the list of countries"] = (23, 28),

@@ -275,6 +275,18 @@ public sealed class TrayHostTests
     }
 
     [Fact]
+    public async Task ServiceWithoutFolderIsSaidAtOnceWithoutStart()
+    {
+        Rig rig = new() { Probe = _ => Task.FromResult(ControlResult.NotRunning), Program = _ => Task.FromResult(SharingProgramState.NotSetUp) };
+        using Rig built = rig.Build(_ => Task.FromResult<SnowflakeReading?>(null));
+        Assert.Equal(1, rig.ProgramLooks);
+        Assert.Equal("Puddle Jumper - " + SnowflakeSummary.LeftBehind.Headline, rig.Icon.ToolTips[^1]);
+        Assert.Equal(SummaryLevel.Problem, rig.Made[^1].Level);
+        Assert.Equal(["Open Puddle Jumper", "Settings", "About Puddle Jumper", "Close Puddle Jumper"], rig.Icon.MenuText);   // Open offers to remove it
+        Assert.True(rig.Status.IsLeftBehind);
+    }
+
+    [Fact]
     public async Task AStartThatFindsNoProgramSaysItIsMissing()
     {
         Rig rig = new() { Control = (_, _) => Task.FromResult(ControlResult.ProgramMissing), Program = _ => Task.FromResult(SharingProgramState.Missing) };

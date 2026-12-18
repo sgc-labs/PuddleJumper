@@ -75,6 +75,10 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     public static MainMockState ProgramBlocked { get; } = new("program blocked", SummaryLevel.Problem, "Blocked by your antivirus", "Allow Snowflake to share again.", "Open Windows Security", false,
         "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.");
 
+    /// <summary>Windows still has sharing's service, stopped, and sharing's folder is gone: what is left is removed with one button.</summary>
+    public static MainMockState LeftBehind { get; } = new("left behind", SummaryLevel.Problem, "Part of sharing is left", "Remove it, then set up again.", "Remove what is left", false,
+        "Part of sharing is still on this PC, but its program is gone. A set-up or a removal may have stopped part way. Remove what is left, then press Set up.");
+
     /// <summary>What the app has been told when the sharing program cannot run in the state called <paramref name="name"/>; null for every other state.</summary>
     internal static ProxyStatus? WithoutProgram(string name)
     {
@@ -82,6 +86,7 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
         if (name == ProgramMissing.Name) { _ = status.NoteProgramMissing(true); }
         else if (name == ProgramAndCopyMissing.Name) { _ = status.NoteProgramMissing(true, noCopy: true); }
         else if (name == ProgramBlocked.Name) { _ = status.NoteProgramBlocked(true); }
+        else if (name == LeftBehind.Name) { _ = status.NoteLeftBehind(true); }
         else { return null; }
         return status;
     }
@@ -92,8 +97,8 @@ public sealed record MainMockState(string Name, SummaryLevel Level, string Headl
     /// <summary>Nothing set up here, or set up under another Windows account: no Settings, and no time it was last looked at.</summary>
     public bool HasNoSharingHere => IsNotSetUp || this == SetUpByAnother;
 
-    /// <summary>The fourteen states the pictures show.</summary>
-    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, NeedsAdministrator, SetUpByAnother, StartingSoon, Ready, Limited, Helping, Paused, Warning, Problem, Update, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked];
+    /// <summary>The fifteen states the pictures show.</summary>
+    public static IReadOnlyList<MainMockState> All { get; } = [NotSetUp, NeedsAdministrator, SetUpByAnother, StartingSoon, Ready, Limited, Helping, Paused, Warning, Problem, Update, ProgramMissing, ProgramAndCopyMissing, ProgramBlocked, LeftBehind];
 }
 
 /// <summary>The new main window as a mock-up (gallery only), assembled from the design system's components.</summary>
@@ -138,6 +143,7 @@ public partial class MainMock : UserControl
         "Open the download page" => PuddleJumper.App.MainWindow.DownloadPageHelp,
         "Put back Snowflake" => PuddleJumper.App.MainWindow.PutBackHelp,
         PuddleJumper.App.MainWindow.OpenSecurityLabel => PuddleJumper.App.MainWindow.OpenSecurityHelp,
+        PuddleJumper.App.MainWindow.RemoveLeftoverLabel => PuddleJumper.App.MainWindow.RemoveLeftoverHelp,
         _ => "Stops sharing until you continue or restart this PC. Anyone being helped is moved to another volunteer.",
     };
 }

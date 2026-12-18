@@ -153,6 +153,20 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
         More = "Allow it in Windows Security: Virus & threat protection, Protection history. If you use another antivirus, allow it there. Then start sharing again.",
     };
 
+    /// <summary>
+    /// The service is there but sharing's folder, program and settings are not: nothing can start, and Set up would find the service in the way.
+    /// <see cref="ControlAction.RemoveLeftover"/> leads back to Set up.
+    /// </summary>
+    public static SnowflakeSummary LeftBehind { get; } = new(SummaryLevel.Problem, "Part of sharing is left", "Remove it, then set up again.")
+    {
+        More = LeftBehindMore + " Remove what is left, then press Set up.",
+    };
+
+    private const string LeftBehindMore = "Part of sharing is still on this PC, but its program is gone. A set-up or a removal may have stopped part way.";
+
+    /// <summary>Whether this is <see cref="LeftBehind"/>, for any account.</summary>
+    public bool IsLeftBehind => Headline == LeftBehind.Headline && Level == LeftBehind.Level;
+
     /// <summary>What to show when Windows says Puddle Jumper is not set up on this PC: nothing can be started, and the one thing to do is set it up.</summary>
     public static SnowflakeSummary NotSetUp { get; } = new(SummaryLevel.Paused, "Not set up yet", "Help people get past internet censorship.")
     {
@@ -201,6 +215,10 @@ public sealed record SnowflakeSummary(SummaryLevel Level, string Headline, strin
                 Line = "An administrator has to put it back.",
                 More = "An antivirus may have removed it. If it goes again, allow it in your antivirus (Windows Security: Virus & threat protection, Protection history)." + Environment.NewLine + Environment.NewLine + AskAnAdministrator,
             };
+        }
+        if (Equals(LeftBehind))
+        {
+            return this with { Line = "An administrator has to remove it.", More = LeftBehindMore + Environment.NewLine + Environment.NewLine + AskAnAdministrator };
         }
         if (More == PausedOnMeteredMore) { return this with { More = PausedOnMeteredStandardMore }; }
         return this == Of(new SnowflakeReading { State = ProxyState.Off }) ? this with { Line = "An administrator can switch sharing on.", More = AskAnAdministrator } : this;

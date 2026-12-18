@@ -91,4 +91,35 @@ public sealed partial class SettingsWindowTests
         Assert.Empty(p.HelperRuns);
         Assert.Empty(p.Asked);
     });
+
+    private static readonly string[] CloseRemoveAndSave = ["AClose", "ARemove", "ARemoveAll", "ASave"];
+
+    [Fact]
+    public void LeftBehindShowsOnlyRemoveAndPerUserChoices() => Sta.Run(() =>
+    {
+        Sta.UseDispatcherContext();
+        Probe p = new() { Sharing = SharingProgramState.NotSetUp, Report = new GeoIpReport(GeoIpState.NotThere, null, Fixable: true) };
+        SettingsWindow w = Make(p, settings: SnowflakeSettings.Default(SnowflakePorts.Lowest), speed: 10);
+        w.UninstallPlan = new AppUninstallPlan(UninstallKind.Package, null);
+        w.ForLeftBehind();
+        Looks.ShowOutOfSight(w);
+        Assert.True(Sta.Until(() => p.SharingReads == 1));
+        Looks.Settle(w);
+        Assert.Equal(PuddleJumper.App.SettingsWindow.LeftBehindText, w.AStandardNote.Text);
+        Assert.True(w.AStandardNote.IsVisible);
+        // the limits, the logs and the countries are not there to show, and none of the choices about sharing can be reached
+        Assert.All(new FrameworkElement[] { w.ALimitsTitle, w.ALimitsCard, w.AKeepLogsRow, w.ADeleteLogsRow, w.ALogsDivider, w.ACountriesTitle, w.ACountriesCard }, e => Assert.False(e.IsVisible, e.Name));
+        Assert.All(new Control[] { w.ALimitPeople, w.APeople, w.ALimitMonth, w.AGB, w.ADay, w.ASpread, w.ALimitSpeed, w.ASpeed, w.APause, w.AMetered, w.AKeepLogs }, c => Assert.False(c.IsEnabled, c.Name));
+        Assert.Empty(p.Looked);   // no lists to look at
+        Assert.True(w.ASignIn.IsEnabled);
+        Assert.True(w.ACheckReleases.IsEnabled);
+        Assert.True(w.ARemoveTitle.IsVisible);
+        Assert.False(w.AUpdate.IsVisible);   // nothing to update: set up comes after the removal, from the main window
+        Assert.Equal(CloseRemoveAndSave, Looks.Walk(w).OfType<Button>().Where(b => b.IsVisible).Select(b => b.Name).Order(StringComparer.Ordinal));
+        Assert.False(w.HasUnsavedChanges);
+        Click(w.ARemove);
+        Assert.True(Sta.Until(() => p.Closed));
+        Assert.Equal(1, p.Removed);
+        Assert.True(w.Removed);
+    });
 }

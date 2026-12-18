@@ -94,6 +94,12 @@ public enum ControlAction
     /// Pressing it also brings Start back for once it is allowed. The tray offers it through Open.
     /// </summary>
     OpenSecurity,
+
+    /// <summary>
+    /// Remove what is left of sharing: the service is there but its folder is not. Runs the helper's removal (as Settings does), then Set up is offered.
+    /// Needs Windows' permission. Only the main window has it; the tray offers it through Open.
+    /// </summary>
+    RemoveLeftover,
 }
 
 /// <summary>

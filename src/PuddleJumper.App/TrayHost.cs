@@ -196,6 +196,7 @@ internal sealed class TrayHost : ITrayHost
         catch (Exception) { return; }   // Puddle Jumper is closing, or the look failed: nothing is told
         if (_disposed || stop.IsCancellationRequested) { return; }
         _ = _status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy);
+        if (state != SharingProgramState.Unknown) { _ = _status.NoteLeftBehind(state == SharingProgramState.NotSetUp); }   // stopped, with no folder: part of sharing was left behind
     }
 
     /// <summary>Removes the icon from the tray and stops asking.</summary>

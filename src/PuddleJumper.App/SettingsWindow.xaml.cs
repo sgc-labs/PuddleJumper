@@ -193,6 +193,33 @@ public partial class SettingsWindow : Window
         FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed
     }
 
+    /// <summary>Said under the title when part of sharing was left behind on this PC.</summary>
+    internal const string LeftBehindText = "Part of sharing is left on this PC. Remove sharing, then set up again.";
+
+    /// <summary>True once the window was made the one shown when part of sharing was left behind.</summary>
+    private bool _leftBehind;
+
+    /// <summary>Whether the choices about sharing are shown as they are and cannot be changed: for a standard account, and when part of sharing was left behind.</summary>
+    private bool SharingLocked => _standard || _leftBehind;
+
+    /// <summary>
+    /// Sets the window up, before it is shown, for a service whose folder and settings are gone: the limits, logs and countries are hidden, Remove stays,
+    /// and the per-user choices save as usual.
+    /// </summary>
+    internal void ForLeftBehind()
+    {
+        _leftBehind = true;
+        AStandardNote.Text = LeftBehindText;
+        AStandardNote.Visibility = Visibility.Visible;
+        ALimitsTitle.Visibility = ALimitsCard.Visibility = Visibility.Collapsed;
+        AKeepLogsRow.Visibility = ADeleteLogsRow.Visibility = ALogsDivider.Visibility = Visibility.Collapsed;
+        ACountriesTitle.Visibility = ACountriesCard.Visibility = Visibility.Collapsed;
+        AutomationProperties.SetHelpText(ASave, StandardSaveHelp);
+        Sync();
+        ShowMetered();
+        FocusManager.SetFocusedElement(this, _signIn is null ? ACheckReleases : ASignIn);   // the first thing that can be changed, not a Remove button a stray Enter would press
+    }
+
     /// <summary>True once the proxy was removed from this PC through this window.</summary>
     public bool Removed { get; private set; }
 
@@ -215,7 +242,7 @@ public partial class SettingsWindow : Window
     /// Whether Save would do something, judged by what Save would send rather than what is typed: a limit switched on and off again,
     /// or <c>010</c> for <c>10</c>, asks nothing. An invalid number still asks. Reads the form without a message or moving focus.
     /// </summary>
-    internal bool HasUnsavedChanges => (!_standard && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
+    internal bool HasUnsavedChanges => (!SharingLocked && (!ReadFormQuietly() || _form.Changes() is not null)) || SignInChanged || ReleasesChanged;
 
     /// <summary>Whether the sign-in switch differs from what Windows holds.</summary>
     private bool SignInChanged => _signIn is { } was && (ASignIn.IsChecked == true) != was;
@@ -374,7 +401,7 @@ public partial class SettingsWindow : Window
         ADeleteLogsNote.Visibility = AKeepLogs.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         ASpeedUnknown.Visibility = SpeedUsable ?Visibility.Collapsed : Visibility.Visible;   // a switch that is greyed out says why, on Windows Home and when the limit could not be read
         ASpeedGuide.Visibility = SpeedUsable && ALimitSpeed.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;   // a limit that is on is a guide: said where it is set, not only behind the "i"
-        if (_standard)
+        if (SharingLocked)
         {
             ALimitPeople.IsEnabled = APeople.IsEnabled = ALimitMonth.IsEnabled = AGB.IsEnabled = ADay.IsEnabled = ASpread.IsEnabled = false;
             ALimitSpeed.IsEnabled = ASpeed.IsEnabled = APause.IsEnabled = AKeepLogs.IsEnabled = false;
@@ -452,8 +479,8 @@ public partial class SettingsWindow : Window
     private void ShowMetered()
     {
         bool usable = _sharing == SharingProgramState.UpToDate;
-        AMetered.IsEnabled = usable && !_standard;   // one of the sharing choices only an administrator can change
-        string note = _standard ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
+        AMetered.IsEnabled = usable && !SharingLocked;   // one of the sharing choices only an administrator can change
+        string note = SharingLocked ? string.Empty   // the line about sharing already says who changes it, and no note names a button this account does not have
             : _sharingLooked && !usable ? (MainWindow.OffersSharingButton(_sharing) && AStale.Visibility != Visibility.Visible ? MeteredFirstText(_sharing) : MeteredUnavailableText)
             : _cost == ConnectionCost.Unknown ? MeteredUnknownText : string.Empty;
         AMeteredNote.Text = note;
@@ -742,7 +769,7 @@ public partial class SettingsWindow : Window
 
     private async Task UpdateSharingAsync()
     {
-        if (_busy || _standard || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
+        if (_busy || SharingLocked || !MainWindow.OffersSharingButton(_sharing) || await StopIfReplacedAsync()) { return; }
         SharingProgramState was = _sharing;
         if (!Confirm(ConfirmWords.ForSharing(was))) { return; }
         await RunBusyAsync(async () =>
@@ -789,7 +816,7 @@ public partial class SettingsWindow : Window
     /// <summary>Saves; with <paramref name="deleteKept"/> (the button that deletes the logs) the logs kept so far are deleted with it, after the person says yes.</summary>
     private async Task SaveAsync(bool deleteKept = false)
     {
-        if (_busy || (!_standard && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
+        if (_busy || (!SharingLocked && !ReadForm())) { return; }   // a standard account's form is left as read: only its own choices are saved
         if ((deleteKept || _form.Changes() is not null) && await StopIfReplacedAsync()) { return; }   // nothing to change, nothing to stop for
         _form.DeleteKept = false;
         if (deleteKept)
@@ -934,6 +961,7 @@ public partial class SettingsWindow : Window
     /// <summary>Checks the country lists and shows whether country counts are on, why not, and a button when one helps.</summary>
     internal async Task LoadCountriesAsync()
     {
+        if (_leftBehind) { return; }   // there are no lists to look at, and the part that shows them is hidden
         GeoIpReport? report;
         SayCountryState(CheckingCountries);
         AutomationProperties.SetHelpText(ACountryInfo, CountryInfoHelp);
@@ -971,9 +999,9 @@ public partial class SettingsWindow : Window
             SayCountryState(report.Headline);
             ACountryText.Text = report.Sentence;
             ACountryButton.Content = report.ButtonText;
-            ACountryButton.Visibility = report.Fixable && !_standard ? Visibility.Visible : Visibility.Collapsed;
+            ACountryButton.Visibility = report.Fixable && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;
         }
-        ACountryHelp.Visibility = report is { Fixable: true } && !_standard ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
+        ACountryHelp.Visibility = report is { Fixable: true } && !SharingLocked ? Visibility.Visible : Visibility.Collapsed;   // the note says what its button does, while there is one
         ACountryText.Visibility = Visibility.Visible;
         string reason = CountryReason(report);
         ACountryReason.Visibility = reason.Length == 0 ? Visibility.Collapsed : Visibility.Visible;   // why counts are off or may be old, while that is so: not only behind the "i"

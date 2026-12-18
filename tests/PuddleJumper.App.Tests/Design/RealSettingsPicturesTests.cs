@@ -25,7 +25,7 @@ public sealed class RealSettingsPicturesTests
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
     /// <summary>The real window in a set, shown out of sight and as tall as it wants to be (the picture is the whole of it).</summary>
-    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false)
+    internal static SettingsWindow Shown(BrandMode mode, bool notesOpen, bool problem, bool standard = false, bool leftBehind = false)
     {
         using IDisposable theme = BrandTheme.Force(mode);
         using IDisposable high = Contrast.Force(mode == BrandMode.HighContrast);
@@ -49,7 +49,13 @@ public sealed class RealSettingsPicturesTests
             w.ReadCountries = (_, _) => Task.FromResult<GeoIpReport?>(new GeoIpReport(GeoIpState.Current, new DateTime(2026, 12, 1), Fixable: false));
         }
         if (standard) { w.ForStandardAccount(); }
+        if (leftBehind)
+        {
+            w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp);
+            w.ForLeftBehind();
+        }
         Looks.ShowOutOfSight(w);
+        if (leftBehind) { Looks.Settle(w); }
         if (problem)
         {
             // as Save says it (ReadForm): a note with its ring in the strip, and the keyboard on the box to fix, with what is in it selected
@@ -121,6 +127,19 @@ public sealed class RealSettingsPicturesTests
         AssertDrawn(picture, w);
         Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
         if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-standard-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
+        w.Close();
+    });
+
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void LeftBehindSettingsWindowDraws(BrandMode mode) => Sta.Run(() =>
+    {
+        SettingsWindow w = Shown(mode, notesOpen: false, problem: false, leftBehind: true);
+        BitmapSource picture = Looks.Picture(w, 1, Scenes.Backdrop(mode));
+        AssertDrawn(picture, w, [w.AStandardNote, w.ACheckReleases, w.ARemove]);   // the limits and the logs are not shown in this state
+        Assert.Equal(Visibility.Visible, w.AStandardNote.Visibility);
+        Assert.Equal(Visibility.Collapsed, w.ALimitsCard.Visibility);
+        if (Scenes.OutFolder is { } folder) { Scenes.SaveWindow(w, picture, System.IO.Path.Combine(folder, $"real-settings-left-behind-{Scenes.Slug(mode)}.png"), Scenes.Backdrop(mode)); }
         w.Close();
     });
 
@@ -295,7 +314,7 @@ public sealed class RealSettingsPicturesTests
     /// and its border alone would be): the label of the first switch and the note under the logs are each measured, in their own box. The window is left laid out for
     /// the picture's 100%, so a box read from it is the same box in the picture.
     /// </summary>
-    private static void AssertDrawn(BitmapSource picture, SettingsWindow w)
+    private static void AssertDrawn(BitmapSource picture, SettingsWindow w, FrameworkElement[]? words = null)
     {
         Assert.Equal(96, picture.DpiX, 3);
         Looks.LayOutAt(w, 1);
@@ -304,7 +323,7 @@ public sealed class RealSettingsPicturesTests
         Color back = pixels.At(2, 2);
         int marks = pixels.NotBackground(back, 0, 0, pixels.Width, pixels.Height);
         Assert.True(marks > pixels.Width * pixels.Height / 40, $"the picture of {w.Title} is nearly blank ({marks} marks)");
-        foreach (FrameworkElement text in new[] { TextOf(w.ALimitPeople), TextOf(w.APause), TextOf(w.AKeepLogs) })
+        foreach (FrameworkElement text in (words ?? [w.ALimitPeople, w.APause, w.AKeepLogs]).Select(TextOf))
         {
             Assert.True(Measure(pixels, Inside(text, w)).Marks >= 20, $"the words of {text.Name} or its switch are not drawn in the picture of {w.Title}");
         }

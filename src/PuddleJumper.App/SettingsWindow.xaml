@@ -38,8 +38,8 @@
                     </shell:EdgeRow>
                 </ContentControl>
 
-                <TextBlock Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
-                <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
+                <TextBlock x:Name="ALimitsTitle" Text="Limits" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
+                <ContentControl x:Name="ALimitsCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>
@@ -178,7 +178,7 @@
                 <TextBlock x:Name="ALogsTitle" Text="Privacy" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
                 <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
-                        <Grid Margin="20,4">
+                        <Grid x:Name="AKeepLogsRow" Margin="20,4">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" SharedSizeGroup="Number" />
@@ -202,7 +202,7 @@
                             <Border DockPanel.Dock="Left" Width="44" Height="1" Margin="0,0,12,0" shell:TextScale.Zoom="True" />
                             <TextBlock x:Name="ADeleteLogsNote" Style="{DynamicResource Brand.Style.Text.Secondary}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite" />
                         </DockPanel>
-                        <Separator Style="{DynamicResource Brand.Style.Divider}" />
+                        <Separator x:Name="ALogsDivider" Style="{DynamicResource Brand.Style.Divider}" />
 
                         <!-- The app's one request to the internet: on unless turned off, kept for the person, saved without permission, as "Open Puddle Jumper when I sign in" is. -->
                         <Grid Margin="20,4">
@@ -222,7 +222,7 @@
                 </ContentControl>
 
                 <TextBlock x:Name="ACountriesTitle" Text="Countries" Style="{DynamicResource Brand.Style.Text.Section}" Margin="0,20,0,8" AutomationProperties.HeadingLevel="Level2" />
-                <ContentControl Style="{DynamicResource Brand.Style.Card}" Padding="0">
+                <ContentControl x:Name="ACountriesCard" Style="{DynamicResource Brand.Style.Card}" Padding="0">
                     <StackPanel>
                         <Grid Margin="20,4">
                             <Grid.ColumnDefinitions>

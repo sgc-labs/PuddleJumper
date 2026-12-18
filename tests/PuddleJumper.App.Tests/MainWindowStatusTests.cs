@@ -561,6 +561,141 @@ public sealed class MainWindowStatusTests
         w.Close();
     });
 
+    // ---- part of sharing left behind: Windows has the service, and sharing's folder is gone ----
+
+    private static readonly ElevatedOutcome RemovedOutcome = new(new ElevatedResult(true, null, false), false);
+
+    /// <summary>A window whose service is there and stopped until <paramref name="removed"/> says it was removed, and whose look at sharing's folder finds none.</summary>
+    private static PjWindow LeftBehind(Func<bool> removed, ProxyStatus? status = null)
+    {
+        Sta.UseDispatcherContext();
+        return new PjWindow(status ?? new ProxyStatus())
+        {
+            Read = _ => Task.FromResult<SnowflakeReading?>(null),
+            Probe = _ => Task.FromResult(removed() ? ControlResult.NotInstalled : ControlResult.NotRunning),
+            Clock = () => Taken,
+            Settle = TimeSpan.Zero,
+            ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp),
+            RunAction = (_, _) => Task.FromResult(ControlResult.Done),
+        };
+    }
+
+    [Fact]
+    public void LeftoverIsRemovedThenSetUpIsOffered() => Sta.Run(() =>
+    {
+        bool removed = false;
+        int runs = 0, asked = 0;
+        PjWindow w = LeftBehind(() => removed);
+        w.ConfirmRemoveLeftover = () => { asked++; return true; };
+        w.RunRemoveLeftover = _ => { runs++; removed = true; return Task.FromResult(RemovedOutcome); };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        Assert.Equal(SnowflakeSummary.LeftBehind.Line, w.AHero.Line);
+        Assert.Equal(PjWindow.RemoveLeftoverLabel, w.AAction.Content);
+        Assert.Equal(PjWindow.RemoveLeftoverLabel, System.Windows.Automation.AutomationProperties.GetName(w.AAction));
+        Assert.Equal(PjWindow.RemoveLeftoverHelp, System.Windows.Automation.AutomationProperties.GetHelpText(w.AAction));
+        Assert.Equal(Visibility.Collapsed, w.AUpdate.Visibility);
+        Assert.Equal(Visibility.Visible, w.ASettings.Visibility);   // Settings opens too, with its own Remove
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => runs == 1 && !w.IsActing));
+        Assert.Equal(1, asked);
+        Assert.Equal(SnowflakeSummary.NotSetUp.Headline, w.AHero.Headline);   // the first-time state, with its own button
+        Assert.Equal("Set up", w.AAction.Content);
+        w.Close();
+    });
+
+    [Fact]
+    public void LeftoverStaysAfterNoDeclineOrFailure() => Sta.Run(() =>
+    {
+        foreach ((bool yes, ElevatedOutcome outcome, string line) in new[]
+        {
+            (false, RemovedOutcome, PjWindow.NothingChanged),
+            (true, new ElevatedOutcome(new ElevatedResult(false, null, true), Declined: true), PjWindow.NothingChanged),
+            (true, Failed("Access is denied.", undone: true), "Access is denied."),
+        })
+        {
+            int runs = 0;
+            PjWindow w = LeftBehind(() => false);
+            w.ConfirmRemoveLeftover = () => yes;
+            w.RunRemoveLeftover = _ => { runs++; return Task.FromResult(outcome); };
+            w.ProgressClosed = () => Task.CompletedTask;
+            Poll(w);
+            Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+            Click(w.AAction);
+            Assert.True(Sta.Until(() => !w.IsActing && w.AHero.Line == line));
+            Assert.Equal(yes ? 1 : 0, runs);
+            Assert.Equal(SnowflakeSummary.LeftBehind.Headline, w.AHero.Headline);   // still there, with its button
+            Assert.Equal(PjWindow.RemoveLeftoverLabel, w.AAction.Content);
+            Assert.True(w.AAction.IsEnabled);
+            w.Close();
+        }
+    });
+
+    [Fact]
+    public void StandardAccountIsToldAnAdministratorRemovesIt() => Sta.Run(() =>
+    {
+        int runs = 0;
+        PjWindow w = LeftBehind(() => false, new ProxyStatus { AccountCanApprove = false });
+        w.ConfirmRemoveLeftover = () => true;
+        w.RunRemoveLeftover = _ => { runs++; return Task.FromResult(RemovedOutcome); };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        Assert.Equal("An administrator has to remove it.", w.AHero.Line);
+        Assert.Equal(Visibility.Hidden, w.AAction.Visibility);
+        Click(w.AAction);
+        Assert.True(Sta.Until(() => !w.IsActing));
+        Assert.Equal(0, runs);
+        w.Close();
+    });
+
+    [Fact]
+    public void SettingsOpensWhenLeftBehindAndRemovalResets() => Sta.Run(() =>
+    {
+        bool removed = false;
+        SnowflakeSettings? shown = null;
+        PjWindow w = LeftBehind(() => removed);
+        w.ReadSettings = () => null;   // its folder and its settings are gone with it
+        w.ReadSpeedMbit = () => 0;
+        w.ShowSettings = (s, _) => { shown = s; removed = true; return true; };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        Wait(w.OpenSettingsAsync());
+        Assert.Equal(SnowflakeSettings.Default(SnowflakePorts.Lowest), shown);
+        Assert.NotEqual(PjWindow.SettingsUnreadable, w.AHero.Line);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.NotSetUp.Headline));
+        w.Close();
+    });
+
+    [Fact]
+    public void TheSettingsWindowIsMadeForWhatIsLeftBehind() => Sta.Run(() =>
+    {
+        PjWindow w = LeftBehind(() => false);
+        w.NewSettingsWindow = (current, speed) => new PjSettings(current, speed, false, false, true) { ReadSharingProgram = _ => Task.FromResult(SharingProgramState.NotSetUp) };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline == SnowflakeSummary.LeftBehind.Headline));
+        PjSettings settings = w.MakeSettingsWindow(SnowflakeSettings.Default(SnowflakePorts.Lowest), 0);
+        Assert.Equal(PjSettings.LeftBehindText, settings.AStandardNote.Text);
+        Assert.Equal(Visibility.Collapsed, settings.ALimitsCard.Visibility);
+        settings.Close();
+        w.Close();
+    });
+
+    [Fact]
+    public void UnreadableSettingsAreSaidWhenNothingIsLeft() => Sta.Run(() =>
+    {
+        bool opened = false;
+        (PjWindow w, _) = Stopped((_, _) => Task.FromResult(ControlResult.Done));
+        w.ReadSharingProgram = _ => Task.FromResult(SharingProgramState.UpToDate);   // its folder is there: the file is what could not be read
+        w.ReadSettings = () => null;
+        w.ShowSettings = (_, _) => { opened = true; return false; };
+        Poll(w);
+        Assert.True(Sta.Until(() => w.AHero.Headline != SnowflakeSummary.Looking.Headline));
+        Wait(w.OpenSettingsAsync());
+        Assert.False(opened);
+        Assert.Equal(PjWindow.SettingsUnreadable, w.AHero.Line);
+        w.Close();
+    });
+
     [Fact]
     public void AStartWindowsCannotFindTheProgramForSaysSoAndOffersToPutItBackWhenItCan() => Sta.Run(() =>
     {

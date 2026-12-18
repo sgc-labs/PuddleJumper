@@ -42,6 +42,15 @@ internal static class ConfirmWords
         "Keep it",
         Removes: true);
 
+    /// <summary>Remove what is left of sharing, from the main window.</summary>
+    internal static ConfirmCopy RemoveLeftover { get; } = new(
+        "Remove what is left of sharing?",
+        "Then you can set up sharing again.",
+        "Puddle Jumper stays on this PC. Windows asks for your permission next.",
+        "Remove",
+        "Not now",
+        Removes: true);
+
     /// <summary>Remove Puddle Jumper, removing sharing first.</summary>
     /// <param name="kind">Whether the app's own package removes it, or the person does so from Windows' list of installed apps.</param>
     internal static ConfirmCopy RemoveApp(UninstallKind kind) => kind == UninstallKind.Package

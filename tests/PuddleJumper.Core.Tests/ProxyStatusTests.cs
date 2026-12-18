@@ -107,6 +107,64 @@ public sealed class ProxyStatusTests
     }
 
     [Fact]
+    public void ALeftBehindServiceOffersRemovalAtOnce()
+    {
+        // The service is there with no folder and no program: nothing can start, and removing what is left is the way back to Set up.
+        ProxyStatus s = new();
+        Assert.False(s.NoteLeftBehind(false));
+        Assert.True(s.NoteLeftBehind(true));
+        Assert.False(s.NoteLeftBehind(true));
+        Assert.True(s.IsLeftBehind);
+        s.NoteStopped(true);   // what Windows says of the service changes nothing
+        ProxyView v = s.Observe(null, T.AddSeconds(1))!;
+        Assert.Equal(SnowflakeSummary.LeftBehind, v.Summary);
+        Assert.Equal(ControlAction.RemoveLeftover, v.Action);
+        Assert.Equal(SummaryLevel.Problem, v.Summary.Level);
+        Assert.False(v.Summary.HasNoSharingHere);   // Settings stays: it offers the removal too
+        Assert.True(v.Summary.IsLeftBehind);
+
+        ProxyStatus missingToo = new();
+        _ = missingToo.NoteProgramMissing(true);
+        _ = missingToo.NoteLeftBehind(true);   // with no folder there is nothing to put back into
+        Assert.Equal(ControlAction.RemoveLeftover, missingToo.Show(null, T).Action);
+
+        ProxyStatus removed = new();
+        _ = removed.NoteLeftBehind(true);
+        removed.NoteNotInstalled();   // removed: nothing is set up, and that is what is said
+        Assert.False(removed.IsLeftBehind);
+        Assert.Equal(SnowflakeSummary.NotSetUp, removed.Show(null, T).Summary);
+        Assert.Equal(ControlAction.SetUp, removed.Show(null, T).Action);
+
+        ProxyStatus answered = new();
+        _ = answered.NoteLeftBehind(true);
+        Assert.Equal(ControlAction.Pause, answered.Show(Running(), T).Action);
+        Assert.False(answered.IsLeftBehind);
+
+        ProxyStatus started = new();
+        _ = started.NoteLeftBehind(true);
+        started.NoteStartAccepted(T);
+        Assert.False(started.IsLeftBehind);
+
+        ProxyStatus another = new();
+        _ = another.NoteLeftBehind(true);
+        another.NoteSetUpByAnother();
+        Assert.Equal(SnowflakeSummary.SetUpByAnother, another.Show(null, T).Summary);
+    }
+
+    [Fact]
+    public void LeftBehindAsksStandardAccountForAnAdministrator()
+    {
+        ProxyStatus s = new() { AccountCanApprove = false };
+        _ = s.NoteLeftBehind(true);
+        ProxyView v = s.Show(null, T);
+        Assert.Equal(ControlAction.None, v.Action);
+        Assert.Equal(SnowflakeSummary.LeftBehind.Headline, v.Summary.Headline);
+        Assert.Equal("An administrator has to remove it.", v.Summary.Line);
+        Assert.EndsWith(SnowflakeSummary.AskAnAdministrator, v.Summary.More, StringComparison.Ordinal);
+        Assert.True(v.Summary.IsLeftBehind);
+    }
+
+    [Fact]
     public void SharingSetUpByAnotherAccountOffersNothing()
     {
         foreach (bool canApprove in new[] { true, false })

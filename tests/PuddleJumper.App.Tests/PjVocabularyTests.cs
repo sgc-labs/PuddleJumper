@@ -88,10 +88,12 @@ public sealed class PjVocabularyTests
         yield return MainWindow.SharingPutBack;
         yield return MainWindow.SharingBack;
         yield return MainWindow.PutBackHelp;
+        yield return MainWindow.RemoveLeftoverHelp;
+        yield return SettingsWindow.LeftBehindText;
         yield return UpdatedWhileOpen.Sentence;
         yield return UpdatedWhileOpen.Button;
         yield return UpdatedWhileOpen.ButtonHelp;
-        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
+        foreach (ConfirmCopy copy in new[] { ConfirmWords.UpdateSharing, ConfirmWords.ReplaceSharing, ConfirmWords.PutBackSharing, ConfirmWords.RemoveLeftover, ConfirmWords.OpenNewVersion, ConfirmWords.CloseUnsaved, ConfirmWords.DeleteLogs("Keep them", savesOthers: true), ConfirmWords.DeleteLogs(ConfirmWords.KeepWhatIsThere, turnsOff: true) })
         {
             yield return copy.Question;
             yield return copy.Line;
@@ -119,7 +121,7 @@ public sealed class PjVocabularyTests
             yield return summary.Line;
             yield return summary.More;
         }
-        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator, SnowflakeSummary.ProgramMissing,
+        foreach (SnowflakeSummary summary in new[] { SnowflakeSummary.Of(null), SnowflakeSummary.Looking, SnowflakeSummary.StartingUp, SnowflakeSummary.NotStaying, SnowflakeSummary.NotSetUp, SnowflakeSummary.NeedsAdministrator, SnowflakeSummary.ProgramMissing, SnowflakeSummary.LeftBehind,
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BrokerOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, BridgeOk = false }),
             SnowflakeSummary.Of(new SnowflakeReading { State = ProxyState.Running, ClientsNow = 1, BridgeOk = false }),
@@ -146,6 +148,9 @@ public sealed class PjVocabularyTests
             gone.NoteProgramMissing(true, noCopy);
             yield return gone.Show(null, now).Summary;
         }
+        ProxyStatus left = new() { AccountCanApprove = false };
+        _ = left.NoteLeftBehind(true);
+        yield return left.Show(null, now).Summary;
     }
 
     [Fact]

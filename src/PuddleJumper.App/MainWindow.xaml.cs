@@ -76,6 +76,8 @@ public partial class MainWindow : Window
         ProgressClosed = WhenProgressClosed;
         ConfirmUpdate = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.ForSharing(_sharing));
         RunUpdate = UpdateWithHelper;
+        ConfirmRemoveLeftover = () => ConfirmWindow.Ask(AppName, this, ConfirmWords.RemoveLeftover);
+        RunRemoveLeftover = RemoveLeftoverWithHelper;
         CancellationTokenSource cancel = new();
         _closed = cancel.Token;
         ScrollAccess.KeyboardReachable(AScroll, "What Puddle Jumper is doing, scrolling text");
@@ -209,6 +211,7 @@ public partial class MainWindow : Window
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => "Put back Snowflake",
             ControlAction.OpenSecurity => OpenSecurityLabel,
+            ControlAction.RemoveLeftover => RemoveLeftoverLabel,
             _ => "Pause sharing",
         };
         AutomationProperties.SetName(AAction, _action switch
@@ -221,6 +224,7 @@ public partial class MainWindow : Window
             ControlAction.GetUpdate => RefusalFixes.InstallAgain.ButtonText,
             ControlAction.PutBack => "Put back Snowflake",
             ControlAction.OpenSecurity => OpenSecurityLabel,
+            ControlAction.RemoveLeftover => RemoveLeftoverLabel,
             _ => "Pause sharing",
         });
         AutomationProperties.SetHelpText(AAction, _action switch
@@ -233,6 +237,7 @@ public partial class MainWindow : Window
             ControlAction.GetUpdate => DownloadPageHelp,
             ControlAction.PutBack => PutBackHelp,
             ControlAction.OpenSecurity => OpenSecurityHelp,
+            ControlAction.RemoveLeftover => RemoveLeftoverHelp,
             _ => PauseNotes.PauseHelp,
         });
         AAction.IsEnabled = !_acting;
@@ -389,6 +394,7 @@ public partial class MainWindow : Window
         if (action == ControlAction.GetUpdate) { OpenDownloadPage(); return; }
         if (action == ControlAction.PutBack) { await UpdateSharingAsync(); return; }
         if (action == ControlAction.OpenSecurity) { OpenSecurityPressed(); return; }
+        if (action == ControlAction.RemoveLeftover) { await RemoveLeftoverAsync(); return; }
         _acting = true;
         bool hadFocus = AAction.IsKeyboardFocused;
         AAction.IsEnabled = AUpdateNow.IsEnabled = false;
@@ -718,7 +724,8 @@ public partial class MainWindow : Window
         }
         try
         {
-            SnowflakeSettings? current = ReadSettings();
+            // when part of sharing was left behind, its settings went with its folder: Settings opens for its Remove button, with nothing to read
+            SnowflakeSettings? current = ReadSettings() ?? (_status.IsLeftBehind ? SnowflakeSettings.Default(SnowflakePorts.Lowest) : null);
             if (current is null)
             {
                 Note(SettingsUnreadable);
@@ -929,13 +936,21 @@ public partial class MainWindow : Window
 
     private bool ShowSettingsWindow(SnowflakeSettings current, int? speed)
     {
-        SettingsWindow window = NewSettingsWindow(current, speed);
+        SettingsWindow window = MakeSettingsWindow(current, speed);
         window.Owner = this;
-        if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do
-        window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
         window.Closed += (_, _) => _settingsOpen = false;   // however it closes, Settings can be opened again
         using (ModalOwner.Hold(this)) { _ = window.ShowDialog(); }   // the main window is off under it
         return window.Removed;
+    }
+
+    /// <summary>The settings window for what is on this PC now, not yet shown.</summary>
+    internal SettingsWindow MakeSettingsWindow(SnowflakeSettings current, int? speed)
+    {
+        SettingsWindow window = NewSettingsWindow(current, speed);
+        if (!_status.AccountCanApprove) { window.ForStandardAccount(); }   // nothing in it that only an administrator can do
+        else if (_status.IsLeftBehind) { window.ForLeftBehind(); }   // only Remove and the per-user choices
+        window.ShowCost(_shown?.Reading?.ConnectionCost ?? ConnectionCost.NotReported);
+        return window;
     }
 
     /// <summary>What a button press came to when nothing was done (the person said no, or Windows' question was declined).</summary>
@@ -1179,6 +1194,63 @@ public partial class MainWindow : Window
     /// <summary>Said once a missing Snowflake was put back and a second look found it.</summary>
     internal const string SharingBack = "Snowflake is back.";
 
+    /// <summary>The main window's button when part of sharing was left behind.</summary>
+    internal const string RemoveLeftoverLabel = "Remove what is left";
+
+    /// <summary>That button's help text for a screen reader.</summary>
+    internal const string RemoveLeftoverHelp = "Removes what is left of sharing, so it can be set up again. Asks first, and Windows asks your permission.";
+
+    /// <summary>Asks whether to remove what is left of sharing, true for yes; a test swaps it.</summary>
+    internal Func<bool> ConfirmRemoveLeftover { get; set; } = null!;
+
+    /// <summary>What Remove what is left does after a yes; a test swaps it for one that touches nothing.</summary>
+    internal Func<CancellationToken, Task<ElevatedOutcome>> RunRemoveLeftover { get; set; } = null!;
+
+    /// <summary>The helper's removal, the one Settings' Remove sharing asks for: it removes the service whether or not sharing's folder is there.</summary>
+    private Task<ElevatedOutcome> RemoveLeftoverWithHelper(CancellationToken cancel)
+    {
+        string helper = System.IO.Path.Combine(AppContext.BaseDirectory, "PuddleJumper.Elevated.exe");
+        return RefusalFixes.RunWithProgress(this, helper, SnowflakeRemove.OperationName, new Dictionary<string, JsonElement>(), cancel);
+    }
+
+    /// <summary>Asks, then runs the helper's removal; once it is done the window offers Set up. A no, a declined prompt or a failed removal leaves the state as it was.</summary>
+    private async Task RemoveLeftoverAsync()
+    {
+        if (!_status.AccountCanApprove) { return; }   // the helper would refuse it
+        _acting = true;
+        bool hadFocus = AAction.IsKeyboardFocused;
+        AAction.IsEnabled = AUpdateNow.IsEnabled = false;
+        Helper helper = Helper.NotAsked;
+        try
+        {
+            if (await StopIfReplacedAsync()) { return; }
+            if (!ConfirmRemoveLeftover()) { Note(NothingChanged); return; }
+            helper = Helper.Asked;
+            ElevatedOutcome outcome = await RunRemoveLeftover(_closed);
+            helper = Helper.Answered;
+            NoteHowItEnded(outcome);
+            if (outcome.Result.Done) { _status.NoteNotInstalled(); }   // removed: nothing is set up now
+            await AskAsync(waitIfBusy: true);
+        }
+        catch (OperationCanceledException)
+        {
+            // the window was closed while it worked
+        }
+        catch (Exception)
+        {
+            NoteFailedBefore(helper);   // a button press does not throw
+        }
+        finally
+        {
+            _acting = false;
+            if (!_closed.IsCancellationRequested)
+            {
+                AAction.IsEnabled = AUpdateNow.IsEnabled = true;
+                if (hadFocus) { RefusalFixes.FocusAfterProgress(this, () => AAction.IsVisible ? AAction : this); }   // as after Set up
+            }
+        }
+    }
+
     /// <summary>Screen reader help for the main window's button shown while Snowflake is missing; the button puts it back.</summary>
     internal const string PutBackHelp = "Copies Snowflake again from Puddle Jumper's folder. Asks first, and Windows asks your permission.";
 
@@ -1263,6 +1335,9 @@ public partial class MainWindow : Window
         // A missing program is the state itself: the hero says so and its button puts it back.
         // Shown at once while the proxy gives no reading; the tray hears of it too.
         if (_status.NoteProgramMissing(state is SharingProgramState.Missing or SharingProgramState.NoCopy, state == SharingProgramState.NoCopy)
+            && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
+        // No folder while Windows has the service stopped: part of sharing was left behind, and its button removes it. A look that could not tell changes nothing.
+        if (state != SharingProgramState.Unknown && _status.NoteLeftBehind(state == SharingProgramState.NotSetUp && _status.IsStopped)
             && _shown is { Reading: null } && !_asking) { ApplyView(_status.Show(null, Clock())); }
         bool offer = OffersSharingButton(state);
         bool focused = AUpdateNow.IsKeyboardFocused;
