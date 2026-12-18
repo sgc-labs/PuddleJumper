@@ -2,7 +2,7 @@
 
 `snowflake\host` builds `sgc-snowflake.exe`, a Windows service that runs a Tor Snowflake proxy. The proxy itself is the Tor Project's `proxy/lib` package, v2.15.4 (commit `1c644981`), used as a module dependency and not changed. Nothing from it is copied into this repository. `go.mod` and `go.sum` pin it. The host replaces only upstream's `proxy/main.go`: it starts and stops the library, reads the settings, counts traffic, keeps a log and serves a status page. `UPSTREAM.txt` lists which upstream flags map to what.
 
-The main package is about 9,700 lines of Go: roughly 4,000 of program and 5,700 of tests. The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
+The main package is 9,532 lines of Go: 3,815 of program and 5,717 of tests (every line of the `.go` files directly in `snowflake/host`, blank lines and comments included; `internal` and `soak` not counted). The Tor Project did not make this program. It is Windows-only; a few `_other.go` files stub the Windows calls so the portable parts build and test elsewhere.
 
 ## Where to start reading
 
@@ -47,7 +47,7 @@ The rest can wait until a question sends you there.
 
 **A run that dies on its own** puts the state at `error` and is retried after five minutes (`errorRetry`).
 
-**Recycling.** In three cases the host exits with code 3, so the service manager starts a clean process: after 50 runs (`maxRunsPerProcess`), after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`), and when a stopped run has not returned after five minutes (`stuckStop`). A recycle waits while the person has paused, because the pause is kept only in memory.
+**Recycling.** In three cases the host exits with code 3, so the service manager starts a clean process. The first is after 50 runs (`maxRunsPerProcess`). The second is after 200 HTTP error answers from the broker or relay (`maxHTTPErrors`). The third is when a stopped run has not returned after five minutes (`stuckStop`). A recycle waits while the person has paused, because the pause is kept only in memory.
 
 **Capacity.** A lower `Capacity` restarts the run at once. A higher one, or none, waits for the first moment nobody is connected (`checkLimit`, `reload`). Either way the stop starts the gap.
 
@@ -72,7 +72,7 @@ If `state.json` exists but cannot be read, `NewHost` returns an error and the se
 
 - It does not talk to any broker, relay, STUN server or NAT probe except Tor's defaults. With `TestRun=1` the four can be changed, and then each must be on 127.0.0.1 (`config.go`; `startRun` in `host.go`).
 - It does not listen on anything but `127.0.0.1` (`metrics.go`, `tcp4`). It never calls upstream's own metrics server.
-- It does not write visitor addresses to the log. Output from the standard `log` package and from the library goes through Tor's `safelog` scrubber, then through a second pass that drops candidate lines and indented SDP text (`NewHost` in `host.go`, `logcap.go`). Output from the `pion` WebRTC library is captured and scrubbed the same way (`main.go`, `capturePionLog`). The status page has no addresses: connections are counted by country (`status.go`, `metrics.go`).
+- It does not write visitor addresses to the log. Output from the standard `log` package and from the library goes through Tor's `safelog` scrubber. A second pass then drops candidate lines and indented SDP text (`NewHost` in `host.go`, `logcap.go`). Output from the `pion` WebRTC library is captured and scrubbed the same way (`main.go`, `capturePionLog`). The status page has no addresses: connections are counted by country (`status.go`, `metrics.go`).
 - One gap: the newest crash in `crash.log` is written raw, as Go prints it, and scrubbed at the next start (`crashlog.go`). The file is readable only by Administrators, SYSTEM and the service (`crashacl_windows.go`).
 - It does not start on a `state.json` it cannot read, as above.
 
@@ -92,7 +92,7 @@ From the repository root:
 powershell -NoProfile -ExecutionPolicy Bypass -File snowflake\build.ps1
 ```
 
-This builds with the pinned Go toolchain (1.27.5) and checks the exe's hash against `snowflake\SHA256SUMS`, then runs `go vet ./...` and `go test -count=1 ./...` in `snowflake\host`. `-NoTest` skips the vet and tests. `snowflake\SOURCES.sha256` holds a hash of the sources `host` and `verinfo`; a unit test (`SnowflakeSourcesPinTests`) fails when they change without a rebuild.
+This builds with the pinned Go toolchain (1.27.5). It checks the exe's hash against `snowflake\SHA256SUMS`. Then it runs `go vet ./...` and `go test -count=1 ./...` in `snowflake\host`. `-NoTest` skips the vet and tests. `snowflake\SOURCES.sha256` holds a hash of the sources `host` and `verinfo`. A unit test (`SnowflakeSourcesPinTests`) fails when they change without a rebuild.
 
 With Go installed you can also run the tests directly:
 

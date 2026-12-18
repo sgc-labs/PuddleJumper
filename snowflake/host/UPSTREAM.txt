@@ -119,7 +119,7 @@ What the app must know about the host's files:
     connections, nothing finer. The metrics page gives them as sgc_snowflake_past_month_kb
     and sgc_snowflake_past_month_connections, which are absent until one has ended. An older
     host never reads the file and leaves it alone.
-  - CapSpread=1 (issue sgc-labs/Chappaai#204) adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
+  - CapSpread=1 adds a daily allowance of the cap divided by 30, rounded down (DailyShareKB):
     at it the host pauses (state paused_cap) until local midnight. It uses the day totals the
     host already keeps; the metrics page is unchanged. The month's cap still holds on its own.
   - PauseOnMetered=1 (issue sgc-labs/PuddleJumper#23) pauses (state paused_metered) while

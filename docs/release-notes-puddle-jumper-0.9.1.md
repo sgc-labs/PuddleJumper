@@ -1,6 +1,6 @@
 # Puddle Jumper 0.9.1 (pre-release): draft release notes
 
-**Draft: 0.9.1 is not released.** Everything between the two rules below is the text for the release page, in the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1 except where the list after the second rule says otherwise; the table at the end names the source of each sentence that is new or changed. Before publishing, `[add the values]` is filled in from the build, and the line on where it was tested is checked against the installer test's record for the exact file.
+**Draft: 0.9.1 is not released.** Everything between the two rules below is the text for the release page. It follows the shape of 0.9.0's (`docs\release-notes-puddle-jumper-0.9.0.md`). Everything outside the rules is for whoever publishes it. The long text and the table of sources in the 0.9.0 notes still hold for 0.9.1, except where the list after the second rule says otherwise. The table at the end names the source of each new or changed sentence. Before publishing, fill in `[add the values]` from the build. Also check the line on where it was tested against the installer test's record for the exact file.
 
 ---
 
@@ -23,7 +23,7 @@ Nobody browses from your internet address: what passes through goes only to the 
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started, setting up or removing sharing handles a leftover speed limit, and **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit, which that edition does not have.
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started. Setting up or removing sharing handles a leftover speed limit. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one.
 
 ### Privacy: what it contacts
 
@@ -70,9 +70,9 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 - It doesn't update itself. To update, run the next version's installer.
 - It has been tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines.
 - Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
-- The speed limit is not available on Windows Home (#93).
+- The speed limit is not available on Windows Home.
 - It can't make changes from a Microsoft Entra work or school account. Sign in to a local or Microsoft account.
-- Antivirus programs may wrongly flag it (#3). Before restoring a file, check its SHA-256 (see Check the download).
+- Antivirus programs may wrongly flag it. Before restoring a file, check its SHA-256 (see Check the download).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
 ### Check the download (optional)
@@ -85,11 +85,11 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ## What differs from 0.9.0's long text
 
-- **What its window and tray contact.** 0.9.0 had no update check. 0.9.1 asks GitHub for `https://github.com/sgc-labs/PuddleJumper/releases.atom` (#111). `PRIVACY.md` has the full statement, under the same heading.
-- **The installer.** A first install has a closed **Options** link with three choices: checking for new versions (ticked), opening Puddle Jumper at sign-in (ticked) and a desktop shortcut (not ticked). An update, a repair and a silent install ask nothing and change none of them (#111, #196, #200).
+- **What its window and tray contact.** 0.9.0 had no update check. 0.9.1 asks GitHub for `https://github.com/sgc-labs/PuddleJumper/releases.atom`. `PRIVACY.md` has the full statement, under the same heading.
+- **The installer.** A first install has a closed **Options** link with three choices. Checking for new versions is ticked, opening Puddle Jumper at sign-in is ticked, and a desktop shortcut is not ticked. An update, a repair and a silent install ask nothing and change none of them.
 - Settings and setup use the same name for opening at sign-in. Turned off in setup, it stays off when sharing is set up.
-- **A standard account** is not offered Set up (#201). With an administrator's password the installer itself works from one: tried on Windows 11 Home in a virtual machine (#199).
-- **The sharing program** is the same Snowflake library, 2.15.4, unchanged; what is ours around it changed (its own version is build 5, in 0.9.0 it was build 3 of 2.15.4). It can pause on a metered connection (#23): it asks Windows every 10 seconds, pauses at once, and goes on about a minute after the connection is no longer metered. Windows 10 before version 2004 cannot say, so the connection does not pause sharing there. It keeps the totals of the newest 24 months that have ended (#22). Its own check that the Snowflake server can be reached no longer counts as data used (#211). A clock that was behind for a while no longer loses the date the totals started (#84). Its status page on this PC carries only what the app reads, no longer the Go runtime's own figures. In its log, every line of a message after the first is indented, so text from the network can't pass for one of its own lines (#105). An update of the app leaves the sharing program as it is: all of this applies once **Update Snowflake** has been pressed, and so does the crash log on a PC set up by 0.9.0 (#193, #223). Until then Settings shows the metered switch greyed out with "Update Snowflake first.", and the main window has no Past months. The rest of 0.9.1 works with 0.9.0's program.
+- **A standard account** is not offered Set up. With an administrator's password, the installer itself works from one. This was tried on Windows 11 Home in a virtual machine.
+- **The sharing program** is the same Snowflake library, 2.15.4, unchanged. What is ours around it changed. Its own version is build 5; in 0.9.0 it was build 3 of 2.15.4. It can pause on a metered connection. It asks Windows every 10 seconds and pauses at once. It goes on about a minute after the connection is no longer metered. Windows 10 before version 2004 cannot say, so the connection does not pause sharing there. It keeps the totals of the newest 24 months that have ended. Its own check that the Snowflake server can be reached no longer counts as data used. A clock that was behind for a while no longer loses the date the totals started. Its status page on this PC carries only what the app reads. It no longer carries the Go runtime's own figures. In its log, every line of a message after the first is indented. That way, text from the network can't pass for one of its own lines. An update of the app leaves the sharing program as it is. All of this applies once **Update Snowflake** has been pressed. So does the crash log on a PC set up by 0.9.0. Until then Settings shows the metered switch greyed out with "Update Snowflake first.", and the main window has no Past months. The rest of 0.9.1 works with 0.9.0's program.
 
 ## For the person publishing: where each new or changed sentence comes from
 

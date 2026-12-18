@@ -51,10 +51,10 @@ Why it exists: the upstream package keeps every range as two net.IP slices and a
 
 These behaviours are kept on purpose, so that every answer is the same:
 
-- The lookup is the same binary search: `sort.Search` for the first range whose high end is not below the address, then a check that the address is not below that range's low end. It runs on whatever order the file had, so even an unsorted list gives the answer the old package gave.
+- The lookup is the same binary search. `sort.Search` finds the first range whose high end is not below the address. The lookup then checks that the address is not below that range's low end. It runs on whatever order the file had, so even an unsorted list gives the answer the old package gave.
 - An IPv4 address (`net.IP.To4` not nil, which includes IPv4 in IPv6 form) is looked up in the IPv4 list. Anything else goes to the IPv6 list. Addresses on an IPv6 line are compared in their 16-byte form, as the old package did. So an IPv4 address written on an IPv6 line is kept in its IPv4-in-IPv6 form.
 - The country is any text without a comma. It is not checked or changed.
-- A line is `low,high,country`. For IPv4, low and high are base-10 whole numbers that fit in 32 bits (`strconv.ParseUint`, as before). For IPv6 they are text that `net.ParseIP` reads. A line starting with `#` is skipped. A line that is not three fields, or has an address that does not parse, fails the whole load, and the host carries on without lists. A line longer than 64 KB fails the load (the `bufio.Scanner` limit, as before).
+- A line is `low,high,country`. For IPv4, low and high are base-10 whole numbers that fit in 32 bits (`strconv.ParseUint`, as before). For IPv6 they are text that `net.ParseIP` reads. A line starting with `#` is skipped. A line that is not three fields, or has an address that does not parse, fails the whole load. The host then carries on without lists. A line longer than 64 KB fails the load (the `bufio.Scanner` limit, as before).
 - The two log lines of a load are the same text: "Using geoip file ... with checksum <SHA-1>" and "Loaded N entries into table".
 
 What differs, and why it is safe:

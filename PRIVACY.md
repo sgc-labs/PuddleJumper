@@ -7,21 +7,21 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 ## What it shares
 
 - The people you help can see your PC's network address. That is how this kind of sharing works.
-- The Tor Project's servers know it too. The sharing program contacts the Tor Project's server that matches people with volunteers, a server that checks your network, and the Tor Project's Snowflake server, which receives the data you pass on. Two more servers help set up each connection by finding your PC's public address: one run by Google and one by BlackBerry.
-- What passes through is other people's data. It goes from them, through your PC, to the Tor Project's Snowflake server, and the sharing program refuses any other destination. It is encrypted: Puddle Jumper cannot read it, and does not save it.
+- The Tor Project's servers know it too. The sharing program contacts the Tor Project's server that matches people with volunteers. It also contacts a server that checks your network, and the Tor Project's Snowflake server. The Snowflake server receives the data you pass on. Two more servers help set up each connection by finding your PC's public address. One is run by Google and one by BlackBerry.
+- What passes through is other people's data. It goes from them, through your PC, to the Tor Project's Snowflake server. The sharing program refuses any other destination. The data is encrypted. Puddle Jumper cannot read it and does not save it.
 
 ## What it keeps on your PC
 
-- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`, with the totals of up to 24 months that have ended.
+- Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`. It also keeps the totals of up to 24 months that have ended.
 - A short log in the same folder, about 2 MB at most, in which network addresses are scrubbed.
-- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts, so the newest crash can hold one until then.
-- A short note of what was done each time Windows asked for your permission, 32 KB at most, in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
-- It counts connections by country, only while sharing runs: the count is not written to disk. It keeps no list of the people it helped.
-- While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**, and so does setting sharing up unless you turned it off; Settings turns it off.
-- Once whether it starts when you sign in has been set, in the setup window, in Settings or by setting sharing up, one value in your own part of the Windows registry that holds the choice. Version 0.9.0 did not keep it.
+- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are scrubbed the next time sharing starts. Until then, the newest crash can hold one.
+- A short note of what was done each time Windows asked for your permission. It is 32 KB at most and is kept in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
+- It counts connections by country, but only while sharing runs. The count is not written to disk. It keeps no list of the people it helped.
+- While **Open Puddle Jumper when I sign in** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**. Setting sharing up also turns it on, unless you turned it off. Settings turns it off.
+- One value in your own part of the Windows registry that holds your choice of whether it starts when you sign in. It is kept once that choice has been set in the setup window, in Settings or by setting sharing up. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
-- Where you last left its windows on your screen, and their size if you changed it, in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
-- A file only if you choose to save one with **Save a record for troubleshooting** in About, where you choose.
+- Where you last left its windows on your screen, and their size if you changed it. This is kept in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
+- A file, only if you choose to save one with **Save a record for troubleshooting** in About. It goes where you choose.
 
 **Keep logs** in Settings turns the logs and the note off. Once it is off, **Delete logs…** deletes what was kept; the totals, past months included, stay.
 
@@ -39,9 +39,9 @@ Where you left the windows is removed only for the account that removes Puddle J
 The sharing on your own PC, and one thing on the internet: Puddle Jumper's list of releases on GitHub, to see whether a newer version is out.
 
 - It asks a while after Puddle Jumper starts, then about once a day while it runs, and when you press **Check for a newer version** in About.
-- The request has no account and nothing that identifies you or your PC. GitHub sees your internet address, as any website does, and GitHub's own privacy statement says what it does with it.
+- The request has no account and nothing that identifies you or your PC. GitHub sees your internet address, as any website does. GitHub's own privacy statement says what it does with it.
 - If a newer version is out, Puddle Jumper says so and offers **Open the download page**. It never downloads or installs anything.
-- **Check for new versions**, in Settings, turns the automatic checks off. On a first install the setup window has it too, under **Options**. An update, a repair and an install without windows leave your choice as it is. The button in About still asks when you press it.
+- **Check for new versions**, in Settings, turns the automatic checks off. On a first install the setup window has it too, under **Options**. An update, a repair or an install without windows leaves your choice as it is. The button in About still asks when you press it.
 
 A web page opens only when you press a button or a link for it:
 
@@ -59,7 +59,7 @@ Ask in an issue at https://github.com/sgc-labs/PuddleJumper/issues. If it must n
 
 ## What was checked, and what was not
 
-Checked against the code: the servers the sharing program contacts (the Tor Project's Snowflake library, version 2.15.4, used unchanged); the files kept, their folders and sizes; the Keep logs and Delete logs switches; that the window and tray contact only the sharing on this PC and the one list of releases, apart from links you press; what that one request carries, and that nothing is downloaded or installed by it. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it; their own policies govern that. A lawyer has not read this text.
+Checked against the code: the servers the sharing program contacts. It uses the Tor Project's Snowflake library, version 2.15.4, unchanged. Also checked: the files kept, their folders and sizes, and the Keep logs and Delete logs switches. Also checked: apart from links you press, the window and tray contact only the sharing on this PC and the one list of releases. Also checked: what that one request carries, and that it downloads or installs nothing. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it. Their own policies govern that. A lawyer has not read this text.
 
 ## Technical details
 
