@@ -449,16 +449,30 @@ public sealed class SnowflakeSettingsChangeTests
         Assert.Equal(7, Conf(pc).Capacity);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task PauseStaysWhenTheProgramIsUnlistedOrMissing(bool there)
+    {
+        // A save that does not name the pause leaves the line as it was: a restored or replaced program does not cost the person their pause.
+        FakePc pc = await WithProxyAsync();
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
+        if (there) { pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3]; }
+        else { pc.Folder!.Remove(SnowflakeLayout.ExeName); }
+        Assert.True((await RunAsync(pc, ("capacity", 7))).Done);
+        Assert.Contains("PauseOnMetered=1", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);
+        Assert.True(Conf(pc).PauseOnMetered);
+        Assert.Equal(7, Conf(pc).Capacity);
+    }
+
     [Fact]
-    public async Task PauseIsRemovedForAnUnpinnedProgram()
+    public async Task PauseCanBeTurnedOffForAnUnlistedProgram()
     {
         FakePc pc = await WithProxyAsync();
         Assert.True((await RunAsync(pc, ("pauseOnMetered", true))).Done);
         pc.Folder![SnowflakeLayout.ExeName] = [1, 2, 3];
-        Assert.True((await RunAsync(pc, ("capacity", 7))).Done);
+        Assert.True((await RunAsync(pc, ("pauseOnMetered", false))).Done);
         Assert.DoesNotContain("PauseOnMetered", Encoding.ASCII.GetString(pc.Folder[SnowflakeLayout.ConfName]), StringComparison.Ordinal);
-        Assert.False(Conf(pc).PauseOnMetered);
-        Assert.Equal(7, Conf(pc).Capacity);
     }
 
     [Theory]

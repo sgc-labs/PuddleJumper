@@ -29,7 +29,7 @@ public interface IProxyStatus
 /// If any step fails, the earlier steps are undone, newest first.
 /// </summary>
 /// <param name="files">The proxy's folder; checked, never changed here.</param>
-/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> is written only for a program known to read it, and never without both this and <paramref name="pinnedSha256"/>.</param>
+/// <param name="program">Read only to learn which program is installed. Older programs refuse a settings file with an unknown line, so <c>PauseOnMetered</c> is added only for a program known to read it, and never without both this and <paramref name="pinnedSha256"/>. A line already there is kept unless the request turns it off.</param>
 /// <param name="pinnedSha256">The SHA-256 of the program this app was built with.</param>
 public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles files, IProxyConf conf, IProxyStatus status, IProxyRuntime runtime, string root,
     string service = SnowflakeProxy.ServiceName, Func<TimeSpan, CancellationToken, Task>? delay = null, ISpeedLimits? limits = null, IKeptLogs? logs = null,
@@ -147,11 +147,8 @@ public sealed class SnowflakeSettingsChange(IServiceManager sc, IProxyFiles file
             _current = current!;
             _new = changes.ApplyTo(_current);
             // The program installed by an earlier version refuses a settings file with a line it does not know, and would not start again after a restart.
-            if (_new.PauseOnMetered && !op.ProgramReadsMetered())
-            {
-                if (changes.PauseOnMetered == true) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
-                _new = _new with { PauseOnMetered = false };   // already in the file: it is taken out, never written again
-            }
+            // So the line is added only for a program known to read it. A line already in the file stays as it is: the program there reads the file it always read.
+            if (_new.PauseOnMetered && !_current.PauseOnMetered && !op.ProgramReadsMetered()) { throw new ElevatedRefusal(ElevatedWhy.NotThisProxy); }
             _newBytes = Encoding.ASCII.GetBytes(SnowflakeConf.Write(_new));   // ASCII, no byte-order mark: the proxy refuses one
             _changed = _new != _current;
         }
