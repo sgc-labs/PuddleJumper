@@ -189,13 +189,19 @@ public static partial class PackPlan
         {
             problems.Add("The work folder must not be the repository or a folder that holds it: it is emptied before the pack.");
         }
-        if (Directory.Exists(request.WorkDir) && Directory.EnumerateFileSystemEntries(request.WorkDir).Any()
-            && !File.Exists(Path.Combine(request.WorkDir, WorkMarker)) && !IsDefaultWorkDir(request))
-        {
-            problems.Add($"The work folder holds files this program did not make: {request.WorkDir}. It is emptied before the pack, so give a folder that is empty or not there yet.");
-        }
+        if (WorkDirProblem(request) is { } work) { problems.Add(work); }
         problems.AddRange(PublishProblems(request));
         return problems;
+    }
+
+    /// <summary>The work folder holds files this program did not make, so nothing in it may be emptied: the problem, or null.</summary>
+    public static string? WorkDirProblem(PackRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return Directory.Exists(request.WorkDir) && Directory.EnumerateFileSystemEntries(request.WorkDir).Any()
+            && !File.Exists(Path.Combine(request.WorkDir, WorkMarker)) && !IsDefaultWorkDir(request)
+            ? $"The work folder holds files this program did not make: {request.WorkDir}. It is emptied before the pack, so give a folder that is empty or not there yet."
+            : null;
     }
 
     /// <summary>What is wrong with the publish folder itself, looked at again once the builds that read it are done.</summary>

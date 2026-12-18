@@ -82,13 +82,30 @@ public static class Program
             return 2;
         }
         Directory.CreateDirectory(request.OutputDir);
-        File.Copy(built, Path.Combine(request.OutputDir, PackFacts.SetupName(request.Version)));
+        string put = Path.Combine(request.OutputDir, PackFacts.SetupName(request.Version));
+        File.Copy(built, put);
+        int looked = Inspect(request, compare: true);
+        if (looked != 0)
+        {
+            // a setup program that did not pass is not left under its release name
+            File.Delete(put);
+            Console.Error.WriteLine($"Not packed: {PackFacts.SetupName(request.Version)} was taken out of {request.OutputDir} again.");
+            return looked;
+        }
         Console.WriteLine($"Put {PackFacts.SetupName(request.Version)} in {request.OutputDir}: the one file to publish. Sign it after this, never before.");
-        return Inspect(request, compare: true);
+        return 0;
     }
 
     private static int Inspect(PackRequest request, bool compare)
     {
+        // the read-back folder inside the work folder is emptied: only in a work folder this program made
+        if (PackPlan.WorkDirProblem(request) is { } work)
+        {
+            Console.Error.WriteLine("Not looked at: " + work);
+            return 2;
+        }
+        Directory.CreateDirectory(request.WorkDir);
+        File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "PjPack's work folder: emptied at each pack.");
         Inspection result;
         try
         {
@@ -120,7 +137,11 @@ public static class Program
             Arguments = $"/a \"{msi}\" /qn TARGETDIR=\"{into}\"",   // msiexec reads its own command line: PROPERTY="value", not a quoted whole
         };
         using Process process = Process.Start(start) ?? throw new InvalidOperationException("msiexec did not start.");
-        process.WaitForExit();
+        if (!process.WaitForExit(StepLimit))
+        {
+            process.Kill(entireProcessTree: true);
+            return $"msiexec /a did not end within {StepLimit.TotalMinutes:0} minutes.";
+        }
         return process.ExitCode == 0 ? null : $"msiexec /a ended with code {process.ExitCode}.";
     }
 

@@ -66,8 +66,10 @@ public sealed class PjPackPlanTests : IDisposable
         Directory.CreateDirectory(request.WorkDir);
         File.WriteAllText(Path.Combine(request.WorkDir, "letter.txt"), "someone's");
         Assert.StartsWith("The work folder holds files this program did not make", Assert.Single(PackPlan.Problems(request)), StringComparison.Ordinal);
+        Assert.Equal(PackPlan.Problems(request)[0], PackPlan.WorkDirProblem(request));   // what inspect refuses too, before it empties the read-back folder
         File.WriteAllText(Path.Combine(request.WorkDir, PackPlan.WorkMarker), "ours");
         Assert.Empty(PackPlan.Problems(request));
+        Assert.Null(PackPlan.WorkDirProblem(request));
     }
 
     [Fact]
@@ -1203,10 +1205,15 @@ public sealed class PjReleaseInspectorTests : IDisposable
     public void PackComparesTheMsiWithThePublishFolderAndInspectAloneCannot()
     {
         string program = File.ReadAllText(Repo.File("tools/PjPack/Program.cs"));
-        Assert.Contains("return Inspect(request, compare: true);", program, StringComparison.Ordinal);
+        Assert.Contains("int looked = Inspect(request, compare: true);", program, StringComparison.Ordinal);
         Assert.Contains("Inspect(request, compare: false)", program, StringComparison.Ordinal);
         Assert.Contains("\"msiexec.exe\"", program, StringComparison.Ordinal);
         Assert.Contains("/a ", program, StringComparison.Ordinal);   // the administrative extraction, which installs nothing
+        Assert.Contains("process.WaitForExit(StepLimit)", program[program.IndexOf("TakeOutFiles(string msi", StringComparison.Ordinal)..], StringComparison.Ordinal);   // a stuck msiexec is stopped
+        // a setup program that did not pass is taken out again, and "the one file to publish" is said only after it passed
+        int check = program.IndexOf("int looked = Inspect(", StringComparison.Ordinal);
+        Assert.True(check < program.IndexOf("File.Delete(put);", StringComparison.Ordinal));
+        Assert.True(check < program.IndexOf("the one file to publish", StringComparison.Ordinal));
     }
 
     [Fact]
