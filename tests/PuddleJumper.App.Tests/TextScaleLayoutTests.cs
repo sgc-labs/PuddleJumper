@@ -404,7 +404,7 @@ public sealed class TextScaleLayoutTests
 
     /// <summary>
     /// The "updated while it was open" notice sits below a message that is showing (the message is first in the strip so it is never out of sight), so when it arrives while a person is typing in a box
-    /// (the keyboard is not taken from them) it must still be in the visible part of the strip, not only announced; and after a message is said while the keyboard is on a button lower in the strip,
+    /// (the box is greyed and the keyboard goes to the notice's button) it must still be in the visible part of the strip, not only announced; and after a message is said while the keyboard is on a button lower in the strip,
     /// the keyboard is somewhere that can be seen.
     /// </summary>
     [Theory]
@@ -434,7 +434,8 @@ public sealed class TextScaleLayoutTests
         Assert.True(Sta.Until(() => look.IsCompleted));
         w.UpdateLayout();
         Assert.Equal(Visibility.Visible, w.AStale.Visibility);
-        Assert.Same(w.APeople, System.Windows.Input.Keyboard.FocusedElement);   // not pulled out of the box
+        Assert.False(w.APeople.IsEnabled);   // what is typed now could not be saved
+        Assert.Same(w.AOpenNew, System.Windows.Input.Keyboard.FocusedElement);
         Rect strip = Box(w.AStrips, w);
         Rect notice = Box(w.AStale, w);
         Assert.True(notice.Top >= strip.Top - 0.5 && notice.Bottom <= strip.Bottom + 0.5,
