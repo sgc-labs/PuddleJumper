@@ -474,23 +474,27 @@ public sealed class WindowAccessTests
         List<UIElement> said = [];
         using IDisposable watch = LiveRegion.Watch(said);
         w.APeople.Text = "many";
-        Click(w.ASave);
-        Assert.Equal(Visibility.Visible, w.AProblem.Visibility);
-        Assert.Same(w.AProblem, Assert.Single(said));
-        Assert.Same(w.APeople, Looks.Focused(w));
-        Assert.Equal("many", w.APeople.SelectedText);        // selected, to be typed over
-        Assert.Equal(w.AProblem.Text, Peer(w.AProblem).GetName());   // what a screen reader reads out is the sentence
-        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.AProblem));
-        AssertIsALineOfTextNotAField(w.AProblem);
-        // the same error again is said again; a different box takes the keyboard
+        // the sentence is said under its own box as soon as it is typed, and Save is off until it is mended
+        Assert.Equal(Visibility.Visible, w.APeopleError.Visibility);
+        Assert.Same(w.APeopleErrorText, Assert.Single(said));
+        Assert.False(w.ASave.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, w.AProblem.Visibility);
+        // asking to save says it again, and the keyboard goes to the box
         Click(w.ASave);
         Assert.Equal(2, said.Count);
+        Assert.Same(w.APeople, Looks.Focused(w));
+        Assert.Equal("many", w.APeople.SelectedText);        // selected, to be typed over
+        Assert.Equal(w.APeopleErrorText.Text, Peer(w.APeopleErrorText).GetName());   // what a screen reader reads out is the sentence
+        Assert.Equal(AutomationLiveSetting.Assertive, AutomationProperties.GetLiveSetting(w.APeopleErrorText));
+        // a different box takes the keyboard
         w.APeople.Text = "5";
+        Assert.True(w.ASave.IsEnabled);
+        Assert.Equal(Visibility.Collapsed, w.APeopleError.Visibility);
         w.ALimitMonth.IsChecked = true;
         w.AGB.Text = "0";
         Click(w.ASave);
         Assert.Same(w.AGB, Looks.Focused(w));
-        Assert.Contains("amount from 1 to", w.AProblem.Text, StringComparison.Ordinal);
+        Assert.Contains("amount from 1 to", w.AGBErrorText.Text, StringComparison.Ordinal);
         w.AGB.Text = "50";
         w.ADay.Text = "40";
         Click(w.ASave);
