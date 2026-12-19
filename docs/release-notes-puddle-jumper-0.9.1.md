@@ -8,22 +8,22 @@
 
 **A pre-release.** Try it and tell us what goes wrong on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues). Report security problems privately, as `SECURITY.md` says.
 
-Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. You press **Set up** once and it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
+Puddle Jumper lets people in countries that censor the internet reach the Tor network through your PC. You press **Set up**, read a short notice, press **Set up** again and say yes when Windows asks. Then it runs in the background. You don't need to run a Tor relay, open ports on your router or keep a browser tab open.
 
 Nobody browses from your internet address: what passes through goes only to the Tor Project's Snowflake server, so the sites people visit see a Tor address. It runs the Tor Project's own Snowflake software in the background on Windows.
 
 ### What's new
 
 - **It tells you when a new version is out**, and offers the download page. It never downloads or installs anything.
-- **It can pause on a metered connection**, such as a phone's hotspot. A new set-up starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
-- **Past months** in the main window shows the connections and data of each month that has ended.
+- **It can pause on a metered connection**, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004). A new setup starts with this on. If you update, first press **Update Snowflake**, then switch on **Pause on a metered connection** in Settings.
+- **Past months** in the main window shows the connections and data of up to 24 months that have ended.
 - **Its windows open where you left them.**
-- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**.
+- **New choices in setup.** On a first install, **Options** has **Check for new versions**, **Open Puddle Jumper when I sign in to Windows** and **Add a desktop shortcut**, and a link to the **Privacy policy**.
 - **It says when an antivirus has removed or blocked Snowflake**, with a button to put it back or to open Windows Security.
 - **Is it safe for me?** in About answers the questions people ask before they share.
 - **The record for troubleshooting says more:** what the sharing program is doing, and whether Windows Firewall is on.
 - **Clearer in a standard account.** It says an administrator has to set up sharing, instead of offering a button that can't work.
-- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program can write its crash log again. A change of time zone no longer starts the monthly limit again. A wrong clock no longer loses the date your totals started. Setting up or removing sharing handles a leftover speed limit. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is.
+- **Fixes:** the data figure is now called data used, and a PC that has helped nobody says 0. The sharing program saves its crash log again. Changing your PC's time zone no longer restarts the monthly data limit. A wrong clock no longer loses the date your totals started. Setting up or removing sharing now handles a speed limit left behind when a removal was cut short. **Set up** no longer turns on opening at sign-in when you turned it off in Windows' Startup apps. On Windows Home, the notice before setting up no longer speaks of a speed limit. That edition does not have one. The Remove buttons leave sharing that another app set up as it is.
 
 ### Privacy: what it contacts
 
@@ -40,8 +40,8 @@ There are no accounts and no analytics. The whole page: [PRIVACY.md](https://git
 ### Install
 
 1. Download `PuddleJumperSetup-0.9.1.exe` below and run it.
-2. This release is not signed, so Windows may warn you. Choose **More info**, then **Run anyway**.
-3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
+2. This release is not signed yet, so Windows can't tell who made it and may warn you. If you downloaded it from this page, choose **More info**, then **Run anyway**.
+3. Open Puddle Jumper from the Start menu and press **Set up**. Setting up, changing or removing sharing needs an administrator account.
 
 On Windows 10, install the latest Windows updates first. Without them the installer says so and stops.
 
@@ -65,23 +65,24 @@ Use **Remove Puddle Jumper…** in its own Settings: it stops sharing, then remo
 - The people you help, and the Tor Project's servers, can see your PC's internet address. So can Google's and BlackBerry's servers, which help set up each connection, and GitHub when Puddle Jumper checks for new versions.
 - It uses your internet data. Check your provider's terms, and ask first if the connection belongs to work, school or someone else.
 - It doesn't make your own browsing private.
+- Pause sharing while a VPN is connected, as the Tor Project asks.
 - If you run a Tor bridge on this PC (a different way of helping, which you would have set up yourself), don't use Puddle Jumper there.
 
 ### Known problems
 
 - It doesn't update itself. To update, run the next version's installer.
-- It has been tested on Windows 11, on one PC and in a virtual machine, and on Windows 10 22H2 and Windows 11 Home only in virtual machines.
-- Microsoft ended support for Windows 10 Home and Pro in October 2025, so the .NET that Puddle Jumper is built on doesn't support them.
+- It has been tested on Windows 11, on one PC and in a virtual machine (a test copy of Windows), and on Windows 10 22H2 and Windows 11 Home only in virtual machines.
+- Microsoft ended support for Windows 10 Home and Pro in October 2025. .NET, the Microsoft software Puddle Jumper is built with, doesn't support them either. Puddle Jumper still runs there, tested in a virtual machine.
 - The speed limit is not available on Windows Home.
-- It can't make changes from a Microsoft Entra work or school account. Sign in to a local or Microsoft account.
-- Antivirus programs may wrongly flag it. Before restoring a file, check its SHA-256 (see Check the download).
+- It can't make changes from a work or school account (Microsoft Entra). Use a local account or a personal Microsoft account.
+- Antivirus programs may wrongly flag it, as they often do with new programs that are not signed. If one removes or blocks the sharing program, Puddle Jumper says so. Restore a file only if your download matched its SHA-256 (see Check the download).
 - More problems are on the [issues page](https://github.com/sgc-labs/PuddleJumper/issues).
 
 ### Check the download (optional)
 
-If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The result must match `SHA256SUMS.txt` below. `[add the values]`
+If you saved it in Downloads, run `Get-FileHash "$HOME\Downloads\PuddleJumperSetup-0.9.1.exe"` in PowerShell. The long code it prints (the file's SHA-256) must match the one in `SHA256SUMS.txt` below. `[add the values]`
 
-Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
+Made by SGC Labs. Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 
 ---
 
@@ -90,7 +91,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 - **What its window and tray contact.** 0.9.0 had no update check. 0.9.1 asks GitHub for `https://github.com/sgc-labs/PuddleJumper/releases.atom`. `PRIVACY.md` has the full statement, under the same heading.
 - **The installer.** A first install has a closed **Options** link with three choices. Checking for new versions is ticked, opening Puddle Jumper at sign-in is ticked, and a desktop shortcut is not ticked. An update, a repair and a silent install ask nothing and change none of them.
 - Settings and setup use the same name for opening at sign-in. Turned off in setup, it stays off when sharing is set up.
-- **A standard account** is not offered Set up. With an administrator's password, the installer itself works from one. This was tried on Windows 11 Home in a virtual machine.
+- **A standard account** is not offered **Set up**. With an administrator's password, the installer itself works from one. This was tried on Windows 11 Home in a virtual machine.
 - **The sharing program** is the same Snowflake library, 2.15.4, unchanged. What is ours around it changed. Its own version is build 5; in 0.9.0 it was build 3 of 2.15.4. It can pause on a metered connection. It asks Windows every 10 seconds and pauses at once. It goes on about a minute after the connection is no longer metered. This pause has not yet been tried on a real metered connection. Windows 10 before version 2004 cannot say, so the connection does not pause sharing there. It keeps the totals of the newest 24 months that have ended. Its own check that the Snowflake server can be reached no longer counts as data used. A clock that was behind for a while no longer loses the date the totals started. Its status page on this PC carries only what the app reads. It no longer carries the Go runtime's own figures. The page needs a key that the sharing program makes each time it starts; only administrators and the account that set sharing up can read it. In its log, every line of a message after the first is indented. That way, text from the network can't pass for one of its own lines. An update of the app leaves the sharing program as it is. All of this applies once **Update Snowflake** has been pressed. So does the crash log on a PC set up by 0.9.0. Until then Settings shows the metered switch greyed out with "Update Snowflake first.", and the main window has no Past months. The rest of 0.9.1 works with 0.9.0's program.
 
 ## For the person publishing: where each new or changed sentence comes from
@@ -100,7 +101,7 @@ Free software (GPL-3.0-or-later). Not made or endorsed by the Tor Project.
 | Says when a new version is out; offers the download page; never downloads or installs | `src\PuddleJumper.App\ReleaseCheck.cs`, `src\PuddleJumper.Core\ReleaseFeed.cs`; the page opened is fixed, never a link from the feed (#111) |
 | When it asks, what the request carries, the switch, the button in About | `ReleaseCheck.cs`; `PRIVACY.md`, on what its window and tray contact |
 | On unless turned off, after an update too | `ReleaseCheck.cs` (`ReleaseChoice`: only a choice to turn it off is stored, so an installed copy that never asked is on) |
-| Pause on a metered connection; on at a new set-up, off after an update | `snowflake\host\metered.go`; `SnowflakeSetup.PauseOnMeteredUnlessSaid`; a settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections); `SettingsWindow.MeteredFirstText` (#23) |
+| Pause on a metered connection; on at a new setup, off after an update; not before Windows 10 version 2004 | `snowflake\host\metered.go`; `SnowflakeSetup.PauseOnMeteredUnlessSaid`; a settings file without the key never pauses (`docs\proxy-host-facts.md`, on metered connections); `SettingsWindow.MeteredFirstText` (#23) |
 | Past months | `snowflake\host\past.go`; `src\PuddleJumper.Core\PastMonths.cs`; `MainWindow.ShowPast` (#22) |
 | Windows open where they were left | `windows.json` (#143); `PRIVACY.md`, on what it keeps |
 | Data used; 0 on a PC that has helped nobody | `SnowflakeSummary.Figures` (#224); `snowflake\host\bridgecount.go` (`checkConn`, #211) |

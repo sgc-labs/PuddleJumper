@@ -2,7 +2,7 @@
 
 Puddle Jumper helps people whose own internet is censored. This page says what it shares, what it keeps and what it contacts. Puddle Jumper is made by SGC Labs, not by the Tor Project.
 
-This page describes the newest code. The release you can download now, 0.9.0, does not check for new versions: apart from pages you open yourself, its window and tray contact only the sharing on your own PC.
+This page describes Puddle Jumper from version 0.9.1. Version 0.9.0 does not check for new versions: apart from pages you open yourself, its window and tray contact only the sharing on your own PC.
 
 ## What it shares
 
@@ -15,11 +15,12 @@ This page describes the newest code. The release you can download now, 0.9.0, do
 - Its totals (connection and data counts), in `ProgramData\SGC Labs\Snowflake`. When a month ends, it keeps that month's totals too, for the last 24 months.
 - A short log in the same folder, about 2 MB at most, with addresses removed.
 - A random key for the sharing program's status page, in the same folder, made new each time sharing starts. It holds nothing about you.
-- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are removed the next time sharing starts. Until then, the newest crash can hold one.
+- A log of crashes in the same folder, about 0.5 MB at most. Its addresses are removed the next time sharing starts. Until then, the newest crash in it can hold one internet address.
 - A short note of what was done each time Windows asked for your permission. It is 32 KB at most and is kept in `Program Files\PuddleJumper\current\support`. It has no names, paths or addresses.
 - It counts connections by country, but only while sharing runs. The count is not written to disk. It keeps no list of the people it helped.
+- The lists it uses to tell countries apart come with it and are read only on this PC. They hold nothing about you or the people it helps.
 - While **Open Puddle Jumper when I sign in to Windows** is on, one value in your own Windows sign-in list. The setup window turns it on unless you untick it under **Options**. Setting sharing up also turns it on, unless you turned it off. Settings turns it off.
-- One value in your own part of the Windows registry that holds your choice of whether it starts when you sign in. It is kept once that choice has been set in the setup window, in Settings or by setting sharing up. Version 0.9.0 did not keep it.
+- One value in your own part of the Windows registry (where Windows and apps keep settings) that holds your choice of whether it starts when you sign in. It is kept once that choice has been set in the setup window, in Settings or by setting sharing up. Version 0.9.0 did not keep it.
 - While **Check for new versions** is off, one value in your own part of the Windows registry that says so. Turning it on again removes it.
 - Where you last left its windows on your screen, and their size if you changed it. This is kept in `SGC Labs\Puddle Jumper` in your own `AppData\Local` folder. Each account on this PC has its own.
 - A file, only if you choose to save one with **Save a record for troubleshooting** in About. It goes where you choose.
@@ -59,7 +60,7 @@ Ask in an issue at https://github.com/sgc-labs/PuddleJumper/issues. If it must n
 
 ## What was checked, and what was not
 
-Checked against the code: the servers the sharing program contacts. It uses the Tor Project's Snowflake library, version 2.15.4, unchanged. Also checked: the files kept, their folders and sizes, and the Keep logs and Delete logs switches. Also checked: apart from links you press, the window and tray contact only the sharing on this PC and the one list of releases. Also checked: what that one request carries, and that it downloads or installs nothing. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it. Their own policies govern that. A lawyer has not read this text.
+Checked against the code: the servers the sharing program contacts. It uses the Tor Project's Snowflake library, version 2.15.4, unchanged. Also checked: the files kept, their folders and sizes, and the **Keep logs** switch and the **Delete logs…** button. Also checked: apart from links you press, the window and tray contact only the sharing on this PC and the one list of releases. Also checked: what that one request carries, and that it downloads or installs nothing. Not checked: what the Tor Project, Google or BlackBerry do with an address once they have it. Their own policies govern that. A lawyer has not read this text.
 
 ## Technical details
 

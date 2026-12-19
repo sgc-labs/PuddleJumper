@@ -1,6 +1,6 @@
 # Puddle Jumper: draft listing text
 
-**Draft.** Written 2 Dec 2026 against main at bf491e4; its lines on who sees your address updated 19 Dec 2026. It is for the project page, and for any package or app listing made later. Nothing here has been submitted anywhere. The rules for this file:
+**Draft.** Written 2 Dec 2026 against main at bf491e4; its lines on who sees your address updated 19 Dec 2026, and its plainer wording 20 Dec 2026. It is for the project page, and for any package or app listing made later. Nothing here has been submitted anywhere. The rules for this file:
 
 - Every sentence is backed by the code or by the sources in the table at the end. Some sentences depend on a decision still open, such as the publisher name or the category. Those are marked in square brackets. Decide each one before the text is used.
 - No claim depends on a particular store's rules, ratings, review process or search results. None of those were looked at, and they change. Read each store's current rules when (and if) a listing is made.
@@ -24,7 +24,7 @@ Lend a little of your PC's internet to people whose own is censored.
 
 ## Short description (about 250 characters)
 
-A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that censor the internet connect to the Tor network through your PC. One button to set up, a tray icon, one button to remove it. Free software. Not made by the Tor Project.
+A Windows app for Snowflake, the Tor Project's volunteer network. Lets people in countries that censor the internet connect to the Tor network through your PC. One button to set up, an icon by the clock, one button to remove it. Free software. Not made by the Tor Project.
 
 ## Long description
 
@@ -34,11 +34,11 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 
 **What you get**
 
-- One button, **Set up**, gets it going. Windows asks for your permission first. While you use it, its window and tray run with your normal rights. Only its helper gets administrator rights, after you say yes.
-- A few words in the window and in the tray say what Puddle Jumper is doing. Where it helps, the window adds a short line on what to do or what happens next. It also adds a button when there is one thing to press, and the reason under Learn more.
+- One button, **Set up**, gets it going. Windows asks for your permission first. While you use it, its window and tray menu run with your normal rights. Only the small part that makes changes gets administrator rights, and only after you say yes.
+- A few words in the window and on the icon by the clock say what Puddle Jumper is doing. Where it helps, the window adds a short line on what to do or what happens next. It also adds a button when there is one thing to press, and the reason under Learn more.
 - **Start sharing**, **Pause sharing**, **Continue sharing** and **Switch sharing on**, in the window and the tray menu.
-- It keeps sharing in the background after you close the window, and the tray icon stays.
-- Settings for how many people at once (1 to 200), a monthly data limit and a speed limit. The speed limit is not on Windows Home. One setting pauses sharing on a metered connection. On a PC that has a battery, another setting pauses sharing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
+- It keeps sharing in the background after you close the window, and the icon by the clock stays.
+- Settings for how many people at once (1 to 200), a monthly data limit and a speed limit. The speed limit is not on Windows Home. One setting pauses sharing on a metered connection (on Windows 11, and on Windows 10 from version 2004). On a PC that has a battery, another setting pauses sharing while it runs on battery. A button, **Update Snowflake**, shows in Settings and in the main window only when the sharing program needs updating.
 - One button, **Remove Puddle Jumper…** in Settings, stops sharing, removes what it set up and then removes the app. **Remove sharing but keep the app…** does the first two only.
 - Light and dark themes that follow Windows, high contrast, and Windows' animation settings.
 
@@ -47,7 +47,7 @@ Snowflake is the Tor Project's network of volunteers: each one lends a bit of th
 - The people you help can see your PC's internet address. The websites they visit cannot: those see the address of a Tor server.
 - The Tor Project's servers, and two helper servers (Google's and BlackBerry's), also learn it as part of connecting people. So does GitHub when Puddle Jumper checks for new versions.
 - What passes through is other people's data, on its way to the Tor Project's server. Before you start, check your internet provider's terms, and whose connection it is.
-- Puddle Jumper has no accounts and no analytics. A while after it starts, and then about once a day while it runs, it asks GitHub for its list of releases. It tells you when a newer version is out, but it never downloads or installs one. A choice in Settings turns that off. On a first install, the setup window also offers it under Options.
+- Puddle Jumper has no accounts and no analytics. A while after it starts, and then about once a day while it runs, it asks GitHub for its list of releases. It tells you when a newer version is out, but it never downloads or installs one. A choice in Settings turns that off. On a first install, the setup window also offers it under **Options**.
 
 **Safety**
 
@@ -55,7 +55,7 @@ Sharing runs as its own Windows service under a low-privilege account. The part 
 
 **This version**
 
-A pre-release. It is not code-signed, so Windows may warn you when you run it. If it does, choose More info, then Run anyway. If Smart App Control blocks it, it can't be installed while Smart App Control is on. It needs an administrator account to set up. It was tried on one PC running Windows 11, 64-bit, and in virtual machines on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025. So the .NET that Puddle Jumper is built on doesn't support them.
+A pre-release. It is not signed yet, so Windows can't tell who made it and may warn you when you run it. If it does, choose **More info**, then **Run anyway**. If Smart App Control blocks it, it can't be installed while Smart App Control is on. Setting up, changing or removing sharing needs an administrator account. It was tried on one PC running Windows 11, 64-bit, and in virtual machines (test copies of Windows) on Windows 10 22H2 and Windows 11 Home. Microsoft ended support for Windows 10 Home and Pro in October 2025, and .NET, the Microsoft software Puddle Jumper is built with, doesn't support them either.
 
 **Free software**
 
@@ -95,7 +95,7 @@ Take them from a build, with no personal paths, names or addresses on screen (th
 
 | Channel | State |
 |---|---|
-| GitHub Releases | First, as a pre-release, once the checklist is done (the repository is public since 5 Dec 2026) |
+| GitHub Releases | First. 0.9.0 is published there as a pre-release; each later release goes there once its checklist is done (the repository is public since 5 Dec 2026) |
 | winget and any other package index | Only after the release is signed; each has its own rules to read at the time |
 | Microsoft Store | Not planned |
 

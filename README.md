@@ -8,7 +8,7 @@
 **Lend a little of your PC's internet to people whose own is censored.** Puddle Jumper is a Windows app for Snowflake, the
 Tor Project's volunteer network: people in countries that censor the internet can connect to the Tor network through your PC. You do not need to run a Tor relay, open ports on your router or keep a browser tab open.
 
-**Is it safe for me?** Nobody browses from your internet address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else. The sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper cannot read it. They cannot reach your files. Windows Firewall keeps them off your home network. If the beta set up your sharing, press **Update Snowflake** once to add this. You choose how much data, how many people at once and (except on Windows Home) how fast. It starts with no monthly limit. If your plan charges for data, set one in Settings once you have set it up. As with every Snowflake volunteer, the person you help sees your internet address. So do the Tor Project's Snowflake servers and the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
+**Is it safe for me?** Nobody browses from your internet address. Your PC passes on encrypted traffic to the Tor Project's Snowflake server and nowhere else. The sites people visit see a Tor address, not yours. What passes through is other people's data, and Puddle Jumper cannot read it. They cannot reach your files. Windows Firewall keeps them off your home network. You choose how much data, how many people at once and (except on Windows Home) how fast. It starts with no monthly limit. If your plan charges for data, set one in Settings once you have set it up. As with every Snowflake volunteer, the person you help sees your internet address. So do the Tor Project's servers and the two servers that tell your PC its own address (Google's and BlackBerry's). More answers: [Questions before you share](#questions-before-you-share).
 
 **Why not Tor's own Snowflake?** Puddle Jumper runs the Tor Project's own Snowflake code. Their browser extension runs inside your browser, and their standalone version needs technical setup. Puddle Jumper makes it a Windows app: one button to set up, sharing that starts with Windows, a window and an icon by the clock, limits, and one button to remove it.
 
@@ -19,14 +19,14 @@ trademark of [The Tor Project](https://www.torproject.org/), Inc.
 
 ## Download
 
-The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for most Windows 10 and 11 PCs: 64-bit, with an Intel or AMD processor. Windows 11 on a PC with an Arm processor may run it, but that has not been tested. Windows 10 on Arm, and Windows in S mode, cannot run it. On Windows 10 it needs version 1607 or later with the latest Windows updates, and the setup program needs .NET Framework 4.8: if either is missing, setup says so and changes nothing. The release notes say which Windows it was tested on.
+The download is the newest version on the [Releases page](https://github.com/sgc-labs/PuddleJumper/releases). It is for most Windows 10 and 11 PCs: 64-bit, with an Intel or AMD processor. Windows 11 on a PC with an Arm processor may run it, but that has not been tested. Windows 10 on Arm, and Windows in S mode, cannot run it. On Windows 10 it needs version 1607 or later with the latest Windows updates (Windows Settings > System > About shows your version), and the setup program needs .NET Framework 4.8: if either is missing, setup says so and changes nothing. The release notes say which Windows it was tested on.
 
-The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on one real PC, running Windows 11. Windows 10 22H2 and Windows 11 Home were tested only in virtual machines (test copies of Windows), not on real PCs. Microsoft no longer supports Windows 10 Home or Pro (since October 2025), and neither does .NET, which Puddle Jumper is built on. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
+The newest is **0.9.0**, a pre-release: `PuddleJumperSetup-0.9.0.exe`. It was tested on one real PC, running Windows 11. Windows 10 22H2 and Windows 11 Home were tested only in virtual machines (test copies of Windows), not on real PCs. Microsoft no longer supports Windows 10 Home or Pro (since October 2025), and neither does .NET, the Microsoft software Puddle Jumper is built with. Puddle Jumper still runs there. For IT departments: [Puddle Jumper for IT departments](docs/for-it-departments.md).
 
-1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`; the 0.8.0 beta was `PuddleJumper-win.msi`.
-2. Windows may say "Windows protected your PC", because this version is not signed yet. Choose **More info**, then **Run anyway**. It may say this again for each new version until Puddle Jumper is signed. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
-3. Open Puddle Jumper from the Start menu and press **Set up**. You need an administrator account.
-4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons**.
+1. Download the file the release names and open it. From 0.9.0 that is `PuddleJumperSetup-<version>.exe`.
+2. Windows may say "Windows protected your PC", because this version is not signed yet: a signature is how Windows knows who made a program. Choose **More info**, then **Run anyway**. It may say this again for each new version until Puddle Jumper is signed. If Smart App Control blocks it, it can't be installed while Smart App Control is on.
+3. Open Puddle Jumper from the Start menu and press **Set up**. Setting up, changing or removing sharing needs an administrator account.
+4. Its icon is by the clock. If you can't see it, click the **^** arrow there. To keep it in view, right-click the taskbar, choose **Taskbar settings** and turn Puddle Jumper on under **Other system tray icons** (on Windows 10, under **Select which icons appear on the taskbar**).
 
 To remove it, press **Remove Puddle Jumper…** in its Settings, or use Windows Settings > Apps. Sharing is removed with it, but only sharing Puddle Jumper set up. Sharing another app set up is left as it is. If sharing can't be stopped within about a minute, it is left running: install Puddle Jumper again, press **Remove sharing but keep the app…** in Settings, then remove the app.
 
@@ -34,10 +34,10 @@ Puddle Jumper does not update itself: to update, you run the next version's down
 
 ## What it does
 
-- **One button to set it up.** Press **Set up**, then say yes when Windows asks for your permission.
-- **Says what it is doing in plain words**, in its window and in the tray, and gives a button when something needs fixing.
+- **One button to set it up.** Press **Set up**, read what will be shared, press **Set up** again, then say yes when Windows asks for your permission.
+- **Says what it is doing in plain words**, in its window and on its icon by the clock, and gives a button when something needs fixing.
 - **Pauses and limits.** How many people at once, data each month, speed (not on Windows Home), and pausing on battery or on a
-  metered connection, such as a phone's hotspot.
+  metered connection, such as a phone's hotspot (on Windows 11, and on Windows 10 from version 2004).
 - **Keeps going in the background.** Sharing carries on when you close the window, and starts with Windows. It stops while the PC sleeps. The sharing program does not browse or open
   your files.
 - **One button to remove it**, with everything it set up.
@@ -54,8 +54,8 @@ Installing Puddle Jumper starts no sharing. When you press **Set up** and say ye
 
 Puddle Jumper itself shows an icon by the clock, and opens when you sign in unless you turn that off.
 
-The sharing program keeps totals and short logs on your PC (**Keep logs** in Settings turns the logs off). It has a status
-page with counts and no addresses, which programs on your PC can read and nothing outside it can.
+The sharing program keeps totals and short logs on your PC (**Keep logs** in Settings turns the logs off, and **Delete logs…** deletes
+the logs already kept, not the totals). It has a status page with counts and no addresses, where Puddle Jumper's window reads its numbers. Programs on your PC can read it; nothing outside it can.
 [PRIVACY.md](PRIVACY.md) lists what is kept, and [Network](docs/for-it-departments.md#network) lists every server and port.
 The sharing program is the Tor Project's Snowflake library, unchanged, run as a Windows service:
 [what differs from their command-line program](snowflake/host/UPSTREAM.txt).
@@ -64,7 +64,7 @@ The sharing program is the Tor Project's Snowflake library, unchanged, run as a 
 
 - The people you help can see your PC's internet address. So can the Tor Project's servers it talks to, and two servers, one
   run by Google and one by BlackBerry, that help it find that address. GitHub sees it when Puddle Jumper checks for new versions. The websites the people visit see the address of a Tor
-  server, not yours. If you look at Resource Monitor or your firewall's log, you may see addresses you do not recognise next to sgc-snowflake.exe. Many will be
+  server, not yours. If you look at Resource Monitor or your firewall's log, you may see addresses you do not recognise next to `sgc-snowflake.exe`. Many will be
   the people being helped and the servers sharing uses, which is normal for sharing like this. The sharing program
   does not browse or open your files. Puddle Jumper does not show who they are and does not save a list of them.
 - What passes through is other people's data, on its way to the Tor Project's Snowflake server. It is encrypted, and Puddle
