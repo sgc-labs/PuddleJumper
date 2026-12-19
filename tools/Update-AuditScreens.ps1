@@ -11,7 +11,8 @@ PJ_DESIGN_OUT set, so every picture they draw is written as a PNG: the real wind
 high contrast, each at 100% and again at 150% scaling (-150), some at 225% text (-225), and the controls (components-*).
 Then draws every screen of the setup window (setup-*) the same way, from its .NET Framework 4.8 build with Puddle Jumper's words, by the shared
 library's Sgc.Setup.Net48Run.
-No picture is drawn from a stand-in copy of a window. Then writes rendered/INDEX.md, saying which is which, and nothing more. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
+A window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%; the -150 picture is the same window drawn larger), as Windows would hold it there, with every scroll area at its top;
+a window that scrolls there is drawn again scrolled to its end (-bottom). No picture is drawn from a stand-in copy of a window. Then writes rendered/INDEX.md, saying which is which, and nothing more. lib/sgc-shared/tools/Invoke-AgyAudit.ps1
 -Release runs this first, so a release audit never sees old pictures. Pictures made by hand or in a virtual machine (the
 installer) stay in docs/audit/screenshots/ itself and are not touched. Exit code: 0 done, 1 the tests failed or drew nothing.
 #>
@@ -46,7 +47,7 @@ $controls = @($pictures | Where-Object { $_.Name -like 'components-*' })
 $windows = @($pictures | Where-Object { $_.Name -notlike 'components-*' })
 $index = @(
     '# Rendered pictures', '',
-    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s and Settings'' smallest-size tests) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows'' "High contrast black" theme.', '',
+    'Drawn by the design tests (PuddleJumper.App.Tests.Design and the main window''s and Settings'' smallest-size tests) from the real windows and the real tray menu, and (setup-*) the setup window from its .NET Framework 4.8 build, the one the setup program ships. The name says the window, the state and the colour set. A name ending in -150 is drawn at 150% scaling, any other at 100%. A name with -225 is at 225% text size. Every window is drawn no taller than the usable height of a 1366x768 laptop screen (720 pixels at 100%) with its scroll areas at the top, as Windows holds it there; a sheet of several windows holds each one so. A name with -bottom is a window that scrolls there, drawn scrolled to its end. A name with -open has Learn more open. A name with -past-months has Past months open. High contrast is drawn with a stand-in for Windows'' "High contrast black" theme.', '',
     '## The real windows and tray menu', '',
     ($windows | ForEach-Object { "- $($_.Name)" }), '',
     '## The controls', '',

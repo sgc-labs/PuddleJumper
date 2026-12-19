@@ -258,8 +258,16 @@ public sealed class RealAboutProgressTests
 
     public static TheoryData<BrandMode> Modes => new() { BrandMode.Light, BrandMode.Dark, BrandMode.HighContrast };
 
-    /// <summary>The window as it is drawn for a person, in one set and at one scale (the real theme of high contrast cannot be switched on from a test, so its colours are stood in).</summary>
-    private static RenderTargetBitmap Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1)
+    /// <summary>
+    /// The window as it is drawn for a person, in one set and at one scale (the real theme of high contrast cannot be switched on from a test, so its colours are stood in):
+    /// held to the height of a 1366x768 laptop screen with every scroll area at its top, or (<paramref name="whole"/>) as tall as it wants to be, to compare sizes.
+    /// </summary>
+    private static RenderTargetBitmap Shot(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1, bool whole = false) => Take(mode, make, then, scale, whole, bottom: false)!;
+
+    /// <summary>The same window held to a laptop screen and scrolled to its end; null when nothing in it scrolls.</summary>
+    private static RenderTargetBitmap? ShotBottom(BrandMode mode, Func<Window> make, Action<Window>? then = null, double scale = 1) => Take(mode, make, then, scale, whole: false, bottom: true);
+
+    private static RenderTargetBitmap? Take(BrandMode mode, Func<Window> make, Action<Window>? then, double scale, bool whole, bool bottom)
     {
         using IDisposable brand = BrandTheme.Force(mode);
         using IDisposable contrast = Contrast.Force(mode == BrandMode.HighContrast);
@@ -270,7 +278,7 @@ public sealed class RealAboutProgressTests
         }
         then?.Invoke(w);
         Settle(w);
-        RenderTargetBitmap picture = Scenes.ShotOf(w, scale);
+        RenderTargetBitmap? picture = whole ? Scenes.ShotOf(w, scale) : Scenes.LaptopShot(w, scale, bottom);
         w.Close();
         return picture;
     }
@@ -279,14 +287,16 @@ public sealed class RealAboutProgressTests
     [MemberData(nameof(Modes))]
     public void TheRealAboutWindowDrawsClosedAndOpen(BrandMode mode) => Sta.Run(() =>
     {
-        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the small print makes room for it");
-        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true).PixelHeight > Shot(mode, About).PixelHeight, "opening the answers makes room for them");
+        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the small print makes room for it");
+        Assert.True(Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, whole: true).PixelHeight > Shot(mode, About, whole: true).PixelHeight, "opening the answers makes room for them");
         Scenes.Sheet(mode, "real-about", s =>
         [
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, scale: s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(mode, "About Puddle Jumper", Shot(mode, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),   // the answers, #89
         ]);
+        // the same windows scrolled to their end: what a laptop screen hides below the fold
+        Scenes.Sheet(mode, "real-about-bottom", s => AboutBottoms(mode, s));
     });
 
     /// <summary>About, closed, with its small print open and with its answers open, at the biggest text size (225%): the window with the most words to read.</summary>
@@ -300,7 +310,18 @@ public sealed class RealAboutProgressTests
             Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
             Scenes.Cell(BrandMode.Light, "About Puddle Jumper", Shot(BrandMode.Light, About, w => ((AboutWindow)w).ASafe.IsExpanded = true, s), hideTitle: true, resize: ResizeMode.NoResize),
         ], width: 3600);
+        Scenes.Sheet(BrandMode.Light, "real-about-225-bottom", s => AboutBottoms(BrandMode.Light, s), width: 3600);
     });
+
+    /// <summary>The About window closed, with the small print open and with the answers open, each scrolled to its end: the cells that scroll at this scale.</summary>
+    private static IEnumerable<Border> AboutBottoms(BrandMode mode, double scale)
+    {
+        Action<Window>?[] opens = [null, w => ((AboutWindow)w).ASmallPrint.IsExpanded = true, w => ((AboutWindow)w).ASafe.IsExpanded = true];
+        foreach (Action<Window>? open in opens)
+        {
+            if (ShotBottom(mode, About, open, scale) is { } shot) { yield return Scenes.Cell(mode, "About Puddle Jumper", shot, hideTitle: true, resize: ResizeMode.NoResize); }
+        }
+    }
 
     /// <summary>
     /// The kept pictures <c>docs\design\dialogs-*.png</c>: the same eight cells in the same order as the gallery's mock-up sheet, but each is the

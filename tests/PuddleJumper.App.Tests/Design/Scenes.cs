@@ -170,16 +170,79 @@ internal static class Scenes
     internal static string At(double scale) => scale == 1.0 ? string.Empty : "-" + ((int)Math.Round(scale * 100)).ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     /// <summary>
-    /// Writes a real window's picture: <paramref name="at100"/> (drawn and checked by the caller) to <paramref name="path"/>, and the window drawn again
-    /// at 150% beside it (<c>name-150.png</c>) when pictures are asked for (<see cref="OutFolder"/>).
+    /// How tall a window may be in a picture, in device pixels: the usable height of a 1366x768 laptop screen (768, less a 48 pixel taskbar). A window taller than
+    /// that is shown as Windows would show it there, scrolling inside it, never as a window no screen holds (sgc-labs/PuddleJumper#244).
+    /// </summary>
+    internal const double LaptopWorkHeight = 720;
+
+    /// <summary>The height, in layout units, a window may have: <see cref="LaptopWorkHeight"/> at 100%. A picture at 150% is the same window on a larger screen, not a smaller window.</summary>
+    internal static double LaptopHeightAt(double scale) => LaptopWorkHeight;
+
+    /// <summary>Gives a window the height of a laptop screen at a scale, no more than its own limit already was; returns that limit, to put back.</summary>
+    internal static double HoldToLaptop(Window window, double scale)
+    {
+        double was = window.MaxHeight;
+        window.MaxHeight = Math.Min(was, LaptopHeightAt(scale));
+        window.UpdateLayout();
+        return was;
+    }
+
+    /// <summary>
+    /// A shown window's picture as a person with a laptop screen sees it: no taller than the screen, every scroll area at its top, or (<paramref name="bottom"/>)
+    /// every one scrolled to its end. Null for <paramref name="bottom"/> when nothing in the window scrolls at this scale.
+    /// </summary>
+    internal static BitmapSource? LaptopPicture(Window window, double scale, Color backdrop, bool bottom) => LaptopWith(window, scale, bottom, () => Looks.Picture(window, scale, backdrop));
+
+    /// <summary>What a shown window holds (<see cref="ShotOf"/>), held to a laptop screen with its scroll areas at their top or (<paramref name="bottom"/>) at their end; null for <paramref name="bottom"/> when nothing scrolls.</summary>
+    internal static RenderTargetBitmap? LaptopShot(Window window, double scale, bool bottom = false) => LaptopWith(window, scale, bottom, () => ShotOf(window, scale));
+
+    private static T? LaptopWith<T>(Window window, double scale, bool bottom, Func<T> draw) where T : class
+    {
+        double was = HoldToLaptop(window, scale);
+        try
+        {
+            return Looks.AtScale(window, scale, () =>
+            {
+                ScrollViewer[] scrolls = [.. Looks.Walk(window).OfType<ScrollViewer>()];
+                foreach (ScrollViewer scroll in scrolls) { scroll.ScrollToTop(); }
+                window.UpdateLayout();
+                if (bottom)
+                {
+                    if (!scrolls.Any(s => s.ScrollableHeight > 0.5)) { return null; }
+                    foreach (ScrollViewer scroll in scrolls) { scroll.ScrollToEnd(); }
+                    window.UpdateLayout();
+                }
+                return draw();
+            });
+        }
+        finally
+        {
+            window.MaxHeight = was;
+            window.UpdateLayout();
+        }
+    }
+
+    /// <summary>
+    /// Writes a real window's pictures to <paramref name="path"/> when they are asked for (<see cref="OutFolder"/>): the window as a 1366x768 laptop screen shows it
+    /// (no taller than its usable height, every scroll area at its top), the same drawn again at 150% beside it (<c>name-150.png</c>), and for a window that scrolls
+    /// the same scrolled to its end (<c>name-bottom.png</c>, <c>name-bottom-150.png</c>). <paramref name="at100"/> is the whole window as the caller drew and checked it.
     /// </summary>
     internal static void SaveWindow(Window window, BitmapSource at100, string path, Color backdrop)
     {
-        Save(at100, path);
-        if (OutFolder is null) { return; }
-        BitmapSource at150 = Looks.Picture(window, 1.5, backdrop);
-        Xunit.Assert.True(at150.PixelWidth >= at100.PixelWidth * 1.45 && at150.PixelHeight >= at100.PixelHeight * 1.45, $"{Path.GetFileName(path)}: the 150% picture is not drawn larger ({at150.PixelWidth}x{at150.PixelHeight})");
-        Save(at150, Path.Combine(Path.GetDirectoryName(path)!, Path.GetFileNameWithoutExtension(path) + At(1.5) + ".png"));
+        if (OutFolder is null) { Save(at100, path); return; }
+        string folder = Path.GetDirectoryName(path)!;
+        string stem = Path.GetFileNameWithoutExtension(path);
+        BitmapSource top100 = LaptopPicture(window, 1, backdrop, bottom: false)!;
+        BitmapSource top150 = LaptopPicture(window, 1.5, backdrop, bottom: false)!;
+        BitmapSource? bottom100 = LaptopPicture(window, 1, backdrop, bottom: true);
+        BitmapSource? bottom150 = LaptopPicture(window, 1.5, backdrop, bottom: true);
+        bool scrolls = bottom100 is not null || bottom150 is not null;
+        Xunit.Assert.True(top150.PixelWidth >= top100.PixelWidth * 1.45 && (scrolls || top150.PixelHeight >= top100.PixelHeight * 1.45), $"{Path.GetFileName(path)}: the 150% picture is not drawn larger ({top150.PixelWidth}x{top150.PixelHeight})");
+        Xunit.Assert.True(top100.PixelHeight <= LaptopWorkHeight && top150.PixelHeight <= LaptopWorkHeight * 1.5, $"{Path.GetFileName(path)}: the picture is taller than a laptop screen ({top100.PixelHeight} and {top150.PixelHeight} pixels)");
+        Save(top100, path);
+        Save(top150, Path.Combine(folder, stem + At(1.5) + ".png"));
+        if (bottom100 is not null) { Save(bottom100, Path.Combine(folder, stem + "-bottom.png")); }
+        if (bottom150 is not null) { Save(bottom150, Path.Combine(folder, stem + "-bottom" + At(1.5) + ".png")); }
     }
 
     /// <summary>What a shown window holds, drawn at <paramref name="scale"/>: its own page colour, then its content (the frame is drawn around it by a sheet, as Windows would).</summary>

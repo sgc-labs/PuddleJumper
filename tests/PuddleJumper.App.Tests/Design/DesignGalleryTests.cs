@@ -42,7 +42,7 @@ public sealed class DesignGalleryTests
         foreach (MainMockState state in MainMockState.All)
         {
             MainWindow w = RealMainPicturesTests.Shown(state, mode);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.ShotOf(w, scale);
+            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
             w.Close();
             yield return Scenes.Cell(mode, "Puddle Jumper", shot, hideTitle: true);
         }
@@ -58,9 +58,26 @@ public sealed class DesignGalleryTests
         foreach (bool open in new[] { false, true })
         {
             SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
-            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.ShotOf(w, scale);
+            System.Windows.Media.Imaging.RenderTargetBitmap shot = Scenes.LaptopShot(w, scale)!;
             w.Close();
             yield return Scenes.Cell(mode, w.Title, shot, hideTitle: false);
+        }
+    }
+
+    /// <summary>The same two windows scrolled to their end: what a laptop screen hides below the fold.</summary>
+    [Theory]
+    [MemberData(nameof(Modes))]
+    public void SettingsDrawsScrolledToItsEnd(BrandMode mode) => Sta.Run(() => Scenes.Sheet(mode, "settings-bottom", scale => SettingsBottomCells(mode, scale), width: 1060));
+
+    private static IEnumerable<Border> SettingsBottomCells(BrandMode mode, double scale)
+    {
+        foreach (bool open in new[] { false, true })
+        {
+            SettingsWindow w = RealSettingsPicturesTests.Shown(mode, open, problem: false);
+            System.Windows.Media.Imaging.RenderTargetBitmap? shot = Scenes.LaptopShot(w, scale, bottom: true);
+            string title = w.Title;
+            w.Close();
+            if (shot is not null) { yield return Scenes.Cell(mode, title, shot, hideTitle: false); }
         }
     }
 
