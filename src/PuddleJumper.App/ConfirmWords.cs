@@ -98,7 +98,7 @@ internal static class ConfirmWords
     /// Said by each question that leads to the helper's update, which closes sharing's folders to every account but this one, administrators, SYSTEM and the service
     /// (<see cref="SnowflakeLayoutRights"/>). A PC set up by 0.9.0 let every account read them until then.
     /// </summary>
-    internal const string OnlyThisAccount = "Afterwards, only this Windows account and administrators can see how sharing is going.";
+    internal const string OnlyThisAccount = "Afterwards, only this Windows account can see how sharing is going.";
 
     /// <summary>Put the newer sharing program in place (Settings, Update Snowflake): what the person must know before agreeing is on the line.</summary>
     internal static ConfirmCopy UpdateSharing { get; } = new(

@@ -54,7 +54,7 @@ If Smart App Control blocks it, it can't be installed while Smart App Control is
 
 Please don't skip the second step. Until you do it, sharing goes on with the Snowflake program you have, without the fixes to sharing, the pause on a metered connection or past months.
 
-After the update, only the Windows account that set up sharing, and administrators, can see how sharing is going. Other accounts are told that someone else set sharing up. An administrator there can press **Remove sharing** to take it off this PC, for every account, and then set it up again.
+After the update, only the Windows account that set up sharing can see how sharing is going. Other accounts are told that someone else set sharing up. An administrator there can press **Remove sharing** to take it off this PC, for every account, and then set it up again.
 
 ### Remove it
 
