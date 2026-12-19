@@ -58,10 +58,10 @@ public sealed class RealSettingsPicturesTests
         if (leftBehind) { Looks.Settle(w); }
         if (problem)
         {
-            // as the window says it while a person types: the message directly under the box, the box's error edge, Save off, and the keyboard in the box with what is in it selected
+            // as the window says it once a person has typed it and moved on: the message directly under the box, the box's error edge (the focus ring would be drawn over it, so the keyboard is on Close), Save off
             _ = w.APeople.Focus();
             w.APeople.Text = "500";
-            w.APeople.SelectAll();
+            _ = w.AClose.Focus();
             w.UpdateLayout();
         }
         if (notesOpen)
